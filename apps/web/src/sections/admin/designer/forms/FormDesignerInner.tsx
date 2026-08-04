@@ -482,6 +482,8 @@ export function FormDesignerInner({
                 <FormDesignerEditor
                     entityFields={entityFields}
                     bundle={editedForm.bundle}
+                    entityName={form.entity?.name ? String(form.entity.name) : undefined}
+                    entityBundle={form.entity?.bundle ? String(form.entity.bundle) : undefined}
                     formLabel={editedForm.label}
                     embeddedItems={embeddedItems}
                     templates={templates}

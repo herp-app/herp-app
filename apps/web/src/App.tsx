@@ -66,9 +66,20 @@ const App = () => {
     useSystemEvents(["dashboard"], CHANGED, refetchConfig("/dashboards"));
     useSystemEvents(["persona"], CHANGED, refetchConfig("/personas"));
 
-    // An entity change moves the schema every form and view is built from — those all read through
-    // /entities/…, so the prefix covers them.
-    useSystemEvents(["entity"], CHANGED, refetchConfig("/entities"));
+    // A field or entity change reaches further than its own collection: a form, display or view is
+    // delivered with the entity *embedded* (FormResolver populates `output.entity` in full), so its
+    // payload carries a copy of the field set. Refetching only /entities would leave a form
+    // validating against a field the entity no longer has — and a required field with no widget to
+    // fill makes the form unsavable with nothing to show for it.
+    const refetchFieldConsumers = () => {
+        refetchConfig("/entities")();
+        refetchConfig("/fields")();
+        refetchConfig("/forms")();
+        refetchConfig("/displays")();
+        refetchConfig("/views")();
+    };
+    useSystemEvents(["entity"], CHANGED, refetchFieldConsumers);
+    useSystemEvents(["field"], CHANGED, refetchFieldConsumers);
 
   return (<>
     <SystemLogMessagesInterceptor />

@@ -14,6 +14,7 @@ import { getHid } from "../../../../../utils/helper";
 import { FieldResolverProvider } from "./FieldResolver";
 import { DesignerSave, useDesignerSave } from "../save/DesignerSave";
 import { createNewSubField } from "../save/subFieldFactory";
+import { useFieldMigrationDecisions } from "../save/fieldMigration/useFieldMigrationDecisions";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -75,6 +76,10 @@ function AddFieldDialogInner({ parentType, parentHid, parentValues, onClose, onA
     const api = useDesignerSave();
     const actionRef = useRef<FormActionRef>(null);
     const [saving, setSaving] = useState(false);
+    // A new field is required unless it says otherwise, which leaves every existing record without a
+    // value it is supposed to have — so a creation can raise the backfill question too, and needs the
+    // review wired. Without it the save would throw instead of asking.
+    const { request: onMigrationReview, reviewNode } = useFieldMigrationDecisions();
 
     const schema = useMemo<ISchema>(() => ({
         fieldType: {
@@ -121,7 +126,13 @@ function AddFieldDialogInner({ parentType, parentHid, parentValues, onClose, onA
 
         setSaving(true);
         try {
-            await api.save();
+            // Only an entity holds records worth filling; an asset type's fields have none.
+            const entity = parentType === "entity" ? parentValues : undefined;
+            await api.save({
+                onMigrationReview,
+                entityName: entity?.name ? String(entity.name) : undefined,
+                entityBundle: entity?.bundle ? getHid(entity.bundle) : undefined,
+            });
             addMessage(clientMessage({ title: t("Field"), message: `${t("Added field")} "${made.data.label}"`, variant: "success" }));
             onAdded?.();
             onClose();
@@ -133,6 +144,7 @@ function AddFieldDialogInner({ parentType, parentHid, parentValues, onClose, onA
     };
 
     return <>
+        {reviewNode}
         <DialogTitle>{t("Add field")}</DialogTitle>
         <DialogContent dividers>
             <Form

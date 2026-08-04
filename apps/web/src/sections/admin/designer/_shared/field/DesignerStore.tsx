@@ -170,7 +170,11 @@ export function DesignerStoreProvider({ children }: { children: ReactNode }) {
             const drafts: DraftFieldMigration[] = [];
             for (const [hid, current] of Object.entries(state.fields)) {
                 const baseline = state.baselineFields[hid];
-                if (baseline && !isEqual(current, baseline)) {
+                // No baseline means the field is being created. Worth asking about after all: a
+                // required one leaves every existing record without a value it is supposed to have.
+                if (!baseline) {
+                    drafts.push(...detectFieldMigrations(undefined, current, { entity: ctx.entity, fieldHid: hid }));
+                } else if (!isEqual(current, baseline)) {
                     drafts.push(...detectFieldMigrations(baseline, current, { entity: ctx.entity, fieldHid: hid }));
                 }
             }

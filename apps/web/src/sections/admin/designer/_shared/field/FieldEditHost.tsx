@@ -23,6 +23,8 @@ export interface FieldEditHostProps {
     onSaved?: () => void;
     /** The entity this field belongs to — lets a field data-migration name its target collection. */
     entityName?: string;
+    /** That entity's bundle (hid), so the save can ask whether it already holds records. */
+    entityBundle?: string;
 }
 
 /**
@@ -36,14 +38,14 @@ export interface FieldEditHostProps {
  * Provider order matters: DesignerStore must wrap DesignerSave so the latter
  * forwards field/widget writes into the store (its diff is the save-plan).
  */
-export default function FieldEditHost({ fieldHid, open, onClose, onSaved, entityName }: FieldEditHostProps) {
+export default function FieldEditHost({ fieldHid, open, onClose, onSaved, entityName, entityBundle }: FieldEditHostProps) {
     if (!open) return null;
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
             <FieldResolverProvider>
                 <DesignerSave>
                     <DesignerModeBoundary mode="all">
-                        <FieldEditHostInner fieldHid={fieldHid} onClose={onClose} onSaved={onSaved} entityName={entityName} />
+                        <FieldEditHostInner fieldHid={fieldHid} onClose={onClose} onSaved={onSaved} entityName={entityName} entityBundle={entityBundle} />
                     </DesignerModeBoundary>
                 </DesignerSave>
             </FieldResolverProvider>
@@ -51,7 +53,7 @@ export default function FieldEditHost({ fieldHid, open, onClose, onSaved, entity
     );
 }
 
-function FieldEditHostInner({ fieldHid, onClose, onSaved, entityName }: { fieldHid: string; onClose: () => void; onSaved?: () => void; entityName?: string }) {
+function FieldEditHostInner({ fieldHid, onClose, onSaved, entityName, entityBundle }: { fieldHid: string; onClose: () => void; onSaved?: () => void; entityName?: string; entityBundle?: string }) {
     const t = useT();
     const { addMessage } = useSystemLogMessage();
     const resolver = useFieldResolver();
@@ -74,7 +76,7 @@ function FieldEditHostInner({ fieldHid, onClose, onSaved, entityName }: { fieldH
     const save = async () => {
         setSaving(true);
         try {
-            await api.save({ onMigrationReview: request, entityName });
+            await api.save({ onMigrationReview: request, entityName, entityBundle });
             addMessage(clientMessage({ title: t("Field"), message: t("Saved field"), variant: "success" }));
             onSaved?.();
             onClose();

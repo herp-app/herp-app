@@ -1,34 +1,37 @@
-import type { IFieldMigrationDecision } from "herp-types";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 import { Box, Typography } from "@mui/material";
 import { Modal } from "../../../../../../app/modal/Modal";
 import FieldMigrationDecisionRow from "./FieldMigrationDecisionRow";
-import { toDecision, type DraftFieldMigration } from "./types";
+import { type DraftFieldMigration } from "./types";
 
 /**
  * Save-gate controller for field data-migration decisions. `request(drafts)` opens a blocking review
- * modal listing every detected mutation and resolves once the user confirms (→ the wire decisions)
+ * modal listing every detected mutation and resolves once the user confirms (→ the decided drafts)
  * or cancels (→ 'cancel'). Reusable across every save entry point (DesignerSaveModal, FieldEditHost)
  * because all field edits converge on one save flow. Mirrors the existing awaited-promise `onError`
  * pattern. Render `reviewNode` somewhere in the host.
+ *
+ * The drafts come back, not the wire decisions the API receives: one choice — making the field
+ * optional instead of filling anything — is resolved before the save and never becomes a decision at
+ * all, and the save flow has to be able to see it.
  */
 export function useFieldMigrationDecisions(): {
-    request: (drafts: Array<DraftFieldMigration>) => Promise<Array<IFieldMigrationDecision> | "cancel">;
+    request: (drafts: Array<DraftFieldMigration>) => Promise<Array<DraftFieldMigration> | "cancel">;
     reviewNode: ReactNode;
 } {
     const [open, setOpen] = useState(false);
     const [drafts, setDrafts] = useState<Array<DraftFieldMigration>>([]);
-    const resolveRef = useRef<((result: Array<IFieldMigrationDecision> | "cancel") => void) | null>(null);
+    const resolveRef = useRef<((result: Array<DraftFieldMigration> | "cancel") => void) | null>(null);
 
     const request = useCallback((next: Array<DraftFieldMigration>) => {
-        return new Promise<Array<IFieldMigrationDecision> | "cancel">((resolve) => {
+        return new Promise<Array<DraftFieldMigration> | "cancel">((resolve) => {
             resolveRef.current = resolve;
             setDrafts(next);
             setOpen(true);
         });
     }, []);
 
-    const settle = useCallback((result: Array<IFieldMigrationDecision> | "cancel") => {
+    const settle = useCallback((result: Array<DraftFieldMigration> | "cancel") => {
         setOpen(false);
         resolveRef.current?.(result);
         resolveRef.current = null;
@@ -36,7 +39,7 @@ export function useFieldMigrationDecisions(): {
 
     const confirm = useCallback(() => {
         setDrafts((current) => {
-            settle(current.map(toDecision));
+            settle(current);
             return current;
         });
     }, [settle]);

@@ -9,8 +9,43 @@ const base = { _fieldHid: ctx.fieldHid, entity: 'product' };
 
 describe('detectFieldMigrations', () => {
 
-    it('returns nothing for a fresh field (no baseline)', () => {
-        expect(detectFieldMigrations(undefined, field({}), ctx)).toEqual([]);
+    // A new optional field leaves every record valid — there is nothing to fill.
+    it('returns nothing for a fresh optional field', () => {
+        expect(detectFieldMigrations(undefined, field({ optional: true }), ctx)).toEqual([]);
+    });
+
+
+    // A new required one is the opposite: every record that already exists lacks a value it is now
+    // supposed to have. Whether any record exists is the save gate's question, not this one's.
+    it('asks about a fresh required field so existing records can be filled', () => {
+        expect(detectFieldMigrations(undefined, field({ name: 'active', fieldType: 'boolean', defaultValue: true }), ctx))
+            .toEqual([{ ...base, kind: 'setDefault', field: 'active', value: true, fieldType: 'boolean', isNewField: true }]);
+    });
+
+
+    // Required is the default — the field classes validate by `optional !== true` — so a field that
+    // simply does not mention it counts as required.
+    it('treats an absent optional as required', () => {
+        expect(detectFieldMigrations(undefined, field({}), ctx)).toHaveLength(1);
+    });
+
+
+    // The change that makes previously valid records invalid, and the one nothing else reports.
+    it('detects a field becoming required', () => {
+        expect(detectFieldMigrations(field({ optional: true }), field({ optional: false }), ctx))
+            .toEqual([{ ...base, kind: 'setDefault', field: 'f', value: undefined, fieldType: 'string' }]);
+    });
+
+
+    it('says nothing when a field becomes optional', () => {
+        expect(detectFieldMigrations(field({ optional: false }), field({ optional: true }), ctx)).toEqual([]);
+    });
+
+
+    // Both changes ask the operator the same question, so they must not produce two rows for it.
+    it('asks once when a field becomes required and gains a default at the same time', () => {
+        expect(detectFieldMigrations(field({ optional: true }), field({ optional: false, defaultValue: 'x' }), ctx))
+            .toEqual([{ ...base, kind: 'setDefault', field: 'f', value: 'x', fieldType: 'string' }]);
     });
 
     it('returns nothing for an unchanged field', () => {

@@ -80,10 +80,15 @@ export interface DesignerSaveModalProps {
      *  Fired before the user closes the modal — close still happens via the
      *  Done button. */
     onSuccess?: (results: SaveResult[]) => void;
+    /** The entity whose fields this designer edits, and its bundle — so a field save can ask whether
+     *  the entity already holds records before offering to backfill them. Designers that edit no
+     *  entity fields (dashboards, workflows) pass neither. */
+    entityName?: string;
+    entityBundle?: string;
 }
 
 export default function DesignerSaveModal({
-    open, onClose, actions = [], onSuccess,
+    open, onClose, actions = [], onSuccess, entityName, entityBundle,
 }: DesignerSaveModalProps) {
     const t = useT();
     const { save } = useDesignerSave();
@@ -169,12 +174,14 @@ export default function DesignerSaveModal({
                 });
             }),
             onMigrationReview,
+            entityName,
+            entityBundle,
         }).catch(() => {
             // onError swallows ops with handlers; an exception here means save
             // hit something unrecoverable. Show as final aborted state.
             setPhase('aborted');
         });
-    }, [open, save, onMigrationReview]);
+    }, [open, save, onMigrationReview, entityName, entityBundle]);
 
     // Auto-scroll the log to the bottom on new entries.
     useEffect(() => {

@@ -1,9 +1,10 @@
-import type { ISchema, IValues, HerpId, IFilter } from "herp-types";
+import type { IField, ISchema, IValues, HerpId, IFilter } from "herp-types";
 import { useCallback, useMemo, useRef } from "react";
 import { Box, Typography } from "@mui/material";
 import Form from "../../../../../../components/forms/Form";
 import generateTemporaryHid from "../../../../../../utils/generateTemporaryHid";
 import type { DraftFieldMigration } from "./types";
+import { hydrateField, useStoreSnapshot } from "../../field/DesignerStore";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -30,9 +31,20 @@ export default function FieldMigrationDecisionRow({ draft, onChange }: Props) {
     const draftRef = useRef(draft);
     draftRef.current = draft;
 
-    const { schema, values, header } = useMemo(() => buildForm(draft), [
-        draft.kind, draft.field, draft.entity, draft.fieldType,
-        // choice fields are read via draftRef inside the handler, not needed as deps
+    // The field's own definition, not one invented from its type name. A `multiple` needs its item
+    // field, an `enumeration` its option list, a `reference` its target — none of which a type name
+    // carries, and without them the fill input renders an empty box or nothing at all.
+    const snapshot = useStoreSnapshot();
+    const realField = useMemo<IField | undefined>(() => {
+        const stored = snapshot?.fields?.[draft._fieldHid];
+        return stored ? hydrateField(stored, snapshot) : undefined;
+    }, [snapshot, draft._fieldHid]);
+
+    const { schema, values, header } = useMemo(() => buildForm(draft, realField), [
+        draft.kind, draft.field, draft.entity, draft.fieldType, realField,
+        // The strategy is the one choice the schema itself depends on: what it asks for next
+        // only exists once filling was chosen. Every other choice is read via draftRef in the handler.
+        draft.kind === 'setDefault' ? draft.strategy : undefined,
     ]);
 
     const handleChange = useCallback((next: IValues) => {
@@ -49,23 +61,50 @@ export default function FieldMigrationDecisionRow({ draft, onChange }: Props) {
                 values={values}
                 onChange={handleChange}
                 publishContext={false}
+                // The row persists through onChange into the draft; the review modal's own
+                // "Apply & save" is what commits. A save button here does nothing.
+                showSaveButton={false}
             />
         </Box>
     );
 }
 
 
-function buildForm(draft: DraftFieldMigration): { schema: ISchema; values: IValues; header: string } {
+function buildForm(draft: DraftFieldMigration, realField?: IField): { schema: ISchema; values: IValues; header: string } {
     const label = `${draft.entity || "?"}.${draft.field}`;
     const enumField = (name: string, fieldLabel: string, items: Record<string, string>, def: string) => ({
         _hid: generateTemporaryHid("Field__enumeration"),
         type: "field", fieldType: "enumeration", bundle: BUNDLE,
         name, label: fieldLabel, items, defaultValue: def,
     });
-    const typedField = (name: string, fieldLabel: string, fieldType: string) => ({
-        _hid: generateTemporaryHid(`Field__${fieldType}`),
-        type: "field", fieldType, bundle: BUNDLE, name, label: fieldLabel, optional: true,
-    });
+    /**
+     * The input the operator types the fill value into.
+     *
+     * Built from the field's real definition where we have it, so the value is entered with the very
+     * widget the record uses — a tag picker with its actual options, a reference picker against its
+     * actual target. A definition synthesised from the type name alone has no `items`, no `fields`
+     * and no `reference`, which leaves those widgets with nothing to render and an Add button that
+     * does nothing.
+     *
+     * A fresh `_hid` every call: this runs twice per row (the value, and the value inside each
+     * conditional branch) and the Form keys its inputs by hid. The levers that would lock the input
+     * are stripped — the field may be protected or disabled in its own right, but here it is just an
+     * input, and it must accept a value even where the field itself no longer would.
+     */
+    const typedField = (name: string, fieldLabel: string, fieldType: string) =>
+        realField && realField.fieldType === fieldType
+            ? {
+                ...realField,
+                _hid: generateTemporaryHid(`Field__${fieldType}`),
+                name, label: fieldLabel, optional: true,
+                protected: undefined,
+                defaultValue: undefined,
+                options: { ...(realField as { options?: Record<string, unknown> }).options, disabled: undefined },
+            }
+            : {
+                _hid: generateTemporaryHid(`Field__${fieldType}`),
+                type: "field", fieldType, bundle: BUNDLE, name, label: fieldLabel, optional: true,
+            };
     const boolField = (name: string, fieldLabel: string) => ({
         _hid: generateTemporaryHid("Field__boolean"),
         type: "field", fieldType: "boolean", bundle: BUNDLE, name, label: fieldLabel, defaultValue: false,
@@ -96,30 +135,47 @@ function buildForm(draft: DraftFieldMigration): { schema: ISchema; values: IValu
             };
         case "setDefault": {
             const valueType = draft.fieldType || "string";
+
+            // What to fill the records with is only asked once filling was chosen. Shown
+            // unconditionally it reads as a second, separate setting — for a boolean field the value
+            // even renders as a checkbox next to the strategy, so which was which was a guess.
+            const fillWith = draft.strategy !== "fill" ? {} : {
+                value: typedField("value", "Value to fill them with", valueType),
+                branches: {
+                    _hid: generateTemporaryHid("Field__multiple"),
+                    type: "field", fieldType: "multiple", bundle: BUNDLE,
+                    name: "branches", label: "Exceptions — the first matching one wins", optional: true,
+                    // A document, not a block: an exception needs a condition AND a value together,
+                    // where a block is an exclusive choice between variants.
+                    items: {
+                        _hid: generateTemporaryHid("Field__document"),
+                        type: "field", fieldType: "document", bundle: BUNDLE, name: "branch", label: "Exception",
+                        fields: {
+                            filter: { _hid: generateTemporaryHid("Field__filter"), type: "field", fieldType: "filter", bundle: BUNDLE, name: "filter", label: "For records matching", optional: true },
+                            value: typedField("value", "use this value instead", valueType),
+                        },
+                    },
+                },
+            };
+
             return {
-                header: `Default value ${label}`,
+                header: `Existing records · ${label}`,
                 values: {
                     _hid: "",
-                    backfill: draft.backfill ?? false,
+                    strategy: draft.strategy ?? "none",
                     value: draft.value,
                     branches: draft.branches ?? [],
                 },
                 schema: {
-                    backfill: boolField("backfill", "Backfill existing records"),
-                    value: typedField("value", "Fill value", valueType),
-                    branches: {
-                        _hid: generateTemporaryHid("Field__multiple"),
-                        type: "field", fieldType: "multiple", bundle: BUNDLE,
-                        name: "branches", label: "Conditional overrides (first match wins)", optional: true,
-                        items: {
-                            _hid: generateTemporaryHid("Field__block"),
-                            type: "field", fieldType: "block", bundle: BUNDLE, name: "branch", label: "Override",
-                            fields: {
-                                filter: { _hid: generateTemporaryHid("Field__filter"), type: "field", fieldType: "filter", bundle: BUNDLE, name: "filter", label: "When", optional: true },
-                                value: typedField("value", "Use value", valueType),
-                            },
-                        },
-                    },
+                    // A dropdown, like every other decision has — and the third option is the one
+                    // that makes the conflict go away instead of resolving it: a field nobody has to
+                    // fill leaves the existing records valid as they are.
+                    strategy: enumField("strategy", "Records without a value", {
+                        none: "Leave them as they are",
+                        fill: "Fill them with a value",
+                        optional: "Make the field optional instead",
+                    }, "none"),
+                    ...fillWith,
                 } as unknown as ISchema,
             };
         }
@@ -141,7 +197,7 @@ function mergeChoice(draft: DraftFieldMigration, values: IValues): DraftFieldMig
         case "setDefault":
             return {
                 ...draft,
-                backfill: Boolean(values.backfill),
+                strategy: (values.strategy as "fill" | "optional" | "none" | undefined) ?? "none",
                 value: values.value,
                 branches: Array.isArray(values.branches) ? (values.branches as Array<{ filter: IFilter; value: unknown }>) : draft.branches,
             };

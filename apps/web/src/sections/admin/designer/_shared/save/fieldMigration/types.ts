@@ -9,7 +9,17 @@ import type { IFieldMigrationDecision, IFilter } from 'herp-types';
 export type DraftFieldMigration = { _fieldHid: string; entity: string; fieldType?: string } & (
     | { kind: 'rename'; field: string; from: string; to: string; strategy?: 'move' | 'drop' }
     | { kind: 'changeType'; field: string; fromType: string; toType: string; convert?: 'toString' | 'toNumber' | 'toBoolean' | 'toDate' | 'keep' | 'drop' }
-    | { kind: 'setDefault'; field: string; backfill?: boolean; value?: unknown; branches?: Array<{ filter: IFilter; value: unknown }> }
+    | { kind: 'setDefault'; field: string; value?: unknown; branches?: Array<{ filter: IFilter; value: unknown }>;
+        /**
+         * What to do about the records that hold no value. `fill` writes one into them, `optional`
+         * takes the requirement away instead so they are valid as they are, `none` leaves them
+         * incomplete. Only `fill` produces anything for the API — `optional` is resolved before the
+         * save by making the field optional, which is why it never becomes a decision.
+         */
+        strategy?: 'fill' | 'optional' | 'none';
+        /** The field is being created, not changed. Web-only: the save gate uses it to drop the
+         *  question when the entity holds no records yet, and it never reaches the wire. */
+        isNewField?: boolean }
     | { kind: 'remove'; field: string; strategy?: 'drop' | 'keep' }
 );
 
@@ -21,7 +31,7 @@ export function toDecision(draft: DraftFieldMigration): IFieldMigrationDecision 
         case 'changeType':
             return { kind: 'changeType', entity: draft.entity, field: draft.field, fromType: draft.fromType, toType: draft.toType, convert: draft.convert ?? 'keep' };
         case 'setDefault':
-            return { kind: 'setDefault', entity: draft.entity, field: draft.field, backfill: draft.backfill ?? false, value: draft.value, branches: draft.branches };
+            return { kind: 'setDefault', entity: draft.entity, field: draft.field, backfill: draft.strategy === 'fill', value: draft.value, branches: draft.branches };
         case 'remove':
             return { kind: 'remove', entity: draft.entity, field: draft.field, strategy: draft.strategy ?? 'drop' };
     }

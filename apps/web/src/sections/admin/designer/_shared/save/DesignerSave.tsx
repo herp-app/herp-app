@@ -10,11 +10,12 @@ import React, {
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import Axios from 'axios';
 import type { IField, IFieldWidget, IValues, IFieldMigrationDecision } from 'herp-types';
-import type { DraftFieldMigration } from './fieldMigration/types';
+import { toDecision, type DraftFieldMigration } from './fieldMigration/types';
 import Config from '../../../../../Config';
 import { queryClient } from '../../../../../Initializer';
 import { getLabel } from '../../../../../utils/helper';
 import { useFieldResolver } from '../field/FieldResolver';
+import type { DesignerStoreApi } from '../field/DesignerStore';
 import {
     type ChangeOp,
     type DesignerChange,
@@ -90,9 +91,80 @@ export interface SaveOptions {
      * abort the save with the change-set intact. If field migrations are detected but no handler is
      * wired, the save throws — every real save entry point wires this.
      */
-    onMigrationReview?: (drafts: Array<DraftFieldMigration>) => Promise<Array<IFieldMigrationDecision> | 'cancel'>;
+    onMigrationReview?: (drafts: Array<DraftFieldMigration>) => Promise<Array<DraftFieldMigration> | 'cancel'>;
     /** The entity a field edit belongs to, so its data migrations can name the target collection. */
     entityName?: string;
+    /** That entity's bundle (hid). Only used to ask whether it holds any records yet. */
+    entityBundle?: string;
+}
+
+/**
+ * Drop the "a new required field needs a value" question for an entity that holds no records.
+ *
+ * Nearly every field is required, so asking on every creation would make the review a reflex to
+ * click away — and on an entity being built for the first time there is genuinely nothing to fill.
+ * Asking exactly when something exists to fill keeps the question meaningful.
+ *
+ * One count, only when such a draft is present, and only when the caller said which entity this is.
+ * Any failure keeps the drafts: being asked needlessly is a nuisance, not being asked silently
+ * leaves records short of a value they are supposed to have.
+ */
+async function withoutEmptyEntityCreates(
+    drafts: Array<DraftFieldMigration>,
+    options?: SaveOptions,
+): Promise<Array<DraftFieldMigration>> {
+    const creates = drafts.filter((draft) => draft.kind === 'setDefault' && draft.isNewField);
+    if (creates.length === 0) {
+        return drafts;
+    }
+
+    const entityName = options?.entityName;
+    const bundleHid = options?.entityBundle;
+    if (!entityName || !bundleHid) {
+        return drafts;
+    }
+
+    try {
+        const bundle = await Axios.get<{ name?: string }>(`${Config.backend_uri}/bundles/${bundleHid}`);
+        const bundleName = bundle.data?.name;
+        if (!bundleName) {
+            return drafts;
+        }
+
+        // limit=1 because only the count is wanted — `length` is a countDocuments, not the page size.
+        const content = await Axios.get<{ length?: number }>(
+            `${Config.backend_uri}/content/${bundleName}/${entityName}?limit=1`,
+        );
+        if ((content.data?.length ?? 0) > 0) {
+            return drafts;
+        }
+        return drafts.filter((draft) => !(draft.kind === 'setDefault' && draft.isNewField));
+    } catch {
+        return drafts;
+    }
+}
+
+/**
+ * Take the requirement off a field before it is sent.
+ *
+ * Both places have to learn it: the snapshot is what goes over the wire in a moment, and the store is
+ * what the designer keeps showing afterwards — a field saved as optional that still reads "required"
+ * in the editor would be the next bug report.
+ */
+function makeFieldOptional(
+    fieldHid: string,
+    snap: ChangeStoreSnapshot,
+    store: DesignerStoreApi | null,
+): void {
+    const op = snap.field?.[fieldHid];
+    if (op && (op.kind === 'create' || op.kind === 'update') && op.data && typeof op.data === 'object') {
+        (op.data as Record<string, unknown>).optional = true;
+    }
+
+    const current = store?.getState().fields[fieldHid];
+    if (current) {
+        store?.setField({ ...current, optional: true } as IField);
+    }
 }
 
 export interface DesignerSaveRef {
@@ -325,11 +397,15 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
         let aborted = false;
 
         // Field data-migration review gate: capture the user's data strategies BEFORE any op is sent.
-        // rename/changeType/setDefault ride the field PUT (keyed by field hid); remove rides the
-        // entity PUT. Decisions are transmitted per op as `__migration` in sendOp.
+        // rename/changeType/setDefault on an EXISTING field ride the field PUT (keyed by field hid);
+        // removals and the backfill of a NEWLY created field ride the entity PUT. The new field has
+        // no hid to key on yet — only a temp one — and its backfill cannot run before the entity
+        // links it under a name, which is what that PUT does. Decisions are transmitted per op as
+        // `__migration` in sendOp.
         const fieldMigrations = new Map<string, IFieldMigrationDecision[]>();
         const entityMigrations: IFieldMigrationDecision[] = [];
-        const drafts = storeRef.current?.getMigrationDrafts({ entity: options?.entityName ?? '' }) ?? [];
+        const allDrafts = storeRef.current?.getMigrationDrafts({ entity: options?.entityName ?? '' }) ?? [];
+        const drafts = await withoutEmptyEntityCreates(allDrafts, options);
         if (drafts.length > 0) {
             if (!options?.onMigrationReview) {
                 throw new Error('Field changes require data-migration decisions but no review handler is wired.');
@@ -339,17 +415,25 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                 onProgress?.({ phase: 'aborted', results });
                 return results;
             }
-            resolved.forEach((decision, i) => {
-                const draft = drafts[i];
-                if (!draft) return;
-                if (draft.kind === 'remove') {
+            for (const draft of resolved) {
+                // "Make the field optional instead" is not a data strategy — it takes the conflict
+                // away rather than resolving it, so the records that hold no value are valid as they
+                // are. Applied here, before anything is sent: the field simply goes out optional and
+                // no data operation is produced at all.
+                if (draft.kind === 'setDefault' && draft.strategy === 'optional') {
+                    makeFieldOptional(draft._fieldHid, snap, storeRef.current);
+                    continue;
+                }
+
+                const decision = toDecision(draft);
+                if (draft.kind === 'remove' || (draft.kind === 'setDefault' && draft.isNewField)) {
                     entityMigrations.push(decision);
                 } else {
                     const existing = fieldMigrations.get(draft._fieldHid) ?? [];
                     existing.push(decision);
                     fieldMigrations.set(draft._fieldHid, existing);
                 }
-            });
+            }
         }
 
         outer: for (const type of SAVE_ORDER) {

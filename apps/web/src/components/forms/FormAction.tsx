@@ -167,7 +167,10 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
 
         // Validate the data with the schema
         const validation = getSchemaValidation(schema, {mode: formConfiguration?.mode});
-        validation.validate(toSave).then(valid => {
+        // `abortEarly: false` so every unsatisfied field is marked, not just the first one the
+        // validator happened to reach — a form that reports one error at a time makes the user
+        // discover the rest one save at a time.
+        validation.validate(toSave, { abortEarly: false }).then(valid => {
             if (!onSubmit) return;
             onSubmit(valid as IValues, dispatch).then(() => {
                 if (callback) callback(true);
@@ -175,9 +178,12 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
                 if (callback) callback(false);
             });
         }).catch(error => {
-            const path = _.toPath(error.path);
-            formActions.touched(path);
-            formActions.setError(path, error.message);
+            const issues = Array.isArray(error?.inner) && error.inner.length > 0 ? error.inner : [error];
+            for (const issue of issues) {
+                const path = _.toPath(issue.path ?? '');
+                formActions.touched(path);
+                formActions.setError(path, issue.message);
+            }
             if (callback) callback(false);
         });
 
