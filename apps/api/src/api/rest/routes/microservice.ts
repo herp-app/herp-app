@@ -228,9 +228,9 @@ export function routeMicroservices(fastify: FastifyInstance) {
 
     fastify.route<{ Params: { id: string } }>({
         method: 'GET',
-        url: '/api/services/:id/update',
+        url: '/api/services/:id/update/review',
         schema: {
-            description: 'What a pending update would apply — asks the candidate, not the running service, and arms the consent for installing it',
+            description: 'What a pending update would apply — describes the new package, not the running service, and arms the consent for installing it',
             tags: ['microservices'],
             response: 200,
             security: [
@@ -296,7 +296,7 @@ export function routeMicroservices(fastify: FastifyInstance) {
 
     fastify.route<{ Params: { id: string } }>({
         method: 'GET',
-        url: '/api/services/:id/update/candidate',
+        url: '/api/services/:id/update',
         schema: {
             description: 'Whether a newer version is waiting to be installed — read-only, unlike the update review, which records the operator\'s consent',
             tags: ['microservices'],
@@ -316,7 +316,7 @@ export function routeMicroservices(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             try {
-                const pending = await MicroserviceResolver.getInstance().getUpdateCandidate(request.params.id, request.User);
+                const pending = await MicroserviceResolver.getInstance().getPendingUpdate(request.params.id, request.User);
                 // Always 200: "nothing pending" is the normal answer, not a failure, and a polling
                 // card should not have to tell a 404 from a service that disappeared.
                 reply.status(200).send(pending);
@@ -332,9 +332,9 @@ export function routeMicroservices(fastify: FastifyInstance) {
 
     fastify.route<{ Params: { id: string } }>({
         method: 'POST',
-        url: '/api/services/:id/update/candidate',
+        url: '/api/services/:id/update/check',
         schema: {
-            description: 'Bring up the version an update would install, so it can be inspected before committing to it',
+            description: 'Fetch the service image again and report whether it brings a newer version. Nothing is started.',
             tags: ['microservices'],
             response: 200,
             security: [
@@ -352,44 +352,8 @@ export function routeMicroservices(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             try {
-                const candidate = await MicroserviceResolver.getInstance().startUpdateCandidate(request.params.id, request.User);
-                reply.status(200).send(candidate ?? { started: false });
-            } catch (e) {
-                if (e instanceof ServiceError) {
-                    replyServiceError(reply, e);
-                    return;
-                }
-                throw e;
-            }
-        },
-    });
-
-    fastify.route<{ Params: { id: string } }>({
-        method: 'DELETE',
-        url: '/api/services/:id/update/candidate',
-        schema: {
-            description: 'Take the candidate down again — the operator looked and did not update',
-            tags: ['microservices'],
-            response: 200,
-            security: [
-                {
-                    Authorization: [],
-                },
-            ],
-            params: {
-                type: 'object',
-                properties: {
-                    id: { type: 'string' },
-                },
-                additionalProperties: false,
-            },
-        },
-        handler: async function (request, reply) {
-            try {
-                const stopped = await MicroserviceResolver.getInstance().stopUpdateCandidate(request.params.id, request.User);
-                // `false` is a normal answer, not a failure: there was nothing to take down, or the
-                // candidate is the running service and taking it down would mean an outage.
-                reply.status(200).send({ stopped });
+                const pending = await MicroserviceResolver.getInstance().checkForUpdate(request.params.id, request.User);
+                reply.status(200).send(pending);
             } catch (e) {
                 if (e instanceof ServiceError) {
                     replyServiceError(reply, e);

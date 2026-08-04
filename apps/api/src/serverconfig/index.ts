@@ -103,8 +103,25 @@ export interface IContainerRuntimeConfiguration {
    *  the container so credentials survive container recreation and stay editable / backup-able as
    *  plain files (like the blob store). Default `data/services` (relative to the api cwd). */
   serviceDataPath?: string;
-  /** Path inside the container where the service keeps its config folder — the developer's
-   *  convention, bind-mounted from the host. Default `/app/configuration`. */
+  /**
+   * How the api is reached *from inside* the container network, e.g. `http://herp-api:5050`.
+   *
+   * Written into a managed service's configuration alongside its credentials, so its traffic stays
+   * on the internal network instead of going out and back in through the public address — which is
+   * what makes the firewall rules simple: services never need to reach the outside at all.
+   *
+   * Left unset, the api's own container hostname is used, which docker's embedded DNS resolves
+   * within a user-defined network. Set it whenever that guess would be wrong — an api behind a
+   * proxy, a differently named container, a port that is not the one it serves on.
+   */
+  apiAddress?: string;
+  /**
+   * Path inside the container the service's config folder is bind-mounted to.
+   *
+   * Normally left unset: the path is derived from the image's own `WORKDIR`, which is where the SDK
+   * reads and writes from, so neither side has to be told where the other looks. Set it only for an
+   * image that keeps its configuration somewhere else than its working directory.
+   */
   configMountPath?: string;
 }
 
@@ -134,7 +151,7 @@ export function getConfigurationManagement(): IConfigurationManagement {
 
 export function getContainerRuntimeConfig(): IContainerRuntimeConfiguration {
   const config = nconf.get("containerRuntime") ?? {};
-  return { provider: "none", socketPath: "/var/run/docker.sock", serviceDataPath: "data/services", configMountPath: "/app/configuration", ...config };
+  return { provider: "none", socketPath: "/var/run/docker.sock", serviceDataPath: "data/services", ...config };
 }
 
 export function getBlobConfig(): IBlobConfiguration {

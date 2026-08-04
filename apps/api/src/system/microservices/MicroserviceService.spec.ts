@@ -8,6 +8,12 @@ import UserService from '../user/UserService.js';
 import Microservice, { type IMicroservice } from './Microservice.js';
 import MicroserviceService, { type IMicroserviceInstallation } from './MicroserviceService.js';
 import ContentGenerator from '../../../test/ContentGenerator.js';
+import * as yaml from 'js-yaml';
+import * as Fs from 'fs';
+import * as Os from 'os';
+import * as Path from 'path';
+import nconf from 'nconf';
+import type { IServiceFile } from 'herp-types/service';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import FakeContainerRuntime from './runtime/FakeContainerRuntime.js';
 import NoneContainerRuntime from './runtime/NoneContainerRuntime.js';
@@ -162,7 +168,8 @@ describe('Microservice Service Tests', () => {
     });
 
 
-    // Three routes lead to a pending update and the caller should not have to care which.
+    // An update is a difference between what the package says and what the configuration is at. For
+    // a service the core does not run, the package is whatever registered.
     it('reports a pending update when the running version is ahead of the configuration', async () => {
         // Arrange
         const microserviceService = MicroserviceService.getInstance();
@@ -175,112 +182,13 @@ describe('Microservice Service Tests', () => {
 
         // Nothing pending while the two agree.
         installed.values.version = '1.0.0';
-        expect(microserviceService.getPendingUpdate(serviceHid)).toBeUndefined();
+        expect(await microserviceService.getPendingUpdate(serviceHid)).toBeUndefined();
 
-        // Act — the container was swapped and registered a newer version.
+        // Act — the service came back reporting a newer version.
         installed.values.version = '1.1.0';
 
         // Assert
-        expect(microserviceService.getPendingUpdate(serviceHid)).toMatchObject({ version: '1.1.0' });
-    });
-
-
-    // The bookkeeping of which address a candidate was started on lives in memory, the container
-    // does not. After an api restart the registration must still not be mistaken for a refresh.
-    it('recognises a candidate from the version alone, without prior bookkeeping', async () => {
-        // Arrange
-        const microserviceService = MicroserviceService.getInstance();
-        await microserviceService.init();
-
-        const serviceHid = String(microservice1._hid);
-        const read = () => microserviceService.getMicroservices().data
-            .find((entry) => entry.name === microservice1.name)!.values;
-        read().installedVersion = '1.0.0';
-        read().version = '1.0.0';
-        const before = { ...read() };
-
-        // Act — no expectCandidateRegistration call: the core has forgotten it started this.
-        await microserviceService.registerMicroservice({
-            ...microservice1,
-            host: 'somewhere-else',
-            port: 6101,
-            version: '1.1.0',
-        } as IMicroservice);
-
-        // Assert
-        expect(microserviceService.getCandidate(serviceHid)).toMatchObject({ version: '1.1.0' });
-        expect(read().host).toBe(before.host);
-        expect(read().version).toBe('1.0.0');
-    });
-
-
-    // A candidate is a second container of an installed service, started to inspect its update. The
-    // running service must keep its address — routing to the candidate would take it offline.
-    it('records a candidate without touching the installed record', async () => {
-        // Arrange
-        const microserviceService = MicroserviceService.getInstance();
-        await microserviceService.init();
-
-        const serviceHid = String(microservice1._hid);
-        const read = () => microserviceService.getMicroservices().data
-            .find((entry) => entry.name === microservice1.name)!.values;
-        const before = { ...read() };
-
-        microserviceService.expectCandidateRegistration(
-            serviceHid,
-            { host: 'shipping-candidate', port: 6101 },
-            { image: 'registry.his/herp/shipping:dev', containerId: 'container-2', alias: 'shipping-candidate' },
-        );
-
-        // Act
-        await microserviceService.registerMicroservice({
-            ...microservice1,
-            host: 'shipping-candidate',
-            port: 6101,
-            version: '1.1.0',
-        } as IMicroservice);
-
-        // Assert
-        const candidate = microserviceService.getCandidate(serviceHid);
-        expect(candidate).toMatchObject({ version: '1.1.0', host: 'shipping-candidate', port: 6101 });
-
-        const after = read();
-        expect(after.host).toBe(before.host);
-        expect(after.port).toBe(before.port);
-        expect(after.version).toBe(before.version);
-    });
-
-    // Pulling a moving tag is how an operator asks whether there is an update, and the common answer
-    // is "you already have this". Reporting that as pending would walk the whole update flow and,
-    // worse, write a version the migrations never ran for.
-    it('does not report a candidate that turned out to be the installed version', async () => {
-        // Arrange
-        const microserviceService = MicroserviceService.getInstance();
-        await microserviceService.init();
-
-        const serviceHid = String(microservice1._hid);
-        const read = () => microserviceService.getMicroservices().data
-            .find((entry) => entry.name === microservice1.name)!.values;
-        read().installedVersion = '1.0.0';
-        read().version = '1.0.0';
-
-        microserviceService.expectCandidateRegistration(
-            serviceHid,
-            { host: 'shipping-candidate', port: 6101 },
-            { image: 'registry.his/herp/shipping:dev', containerId: 'container-2', alias: 'shipping-candidate' },
-        );
-
-        // Act — the pulled image is the same build that is already running.
-        await microserviceService.registerMicroservice({
-            ...microservice1,
-            host: 'shipping-candidate',
-            port: 6101,
-            version: '1.0.0',
-        } as IMicroservice);
-
-        // Assert — booked, so it can be cleaned up, but not offered as an update.
-        expect(microserviceService.getCandidate(serviceHid)).toMatchObject({ version: '1.0.0' });
-        expect(microserviceService.getPendingUpdate(serviceHid)).toBeUndefined();
+        expect(await microserviceService.getPendingUpdate(serviceHid)).toMatchObject({ version: '1.1.0' });
     });
 
 
@@ -299,52 +207,10 @@ describe('Microservice Service Tests', () => {
         read().installed = true;
         read().version = '1.0.0';
 
-        microserviceService.expectCandidateRegistration(
-            serviceHid,
-            { host: 'shipping-candidate', port: 6101 },
-            { image: 'registry.his/herp/shipping:dev', containerId: 'container-2', alias: 'shipping-candidate' },
-        );
-
-        // Act — same version as the record: without the fallback this would look like an update.
-        await microserviceService.registerMicroservice({
-            ...microservice1,
-            host: 'shipping-candidate',
-            port: 6101,
-            version: '1.0.0',
-        } as IMicroservice);
-
-        // Assert
-        expect(microserviceService.getPendingUpdate(serviceHid)).toBeUndefined();
+        // Act & Assert — same version as the record: without the fallback this would look like an update.
+        expect(await microserviceService.getPendingUpdate(serviceHid)).toBeUndefined();
     });
 
-
-    // A candidate booked from the version alone is a record, not a container: the new code is already
-    // what is running. Mistaking it for one sends the update into a container swap it cannot perform
-    // — and the swap is the last step, so the migrations have already run by the time it fails.
-    it('has nothing to stop for a candidate the core did not start', async () => {
-        // Arrange
-        const microserviceService = MicroserviceService.getInstance();
-        await microserviceService.init();
-
-        const serviceHid = String(microservice1._hid);
-        const read = () => microserviceService.getMicroservices().data
-            .find((entry) => entry.name === microservice1.name)!.values;
-        read().installedVersion = '1.0.0';
-        read().version = '1.0.0';
-
-        await microserviceService.registerMicroservice({
-            ...microservice1,
-            version: '1.1.0',
-        } as IMicroservice);
-        expect(microserviceService.getCandidate(serviceHid)).toMatchObject({ version: '1.1.0', containerId: '' });
-
-        // Act
-        const stopped = await microserviceService.stopUpdateCandidate(serviceHid);
-
-        // Assert — the candidate survives, so the update stays reachable.
-        expect(stopped).toBe(false);
-        expect(microserviceService.getCandidate(serviceHid)).toMatchObject({ version: '1.1.0' });
-    });
 
     describe('managed containers', () => {
         let runtime: FakeContainerRuntime;
@@ -359,6 +225,35 @@ describe('Microservice Service Tests', () => {
             ContainerRuntimeService.getInstance().setHostReachable(undefined);
         });
 
+        const IMAGE = 'ghcr.io/acme/shipping:1.0.0';
+        const WORKDIR = '/repo/apps/services/shipping';
+
+        /** Fill an image with what a service package holds: a manifest, and whatever folders it names. */
+        const packaged = (
+            manifest: Record<string, unknown> = {},
+            folders: Record<string, Array<IServiceFile>> = {},
+            image = IMAGE,
+        ): void => {
+            runtime.workingDirectories.set(image, WORKDIR);
+
+            const contents = new Map<string, Array<IServiceFile>>();
+            contents.set(`${WORKDIR}/manifest.yml`, [{
+                name: 'manifest.yml',
+                content: yaml.dump({
+                    name: 'shipping-svc',
+                    label: 'Shipping',
+                    hid: 'Microservice.5e464570b8bb5fe826742222',
+                    bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                    version: '1.0.0',
+                    ...manifest,
+                }),
+            }]);
+            for (const [folder, files] of Object.entries(folders)) {
+                contents.set(`${WORKDIR}/${folder}`, files);
+            }
+            runtime.imageFiles.set(image, contents);
+        };
+
         const registration = (host: string): IMicroservice => ({
             _hid: 'Microservice.5e464570b8bb5fe826742222',
             label: 'Shipping',
@@ -371,128 +266,127 @@ describe('Microservice Service Tests', () => {
             endpoints: [],
         });
 
-        it('pulls the image and starts the container as a background provisioning', async () => {
+
+        // The whole point of reading the image instead of running it: adding a service is now a
+        // decision the operator gets to make *before* any of its code has executed.
+        it('adds a service without starting anything', async () => {
+            packaged();
             const service = MicroserviceService.getInstance();
-            const { provisioningId, alias } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
+
+            const { provisioningId, alias } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
             await service.awaitProvisioning(provisioningId);
 
             expect(alias).toBe('shipping-svc');
-            expect(runtime.pulled).toEqual(['ghcr.io/acme/shipping:1.0.0']);
-            expect(runtime.calls.map((call) => call.op)).toContain('run');
+            expect(runtime.pulled).toEqual([IMAGE]);
+            expect(runtime.calls.map((call) => call.op)).not.toContain('run');
 
             const provisioning = await service.getProvisioning(provisioningId);
             expect(provisioning?.steps.map((step) => [step.key, step.status])).toEqual([
                 ['pull', 'done'],
-                ['run', 'done'],
-                ['register', 'running'],
+                ['read', 'done'],
+                ['record', 'done'],
             ]);
-            expect(provisioning?.overall).toBe('running');
-            // Production topology: reachable by alias, no host port published.
-            expect(runtime.getContainer(provisioning!.containerId!)?.spec.env).toEqual({ HERP_SERVICE_HOST: 'shipping-svc' });
-            expect(runtime.getContainer(provisioning!.containerId!)?.spec.ports).toBeUndefined();
-            // No Microservice record yet — that materializes on self-registration.
-            expect(service.getMicroservices().data.find((microservice) => microservice.host === 'shipping-svc')).toBeUndefined();
+            expect(provisioning?.overall).toBe('registered');
         });
 
-        it('bind-mounts a persistent host config folder into the container', async () => {
+
+        it('writes the record from what the package declares', async () => {
+            packaged({ label: 'Shipping Manager', description: 'Parcels', version: '1.4.0' });
             const service = MicroserviceService.getInstance();
-            const { provisioningId } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
+
+            const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc', pullSource: 'ghcr.io' });
+            await service.awaitProvisioning(provisioningId);
+
+            const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+            expect(added.values).toMatchObject({
+                label: 'Shipping Manager',
+                description: 'Parcels',
+                version: '1.4.0',
+                bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                // The address is the core's: it will run the container under this alias.
+                host: 'shipping-svc',
+                port: 6100,
+                managed: true,
+                image: IMAGE,
+                pullSource: 'ghcr.io',
+                installed: false,
+            });
+        });
+
+
+        it('reads the configuration the package ships', async () => {
+            packaged({}, {
+                config: [{ name: 'carrier.field.yml', content: 'type: field\n_hid: Field__string.abc\nname: carrier\n' }],
+            });
+            const service = MicroserviceService.getInstance();
+
+            const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+            await service.awaitProvisioning(provisioningId);
+            const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+
+            const info = await service.getInstallInfo(added._hid.toString());
+            expect(info.configurations).toEqual([{ type: 'field', _hid: 'Field__string.abc', name: 'carrier' }]);
+        });
+
+
+        // Without a manifest an image says nothing about what it is, and the core would have to
+        // start it to find out — which is the thing being avoided.
+        it('refuses an image that says nothing about itself', async () => {
+            runtime.workingDirectories.set(IMAGE, WORKDIR);
+            const service = MicroserviceService.getInstance();
+
+            const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
             await service.awaitProvisioning(provisioningId);
 
             const provisioning = await service.getProvisioning(provisioningId);
-            const mount = runtime.getContainer(provisioning!.containerId!)?.spec.configMount;
-            expect(mount?.containerPath).toBe('/app/configuration');
-            expect(mount?.hostPath.endsWith('/shipping-svc/configuration')).toBe(true);
+            expect(provisioning?.steps.find((step) => step.key === 'read')?.status).toBe('error');
+            expect(provisioning?.overall).toBe('failed');
+            expect(provisioning?.logs.some((line) => line.includes('manifest.yml'))).toBe(true);
         });
 
+
         it('derives the container alias from the image when no name is given', async () => {
+            packaged();
             const service = MicroserviceService.getInstance();
-            const { provisioningId, alias } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0' });
+
+            const { provisioningId, alias } = service.addManagedService({ image: IMAGE });
             await service.awaitProvisioning(provisioningId);
 
             expect(alias).toBe('shipping');
-            const provisioning = await service.getProvisioning(provisioningId);
-            expect(runtime.getContainer(provisioning!.containerId!)?.spec.env).toEqual({ HERP_SERVICE_HOST: 'shipping' });
+            const added = service.getMicroservices().data.find((entry) => entry.host === 'shipping');
+            expect(added).toBeDefined();
         });
 
-        it('publishes the port and self-registers localhost in host-reachable (dev) mode', async () => {
+
+        // A host-run api cannot reach a container by its network alias, so the service is recorded
+        // at the address that api will actually be able to call.
+        it('records localhost in host-reachable (dev) mode', async () => {
             ContainerRuntimeService.getInstance().setHostReachable(true);
+            packaged();
             const service = MicroserviceService.getInstance();
 
-            const { provisioningId } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
-            await service.awaitProvisioning(provisioningId);
-            const provisioning = await service.getProvisioning(provisioningId);
-            const containerId = provisioning!.containerId!;
-
-            // Dev topology: publish the container port to the host, report localhost, and point the
-            // service's connector back at the host-run api via host.docker.internal.
-            expect(runtime.getContainer(containerId)?.spec.env).toMatchObject({
-                HERP_SERVICE_HOST: 'localhost',
-                HERP_API_HOST: 'http://host.docker.internal',
-            });
-            expect(runtime.getContainer(containerId)?.spec.ports).toEqual([{ host: 6100, container: 6100 }]);
-
-            // The service self-registers localhost:6100 — correlate by host:port and attach the ledger.
-            const registered = await service.registerMicroservice({ ...registration('localhost'), port: 6100 });
-            expect(registered.managed).toBe(true);
-            expect(registered.containerId).toBe(containerId);
-        });
-
-        it('attaches the container ledger when the managed container self-registers', async () => {
-            const service = MicroserviceService.getInstance();
-            const { provisioningId } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc', pullSource: 'ghcr.io' });
-            await service.awaitProvisioning(provisioningId);
-            const provisioning = await service.getProvisioning(provisioningId);
-
-            const registered = await service.registerMicroservice(registration('shipping-svc'));
-
-            expect(registered.managed).toBe(true);
-            expect(registered.containerId).toBe(provisioning!.containerId);
-            expect(registered.image).toBe('ghcr.io/acme/shipping:1.0.0');
-            expect(registered.pullSource).toBe('ghcr.io');
-        });
-
-        it('leaves an external self-registered service unmanaged', async () => {
-            const service = MicroserviceService.getInstance();
-            const registered = await service.registerMicroservice(registration('127.0.0.1:6100'));
-
-            expect(registered.managed).toBe(false);
-            expect(registered.containerId).toBeUndefined();
-        });
-
-        it('starts, stops and restarts a managed container and persists the status', async () => {
-            const service = MicroserviceService.getInstance();
-            const { provisioningId } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
-            await service.awaitProvisioning(provisioningId);
-            const registered = await service.registerMicroservice(registration('shipping-svc'));
-            const id = registered._hid.toString();
-
-            const stopped = await service.stopService(id);
-            expect(runtime.calls.map((call) => call.op)).toContain('stop');
-            expect(stopped.containerStatus).toBe('exited');
-
-            const started = await service.startService(id);
-            expect(started.containerStatus).toBe('running');
-
-            const restarted = await service.restartService(id);
-            expect(restarted.containerStatus).toBe('running');
-        });
-
-        it('reports provisioning progress and flips to registered', async () => {
-            const service = MicroserviceService.getInstance();
-            const { provisioningId } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
+            const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
             await service.awaitProvisioning(provisioningId);
 
-            const before = await service.getProvisioning(provisioningId);
-            expect(before?.overall).toBe('running');
-            expect(before?.steps.find((step) => step.key === 'register')?.status).toBe('running');
-
-            const registered = await service.registerMicroservice(registration('shipping-svc'));
-            const after = await service.getProvisioning(provisioningId);
-            expect(after?.overall).toBe('registered');
-            expect(after?.steps.find((step) => step.key === 'register')?.status).toBe('done');
-            expect(after?.serviceId).toBe(registered._hid.toString());
+            const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+            expect(added.values).toMatchObject({ host: 'localhost', port: 6100 });
         });
+
+
+        it('refuses to add a service the instance already has', async () => {
+            packaged();
+            const service = MicroserviceService.getInstance();
+            const first = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+            await service.awaitProvisioning(first.provisioningId);
+
+            const second = service.addManagedService({ image: IMAGE, name: 'shipping-again' });
+            await service.awaitProvisioning(second.provisioningId);
+
+            const provisioning = await service.getProvisioning(second.provisioningId);
+            expect(provisioning?.overall).toBe('failed');
+            expect(provisioning?.logs.some((line) => line.includes('already added'))).toBe(true);
+        });
+
 
         it('records a pull failure as an error step with a log', async () => {
             const failing = new FakeContainerRuntime();
@@ -509,27 +403,52 @@ describe('Microservice Service Tests', () => {
             expect(provisioning?.logs.some((line) => line.includes('pull boom'))).toBe(true);
         });
 
-        it('removes a provisioning container and clears it', async () => {
+
+        it('drops the record of an add that was abandoned', async () => {
+            packaged();
             const service = MicroserviceService.getInstance();
-            const { provisioningId } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
+            const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
             await service.awaitProvisioning(provisioningId);
 
             await service.removeProvisioning(provisioningId);
 
-            expect(runtime.calls.map((call) => call.op)).toContain('remove');
             expect(await service.getProvisioning(provisioningId)).toBeUndefined();
+            expect(service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')).toBeUndefined();
         });
 
-        it('reports the live container state of a managed service, unknown for a non-managed one', async () => {
+
+        // The core assigned the address and pulled the image. A registration claiming otherwise is
+        // either wrong or somebody else's — and the endpoint takes no authentication.
+        it('lets a managed service report only its version and endpoints', async () => {
+            packaged();
             const service = MicroserviceService.getInstance();
-            const { provisioningId } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
+            const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
             await service.awaitProvisioning(provisioningId);
-            const managed = await service.registerMicroservice(registration('shipping-svc'));
-            expect((await service.getContainerState(managed._hid.toString())).state).toBe('running');
 
-            const external = await service.registerMicroservice({ ...registration('127.0.0.1:6100'), _hid: 'Microservice.5e464570b8bb5fe826743333', name: 'external-svc' });
-            expect((await service.getContainerState(external._hid.toString())).state).toBe('unknown');
+            const registered = await service.registerMicroservice({
+                ...registration('attacker.example.com'),
+                port: 9999,
+                label: 'Taken over',
+                version: '1.2.0',
+            });
+
+            expect(registered.values).toMatchObject({
+                host: 'shipping-svc',
+                port: 6100,
+                label: 'Shipping',
+                version: '1.2.0',
+            });
         });
+
+
+        it('leaves an external self-registered service unmanaged', async () => {
+            const service = MicroserviceService.getInstance();
+            const registered = await service.registerMicroservice(registration('127.0.0.1:6100'));
+
+            expect(registered.managed).toBe(false);
+            expect(registered.containerId).toBeUndefined();
+        });
+
 
         it('refuses lifecycle control on a non-managed service', async () => {
             const service = MicroserviceService.getInstance();
@@ -537,10 +456,74 @@ describe('Microservice Service Tests', () => {
             await expect(service.startService(registered._hid.toString())).rejects.toBeInstanceOf(ServiceError);
         });
 
+
         it('refuses to add a managed service when the runtime is unavailable', () => {
             ContainerRuntimeService.getInstance().setRuntime(new NoneContainerRuntime());
             const service = MicroserviceService.getInstance();
             expect(() => service.addManagedService({ image: 'x', name: 'y' })).toThrow(ServiceError);
+        });
+
+
+        describe('updates', () => {
+
+            /** An added, installed managed service sitting at 1.0.0. */
+            const installed = async (): Promise<{ service: MicroserviceService; id: string }> => {
+                packaged();
+                const service = MicroserviceService.getInstance();
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                await service.awaitProvisioning(provisioningId);
+
+                const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+                added.values.installed = true;
+                added.values.installedVersion = '1.0.0';
+                return { service, id: added._hid.toString() };
+            };
+
+            it('says nothing is pending while the image is the installed version', async () => {
+                const { service, id } = await installed();
+
+                expect(await service.getPendingUpdate(id)).toBeUndefined();
+            });
+
+
+            // What makes an update visible is the package, read without running it — so the newer
+            // version is known before a line of the new code has executed.
+            it('reports the version the image brings', async () => {
+                const { service, id } = await installed();
+                packaged({ version: '1.4.0' });
+
+                expect(await service.getPendingUpdate(id)).toEqual({ version: '1.4.0' });
+            });
+
+
+            it('pulls again when asked to check, and starts nothing', async () => {
+                const { service, id } = await installed();
+                runtime.pulled.length = 0;
+                packaged({ version: '1.4.0' });
+
+                expect(await service.checkForUpdate(id)).toEqual({ version: '1.4.0' });
+                expect(runtime.pulled).toEqual([IMAGE]);
+                expect(runtime.calls.map((call) => call.op)).not.toContain('run');
+            });
+
+
+            // Pointing a service at another tag is a decision about what it should be, so it is
+            // recorded — the container keeps running what it runs until the update is performed.
+            it('moves the service to another image when one is given', async () => {
+                const { service, id } = await installed();
+                packaged({ version: '2.0.0' }, {}, 'ghcr.io/acme/shipping:next');
+
+                expect(await service.checkForUpdate(id, 'ghcr.io/acme/shipping:next')).toEqual({ version: '2.0.0' });
+                expect(service.getMicroserviceById(id).values.image).toBe('ghcr.io/acme/shipping:next');
+            });
+
+
+            it('refuses to check a service the core does not run', async () => {
+                const service = MicroserviceService.getInstance();
+                const external = await service.registerMicroservice(registration('127.0.0.1:6100'));
+
+                await expect(service.checkForUpdate(external._hid.toString())).rejects.toBeInstanceOf(ServiceError);
+            });
         });
     });
 
@@ -639,6 +622,207 @@ describe('Microservice Service Tests', () => {
                 expect(e).toBeInstanceOf(ServiceError);
                 expect(e.message).toBe('The installation configuration is not the same transmitted via getInstallInfo');
             }
+        });
+
+
+        /**
+         * The order the whole rework is for: a managed service's container is created by the
+         * installation, at the end of it, and not before. Everything here is downstream of that.
+         */
+        describe('a managed service', () => {
+            const IMAGE = 'ghcr.io/acme/shipping:1.0.0';
+            const WORKDIR = '/repo/apps/services/shipping';
+
+            let runtime: FakeContainerRuntime;
+            let dataPath: string;
+
+            beforeEach(async () => {
+                runtime = new FakeContainerRuntime();
+                ContainerRuntimeService.getInstance().setRuntime(runtime);
+
+                // The install writes the service's credentials to disk, so it needs a disk.
+                dataPath = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'herp-services-'));
+                nconf.set('containerRuntime', { provider: 'docker', serviceDataPath: dataPath });
+
+                runtime.workingDirectories.set(IMAGE, WORKDIR);
+                runtime.imageFiles.set(IMAGE, new Map([[`${WORKDIR}/manifest.yml`, [{
+                    name: 'manifest.yml',
+                    content: yaml.dump({
+                        name: 'shipping-svc',
+                        label: 'Shipping',
+                        hid: 'Microservice.5e464570b8bb5fe826744444',
+                        bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                        version: '1.0.0',
+                    }),
+                }]]]));
+            });
+
+            afterEach(() => {
+                ContainerRuntimeService.getInstance().setRuntime(undefined);
+                nconf.set('containerRuntime', undefined);
+                Fs.rmSync(dataPath, { recursive: true, force: true });
+            });
+
+            /** Add the service and install it, the way an operator does. */
+            const install = async (): Promise<{ service: MicroserviceService; id: string }> => {
+                const service = MicroserviceService.getInstance();
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                await service.awaitProvisioning(provisioningId);
+
+                const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+                const id = added._hid.toString();
+
+                await service.getInstallInfo(id);
+                await service.installMicroservice(id);
+                return { service, id };
+            };
+
+
+            it('runs no container before the operator has installed it', async () => {
+                const service = MicroserviceService.getInstance();
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                await service.awaitProvisioning(provisioningId);
+
+                expect(runtime.calls.map((call) => call.op)).not.toContain('run');
+
+                const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+                await service.getInstallInfo(added._hid.toString());
+
+                // Even reviewing it starts nothing — that is the difference from asking a service.
+                expect(runtime.calls.map((call) => call.op)).not.toContain('run');
+            });
+
+
+            it('starts the container as the last step of the installation', async () => {
+                const { service, id } = await install();
+
+                expect(runtime.calls.map((call) => call.op)).toContain('run');
+                expect(service.getMicroserviceById(id).values).toMatchObject({
+                    installed: true,
+                    installedVersion: '1.0.0',
+                    containerStatus: 'running',
+                });
+            });
+
+
+            /** The connection the install left in the folder the container will mount. */
+            const writtenConnection = (): Record<string, unknown> => {
+                const file = Path.join(dataPath, 'shipping-svc', 'configuration', 'config.json');
+                const written = JSON.parse(Fs.readFileSync(file, 'utf8')) as {
+                    service: { connection: Record<string, unknown> };
+                };
+                return written.service.connection;
+            };
+
+
+            // The service reads its credentials from the folder its container mounts. It is not
+            // running yet, so they have to be there before it starts, in the shape its SDK reads.
+            it('writes the credentials where the service will look for them', async () => {
+                await install();
+
+                expect(writtenConnection().apiKey).toBeTruthy();
+                expect(writtenConnection().apiSecret).toBeTruthy();
+            });
+
+
+            // The service calls the api over the container network, never the public address, so
+            // that traffic can be denied a route out. It only knows where that is if it is told.
+            it('writes the internal api address alongside them', async () => {
+                nconf.set('containerRuntime', {
+                    provider: 'docker',
+                    serviceDataPath: dataPath,
+                    apiAddress: 'http://herp-api:5050',
+                });
+
+                await install();
+
+                expect(writtenConnection()).toMatchObject({ host: 'http://herp-api', port: 5050 });
+            });
+
+
+            // Without configuration the api's own container hostname is the best it can do, and
+            // docker's embedded DNS resolves it within a user-defined network.
+            it('falls back to its own hostname when no address is configured', async () => {
+                await install();
+
+                expect(writtenConnection().host).toBe(`http://${Os.hostname()}`);
+            });
+
+
+            // The folder outlives the container and is the operator's to edit. An install adds to it.
+            it('keeps what the operator put in the file', async () => {
+                const directory = Path.join(dataPath, 'shipping-svc', 'configuration');
+                Fs.mkdirSync(directory, { recursive: true });
+                Fs.writeFileSync(
+                    Path.join(directory, 'config.json'),
+                    JSON.stringify({ service: { server: { port: 7000 }, connection: { routePrefix: '/api' } } }),
+                );
+
+                await install();
+
+                expect(writtenConnection().routePrefix).toBe('/api');
+            });
+
+
+            // The credentials folder is bind-mounted where the image works — mount it elsewhere and
+            // the service writes into a layer that is thrown away with the next container.
+            it('mounts that folder where the image works', async () => {
+                const { service, id } = await install();
+
+                const containerId = String(service.getMicroserviceById(id).values.containerId);
+                const mount = runtime.getContainer(containerId)?.spec.configMount;
+                expect(mount?.containerPath).toBe(`${WORKDIR}/configuration`);
+                expect(mount?.hostPath).toBe(Path.join(dataPath, 'shipping-svc', 'configuration'));
+            });
+
+
+            // A service may keep its configuration wherever it likes as long as it says so, and the
+            // core mounts there — the two must agree or the service reads an empty folder.
+            it('mounts where the manifest says the service keeps its configuration', async () => {
+                runtime.imageFiles.set(IMAGE, new Map([[`${WORKDIR}/manifest.yml`, [{
+                    name: 'manifest.yml',
+                    content: yaml.dump({
+                        name: 'shipping-svc',
+                        label: 'Shipping',
+                        hid: 'Microservice.5e464570b8bb5fe826744444',
+                        bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                        version: '1.0.0',
+                        paths: { configuration: 'var/instance' },
+                    }),
+                }]]]));
+
+                const { service, id } = await install();
+
+                expect(service.getMicroserviceById(id).values.configurationPath).toBe(`${WORKDIR}/var/instance`);
+                const containerId = String(service.getMicroserviceById(id).values.containerId);
+                expect(runtime.getContainer(containerId)?.spec.configMount?.containerPath).toBe(`${WORKDIR}/var/instance`);
+            });
+
+
+            // The escape hatch for an image that keeps its configuration somewhere other than where
+            // it works. It wins over the image — which is also why nothing sets it by default: a
+            // leftover value here would silently mount every service's folder in the wrong place.
+            it('lets a configured mount path win over the image', async () => {
+                nconf.set('containerRuntime', {
+                    provider: 'docker',
+                    serviceDataPath: dataPath,
+                    configMountPath: '/app/configuration',
+                });
+
+                const { service, id } = await install();
+
+                const containerId = String(service.getMicroserviceById(id).values.containerId);
+                expect(runtime.getContainer(containerId)?.spec.configMount?.containerPath).toBe('/app/configuration');
+            });
+
+
+            it('starts, stops and restarts the container and persists the status', async () => {
+                const { service, id } = await install();
+
+                expect((await service.stopService(id)).containerStatus).toBe('exited');
+                expect((await service.startService(id)).containerStatus).toBe('running');
+                expect((await service.restartService(id)).containerStatus).toBe('running');
+            });
         });
     });
 });

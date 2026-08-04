@@ -34,7 +34,7 @@
         "network": "herp",
         "hostReachable": false,
         "serviceDataPath": "data/services",
-        "configMountPath": "/app/configuration"
+        "apiAddress": "http://herp-app"
     },
     "app": {
         "notifications": {

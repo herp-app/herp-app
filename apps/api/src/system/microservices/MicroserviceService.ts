@@ -1,7 +1,7 @@
 import type { IMicroservice } from './Microservice.js';
 import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
-import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus, IServiceMigration, IServiceRelease } from 'herp-types';
+import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus, IServiceMigration, IServiceRelease, IServiceManifest } from 'herp-types';
 import ConfigurationService from '../configurations/ConfigurationService.js';
 import { setConfiguration } from '../configurations/ConfigurationUtils.js';
 import _ from 'lodash';
@@ -26,6 +26,10 @@ import { selectReleases } from './serviceReleases.js';
 import { applyServiceConfigurations } from './applyServiceConfigurations.js';
 import ServiceInstallDocumentService, { UPDATE_STEPS } from './ServiceInstallDocument.js';
 import { validateServiceConfigurations } from './validateServiceConfigurations.js';
+import type { IInstallationRead } from './installationSource.js';
+import { readFromEndpoint, readFromImage, readManifestFromImage } from './installationSource.js';
+import { internalApiAddress, writeServiceCredentials } from './serviceCredentials.js';
+import { DEFAULT_CONFIGURATION_PATH, MANIFEST_FILE } from 'herp-types/service';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
@@ -49,9 +53,9 @@ export interface IMicroserviceInstallation {
 /** Status of a single provisioning step, rendered as a coloured icon in the add dialog. */
 export type ProvisionStepStatus = 'pending' | 'running' | 'done' | 'error';
 
-/** One step of adding a managed service (pull → run → register). */
+/** One step of adding a managed service (pull → read → record). */
 export interface IProvisionStep {
-    key: 'pull' | 'run' | 'register';
+    key: 'pull' | 'read' | 'record';
     label: string;
     status: ProvisionStepStatus;
 }
@@ -61,48 +65,45 @@ export interface IProvisionStep {
 export interface IProvisionView {
     id: string;
     alias: string;
-    containerId?: string;
     steps: Array<IProvisionStep>;
     logs: Array<string>;
     overall: 'running' | 'registered' | 'failed';
     serviceId?: string;
 }
 
-/** Internal provisioning record. `pull`/`run` are advanced by the background job; the `register`
- *  step is derived at read-time from registration + container state. */
+/** Internal provisioning record, advanced by the background job. */
 interface IProvisionRecord {
     id: string;
     alias: string;
     image: string;
-    containerId?: string;
     pull: ProvisionStepStatus;
-    run: ProvisionStepStatus;
+    read: ProvisionStepStatus;
+    record: ProvisionStepStatus;
     logs: Array<string>;
-    registerStartedAt?: number;
-    hostReachable: boolean;
+    serviceHid?: string;
+    error?: string;
 }
 
-/** How long to wait for the service to self-register before the register step turns to error. */
-const REGISTER_TIMEOUT_MS = 60000;
-
-/** How long a candidate container nobody came back for is kept before it is swept. */
-const CANDIDATE_TTL_MS = 30 * 60 * 1000;
+/**
+ * The port a managed container serves on.
+ *
+ * The SDK's default, and therefore what an image that says nothing else listens on. The core has to
+ * decide this before the service runs — it writes the address into the record and, in dev, publishes
+ * the port — so it is a convention rather than something discovered. A service that wants another
+ * one overrides `service__server__port`, and then this is the wrong number: worth making
+ * per-service the day one of them needs it.
+ */
+const MANAGED_SERVICE_PORT = 6100;
 
 /** What a service is allowed to change about itself by registering again. Everything outside this
  *  list belongs to the operator or to the core's own bookkeeping. */
 const REGISTRATION_OWNED_FIELDS = ['label', 'description', 'version', 'host', 'port', 'endpoints'] as const;
 
-/** A second container of an installed service, started to inspect the update it would bring. */
-export interface ICandidate {
-    serviceHid: string;
-    version: string;
-    host: string;
-    port: number;
-    image: string;
-    containerId: string;
-    alias: string;
-    registeredAt: number;
-}
+/** What a *managed* service may still say. Its address is the core's — it assigned the alias and
+ *  published the port — and its identity came out of the image before the container ran. What is
+ *  left is what only a running process knows: the version that actually came up, and the endpoints
+ *  it serves. */
+const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints'] as const;
 
 /**
  * microservice singleton to work with microservices
@@ -113,17 +114,6 @@ class MicroserviceService {
     private static instance: MicroserviceService;
 
     private _microservices: Array<Microservice> = [];
-
-    /** Containers the core has run but whose service has not self-registered yet, keyed by the
-     *  network alias the container was assigned (== the host the service reports on registration).
-     *  On registration the pending entry enriches the new Microservice with its managed ledger. */
-    private _pendingManaged: Map<string, { containerId: string; image: string; pullSource?: string; alias: string }> = new Map();
-
-    /** Addresses the core expects a candidate registration from, keyed by `host:port`. */
-    private _pendingCandidates: Map<string, { serviceHid: string; image: string; containerId: string; alias: string }> = new Map();
-
-    /** Candidates that have registered, keyed by the hid of the service they are a newer version of. */
-    private _candidates: Map<string, ICandidate> = new Map();
 
     /** In-progress / recently-finished managed-service adds, keyed by provisioning id (the alias). */
     private _provisionings: Map<string, IProvisionRecord> = new Map();
@@ -169,30 +159,22 @@ class MicroserviceService {
     }
 
     /**
-     * Ask a service what it would install.
+     * Find out what a service would install.
      *
-     * The address is overridable because an update asks the *candidate*, which answers somewhere
-     * else than the service it is a newer version of — and must, or the review would describe what
-     * is already installed.
+     * Where that is read from follows from what the service *is*. The core manages the container of
+     * a managed service, so it reads the image — before the container runs, which is what lets an
+     * operator decide on the basis of the package rather than of something already executing. A
+     * service the core does not manage can only be asked, so it is.
+     *
+     * `image` overrides what the record says, which is how an update is reviewed: the question is
+     * what the *new* image would install, and the record still names the old one.
      */
-    private async _requestInstallation(microservice: Microservice, address?: { host: string; port: number }) {
-        const host = address?.host ?? microservice.host;
-        const port = address?.port ?? microservice.port;
-        // make request to microservice about installation
-        const response = await Axios.get<IMicroserviceInstallation>(`http://${host}:${port}/install`).catch((e) => {
-            throw new ServiceError('noConnection', "no connection to service");
-        });
+    private async _readInstallation(microservice: Microservice, image?: string): Promise<IInstallationRead> {
+        const reference = image ?? (microservice.values.managed ? String(microservice.values.image ?? '') : '');
 
-        // check if response is valid
-        if (!response.data) {
-            throw new ServiceError('badData', JSON.stringify(response));
-        }
-
-        const valid = MicroserviceInstallSchema.validate(response.data);
-        if (valid.error) {
-            throw new ServiceError('badData', valid.error.annotate());
-        }
-        return response.data;
+        return reference
+            ? readFromImage(this._runtime, reference)
+            : readFromEndpoint(String(microservice.host), Number(microservice.port));
     }
 
     /**
@@ -242,72 +224,80 @@ class MicroserviceService {
     }
 
     /**
-     * Expect a candidate to register from this address.
-     *
-     * Called after the core started a second container of an already installed service to inspect
-     * its update. The registration that follows is recognised by address, so the candidate is
-     * recorded as a candidate instead of colliding with the service it is a newer version of — and
-     * no marker has to be injected into the container for it.
-     */
-    public expectCandidateRegistration(serviceHid: string, address: { host: string; port: number }, meta: { image: string; containerId: string; alias: string }): void {
-        this._pendingCandidates.set(`${address.host}:${address.port}`, { serviceHid, ...meta });
-    }
-
-
-    /** The candidate currently observed for a service, if one is running. */
-    public getCandidate(serviceHid: string): ICandidate | undefined {
-        return this._candidates.get(serviceHid);
-    }
-
-
-    /**
-     * Whether starting a candidate takes the running service's place instead of standing beside it.
-     *
-     * The topology decides, and the operator has to be told which one they are in before they press
-     * the button: on a shared docker network the service keeps serving while the new version is
-     * inspected, while a host-reachable setup has one published port to give and the new version
-     * takes it. Exposed as a property of the update rather than of the runtime — what matters to a
-     * caller is the consequence, not the docker detail behind it.
-     */
-    public get candidateReplacesRunning(): boolean {
-        return ContainerRuntimeService.getInstance().hostReachable;
-    }
-
-
-    /**
      * A newer version waiting to be installed.
      *
-     * Normally that is a candidate the core started and is holding — next to the service or, in
-     * host-reachable mode, in its place. Either way the installed record was left alone, so the
-     * comparison is candidate against record.
+     * The comparison is what the *package* says against what the configuration is at. For a managed
+     * service the package is the image on this host, read without running it — so the version is
+     * known before the new code has executed, which is the difference between offering an operator a
+     * decision and telling them what already happened. For a service the core does not run, the
+     * package is whatever registered, and its version is what it reported.
      *
-     * The fallback covers what the core did not start: an image replaced outside herp, or a
-     * candidate whose bookkeeping did not survive an api restart — the map is in memory, the
-     * container is not. Both surface as the running code reporting a version the configuration is
-     * not at, which is what `installedVersion` is for.
+     * A version equal to the installed one is not an update. Pulling a moving tag is how an operator
+     * *asks* whether there is one, and the common answer is "you already have this" — offering that
+     * as an update would re-apply the configuration and write a version the migrations never ran for.
      */
-    public getPendingUpdate(serviceHid: string): { version: string; host: string; port: number } | undefined {
-        this._sweepExpiredCandidates();
-
+    public async getPendingUpdate(serviceHid: string): Promise<{ version: string } | undefined> {
         const service = this._getMicroserviceById(serviceHid);
-        const candidate = this._candidates.get(serviceHid);
-        if (candidate) {
-            // A candidate is not automatically an update. Pulling a moving tag is how an operator
-            // *asks* whether there is one, and the common answer is "you already have this" — the
-            // image had not moved. Offering that as an update would walk the whole flow, re-apply
-            // the configuration and, worse, write a version the migrations never ran for.
-            return this._installedVersionOf(service) === candidate.version
-                ? undefined
-                : { version: candidate.version, host: candidate.host, port: candidate.port };
+        const installed = this._installedVersionOf(service);
+
+        const available = service.values.managed && service.values.image
+            ? await this._packagedVersion(String(service.values.image))
+            : String(service.values.version ?? '');
+
+        return available && installed && available !== installed ? { version: available } : undefined;
+    }
+
+
+    /** Change a service's record and persist it, in memory and on disk. */
+    private async _writeService(service: Microservice, patch: Partial<IMicroservice>): Promise<Microservice> {
+        const updated = service.schema.build({ ...service.values, ...patch }, service.values);
+
+        const index = this._microservices.findIndex((entry) => entry._hid.toString() === service._hid.toString());
+        if (index >= 0) {
+            this._microservices[index] = updated;
+        }
+        await ConfigurationDAO.getInstance().set(updated.values);
+        return updated;
+    }
+
+
+    /** What the image on this host says its version is, or nothing if it cannot be read. */
+    private async _packagedVersion(image: string): Promise<string> {
+        return await readManifestFromImage(this._runtime, image)
+            .then((manifest) => manifest.version)
+            .catch(() => '');
+    }
+
+
+    /**
+     * Fetch the image again and report whether it brings a newer version.
+     *
+     * This is the "check for updates" button, and it is now the whole of it: pull, then read the
+     * manifest of what arrived. Nothing is started, so asking the question costs the operator
+     * nothing and commits them to nothing — which is what it should have cost all along.
+     *
+     * An explicit `image` moves the service to a different reference (another tag, another
+     * registry). That is a decision about what this service *should* be, so it is recorded straight
+     * away; the container keeps running what it runs until the update is actually performed.
+     */
+    public async checkForUpdate(serviceHid: string, image?: string): Promise<{ version: string } | undefined> {
+        const service = this._getMicroserviceById(serviceHid);
+        if (!service.values.managed) {
+            throw new ServiceError('badData', 'Only a service whose container the core runs can be updated this way.');
         }
 
-        const installed = String(service.values.installedVersion ?? '');
-        const running = String(service.values.version ?? '');
-        if (installed && running && running !== installed) {
-            return { version: running, host: service.host, port: service.port };
+        const reference = image ?? String(service.values.image ?? '');
+        if (!reference) {
+            throw new ServiceError('badData', 'The service has no image reference to update from.');
         }
 
-        return undefined;
+        await this._runtime.pull(reference);
+
+        if (image && image !== String(service.values.image ?? '')) {
+            await this._writeService(service, { image });
+        }
+
+        return this.getPendingUpdate(serviceHid);
     }
 
 
@@ -326,161 +316,50 @@ class MicroserviceService {
 
 
     /**
-     * Bring up the version an update would install, so it can be inspected before committing.
+     * Where to mount a service's config folder inside its container.
      *
-     * The topology decides how. On the shared docker network the candidate runs *next to* the
-     * service under its own alias, and the service stays online throughout — that is the whole point
-     * of inspecting before swapping. In host-reachable (dev) mode there is only one published port
-     * to be had, so the container is replaced in place: the service is briefly the new code on the
-     * old configuration, which is a trade the operator makes knowingly on a development machine.
+     * The service names it — in its manifest, resolved against the directory it works in — and the
+     * core wrote that down when it read the package. So this is not a guess: get it wrong and the
+     * mount lands beside the folder the service actually reads, its credentials go into the
+     * container's writable layer, and they are gone with the next update.
      *
-     * The candidate gets its **own** configuration folder in the parallel case. An empty one means
-     * no credentials, which is what keeps it inert — it answers `/install` and nothing else. The
-     * in-place case keeps the folder, because that container is the service and stays it.
+     * Falling back to the working directory covers a service added before the record carried the
+     * path. A configured value wins over both, for an image that keeps its configuration somewhere
+     * other than where it works.
      */
-    public async startUpdateCandidate(serviceHid: string, image?: string): Promise<ICandidate | undefined> {
-        const service = this._getMicroserviceById(serviceHid);
-        if (!service.values.managed) {
-            throw new ServiceError('badData', 'Only a service whose container the core runs can be updated this way.');
+    private async _configMountPath(microservice: Microservice): Promise<string> {
+        const configured = getContainerRuntimeConfig().configMountPath;
+        if (configured) {
+            return configured;
         }
 
-        const reference = image ?? String(service.values.image ?? '');
-        if (!reference) {
-            throw new ServiceError('badData', 'The service has no image reference to update from.');
+        const declared = String(microservice.values.configurationPath ?? '');
+        if (declared) {
+            return declared;
         }
 
-        const runtimeConfig = getContainerRuntimeConfig();
-        const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
-        const alias = hostReachable ? String(service.name) : `${String(service.name)}-candidate`;
-        const port = Number(service.values.port ?? 6100);
-
-        await this._runtime.pull(reference);
-
-        // In-place: the old container has to go first, it holds the port.
-        if (hostReachable && service.values.containerId) {
-            await this._runtime.remove(String(service.values.containerId)).catch(() => undefined);
-        }
-
-        const configDir = Path.resolve(
-            runtimeConfig.serviceDataPath ?? 'data/services',
-            hostReachable ? String(service.name) : alias,
-            'configuration',
-        );
-        await mkdir(configDir, { recursive: true });
-
-        const env: Record<string, string> = { HERP_SERVICE_HOST: hostReachable ? 'localhost' : alias };
-        if (hostReachable) {
-            env.HERP_API_HOST = 'http://host.docker.internal';
-            env.HERP_API_PORT = String(getServerConfigs()?.port ?? 5050);
-        }
-
-        const info = await this._runtime.run({
-            image: reference,
-            name: alias,
-            network: runtimeConfig.network,
-            env,
-            ports: hostReachable ? [{ host: port, container: port }] : undefined,
-            configMount: { hostPath: configDir, containerPath: runtimeConfig.configMountPath ?? '/app/configuration' },
-        });
-
-        // The core started this container, so it expects its registration and books it as a
-        // candidate — in both topologies. The installed record is never overwritten by a container
-        // that is only being inspected, whichever address it answers on. The topologies differ in
-        // one thing only: in place, the service it is a candidate for is not running meanwhile.
-        this.expectCandidateRegistration(
-            serviceHid,
-            { host: hostReachable ? 'localhost' : alias, port },
-            { image: reference, containerId: info.containerId, alias },
-        );
-
-        return this._candidates.get(serviceHid);
+        // Posix explicitly: the path is inside a linux container, whatever the host runs on.
+        const workingDirectory = await this._runtime.workingDirectory(String(microservice.values.image ?? ''));
+        return Path.posix.join(workingDirectory || '/', DEFAULT_CONFIGURATION_PATH);
     }
+
+
 
 
     /**
-     * Take the candidate down again — the operator looked and did not update.
+     * A service reporting in, on every start.
      *
-     * Only meaningful for the parallel case. In host-reachable mode the container replaced the
-     * service, so there is nothing to remove without taking the service with it; it keeps running
-     * the newer code until the update is actually performed, and `getPendingUpdate` keeps saying so.
+     * This endpoint takes no authentication — it cannot, since a service that has never been
+     * installed has no credentials to present. So what it is allowed to do has to be small, and it
+     * has become smaller: it no longer creates a service the core manages. Those the core knows
+     * before they run, having read their image and written their record itself; a registration only
+     * tells it the two things it cannot know without the process running — which version came up,
+     * and which tasks and workflow nodes that process offers.
      *
-     * @returns whether a candidate was actually taken down
-     */
-    public async stopUpdateCandidate(serviceHid: string): Promise<boolean> {
-        const candidate = this._candidates.get(serviceHid);
-        // Nothing to take down: no candidate, or one that is only a record of a version a service
-        // reported about itself. Forgetting that would not stop anything and would only hide the
-        // update until the service is restarted.
-        if (!candidate?.containerId) {
-            return false;
-        }
-
-        // In place, this container is not *next to* the service — it is the service. Removing it
-        // would take the service down and leave nothing behind to put back, since the old image is
-        // no longer running. The newer code keeps serving until the update is actually performed.
-        if (ContainerRuntimeService.getInstance().hostReachable) {
-            return false;
-        }
-
-        await this._runtime.remove(candidate.containerId).catch(() => undefined);
-        this.forgetCandidate(serviceHid);
-        return true;
-    }
-
-
-    /**
-     * Drop candidates nobody came back for.
-     *
-     * Swept lazily rather than on a timer: a forgotten container costs idle memory, not
-     * correctness, and any read of the update state cleans up. A timer would have to be owned,
-     * stopped and mocked in every test that touches this service.
-     */
-    private _sweepExpiredCandidates(): void {
-        const deadline = Date.now() - CANDIDATE_TTL_MS;
-        const replacesRunning = this.candidateReplacesRunning;
-        for (const [serviceHid, candidate] of this._candidates) {
-            if (candidate.registeredAt >= deadline) {
-                continue;
-            }
-            // Where the candidate took the running service's place, only the bookkeeping expires.
-            // Removing that container would take the service down half an hour after somebody looked
-            // at an update and got distracted, and the update stays visible either way: the record
-            // still says the running version is not the installed one.
-            if (!replacesRunning && candidate.containerId) {
-                void this._runtime.remove(candidate.containerId).catch(() => undefined);
-            }
-            this.forgetCandidate(serviceHid);
-        }
-    }
-
-
-    /** Forget a candidate — its container is being removed. */
-    public forgetCandidate(serviceHid: string): void {
-        const candidate = this._candidates.get(serviceHid);
-        if (candidate) {
-            this._pendingCandidates.delete(`${candidate.host}:${candidate.port}`);
-            this._candidates.delete(serviceHid);
-        }
-    }
-
-
-    /**
-     * register a new microservice in the system
-     *
-     * A service registers on every start, so this is not only a creation path:
-     *
-     *   - unknown name+bundle → the service is created, as before;
-     *   - the address is one the core is expecting a candidate from → recorded as a candidate,
-     *     leaving the installed record untouched (its host and port must keep pointing at the
-     *     running service, not at the container being inspected);
-     *   - otherwise → the record is refreshed. A restart used to be answered with "already exists",
-     *     which meant an updated container could never write its new version, endpoints or address
-     *     anywhere. Only what the service legitimately owns is taken over; what the operator decided
-     *     — `installed`, `installationChecksum` — is preserved.
-     *
-     * @param {IMicroservice} microserviceConfiguration
-     * @return {*}
-     * @memberof MicroserviceService
+     * For a service the core does *not* run there is nothing else to go on, so an unknown one is
+     * still created here, and a known one refreshed. Even then only what a service owns is taken
+     * over: what the operator decided — `installed`, the consent checksums, the version the
+     * configuration is at — is never the service's to claim.
      */
     public async registerMicroservice(microserviceConfiguration: IMicroservice) {
         const schema = new MicroserviceSchema();
@@ -489,25 +368,7 @@ class MicroserviceService {
         // What the configuration is at is the core's bookkeeping, never the service's claim.
         schema.forbidField("installedVersion");
 
-        // If the core ran this container itself, the service self-registers the address the core made
-        // it reachable at — the alias (production) or localhost:<port> (dev). Match on host:port first,
-        // falling back to host, and enrich the record with its managed ledger so the core keeps
-        // ownership of the lifecycle from the first registration.
-        const hostPortKey = `${microserviceConfiguration.host}:${microserviceConfiguration.port}`;
-        const pendingKey = this._pendingManaged.has(hostPortKey) ? hostPortKey : microserviceConfiguration.host;
-        const pending = this._pendingManaged.get(pendingKey);
-        const configuration: IMicroservice = pending
-            ? {
-                  ...microserviceConfiguration,
-                  managed: true,
-                  containerId: pending.containerId,
-                  image: pending.image,
-                  pullSource: pending.pullSource,
-                  containerStatus: "running",
-              }
-            : microserviceConfiguration;
-
-        const newMicroservice = schema.build(configuration);
+        const newMicroservice = schema.build(microserviceConfiguration);
 
         const existingMicroserviceArrayIndex = this._microservices.findIndex(
             (microservice) =>
@@ -517,64 +378,23 @@ class MicroserviceService {
         if (existingMicroserviceArrayIndex < 0) {
             this._microservices.push(newMicroservice);
             await ConfigurationDAO.getInstance().set(newMicroservice.values);
-            if (pending) {
-                this._pendingManaged.delete(pendingKey);
-            }
             return newMicroservice;
         }
 
         const existing = this._microservices[existingMicroserviceArrayIndex];
 
-        // A candidate is a container of a service that is already installed, reporting a version the
-        // configuration is not at. It must not touch the record: the running service keeps its
-        // address, its version and its consent.
-        //
-        // Derived rather than remembered. The core does note the address it started a candidate on,
-        // but that note lives in memory and the container outlives it — an api restart, and a
-        // candidate would register as an ordinary refresh and drag the record onto its address. The
-        // version difference is in the record itself and needs nothing to survive, which also
-        // catches a container the core never started: an image replaced outside herp entirely.
-        const candidateOrigin = this._pendingCandidates.get(hostPortKey)
-            ?? this._pendingCandidates.get(microserviceConfiguration.host);
-        const installedVersion = String(existing.values.installedVersion ?? '');
-        const reportedVersion = String(microserviceConfiguration.version ?? '');
-        const aheadOfConfiguration = Boolean(installedVersion) && Boolean(reportedVersion)
-            && reportedVersion !== installedVersion;
-
-        if (candidateOrigin || aheadOfConfiguration) {
-            this._candidates.set(String(existing._hid), {
-                serviceHid: String(existing._hid),
-                version: reportedVersion,
-                host: microserviceConfiguration.host,
-                port: microserviceConfiguration.port,
-                // Without the note there is no container id to stop later — the update itself
-                // replaces the container anyway, and stopping is best-effort by design.
-                image: candidateOrigin?.image ?? String(existing.values.image ?? ''),
-                containerId: candidateOrigin?.containerId ?? '',
-                alias: candidateOrigin?.alias ?? String(existing.name),
-                registeredAt: Date.now(),
-            });
-            return existing;
-        }
-
-        // Otherwise the service registered again — a restart, or the new container after a swap.
-        // Only the fields a service owns are taken over; everything the operator decided stays.
+        // The service registered again — a restart, or the new container after an update. A managed
+        // one may say less: the core gave it its address and pulled its image, so a registration
+        // claiming otherwise is either wrong or someone else's.
+        const owned = existing.values.managed ? MANAGED_REGISTRATION_FIELDS : REGISTRATION_OWNED_FIELDS;
         const refreshed: IMicroservice = { ...existing.values };
-        for (const field of REGISTRATION_OWNED_FIELDS) {
+        for (const field of owned) {
             const value = microserviceConfiguration[field];
             if (value !== undefined) {
                 // The field union has differing value types, which narrows the assignment target to
                 // `never`; the key is from a literal list, so writing through an index is safe.
                 (refreshed as Record<string, unknown>)[field] = value;
             }
-        }
-        if (pending) {
-            refreshed.managed = true;
-            refreshed.containerId = pending.containerId;
-            refreshed.image = pending.image;
-            refreshed.pullSource = pending.pullSource;
-            refreshed.containerStatus = "running";
-            this._pendingManaged.delete(pendingKey);
         }
 
         const updatedMicroservice = new MicroserviceSchema().build(refreshed, existing.values);
@@ -593,7 +413,7 @@ class MicroserviceService {
     public async getInstallInfo(id: string) {
         const microservice = this._getMicroserviceById(id);
 
-        const result = await this._requestInstallation(microservice);
+        const { data: result } = await this._readInstallation(microservice);
 
         const newMicroservice = microservice.values;
         newMicroservice.installationChecksum = this._installationChecksum(result);
@@ -621,19 +441,19 @@ class MicroserviceService {
     /**
      * What a pending update would apply, and arming the consent for it.
      *
-     * Asks the candidate rather than the running service — describing what is already installed
+     * Describes the new package, not the running service — describing what is already installed
      * would defeat the purpose. The checksum lands in `updateChecksum`, kept apart from the
      * installation's: that one records consent already given, and looking at an update and walking
      * away must not overwrite it.
      */
     public async getUpdateInfo(id: string) {
         const microservice = this._getMicroserviceById(id);
-        const pending = this.getPendingUpdate(id);
+        const pending = await this.getPendingUpdate(id);
         if (!pending) {
             throw new ServiceError('badData', 'There is no newer version of this service to install.');
         }
 
-        const result = await this._requestInstallation(microservice, pending);
+        const { data: result } = await this._readInstallation(microservice);
 
         const newMicroservice = microservice.values;
         newMicroservice.updateChecksum = this._installationChecksum(result);
@@ -681,14 +501,20 @@ class MicroserviceService {
             throw new ServiceError('noPreinstallCheck', 'The update was not reviewed. Please fetch the update information first.');
         }
 
-        const pending = this.getPendingUpdate(id);
+        const pending = await this.getPendingUpdate(id);
         if (!pending) {
             throw new ServiceError('badData', 'There is no newer version of this service to install.');
         }
 
-        const response = await this._requestInstallation(microservice, pending);
+        const { data: response, configurationPath } = await this._readInstallation(microservice);
         if (!Bcrypt.compareSync(JSON.stringify(response), String(microservice.values.updateChecksum))) {
             throw new ServiceError('invalidChecksum', 'The update changed since it was reviewed. Please review it again.');
+        }
+
+        // A version is allowed to move the folder it keeps its configuration in, so the record
+        // follows it — before the container is replaced, which is what reads it.
+        if (configurationPath) {
+            microservice.values.configurationPath = configurationPath;
         }
 
         const serviceHid = microservice._hid.toString();
@@ -763,10 +589,14 @@ class MicroserviceService {
             fail('permissions', error);
         }
 
+        // Last, because it is the first moment the new code runs at all: the configuration it needs
+        // is in place and the operator has seen what it would do.
         updateRun.setStep(serviceHid, 'swap', 'running');
         let containerId = String(microservice.values.containerId ?? '');
         try {
-            containerId = await this._swapToCandidate(microservice, pending);
+            if (microservice.values.managed) {
+                containerId = await this._runContainer(microservice);
+            }
             updateRun.setStep(serviceHid, 'swap', 'done');
         } catch (error) {
             fail('swap', error);
@@ -786,7 +616,6 @@ class MicroserviceService {
             this._microservices[index] = changedMicroservice;
         }
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
-        this.forgetCandidate(serviceHid);
 
         updateRun.setStep(serviceHid, 'nodeTypes', 'running');
         NodeTypeService.getInstance().registerServiceNodeTypes();
@@ -799,48 +628,58 @@ class MicroserviceService {
 
 
     /**
-     * Put the new container where the service was.
+     * Run the service's container, replacing whatever ran before.
      *
-     * On the shared network the candidate ran beside the service, so both go and one fresh container
-     * takes the service's alias. In host-reachable mode the candidate already occupies that place —
-     * it replaced the service when it started — and there is nothing to swap.
+     * The one place a managed service's container is created, so an install and an update reach it
+     * by the same road: the configuration is applied, the credentials are on disk, and then the code
+     * is allowed to run. The old container is removed first because it holds the alias and, in dev,
+     * the published port.
      *
      * @returns the container id the service runs under afterwards
      */
-    private async _swapToCandidate(microservice: Microservice, pending: { version: string; host: string; port: number }): Promise<string> {
-        const candidate = this._candidates.get(microservice._hid.toString());
-        const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
-
-        // A candidate the core did not start has no container behind it — a self-registered service
-        // that came back reporting a newer version is booked as one from the version alone. There is
-        // nothing to swap: the new code is already what is running. Getting this wrong is expensive,
-        // because the swap is the last step and the migrations have run by the time it is reached.
-        if (hostReachable || !candidate?.containerId) {
-            return candidate?.containerId || String(microservice.values.containerId ?? '');
-        }
-
+    private async _runContainer(microservice: Microservice): Promise<string> {
         const runtimeConfig = getContainerRuntimeConfig();
+        const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
+        const image = String(microservice.values.image ?? '');
         const alias = String(microservice.name);
         const port = Number(microservice.values.port ?? 6100);
 
-        // The alias has to be free before the replacement can claim it.
         if (microservice.values.containerId) {
             await this._runtime.remove(String(microservice.values.containerId)).catch(() => undefined);
         }
-        await this._runtime.remove(candidate.containerId).catch(() => undefined);
 
         const configDir = Path.resolve(runtimeConfig.serviceDataPath ?? 'data/services', alias, 'configuration');
         await mkdir(configDir, { recursive: true });
 
         const info = await this._runtime.run({
-            image: candidate.image,
+            image,
             name: alias,
             network: runtimeConfig.network,
-            env: { HERP_SERVICE_HOST: alias },
-            configMount: { hostPath: configDir, containerPath: runtimeConfig.configMountPath ?? '/app/configuration' },
+            env: this._containerEnvironment(alias, hostReachable),
+            ports: hostReachable ? [{ host: port, container: port }] : undefined,
+            configMount: { hostPath: configDir, containerPath: await this._configMountPath(microservice) },
         });
 
         return info.containerId;
+    }
+
+
+    /**
+     * What a managed container is told about where it is.
+     *
+     * `HERP_SERVICE_HOST` is the address *others* reach it at, which it self-registers instead of
+     * having a host entered by hand. Where the api is, it only has to be told when the api is not on
+     * the same network: a host-run api is reached through the docker host, while on a shared network
+     * the service's own configuration already points at it.
+     */
+    private _containerEnvironment(alias: string, hostReachable: boolean): Record<string, string> {
+        return hostReachable
+            ? {
+                HERP_SERVICE_HOST: 'localhost',
+                HERP_API_HOST: 'http://host.docker.internal',
+                HERP_API_PORT: String(getServerConfigs()?.port ?? 5050),
+            }
+            : { HERP_SERVICE_HOST: alias };
     }
 
 
@@ -853,7 +692,7 @@ class MicroserviceService {
      */
     public async installMicroservice(id: string) {
         const microservice = this._getMicroserviceById(id);
-        const response = await this._requestInstallation(microservice);
+        const { data: response } = await this._readInstallation(microservice);
 
         if (!microservice.installationChecksum) {
             throw new ServiceError('noPreinstallCheck', 'The installation was not checked before. Please get install information first.');
@@ -964,7 +803,9 @@ class MicroserviceService {
             throw error;
         }
 
-        // send connection credentials to microservice if implemented
+        // Hand the service its credentials. A managed one is not running yet — on purpose — so they
+        // are written into the folder its container will mount and it reads them on first boot. Any
+        // other service is asked to take them, and is allowed not to.
         installRun.setStep(serviceHid, 'credentials', 'running');
         const responseToService = {
             installed: true,
@@ -974,12 +815,47 @@ class MicroserviceService {
             apiSecret: apiKey.values.secret,
         };
         try {
-            await Axios.post(`http://${microservice.host}:${microservice.port}/install`, responseToService);
+            if (microservice.values.managed) {
+                // The address goes in with them: a managed container calls the api over the internal
+                // network, never the public address, so that traffic can be denied a route out.
+                const api = internalApiAddress();
+                await writeServiceCredentials(String(microservice.name), { ...responseToService, host: api.host, port: api.port });
+                installRun.log(serviceHid, api.configured
+                    ? `The service will call the api at ${api.host}:${api.port}.`
+                    : `The service will call the api at ${api.host}:${api.port} — this api's own container name.`
+                        + ` Set containerRuntime.apiAddress if that is not how it is reachable from the service network.`);
+            } else {
+                await Axios.post(`http://${microservice.host}:${microservice.port}/install`, responseToService);
+            }
             installRun.setStep(serviceHid, 'credentials', 'done');
-        } catch (e) {
-            // do nothing here. if microservice has this endpoint not registered than it is also fine.
+        } catch (error) {
+            if (microservice.values.managed) {
+                // Written by the core, so a failure here is the core's — and the container about to
+                // start would come up with no way to authenticate.
+                const message = error instanceof Error ? error.message : String(error);
+                installRun.setStep(serviceHid, 'credentials', 'failed', message);
+                installRun.finish(serviceHid, 'failed', message);
+                throw error;
+            }
+            // A service without an /install endpoint is fine — it simply gets none.
             installRun.setStep(serviceHid, 'credentials', 'done');
             installRun.log(serviceHid, 'The service does not accept credentials — it has no /install endpoint.');
+        }
+
+        // The first time this service's code runs, and only now: its configuration is applied and
+        // its credentials are in place.
+        if (microservice.values.managed) {
+            installRun.setStep(serviceHid, 'container', 'running');
+            try {
+                microservice.values.containerId = await this._runContainer(microservice);
+                microservice.values.containerStatus = 'running';
+                installRun.setStep(serviceHid, 'container', 'done');
+            } catch (error) {
+                const message = error instanceof Error ? error.message : String(error);
+                installRun.setStep(serviceHid, 'container', 'failed', message);
+                installRun.finish(serviceHid, 'failed', message);
+                throw error;
+            }
         }
 
         // Only now is the service installed. Everything that can fail has run, so a failed
@@ -1018,10 +894,13 @@ class MicroserviceService {
     }
 
     /**
-     * Add a core-managed service: pull the image and run its container on the shared docker network,
-     * injecting the reachable host as identity. The container then self-registers (see
-     * registerMicroservice), which materializes the full Microservice record. Until then the pending
-     * container is tracked by its network alias. No compose file is ever touched.
+     * Add a service the core will manage: fetch its package and write down what it says it is.
+     *
+     * Nothing is started. The image is pulled, its manifest and configuration are read out of it
+     * without running it, and the record that appears is built from what the package declares. What
+     * the operator then reviews and installs is therefore a claim on disk, not a process that is
+     * already running and talking to the network — and if they decide against it, nothing of the
+     * service ever executed.
      *
      * @param input image reference, a unique network name (alias), and an optional pull source
      */
@@ -1031,21 +910,21 @@ class MicroserviceService {
             throw new ServiceError('runtimeUnavailable', 'Container management is disabled. Set containerRuntime.provider to "docker" to add managed services.');
         }
 
-        // The service's real identity (name, hid, version) arrives via self-registration; the only
-        // thing the core needs up front is what to pull. The container alias is an internal handle,
-        // so derive it from the image unless the caller overrides it.
+        // The alias is the name the container will run under and the address other containers reach
+        // it by. Derived from the image unless the caller says otherwise — the service's own name is
+        // in the manifest, but that has not been read yet.
         const alias = input.name ?? this._deriveAlias(input.image);
 
-        // Provisioning (pull → run → register) runs in the background so the add dialog can poll and
-        // render each step's status in order; the POST just returns the id to poll.
+        // Reading a package means a pull, which is slow enough to watch: the add dialog polls the
+        // step list while this runs, and the POST only returns the id to poll.
         const record: IProvisionRecord = {
             id: alias,
             alias,
             image: input.image,
             pull: 'pending',
-            run: 'pending',
+            read: 'pending',
+            record: 'pending',
             logs: [],
-            hostReachable: ContainerRuntimeService.getInstance().hostReachable,
         };
         this._provisionings.set(alias, record);
         this._provisioningJobs.set(alias, this._provision(record, { pullSource: input.pullSource }));
@@ -1053,68 +932,88 @@ class MicroserviceService {
         return { provisioningId: alias, alias };
     }
 
-    /** Background provisioning: pull the image, then create + start the container, advancing the
-     *  step statuses and log as it goes. The register step is derived at read-time in
-     *  {@link getProvisioning}. Never throws — failures land on the record as an error step + log. */
+    /** Background provisioning: pull, read the package, write the record. Never throws — a failure
+     *  lands on the record as an error step and a log line the dialog can show. */
     private async _provision(record: IProvisionRecord, opts: { pullSource?: string }): Promise<void> {
-        // Reachability differs by topology. Production: the api shares the docker network and reaches
-        // the container by its alias, so the service self-registers `alias`. Dev (hostReachable): the
-        // api runs off the network, so we publish the container's port to the host and the service
-        // self-registers `localhost:<port>` — the address a host process can actually reach.
-        const hostReachable = record.hostReachable;
-        const reportedHost = hostReachable ? 'localhost' : record.alias;
-        const devPort = 6100;
-        const pendingKey = hostReachable ? `localhost:${devPort}` : record.alias;
-
-        // Env the container boots with: the host it self-registers as, plus — in dev — the api
-        // address reachable from inside the container (host.docker.internal on Docker Desktop) so the
-        // service's connector can call back to a host-run api.
-        const env: Record<string, string> = { HERP_SERVICE_HOST: reportedHost };
-        if (hostReachable) {
-            env.HERP_API_HOST = 'http://host.docker.internal';
-            env.HERP_API_PORT = String(getServerConfigs()?.port ?? 5050);
-        }
+        const step = async <T>(key: 'pull' | 'read' | 'record', message: string, work: () => Promise<T>): Promise<T> => {
+            record[key] = 'running';
+            record.logs.push(message);
+            const result = await work();
+            record[key] = 'done';
+            return result;
+        };
 
         try {
-            record.pull = 'running';
-            record.logs.push(`Pulling ${record.image}…`);
-            await this._runtime.pull(record.image);
-            record.pull = 'done';
+            await step('pull', `Pulling ${record.image}…`, () => this._runtime.pull(record.image));
             record.logs.push('Image pulled.');
 
-            record.run = 'running';
-            record.logs.push('Creating and starting the container…');
-
-            // Persist the service's config folder on the host (bind-mount) so credentials survive
-            // container recreation and stay editable / backup-able as plain files.
-            const runtimeConfig = getContainerRuntimeConfig();
-            const hostConfigDir = Path.resolve(runtimeConfig.serviceDataPath ?? 'data/services', record.alias, 'configuration');
-            await mkdir(hostConfigDir, { recursive: true });
-
-            const info = await this._runtime.run({
-                image: record.image,
-                name: record.alias,
-                network: runtimeConfig.network,
-                env,
-                ports: hostReachable ? [{ host: devPort, container: devPort }] : undefined,
-                configMount: { hostPath: hostConfigDir, containerPath: runtimeConfig.configMountPath ?? '/app/configuration' },
-            });
-            record.containerId = info.containerId;
-            record.run = 'done';
-            record.registerStartedAt = Date.now();
-            record.logs.push(`Container started (${info.containerId}).`);
-
-            this._pendingManaged.set(pendingKey, { containerId: info.containerId, image: record.image, pullSource: opts.pullSource, alias: record.alias });
-            record.logs.push('Waiting for the service to self-register…');
-        } catch (e) {
-            const message = e instanceof Error ? e.message : String(e);
-            if (record.pull === 'running') {
-                record.pull = 'error';
-            } else if (record.run === 'running') {
-                record.run = 'error';
+            const read = await step('read', 'Reading the package…', () => readFromImage(this._runtime, record.image));
+            if (!read.manifest) {
+                throw new ServiceError('badData', `${record.image} says nothing about what it is — a service needs a ${MANIFEST_FILE}.`);
             }
+            const manifest = read.manifest;
+            record.logs.push(`${manifest.label} ${manifest.version} (${manifest.name}).`);
+
+            const service = await step('record', 'Writing the service record…', () =>
+                this._recordManagedService(manifest, record, { pullSource: opts.pullSource, configurationPath: read.configurationPath }));
+            record.serviceHid = service._hid.toString();
+            record.logs.push('Ready to be reviewed and installed. The container starts once you install it.');
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            for (const key of ['pull', 'read', 'record'] as const) {
+                if (record[key] === 'running') {
+                    record[key] = 'error';
+                }
+            }
+            record.error = message;
             record.logs.push(`Error: ${message}`);
         }
+    }
+
+    /**
+     * Write the service record from what its package declares.
+     *
+     * The core assigns the address rather than asking for one: the alias it will run the container
+     * under, and in dev the port it will publish. Everything else — who this is, which bundle it
+     * owns, what version — is the manifest's word, which is the only word there is before the
+     * service has ever run.
+     */
+    private async _recordManagedService(
+        manifest: IServiceManifest,
+        record: IProvisionRecord,
+        origin: { pullSource?: string; configurationPath?: string },
+    ): Promise<Microservice> {
+        const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
+
+        const existing = this._microservices.find((service) => service._hid.toString() === manifest.hid);
+        if (existing) {
+            throw new ServiceError('badData', `${manifest.label} is already added as "${existing.name}".`);
+        }
+
+        const values: IMicroservice = {
+            _hid: manifest.hid,
+            type: 'microservice',
+            name: manifest.name,
+            label: manifest.label,
+            description: manifest.description,
+            bundle: manifest.bundle,
+            version: manifest.version,
+            host: hostReachable ? 'localhost' : record.alias,
+            port: MANAGED_SERVICE_PORT,
+            endpoints: [],
+            managed: true,
+            image: record.image,
+            pullSource: origin.pullSource,
+            // Where this service reads its own configuration — remembered so starting its container
+            // never has to look into the image again.
+            configurationPath: origin.configurationPath,
+            installed: false,
+        } as IMicroservice;
+
+        const service = new MicroserviceSchema().build(values);
+        this._microservices.push(service);
+        await ConfigurationDAO.getInstance().set(service.values);
+        return service;
     }
 
     /**
@@ -1129,9 +1028,6 @@ class MicroserviceService {
         const base = nameOnly.toLowerCase().replace(/[^a-z0-9_.-]/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'service';
 
         const used = new Set<string>();
-        for (const value of this._pendingManaged.values()) {
-            used.add(value.alias);
-        }
         for (const microservice of this._microservices) {
             used.add(microservice.host);
         }
@@ -1209,9 +1105,9 @@ class MicroserviceService {
     }
 
     /**
-     * The polled provisioning view of a managed-service add: the ordered step list (pull → run →
-     * register) with per-step status, plus the log. The register step is derived here from live
-     * registration + container state (running / crashed / timed out).
+     * The polled view of a managed-service add: the ordered step list with per-step status, plus the
+     * log. Every step is settled by the background job, so nothing has to be inferred from container
+     * state any more — there is no container yet.
      */
     public async getProvisioning(id: string): Promise<IProvisionView | undefined> {
         const record = this._provisionings.get(id);
@@ -1219,68 +1115,40 @@ class MicroserviceService {
             return undefined;
         }
 
-        const registeredService = record.containerId
-            ? this._microservices.find((microservice) => microservice.containerId === record.containerId)
-            : undefined;
-
-        let register: ProvisionStepStatus = 'pending';
-        let overall: IProvisionView['overall'] = 'running';
-
-        if (record.pull === 'error' || record.run === 'error') {
-            overall = 'failed';
-        } else if (registeredService) {
-            register = 'done';
-            overall = 'registered';
-        } else if (record.run === 'done') {
-            // Container is up — watch for registration, a crash, or a timeout.
-            let containerState = 'unknown';
-            if (record.containerId) {
-                try {
-                    containerState = (await this._runtime.inspect(record.containerId)).state;
-                } catch {
-                    containerState = 'unknown';
-                }
-            }
-            if (containerState === 'exited' || containerState === 'dead') {
-                register = 'error';
-                overall = 'failed';
-            } else if (record.registerStartedAt !== undefined && Date.now() - record.registerStartedAt > REGISTER_TIMEOUT_MS) {
-                register = 'error';
-                overall = 'failed';
-            } else {
-                register = 'running';
-            }
-        }
+        const failed = [record.pull, record.read, record.record].includes('error');
 
         return {
             id: record.id,
             alias: record.alias,
-            containerId: record.containerId,
             steps: [
                 { key: 'pull', label: 'Pull image', status: record.pull },
-                { key: 'run', label: 'Create & start container', status: record.run },
-                { key: 'register', label: 'Wait for self-registration', status: register },
+                { key: 'read', label: 'Read the package', status: record.read },
+                { key: 'record', label: 'Add the service', status: record.record },
             ],
             logs: record.logs,
-            overall,
-            serviceId: registeredService?._hid.toString(),
+            overall: failed ? 'failed' : record.serviceHid ? 'registered' : 'running',
+            serviceId: record.serviceHid,
         };
     }
 
     /**
-     * Remove a provisioning's container (cleanup after a failed/timed-out add) and drop its pending
-     * entry and record. A service that already self-registered keeps its record — that is uninstall.
+     * Drop a provisioning that failed, and the service record if one was written.
+     *
+     * Nothing was started, so there is no container to clean up — the record is all that can be
+     * left behind, and only when the failure came after it was written.
      */
     public async removeProvisioning(id: string): Promise<void> {
         const record = this._provisionings.get(id);
-        if (record?.containerId) {
-            await this._runtime.remove(record.containerId).catch(() => undefined);
-            for (const [key, value] of this._pendingManaged.entries()) {
-                if (value.containerId === record.containerId) {
-                    this._pendingManaged.delete(key);
-                }
+
+        if (record?.serviceHid) {
+            const index = this._microservices.findIndex((service) => service._hid.toString() === record.serviceHid);
+            // An installed service is not a leftover of a failed add — removing that is uninstalling.
+            if (index >= 0 && !this._microservices[index].values.installed) {
+                await ConfigurationDAO.getInstance().set({ ...this._microservices[index].values, deleted: true });
+                this._microservices.splice(index, 1);
             }
         }
+
         this._provisionings.delete(id);
         this._provisioningJobs.delete(id);
     }

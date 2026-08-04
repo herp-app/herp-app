@@ -15,21 +15,10 @@ import ServiceInstallProgress from "./ServiceInstallProgress";
 
 const STEPS = ["Version", "Review", "Update"];
 
-/** How long to wait for a freshly started candidate to report in before giving up on it. */
-const CANDIDATE_TIMEOUT_MS = 120000;
-const CANDIDATE_POLL_MS = 3000;
-
-/**
- * What the read-only candidate endpoint answers: a waiting version, or nothing — plus whether
- * starting one would take the running service's place, which the topology decides and the operator
- * has to know before pressing the button.
- */
+/** What the read-only update endpoint answers: a waiting version, or nothing. */
 type PendingUpdate = {
     version?: string;
     pending?: false;
-    /** What a started candidate reports, update or not — equal to the installed version means no. */
-    candidateVersion?: string;
-    replacesRunning?: boolean;
 };
 
 const messageOf = (e: unknown, fallback: string): string => {
@@ -43,10 +32,10 @@ const messageOf = (e: unknown, fallback: string): string => {
  * Multi-step update flow for an installed service: find the version → review what it brings →
  * apply it.
  *
- * Finding it is a step of its own because a newer version does not simply appear. Either the running
- * container already reports one — an image swapped outside herp, or a development service restarted
- * with new code — or the core has to pull the service's image and start it as a candidate next to
- * the running one, which is the only way to ask a version what it delivers before committing to it.
+ * Finding it is a step of its own because a newer version does not simply appear. For a service herp
+ * runs, checking means fetching its image and reading what the new package says it is — nothing of
+ * it executes, so the question costs nothing and commits to nothing. A service herp does not run
+ * reports its version itself, once it has been restarted with new code.
  *
  * The review and execute steps are the installation's, unchanged: an update applies the same kinds
  * of thing an installation does, so showing it differently would only invite the operator to read it
@@ -59,44 +48,25 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
     const [updating, setUpdating] = useState(false);
     const [updated, setUpdated] = useState<string>();
     const [error, setError] = useState<string>();
-    const [looking, setLooking] = useState(false);
+    const [checking, setChecking] = useState(false);
+    const [checked, setChecked] = useState(false);
 
-    // Read-only, so it may run while the dialog is open without arming anything. Polled only while
-    // a candidate is being waited for — the rest of the time one answer is enough.
+    // Read-only, so it may run while the dialog is open without arming anything.
     const { data: pending, refetch: refetchPending } = useQuery<PendingUpdate>(
-        [`/services/${serviceId}/update/candidate`],
-        { enabled: open, refetchInterval: looking ? CANDIDATE_POLL_MS : false, refetchOnWindowFocus: false, retry: false },
+        [`/services/${serviceId}/update`],
+        { enabled: open, refetchOnWindowFocus: false, retry: false },
     );
     const pendingVersion = pending?.version;
 
-    // The review GET asks the candidate for its manifest and records the operator's consent to it,
-    // so it must not run before the operator has asked to see the update.
+    // The review GET reads the whole package and records the operator's consent to it, so it must
+    // not run before the operator has asked to see the update.
     const { data: updateData, isFetching, isError } = useConfiguration<IServiceReviewData>(
-        open && step >= 1 && pendingVersion ? `/services/${serviceId}/update` : undefined,
+        open && step >= 1 && pendingVersion ? `/services/${serviceId}/update/review` : undefined,
     );
 
     const nodes = (service.endpoints ?? [])
         .map((endpoint) => endpoint.node)
         .filter((node): node is IServiceNodeEndpoint => node !== undefined);
-
-    // Waiting for a container to start and register has no completion event to subscribe to, so the
-    // poll gives up on its own rather than spinning until the page is closed. The timer is armed by
-    // the wait beginning and disarmed by anything that ends it — the version arriving, the dialog
-    // closing — which is the same thing that stops the polling.
-    useEffect(() => {
-        if (!looking) {
-            return;
-        }
-        if (pendingVersion || pending?.candidateVersion) {
-            setLooking(false);
-            return;
-        }
-        const timer = setTimeout(() => {
-            setLooking(false);
-            setError(t("The new version did not report in. Check the service's container logs."));
-        }, CANDIDATE_TIMEOUT_MS);
-        return () => clearTimeout(timer);
-    }, [looking, pendingVersion, pending?.candidateVersion, t]);
 
     const close = () => {
         const wasUpdated = updated !== undefined;
@@ -105,7 +75,8 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
         setUpdating(false);
         setUpdated(undefined);
         setError(undefined);
-        setLooking(false);
+        setChecking(false);
+        setChecked(false);
         if (wasUpdated) {
             onUpdated?.();
         }
@@ -115,40 +86,31 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
     // changes which version is pending has to drop it — otherwise the operator would be shown, and
     // asked to approve, what a different version said.
     const forgetReview = useCallback(
-        () => queryClient.removeQueries([`/services/${serviceId}/update`]),
+        () => queryClient.removeQueries([`/services/${serviceId}/update/review`]),
         [serviceId],
     );
 
     // Opening the dialog is the one moment that is always reached, whichever way a version became
-    // pending — including the ones that offer neither of the buttons below. Dropping it here also
-    // guarantees the GET runs again and re-arms the consent the apply step verifies.
+    // pending. Dropping it here also guarantees the GET runs again and re-arms the consent the
+    // apply step verifies.
     useEffect(() => {
         if (open) {
             forgetReview();
         }
     }, [open, forgetReview]);
 
-    const lookForUpdate = async () => {
+    const checkForUpdate = async () => {
         setError(undefined);
-        setLooking(true);
+        setChecking(true);
         forgetReview();
         try {
-            await Axios.post(`${Config.backend_uri}/services/${serviceId}/update/candidate`);
+            await Axios.post(`${Config.backend_uri}/services/${serviceId}/update/check`);
             await refetchPending();
+            setChecked(true);
         } catch (e) {
-            setLooking(false);
-            setError(messageOf(e, "Could not start the new version"));
-        }
-    };
-
-    const discardCandidate = async () => {
-        setError(undefined);
-        forgetReview();
-        try {
-            await Axios.delete(`${Config.backend_uri}/services/${serviceId}/update/candidate`);
-            await refetchPending();
-        } catch (e) {
-            setError(messageOf(e, "Could not stop the new version"));
+            setError(messageOf(e, "Could not fetch the service image"));
+        } finally {
+            setChecking(false);
         }
     };
 
@@ -192,53 +154,30 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
                                 )}
                             </Box>
 
-                            {!pendingVersion && !looking && pending?.candidateVersion && (
+                            {/* The common answer, and worth saying out loud: a moving tag was pulled
+                                and turned out to be the build that is already installed. */}
+                            {!pendingVersion && checked && (
                                 <Alert severity="success">
                                     {t("The image is the version you already have — there is nothing to update.")}
                                 </Alert>
                             )}
 
-                            {!pendingVersion && !looking && !pending?.candidateVersion && (
+                            {!pendingVersion && !checked && (
                                 <Typography variant="body2" color="text.secondary">
                                     {service.managed
-                                        ? t("No newer version is waiting. Pulling the service's image starts the version it currently points at, so it can be inspected before anything is applied.")
+                                        ? t("No newer version is waiting. Checking fetches the service's image and reads what it says it is — nothing of it runs until you install the update.")
                                         : t("No newer version is waiting. This service is not run by herp — it reports a new version once it has been restarted with new code.")}
                                 </Typography>
-                            )}
-
-                            {/* Not a detail to bury: in this setup the new version takes the running
-                                container's place while it is being reviewed, so the service runs new
-                                code on the old configuration until the update is applied. */}
-                            {service.managed && !pendingVersion && pending?.replacesRunning && (
-                                <Alert severity="info">
-                                    {t("This installation has no room to run both versions at once — the new one replaces the running container while you review it.")}
-                                </Alert>
-                            )}
-
-                            {looking && (
-                                <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                                    <CircularProgress size={20} />
-                                    <Typography variant="body2" color="text.secondary">
-                                        {t("Starting the new version and waiting for it to report in…")}
-                                    </Typography>
-                                </Box>
                             )}
 
                             {error && <Alert severity="error">{error}</Alert>}
 
                             <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
-                                <Box sx={{ display: "flex", gap: 1 }}>
-                                    {service.managed && !pendingVersion && (
-                                        <LoadingButton loading={looking} onClick={lookForUpdate}>
-                                            {t("Look for a new version")}
-                                        </LoadingButton>
-                                    )}
-                                    {/* Nothing to discard when the candidate *is* the running
-                                        service — taking it down would be an outage, not a retreat. */}
-                                    {pendingVersion && !pending?.replacesRunning && (
-                                        <Button onClick={discardCandidate}>{t("Discard")}</Button>
-                                    )}
-                                </Box>
+                                {service.managed ? (
+                                    <LoadingButton loading={checking} onClick={checkForUpdate}>
+                                        {t("Check for a new version")}
+                                    </LoadingButton>
+                                ) : <Box />}
                                 <Button variant="contained" disabled={!pendingVersion} onClick={() => setStep(1)}>
                                     {t("Next")}
                                 </Button>
@@ -254,7 +193,7 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
                                 {t("An update cannot be undone. Migrations only run forwards and the previous image is not kept — a backup is the way back.")}
                             </Alert>
                             {isFetching && <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}><CircularProgress /></Box>}
-                            {!isFetching && isError && <Alert severity="warning">{t("The new version could not be asked what it delivers.")}</Alert>}
+                            {!isFetching && isError && <Alert severity="warning">{t("The new version could not be read.")}</Alert>}
                             {!isFetching && updateData && <ServiceInstallReview data={updateData} nodes={nodes} />}
                             <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
                                 <Button onClick={() => setStep(0)}>{t("Back")}</Button>

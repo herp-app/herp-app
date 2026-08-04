@@ -192,52 +192,35 @@ class MicroserviceResolver {
     /**
      * Whether a newer version is waiting, without arming anything.
      *
-     * Deliberately separate from {@link getUpdateInfos}: that one asks the candidate for its whole
-     * manifest and records the operator's consent to it, which is far too much for a page that only
-     * wants to know whether to offer an update at all.
+     * Deliberately separate from {@link getUpdateInfos}: that one reads the whole package and
+     * records the operator's consent to it, which is far too much for a page that only wants to
+     * know whether to offer an update at all.
      */
-    public async getUpdateCandidate(id: string, user: User) {
+    public async getPendingUpdate(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionRead, roles);
 
-        const service = MicroserviceService.getInstance();
-        const pending = service.getPendingUpdate(id);
-        const candidate = service.getCandidate(id);
-
-        // Only the version travels: the candidate's address is the core's business, and the caller
-        // asking this question wants to know whether to offer an update and what it would cost.
-        //
-        // `candidateVersion` without a `version` is the answer to "is there anything new?" being
-        // no — a container was started and it turned out to be the version already installed. That
-        // is worth saying out loud rather than showing an empty dialog that looks like nothing
-        // happened.
-        return {
-            ...pending ? { version: pending.version } : { pending: false },
-            ...candidate ? { candidateVersion: candidate.version } : {},
-            replacesRunning: service.candidateReplacesRunning,
-        };
+        const pending = await MicroserviceService.getInstance().getPendingUpdate(id);
+        return pending ?? { pending: false };
     }
 
 
     /**
-     * Bring up the version an update would install, so it can be inspected first.
+     * Fetch the service's image again and report what came with it.
+     *
+     * Needs the install permission although it changes nothing about the service: it pulls, and
+     * pulling is reaching out to a registry with this instance's credentials. Reading whether an
+     * update exists afterwards is free — the answer sits in the image on disk.
+     *
+     * `{ pending: false }` is the answer to "is there anything new?" being no. Worth saying out loud
+     * rather than showing an empty dialog that looks like nothing happened.
      */
-    public async startUpdateCandidate(id: string, user: User) {
+    public async checkForUpdate(id: string, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
-        return await MicroserviceService.getInstance().startUpdateCandidate(id);
-    }
-
-
-    /**
-     * Take the candidate down — the operator looked and did not update.
-     */
-    public async stopUpdateCandidate(id: string, user: User) {
-        const roles = await user.getRoles();
-        PermissionService.getInstance().checkPermission(permissionInstall, roles);
-
-        return await MicroserviceService.getInstance().stopUpdateCandidate(id);
+        const pending = await MicroserviceService.getInstance().checkForUpdate(id);
+        return pending ?? { pending: false };
     }
 
 

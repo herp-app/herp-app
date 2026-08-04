@@ -171,6 +171,19 @@ export default class MicroserviceSchema extends Schema {
         );
 
         this.setField(
+            'configurationPath',
+            new FieldString({
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'configurationPath',
+                label: 'Configuration Path',
+                description: 'Path inside the container the service keeps its own configuration in, read from its manifest',
+                optional: true,
+            }),
+        );
+
+        this.setField(
             'containerId',
             new FieldString({
                 type: 'field',

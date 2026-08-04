@@ -1,6 +1,7 @@
 import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
 import type { IServiceMigration } from "./IMigration.js";
 import type { IParsedServiceRelease, IServiceRelease } from "./IServiceRelease.js";
+import type { IServiceManifest } from "./IServiceManifest.js";
 
 /** The `node` declaration of a microservice endpoint (MicroserviceSchema):
  *  the contract a service ships at registration time for the workflow node
@@ -102,6 +103,14 @@ export interface IMicroservice extends IValues {
     image?: string;
     /** Optional registry / pull server the image is fetched from (managed only). */
     pullSource?: string;
+    /**
+     * Path inside the container the service keeps its own configuration in (managed only).
+     *
+     * Read out of the image's manifest at install and remembered, so starting a container does not
+     * have to look into the image again — and so the core mounts exactly where the service reads.
+     * An update refreshes it: a service is allowed to move the folder between versions.
+     */
+    configurationPath?: string;
     /** Runtime-assigned container id the core steers for start/stop/restart (managed only). */
     containerId?: string;
     /** Last observed container lifecycle state (managed only). */
@@ -138,6 +147,14 @@ export interface IServiceInstallationData {
      * core picks the range it needs, exactly as it does with the migrations.
      */
     releases?: Array<IServiceRelease>;
+    /**
+     * What the service says it is, as its manifest states it.
+     *
+     * Sent along so the core is told the same thing whichever way it asked: over the endpoint, or by
+     * reading the manifest out of an image that has not been started. That symmetry is what lets a
+     * service be identified before it has ever run, or without it running on this machine at all.
+     */
+    manifest?: IServiceManifest;
 }
 
 /**

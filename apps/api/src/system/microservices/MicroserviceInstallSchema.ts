@@ -2,6 +2,22 @@ import Joi from "joi";
 
 // @todo remove joi and create an own Schema for it instead
 export const MicroserviceInstallSchema = Joi.object().keys({
+    /**
+     * What the service says it is — the same manifest whichever way the core obtained it.
+     *
+     * A managed service is read out of its image before it runs, and there the manifest is the only
+     * thing that can name it; a service answering on an endpoint sends the same file along, so the
+     * core never has to know which of the two it is talking to. Optional because a service built
+     * before the manifest existed still installs — it is only identified by its registration then.
+     */
+    manifest: Joi.object().keys({
+        name: Joi.string().required(),
+        label: Joi.string().required(),
+        description: Joi.string().allow('').optional(),
+        hid: Joi.string().required(),
+        bundle: Joi.string().required(),
+        version: Joi.string().required(),
+    }).unknown().optional(),
     configurations: Joi.array().items(
         Joi.object().keys({
             type: Joi.string().required(),

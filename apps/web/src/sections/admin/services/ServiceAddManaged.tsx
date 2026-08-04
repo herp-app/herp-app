@@ -37,7 +37,6 @@ type ProvisionStep = { key: string; label: string; status: StepStatus };
 type Provisioning = {
     id: string;
     alias: string;
-    containerId?: string;
     steps: ProvisionStep[];
     logs: string[];
     overall: "running" | "registered" | "failed";
@@ -59,10 +58,13 @@ function StepIcon({ status }: { status: StepStatus }) {
 }
 
 /**
- * "Add service" action for the services list. Kicks off a background provisioning (pull → run →
- * register) and then watches it: a persistent, colour-coded step list on the left and the live log on
- * the right, so the order and any error is visible. On failure it offers to remove the container; the
- * dialog only closes once the story is complete, and refreshes the list after a successful add.
+ * "Add service" action for the services list. Kicks off a background provisioning (pull → read the
+ * package → write the record) and then watches it: a persistent, colour-coded step list on the left
+ * and the live log on the right, so the order and any error is visible.
+ *
+ * Nothing of the service runs during any of this — it is fetched and read, and the container only
+ * starts once the operator has reviewed what it brings and installed it. So there is nothing to
+ * abort mid-flight and nothing to clean up but the record itself.
  */
 export default function ServiceAddManaged({ onAdded }: { onAdded?: () => void }) {
     const t = useT();
@@ -141,7 +143,8 @@ export default function ServiceAddManaged({ onAdded }: { onAdded?: () => void })
         };
     }, [phase, provisioningId]);
 
-    const removeContainer = async () => {
+    /** Drop the service again — it was only added, never started. */
+    const discard = async () => {
         if (!provisioningId) {
             return;
         }
@@ -150,7 +153,7 @@ export default function ServiceAddManaged({ onAdded }: { onAdded?: () => void })
             await Axios.delete(`${Config.backend_uri}/services/managed/${provisioningId}`);
             finish(false);
         } catch (e) {
-            setError(messageOf(e, "Could not remove the container"));
+            setError(messageOf(e, "Could not remove the service"));
             setRemoving(false);
         }
     };
@@ -187,8 +190,8 @@ export default function ServiceAddManaged({ onAdded }: { onAdded?: () => void })
                                     <Stack spacing={1.5}>
                                         {(provisioning?.steps ?? [
                                             { key: "pull", label: "Pull image", status: "pending" as StepStatus },
-                                            { key: "run", label: "Create & start container", status: "pending" as StepStatus },
-                                            { key: "register", label: "Wait for self-registration", status: "pending" as StepStatus },
+                                            { key: "read", label: "Read the package", status: "pending" as StepStatus },
+                                            { key: "record", label: "Add the service", status: "pending" as StepStatus },
                                         ]).map((step) => (
                                             <Box key={step.key} sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
                                                 <Box sx={{ width: 20, display: "flex", justifyContent: "center" }}>
@@ -228,17 +231,14 @@ export default function ServiceAddManaged({ onAdded }: { onAdded?: () => void })
 
                             <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mt: 3 }}>
                                 {overall === "running" && (
-                                    <>
-                                        <Button color="warning" disabled={removing} onClick={removeContainer}>{t("Cancel & remove")}</Button>
-                                        <Button onClick={() => finish(false)}>{t("Close")}</Button>
-                                    </>
+                                    <Button onClick={() => finish(false)}>{t("Close")}</Button>
                                 )}
                                 {overall === "registered" && (
-                                    <Button variant="contained" onClick={() => finish(true)}>{t("Done")}</Button>
+                                    <Button variant="contained" onClick={() => finish(true)}>{t("Review & install")}</Button>
                                 )}
                                 {overall === "failed" && (
                                     <>
-                                        <Button color="warning" disabled={removing} onClick={removeContainer}>{t("Remove container")}</Button>
+                                        <Button color="warning" disabled={removing} onClick={discard}>{t("Discard")}</Button>
                                         <Button onClick={() => finish(false)}>{t("Close")}</Button>
                                     </>
                                 )}

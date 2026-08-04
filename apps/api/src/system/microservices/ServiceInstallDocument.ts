@@ -10,21 +10,28 @@ const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 /** Socket namespace prefix — the frontend joins `/serviceInstall/<microserviceHid>`. */
 export const SERVICE_INSTALL_DOCUMENT_PREFIX = "serviceInstall/";
 
-/** The steps every installation walks, in order. */
+/**
+ * The steps every installation walks, in order.
+ *
+ * The container comes last, and that ordering is the point: a managed service's code runs for the
+ * first time only once its configuration has been applied and its credentials are on disk. A
+ * service the core does not run has nothing to start and skips it.
+ */
 export const INSTALL_STEPS: ReadonlyArray<{ key: string; label: string }> = [
     { key: "validation", label: "Checking the delivered configuration" },
     { key: "user", label: "Service user and permissions" },
     { key: "configuration", label: "Bundle configuration" },
     { key: "migrations", label: "Shipped migrations" },
     { key: "credentials", label: "Handing over credentials" },
+    { key: "container", label: "Starting the service" },
     { key: "nodeTypes", label: "Workflow node types" },
 ];
 
 /**
  * The steps an update walks.
  *
- * Same shape as an installation, minus the service user — that exists already — and plus the swap:
- * an update ends by replacing the running container, which an installation has no equivalent for.
+ * Same shape as an installation, minus the service user — that exists already — and the container
+ * step replaces rather than starts: the old one is removed and the new image takes its place.
  */
 export const UPDATE_STEPS: ReadonlyArray<{ key: string; label: string }> = [
     { key: "validation", label: "Checking the delivered configuration" },
