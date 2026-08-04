@@ -61,6 +61,9 @@ const service = defineService<IConfiguration>({
   // The bundle this service owns, as plain config ymls. The core derives the ensure
   // operations from them at install.
   configPath: Path.join(__dirname, '../config'),
+  // Only what the config files cannot say: what happens to data that already exists. Applied in
+  // filename order, and only for versions above the one installed.
+  migrationsPath: Path.join(__dirname, '../migrations'),
   // One markdown file per version, named after it. Shown to the operator reviewing this version.
   releasesPath: Path.join(__dirname, '../releases'),
 });

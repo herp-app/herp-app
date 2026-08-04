@@ -12,3 +12,4 @@ fields:
   deleted: Field__boolean.60758af6c22ee9738dd0898f
   label: Field__string.691325e32bef4d7749dd4616
   machineName: Field__string.691325e32bef4d7749dd46ce
+  active: Field__boolean.6a70eda68bae359b602ac703

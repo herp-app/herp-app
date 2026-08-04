@@ -1,0 +1,8 @@
+_hid: Field__boolean.6a70eda68bae359b602ac703
+type: field
+fieldType: boolean
+bundle: Bundle.691304f599c1f62ba23b1d61
+name: active
+label: Active
+optional: false
+defaultValue: true
