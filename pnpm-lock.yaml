@@ -183,6 +183,9 @@ importers:
       socket.io:
         specifier: ^4.8.1
         version: 4.8.3
+      tar-stream:
+        specifier: ^3.1.7
+        version: 3.1.7
     devDependencies:
       '@faker-js/faker':
         specifier: ^10.1.0
@@ -229,6 +232,9 @@ importers:
       '@types/semver':
         specifier: ^7.8.0
         version: 7.8.0
+      '@types/tar-stream':
+        specifier: ^3.1.4
+        version: 3.1.4
       '@typescript-eslint/eslint-plugin':
         specifier: ^8.46.2
         version: 8.53.1(@typescript-eslint/parser@8.53.1(eslint@9.38.0)(typescript@5.9.3))(eslint@9.38.0)(typescript@5.9.3)
@@ -1091,7 +1097,13 @@ importers:
       herp-expressions:
         specifier: workspace:*
         version: link:../herp-expressions
+      js-yaml:
+        specifier: ^4.1.0
+        version: 4.1.1
     devDependencies:
+      '@types/js-yaml':
+        specifier: ^4.0.9
+        version: 4.0.9
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
@@ -4366,6 +4378,9 @@ packages:
 
   '@types/stack-utils@2.0.3':
     resolution: {integrity: sha512-9aEbYZ3TbYMznPdcdr3SmIrLXwC/AKZXQeCf9Pgao5CKb8CyHuEX5jzWPTkvregvhRJHcpRO6BFoGW9ycaOkYw==}
+
+  '@types/tar-stream@3.1.4':
+    resolution: {integrity: sha512-921gW0+g29mCJX0fRvqeHzBlE/XclDaAG0Ousy1LCghsOhvaKacDeRGEVzQP9IPfKn8Vysy7FEXAIxycpc/CMg==}
 
   '@types/testing-library__jest-dom@5.14.9':
     resolution: {integrity: sha512-FSYhIjFlfOpGSRyVoMBMuS3ws5ehFQODymf3vlI7U1K8c7PHwWwFY7VREfmsuzHSOnoKs/9/Y983ayOs7eRzqw==}
@@ -14027,6 +14042,10 @@ snapshots:
       '@types/node': 18.19.130
 
   '@types/stack-utils@2.0.3': {}
+
+  '@types/tar-stream@3.1.4':
+    dependencies:
+      '@types/node': 24.10.9
 
   '@types/testing-library__jest-dom@5.14.9':
     dependencies:

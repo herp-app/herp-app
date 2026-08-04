@@ -4,7 +4,6 @@ import HerpService from './HerpService.js';
 import FastifyVite from '@fastify/vite';
 import { uneval } from 'devalue'
 import { renderToString } from 'react-dom/server'
-import * as Path from "path";
 
 
 /**
@@ -24,10 +23,9 @@ export default class HerpServiceUiAddon extends HerpServiceAddon {
     /**
      * Register the UI addon with the given service.  During registration the
      * Next.js integration is set up by registering the @fastify/nextjs
-     * plugin.  If no root is explicitly provided, the project root will be
-     * determined from the HerpService configuration path.  This makes it
-     * possible to mount a React frontend without writing any additional
-     * configuration in your service.
+     * plugin.  If no root is explicitly provided, the service's working
+     * directory is used.  This makes it possible to mount a React frontend
+     * without writing any additional configuration in your service.
      *
      * The Next.js app is expected to live under `src/client` relative to the
      * project root.  Inside that directory a standard Next.js `pages/` folder
@@ -42,13 +40,8 @@ export default class HerpServiceUiAddon extends HerpServiceAddon {
     public override async register(service: HerpService<any>, options: { root?: string; uiBase?: string; } = {}): Promise<void> {
         this._service = service;
         this._config = service.configuration.get().server;
-        const cfgPath = service.options?.configurationPath;
         this._uiBase = options?.uiBase ?? this._service.configuration.get().server.ui_base_path ?? "";
-        const resolvedRoot = options.root
-            ? options.root
-            : cfgPath
-                ? Path.resolve(cfgPath, "..", "..")
-                : process.cwd();
+        const resolvedRoot = options.root ?? service.workdir;
         
         const fastify = service.service.fastify;
 

@@ -1,0 +1,40 @@
+# What this service is. Read by herp-service at startup and by anyone opening the file.
+name: shipping.herp.app
+label: Shipping Manager
+description: Manages parcels and calculates shipping costs
+
+hid: Microservice.69142a7f5571cd8f533539a8
+bundle: Bundle.691304f599c1f62ba23b1d61
+
+# The version the core compares against what is installed: it decides whether an update is pending
+# and which migrations that update covers. Raise it in the same commit that adds the release notes.
+version: 1.1.0
+
+# What the service asks to be allowed to do. The operator sees this list before installing and may
+# revoke anything marked `required: false` without disabling the service.
+permissions:
+  - label: Shipping
+    type: allow
+    schema: Content__shipping
+    actions: [all]
+  - label: Masterdata
+    type: allow
+    schema: Content__masterdata
+    actions: [read]
+  # Only used for the presence display; the service degrades gracefully without it.
+  - label: Users
+    type: allow
+    schema: Content__system__users
+    actions: [read]
+    required: false
+  - label: Form Collaboration
+    type: allow
+    schema: formCollaboration
+    actions: [read]
+
+# The default folders are used as they are, so `paths` is left out. Declare an area here to move it:
+#
+#   config, migrations, releases   what the service ships. A declared folder that is missing stops
+#                                  the service; an absent default one just means it ships none.
+#   configuration                  what the service writes — its credentials. herp bind-mounts this
+#                                  exact path, so moving it moves the mount with it.

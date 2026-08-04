@@ -1,4 +1,4 @@
-import type { IMicroservice, IServiceInstallationData, IServiceManifest, IServiceMigration, IServiceNodeConfiguration, IServiceRelease, IServiceTask } from "herp-types";
+import type { IMicroservice, IServiceManifest, IServiceNodeConfiguration, IServiceTask } from "herp-types";
 import type { ConnectionDetails } from "herp-connect";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
@@ -6,12 +6,13 @@ import HerpServiceConfiguration from "./HerpServiceConfiguration.js";
 import HerpServiceInstance from "./HerpServiceInstance.js";
 import * as Path from 'path';
 import * as Fs from 'fs';
-import * as yaml from 'js-yaml';
 import { IncomingMessage, ServerResponse } from "http";
 import HerpServiceTask from "./HerpServiceTask.js";
 import HerpServiceNode from "./HerpServiceNode.js";
 import HerpServiceAddon from "./HerpServiceAddon.js";
 import HerpServiceUiAddon from "./HerpServiceUiAddon.js";
+import { loadInstallationData, readManifest } from "./serviceManifest.js";
+import { configurationPathOf } from "herp-types/service";
 
 export { HerpServiceConfiguration, HerpServiceInstance, HerpServiceUiAddon, HerpServiceAddon, HerpServiceNode };
 
@@ -28,40 +29,21 @@ export interface IServiceConfiguration<C = {}> {
     } & C
 }
 
+/**
+ * Runtime behaviour only — everything a service *ships* is declared in its manifest.
+ *
+ * There is no path here on purpose. A path in code is invisible to anyone who did not build the
+ * image, and the same folders have to be found by the core, which never sees this file.
+ */
 export interface IHerpServiceOptions {
-    configurationPath?: string;
     /**
-     * Directory holding the bundle configuration this service ships, read once at startup.
+     * The directory the manifest and the shipped folders are read from. Defaults to the process's
+     * working directory — which in a container is the image's `WORKDIR`, the one place the core can
+     * see as well, so both sides agree on where a service keeps its things without being told.
      *
-     * Contains plain config ymls — the same files the configurations tree holds — and the folder
-     * layout is free: a file may carry several documents, and subfolders are only there for the
-     * developer's benefit. The core derives the ensure operations from them at install, so nothing
-     * here is sequenced or generated; it is the current state of the bundle, readable and diffable
-     * per object in the service's own git history.
+     * Set it when the process is started from somewhere else than the service folder.
      */
-    configPath?: string;
-    /**
-     * Directory holding the migration yml files this service ships, read once at startup.
-     *
-     * Each file is one migration in the shape `capture-bundle` emits (`bundle`, `label`,
-     * `operations`) — so a captured export can be dropped in, copied or moved as a plain file.
-     * Files are applied in filename order, which makes a numeric prefix (0001__…) the way to
-     * pin sequence. Everything found here is appended to the manifest's own `migrations`.
-     */
-    migrationsPath?: string;
-    /**
-     * Directory holding the release notes this service ships, read once at startup.
-     *
-     * One markdown file per version, named after the version it describes (`1.4.0.md`) — the file
-     * name *is* the version, so nothing has to be kept in sync. The core returns the notes between
-     * the installed and the new version when an operator reviews an update, which is the one moment
-     * a service gets to explain in prose what a diff of config objects cannot: what the change
-     * means, and what the operator has to do about it.
-     *
-     * The content is shipped untouched, frontmatter and all. The core parses it, so what the
-     * frontmatter may say can grow without every service having to be rebuilt.
-     */
-    releasesPath?: string;
+    workdir?: string;
     cache?: {
         /** Enable or disable the GET request cache. Default: true */
         enabled?: boolean;
@@ -69,6 +51,9 @@ export interface IHerpServiceOptions {
         ttl?: number;
     };
 }
+
+/** The file inside the configuration folder that holds what a service was given at install. */
+export const CONFIGURATION_FILE = 'config.json';
 
 export default class HerpService<ServiceConfiguration = {}> {
 
@@ -92,16 +77,64 @@ export default class HerpService<ServiceConfiguration = {}> {
         return this._options;
     }
 
+    private _manifest: IServiceManifest;
+    /** What this service says it is, as read from its manifest.yml. */
+    get manifest() {
+        return this._manifest;
+    }
+
+    private _workdir: string;
+    /** The directory the manifest was read from — the service's root, for anything resolving files. */
+    get workdir() {
+        return this._workdir;
+    }
+
     private _addons: Map<string, HerpServiceAddon> = new Map();
     get addons() {
         return this._addons;
     }
 
-    constructor(serviceInformation: Omit<IMicroservice, "host" | "port">, installationData: IServiceInstallationData, options?: IHerpServiceOptions) {
+    /**
+     * Start a service from the manifest in its working directory.
+     *
+     * `new HerpService()` is the whole of it: what the service is called, which bundle it owns, what
+     * version it is at and what it delivers are all read from `manifest.yml`, so the same facts the
+     * core needs are in a file the operator can read instead of compiled into a bundle.
+     */
+    constructor(options?: IHerpServiceOptions) {
         this._options = options;
 
+        const workdir = options?.workdir ?? process.cwd();
+        this._workdir = workdir;
+        this._manifest = readManifest(workdir);
+
+        // The manifest travels with the installation data, so the core is told what this service is
+        // by the same file whichever way it asked — over the endpoint here, or read out of the image
+        // before this process ever ran. Nothing downstream has to know which of the two happened.
+        const installationData = {
+            ...loadInstallationData(this._manifest, workdir),
+            manifest: this._manifest,
+        };
+
+        const serviceInformation: Omit<IMicroservice, "host" | "port"> = {
+            _hid: this._manifest.hid,
+            type: "microservice",
+            name: this._manifest.name,
+            label: this._manifest.label,
+            description: this._manifest.description,
+            bundle: this._manifest.bundle,
+            version: this._manifest.version,
+            endpoints: [],
+        };
+
+        // Where this service's own configuration lives — the manifest's word, so the core mounts to
+        // the same place. The folder has to exist before the first save: in a container it is the
+        // core's bind-mount and is there already, run from a checkout it usually is not.
+        const configurationDirectory = Path.resolve(workdir, configurationPathOf(this._manifest));
+        Fs.mkdirSync(configurationDirectory, { recursive: true });
+
         // Create a configuration manager to store connection details, microservice settings and so on.
-        this._configuration = new HerpServiceConfiguration<IServiceConfiguration<ServiceConfiguration>>(options?.configurationPath ?? Path.join(import.meta.dirname, `config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`,), {
+        this._configuration = new HerpServiceConfiguration<IServiceConfiguration<ServiceConfiguration>>(Path.join(configurationDirectory, CONFIGURATION_FILE), {
             connection: {
                 apiKey: "",
                 apiSecret: "",
@@ -238,173 +271,4 @@ export default class HerpService<ServiceConfiguration = {}> {
         await addon.register(this, options);
     }
 
-}
-
-/** Files that live in a configuration tree without being a configuration themselves. */
-const NON_CONFIG_PATTERNS: Array<RegExp> = [
-    /\.migration\.ya?ml$/,
-    /(^|\/)indexes\.ya?ml$/,
-];
-
-
-/**
- * Read the bundle configuration a service ships, walking the directory recursively.
- *
- * Every yml is parsed with `loadAll`, so one file may hold several documents — the layout is the
- * developer's to choose, and the core only ever sees a flat list of config objects. Files the
- * configuration tree also treats as non-configuration (migrations, index definitions) are skipped
- * silently; anything else without a `type` is a mistake and says so.
- */
-function loadConfigurations(directory: string): NonNullable<IServiceInstallationData["configurations"]> {
-    if (!Fs.existsSync(directory)) {
-        throw new Error(`Configuration directory "${directory}" does not exist`);
-    }
-
-    const configurations: NonNullable<IServiceInstallationData["configurations"]> = [];
-
-    const walk = (current: string): void => {
-        for (const entry of Fs.readdirSync(current, { withFileTypes: true })) {
-            const fullPath = Path.join(current, entry.name);
-
-            if (entry.isDirectory()) {
-                walk(fullPath);
-                continue;
-            }
-            if (!entry.name.endsWith('.yml') && !entry.name.endsWith('.yaml')) {
-                continue;
-            }
-            if (NON_CONFIG_PATTERNS.some((pattern) => pattern.test(fullPath))) {
-                continue;
-            }
-
-            const documents = yaml.loadAll(Fs.readFileSync(fullPath, 'utf8')) as Array<Record<string, unknown>>;
-            for (const document of documents) {
-                if (!document || typeof document !== 'object') {
-                    continue; // empty document, e.g. a trailing --- separator
-                }
-                if (typeof document.type !== 'string' || typeof document._hid !== 'string') {
-                    throw new Error(`"${Path.relative(directory, fullPath)}" holds a document without type or _hid`);
-                }
-                configurations.push(document as NonNullable<IServiceInstallationData["configurations"]>[number]);
-            }
-        }
-    };
-
-    walk(directory);
-    return configurations;
-}
-
-
-/**
- * Read every migration yml in a directory, in filename order.
- *
- * Keeping these as plain yml files — the exact output of `capture-bundle` — means a service author
- * can copy, move and diff them like any other configuration file instead of maintaining a generated
- * blob inside the source. Filename order is preserved so several migrations of one version keep
- * their sequence; ordering *between* versions is the core's job, which compares them as semver.
- */
-function loadMigrations(directory: string): Array<IServiceMigration> {
-    if (!Fs.existsSync(directory)) {
-        throw new Error(`Migration directory "${directory}" does not exist`);
-    }
-
-    return Fs.readdirSync(directory)
-        .filter((file) => file.endsWith('.yml') || file.endsWith('.yaml'))
-        .sort()
-        .map((file) => {
-            const parsed = yaml.load(Fs.readFileSync(Path.join(directory, file), 'utf8')) as IServiceMigration;
-
-            // A malformed migration must fail loudly here: silently shipping nothing would look
-            // like a successful install that configured half a bundle.
-            if (!parsed || typeof parsed !== 'object' || !parsed.bundle || !Array.isArray(parsed.operations)) {
-                throw new Error(`"${file}" is not a service migration (expected bundle, version, label, operations)`);
-            }
-
-            // Without a version the core cannot tell whether this migration is already applied, and
-            // a mutative operation that runs a second time does not fail silently — it corrupts.
-            if (typeof parsed.version !== 'string' || !parsed.version.trim()) {
-                throw new Error(`"${file}" has no version — a migration must state which service version it belongs to`);
-            }
-
-            return { ...parsed, label: parsed.label ?? file.replace(/\.ya?ml$/, '') };
-        });
-}
-
-
-/**
- * Read the release notes a directory holds, one per version.
- *
- * Deliberately the least strict of the three loaders: the file name becomes the version and the
- * content is passed on byte for byte, unread. The neighbouring loaders throw on malformed content
- * because a half-applied bundle is worse than no install — prose has no such failure mode, so
- * nothing here can make a service refuse to start over a typo in its own changelog.
- *
- * A missing directory *is* still an error, exactly as it is for the other two: the option was passed
- * on purpose, and a folder that did not make it into the image is a packaging mistake worth finding
- * at startup rather than in front of an operator reviewing an update.
- */
-function loadReleases(directory: string): Array<IServiceRelease> {
-    if (!Fs.existsSync(directory)) {
-        throw new Error(`Release notes directory "${directory}" does not exist`);
-    }
-
-    return Fs.readdirSync(directory)
-        .filter((file) => file.endsWith('.md'))
-        .sort()
-        .map((file) => ({
-            version: file.replace(/\.md$/, ''),
-            notes: Fs.readFileSync(Path.join(directory, file), 'utf8'),
-        }));
-}
-
-
-/**
- * Build a service from a single declarative manifest.
- *
- * This is the thin-SDK authoring entry: instead of hand-writing the `serviceInformation` +
- * `installData` split in every `index.ts`, a service declares one {@link IServiceManifest} and
- * gets back a fully configured {@link HerpService}. The core is unchanged — `defineService`
- * produces exactly the two positional arguments the constructor already accepts.
- */
-export function defineService<ServiceConfiguration = {}>(
-    manifest: IServiceManifest,
-    options?: IHerpServiceOptions,
-): HerpService<ServiceConfiguration> {
-    const serviceInformation: Omit<IMicroservice, "host" | "port"> = {
-        _hid: manifest.hid,
-        type: "microservice",
-        name: manifest.name,
-        label: manifest.label,
-        description: manifest.description,
-        bundle: manifest.bundle,
-        version: manifest.version,
-        endpoints: [],
-    };
-
-    const installationData: IServiceInstallationData = {
-        // Strip the manifest-only `required` flag before it reaches the core install endpoint,
-        // which rejects unknown keys on a permission entry.
-        permissions: manifest.permissions?.map((permission) => ({
-            label: permission.label,
-            type: permission.type,
-            schema: permission.schema,
-            actions: permission.actions,
-            ...(permission.fields ? { fields: permission.fields } : {}),
-            ...(permission.filter !== undefined ? { filter: permission.filter } : {}),
-        })),
-        configurations: [
-            ...(manifest.configurations ?? []),
-            ...(options?.configPath ? loadConfigurations(options.configPath) : []),
-        ],
-        migrations: [
-            ...(manifest.migrations ?? []),
-            ...(options?.migrationsPath ? loadMigrations(options.migrationsPath) : []),
-        ],
-        releases: [
-            ...(manifest.releases ?? []),
-            ...(options?.releasesPath ? loadReleases(options.releasesPath) : []),
-        ],
-    };
-
-    return new HerpService<ServiceConfiguration>(serviceInformation, installationData, options);
 }

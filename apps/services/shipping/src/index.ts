@@ -1,11 +1,5 @@
-import { defineService } from "herp-service";
-import * as Path from 'path';
-import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
+import HerpService from "herp-service";
 import type { FormCollaboration } from "herp-connect/sdk";
-
-// package.json sits outside rootDir, so it cannot be imported as a module.
-const pkg = createRequire(import.meta.url)("../package.json") as { version: string };
 
 interface IServiceInquiryConfiguration {
 
@@ -39,34 +33,9 @@ interface IShippingForm {
 
 
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname  = Path.dirname(__filename);
-
-const service = defineService<IConfiguration>({
-  hid: "Microservice.69142a7f5571cd8f533539a8",
-  name: "shipping.herp.app",
-  label: "Shipping Manager",
-  description: "Manages parcels and calculates shipping costs",
-  bundle: "Bundle.691304f599c1f62ba23b1d61",
-  version: pkg.version,
-  permissions: [
-    { label: "Shipping", type: "allow", schema: "Content__shipping", actions: ["all"] },
-    { label: "Masterdata", type: "allow", schema: "Content__masterdata", actions: ["read"] },
-    // Optional: only used for presence display; may be revoked at install (graceful degradation).
-    { label: "Users", type: "allow", schema: "Content__system__users", actions: ["read"], required: false },
-    { label: "Form Collaboration", type: "allow", schema: "formCollaboration", actions: ["read"] },
-  ],
-}, {
-  configurationPath: Path.join(__dirname, '../configuration/config.json'),
-  // The bundle this service owns, as plain config ymls. The core derives the ensure
-  // operations from them at install.
-  configPath: Path.join(__dirname, '../config'),
-  // Only what the config files cannot say: what happens to data that already exists. Applied in
-  // filename order, and only for versions above the one installed.
-  migrationsPath: Path.join(__dirname, '../migrations'),
-  // One markdown file per version, named after it. Shown to the operator reviewing this version.
-  releasesPath: Path.join(__dirname, '../releases'),
-});
+// Identity, version, permissions and the folders this service ships are declared in manifest.yml,
+// next to this source and read from the working directory at startup.
+const service = new HerpService<IConfiguration>();
 
 
 let calculateTimeout: NodeJS.Timeout | undefined = undefined;

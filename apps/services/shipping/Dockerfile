@@ -35,10 +35,10 @@ COPY --from=build /repo/node_modules ./node_modules
 COPY --from=build /repo/packages ./packages
 COPY --from=build /repo/apps/services/shipping ./apps/services/shipping
 
+# Everything the service is read from here: manifest.yml and the folders it names, and
+# `configuration/`, which the core bind-mounts so the credentials survive an update. The
+# core reads this WORKDIR off the image to find them, so moving it moves both sides at once.
 WORKDIR /repo/apps/services/shipping
-
-# defineService() writes its instance configuration here.
-RUN mkdir -p configuration
 
 # herp-service defaults to 6100, and that is the port the core publishes in its
 # host-reachable dev mode. Override with service__server__port if needed.
