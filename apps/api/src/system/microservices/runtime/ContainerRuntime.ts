@@ -8,6 +8,8 @@
  * backs the tests. Everything above this layer (MicroserviceService, routes, UI) is runtime-agnostic.
  */
 
+import type { IServiceFile } from "herp-types/service";
+
 /** Lifecycle state of a container, normalized across runtimes. Values are the plain strings a
  *  container reports (and that persist as `containerStatus`); a string enum keeps this consistent
  *  with the core's enum convention while `Object.values(ContainerState)` stays available for
@@ -60,6 +62,24 @@ export interface IContainerRuntime {
     readonly available: boolean;
     /** Pull an image so a subsequent {@link run} starts without a cold fetch. */
     pull(image: string): Promise<void>;
+    /**
+     * The image's `WORKDIR` — where a service keeps its manifest, the folders it names and the
+     * config folder it writes to. Reading it off the image is what lets the core find those without
+     * the service having to declare them twice. `undefined` when the image sets none, or when the
+     * runtime cannot say.
+     */
+    workingDirectory(image: string): Promise<string | undefined>;
+    /**
+     * Read files out of an image **without running it**.
+     *
+     * This is what lets an operator see what a service would install before a line of its code has
+     * executed. Each requested path may be a file or a directory; the answer holds an entry per path
+     * that exists, with names relative to it, and simply omits the ones that do not.
+     *
+     * Implementations must not start the image, and must treat its contents as hostile — an image is
+     * whatever someone put in a registry.
+     */
+    readFiles(image: string, paths: Array<string>): Promise<Map<string, Array<IServiceFile>>>;
     /** Create and start a container from a spec, returning its id + observed state. */
     run(spec: ContainerSpec): Promise<ContainerInfo>;
     /** Start a stopped container. */

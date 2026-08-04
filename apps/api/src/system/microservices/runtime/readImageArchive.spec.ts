@@ -1,0 +1,104 @@
+import * as tar from "tar-stream";
+import { readImageArchive } from "./readImageArchive.js";
+
+/**
+ * The one place where content from an untrusted image enters the core. Written against real tar
+ * streams rather than a stubbed parser: what is being tested is what a hostile archive can make the
+ * reader do, and a stub would only reproduce what I already assumed it does.
+ */
+describe("readImageArchive", () => {
+
+    /** Build a tar stream. An entry with `type` set exercises the non-file cases. */
+    function archive(entries: Array<{ name: string; content?: string; type?: tar.Headers["type"]; linkname?: string }>): NodeJS.ReadableStream {
+        const pack = tar.pack();
+
+        for (const entry of entries) {
+            pack.entry({ name: entry.name, type: entry.type ?? 'file', linkname: entry.linkname }, entry.content ?? '');
+        }
+        pack.finalize();
+        return pack as unknown as NodeJS.ReadableStream;
+    }
+
+
+    it("names files relative to the directory that was asked for", async () => {
+        const files = await readImageArchive(archive([
+            { name: 'config/carrier.field.yml', content: 'type: field' },
+            { name: 'config/forms/carrier.form.yml', content: 'type: form' },
+        ]), '/repo/apps/services/shipping/config');
+
+        expect(files).toEqual([
+            { name: 'carrier.field.yml', content: 'type: field' },
+            { name: 'forms/carrier.form.yml', content: 'type: form' },
+        ]);
+    });
+
+
+    // Asking for a single file yields one entry named after the file itself — there is nothing
+    // below it to be relative to.
+    it("reads a single file", async () => {
+        const files = await readImageArchive(archive([
+            { name: 'manifest.yml', content: 'name: shipping.herp.app' },
+        ]), '/repo/apps/services/shipping/manifest.yml');
+
+        expect(files).toEqual([{ name: 'manifest.yml', content: 'name: shipping.herp.app' }]);
+    });
+
+
+    // The classic way out of the directory one was given. Nothing writes to disk here, but a name
+    // that escapes would still be handed on as if it belonged to the service.
+    it("drops entries that walk out of the requested directory", async () => {
+        const files = await readImageArchive(archive([
+            { name: 'config/../../../etc/passwd', content: 'root:x:0:0' },
+            { name: 'config/ok.yml', content: 'type: field' },
+        ]), '/srv/config');
+
+        expect(files).toEqual([{ name: 'ok.yml', content: 'type: field' }]);
+    });
+
+
+    it("drops an absolute entry name", async () => {
+        const files = await readImageArchive(archive([
+            { name: '/etc/shadow', content: 'secret' },
+        ]), '/srv/config');
+
+        expect(files).toEqual([]);
+    });
+
+
+    // A symlink is how an archive points at something it was never given. Only plain files are read.
+    it("ignores everything that is not a regular file", async () => {
+        const files = await readImageArchive(archive([
+            { name: 'config/subfolder', type: 'directory' },
+            { name: 'config/link.yml', type: 'symlink', linkname: '/etc/passwd' },
+            { name: 'config/real.yml', content: 'type: field' },
+        ]), '/srv/config');
+
+        expect(files).toEqual([{ name: 'real.yml', content: 'type: field' }]);
+    });
+
+
+    // An image can be any size. Reading it whole into memory on the core's word is how one service
+    // takes down the whole instance.
+    it("refuses an archive larger than a configuration could plausibly be", async () => {
+        const entries = Array.from({ length: 10 }, (_, index) => ({
+            name: `config/big-${index}.yml`,
+            content: 'x'.repeat(1024 * 1024),
+        }));
+
+        await expect(readImageArchive(archive(entries), '/srv/config')).rejects.toThrow(/not a service configuration/);
+    });
+
+
+    it("stops collecting after too many entries", async () => {
+        const entries = Array.from({ length: 2100 }, (_, index) => ({ name: `config/f-${index}.yml`, content: 'a' }));
+
+        const files = await readImageArchive(archive(entries), '/srv/config');
+
+        expect(files).toHaveLength(2000);
+    });
+
+
+    it("says nothing about an empty directory", async () => {
+        expect(await readImageArchive(archive([]), '/srv/config')).toEqual([]);
+    });
+});

@@ -1,3 +1,4 @@
+import type { IServiceFile } from "herp-types/service";
 import type { ContainerInfo, ContainerSpec, IContainerRuntime } from "./ContainerRuntime.js";
 import { ContainerState } from "./ContainerRuntime.js";
 import ServiceError from "../ServiceError.js";
@@ -38,6 +39,30 @@ export default class FakeContainerRuntime implements IContainerRuntime {
 
     public async pull(image: string): Promise<void> {
         this.pulled.push(image);
+    }
+
+    /** What an image reports as its WORKDIR; set per image to exercise the derived mount path. */
+    public readonly workingDirectories = new Map<string, string>();
+
+    public async workingDirectory(image: string): Promise<string | undefined> {
+        return this.workingDirectories.get(image);
+    }
+
+    /** Contents of an image, keyed `<image>` → `<absolute path>` → files below it. */
+    public readonly imageFiles = new Map<string, Map<string, Array<IServiceFile>>>();
+
+    public async readFiles(image: string, paths: Array<string>): Promise<Map<string, Array<IServiceFile>>> {
+        const contents = this.imageFiles.get(image);
+        const found = new Map<string, Array<IServiceFile>>();
+
+        for (const path of paths) {
+            const files = contents?.get(path);
+            if (files) {
+                found.set(path, files);
+            }
+        }
+        this.calls.push({ op: "readFiles", arg: image });
+        return found;
     }
 
     public async run(spec: ContainerSpec): Promise<ContainerInfo> {

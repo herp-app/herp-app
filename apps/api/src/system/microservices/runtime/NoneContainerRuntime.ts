@@ -1,3 +1,4 @@
+import type { IServiceFile } from "herp-types/service";
 import type { ContainerInfo, ContainerSpec, IContainerRuntime } from "./ContainerRuntime.js";
 import ServiceError from "../ServiceError.js";
 
@@ -19,6 +20,15 @@ export default class NoneContainerRuntime implements IContainerRuntime {
 
     public async pull(_image: string): Promise<void> {
         this._disabled();
+    }
+
+    /** Asking about an image is harmless — there is nothing to run it with, and no answer to give. */
+    public async workingDirectory(_image: string): Promise<string | undefined> {
+        return undefined;
+    }
+
+    public async readFiles(_image: string, _paths: Array<string>): Promise<Map<string, Array<IServiceFile>>> {
+        return this._disabled();
     }
 
     public async run(_spec: ContainerSpec): Promise<ContainerInfo> {

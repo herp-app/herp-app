@@ -1,7 +1,9 @@
 import Docker from "dockerode";
+import type { IServiceFile } from "herp-types/service";
 import type { ContainerInfo, ContainerSpec, IContainerRuntime } from "./ContainerRuntime.js";
 import { ContainerState } from "./ContainerRuntime.js";
 import ServiceError from "../ServiceError.js";
+import { readImageArchive } from "./readImageArchive.js";
 
 /** Docker `State.Status` strings that do NOT map 1:1 onto our vocabulary. Any status that already
  *  matches a {@link ContainerState} value is used verbatim; anything unrecognized falls back to Unknown. */
@@ -88,6 +90,52 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                 + " A common cause is an image built for another architecture than this host.",
             );
         }
+    }
+
+    public async workingDirectory(image: string): Promise<string | undefined> {
+        try {
+            const info = await this._docker.getImage(image).inspect();
+            return info.Config?.WorkingDir || undefined;
+        } catch {
+            // Not knowing the working directory is not worth failing a start over — the caller
+            // falls back to a convention, and a genuinely missing image fails loudly one step later.
+            return undefined;
+        }
+    }
+
+    /**
+     * Read files out of an image without running it.
+     *
+     * `createContainer` allocates the writable layer and the configuration and stops there — the
+     * image's ENTRYPOINT and CMD only ever run on `start`, which is precisely what is not called
+     * here. So the container is a way to address the image's filesystem, nothing more, and it is
+     * removed again whatever happens.
+     */
+    public async readFiles(image: string, paths: Array<string>): Promise<Map<string, Array<IServiceFile>>> {
+        const files = new Map<string, Array<IServiceFile>>();
+        let container: Docker.Container | undefined;
+
+        try {
+            container = await this._docker.createContainer({ Image: image });
+
+            for (const path of paths) {
+                // A path the image does not have answers 404 — an absent folder, not a failure.
+                const stream = await container.getArchive({ path }).catch(() => undefined);
+                if (stream) {
+                    files.set(path, await readImageArchive(stream, path));
+                }
+            }
+        } catch (error) {
+            if (error instanceof ServiceError) {
+                throw error;
+            }
+            const message = error instanceof Error ? error.message : String(error);
+            throw new ServiceError("runtimeError", `Could not read ${image}: ${message}`);
+        } finally {
+            await container?.remove({ force: true }).catch(() => undefined);
+        }
+
+        return files;
     }
 
     public async run(spec: ContainerSpec): Promise<ContainerInfo> {
