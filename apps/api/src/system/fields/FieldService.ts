@@ -274,15 +274,21 @@ class FieldService {
         };
 
         const operations: IMigrationOperation[] = [];
+        // What the author decided about existing data — kept apart from the configuration below and
+        // written as its own migration. A service delivers its configuration as plain ymls and ships
+        // migrations only for what those cannot express, so this is the file an author takes over
+        // into the service; mixed with an ensureField that merely repeats the yml, it would not be
+        // usable as it stands.
+        const dataOperations: IMigrationOperation[] = [];
         const fieldDecisions = (decisions ?? []).filter(d => d.kind === 'rename' || d.kind === 'changeType' || d.kind === 'setDefault');
 
         if (fieldDecisions.length > 0) {
             // Author-supplied data strategies: map each decision to its migration op(s). The decision
             // carries from/to/fromType/toType explicitly, so we trust it instead of re-diffing.
             for (const decision of fieldDecisions) {
-                operations.push(...buildFieldMigrationOps(
+                dataOperations.push(...buildFieldMigrationOps(
                     { ...decision, entity: decision.entity || String(entity?.name ?? '') },
-                    { bundleName, bundleHid },
+                    { bundleName, bundleHid, entityHid: entity?._hid?.toString() },
                 ));
             }
             // Persist the full field config too — except when a type change owns the field hid
@@ -293,7 +299,7 @@ class FieldService {
         } else if (entity && oldField.values.fieldType !== fieldConfiguration.fieldType) {
             // Legacy path (no authored decision): a structural type change with no data strategy.
             operations.push({ action: 'changeFieldType', params: {
-                entity: entity.name, bundle: bundleName,
+                entity: entity.name, bundle: bundleName, entityHid: entity._hid.toString(),
                 name: oldField.name,
                 from: oldField.values.fieldType, to: fieldConfiguration.fieldType,
             }});
@@ -301,10 +307,19 @@ class FieldService {
             operations.push(ensureFullConfig);
         }
 
+        // Configuration first: a data operation reads the field through the configuration it is
+        // about, so it has to be current before the data is touched.
         if (operations.length > 0) {
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName, source, `Update field ${oldField.name}`,
                 operations,
+            );
+        }
+
+        if (dataOperations.length > 0) {
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName, source, `Migrate data of field ${oldField.name}`,
+                dataOperations,
             );
         }
 

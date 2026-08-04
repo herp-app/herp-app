@@ -5,6 +5,8 @@ export interface FieldMigrationContext {
     bundleName: string;
     /** The bundle hid (passed through for the config writers). */
     bundleHid: string;
+    /** The owning entity's hid, so the announcement for it can be keyed by something. */
+    entityHid?: string;
 }
 
 /**
@@ -19,13 +21,14 @@ export interface FieldMigrationContext {
  */
 export function buildFieldMigrationOps(decision: IFieldMigrationDecision, ctx: FieldMigrationContext): Array<IMigrationOperation> {
     const bundle = ctx.bundleName;
+    const entityHid = ctx.entityHid ? { entityHid: ctx.entityHid } : {};
 
     switch (decision.kind) {
         case 'rename':
             return [{
                 action: 'renameField',
                 params: {
-                    entity: decision.entity, bundle,
+                    entity: decision.entity, bundle, ...entityHid,
                     from: decision.from, to: decision.to,
                     ...(decision.strategy === 'drop' ? { strategy: 'drop' } : {}),
                 },
@@ -35,7 +38,7 @@ export function buildFieldMigrationOps(decision: IFieldMigrationDecision, ctx: F
             return [{
                 action: 'changeFieldType',
                 params: {
-                    entity: decision.entity, bundle,
+                    entity: decision.entity, bundle, ...entityHid,
                     name: decision.field,
                     from: decision.fromType, to: decision.toType,
                     // 'keep' ⇒ no transform (config only); a cast or 'drop' ⇒ that transform.
@@ -50,7 +53,7 @@ export function buildFieldMigrationOps(decision: IFieldMigrationDecision, ctx: F
             return [{
                 action: 'setDefault',
                 params: {
-                    entity: decision.entity, bundle,
+                    entity: decision.entity, bundle, ...entityHid,
                     name: decision.field,
                     default: decision.value,
                     ...(decision.branches && decision.branches.length > 0 ? { branches: decision.branches } : {}),
@@ -61,7 +64,7 @@ export function buildFieldMigrationOps(decision: IFieldMigrationDecision, ctx: F
             return [{
                 action: 'removeField',
                 params: {
-                    entity: decision.entity, bundle,
+                    entity: decision.entity, bundle, ...entityHid,
                     name: decision.field,
                     ...(decision.strategy === 'keep' ? { strategy: 'keep' } : {}),
                 },

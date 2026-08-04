@@ -9,7 +9,7 @@ import MigrationExecutor from './MigrationExecutor.js';
 import type { MigrationProgress } from './MigrationExecutor.js';
 import type MigrationAdapter from './MigrationAdapter.js';
 import { consoleError, consoleLog, consoleWarn } from '../utils/helper.js';
-import { configEventSource } from './configEventSource.js';
+import { configEvents } from './configEventSource.js';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
 import { isConfigOnlyMigration } from './migrationClassification.js';
@@ -235,25 +235,19 @@ class MigrationService {
         try {
             const { default: EventLogService } = await import('../eventLogs/EventLogService.js');
             for (const op of operations) {
-                const source = configEventSource(op);
-                if (!source) {
-                    continue;
+                // One operation can change two objects — adding a field writes the field and
+                // changes the entity that lists it — and each gets its own announcement.
+                for (const event of configEvents(op)) {
+                    EventLogService.getInstance().emit({
+                        source: event.source,
+                        action: event.action,
+                        name: `${event.source[0]}:${event.action}`,
+                        // Only ever a hid. It is also the last segment of the source, so a listener
+                        // keyed by path and one keyed by hid are both served; where the operation
+                        // names none, the path is the only identity there is.
+                        ...event.hid ? { payload: { data: event.hid } } : {},
+                    });
                 }
-
-                // `ensure` is create-or-update and cannot tell which it was; the verbs that do
-                // know say so, and a listener that only wants one of the three gets it right.
-                const action = op.action.startsWith('remove') ? 'delete'
-                    : op.action.startsWith('create') || op.action.startsWith('add') ? 'create'
-                    : 'update';
-                const params = op.params as { _hid?: unknown; name?: unknown } | undefined;
-                EventLogService.getInstance().emit({
-                    source,
-                    action,
-                    name: `${source[0]}:${action}`,
-                    // The hid where there is one — a delete is identified by name and bundle, and a
-                    // listener that dedupes on the payload needs *something* stable either way.
-                    payload: { data: typeof params?._hid === 'string' ? params._hid : source.join('/') },
-                });
             }
         } catch {
             // EventLog unavailable — resolution still works; cache stays

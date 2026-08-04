@@ -15,6 +15,7 @@ import SchemaService from "../schemas/SchemaService.js";
 import Filter from "../filters/Filter.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
+import { buildFieldMigrationOps } from "../migrations/buildFieldMigrationOps.js";
 
 
 /**
@@ -196,6 +197,10 @@ class EntityService {
                 if (field) {
                     operations.push({ action: 'ensureField', params: {
                         entity: oldEntity.name, bundle: bundleName,
+                        // The entity's own identity, next to its name the way bundleHid sits next to
+                        // bundle: this operation changes the entity as well as the field, and the
+                        // announcement for it needs something a cache can be keyed by.
+                        entityHid: oldEntity._hid.toString(),
                         name, fieldType: field.values.fieldType, label: field.label,
                         _hid: field._hid.toString(),
                     }});
@@ -211,16 +216,42 @@ class EntityService {
                 const decision = removeDecisions.find((d) => d.field === name);
                 operations.push({ action: 'removeField', params: {
                     entity: oldEntity.name, bundle: bundleName, name,
+                    entityHid: oldEntity._hid.toString(),
                     ...(decision?.kind === 'remove' && decision.strategy === 'keep' ? { strategy: 'keep' } : {}),
                 }});
             }
         }
 
-        // Create migration for field changes
+        // A field that arrived with this update and is required: every record that already exists
+        // holds no value for it. The author decided in the review whether to fill them, and the
+        // decision rides this PUT rather than the field's own create — a create has no hid to carry
+        // it, and the fill has to happen after the field is linked under a name, which is here.
+        //
+        // Written as its own migration, not folded into the one above. A service delivers its
+        // configuration as plain ymls and ships migrations only for what those cannot express, so
+        // this is the file an author takes over into the service — next to an ensureField that
+        // merely repeats the yml, it could not be shipped as it stands.
+        const dataOperations: IMigrationOperation[] = [];
+        for (const decision of (decisions ?? []).filter((d) => d.kind === 'setDefault')) {
+            dataOperations.push(...buildFieldMigrationOps(
+                { ...decision, entity: decision.entity || oldEntity.name },
+                { bundleName, bundleHid: oldEntity.bundle.toString() },
+            ));
+        }
+
+        // Create migration for field changes. Configuration first: the data operation looks the
+        // field up through the entity, so it has to be linked there before the records are touched.
         if (operations.length > 0) {
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName, source, `Update entity ${oldEntity.name}`,
                 operations,
+            );
+        }
+
+        if (dataOperations.length > 0) {
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName, source, `Backfill fields of ${oldEntity.name}`,
+                dataOperations,
             );
         }
 
