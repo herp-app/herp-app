@@ -1,5 +1,5 @@
 import * as Fs from 'fs';
-import type { IMigrationOperationParams } from 'herp-types';
+import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import _ from 'lodash';
@@ -14,31 +14,31 @@ const FIELD_EXCLUDE_KEYS = new Set([
 ]);
 
 
-export async function hasFieldChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
+export async function fieldChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
     let bundleHid: string;
     try {
         bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
     } catch {
-        return true;
+        return 'create';
     }
 
     if (!params.entity) {
         // Standalone field — looked up by _hid
-        if (!params._hid) return true;
+        if (!params._hid) return 'create';
 
         const existing = await ctx.fileAdapter.findFile<FieldConfig>(
             ctx.configurationsPath,
             { type: 'field', _hid: params._hid as string },
         );
-        if (!existing) return true;
+        if (!existing) return 'create';
 
         const data = existing.data as Record<string, unknown>;
 
         // Check known mapped fields
-        if (params.fieldType !== undefined && !_.isEqual(data.fieldType, params.fieldType)) return true;
-        if (params.label !== undefined && !_.isEqual(data.label, params.label)) return true;
-        if (params.optional !== undefined && !_.isEqual(data.optional, params.optional)) return true;
-        if (params.default !== undefined && !_.isEqual(data.defaultValue, params.default)) return true;
+        if (params.fieldType !== undefined && !_.isEqual(data.fieldType, params.fieldType)) return 'update';
+        if (params.label !== undefined && !_.isEqual(data.label, params.label)) return 'update';
+        if (params.optional !== undefined && !_.isEqual(data.optional, params.optional)) return 'update';
+        if (params.default !== undefined && !_.isEqual(data.defaultValue, params.default)) return 'update';
 
         // Check passthrough fields
         for (const [key, value] of Object.entries(params)) {
@@ -47,10 +47,10 @@ export async function hasFieldChanges(ctx: ConfigOperationContext, params: IMigr
             // cloneValues() includes defaults like protected:false that
             // are not stored in the YAML config file.
             if (data[key] === undefined && !value) continue;
-            if (!_.isEqual(data[key], value)) return true;
+            if (!_.isEqual(data[key], value)) return 'update';
         }
 
-        return false;
+        return 'unchanged';
     }
 
     // Entity field — check if field already exists on entity. Match by the
@@ -58,13 +58,15 @@ export async function hasFieldChanges(ctx: ConfigOperationContext, params: IMigr
     // this field under a fieldKey that differs from `field.name` (editable in
     // yml). A pure name-key check would miss it and re-add the field.
     const entityFile = await findEntity(ctx, params.entity, bundleHid);
-    if (!entityFile) return true;
+    if (!entityFile) return 'create';
 
+    // Linked already, under this key or another one: ensureField skips it, so nothing happens —
+    // including to the field's own definition, which this form of the operation never rewrites.
     const fields = entityFile.data.fields;
-    if (fields?.[params.name as string]) return false;
+    if (fields?.[params.name as string]) return 'unchanged';
     const checkHid = params._hid ? String(params._hid) : undefined;
-    if (checkHid && fields && Object.values(fields).some((h) => String(h) === checkHid)) return false;
-    return true;
+    if (checkHid && fields && Object.values(fields).some((h) => String(h) === checkHid)) return 'unchanged';
+    return 'create';
 }
 
 
@@ -146,15 +148,28 @@ export async function ensureFieldInEntity(ctx: ConfigOperationContext, params: I
 }
 
 
-export async function hasFieldInEntityChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    const bundleHid = await findBundleHid(ctx, params.bundle);
+export async function fieldInEntityChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
+    let bundleHid: string;
+    try {
+        // The hid the operation carries comes first, as everywhere else: on a first install the
+        // bundle is created by an earlier operation of the same run and cannot be looked up yet.
+        // Without this the classification threw before a single operation had been applied.
+        bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
+    } catch {
+        return 'create'; // No bundle → no entity → nothing this field could already be docked into
+    }
+
     const entityFile = await findEntity(ctx, params.entity, bundleHid);
     if (!entityFile) {
-        // Entity missing — the ensure op will throw; report a change so it is attempted.
-        return true;
+        // Entity missing — the ensure op will throw; report work so it is attempted rather than
+        // skipped, and so the failure surfaces where it can be read.
+        return 'create';
     }
     const current = (entityFile.data as EntityConfig).fields?.[String(params.key)];
-    return String(current) !== String(params.field);
+    if (current === undefined) {
+        return 'create';
+    }
+    return String(current) === String(params.field) ? 'unchanged' : 'update';
 }
 
 
@@ -182,6 +197,38 @@ export async function addField(ctx: ConfigOperationContext, params: IMigrationOp
 }
 
 
+/**
+ * Instruction detectors — `unchanged` means the end state is already reached, which is what lets a
+ * retried migration skip instead of re-executing into its own success. An absent entity classifies
+ * as work on purpose: the run then surfaces the real error instead of hiding it as "nothing to do".
+ */
+export async function removeFieldChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
+    try {
+        const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
+        const entityFile = await findEntity(ctx, params.entity, bundleHid);
+        if (!entityFile) return 'update';
+        const entityData = entityFile.data as EntityConfig;
+        return entityData.fields?.[params.name] ? 'update' : 'unchanged';
+    } catch {
+        return 'update';
+    }
+}
+
+
+export async function renameFieldChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
+    try {
+        const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
+        const entityFile = await findEntity(ctx, params.entity, bundleHid);
+        if (!entityFile) return 'update';
+        const entityData = entityFile.data as EntityConfig;
+        if (entityData.fields?.[params.from]) return 'update';
+        return entityData.fields?.[params.to] ? 'unchanged' : 'update';
+    } catch {
+        return 'update';
+    }
+}
+
+
 export async function removeField(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { entity, name, bundle } = params;
     const bundleHid = await findBundleHid(ctx, bundle);
@@ -193,7 +240,9 @@ export async function removeField(ctx: ConfigOperationContext, params: IMigratio
     const entityData = entityFile.data as EntityConfig;
     const fieldHid = entityData.fields?.[name];
     if (!fieldHid) {
-        throw new Error(`Field "${name}" not found on entity "${entity}"`);
+        // End state already reached — a retried migration must find a no-op, not a wedge.
+        consoleLog(`Field "${name}" already absent from entity "${entity}", skipping removal`);
+        return;
     }
 
     delete entityData.fields[name];
@@ -223,6 +272,12 @@ export async function renameField(ctx: ConfigOperationContext, params: IMigratio
     const entityData = entityFile.data as EntityConfig;
     const fieldHid = entityData.fields?.[from];
     if (!fieldHid) {
+        // Already renamed — a retried migration lands here after its first run moved the key. Only
+        // when the target key is absent too did this rename never have anything to work on.
+        if (entityData.fields?.[to]) {
+            consoleLog(`Field "${from}" already renamed to "${to}" on entity "${entity}", skipping`);
+            return;
+        }
         throw new Error(`Field "${from}" not found on entity "${entity}"`);
     }
     if (entityData.fields[to]) {

@@ -7,7 +7,7 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext, BundleConfig, EntityConfig, FieldConfig } from './types.js';
-import type { IMigrationOperationParams } from 'herp-types';
+import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 
 
 export async function writeYaml(filePath: string, data: unknown): Promise<void> {
@@ -167,22 +167,28 @@ export async function ensureStandaloneField(
 
 /**
  * Shared change detection for generic ensure* operations (form, view, display, etc.).
- * Compares the given params against the existing config file on disk.
- * Returns true if any of the listed fields would change, or if the config doesn't exist yet.
+ *
+ * Answers what the operation would *do* rather than merely whether it would do something. The
+ * distinction is the whole point of a review: an operator looking at an update wants to see the two
+ * or three objects that actually change, and telling "creates" from "rewrites" from "nothing" is
+ * what turns a list of everything a package contains into that.
+ *
+ * The fields listed are the ones the matching `ensureX` writes — they have to stay in step, or this
+ * reports "unchanged" for a difference that is then written anyway.
  */
-export async function configHasChanges(
+export async function configChangeKind(
     ctx: ConfigOperationContext,
     type: string,
     params: IMigrationOperationParams,
     fields: string[],
-): Promise<boolean> {
+): Promise<ConfigChangeKind> {
     let bundleHid: string;
     try {
         bundleHid = type === 'bundle'
             ? ''
             : (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
     } catch {
-        return true; // Bundle not found → would create
+        return 'create'; // Bundle not found → nothing of this exists yet
     }
 
     const identifiers = type === 'bundle'
@@ -194,16 +200,16 @@ export async function configHasChanges(
         identifiers,
     );
 
-    if (!existing) return true; // Would create new config
+    if (!existing) return 'create';
 
     const data = existing.data as Record<string, unknown>;
     for (const field of fields) {
         if (params[field] !== undefined && !_.isEqual(data[field], params[field])) {
-            return true;
+            return 'update';
         }
     }
 
-    return false;
+    return 'unchanged';
 }
 
 

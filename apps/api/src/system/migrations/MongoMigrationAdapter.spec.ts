@@ -129,10 +129,14 @@ describe('MongoMigrationAdapter', () => {
             expect(await collectionExists(db, 'shop__product')).toBe(true);
         });
 
-        it('should throw if source collection does not exist', async () => {
+        // A collection only exists once a document was inserted — an entity that never held data
+        // has nothing to rename, and a service shipping that rename must not fail its update on it.
+        it('skips when the source collection does not exist', async () => {
             await expect(
                 adapter.renameEntity({ from: 'nonexistent', to: 'target', bundle: 'shop' }),
-            ).rejects.toThrow();
+            ).resolves.toBeUndefined();
+
+            expect(await collectionExists(db, 'shop__target')).toBe(false);
         });
     });
 

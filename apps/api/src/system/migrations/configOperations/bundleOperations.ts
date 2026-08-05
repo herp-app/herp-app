@@ -1,15 +1,15 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
 import * as yaml from 'js-yaml';
-import type { IMigrationOperationParams } from 'herp-types';
+import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import type { ConfigOperationContext, BundleConfig } from './types.js';
-import { configHasChanges } from './helpers.js';
+import { configChangeKind } from './helpers.js';
 
 
-export async function hasBundleChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'bundle', params, ['label', 'description', 'icon', 'color']);
+export async function bundleChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
+    return configChangeKind(ctx, 'bundle', params, ['label', 'description', 'icon', 'color']);
 }
 
 

@@ -213,12 +213,14 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
-        it('should throw if entity does not exist', async () => {
+        // The end state — entity gone — is already reached. A retried migration (config half
+        // applied, a later step failed) must find a no-op here, not an error that wedges it.
+        it('treats an already-absent entity as done', async () => {
             await createBundle(tmpDir, 'masterdata');
 
             await expect(
                 adapter.removeEntity({ name: 'nonexistent', bundle: 'masterdata' }),
-            ).rejects.toThrow(/not found/);
+            ).resolves.toBeUndefined();
         });
     });
 
@@ -406,7 +408,8 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
-        it('should throw if field does not exist on entity', async () => {
+        // Same retry reasoning as removeEntity: the field being gone IS the end state.
+        it('treats an already-absent field as done', async () => {
             await createBundle(tmpDir, 'masterdata');
             await createEntity(tmpDir, 'masterdata', 'product');
 
@@ -416,7 +419,7 @@ describe('ConfigMigrationAdapter', () => {
                     name: 'nonexistent',
                     bundle: 'masterdata',
                 }),
-            ).rejects.toThrow(/not found/);
+            ).resolves.toBeUndefined();
         });
     });
 
@@ -535,7 +538,7 @@ describe('ConfigMigrationAdapter', () => {
     });
 
 
-    describe('hasChanges', () => {
+    describe('changeKind', () => {
 
         describe('ensureForm', () => {
 
@@ -550,21 +553,21 @@ describe('ConfigMigrationAdapter', () => {
                 });
             }
 
-            it('should return true when form does not exist', async () => {
+            it('reports a create when the form does not exist', async () => {
                 await createBundle(tmpDir, 'masterdata');
 
-                const result = await adapter.hasChanges('ensureForm', {
+                const result = await adapter.changeKind('ensureForm', {
                     name: 'newForm',
                     bundle: 'masterdata',
                     bundleHid: TEST_BUNDLE_HID,
                     label: 'New Form',
                 });
 
-                expect(result).toBe(true);
+                expect(result).toBe('create');
             });
 
 
-            it('should return false when form exists with same data', async () => {
+            it('reports unchanged when the form already says this', async () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createForm(tmpDir, 'masterdata', 'myForm', TEST_BUNDLE_HID, {
                     label: 'My Form',
@@ -572,7 +575,7 @@ describe('ConfigMigrationAdapter', () => {
                     layouts: [{ type: 'main', fields: ['name'] }],
                 });
 
-                const result = await adapter.hasChanges('ensureForm', {
+                const result = await adapter.changeKind('ensureForm', {
                     name: 'myForm',
                     bundle: 'masterdata',
                     bundleHid: TEST_BUNDLE_HID,
@@ -581,35 +584,35 @@ describe('ConfigMigrationAdapter', () => {
                     layouts: [{ type: 'main', fields: ['name'] }],
                 });
 
-                expect(result).toBe(false);
+                expect(result).toBe('unchanged');
             });
 
 
-            it('should return true when form exists but label changed', async () => {
+            it('reports an update when the label differs', async () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createForm(tmpDir, 'masterdata', 'myForm', TEST_BUNDLE_HID, {
                     label: 'Old Label',
                 });
 
-                const result = await adapter.hasChanges('ensureForm', {
+                const result = await adapter.changeKind('ensureForm', {
                     name: 'myForm',
                     bundle: 'masterdata',
                     bundleHid: TEST_BUNDLE_HID,
                     label: 'New Label',
                 });
 
-                expect(result).toBe(true);
+                expect(result).toBe('update');
             });
 
 
-            it('should return true when form exists but layouts changed', async () => {
+            it('reports an update when the layouts differ', async () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createForm(tmpDir, 'masterdata', 'myForm', TEST_BUNDLE_HID, {
                     label: 'My Form',
                     layouts: [{ type: 'main', fields: ['name'] }],
                 });
 
-                const result = await adapter.hasChanges('ensureForm', {
+                const result = await adapter.changeKind('ensureForm', {
                     name: 'myForm',
                     bundle: 'masterdata',
                     bundleHid: TEST_BUNDLE_HID,
@@ -617,47 +620,47 @@ describe('ConfigMigrationAdapter', () => {
                     layouts: [{ type: 'main', fields: ['name', 'email'] }],
                 });
 
-                expect(result).toBe(true);
+                expect(result).toBe('update');
             });
         });
 
 
         describe('ensureEntity', () => {
 
-            it('should return true when entity does not exist', async () => {
+            it('reports a create when the entity does not exist', async () => {
                 await createBundle(tmpDir, 'masterdata');
 
-                const result = await adapter.hasChanges('ensureEntity', {
+                const result = await adapter.changeKind('ensureEntity', {
                     name: 'newEntity',
                     bundle: 'masterdata',
                     bundleHid: TEST_BUNDLE_HID,
                 });
 
-                expect(result).toBe(true);
+                expect(result).toBe('create');
             });
 
 
-            it('should return false when entity already exists', async () => {
+            it('reports unchanged for an entity that exists, because ensureEntity skips it', async () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createEntity(tmpDir, 'masterdata', 'product');
 
-                const result = await adapter.hasChanges('ensureEntity', {
+                const result = await adapter.changeKind('ensureEntity', {
                     name: 'product',
                     bundle: 'masterdata',
                     bundleHid: TEST_BUNDLE_HID,
                 });
 
-                expect(result).toBe(false);
+                expect(result).toBe('unchanged');
             });
         });
 
 
         describe('ensureField (standalone)', () => {
 
-            it('should return true when field does not exist', async () => {
+            it('reports a create when the field does not exist', async () => {
                 await createBundle(tmpDir, 'masterdata');
 
-                const result = await adapter.hasChanges('ensureField', {
+                const result = await adapter.changeKind('ensureField', {
                     name: 'title',
                     bundle: 'masterdata',
                     bundleHid: TEST_BUNDLE_HID,
@@ -666,15 +669,15 @@ describe('ConfigMigrationAdapter', () => {
                     _hid: TEST_FIELD_HID,
                 });
 
-                expect(result).toBe(true);
+                expect(result).toBe('create');
             });
 
 
-            it('should return false when standalone field exists with same data', async () => {
+            it('reports unchanged when the standalone field already says this', async () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createField(tmpDir, 'masterdata', 'title', 'string');
 
-                const result = await adapter.hasChanges('ensureField', {
+                const result = await adapter.changeKind('ensureField', {
                     name: 'title',
                     bundle: 'masterdata',
                     bundleHid: TEST_BUNDLE_HID,
@@ -683,15 +686,15 @@ describe('ConfigMigrationAdapter', () => {
                     _hid: TEST_FIELD_HID,
                 });
 
-                expect(result).toBe(false);
+                expect(result).toBe('unchanged');
             });
 
 
-            it('should return false when params include falsy defaults not stored in config', async () => {
+            it('reports unchanged for falsy defaults the config never stores', async () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createField(tmpDir, 'masterdata', 'title', 'string');
 
-                const result = await adapter.hasChanges('ensureField', {
+                const result = await adapter.changeKind('ensureField', {
                     name: 'title',
                     bundle: 'masterdata',
                     bundleHid: TEST_BUNDLE_HID,
@@ -706,15 +709,15 @@ describe('ConfigMigrationAdapter', () => {
                     defaultDisplayWidget: '',
                 });
 
-                expect(result).toBe(false);
+                expect(result).toBe('unchanged');
             });
 
 
-            it('should return true when standalone field exists but label changed', async () => {
+            it('reports an update when the standalone field label differs', async () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createField(tmpDir, 'masterdata', 'title', 'string');
 
-                const result = await adapter.hasChanges('ensureField', {
+                const result = await adapter.changeKind('ensureField', {
                     name: 'title',
                     bundle: 'masterdata',
                     bundleHid: TEST_BUNDLE_HID,
@@ -723,21 +726,21 @@ describe('ConfigMigrationAdapter', () => {
                     _hid: TEST_FIELD_HID,
                 });
 
-                expect(result).toBe(true);
+                expect(result).toBe('update');
             });
         });
 
 
         describe('ensureField (entity)', () => {
 
-            it('should return false when field exists on entity', async () => {
+            it('reports unchanged for a field already linked to the entity', async () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createField(tmpDir, 'masterdata', 'title', 'string');
                 await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
                     title: TEST_FIELD_HID,
                 });
 
-                const result = await adapter.hasChanges('ensureField', {
+                const result = await adapter.changeKind('ensureField', {
                     entity: 'product',
                     name: 'title',
                     bundle: 'masterdata',
@@ -746,15 +749,15 @@ describe('ConfigMigrationAdapter', () => {
                     label: 'Title',
                 });
 
-                expect(result).toBe(false);
+                expect(result).toBe('unchanged');
             });
 
 
-            it('should return true when field does not exist on entity', async () => {
+            it('reports a create when the field is not linked yet', async () => {
                 await createBundle(tmpDir, 'masterdata');
                 await createEntity(tmpDir, 'masterdata', 'product');
 
-                const result = await adapter.hasChanges('ensureField', {
+                const result = await adapter.changeKind('ensureField', {
                     entity: 'product',
                     name: 'title',
                     bundle: 'masterdata',
@@ -763,44 +766,44 @@ describe('ConfigMigrationAdapter', () => {
                     label: 'Title',
                 });
 
-                expect(result).toBe(true);
+                expect(result).toBe('create');
             });
         });
 
 
         describe('non-ensure actions', () => {
 
-            it('should return true for addField', async () => {
-                const result = await adapter.hasChanges('addField', {
+            it('reports work for addField, which is an instruction, not a state', async () => {
+                const result = await adapter.changeKind('addField', {
                     entity: 'product',
                     name: 'title',
                     bundle: 'masterdata',
                     fieldType: 'string',
                 });
 
-                expect(result).toBe(true);
+                expect(result).toBe('update');
             });
 
 
-            it('should return true for removeField', async () => {
-                const result = await adapter.hasChanges('removeField', {
+            it('reports work for removeField, which is an instruction, not a state', async () => {
+                const result = await adapter.changeKind('removeField', {
                     entity: 'product',
                     name: 'title',
                     bundle: 'masterdata',
                 });
 
-                expect(result).toBe(true);
+                expect(result).toBe('update');
             });
 
 
-            it('should return true for renameEntity', async () => {
-                const result = await adapter.hasChanges('renameEntity', {
+            it('reports work for renameEntity, which is an instruction, not a state', async () => {
+                const result = await adapter.changeKind('renameEntity', {
                     from: 'product',
                     to: 'article',
                     bundle: 'masterdata',
                 });
 
-                expect(result).toBe(true);
+                expect(result).toBe('update');
             });
         });
     });
@@ -923,37 +926,37 @@ describe('ConfigMigrationAdapter', () => {
             expect(wf).not.toHaveProperty('debug');
         });
 
-        it('hasChanges detects create, node changes and no-ops', async () => {
+        it('changeKind tells a create from a node change from a no-op', async () => {
             await createBundle(tmpDir, 'masterdata');
 
             // missing file -> would create
-            expect(await adapter.hasChanges('ensureWorkflow', {
+            expect(await adapter.changeKind('ensureWorkflow', {
                 name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID,
-            })).toBe(true);
+            })).toBe('create');
 
             await createWorkflow(tmpDir, 'masterdata', 'stockbooking', { nodes: NODES });
 
-            // identical -> no changes; cleared params (debug:false, empty
+            // identical -> nothing to do; cleared params (debug:false, empty
             // description/edges) must compare equal to their absent yml keys,
             // otherwise every save re-creates a no-op migration
-            expect(await adapter.hasChanges('ensureWorkflow', {
+            expect(await adapter.changeKind('ensureWorkflow', {
                 name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID,
                 label: 'stockbooking', nodes: NODES,
                 description: '', debug: false, edges: [], runAs: '',
-            })).toBe(false);
+            })).toBe('unchanged');
 
             // clearing a value that exists in the yml IS a change
             await createWorkflow(tmpDir, 'masterdata', 'debugflow', { debug: true });
-            expect(await adapter.hasChanges('ensureWorkflow', {
+            expect(await adapter.changeKind('ensureWorkflow', {
                 name: 'debugflow', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID,
                 debug: false,
-            })).toBe(true);
+            })).toBe('update');
 
-            // different nodes -> changes
-            expect(await adapter.hasChanges('ensureWorkflow', {
+            // different nodes -> an update
+            expect(await adapter.changeKind('ensureWorkflow', {
                 name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID,
                 nodes: [NODES[0]],
-            })).toBe(true);
+            })).toBe('update');
         });
 
         it('removeWorkflow soft-deletes the config', async () => {

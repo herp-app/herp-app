@@ -1,4 +1,4 @@
-import type { IMigration, IMigrationOperation, IMigrationOperationEvent } from 'herp-types';
+import type { IMigration, IMigrationOperation, IMigrationOperationEvent, ConfigChangeKind } from 'herp-types';
 import type MigrationAdapter from './MigrationAdapter.js';
 import MigrationTracker from './MigrationTracker.js';
 import { consoleLog, consoleError } from '../utils/helper.js';
@@ -46,6 +46,12 @@ class MigrationExecutor {
     }
 
 
+    /** Whether any registered adapter would run this action — false means a typo'd or unknown one. */
+    public supportsAction(action: IMigrationOperation['action']): boolean {
+        return this._adapters.some((adapter) => adapter.supports(action));
+    }
+
+
     /**
      * Executes a list of migrations in order.
      * Each migration's operations are run through all adapters.
@@ -76,20 +82,63 @@ class MigrationExecutor {
 
 
     /**
-     * Checks if any of the given operations would produce actual changes.
-     * Only adapters that implement hasChanges participate in the check.
-     * Adapters without hasChanges are skipped (they don't drive change detection).
+     * What each of these operations would do, in the order they were given.
+     *
+     * An adapter that does not implement `changeKind` makes no claim about its actions, so those
+     * come back `unknown` — the one answer that must never be confused with `unchanged`, since
+     * treating "I cannot tell" as "nothing to do" is how an operation gets silently skipped.
+     */
+    public async classifyOperations(operations: IMigration['operations']): Promise<Array<ConfigChangeKind>> {
+        const kinds: Array<ConfigChangeKind> = [];
+
+        for (const { action, params } of operations) {
+            const handlers = this._adapters.filter((adapter) => adapter.supports(action));
+
+            // Nobody would run it, so it would do nothing. Different from an adapter that runs it
+            // but cannot say what it does — that one is `unknown`, and `unknown` means "assume work".
+            if (!handlers.length) {
+                kinds.push('unchanged');
+                continue;
+            }
+
+            // An adapter without changeKind runs the operation but makes no claim about it. Its
+            // silence must never be outvoted by another adapter's "unchanged": the config yml
+            // matching says nothing about the data work a second adapter would still do.
+            const silentHandler = handlers.some((adapter) => typeof adapter.changeKind !== 'function');
+
+            let claimed: ConfigChangeKind | undefined;
+            for (const adapter of handlers) {
+                if (typeof adapter.changeKind !== 'function') continue;
+
+                const adapterKind = await adapter.changeKind(action, params);
+                // Several adapters may claim one action — a config write and a data migration for
+                // the same field. Any of them having work to do is work to do.
+                if (adapterKind !== 'unchanged') {
+                    claimed = adapterKind;
+                    break;
+                }
+                claimed = 'unchanged';
+            }
+
+            const kind: ConfigChangeKind = claimed === undefined || (claimed === 'unchanged' && silentHandler)
+                ? 'unknown'
+                : claimed;
+
+            kinds.push(kind);
+        }
+
+        return kinds;
+    }
+
+
+    /**
+     * Whether any of these operations would change anything.
+     *
+     * `unknown` counts as yes: an adapter that cannot say must not have its operations dropped.
      */
     public async wouldOperationsChange(operations: IMigration['operations']): Promise<boolean> {
-        for (const { action, params } of operations) {
-            for (const adapter of this._adapters) {
-                if (!adapter.supports(action)) continue;
-                if (typeof adapter.hasChanges !== 'function') continue;
-
-                if (await adapter.hasChanges(action, params)) return true;
-            }
-        }
-        return false;
+        const kinds = await this.classifyOperations(operations);
+        return kinds.some((kind) => kind !== 'unchanged');
     }
 
 

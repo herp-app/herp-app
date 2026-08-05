@@ -1,7 +1,7 @@
 import * as Path from 'path';
 import * as Fs from 'fs';
 import * as yaml from 'js-yaml';
-import type { IMigrationOperationParams, ITranslationStrings } from 'herp-types';
+import type { IMigrationOperationParams, ITranslationStrings, ConfigChangeKind } from 'herp-types';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import type { ConfigOperationContext } from './types.js';
@@ -11,7 +11,7 @@ import { findBundleHid } from './helpers.js';
 /**
  * Translations are identified by bundle + language — unlike every other config type they carry no
  * `name`, and TranslationService merges all files of a language across bundles at load time. That
- * is why the generic `configHasChanges` helper cannot be reused here.
+ * is why the generic `configChangeKind` helper cannot be reused here.
  */
 async function findTranslation(ctx: ConfigOperationContext, bundleHid: string, language: unknown) {
     return ctx.fileAdapter.findFile(
@@ -26,22 +26,22 @@ function stringsOf(source: Record<string, unknown> | undefined): ITranslationStr
 }
 
 
-export async function hasTranslationChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
+export async function translationChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
     let bundleHid: string;
     try {
         bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
     } catch {
-        return true; // Bundle not found → would create
+        return 'create'; // Bundle not found → neither is the translation
     }
 
     const existing = await findTranslation(ctx, bundleHid, params.language);
-    if (!existing) return true;
+    if (!existing) return 'create';
 
     const shipped = stringsOf(params.strings);
     const current = stringsOf((existing.data as Record<string, unknown>).strings as Record<string, unknown>);
 
     // Only the shipped keys are ours to compare — strings the operator added on top are not a change.
-    return Object.entries(shipped).some(([key, value]) => current[key] !== value);
+    return Object.entries(shipped).some(([key, value]) => current[key] !== value) ? 'update' : 'unchanged';
 }
 
 

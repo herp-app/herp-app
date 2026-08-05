@@ -1,12 +1,12 @@
 import * as Path from 'path';
 import * as Fs from 'fs';
 import * as yaml from 'js-yaml';
-import type { IMigrationOperationParams } from 'herp-types';
+import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext } from './types.js';
-import { findBundleHid, configHasChanges } from './helpers.js';
+import { findBundleHid, configChangeKind } from './helpers.js';
 
 /**
  * Every persisted AssetType key must be listed here AND handled in
@@ -16,8 +16,8 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 const ASSET_TYPE_KEYS = ['label', 'description', 'allowed', 'fields', 'viewer', 'previewService', 'constraints', 'versioning', 'deleted'];
 
 
-export async function hasAssetTypeChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'assetType', params, ASSET_TYPE_KEYS);
+export async function assetTypeChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
+    return configChangeKind(ctx, 'assetType', params, ASSET_TYPE_KEYS);
 }
 
 

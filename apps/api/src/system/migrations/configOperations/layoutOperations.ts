@@ -1,16 +1,16 @@
 import * as Path from 'path';
 import * as Fs from 'fs';
 import * as yaml from 'js-yaml';
-import type { IMigrationOperationParams } from 'herp-types';
+import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext } from './types.js';
-import { findBundleHid, configHasChanges } from './helpers.js';
+import { findBundleHid, configChangeKind } from './helpers.js';
 
 
-export async function hasLayoutChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'layout', params, ['label', 'root']);
+export async function layoutChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
+    return configChangeKind(ctx, 'layout', params, ['label', 'root']);
 }
 
 

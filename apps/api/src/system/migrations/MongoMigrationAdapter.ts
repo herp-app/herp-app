@@ -2,7 +2,7 @@ import Mongoose from 'mongoose';
 import * as Path from 'path';
 import { pathToFileURL } from 'node:url';
 import type MigrationAdapter from './MigrationAdapter.js';
-import type { IMigrationOperationParams, MigrationAction } from 'herp-types';
+import type { ConfigChangeKind, IMigrationOperationParams, MigrationAction } from 'herp-types';
 import { consoleLog } from '../utils/helper.js';
 
 
@@ -26,6 +26,71 @@ class MongoMigrationAdapter implements MigrationAdapter {
 
     public supports(action: MigrationAction): boolean {
         return MongoMigrationAdapter.SUPPORTED_ACTIONS.has(action);
+    }
+
+
+    /**
+     * What this adapter's share of an operation would do to the data.
+     *
+     * The claim matters because the config adapter often answers `unchanged` for the same
+     * operation — the yml already matches — while documents still lack a backfill. Without a claim
+     * here, that silence used to be read as "nothing to do" and the data work was skipped.
+     *
+     * Each answer mirrors the corresponding executor: the same collection, the same filter, asked
+     * with `limit: 1` — this is a would-it-touch-anything question, not a count. `script` and
+     * `databaseScript` stay `unknown`: an arbitrary pipeline or module cannot be predicted, and
+     * `unknown` means "assume work".
+     */
+    public async changeKind(action: MigrationAction, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
+        switch (action) {
+            case 'ensureField':
+            case 'addField': {
+                if (params.default === undefined) return 'unchanged';
+                return await this._touchesDocuments(params.bundle, params.entity, { [params.name]: { $exists: false } });
+            }
+            case 'setDefault': {
+                const target = { $or: [{ [params.name]: { $exists: false } }, { [params.name]: null }] };
+                return await this._touchesDocuments(params.bundle, params.entity, target);
+            }
+            case 'removeField': {
+                if (params.strategy === 'keep') return 'unchanged';
+                return await this._touchesDocuments(params.bundle, params.entity, { [params.name]: { $exists: true } });
+            }
+            case 'renameField': {
+                return await this._touchesDocuments(params.bundle, params.entity, { [params.from]: { $exists: true } });
+            }
+            case 'changeFieldType': {
+                if (!params.transform) return 'unchanged';
+                const filter = params.transform === 'drop'
+                    ? { [params.name]: { $exists: true } }
+                    : { [params.name]: { $exists: true, $ne: null } };
+                return await this._touchesDocuments(params.bundle, params.entity, filter);
+            }
+            case 'removeEntity': {
+                const collection = this._getCollectionName(params.bundle, params.name);
+                return await this._collectionExists(this._getDb(), collection) ? 'update' : 'unchanged';
+            }
+            case 'renameEntity': {
+                const collection = this._getCollectionName(params.bundle, params.from || params.name);
+                return await this._collectionExists(this._getDb(), collection) ? 'update' : 'unchanged';
+            }
+            default:
+                return 'unknown';
+        }
+    }
+
+
+    /** `update` when at least one document matches, `unchanged` when none can (or the collection is absent). */
+    private async _touchesDocuments(bundle: string, entity: string, filter: Record<string, unknown>): Promise<ConfigChangeKind> {
+        const collectionName = this._getCollectionName(bundle, entity);
+        const db = this._getDb();
+
+        if (!await this._collectionExists(db, collectionName)) {
+            return 'unchanged';
+        }
+
+        const matching = await db.collection(collectionName).countDocuments(filter, { limit: 1 });
+        return matching > 0 ? 'update' : 'unchanged';
     }
 
 
@@ -54,6 +119,15 @@ class MongoMigrationAdapter implements MigrationAdapter {
         const oldCollection = this._getCollectionName(bundle, entityName);
         const newCollection = this._getCollectionName(bundle, to);
         const db = this._getDb();
+
+        // A collection only exists once a document was inserted, so an entity that never held data
+        // has nothing to rename — Mongo's rename would throw NamespaceNotFound and take the whole
+        // migration (and with it an update) down over a no-op. Same guard as every sibling here.
+        const exists = await this._collectionExists(db, oldCollection);
+        if (!exists) {
+            consoleLog(`Collection "${oldCollection}" does not exist, skipping rename`);
+            return;
+        }
 
         await db.collection(oldCollection).rename(newCollection);
         consoleLog(`Renamed collection "${oldCollection}" to "${newCollection}"`);

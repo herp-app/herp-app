@@ -4,7 +4,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import MigrationExecutor from './MigrationExecutor.js';
 import MigrationTracker from './MigrationTracker.js';
 import type MigrationAdapter from './MigrationAdapter.js';
-import type { IMigration, IMigrationOperationEvent, MigrationAction } from 'herp-types';
+import type { ConfigChangeKind, IMigration, IMigrationOperationEvent, MigrationAction } from 'herp-types';
 
 
 function createMigration(overrides: Partial<IMigration> = {}): IMigration {
@@ -307,6 +307,58 @@ describe('MigrationExecutor', () => {
         it('should run without an observer', async () => {
             executor.registerAdapter(createMockAdapter('config', ['ensureEntity']));
             await expect(executor.execute([createMigration()])).resolves.toBe(1);
+        });
+    });
+
+
+    describe('classifyOperations', () => {
+
+        const withChangeKind = (name: string, actions: MigrationAction[], kind: ConfigChangeKind): MigrationAdapter => {
+            const adapter = createMockAdapter(name, actions);
+            adapter.changeKind = async () => kind;
+            return adapter;
+        };
+
+        const ENSURE_FIELD = [{ action: 'ensureField' as MigrationAction, params: { name: 'x', bundle: 'testbundle' } }];
+
+
+        it('reports an operation nobody would run as unchanged', async () => {
+            expect(await executor.classifyOperations(ENSURE_FIELD)).toEqual(['unchanged']);
+        });
+
+
+        it('lets a claimed change win', async () => {
+            executor.registerAdapter(withChangeKind('config', ['ensureField'], 'create'));
+
+            expect(await executor.classifyOperations(ENSURE_FIELD)).toEqual(['create']);
+        });
+
+
+        it('answers unchanged when every handler claims it', async () => {
+            executor.registerAdapter(withChangeKind('config', ['ensureField'], 'unchanged'));
+            executor.registerAdapter(withChangeKind('mongodb', ['ensureField'], 'unchanged'));
+
+            expect(await executor.classifyOperations(ENSURE_FIELD)).toEqual(['unchanged']);
+        });
+
+
+        // The regression this guards: the config adapter answers 'unchanged' because the yml
+        // already matches, while a second adapter without changeKind would still do data work.
+        // Silence must never be outvoted into "nothing to do" — that skips the whole run.
+        it('never lets an unchanged claim outvote an adapter that made none', async () => {
+            executor.registerAdapter(withChangeKind('config', ['ensureField'], 'unchanged'));
+            executor.registerAdapter(createMockAdapter('mongodb', ['ensureField']));
+
+            expect(await executor.classifyOperations(ENSURE_FIELD)).toEqual(['unknown']);
+        });
+
+
+        it('treats handlers with no claims at all as unknown', async () => {
+            executor.registerAdapter(createMockAdapter('mongodb', ['setDefault']));
+
+            expect(await executor.classifyOperations([
+                { action: 'setDefault', params: { name: 'x', bundle: 'testbundle' } },
+            ])).toEqual(['unknown']);
         });
     });
 });

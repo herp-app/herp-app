@@ -1,7 +1,7 @@
 import * as Path from 'path';
 import { fileURLToPath } from 'node:url';
 import type MigrationAdapter from './MigrationAdapter.js';
-import type { IMigrationOperationParams, MigrationAction } from 'herp-types';
+import type { IMigrationOperationParams, MigrationAction , ConfigChangeKind } from 'herp-types';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
 import type { ConfigOperationContext } from './configOperations/index.js';
@@ -11,24 +11,31 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
 
 
-// Maps ensure* actions to their hasChanges function
-const HAS_CHANGES_MAP: Record<string, (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<boolean>> = {
-    ensureBundle: ops.hasBundleChanges,
-    ensureEntity: ops.hasEntityChanges,
-    ensureField: ops.hasFieldChanges,
-    ensureFieldInEntity: ops.hasFieldInEntityChanges,
-    ensureForm: ops.hasFormChanges,
-    ensureView: ops.hasViewChanges,
-    ensureDisplay: ops.hasDisplayChanges,
-    ensureDashboard: ops.hasDashboardChanges,
-    ensureAssetType: ops.hasAssetTypeChanges,
-    ensureMenu: ops.hasMenuChanges,
-    ensurePersona: ops.hasPersonaChanges,
-    ensureLayout: ops.hasLayoutChanges,
-    ensureFieldWidget: ops.hasFieldWidgetChanges,
-    ensureTimeline: ops.hasTimelineChanges,
-    ensureWorkflow: ops.hasWorkflowChanges,
-    ensureTranslation: ops.hasTranslationChanges,
+// Maps ensure* actions to the function that says what they would do
+const CHANGE_KIND_MAP: Record<string, (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<ConfigChangeKind>> = {
+    ensureBundle: ops.bundleChangeKind,
+    ensureEntity: ops.entityChangeKind,
+    ensureField: ops.fieldChangeKind,
+    ensureFieldInEntity: ops.fieldInEntityChangeKind,
+    ensureForm: ops.formChangeKind,
+    ensureView: ops.viewChangeKind,
+    ensureDisplay: ops.displayChangeKind,
+    ensureDashboard: ops.dashboardChangeKind,
+    ensureAssetType: ops.assetTypeChangeKind,
+    ensureMenu: ops.menuChangeKind,
+    ensurePersona: ops.personaChangeKind,
+    ensureLayout: ops.layoutChangeKind,
+    ensureFieldWidget: ops.fieldWidgetChangeKind,
+    ensureTimeline: ops.timelineChangeKind,
+    ensureWorkflow: ops.workflowChangeKind,
+    ensureTranslation: ops.translationChangeKind,
+    // Instruction detectors: `unchanged` = the end state is already reached. What makes a *retried*
+    // migration — config half applied, a later step failed — skippable instead of a re-execution
+    // that throws over its own success.
+    removeEntity: ops.removeEntityChangeKind,
+    renameEntity: ops.renameEntityChangeKind,
+    removeField: ops.removeFieldChangeKind,
+    renameField: ops.renameFieldChangeKind,
 };
 
 
@@ -82,13 +89,15 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
     // ── Change Detection ──────────────────────────────────────────────
 
-    public async hasChanges(action: MigrationAction, params: IMigrationOperationParams): Promise<boolean> {
-        const checker = HAS_CHANGES_MAP[action];
+    public async changeKind(action: MigrationAction, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
+        const checker = CHANGE_KIND_MAP[action];
         if (checker) {
             return checker(this._ctx, params);
         }
-        // Non-ensure actions (create, add, remove, rename, etc.) always produce changes
-        return true;
+        // The remaining instructions (create, add, changeFieldType, …) are not idempotent
+        // descriptions of a target state and carry no detector — each does something by
+        // definition, so the safe claim is that it will.
+        return 'update';
     }
 
 

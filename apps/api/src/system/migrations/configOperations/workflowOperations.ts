@@ -2,7 +2,7 @@ import * as Path from 'path';
 import * as Fs from 'fs';
 import * as yaml from 'js-yaml';
 import _ from 'lodash';
-import type { IMigrationOperationParams } from 'herp-types';
+import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
@@ -19,36 +19,36 @@ function isEmpty(value: unknown): boolean {
 }
 
 
-// Not the generic configHasChanges: ensureWorkflow deletes cleared keys from
+// Not the generic configChangeKind: ensureWorkflow deletes cleared keys from
 // the yml, so a cleared param (isEmpty) must compare equal to an absent key —
 // otherwise every save reports a change and re-creates a no-op migration.
-export async function hasWorkflowChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
+export async function workflowChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
     let bundleHid: string;
     try {
         bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
     } catch {
-        return true; // Bundle not found -> would create
+        return 'create'; // Bundle not found -> neither is the workflow
     }
 
     const existing = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
         { type: 'workflow', name: params.name, bundle: bundleHid },
     );
-    if (!existing) return true; // Would create new config
+    if (!existing) return 'create';
 
     const data = existing.data as Record<string, unknown>;
     for (const key of ['label', 'deleted']) {
-        if (params[key] !== undefined && !_.isEqual(data[key], params[key])) return true;
+        if (params[key] !== undefined && !_.isEqual(data[key], params[key])) return 'update';
     }
     for (const key of WORKFLOW_OPTIONAL_KEYS) {
         if (params[key] === undefined) continue;
         if (isEmpty(params[key])) {
-            if (data[key] !== undefined) return true; // ensure would delete the key
+            if (data[key] !== undefined) return 'update'; // ensure would delete the key
         } else if (!_.isEqual(data[key], params[key])) {
-            return true;
+            return 'update';
         }
     }
-    return false;
+    return 'unchanged';
 }
 
 

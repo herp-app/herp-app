@@ -27,6 +27,15 @@ class MigrationService {
     private _loader: MigrationLoader;
     private _tracker: MigrationTracker;
     private _executor: MigrationExecutor;
+    /**
+     * The executor, for callers that need to ask what operations would do without running them.
+     *
+     * Exposed rather than proxied: a review classifies operations, and wrapping that in a method
+     * here would only restate `classifyOperations` under a second name.
+     */
+    public get executor(): MigrationExecutor {
+        return this._executor;
+    }
     private _configurationsPath: string;
 
     private constructor() {
@@ -135,10 +144,19 @@ class MigrationService {
         };
 
         // Save to disk
-        await this._saveMigrationToDisk(migration);
+        const savedPath = await this._saveMigrationToDisk(migration);
 
-        // Execute
-        await this._executor.execute([migration], onOperation);
+        // Execute. A failure takes the just-written file (and its tracker entry) back out: the file
+        // was saved before running so the migration is real the moment it acts, but left behind it
+        // would be re-offered at every boot, fail again, and wedge startup — the caller carries the
+        // error, the file must not carry it forever.
+        try {
+            await this._executor.execute([migration], onOperation);
+        } catch (error) {
+            await Fs.promises.unlink(savedPath).catch(() => undefined);
+            await this._tracker.clearMigrations([migration._mid]).catch(() => undefined);
+            throw error;
+        }
 
         // Off by default: a designer save already updated its own registry before calling this, and
         // rebuilding all of them on every keystroke-save would be an absurd price for nothing. A
@@ -394,8 +412,10 @@ class MigrationService {
 
     /**
      * Saves a migration to disk as a YAML file.
+     *
+     * @returns the full path it was written to, so a failed execution can take it back out
      */
-    private async _saveMigrationToDisk(migration: IMigration): Promise<void> {
+    private async _saveMigrationToDisk(migration: IMigration): Promise<string> {
         const dirPath = Path.join(this._configurationsPath, migration.bundle, 'migrations');
         await Fs.promises.mkdir(dirPath, { recursive: true });
 
@@ -409,6 +429,7 @@ class MigrationService {
         const fullPath = Path.join(dirPath, filename);
         await Fs.promises.writeFile(fullPath, yaml.dump(migration));
         consoleLog(`Migration file created: ${filename}`);
+        return fullPath;
     }
 }
 

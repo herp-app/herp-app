@@ -7,7 +7,7 @@ import Mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import MigrationService from './MigrationService.js';
 import type MigrationAdapter from './MigrationAdapter.js';
-import type { IMigration, MigrationAction } from 'herp-types';
+import type { ConfigChangeKind, IMigration, MigrationAction } from 'herp-types';
 
 
 function createMigration(overrides: Partial<IMigration> = {}): IMigration {
@@ -25,7 +25,7 @@ function createMigration(overrides: Partial<IMigration> = {}): IMigration {
 }
 
 
-function createMockAdapter(name: string, supportedActions: MigrationAction[], opts?: { withoutHasChanges?: boolean }): MigrationAdapter {
+function createMockAdapter(name: string, supportedActions: MigrationAction[], opts?: { withoutChangeKind?: boolean }): MigrationAdapter {
     const adapter: MigrationAdapter = {
         name,
         supports: (action: MigrationAction) => supportedActions.includes(action),
@@ -33,8 +33,8 @@ function createMockAdapter(name: string, supportedActions: MigrationAction[], op
     for (const action of supportedActions) {
         (adapter as any)[action] = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
     }
-    if (!opts?.withoutHasChanges) {
-        adapter.hasChanges = jest.fn<() => Promise<boolean>>().mockResolvedValue(true);
+    if (!opts?.withoutChangeKind) {
+        adapter.changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('update');
     }
     return adapter;
 }
@@ -282,8 +282,8 @@ describe('MigrationService', () => {
         it('should skip migration creation when no changes detected', async () => {
             const service = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['ensureForm']);
-            // Add hasChanges that reports no changes
-            (adapter as any).hasChanges = jest.fn<() => Promise<boolean>>().mockResolvedValue(false);
+            // Add a detector that reports the configuration already says this
+            (adapter as any).changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('unchanged');
             service.registerAdapter(adapter);
             await service.init(tmpDir);
 
@@ -309,8 +309,8 @@ describe('MigrationService', () => {
         it('should create migration when changes are detected', async () => {
             const service = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['ensureForm']);
-            // Add hasChanges that reports changes
-            (adapter as any).hasChanges = jest.fn<() => Promise<boolean>>().mockResolvedValue(true);
+            // Add a detector that reports work to do
+            (adapter as any).changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('update');
             service.registerAdapter(adapter);
             await service.init(tmpDir);
 
@@ -331,10 +331,12 @@ describe('MigrationService', () => {
         });
 
 
-        it('should skip migration when no adapter implements hasChanges', async () => {
+        // An adapter that cannot say makes no claim, and "I cannot tell" is not "nothing to do".
+        // Treating it as nothing is how a migration that only runs a script — no adapter answers for
+        // `script` or `databaseScript` — was silently dropped instead of applied.
+        it('creates the migration when no adapter can say what an operation would do', async () => {
             const service = MigrationService.getInstance();
-            const adapter = createMockAdapter('test', ['addField'], { withoutHasChanges: true });
-            // No hasChanges method → adapter is skipped in change detection
+            const adapter = createMockAdapter('test', ['addField'], { withoutChangeKind: true });
             service.registerAdapter(adapter);
             await service.init(tmpDir);
 
@@ -345,20 +347,20 @@ describe('MigrationService', () => {
                 [{ action: 'addField', params: { entity: 'test', name: 'x', fieldType: 'string' } }],
             );
 
-            // No adapter can confirm changes → no migration created
-            expect(result).toBeNull();
+            expect(result).not.toBeNull();
+            expect((adapter as unknown as { addField: jest.Mock }).addField).toHaveBeenCalled();
         });
 
 
-        it('should create migration when hasChanges adapter reports true alongside adapter without hasChanges', async () => {
+        it('creates the migration when one adapter reports work and another cannot say', async () => {
             const service = MigrationService.getInstance();
 
-            // Adapter WITH hasChanges that reports changes
+            // Adapter that answers, and answers "there is work"
             const configAdapter = createMockAdapter('config', ['addField']);
-            (configAdapter as any).hasChanges = jest.fn<() => Promise<boolean>>().mockResolvedValue(true);
+            (configAdapter as any).changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('update');
 
-            // Adapter WITHOUT hasChanges (like MongoMigrationAdapter)
-            const mongoAdapter = createMockAdapter('mongo', ['addField'], { withoutHasChanges: true });
+            // Adapter that does not answer at all (like MongoMigrationAdapter)
+            const mongoAdapter = createMockAdapter('mongo', ['addField'], { withoutChangeKind: true });
 
             service.registerAdapter(configAdapter);
             service.registerAdapter(mongoAdapter);
