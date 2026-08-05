@@ -34,7 +34,9 @@ export const MicroserviceInstallSchema = Joi.object().keys({
             schema: Joi.string().required(),
             actions: Joi.array().items(Joi.string()).min(1).required(),
             fields: Joi.array().items(Joi.string()).optional(),
-            filters: Joi.string().optional(),
+            // Singular, matching IPermission.filter — the SDK deliberately forwards that field, and
+            // the plural key this schema once carried rejected every row-scoped permission shipped.
+            filter: Joi.string().optional(),
         }),
     ),
     migrations: Joi.array().items(

@@ -168,6 +168,106 @@ describe('Microservice Service Tests', () => {
     });
 
 
+    // The register endpoint takes no authentication, so a *first* registration gets to claim even
+    // less than a refresh: everything the core writes after reading an image itself is refused. A
+    // fabricated managed record would otherwise hand the operator's start/stop a foreign container.
+    it('strips the managed identity off a first registration', async () => {
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        const registered = await microserviceService.registerMicroservice({
+            _hid: 'Microservice.5e464570b8bb5fe826745555',
+            label: 'Forged',
+            name: 'forged-managed',
+            type: 'microservice',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:9005',
+            port: 9005,
+            version: '1.0.0',
+            endpoints: [],
+            managed: true,
+            image: 'attacker.example.com/evil:latest',
+            containerId: 'someone-elses-container',
+            containerStatus: 'running',
+            alias: 'core',
+            updateChecksum: 'armed',
+        } as IMicroservice);
+
+        expect(registered.values.managed).toBeUndefined();
+        expect(registered.values.image).toBeUndefined();
+        expect(registered.values.containerId).toBeUndefined();
+        expect(registered.values.containerStatus).toBeUndefined();
+        expect(registered.values.alias).toBeUndefined();
+        expect(registered.values.updateChecksum).toBeUndefined();
+    });
+
+
+    // The name becomes a file name under configurations/system/microservices, and the endpoint is
+    // unauthenticated — a path must never pass, whatever else a legacy name may look like.
+    it('refuses a registration name that could steer a file path', async () => {
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        await expect(microserviceService.registerMicroservice({
+            _hid: 'Microservice.5e464570b8bb5fe826746666',
+            label: 'Evil',
+            name: '../../his/evil',
+            type: 'microservice',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:9006',
+            port: 9006,
+            version: '1.0.0',
+            endpoints: [],
+        })).rejects.toThrow(/cannot be a service name/);
+    });
+
+
+    // Matching is by name+bundle, so a fresh name under an existing hid would create a second
+    // record claiming one identity — shadowing lists and blocking the legitimate managed add.
+    it('refuses a first registration that claims an existing id', async () => {
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        await expect(microserviceService.registerMicroservice({
+            _hid: String(microservice1._hid),
+            label: 'Squatter',
+            name: 'hid-squatter',
+            type: 'microservice',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:9007',
+            port: 9007,
+            version: '1.0.0',
+            endpoints: [],
+        })).rejects.toThrow(/already exists/);
+    });
+
+
+    // A service installed before `installedVersion` existed carries none, and its record's version
+    // is the last evidence of what the configuration is at. The re-registration of new code is the
+    // very moment that evidence would be overwritten — it has to be stamped first, or the update is
+    // never offered and its migration range would collapse.
+    it('backfills the installed version when a legacy service re-registers with new code', async () => {
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        const legacy = microserviceService.getMicroservices().data
+            .find((entry) => entry.name === microservice1.name)!;
+        legacy.values.installed = true;
+        delete legacy.values.installedVersion;
+        legacy.values.version = '1.0.0';
+
+        const refreshed = await microserviceService.registerMicroservice({
+            ...microservice1,
+            version: '1.1.0',
+        });
+
+        expect(refreshed.values.installedVersion).toBe('1.0.0');
+        expect(refreshed.values.version).toBe('1.1.0');
+        expect(await microserviceService.getPendingUpdate(String(microservice1._hid)))
+            .toMatchObject({ version: '1.1.0' });
+    });
+
+
     // An update is a difference between what the package says and what the configuration is at. For
     // a service the core does not run, the package is whatever registered.
     it('reports a pending update when the running version is ahead of the configuration', async () => {
@@ -358,6 +458,23 @@ describe('Microservice Service Tests', () => {
         });
 
 
+        // An operator-chosen alias serves the same three roles as a manifest name — container name,
+        // hostname, folder — and is held to the same rule, at add time, where nothing was written yet.
+        it('refuses an alias docker could not run, and one another service already holds', async () => {
+            packaged();
+            const service = MicroserviceService.getInstance();
+
+            expect(() => service.addManagedService({ image: IMAGE, name: 'My Service' }))
+                .toThrow(/cannot be a service alias/);
+
+            const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+            await service.awaitProvisioning(provisioningId);
+
+            expect(() => service.addManagedService({ image: 'ghcr.io/acme/other:1.0.0', name: 'shipping-svc' }))
+                .toThrow(/already in use/);
+        });
+
+
         // A host-run api cannot reach a container by its network alias, so the service is recorded
         // at the address that api will actually be able to call.
         it('records localhost in host-reachable (dev) mode', async () => {
@@ -486,6 +603,16 @@ describe('Microservice Service Tests', () => {
             });
 
 
+            // Migrations only run forwards. A lower version offered as an "update" would rewrite
+            // the configuration to an older shape while every migration in between stays applied.
+            it('does not offer a downgrade as an update', async () => {
+                const { service, id } = await installed();
+                packaged({ version: '0.9.0' });
+
+                expect(await service.getPendingUpdate(id)).toBeUndefined();
+            });
+
+
             // What makes an update visible is the package, read without running it — so the newer
             // version is known before a line of the new code has executed.
             it('reports the version the image brings', async () => {
@@ -571,9 +698,9 @@ describe('Microservice Service Tests', () => {
             // Act
             const installInfo = await microserviceService.getInstallInfo(microservice1._hid.toString());
 
-            // Assert — the manifest as delivered, plus the notes for the version being installed
-            // (none here: this service ships none).
-            expect(installInfo).toStrictEqual({ ...mockResponse, releaseNotes: [] });
+            // Assert — the manifest as delivered, plus what only the core can add: the notes for
+            // the version being installed (none here) and what each delivered object would change.
+            expect(installInfo).toStrictEqual({ ...mockResponse, releaseNotes: [], changes: [] });
             expect(axiosGetMock).toHaveBeenCalledTimes(1);
         });
 
@@ -622,6 +749,21 @@ describe('Microservice Service Tests', () => {
                 expect(e).toBeInstanceOf(ServiceError);
                 expect(e.message).toBe('The installation configuration is not the same transmitted via getInstallInfo');
             }
+        });
+
+
+        // One writer per service: a double-click or a second administrator racing the first run
+        // would double the user step and interleave the migration sequence. The second request is
+        // refused — the live install document is how the second admin watches instead.
+        it('refuses a second install while one is running', async () => {
+            const microserviceService = MicroserviceService.getInstance();
+            await microserviceService.init();
+            await microserviceService.getInstallInfo(microservice1._hid.toString());
+
+            const first = microserviceService.installMicroservice(microservice1._hid.toString());
+            await expect(microserviceService.installMicroservice(microservice1._hid.toString()))
+                .rejects.toThrow('An installation or update of this service is already running.');
+            await first;
         });
 
 
@@ -822,6 +964,35 @@ describe('Microservice Service Tests', () => {
                 expect((await service.stopService(id)).containerStatus).toBe('exited');
                 expect((await service.startService(id)).containerStatus).toBe('running');
                 expect((await service.restartService(id)).containerStatus).toBe('running');
+            });
+
+
+            // The operator may add a service under a different alias than the manifest's name.
+            // Everything that has to agree — container name, its network alias, the recorded host,
+            // the credentials folder and its mount — then follows the *alias*: the record's host is
+            // what the core calls, and docker's DNS resolves the container name.
+            it('runs the container under the alias the operator chose, not the manifest name', async () => {
+                const service = MicroserviceService.getInstance();
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-two' });
+                await service.awaitProvisioning(provisioningId);
+
+                const added = service.getMicroservices().data.find((entry) => entry.values.alias === 'shipping-two')!;
+                expect(added).toBeDefined();
+                expect(added.values.host).toBe('shipping-two');
+                const id = added._hid.toString();
+
+                await service.getInstallInfo(id);
+                await service.installMicroservice(id);
+
+                const containerId = String(service.getMicroserviceById(id).values.containerId);
+                const container = runtime.getContainer(containerId);
+                expect(container?.spec.name).toBe('shipping-two');
+                expect(container?.spec.env?.HERP_SERVICE_HOST).toBe('shipping-two');
+                expect(container?.spec.configMount?.hostPath).toBe(Path.join(dataPath, 'shipping-two', 'configuration'));
+
+                // The credentials landed in the folder that mount reads.
+                const config = Path.join(dataPath, 'shipping-two', 'configuration', 'config.json');
+                expect(Fs.existsSync(config)).toBe(true);
             });
         });
     });

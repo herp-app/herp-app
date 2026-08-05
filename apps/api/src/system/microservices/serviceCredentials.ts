@@ -18,10 +18,24 @@ import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/
 /** The file inside the mounted folder that the SDK reads its configuration from. */
 const CONFIG_FILE = 'config.json';
 
-/** The host folder bind-mounted into a managed service's container. */
+/**
+ * The host folder bind-mounted into a managed service's container.
+ *
+ * The name segment comes from a manifest, i.e. from an image somebody pushed — hostile until proven
+ * otherwise. The manifest parser already restricts it to a harmless character set; this asserts the
+ * result anyway, because this is the line where a `../` in a name would turn into a write outside
+ * the service data folder, credentials included.
+ */
 export function serviceConfigDirectory(serviceName: string): string {
     const runtimeConfig = getContainerRuntimeConfig();
-    return Path.resolve(runtimeConfig.serviceDataPath ?? 'data/services', serviceName, 'configuration');
+    const base = Path.resolve(runtimeConfig.serviceDataPath ?? 'data/services');
+    const directory = Path.resolve(base, serviceName, 'configuration');
+
+    if (!directory.startsWith(base + Path.sep)) {
+        throw new Error(`Service name "${serviceName}" resolves outside the service data folder — refusing to touch "${directory}".`);
+    }
+
+    return directory;
 }
 
 

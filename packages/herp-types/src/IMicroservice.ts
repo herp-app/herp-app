@@ -2,6 +2,7 @@ import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
 import type { IServiceMigration } from "./IMigration.js";
 import type { IParsedServiceRelease, IServiceRelease } from "./IServiceRelease.js";
 import type { IServiceManifest } from "./IServiceManifest.js";
+import type { IConfigChange } from "./IConfigChange.js";
 
 /** The `node` declaration of a microservice endpoint (MicroserviceSchema):
  *  the contract a service ships at registration time for the workflow node
@@ -99,6 +100,15 @@ export interface IMicroservice extends IValues {
      *  as opposed to a self-registered external/dev service. Undefined/false ⇒
      *  external: no container lifecycle, works purely via self-registration. */
     managed?: boolean;
+    /**
+     * The one name a managed service's container lives under (managed only).
+     *
+     * Assigned by the core at add time — operator-chosen or derived from the image — and used for
+     * everything that has to agree: the container name, its network alias, the recorded host and
+     * the config folder on the core's host. Undefined for records from before the field existed;
+     * their containers ran under `name`.
+     */
+    alias?: string;
     /** Image reference incl. tag/digest the managed container runs (managed only). */
     image?: string;
     /** Optional registry / pull server the image is fetched from (managed only). */
@@ -172,6 +182,17 @@ export interface IServiceReviewData extends Omit<IServiceInstallationData, "rele
     version?: string;
     /** The version the configuration is at. Only on an update, and undefined before the first one. */
     installedVersion?: string;
+    /**
+     * What installing each delivered config object would actually do, by hid.
+     *
+     * A service ships its bundle as state, and the core derives idempotent operations from it — so
+     * on an update most of what is delivered changes nothing, and a list of the package alone says
+     * nothing about the size of the step. Computed against this instance at the moment of the
+     * review, and therefore deliberately outside what the consent checksum covers: that one records
+     * agreement to what the *service* delivers, which must not depend on what happens to be
+     * installed here.
+     */
+    changes?: Array<IConfigChange>;
 }
 
 export interface IServiceInstallationResponse {

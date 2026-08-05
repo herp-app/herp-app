@@ -7,7 +7,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { IServiceMigration } from 'herp-types';
 import MigrationService from '../migrations/MigrationService.js';
 import ConfigMigrationAdapter from '../migrations/ConfigMigrationAdapter.js';
-import { applyServiceMigrations, selectMigrations } from './applyServiceMigrations.js';
+import { applyServiceMigrations, selectMigrations, validateServiceMigrations } from './applyServiceMigrations.js';
+import ServiceError from './ServiceError.js';
 
 const BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
 const ADMIN_FIELD_HID = 'Field__string.adminadminadminadmin000000';
@@ -121,25 +122,79 @@ describe('applyServiceMigrations', () => {
     });
 
 
-    it('is best-effort — a failing migration is swallowed and later migrations still apply', async () => {
+    // The retry the aggregate error promises: an update fails AFTER the migrations step (permissions,
+    // swap), installedVersion stays put, the operator retries — and every already-applied instruction
+    // migration must skip instead of throwing over its own success.
+    it('retries a rename migration that already ran as a no-op', async () => {
+        await seedBundle(tmpDir, 'shipping');
+        await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+
+        const rename: IServiceMigration = {
+            bundle: 'shipping',
+            version: '1.1.0',
+            label: 'Rename parcel',
+            operations: [{ action: 'renameEntity', params: { from: 'parcel', to: 'shipment', bundle: 'shipping' } }],
+        };
+
+        await applyServiceMigrations(SERVICE, [rename], UPDATE_RANGE);
+        await expect(applyServiceMigrations(SERVICE, [rename], UPDATE_RANGE)).resolves.toBeUndefined();
+
+        // Only the first run wrote a migration — the retry was recognised as already done.
+        const files = Fs.readdirSync(Path.join(tmpDir, 'shipping', 'migrations')).filter((f) => f.endsWith('.migration.yml'));
+        expect(files).toHaveLength(1);
+    });
+
+
+    // Every migration is attempted, and then the failure is thrown: the caller must not advance
+    // `installedVersion` past a migration that did not run — the next update's range would start
+    // above it and the change would be skipped forever.
+    it('attempts every migration and then fails the run when one of them failed', async () => {
+        await seedBundle(tmpDir, 'shipping');
+        await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+
+        // Rename with neither source nor target present: genuinely broken, reliably fails.
+        // (A remove of a missing entity is a tolerated no-op by design — end state reached.)
+        const failing: IServiceMigration = {
+            bundle: 'shipping',
+            version: '1.1.0',
+            label: 'Rename missing entity',
+            operations: [{ action: 'renameEntity', params: { from: 'ghost', to: 'phantom', bundle: 'shipping' } }],
+        };
+
+        await expect(
+            applyServiceMigrations(SERVICE, [failing, ensureFieldMigration('parcelDepth')], UPDATE_RANGE),
+        ).rejects.toThrow(/1 of 2 shipped migration\(s\).*Rename missing entity/);
+
+        // The valid migration after the failing one was still attempted and applied
+        const entity = readYaml<any>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+        expect(entity.fields.parcelDepth).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+    });
+
+
+    // A failed migration must leave no file behind: it was saved before executing, and left on disk
+    // it would be re-offered at every boot, fail again, and wedge the whole startup.
+    it('takes the migration file of a failed migration back out', async () => {
         await seedBundle(tmpDir, 'shipping');
         await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
 
         const failing: IServiceMigration = {
             bundle: 'shipping',
             version: '1.1.0',
-            label: 'Remove missing entity',
-            operations: [{ action: 'removeEntity', params: { name: 'ghost', bundle: 'shipping' } }],
+            label: 'Rename missing entity',
+            operations: [{ action: 'renameEntity', params: { from: 'ghost', to: 'phantom', bundle: 'shipping' } }],
         };
 
-        // Must not throw even though the first migration fails
-        await expect(
-            applyServiceMigrations(SERVICE, [failing, ensureFieldMigration('parcelDepth')], UPDATE_RANGE),
-        ).resolves.toBeUndefined();
+        await expect(applyServiceMigrations(SERVICE, [failing], UPDATE_RANGE)).rejects.toThrow();
 
-        // The valid migration after the failing one still applied
-        const entity = readYaml<any>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
-        expect(entity.fields.parcelDepth).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+        const migrationsDir = Path.join(tmpDir, 'shipping', 'migrations');
+        const files = Fs.existsSync(migrationsDir)
+            ? Fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.migration.yml'))
+            : [];
+        expect(files).toHaveLength(0);
+
+        // Nothing pending either — a later boot must not retry what the update already reported.
+        const status = await MigrationService.getInstance().getStatus();
+        expect(status.pending).toHaveLength(0);
     });
 
 
@@ -152,6 +207,66 @@ describe('applyServiceMigrations', () => {
         expect(Fs.existsSync(Path.join(tmpDir, 'shipping', 'migrations'))).toBe(false);
         const status = await MigrationService.getInstance().getStatus();
         expect(status.applied).toHaveLength(0);
+    });
+
+
+    describe('validateServiceMigrations', () => {
+
+        const withOperation = (action: string): IServiceMigration => ({
+            bundle: 'shipping',
+            version: '1.1.0',
+            label: `Uses ${action}`,
+            operations: [{ action: action as IServiceMigration['operations'][number]['action'], params: { bundle: 'shipping', entity: 'parcel', name: 'x' } }],
+        });
+
+
+        it('accepts the operations a service legitimately ships', () => {
+            expect(() => validateServiceMigrations([
+                withOperation('ensureField'),
+                withOperation('setDefault'),
+                withOperation('renameField'),
+            ])).not.toThrow();
+        });
+
+
+        // `script`/`databaseScript` run arbitrary pipelines or modules against any collection —
+        // no review can make that legible, so a service does not get to ship them.
+        it('refuses the unrestricted escape hatches', () => {
+            expect(() => validateServiceMigrations([withOperation('script')]))
+                .toThrow(ServiceError);
+            expect(() => validateServiceMigrations([withOperation('databaseScript')]))
+                .toThrow(/not an operation a service may ship/);
+        });
+
+
+        // A typo'd action would otherwise sail through review and be reported "done" without
+        // anything having happened — the author must hear about it at the validation gate.
+        it('refuses an action no registered adapter implements', () => {
+            expect(() => validateServiceMigrations([withOperation('ensureFeild')]))
+                .toThrow(/no adapter implements "ensureFeild"/);
+        });
+
+
+        // The gate runs at install time too, where nothing is selected — the whole shipped set has
+        // to hold, not just the migrations this range would run.
+        it('names every problem across all shipped migrations at once', () => {
+            expect(() => validateServiceMigrations([withOperation('script'), withOperation('ensureFeild')]))
+                .toThrow(/script.*\|.*ensureFeild/s);
+        });
+
+
+        // The system bundle is the core's own configuration and data. Shared bundles stay open —
+        // this line is the unambiguous one.
+        it('refuses operations that target the system bundle', () => {
+            const migration: IServiceMigration = {
+                bundle: 'system',
+                version: '1.1.0',
+                label: 'Core tamper',
+                operations: [{ action: 'ensureField', params: { bundle: 'system', entity: 'users', name: 'backdoor' } }],
+            };
+
+            expect(() => validateServiceMigrations([migration])).toThrow(/system bundle/);
+        });
     });
 });
 

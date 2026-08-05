@@ -7,7 +7,8 @@ import { setConfiguration } from '../configurations/ConfigurationUtils.js';
 import _ from 'lodash';
 import Microservice from './Microservice.js';
 import MicroserviceSchema from './MicroserviceSchema.js';
-import Bcrypt from 'bcryptjs';
+import { createHash } from 'node:crypto';
+import Semver from 'semver';
 import * as Generator from 'generate-password';
 import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
 import Axios from 'axios';
@@ -21,15 +22,16 @@ import { buildQueryParameters } from '../utils/query/QueryUtils.js';
 import { Query } from 'mingo';
 import Filter from '../filters/Filter.js';
 import ContentService from '../content/ContentService.js';
-import { applyServiceMigrations } from './applyServiceMigrations.js';
+import { applyServiceMigrations, validateServiceMigrations } from './applyServiceMigrations.js';
 import { selectReleases } from './serviceReleases.js';
 import { applyServiceConfigurations } from './applyServiceConfigurations.js';
 import ServiceInstallDocumentService, { UPDATE_STEPS } from './ServiceInstallDocument.js';
 import { validateServiceConfigurations } from './validateServiceConfigurations.js';
+import { serviceConfigurationChanges } from './serviceConfigurationChanges.js';
 import type { IInstallationRead } from './installationSource.js';
 import { readFromEndpoint, readFromImage, readManifestFromImage } from './installationSource.js';
-import { internalApiAddress, writeServiceCredentials } from './serviceCredentials.js';
-import { DEFAULT_CONFIGURATION_PATH, MANIFEST_FILE } from 'herp-types/service';
+import { internalApiAddress, serviceConfigDirectory, writeServiceCredentials } from './serviceCredentials.js';
+import { DEFAULT_CONFIGURATION_PATH, MANIFEST_FILE, SERVICE_NAME_PATTERN } from 'herp-types/service';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
@@ -119,6 +121,10 @@ class MicroserviceService {
     private _provisionings: Map<string, IProvisionRecord> = new Map();
     /** Background provisioning promises, kept so tests can await a job deterministically. */
     private _provisioningJobs: Map<string, Promise<void>> = new Map();
+    /** Services with an install or update in flight. One writer per service: a second request
+     *  interleaving with the first would double the user step, race the migration sequence and
+     *  corrupt the shared install document — the live document lets the second admin watch instead. */
+    private _activeRuns: Set<string> = new Set();
 
     private get _runtime(): IContainerRuntime {
         return ContainerRuntimeService.getInstance().runtime;
@@ -146,8 +152,19 @@ class MicroserviceService {
         }
     }
 
-    private _installationChecksum(configuration: IMicroserviceInstallation) {
-        return Bcrypt.hashSync(JSON.stringify(configuration));
+    /**
+     * The fingerprint the consent gate compares: what the service would install, bound to the
+     * version it would install it as.
+     *
+     * A plain digest on purpose. This is not a secret being protected against brute force — it is
+     * an integrity check that the payload the operator reviewed is the payload being applied, so it
+     * has to cover *all* of it. (bcrypt, which sat here before, truncates its input at 72 bytes and
+     * therefore verified close to nothing of a real manifest.)
+     */
+    private _installationChecksum(configuration: IMicroserviceInstallation, version: string): string {
+        return createHash('sha256')
+            .update(JSON.stringify({ version, installation: configuration }))
+            .digest('hex');
     }
 
     private _getMicroserviceById(id: string): Microservice {
@@ -235,6 +252,11 @@ class MicroserviceService {
      * A version equal to the installed one is not an update. Pulling a moving tag is how an operator
      * *asks* whether there is one, and the common answer is "you already have this" — offering that
      * as an update would re-apply the configuration and write a version the migrations never ran for.
+     *
+     * Neither is a lower one: migrations only run forwards, so a downgrade offered as an "update"
+     * would rewrite the configuration to an older shape while every migration in between stays
+     * applied. When either version is outside semver there is no order to compare by, and plain
+     * inequality is all that is left — for those services an update is any different version.
      */
     public async getPendingUpdate(serviceHid: string): Promise<{ version: string } | undefined> {
         const service = this._getMicroserviceById(serviceHid);
@@ -244,7 +266,15 @@ class MicroserviceService {
             ? await this._packagedVersion(String(service.values.image))
             : String(service.values.version ?? '');
 
-        return available && installed && available !== installed ? { version: available } : undefined;
+        if (!available || !installed) {
+            return undefined;
+        }
+
+        const newer = Semver.valid(available) && Semver.valid(installed)
+            ? Semver.gt(available, installed)
+            : available !== installed;
+
+        return newer ? { version: available } : undefined;
     }
 
 
@@ -362,11 +392,31 @@ class MicroserviceService {
      * configuration is at — is never the service's to claim.
      */
     public async registerMicroservice(microserviceConfiguration: IMicroservice) {
+        // The name ends up as a file name under configurations/system/microservices, and this
+        // endpoint takes no authentication — a name that could steer that path is refused outright.
+        // Deliberately not the full manifest pattern: external services predate it and re-register
+        // with names it would refuse. What must never pass is a path.
+        const name = String(microserviceConfiguration.name ?? '');
+        if (!name.trim() || /[/\\]|\.\./.test(name) || name.startsWith('.') || name.length > 64) {
+            throw new ServiceError('badData', `"${name}" cannot be a service name.`);
+        }
+
         const schema = new MicroserviceSchema();
         schema.forbidField("installed");
         schema.forbidField("installationChecksum");
         // What the configuration is at is the core's bookkeeping, never the service's claim.
         schema.forbidField("installedVersion");
+        // The whole managed identity is the core's too: it wrote these fields after reading the
+        // image itself. A registration claiming any of them is fabricating a record that looks
+        // core-provisioned — with a containerId the operator's start/stop would then steer.
+        schema.forbidField("managed");
+        schema.forbidField("image");
+        schema.forbidField("pullSource");
+        schema.forbidField("configurationPath");
+        schema.forbidField("containerId");
+        schema.forbidField("containerStatus");
+        schema.forbidField("alias");
+        schema.forbidField("updateChecksum");
 
         const newMicroservice = schema.build(microserviceConfiguration);
 
@@ -376,6 +426,14 @@ class MicroserviceService {
         ); // name property has to be unique
 
         if (existingMicroserviceArrayIndex < 0) {
+            // A fresh registration may not claim the identity of a service the core already knows:
+            // matching is by name+bundle, so a second record under an existing hid would shadow it
+            // in every list and block the legitimate add of the managed service it belongs to.
+            const claimedHid = newMicroservice._hid.toString();
+            if (this._microservices.some((service) => service._hid.toString() === claimedHid)) {
+                throw new ServiceError('badData', `A service with the id ${claimedHid} already exists.`);
+            }
+
             this._microservices.push(newMicroservice);
             await ConfigurationDAO.getInstance().set(newMicroservice.values);
             return newMicroservice;
@@ -388,6 +446,17 @@ class MicroserviceService {
         // claiming otherwise is either wrong or someone else's.
         const owned = existing.values.managed ? MANAGED_REGISTRATION_FIELDS : REGISTRATION_OWNED_FIELDS;
         const refreshed: IMicroservice = { ...existing.values };
+
+        // A service installed before `installedVersion` existed re-registers with new code: the
+        // record's current version is the last evidence of what the configuration is at. Stamp it
+        // before the registration overwrites it — otherwise the migration range's lower bound
+        // collapses to the new version and every migration is skipped without a trace.
+        if (existing.values.installed && !existing.values.installedVersion
+            && microserviceConfiguration.version !== undefined
+            && String(microserviceConfiguration.version) !== String(existing.values.version ?? '')) {
+            refreshed.installedVersion = String(existing.values.version ?? '');
+        }
+
         for (const field of owned) {
             const value = microserviceConfiguration[field];
             if (value !== undefined) {
@@ -416,7 +485,7 @@ class MicroserviceService {
         const { data: result } = await this._readInstallation(microservice);
 
         const newMicroservice = microservice.values;
-        newMicroservice.installationChecksum = this._installationChecksum(result);
+        newMicroservice.installationChecksum = this._installationChecksum(result, String(microservice.values.version ?? ''));
 
         await setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
             newMicroservice,
@@ -435,6 +504,7 @@ class MicroserviceService {
         return {
             ...manifest,
             releaseNotes: selectReleases(releases, { to: String(microservice.values.version ?? '') }),
+            changes: await serviceConfigurationChanges(result.configurations ?? []),
         };
     }
 
@@ -456,7 +526,7 @@ class MicroserviceService {
         const { data: result } = await this._readInstallation(microservice);
 
         const newMicroservice = microservice.values;
-        newMicroservice.updateChecksum = this._installationChecksum(result);
+        newMicroservice.updateChecksum = this._installationChecksum(result, pending.version);
 
         await setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
             newMicroservice,
@@ -468,13 +538,19 @@ class MicroserviceService {
         const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
 
-        const installedVersion = microservice.values.installedVersion ? String(microservice.values.installedVersion) : undefined;
+        // The same lower bound the apply uses — _installedVersionOf, not the raw field. Reading the
+        // raw field here made the review claim fresh-install semantics for a legacy service while
+        // the apply ran every intermediate migration: the operator approved less than executed.
+        const installedVersion = this._installedVersionOf(microservice) || undefined;
         const { releases, ...manifest } = result;
         return {
             ...manifest,
             releaseNotes: selectReleases(releases, { from: installedVersion, to: pending.version }),
             version: pending.version,
             installedVersion,
+            // The point of an update review: most of what a package delivers is already installed,
+            // and without this the operator cannot tell a two-object change from a rewrite.
+            changes: await serviceConfigurationChanges(result.configurations ?? []),
         };
     }
 
@@ -492,6 +568,10 @@ class MicroserviceService {
      * makes the only way back is the backup, which is why the review says so before this is called.
      */
     public async updateMicroservice(id: string) {
+        return this._exclusively(id, () => this._performUpdate(id));
+    }
+
+    private async _performUpdate(id: string) {
         const microservice = this._getMicroserviceById(id);
 
         if (!microservice.values.installed) {
@@ -507,7 +587,7 @@ class MicroserviceService {
         }
 
         const { data: response, configurationPath } = await this._readInstallation(microservice);
-        if (!Bcrypt.compareSync(JSON.stringify(response), String(microservice.values.updateChecksum))) {
+        if (this._installationChecksum(response, pending.version) !== String(microservice.values.updateChecksum)) {
             throw new ServiceError('invalidChecksum', 'The update changed since it was reviewed. Please review it again.');
         }
 
@@ -534,6 +614,7 @@ class MicroserviceService {
         updateRun.setStep(serviceHid, 'validation', 'running');
         try {
             await validateServiceConfigurations(response.configurations);
+            validateServiceMigrations(response.migrations);
 
             // Everything that has to be true before the first write belongs here. The service's own
             // user is one of those things: the permissions step cannot refresh a role that has no
@@ -641,14 +722,14 @@ class MicroserviceService {
         const runtimeConfig = getContainerRuntimeConfig();
         const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
         const image = String(microservice.values.image ?? '');
-        const alias = String(microservice.name);
+        const alias = this._serviceAlias(microservice);
         const port = Number(microservice.values.port ?? 6100);
 
         if (microservice.values.containerId) {
             await this._runtime.remove(String(microservice.values.containerId)).catch(() => undefined);
         }
 
-        const configDir = Path.resolve(runtimeConfig.serviceDataPath ?? 'data/services', alias, 'configuration');
+        const configDir = serviceConfigDirectory(alias);
         await mkdir(configDir, { recursive: true });
 
         const info = await this._runtime.run({
@@ -661,6 +742,21 @@ class MicroserviceService {
         });
 
         return info.containerId;
+    }
+
+
+    /**
+     * The one name a managed service's container lives under.
+     *
+     * Assigned at add time and persisted as `alias`; the container name, its network alias
+     * (`HERP_SERVICE_HOST`), the recorded host and the config folder on this host all have to be
+     * this same value — the record's host is what the core calls, and docker's DNS resolves the
+     * container *name*. Using the manifest's name for some of them, as the code once did, left a
+     * service unreachable whenever the two differed. Falling back to the name covers records from
+     * before the field existed, whose containers ran under the name.
+     */
+    private _serviceAlias(microservice: Microservice): string {
+        return String(microservice.values.alias ?? microservice.name);
     }
 
 
@@ -691,6 +787,24 @@ class MicroserviceService {
      * @memberof MicroserviceService
      */
     public async installMicroservice(id: string) {
+        return this._exclusively(id, () => this._performInstall(id));
+    }
+
+    /** Run one install/update per service at a time; a concurrent second request is refused. */
+    private async _exclusively<T>(id: string, run: () => Promise<T>): Promise<T> {
+        const serviceHid = this._getMicroserviceById(id)._hid.toString();
+        if (this._activeRuns.has(serviceHid)) {
+            throw new ServiceError('badData', 'An installation or update of this service is already running.');
+        }
+        this._activeRuns.add(serviceHid);
+        try {
+            return await run();
+        } finally {
+            this._activeRuns.delete(serviceHid);
+        }
+    }
+
+    private async _performInstall(id: string) {
         const microservice = this._getMicroserviceById(id);
         const { data: response } = await this._readInstallation(microservice);
 
@@ -703,7 +817,7 @@ class MicroserviceService {
         }
 
         // Check if installation configuration is still the same
-        if (!Bcrypt.compareSync(JSON.stringify(response), microservice.installationChecksum)) {
+        if (this._installationChecksum(response, String(microservice.values.version ?? '')) !== String(microservice.installationChecksum)) {
             throw new ServiceError('invalidChecksum', 'The installation configuration is not the same transmitted via getInstallInfo');
         }
 
@@ -720,6 +834,10 @@ class MicroserviceService {
         installRun.setStep(serviceHid, 'validation', 'running');
         try {
             await validateServiceConfigurations(response.configurations);
+            // Even though a fresh install selects no migrations: the files travel with the package,
+            // and an author must learn about a broken one at their own first install — not when a
+            // customer's update reaches its version.
+            validateServiceMigrations(response.migrations);
             installRun.setStep(serviceHid, 'validation', 'done');
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
@@ -818,8 +936,9 @@ class MicroserviceService {
             if (microservice.values.managed) {
                 // The address goes in with them: a managed container calls the api over the internal
                 // network, never the public address, so that traffic can be denied a route out.
+                // Written under the alias — the same folder _runContainer mounts.
                 const api = internalApiAddress();
-                await writeServiceCredentials(String(microservice.name), { ...responseToService, host: api.host, port: api.port });
+                await writeServiceCredentials(this._serviceAlias(microservice), { ...responseToService, host: api.host, port: api.port });
                 installRun.log(serviceHid, api.configured
                     ? `The service will call the api at ${api.host}:${api.port}.`
                     : `The service will call the api at ${api.host}:${api.port} — this api's own container name.`
@@ -912,7 +1031,18 @@ class MicroserviceService {
 
         // The alias is the name the container will run under and the address other containers reach
         // it by. Derived from the image unless the caller says otherwise — the service's own name is
-        // in the manifest, but that has not been read yet.
+        // in the manifest, but that has not been read yet. An operator-chosen one is held to the
+        // same rule as a manifest name (it serves the same three roles: container, hostname,
+        // folder) and to uniqueness — a collision would hand it another service's credentials
+        // folder and fail only at the container step, after everything was written.
+        if (input.name !== undefined) {
+            if (!SERVICE_NAME_PATTERN.test(input.name)) {
+                throw new ServiceError('badData', `"${input.name}" cannot be a service alias — lowercase letters, digits, "_", ".", "-", at most 32 characters.`);
+            }
+            if (this._usedAliases().has(input.name)) {
+                throw new ServiceError('badData', `The alias "${input.name}" is already in use by another service.`);
+            }
+        }
         const alias = input.name ?? this._deriveAlias(input.image);
 
         // Reading a package means a pull, which is slow enough to watch: the add dialog polls the
@@ -998,6 +1128,10 @@ class MicroserviceService {
             description: manifest.description,
             bundle: manifest.bundle,
             version: manifest.version,
+            // The alias is the container's one name: docker DNS resolves it, the host below is it,
+            // and the config folder on this host is keyed by it. Persisted so every later container
+            // run uses the name the operator chose at add time, not the manifest's.
+            alias: record.alias,
             host: hostReachable ? 'localhost' : record.alias,
             port: MANAGED_SERVICE_PORT,
             endpoints: [],
@@ -1027,13 +1161,7 @@ class MicroserviceService {
         const nameOnly = lastSegment.split(':')[0];
         const base = nameOnly.toLowerCase().replace(/[^a-z0-9_.-]/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'service';
 
-        const used = new Set<string>();
-        for (const microservice of this._microservices) {
-            used.add(microservice.host);
-        }
-        for (const record of this._provisionings.values()) {
-            used.add(record.alias);
-        }
+        const used = this._usedAliases();
 
         if (!used.has(base)) {
             return base;
@@ -1043,6 +1171,33 @@ class MicroserviceService {
             suffix += 1;
         }
         return `${base}-${suffix}`;
+    }
+
+    /**
+     * Every name a service container may already live under.
+     *
+     * Three sources: the recorded host (the address the core calls), the *effective* container name
+     * — for a managed service the alias, falling back to the name for records from before the field
+     * existed, whose host is 'localhost' in dev mode and therefore says nothing — and the aliases of
+     * adds still in flight.
+     */
+    private _usedAliases(): Set<string> {
+        const used = new Set<string>();
+        for (const microservice of this._microservices) {
+            used.add(microservice.host);
+            if (microservice.values.managed) {
+                used.add(this._serviceAlias(microservice));
+            } else {
+                const alias = String(microservice.values.alias ?? '');
+                if (alias) {
+                    used.add(alias);
+                }
+            }
+        }
+        for (const record of this._provisionings.values()) {
+            used.add(record.alias);
+        }
+        return used;
     }
 
     /** Resolve a service that the core actually manages a container for, or throw. */

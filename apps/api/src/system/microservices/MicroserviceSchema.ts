@@ -145,6 +145,19 @@ export default class MicroserviceSchema extends Schema {
         );
 
         this.setField(
+            'alias',
+            new FieldString({
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'alias',
+                label: 'Container Alias',
+                description: 'Name the managed container runs under: container name, network alias and config folder — assigned by the core at add time',
+                optional: true,
+            }),
+        );
+
+        this.setField(
             'image',
             new FieldString({
                 type: 'field',

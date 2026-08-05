@@ -2,6 +2,8 @@ import type { IServiceMigration } from 'herp-types';
 import Semver from 'semver';
 import MigrationService from '../migrations/MigrationService.js';
 import type { MigrationProgress } from '../migrations/MigrationExecutor.js';
+import AdministrationError from '../systemLogMessages/AdministrationError.js';
+import ServiceError from './ServiceError.js';
 import { consoleError, consoleWarn } from '../utils/helper.js';
 
 /**
@@ -65,6 +67,65 @@ export function selectMigrations(
 }
 
 /**
+ * The operations a service is allowed to ship in a migration.
+ *
+ * Everything `ensure*` (idempotent config writes), plus the structural data operations an update
+ * path legitimately needs — each of which names the entity and bundle it touches, so an operator
+ * can read what it does. What is *not* here is deliberate: `script` and `databaseScript` execute
+ * arbitrary pipelines or modules against any collection, which no review can make legible — a
+ * service that needs one is asking for the core's keys.
+ */
+const ALLOWED_DATA_ACTIONS = new Set([
+    'addField', 'removeField', 'renameField', 'changeFieldType', 'setDefault',
+    'renameEntity', 'removeEntity',
+]);
+
+function isAllowedServiceAction(action: string): boolean {
+    return /^ensure[A-Z]/.test(action) || ALLOWED_DATA_ACTIONS.has(action);
+}
+
+/**
+ * Refuse a shipped migration set the core would not, or must not, run.
+ *
+ * Called from the install/update validation step — before the first write, where the operator sees
+ * the reason — and again defensively by {@link applyServiceMigrations}. Two classes of refusal:
+ * an action outside the service contract (see {@link isAllowedServiceAction}), and an action no
+ * registered adapter supports at all — which is a typo'd action that would otherwise be reported
+ * "done" without anything having happened.
+ */
+export function validateServiceMigrations(migrations: Array<IServiceMigration> | undefined): void {
+    if (!migrations?.length) {
+        return;
+    }
+
+    const executor = MigrationService.getInstance().executor;
+    const problems: Array<string> = [];
+
+    for (const migration of migrations) {
+        // The system bundle is the core's own configuration and data (users, api keys, meta). No
+        // service delivery has business there — shared bundles like masterdata stay open, a full
+        // ownership model per bundle is a later step, but this line is unambiguous today.
+        if (String(migration.bundle) === 'system') {
+            problems.push(`${migration.label} (${migration.version}): a service migration may not target the system bundle`);
+        }
+
+        for (const operation of migration.operations) {
+            if (!isAllowedServiceAction(operation.action)) {
+                problems.push(`${migration.label} (${migration.version}): "${operation.action}" is not an operation a service may ship`);
+            } else if (!executor.supportsAction(operation.action)) {
+                problems.push(`${migration.label} (${migration.version}): no adapter implements "${operation.action}" — most likely a typo`);
+            } else if (String((operation.params as Record<string, unknown>)?.bundle ?? '') === 'system') {
+                problems.push(`${migration.label} (${migration.version}): "${operation.action}" targets the system bundle, which no service may touch`);
+            }
+        }
+    }
+
+    if (problems.length) {
+        throw new ServiceError('badData', `The shipped migrations cannot be applied: ${problems.join(' | ')}`);
+    }
+}
+
+/**
  * Apply the migrations a service ships, for the version range being installed.
  *
  * Each is applied through {@link MigrationService.createAndApplyMigration}, which assigns the
@@ -73,8 +134,10 @@ export function selectMigrations(
  * files cannot express. The service is trusted for its own `source` name only; sequencing stays
  * collision-free because the core assigns it.
  *
- * Best-effort by design, mirroring the configuration step: a failing migration is logged and
- * recorded as `failed`, and the run continues.
+ * Every selected migration is attempted, and then a single aggregate error names every failure —
+ * mirroring {@link applyServiceConfigurations}. Throwing is what keeps the version honest: the
+ * caller must not advance `installedVersion` past a migration that did not run, because the next
+ * update's range would start above it and the change would be skipped forever.
  *
  * Sequential (not parallel) is mandatory: `_getNextSequence` reads disk + tracker between
  * iterations, so concurrent applies would compute duplicate sequence numbers.
@@ -89,6 +152,8 @@ export async function applyServiceMigrations(
         return;
     }
 
+    validateServiceMigrations(migrations);
+
     const invalid = migrations.filter((migration) => !Semver.valid(migration.version));
     if (invalid.length) {
         // Not fatal: the remaining migrations are still applicable, and refusing the whole update
@@ -100,6 +165,7 @@ export async function applyServiceMigrations(
     }
 
     const selected = selectMigrations(migrations.filter((migration) => Semver.valid(migration.version)), range);
+    const failures: Array<string> = [];
 
     for (const migration of selected) {
         try {
@@ -116,7 +182,20 @@ export async function applyServiceMigrations(
                 { reloadConfiguration: true },
             );
         } catch (e) {
-            consoleError('Service migration failed', e instanceof Error ? e.message : String(e));
+            const message = e instanceof Error ? e.message : String(e);
+            consoleError('Service migration failed', message);
+            failures.push(`${migration.label} (${migration.version}): ${message}`);
         }
+    }
+
+    if (failures.length) {
+        throw new AdministrationError({
+            message: `${failures.length} of ${selected.length} shipped migration(s) of "${serviceName}" failed. `
+                + `The installed version was not advanced, so the update stays pending and can be retried. `
+                + `Failed: ${failures.join(' | ')}`,
+            readableOnUi: true,
+            variant: 'error',
+            source: 'applyServiceMigrations',
+        });
     }
 }
