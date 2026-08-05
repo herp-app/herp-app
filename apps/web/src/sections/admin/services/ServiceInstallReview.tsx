@@ -1,4 +1,4 @@
-import type { IServiceInstallationData, IServiceReviewData, IServiceMigration, IMigrationOperation, IServiceNodeEndpoint, IValues, IBundle } from "herp-types";
+import type { IServiceInstallationData, IServiceReviewData, IServiceMigration, IMigrationOperation, IServiceNodeEndpoint, IValues, IBundle, ConfigChangeKind } from "herp-types";
 import { useState } from "react";
 import { Box, Chip, Collapse, List, ListItem, ListItemButton, ListItemText, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
@@ -54,6 +54,12 @@ interface IConfigurationBundle {
     configurations: Array<ServiceConfiguration>;
 }
 
+/** What installing each object would do, by hid. Empty when the core did not work it out. */
+type ChangeMap = Map<string, ConfigChangeKind>;
+
+const kindOf = (changes: ChangeMap, configuration: ServiceConfiguration): ConfigChangeKind | undefined =>
+    changes.get(String(configuration._hid ?? ""));
+
 /**
  * Config types do not agree on where their readable text sits — a view has `label`, others carry
  * `title` or only a `name`, and a translation has none of them. getLabel resolves that the same way
@@ -73,6 +79,32 @@ const configurationDetail = (configuration: ServiceConfiguration, label: string)
     }
     const name = typeof configuration.name === "string" ? configuration.name : undefined;
     return name && name !== label ? name : undefined;
+};
+
+/**
+ * How each verdict reads. Unchanged is deliberately mute — the eye should land on what moves, and
+ * on an update most of a package does not.
+ */
+const CHANGE_CHIP: Record<ConfigChangeKind, { label: string; color: "success" | "warning" | "default"; variant: "filled" | "outlined" }> = {
+    create: { label: "new", color: "success", variant: "filled" },
+    update: { label: "changed", color: "warning", variant: "filled" },
+    unchanged: { label: "unchanged", color: "default", variant: "outlined" },
+    unknown: { label: "unknown", color: "default", variant: "outlined" },
+};
+
+/** Verdicts first, in the order they matter, so a long list opens on what it will do. */
+const CHANGE_ORDER: Record<ConfigChangeKind, number> = { create: 0, update: 1, unknown: 2, unchanged: 3 };
+
+/** "3 new · 2 changed · 24 unchanged" — the size of the step, before anything is expanded. */
+const changeSummary = (kinds: Array<ConfigChangeKind>, t: (text: string) => string): string => {
+    const counts = new Map<ConfigChangeKind, number>();
+    for (const kind of kinds) {
+        counts.set(kind, (counts.get(kind) ?? 0) + 1);
+    }
+    return (Object.keys(CHANGE_ORDER) as Array<ConfigChangeKind>)
+        .filter((kind) => counts.get(kind))
+        .map((kind) => `${counts.get(kind)} ${t(CHANGE_CHIP[kind].label)}`)
+        .join(" · ");
 };
 
 /** "2 entity · 10 field · 3 menu" — what the bundle receives, at a glance. */
@@ -107,10 +139,29 @@ const groupByBundle = (configurations: Array<ServiceConfiguration>): Array<IConf
     return [...groups.values()];
 };
 
-/** One bundle as a collapsible node: name, what it receives and how much, expands to the objects. */
-function ConfigurationBundleNode({ bundle }: { bundle: IConfigurationBundle }) {
-    const [open, setOpen] = useState(false);
+/**
+ * One bundle as a collapsible node: name, what it receives and how much, expands to the objects.
+ *
+ * Opens by itself when something in it moves. On a first install that is everything and the node
+ * stays shut, which is right — there is nothing to compare. On an update it is the two or three
+ * objects the operator came to see.
+ */
+function ConfigurationBundleNode({ bundle, changes }: { bundle: IConfigurationBundle; changes: ChangeMap }) {
     const t = useT();
+
+    const kinds = bundle.configurations.map((configuration) => kindOf(changes, configuration));
+    const known = kinds.filter((kind): kind is ConfigChangeKind => kind !== undefined);
+    const moving = known.filter((kind) => kind !== "unchanged").length;
+    // Everything moving is a first install: nothing to single out, so it stays closed.
+    const [open, setOpen] = useState(moving > 0 && moving < bundle.configurations.length);
+
+    // Verdicts first, and within a verdict the delivered order, which is the author's.
+    const ordered = bundle.configurations
+        .map((configuration, index) => ({ configuration, kind: kinds[index], index }))
+        .sort((a, b) => {
+            const rank = (kind?: ConfigChangeKind) => (kind ? CHANGE_ORDER[kind] : CHANGE_ORDER.unknown);
+            return rank(a.kind) - rank(b.kind) || a.index - b.index;
+        });
 
     // A bundle the service only extends comes without its config, so its name has to be looked up.
     // Skipped when the service ships the bundle itself — the hook stays disabled without a path.
@@ -128,7 +179,9 @@ function ConfigurationBundleNode({ bundle }: { bundle: IConfigurationBundle }) {
                 />
                 <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                     <Typography variant="body2">{String(name)}</Typography>
-                    <Typography variant="caption" color="text.secondary">{typeSummary(bundle.configurations)}</Typography>
+                    <Typography variant="caption" color="text.secondary">
+                        {known.length ? changeSummary(known, t) : typeSummary(bundle.configurations)}
+                    </Typography>
                 </Box>
                 {!bundle.name && (
                     <Chip size="small" variant="outlined" color="warning" label={t("Existing bundle")} sx={{ mr: 1 }} />
@@ -137,14 +190,23 @@ function ConfigurationBundleNode({ bundle }: { bundle: IConfigurationBundle }) {
             </ListItemButton>
             <Collapse in={open}>
                 <List dense disablePadding sx={{ pl: 4 }}>
-                    {bundle.configurations.map((configuration, index) => {
+                    {ordered.map(({ configuration, kind, index }) => {
                         const label = configurationLabel(configuration);
+                        const verdict = kind ? CHANGE_CHIP[kind] : undefined;
+                        const still = kind === "unchanged";
                         return (
                             <ListItem
                                 key={index}
-                                sx={{ py: 0.25, px: 0 }}
+                                // Dimmed rather than hidden: seeing that a service leaves something
+                                // alone is worth as much as seeing what it touches.
+                                sx={{ py: 0.25, px: 0, opacity: still ? 0.55 : 1 }}
                                 secondaryAction={
-                                    <Chip size="small" variant="outlined" color="primary" label={configuration.type} />
+                                    <Box sx={{ display: "flex", gap: 0.5 }}>
+                                        {verdict && (
+                                            <Chip size="small" variant={verdict.variant} color={verdict.color} label={t(verdict.label)} />
+                                        )}
+                                        <Chip size="small" variant="outlined" color="primary" label={configuration.type} />
+                                    </Box>
                                 }
                             >
                                 <ListItemText
@@ -194,6 +256,7 @@ export default function ServiceInstallReview({ data, nodes = [] }: { data: IServ
     const permissions = data.permissions ?? [];
     const migrations = data.migrations ?? [];
     const configurationBundles = groupByBundle(data.configurations ?? []);
+    const changes: ChangeMap = new Map((data.changes ?? []).map((change) => [change.hid, change.kind]));
 
     // A section the service delivers nothing for is left out entirely — a list of "None" headings
     // buries what the service actually does. Notes count as something delivered: a version whose
@@ -283,8 +346,17 @@ export default function ServiceInstallReview({ data, nodes = [] }: { data: IServ
             {configurationBundles.length > 0 && (
                 <Box>
                     <Typography variant="subtitle2" gutterBottom>{t("Following configuration")}</Typography>
+                    {/* Said before the tree: a service delivers its whole bundle every time, so the
+                        count of what it contains says nothing about the size of the step. */}
+                    {changes.size > 0 && (
+                        <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+                            {changeSummary([...changes.values()], t)}
+                        </Typography>
+                    )}
                     <List dense disablePadding>
-                        {configurationBundles.map((bundle) => <ConfigurationBundleNode key={bundle.hid} bundle={bundle} />)}
+                        {configurationBundles.map((bundle) => (
+                            <ConfigurationBundleNode key={bundle.hid} bundle={bundle} changes={changes} />
+                        ))}
                     </List>
                 </Box>
             )}

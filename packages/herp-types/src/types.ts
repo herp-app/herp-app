@@ -13,6 +13,7 @@ export * from './IMicroservice.js';
 export * from './IServiceManifest.js';
 export * from './IServiceInstallRun.js';
 export * from './IServiceRelease.js';
+export * from './IConfigChange.js';
 export * from './namespaceEvents.js';
 export * from './ISchema.js';
 export * from './ISearch.js';

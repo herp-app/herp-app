@@ -1,12 +1,8 @@
-import type { IServiceInstallationData } from 'herp-types';
 import MigrationService from '../migrations/MigrationService.js';
-import ConfigurationService from '../configurations/ConfigurationService.js';
-import { captureBundle } from '../migrations/captureBundle.js';
 import type { MigrationProgress } from '../migrations/MigrationExecutor.js';
 import AdministrationError from '../systemLogMessages/AdministrationError.js';
 import { consoleError } from '../utils/helper.js';
-
-type ServiceConfiguration = NonNullable<IServiceInstallationData['configurations']>[number];
+import { serviceConfigurationGroups, type ServiceConfiguration } from './serviceConfigurationGroups.js';
 
 /**
  * Apply the bundle configuration a service ships in its install manifest.
@@ -40,48 +36,23 @@ export async function applyServiceConfigurations(
         return;
     }
 
-    // A bundle config is keyed by its own hid, everything else by the bundle it points at.
-    const groups = new Map<string, Array<ServiceConfiguration>>();
-    for (const configuration of configurations) {
-        const bundleHid = configuration.type === 'bundle'
-            ? String(configuration._hid ?? '')
-            : String(configuration.bundle ?? '');
+    const { groups, unresolved } = await serviceConfigurationGroups(configurations);
+    const failures: Array<string> = [...unresolved];
 
-        if (!bundleHid) {
-            consoleError('Service configuration without bundle, skipped', `${configuration.type} ${configuration.name ?? ''}`);
-            continue;
-        }
-
-        const group = groups.get(bundleHid);
-        if (group) {
-            group.push(configuration);
-        } else {
-            groups.set(bundleHid, [configuration]);
-        }
+    for (const group of unresolved) {
+        consoleError('Service configuration skipped', group);
     }
 
-    const knownBundles = await ConfigurationService.getInstance().getConfigurationsByType('bundle');
-    const failures: Array<string> = [];
-
-    for (const [bundleHid, group] of groups) {
-        const shippedBundle = group.find((configuration) => configuration.type === 'bundle');
-        const knownBundle = knownBundles.find((bundle) => String(bundle._hid) === bundleHid);
-        const bundleName = String(shippedBundle?.name ?? knownBundle?.name ?? '');
-
+    for (const group of groups) {
         try {
-            if (!bundleName) {
-                throw new Error(`bundle "${bundleHid}" is neither shipped by the service nor known to this instance`);
-            }
-
-            const operations = captureBundle(group, bundleName, bundleHid);
             // Applied without persisting a migration: the operations describe exactly what the
             // service's config files already say, and a second copy in the configuration tree would
             // only compete with them for being the truth.
-            await MigrationService.getInstance().applyConfigurationOperations(operations, onOperation);
+            await MigrationService.getInstance().applyConfigurationOperations(group.operations, onOperation);
         } catch (e) {
             const message = e instanceof Error ? e.message : String(e);
             consoleError('Service configuration failed', message);
-            failures.push(`${bundleName || bundleHid}: ${message}`);
+            failures.push(`${group.bundleName}: ${message}`);
         }
     }
 
