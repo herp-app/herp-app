@@ -1,3 +1,4 @@
+import { PassThrough } from "node:stream";
 import * as tar from "tar-stream";
 import { readImageArchive } from "./readImageArchive.js";
 
@@ -18,6 +19,19 @@ describe("readImageArchive", () => {
         pack.finalize();
         return pack as unknown as NodeJS.ReadableStream;
     }
+
+
+    // `pipe` does not forward source errors to its destination: without watching the source, a
+    // daemon connection dropping mid-transfer would leave the read pending forever — and with it
+    // the install request or provisioning job that awaits it.
+    it("fails instead of hanging when the source stream errors mid-transfer", async () => {
+        const source = new PassThrough();
+        const pending = readImageArchive(source, '/repo/apps/services/shipping/config');
+
+        source.emit('error', new Error('daemon connection lost'));
+
+        await expect(pending).rejects.toThrow('daemon connection lost');
+    });
 
 
     it("names files relative to the directory that was asked for", async () => {

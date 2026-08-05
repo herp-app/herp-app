@@ -36,6 +36,16 @@ export async function readImageArchive(stream: NodeJS.ReadableStream, requested:
     const prefix = requested.replace(/\/+$/, '').split('/').pop() ?? '';
 
     await new Promise<void>((resolve, reject) => {
+        // `pipe` does not forward source errors to its destination: a daemon connection that drops
+        // mid-transfer would leave the extractor waiting forever and this promise pending with it —
+        // an install request that never answers. So the source is watched directly, and whichever
+        // way the promise settles on an error, both streams are torn down instead of left flowing.
+        const fail = (error: unknown) => {
+            (stream as NodeJS.ReadableStream & { destroy?: (cause?: Error) => void }).destroy?.();
+            extract.destroy();
+            reject(error);
+        };
+
         extract.on('entry', (header, entryStream, next) => {
             // Directories, symlinks, devices, hard links: nothing we read, and a symlink is how an
             // archive points somewhere it was never given access to.
@@ -56,7 +66,7 @@ export async function readImageArchive(stream: NodeJS.ReadableStream, requested:
             entryStream.on('data', (chunk: Buffer) => {
                 totalBytes += chunk.length;
                 if (totalBytes > MAX_TOTAL_BYTES) {
-                    reject(new ServiceError('badData', `The image holds more than ${MAX_TOTAL_BYTES / 1024 / 1024} MB below "${requested}" — that is not a service configuration.`));
+                    fail(new ServiceError('badData', `The image holds more than ${MAX_TOTAL_BYTES / 1024 / 1024} MB below "${requested}" — that is not a service configuration.`));
                     return;
                 }
                 chunks.push(chunk);
@@ -65,11 +75,12 @@ export async function readImageArchive(stream: NodeJS.ReadableStream, requested:
                 files.push({ name, content: Buffer.concat(chunks).toString('utf8') });
                 next();
             });
-            entryStream.on('error', reject);
+            entryStream.on('error', fail);
         });
 
         extract.on('finish', resolve);
-        extract.on('error', reject);
+        extract.on('error', fail);
+        stream.on('error', fail);
         stream.pipe(extract);
     });
 
