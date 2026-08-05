@@ -79,6 +79,32 @@ describe("serviceManifest", () => {
         it("rejects a file that holds no mapping", () => {
             expect(() => readManifest(serviceFolder({ 'manifest.yml': '' }))).toThrow(/empty or not a yml mapping/);
         });
+
+
+        // The name becomes the container name, a network hostname and a folder on the core's host.
+        // "../etc" fits none of those roles and one of them dangerously so.
+        it("rejects a name that cannot be a container, host and folder name", () => {
+            const workdir = serviceFolder({ 'manifest.yml': MANIFEST.replace('shipping.herp.app', '../../../home/user') });
+
+            expect(() => readManifest(workdir)).toThrow(/name .* is not usable/);
+        });
+
+
+        it("rejects an hid or bundle outside the shape the core mints", () => {
+            expect(() => readManifest(serviceFolder({ 'manifest.yml': MANIFEST.replace('Microservice.69142a7f5571cd8f533539a8', 'my-service') })))
+                .toThrow(/hid .* is not a service id/);
+            expect(() => readManifest(serviceFolder({ 'manifest.yml': MANIFEST.replace('Bundle.691304f599c1f62ba23b1d61', 'shipping') })))
+                .toThrow(/bundle .* is not a bundle id/);
+        });
+
+
+        // Everything version-keyed — updates, migrations, release notes — degrades *silently* on
+        // the core side when the version is outside semver. The author hears it here instead.
+        it("rejects a version that is not semantic", () => {
+            const workdir = serviceFolder({ 'manifest.yml': MANIFEST.replace('version: 1.1.0', 'version: v1.1.0') });
+
+            expect(() => readManifest(workdir)).toThrow(/not semantic/);
+        });
     });
 
 
@@ -143,6 +169,44 @@ describe("serviceManifest", () => {
             });
 
             expect(() => loadInstallationData(readManifest(workdir), workdir)).toThrow(/has no version/);
+        });
+
+
+        // A migration the core cannot place on the version line is silently never selected — the
+        // author must hear about it where every other packaging mistake lands: at startup.
+        it("stops on a migration whose version is not semantic", () => {
+            const workdir = serviceFolder({
+                'manifest.yml': MANIFEST,
+                'migrations/0001__backfill.migration.yml': 'bundle: shipping\nversion: "1.1"\noperations: []\n',
+            });
+
+            expect(() => loadInstallationData(readManifest(workdir), workdir)).toThrow(/not semantic/);
+        });
+
+
+        // The classic slip: a migration for the next version committed without raising the
+        // manifest's — no update range can ever include it, and nothing would ever say so.
+        it("stops on a migration beyond the version the manifest ships", () => {
+            const workdir = serviceFolder({
+                'manifest.yml': MANIFEST,
+                'migrations/0001__backfill.migration.yml': 'bundle: shipping\nversion: 1.2.0\noperations: []\n',
+            });
+
+            expect(() => loadInstallationData(readManifest(workdir), workdir))
+                .toThrow(/belongs to version 1\.2\.0, but the manifest ships 1\.1\.0/);
+        });
+
+
+        // Pre-release precedence matters here: 1.1.0 is numerically equal to 1.1.0-rc.1 but lies
+        // beyond it, so an update ending at the rc would silently never select this migration.
+        it("catches a migration beyond a pre-release manifest", () => {
+            const workdir = serviceFolder({
+                'manifest.yml': MANIFEST.replace('version: 1.1.0', 'version: 1.1.0-rc.1'),
+                'migrations/0001__backfill.migration.yml': 'bundle: shipping\nversion: 1.1.0\noperations: []\n',
+            });
+
+            expect(() => loadInstallationData(readManifest(workdir), workdir))
+                .toThrow(/belongs to version 1\.1\.0, but the manifest ships 1\.1\.0-rc\.1/);
         });
 
 
