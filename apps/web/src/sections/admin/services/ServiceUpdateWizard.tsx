@@ -60,7 +60,7 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
 
     // The review GET reads the whole package and records the operator's consent to it, so it must
     // not run before the operator has asked to see the update.
-    const { data: updateData, isFetching, isError } = useConfiguration<IServiceReviewData>(
+    const { data: updateData, isFetching, isError, error: reviewError } = useConfiguration<IServiceReviewData>(
         open && step >= 1 && pendingVersion ? `/services/${serviceId}/update/review` : undefined,
     );
 
@@ -135,7 +135,9 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
                 {t("Update")}
             </Button>
 
-            <Modal open={open} label={t("Update service")} size="md" onClose={close} showApply={false}>
+            {/* No backdrop close, and while the update runs canClose vetoes X, Escape and crumbs
+                too — the dialog is the window onto a process that must not lose its watcher. */}
+            <Modal open={open} label={t("Update service")} size="md" onClose={close} closeOnBackdrop={false} canClose={() => !updating} showApply={false}>
                 <Box sx={{ p: 2 }}>
                     <Stepper activeStep={step} sx={{ mb: 3 }}>
                         {STEPS.map((label) => <Step key={label}><StepLabel>{t(label)}</StepLabel></Step>)}
@@ -193,7 +195,14 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
                                 {t("An update cannot be undone. Migrations only run forwards and the previous image is not kept — a backup is the way back.")}
                             </Alert>
                             {isFetching && <Box sx={{ display: "flex", justifyContent: "center", py: 3 }}><CircularProgress /></Box>}
-                            {!isFetching && isError && <Alert severity="warning">{t("The new version could not be read.")}</Alert>}
+                            {/* With the server's reason: "could not be read" alone sends the
+                                operator hunting through logs for what the package itself says —
+                                usually a named packaging mistake the author can fix directly. */}
+                            {!isFetching && isError && (
+                                <Alert severity="warning">
+                                    {t("The new version could not be read.")} {messageOf(reviewError, "")}
+                                </Alert>
+                            )}
                             {!isFetching && updateData && <ServiceInstallReview data={updateData} nodes={nodes} />}
                             <Box sx={{ display: "flex", justifyContent: "space-between", gap: 1 }}>
                                 <Button onClick={() => setStep(0)}>{t("Back")}</Button>

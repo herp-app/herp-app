@@ -94,7 +94,13 @@ export default function ModalRoot() {
         <Dialog
             open
             maxWidth={false}
-            onClose={closeTop}
+            // Whether a backdrop click closes is the *top* modal's choice (`closeOnBackdrop`) —
+            // it is the one such a click would tear down. Escape and the X always reach closeTop,
+            // which walks the stack's canClose guards.
+            onClose={(_event, reason) => {
+                if (reason === 'backdropClick' && !top.closeOnBackdrop) return;
+                closeTop();
+            }}
             PaperProps={{
                 sx: {
                     ...modalPaperSx(top.size),

@@ -81,7 +81,9 @@ export default function ServiceInstallWizard({ serviceId, service, onInstalled }
                 {t("Install")}
             </Button>
 
-            <Modal open={open} label={t("Install service")} size="md" onClose={close} showApply={false}>
+            {/* Same discipline as the update wizard: no backdrop close, and while the installation
+                runs no close at all — the dialog is the window onto the running process. */}
+            <Modal open={open} label={t("Install service")} size="md" onClose={close} closeOnBackdrop={false} canClose={() => !installing} showApply={false}>
                 <Box sx={{ p: 2 }}>
                     <Stepper activeStep={step} sx={{ mb: 3 }}>
                         {STEPS.map((label) => <Step key={label}><StepLabel>{t(label)}</StepLabel></Step>)}

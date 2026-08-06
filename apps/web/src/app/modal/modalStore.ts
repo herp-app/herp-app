@@ -38,6 +38,10 @@ export interface ModalEntry {
     applyLabel?: string;
     showApply: boolean;
     showClose: boolean;
+    /** Whether a click on the backdrop closes this modal (default true). The *top* modal decides —
+     *  it is the one such a click would tear down. `false` for modals that are a window onto a
+     *  running process or hold state a stray click outside must not destroy. */
+    closeOnBackdrop: boolean;
     /** Extra path-bar actions (icon buttons etc.), rendered left of Apply —
      *  e.g. the asset viewer's download button. */
     actions?: ReactNode;

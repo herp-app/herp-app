@@ -26,6 +26,11 @@ export interface ModalProps {
     showApply?: boolean;
     /** Show the X close button (default true). */
     showClose?: boolean;
+    /** Whether a backdrop click closes this modal (default true). Set false for a modal that is a
+     *  window onto a running process — an update being applied, a long import — where a stray
+     *  click outside must not disconnect the watcher. X, Escape and crumbs still close (through
+     *  `canClose`). */
+    closeOnBackdrop?: boolean;
     /** Extra path-bar actions rendered left of Apply (icon buttons etc.). */
     actions?: ReactNode;
     children: ReactNode;
@@ -40,7 +45,7 @@ export interface ModalProps {
  */
 export function Modal({
     open, label, size = 'lg', onApply, onClose, canClose,
-    applyLabel, showApply = true, showClose = true, actions, children,
+    applyLabel, showApply = true, showClose = true, closeOnBackdrop = true, actions, children,
 }: ModalProps) {
     const id = useId();
     const register = useSetAtom(registerModalAtom);
@@ -67,7 +72,7 @@ export function Modal({
             canClose: invokers.canClose,
             onApply: invokers.onApply,
             onClose: invokers.onClose,
-            applyLabel, showApply, showClose, actions,
+            applyLabel, showApply, showClose, closeOnBackdrop, actions,
             container: null,
         });
         return () => unregister(id);
@@ -78,8 +83,8 @@ export function Modal({
     // Sync label / size / flags when they change (cheap patch).
     useEffect(() => {
         if (!open) return;
-        update({ id, label, size, applyLabel, showApply, showClose, actions });
-    }, [open, id, label, size, applyLabel, showApply, showClose, actions, update]);
+        update({ id, label, size, applyLabel, showApply, showClose, closeOnBackdrop, actions });
+    }, [open, id, label, size, applyLabel, showApply, showClose, closeOnBackdrop, actions, update]);
 
     if (!open || !container) return null;
     return createPortal(children, container);
