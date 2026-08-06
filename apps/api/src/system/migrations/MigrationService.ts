@@ -36,6 +36,14 @@ class MigrationService {
     public get executor(): MigrationExecutor {
         return this._executor;
     }
+
+    /**
+     * The tracker, for callers that record applied work under an identity of their own — a service
+     * update marks each shipped migration it ran, so a retry can skip what already happened.
+     */
+    public get tracker(): MigrationTracker {
+        return this._tracker;
+    }
     private _configurationsPath: string;
 
     private constructor() {

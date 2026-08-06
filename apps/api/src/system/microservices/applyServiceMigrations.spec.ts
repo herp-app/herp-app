@@ -7,7 +7,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { IServiceMigration } from 'herp-types';
 import MigrationService from '../migrations/MigrationService.js';
 import ConfigMigrationAdapter from '../migrations/ConfigMigrationAdapter.js';
-import { applyServiceMigrations, selectMigrations, validateServiceMigrations } from './applyServiceMigrations.js';
+import { applyServiceMigrations, selectMigrations, serviceMigrationKey, validateServiceMigrations } from './applyServiceMigrations.js';
+import { applyServiceConfigurations } from './applyServiceConfigurations.js';
 import ServiceError from './ServiceError.js';
 
 const BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -102,9 +103,10 @@ describe('applyServiceMigrations', () => {
         expect(migration.bundle).toBe('shipping');
         expect(migration._mid).toBe('Migration.shipping.1');
 
-        // TRACKED
+        // TRACKED — the file's own mid, plus the stable ServiceMigration identity the retry skips by
         const status = await MigrationService.getInstance().getStatus();
-        expect(status.applied).toHaveLength(1);
+        expect(status.applied.filter((entry) => entry._mid.startsWith('Migration.'))).toHaveLength(1);
+        expect(status.applied.filter((entry) => entry._mid.startsWith('ServiceMigration.'))).toHaveLength(1);
     });
 
 
@@ -118,7 +120,52 @@ describe('applyServiceMigrations', () => {
         const files = Fs.readdirSync(Path.join(tmpDir, 'shipping', 'migrations')).filter((f) => f.endsWith('.migration.yml'));
         expect(files).toHaveLength(1);
         const status = await MigrationService.getInstance().getStatus();
-        expect(status.applied).toHaveLength(1);
+        expect(status.applied.filter((entry) => entry._mid.startsWith('Migration.'))).toHaveLength(1);
+    });
+
+
+    // The stronger half of retryability: each shipped migration is tracked under a stable,
+    // content-addressed identity, so a retried update skips it even when the state itself could be
+    // re-applied — the tracker, not the state, says whether it happened.
+    it('never applies the same shipped migration twice, even when the state drifted back', async () => {
+        await seedBundle(tmpDir, 'shipping');
+        await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+
+        const migration = ensureFieldMigration('parcelWidth');
+        await applyServiceMigrations(SERVICE, [migration], UPDATE_RANGE);
+        expect(await MigrationService.getInstance().tracker.isApplied(serviceMigrationKey(SERVICE, migration))).toBe(true);
+
+        // Drift: an admin removes the field again. The retried update must not force it back —
+        // the migration ran; what the admin did afterwards is the admin's.
+        const entityPath = Path.join(tmpDir, 'shipping', 'parcel.entity.yml');
+        const entity = readYaml<any>(entityPath);
+        delete entity.fields.parcelWidth;
+        await writeYaml(entityPath, entity);
+
+        await applyServiceMigrations(SERVICE, [migration], UPDATE_RANGE);
+
+        expect(readYaml<any>(entityPath).fields.parcelWidth).toBeUndefined();
+    });
+
+
+    // A migration that failed is deliberately NOT marked applied: the retry executes it again.
+    it('keeps a failed migration retryable', async () => {
+        await seedBundle(tmpDir, 'shipping');
+
+        const rename: IServiceMigration = {
+            bundle: 'shipping',
+            version: '1.1.0',
+            label: 'Rename ghost',
+            operations: [{ action: 'renameEntity', params: { from: 'ghost', to: 'phantom', bundle: 'shipping' } }],
+        };
+
+        await expect(applyServiceMigrations(SERVICE, [rename], UPDATE_RANGE)).rejects.toThrow();
+
+        // The reason for the failure is fixed (the entity appears), and the retry succeeds.
+        await seedEntity(tmpDir, 'shipping', 'ghost', {});
+        await applyServiceMigrations(SERVICE, [rename], UPDATE_RANGE);
+
+        expect(readYaml<any>(Path.join(tmpDir, 'shipping', 'ghost.entity.yml')).name).toBe('phantom');
     });
 
 
@@ -145,10 +192,10 @@ describe('applyServiceMigrations', () => {
     });
 
 
-    // Every migration is attempted, and then the failure is thrown: the caller must not advance
-    // `installedVersion` past a migration that did not run — the next update's range would start
-    // above it and the change would be skipped forever.
-    it('attempts every migration and then fails the run when one of them failed', async () => {
+    // Migrations are an ordered history: the first failure stops the run, and everything behind it
+    // stays unexecuted and unmarked — a retry then replays the tail in order. Marking a successor
+    // applied while its predecessor is missing would put the history out of order for good.
+    it('stops at the first failed migration and leaves its successors unexecuted', async () => {
         await seedBundle(tmpDir, 'shipping');
         await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
 
@@ -160,14 +207,15 @@ describe('applyServiceMigrations', () => {
             label: 'Rename missing entity',
             operations: [{ action: 'renameEntity', params: { from: 'ghost', to: 'phantom', bundle: 'shipping' } }],
         };
+        const successor = ensureFieldMigration('parcelDepth');
 
         await expect(
-            applyServiceMigrations(SERVICE, [failing, ensureFieldMigration('parcelDepth')], UPDATE_RANGE),
-        ).rejects.toThrow(/1 of 2 shipped migration\(s\).*Rename missing entity/);
+            applyServiceMigrations(SERVICE, [failing, successor], UPDATE_RANGE),
+        ).rejects.toThrow(/Rename missing entity.*1 later migration\(s\) were not attempted/s);
 
-        // The valid migration after the failing one was still attempted and applied
         const entity = readYaml<any>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
-        expect(entity.fields.parcelDepth).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+        expect(entity.fields.parcelDepth).toBeUndefined();
+        expect(await MigrationService.getInstance().tracker.isApplied(serviceMigrationKey(SERVICE, successor))).toBe(false);
     });
 
 
@@ -210,6 +258,48 @@ describe('applyServiceMigrations', () => {
     });
 
 
+    // The update's whole correctness in one scenario: v1.0 is installed with a field `note`, v1.1
+    // ships the entity under `remark` plus the rename migration. Run the way _performUpdate wires
+    // it — migrations first, configuration second — the rename still finds the old shape and the
+    // ensured state afterwards is a no-op. The other order made the rename fail over its own
+    // destination and lose the data move.
+    describe('update order — migrations before configuration', () => {
+        const NOTE_HID = 'Field__string.aaaabbbbccccddddeeeeffff';
+
+        it('a rename migration finds the old shape, and the ensured state then matches', async () => {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { note: NOTE_HID });
+            await writeYaml(Path.join(tmpDir, 'shipping', 'note.field.yml'), {
+                _hid: NOTE_HID, type: 'field', bundle: BUNDLE_HID, name: 'note', label: 'Note', fieldType: 'string',
+            });
+
+            const migrations: Array<IServiceMigration> = [{
+                bundle: 'shipping',
+                version: '1.1.0',
+                label: 'Rename note to remark',
+                operations: [{ action: 'renameField', params: { entity: 'parcel', from: 'note', to: 'remark', bundle: 'shipping' } }],
+            }];
+            const configurations = [
+                { type: 'bundle', _hid: BUNDLE_HID, name: 'shipping', label: 'shipping' },
+                { type: 'entity', _hid: 'Entity.bbbbbbbbbbbbbbbbbbbbbbbb', bundle: BUNDLE_HID, name: 'parcel', label: 'parcel', fields: { remark: NOTE_HID } },
+                { type: 'field', _hid: NOTE_HID, bundle: BUNDLE_HID, name: 'remark', label: 'Remark', fieldType: 'string' },
+            ];
+
+            await applyServiceMigrations(SERVICE, migrations, UPDATE_RANGE);
+            await applyServiceConfigurations(SERVICE, configurations);
+
+            const entity = readYaml<any>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+            expect(entity.fields.remark).toBe(NOTE_HID);
+            expect(entity.fields.note).toBeUndefined();
+            // One field, once — not the shipped one docked next to a stranded old one.
+            expect(Object.values(entity.fields).filter((hid) => hid === NOTE_HID)).toHaveLength(1);
+
+            const field = readYaml<any>(Path.join(tmpDir, 'shipping', 'note.field.yml'));
+            expect(field.name).toBe('remark');
+        });
+    });
+
+
     describe('validateServiceMigrations', () => {
 
         const withOperation = (action: string): IServiceMigration => ({
@@ -220,44 +310,44 @@ describe('applyServiceMigrations', () => {
         });
 
 
-        it('accepts the operations a service legitimately ships', () => {
-            expect(() => validateServiceMigrations([
+        it('accepts the operations a service legitimately ships', async () => {
+            await expect(validateServiceMigrations([
                 withOperation('ensureField'),
                 withOperation('setDefault'),
                 withOperation('renameField'),
-            ])).not.toThrow();
+            ])).resolves.toBeUndefined();
         });
 
 
         // `script`/`databaseScript` run arbitrary pipelines or modules against any collection —
         // no review can make that legible, so a service does not get to ship them.
-        it('refuses the unrestricted escape hatches', () => {
-            expect(() => validateServiceMigrations([withOperation('script')]))
-                .toThrow(ServiceError);
-            expect(() => validateServiceMigrations([withOperation('databaseScript')]))
-                .toThrow(/not an operation a service may ship/);
+        it('refuses the unrestricted escape hatches', async () => {
+            await expect(validateServiceMigrations([withOperation('script')]))
+                .rejects.toBeInstanceOf(ServiceError);
+            await expect(validateServiceMigrations([withOperation('databaseScript')]))
+                .rejects.toThrow(/not an operation a service may ship/);
         });
 
 
         // A typo'd action would otherwise sail through review and be reported "done" without
         // anything having happened — the author must hear about it at the validation gate.
-        it('refuses an action no registered adapter implements', () => {
-            expect(() => validateServiceMigrations([withOperation('ensureFeild')]))
-                .toThrow(/no adapter implements "ensureFeild"/);
+        it('refuses an action no registered adapter implements', async () => {
+            await expect(validateServiceMigrations([withOperation('ensureFeild')]))
+                .rejects.toThrow(/no adapter implements "ensureFeild"/);
         });
 
 
         // The gate runs at install time too, where nothing is selected — the whole shipped set has
         // to hold, not just the migrations this range would run.
-        it('names every problem across all shipped migrations at once', () => {
-            expect(() => validateServiceMigrations([withOperation('script'), withOperation('ensureFeild')]))
-                .toThrow(/script.*\|.*ensureFeild/s);
+        it('names every problem across all shipped migrations at once', async () => {
+            await expect(validateServiceMigrations([withOperation('script'), withOperation('ensureFeild')]))
+                .rejects.toThrow(/script.*\|.*ensureFeild/s);
         });
 
 
         // The system bundle is the core's own configuration and data. Shared bundles stay open —
         // this line is the unambiguous one.
-        it('refuses operations that target the system bundle', () => {
+        it('refuses operations that target the system bundle', async () => {
             const migration: IServiceMigration = {
                 bundle: 'system',
                 version: '1.1.0',
@@ -265,7 +355,32 @@ describe('applyServiceMigrations', () => {
                 operations: [{ action: 'ensureField', params: { bundle: 'system', entity: 'users', name: 'backdoor' } }],
             };
 
-            expect(() => validateServiceMigrations([migration])).toThrow(/system bundle/);
+            await expect(validateServiceMigrations([migration])).rejects.toThrow(/system bundle/);
+        });
+
+
+        // With the delivery in hand, targets become checkable: an operation referencing an entity
+        // or a setDefault field that neither exists nor arrives in the package would wedge the
+        // update at apply time (or write a bogus key onto every document) — refused here instead.
+        it('refuses targets that neither exist nor are delivered, and accepts delivered ones', async () => {
+            const backfill: IServiceMigration = {
+                bundle: 'shipping',
+                version: '1.1.0',
+                label: 'Backfill active',
+                operations: [{ action: 'setDefault', params: { bundle: 'shipping', entity: 'carrier', name: 'active', default: false } }],
+            };
+            const delivered = [
+                { type: 'entity', name: 'carrier', fields: { active: 'Field__boolean.aaaaaaaaaaaaaaaaaaaaaaaa' } },
+            ];
+
+            await expect(validateServiceMigrations([backfill], delivered)).resolves.toBeUndefined();
+            await expect(validateServiceMigrations([backfill], [])).rejects.toThrow(/entity "carrier", which neither exists nor is delivered/);
+
+            const typo: IServiceMigration = {
+                ...backfill,
+                operations: [{ action: 'setDefault', params: { bundle: 'shipping', entity: 'carrier', name: 'actvie', default: false } }],
+            };
+            await expect(validateServiceMigrations([typo], delivered)).rejects.toThrow(/field "actvie", which neither exists nor is delivered/);
         });
     });
 });

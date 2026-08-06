@@ -357,16 +357,32 @@ export async function changeFieldType(ctx: ConfigOperationContext, params: IMigr
 export async function setDefault(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { entity, name, bundle } = params;
     const defaultValue = params.default;
-    const bundleHid = await findBundleHid(ctx, bundle);
+
+    // The same tolerance as below, one level up: a delivery may introduce the bundle itself.
+    let bundleHid: string;
+    try {
+        bundleHid = await findBundleHid(ctx, bundle);
+    } catch {
+        consoleLog(`Bundle "${bundle}" not configured yet — the delivered configuration carries its state, skipping config-side default`);
+        return;
+    }
+
     const entityFile = await findEntity(ctx, entity, bundleHid);
+
+    // Tolerant of a target that is not there yet, because an update runs its migrations *before*
+    // the new configuration: a backfill for a field the new version introduces finds no yml to
+    // write the default into — and does not need one, since the shipped field file carries its own
+    // default. The data half (the Mongo adapter) does its work regardless of yml.
     if (!entityFile) {
-        throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        consoleLog(`Entity "${entity}" not in bundle "${bundle}" yet — the delivered configuration carries its state, skipping config-side default`);
+        return;
     }
 
     const entityData = entityFile.data as EntityConfig;
     const fieldHid = entityData.fields?.[name];
     if (!fieldHid) {
-        throw new Error(`Field "${name}" not found on entity "${entity}"`);
+        consoleLog(`Field "${name}" not on entity "${entity}" yet — the delivered configuration carries its default, skipping config-side default`);
+        return;
     }
 
     const fieldFile = await ctx.fileAdapter.findFile<FieldConfig>(

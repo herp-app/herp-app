@@ -830,7 +830,10 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
-        it('should throw if field does not exist on entity', async () => {
+        // An update runs its migrations before the new configuration, so a backfill for a field the
+        // new version introduces finds no yml yet — and needs none: the shipped field file carries
+        // its own default, and the data half works on documents, not on yml.
+        it('skips a field that is not configured yet', async () => {
             await createBundle(tmpDir, 'masterdata');
             await createEntity(tmpDir, 'masterdata', 'product');
 
@@ -841,7 +844,7 @@ describe('ConfigMigrationAdapter', () => {
                     bundle: 'masterdata',
                     default: 'x',
                 }),
-            ).rejects.toThrow(/not found/);
+            ).resolves.toBeUndefined();
         });
     });
 
