@@ -113,17 +113,26 @@ const Task = (props: {task: IServiceTask, service: IMicroservice}) => {
     const runTask = async () => {
         setTaskStarted(true);
 
-        const response = await axios.post(`${Config.backend_uri}/services/${service._hid.toString()}/task/${task.name}`);
-        setStatus(response.data);
+        // A failed start must land somewhere the user can read it — without the catch, the dialog
+        // kept its spinner forever while the rejection went to the console.
+        try {
+            const response = await axios.post(`${Config.backend_uri}/services/${service._hid.toString()}/task/${task.name}`);
+            setStatus(response.data);
 
+            if (response.data.done) {
+                setTaskStarted(false);
+            }
 
-        if (response.data.done) {
+            if (!response.data.done) {
+                setUpdateInterval(3000);
+                refetch();
+            }
+        } catch (e) {
             setTaskStarted(false);
-        }
-
-        if(!response.data.done) {
-            setUpdateInterval(3000);
-            refetch();
+            const message = axios.isAxiosError(e)
+                ? (e.response?.data as { message?: string })?.message ?? e.message
+                : e instanceof Error ? e.message : "The task could not be started";
+            setStatus({ data: message, done: true });
         }
 
         handleCloseTaskConfirmation();

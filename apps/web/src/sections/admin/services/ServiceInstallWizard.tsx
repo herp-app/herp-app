@@ -28,6 +28,8 @@ export default function ServiceInstallWizard({ serviceId, service, onInstalled }
     const [open, setOpen] = useState(false);
     const [step, setStep] = useState(0);
     const [installing, setInstalling] = useState(false);
+    /** Fences the progress panel to the run this wizard started — not the previous one. */
+    const [runSince, setRunSince] = useState<number>();
     const [installed, setInstalled] = useState<IServiceInstallationResponse>();
     const [error, setError] = useState<string>();
     const [showCredentials, setShowCredentials] = useState(false);
@@ -61,6 +63,7 @@ export default function ServiceInstallWizard({ serviceId, service, onInstalled }
     const execute = async () => {
         setStep(2);
         setInstalling(true);
+        setRunSince(Date.now());
         setError(undefined);
         try {
             const response = await Axios.post<IServiceInstallationResponse>(`${Config.backend_uri}/services/install/${serviceId}`);
@@ -117,7 +120,7 @@ export default function ServiceInstallWizard({ serviceId, service, onInstalled }
                         <Stack spacing={2}>
                             {/* Stays mounted after the run: the document keeps the finished run, so
                                 the log explaining a failure remains readable next to the error. */}
-                            <ServiceInstallProgress serviceId={serviceId} />
+                            <ServiceInstallProgress serviceId={serviceId} since={runSince} />
 
                             {!installing && error && (
                                 <>

@@ -50,6 +50,8 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
     const [error, setError] = useState<string>();
     const [checking, setChecking] = useState(false);
     const [checked, setChecked] = useState(false);
+    /** Fences the progress panel to the run this wizard started — not the previous one. */
+    const [runSince, setRunSince] = useState<number>();
 
     // Read-only, so it may run while the dialog is open without arming anything.
     const { data: pending, refetch: refetchPending } = useQuery<PendingUpdate>(
@@ -117,6 +119,7 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
     const execute = async () => {
         setStep(2);
         setUpdating(true);
+        setRunSince(Date.now());
         setError(undefined);
         try {
             const response = await Axios.post<{ updated: boolean; version: string }>(`${Config.backend_uri}/services/${serviceId}/update`);
@@ -217,7 +220,7 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
                         <Stack spacing={2}>
                             {/* Stays mounted after the run: the document keeps the finished run, so
                                 the log explaining a failure remains readable next to the error. */}
-                            <ServiceInstallProgress serviceId={serviceId} />
+                            <ServiceInstallProgress serviceId={serviceId} since={runSince} />
 
                             {!updating && error && (
                                 <>

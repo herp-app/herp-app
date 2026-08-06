@@ -27,7 +27,7 @@ function duration(step: IServiceInstallStep): string | undefined {
  * kept per service, so opening this after a failed installation still shows which operation stopped
  * it and how much had already been applied.
  */
-export default function ServiceInstallProgress({ serviceId, enabled = true }: { serviceId: string; enabled?: boolean }) {
+export default function ServiceInstallProgress({ serviceId, enabled = true, since }: { serviceId: string; enabled?: boolean; since?: number }) {
     const t = useT();
     const { document } = useSharedDocument<IServiceInstallRun>({
         namespace: `/serviceInstall/${serviceId}`,
@@ -42,7 +42,12 @@ export default function ServiceInstallProgress({ serviceId, enabled = true }: { 
         logEndRef.current?.scrollIntoView({ block: "nearest" });
     }, [log?.length]);
 
-    if (!document?.steps) {
+    // The run document keeps the LAST run per service, which is what makes a post-mortem readable —
+    // but inside a wizard that just started a new one, the previous run's completed steps next to a
+    // fresh failure read as one confusing mixture. `since` fences it: only a run started after it.
+    const stale = since !== undefined && (document?.startedAt ?? 0) < since;
+
+    if (!document?.steps || stale) {
         return (
             <Stack alignItems="center" spacing={2} sx={{ py: 3 }}>
                 <CircularProgress />

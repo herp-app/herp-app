@@ -117,6 +117,9 @@ export default function ServiceAddManaged({ onAdded }: { onAdded?: () => void })
         }
         let cancelled = false;
         let timer: ReturnType<typeof setTimeout>;
+        // A provisioning the server no longer knows (an api restart drops the in-memory record)
+        // answered this poll with errors forever — the dialog spun on "Starting…" for good.
+        let failures = 0;
 
         const poll = async () => {
             try {
@@ -124,12 +127,19 @@ export default function ServiceAddManaged({ onAdded }: { onAdded?: () => void })
                 if (cancelled) {
                     return;
                 }
+                failures = 0;
                 setProvisioning(data);
                 if (data.overall !== "running") {
                     return; // reached a terminal state — stop polling
                 }
             } catch {
                 if (cancelled) {
+                    return;
+                }
+                failures += 1;
+                if (failures >= 5) {
+                    setError("The provisioning is no longer known — most likely the server restarted. Start the add again.");
+                    setPhase("form");
                     return;
                 }
             }
