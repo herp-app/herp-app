@@ -3,7 +3,6 @@ type: entity
 bundle: Bundle.691304f599c1f62ba23b1d61
 name: shippingCarrier
 label: Shipping Carrier
-description: All kind of carrier providing shipping services in your company
 fields:
   createdBy: Field__reference.6075957b7867c07d94d7c841
   createdAt: Field__date.6075958f7f15687dd627c75e
@@ -12,4 +11,5 @@ fields:
   deleted: Field__boolean.60758af6c22ee9738dd0898f
   label: Field__string.691325e32bef4d7749dd4616
   machineName: Field__string.691325e32bef4d7749dd46ce
-  active: Field__boolean.6a70eda68bae359b602ac703
+  inUse: Field__boolean.6a70eda68bae359b602ac703
+description: All kind of carrier providing shipping services in your company
