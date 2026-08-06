@@ -1,85 +1,30 @@
-import HerpConnect, { ConnectionDetails } from "herp-connect";
-import { HerpServiceInstance } from "../../src/HerpService";
-import HerpServiceConfiguration from "../../src/HerpServiceConfiguration";
-import * as Path from 'path';
+import HerpService from "../../src/HerpService";
 
-
-
-// Create a configuration manager to store connection details, microservice settings and so on.
-const configuration = new HerpServiceConfiguration<{connection: ConnectionDetails, server: {port: number}}, {myData: {counter: number, numberOfUsers: number}}>(Path.join(import.meta.dirname, `config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`,), {
-    connection: {
-        apiKey: "",
-        apiSecret: "",
-        host: "http://localhost",
-        port: 5050,
-        routePrefix: "/api",
-    },
-    server: {
-        port: 6100,
-    }
+/**
+ * The smallest complete service. Everything it *is* — identity, version, permissions — and
+ * everything it *ships* — the config folder next to this file — is declared in manifest.yml.
+ * The code only says what the service does at runtime.
+ */
+const service = new HerpService({
+    // Normally omitted: in a container the process runs in the image's WORKDIR, which is where
+    // the manifest lives. This example is started from the repository root via tsx, so it says so.
+    workdir: import.meta.dirname,
 });
 
-// setup connector
-const connector = new HerpConnect(configuration.get().connection);
-
-
-const microservice = new HerpServiceInstance(connector, {
-    _hid: "Microservice.6867700976f9340a279f395e",
-    name: "example_simple_microservice",
-    label: "Simple Microservice Example",
-    description: "A very basic microservice that register and install example entity and provides an endpoint",
-    host: "localhost",
-    port: configuration.get().server.port,
-    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-    type: "microservice",
-    version: "1.0.0",
-    endpoints: [],
-}, {
-    configurations: [],
-    permissions: [
-        {
-            label: "Read Users",
-            type: "allow",
-            schema: "Content__system__users",
-            actions: ["read"],
-        }
-    ],
+// Everything that needs credentials belongs in onReady. A managed container starts BEFORE it is
+// installed — this fires once the core has handed the credentials over.
+service.onReady(async () => {
+    console.log(`${service.manifest.label} is installed and connected.`);
 });
 
-
-// Handle after installation logic like saving api key and secret to config
-microservice.on("installed", (data) => {
-    configuration.set("connection", {
-        apiKey: data.apiKey,
-        apiSecret: data.apiSecret,
-    });
-    configuration.save();
+// A task the operator can run from the service's manage page.
+service.task({
+    name: "hello",
+    title: "Say hello",
+    path: "/tasks/hello",
+}).onStart(async () => {
+    console.log("Hello from the example service.");
+    return { data: undefined, done: true };
 });
 
-// add the endpoint to the microservice
-microservice.fastify.get("/endpoint1", (request, resolve) => {
-    if (!configuration.getCustom("myData").hasOwnProperty("counter")) {
-        configuration.setCustom("myData", "counter", 0);
-    }
-    const count = configuration.getCustom("myData").counter + 1
-    configuration.setCustom("myData", "counter", count);
-    configuration.save();
-    resolve.send({text: "You are visitor number: ", count});
-});
-
-
-
-
-async function service() {
-    try {
-        const userList = await connector.content.list("system", "users");
-        configuration.setCustom("myData", "numberOfUsers", userList.length);
-        configuration.save();
-    } catch (E) {
-        console.warn("E", E);
-    }
-}
-
-
-microservice.start();
-service();
+await service.service.start();

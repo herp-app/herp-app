@@ -1,0 +1,20 @@
+# What this service is. Read by herp-service at startup, and by the core out of the image.
+name: example_simple_microservice
+label: Simple Microservice Example
+description: A minimal service that ships one entity and offers one task.
+
+# The service's identity and the bundle it owns. Never change the hid — it is the unique key
+# the core files this service under. (Mint your own for a new service; two services can never
+# share one, which is also why this differs from the ui_service example's.)
+hid: Microservice.686770a1b2c3d4e5f6a7b8c9
+bundle: Bundle.686770eeaaeeaaeeaaeeaaee
+
+# Semantic, MAJOR.MINOR.PATCH. Raise it in the same commit that changes what this ships.
+version: 1.0.0
+
+# What the service asks to be allowed to do — the operator sees this before installing.
+permissions:
+  - label: Example data
+    type: allow
+    schema: Content__example
+    actions: [all]

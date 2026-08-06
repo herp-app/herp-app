@@ -5,8 +5,8 @@
     },
     "service": {
         "connection": {
-            "apiKey": "removed",
-            "apiSecret": "removed",
+            "apiKey": "",
+            "apiSecret": "",
             "host": "http://localhost",
             "port": 5050,
             "routePrefix": "/api"
