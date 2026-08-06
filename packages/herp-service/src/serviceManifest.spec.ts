@@ -98,6 +98,15 @@ describe("serviceManifest", () => {
         });
 
 
+        // js-yaml expands anchors eagerly — a kilobyte of nested aliases balloons in the parsing
+        // process, which for an image read is the core. Density is refused before parsing.
+        it("refuses a yaml document that looks like an expansion bomb", () => {
+            const bomb = `${MANIFEST}\nlol:\n  - &a [1, 2]\n${Array.from({ length: 120 }, (_, i) => `  - &b${i} [*a, *a]`).join('\n')}\n`;
+
+            expect(() => readManifest(serviceFolder({ 'manifest.yml': bomb }))).toThrow(/expansion bomb/);
+        });
+
+
         // Everything version-keyed — updates, migrations, release notes — degrades *silently* on
         // the core side when the version is outside semver. The author hears it here instead.
         it("rejects a version that is not semantic", () => {

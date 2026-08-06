@@ -334,7 +334,17 @@ class MicroserviceService {
 
         await this._runtime.pull(reference);
 
+        // A new reference is recorded only once what arrived has proven to be THIS service: the
+        // manifest must name the same identity. Recording first meant one typo'd tag re-pointed
+        // the record at a stranger — or at nothing — with the update flow chasing it from then on.
         if (image && image !== String(service.values.image ?? '')) {
+            const manifest = await readManifestFromImage(this._runtime, image);
+            if (String(manifest.hid) !== service._hid.toString()) {
+                throw new ServiceError(
+                    'badData',
+                    `${image} is a different service ("${manifest.label}") — the record keeps pointing at its current image.`,
+                );
+            }
             await this._writeService(service, { image });
         }
 
@@ -480,6 +490,14 @@ class MicroserviceService {
         const updatedMicroservice = new MicroserviceSchema().build(refreshed, existing.values);
         this._microservices[existingMicroserviceArrayIndex] = updatedMicroservice;
         await ConfigurationDAO.getInstance().set(updatedMicroservice.values);
+
+        // The registration is the moment the new truth about a service's endpoints arrives — the
+        // node palette follows it here, adding what the new code offers and dropping what it no
+        // longer does, instead of waiting for the next install or restart.
+        if (updatedMicroservice.values.installed) {
+            NodeTypeService.getInstance().registerServiceNodeTypes();
+        }
+
         return updatedMicroservice;
     }
 
@@ -495,18 +513,24 @@ class MicroserviceService {
 
         const { data: result } = await this._readInstallation(microservice);
 
-        const newMicroservice = microservice.values;
-        newMicroservice.installationChecksum = this._installationChecksum(result, String(microservice.values.version ?? ''));
+        // Arming is for a service that can still be installed. On an installed one the recorded
+        // checksum IS the consent — drift repair verifies against it, and looking at the install
+        // info must not quietly replace what the operator once agreed to with whatever the package
+        // says today.
+        if (!microservice.values.installed) {
+            const newMicroservice = microservice.values;
+            newMicroservice.installationChecksum = this._installationChecksum(result, String(microservice.values.version ?? ''));
 
-        await setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
-            newMicroservice,
-            new MicroserviceSchema(),
-            this._microservices,
-            ms => ms.name === newMicroservice.name && ms.bundle.toString() === newMicroservice.bundle.toString(),
-        );
+            await setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
+                newMicroservice,
+                new MicroserviceSchema(),
+                this._microservices,
+                ms => ms.name === newMicroservice.name && ms.bundle.toString() === newMicroservice.bundle.toString(),
+            );
 
-        const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
-        await ConfigurationDAO.getInstance().set(changedMicroservice.values);
+            const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
+            await ConfigurationDAO.getInstance().set(changedMicroservice.values);
+        }
 
         // The raw notes stay out of the review: a service ships its whole history, and what is worth
         // reading here is what this one version says about itself. Built after the checksum, which
@@ -1656,7 +1680,19 @@ class MicroserviceService {
         const microservice = this._getMicroserviceById(id);
         const task = microservice.endpoints.find(e => e.task && e.task.name === taskName);
 
-        const response = await Axios.post<IMicroserviceTaskResponse<any>>(`http://${microservice.host}:${microservice.port}${task.task.path}`, {}).catch((e) => {
+        // An unknown name is the caller's mistake and deserves saying so — reading `.path` off
+        // nothing turned it into a 500 with a stack trace instead.
+        if (!task?.task?.path) {
+            throw new ServiceError('badData', `The service offers no task named "${taskName}".`);
+        }
+
+        // Bounded like every other call to a service: a start answers immediately (202 for long
+        // work), so a service that does not answer within this is simply not reachable.
+        const response = await Axios.post<IMicroserviceTaskResponse<any>>(
+            `http://${microservice.host}:${microservice.port}${task.task.path}`,
+            {},
+            { timeout: 15000 },
+        ).catch(() => {
             throw new ServiceError('noConnection', "no connection to service");
         });
 

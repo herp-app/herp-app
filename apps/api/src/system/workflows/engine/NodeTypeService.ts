@@ -2,7 +2,7 @@ import type { INodeTypeDescriptor, INodeTypeMeta } from "./NodeType.js";
 import { WorkflowNodeType, WorkflowTriggerNodeType } from "./NodeType.js";
 import { ServiceNode } from "./nodes/ServiceNode.js";
 import MicroserviceService from "../../microservices/MicroserviceService.js";
-import { consoleError } from "../../utils/helper.js";
+import { consoleError, consoleLog } from "../../utils/helper.js";
 import { DebugNode } from "./nodes/DebugNode.js";
 import { DelayNode } from "./nodes/DelayNode.js";
 import { ValueNode } from "./nodes/ValueNode.js";
@@ -102,28 +102,43 @@ class NodeTypeService {
      *  services (service uniqueness is name+bundle, node ids are name-only)
      *  are logged loudly and keep the earlier registration. */
     public registerServiceNodeTypes(): void {
+        const serviceNodes: Array<ServiceNode> = [];
         for (const microservice of MicroserviceService.getInstance().getMicroservices().data) {
             if (!microservice.installed) continue;
             const endpoints = microservice.endpoints ?? [];
             for (const endpoint of endpoints) {
                 if (!endpoint.node?.path) continue;
-                const serviceNode = new ServiceNode({
+                serviceNodes.push(new ServiceNode({
                     microserviceHid: microservice._hid.toString(),
                     serviceName: microservice.name,
                     host: microservice.host,
                     port: microservice.port,
                     endpoint: endpoint.node,
-                });
-                const existing = this._nodeTypes.get(serviceNode.meta.id);
-                if (existing && !(existing instanceof ServiceNode)) continue; // never shadow core node types
-                if (existing instanceof ServiceNode && existing.microserviceHid !== serviceNode.microserviceHid) {
-                    consoleError(`Workflow node type collision: "${serviceNode.meta.id}" is provided by multiple microservices `
-                        + `(${existing.microserviceHid} and ${serviceNode.microserviceHid}; service uniqueness is name+bundle `
-                        + `but node ids are name-only); keeping the earlier registration`);
-                    continue;
-                }
-                this._nodeTypes.set(serviceNode.meta.id, serviceNode);
+                }));
             }
+        }
+
+        // Reconciling, not only additive: a node the new version dropped has to leave the palette,
+        // or workflows keep offering — and POSTing to — a path the service no longer serves. Core
+        // node types are never touched; only ServiceNode entries nobody offers any more go.
+        const offeredIds = new Set(serviceNodes.map((node) => node.meta.id));
+        for (const [id, nodeType] of [...this._nodeTypes]) {
+            if (nodeType instanceof ServiceNode && !offeredIds.has(id)) {
+                this._nodeTypes.delete(id);
+                consoleLog(`Workflow node type "${id}" is no longer offered by its service — removed`);
+            }
+        }
+
+        for (const serviceNode of serviceNodes) {
+            const existing = this._nodeTypes.get(serviceNode.meta.id);
+            if (existing && !(existing instanceof ServiceNode)) continue; // never shadow core node types
+            if (existing instanceof ServiceNode && existing.microserviceHid !== serviceNode.microserviceHid) {
+                consoleError(`Workflow node type collision: "${serviceNode.meta.id}" is provided by multiple microservices `
+                    + `(${existing.microserviceHid} and ${serviceNode.microserviceHid}; service uniqueness is name+bundle `
+                    + `but node ids are name-only); keeping the earlier registration`);
+                continue;
+            }
+            this._nodeTypes.set(serviceNode.meta.id, serviceNode);
         }
     }
 

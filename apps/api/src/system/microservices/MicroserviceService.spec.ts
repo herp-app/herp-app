@@ -672,6 +672,30 @@ describe('Microservice Service Tests', () => {
             });
 
 
+            // A new reference is recorded only once it has proven to be THIS service — a typo'd tag
+            // used to re-point the record at a stranger, with the update flow chasing it from then on.
+            it('refuses to move the service to an image that is a different service', async () => {
+                const { service, id } = await installed();
+                packaged({ version: '2.0.0', hid: 'Microservice.5e464570b8bb5fe826749999' }, {}, 'ghcr.io/acme/other:latest');
+
+                await expect(service.checkForUpdate(id, 'ghcr.io/acme/other:latest'))
+                    .rejects.toThrow(/different service/);
+                expect(service.getMicroserviceById(id).values.image).toBe(IMAGE);
+            });
+
+
+            // On an installed service the recorded checksum IS the consent — drift repair verifies
+            // against it, and reading the install info must not quietly replace it.
+            it('does not re-arm the installation checksum of an installed service', async () => {
+                const { service, id } = await installed();
+                service.getMicroserviceById(id).values.installationChecksum = 'recorded-consent';
+
+                await service.getInstallInfo(id);
+
+                expect(service.getMicroserviceById(id).values.installationChecksum).toBe('recorded-consent');
+            });
+
+
             it('refuses to check a service the core does not run', async () => {
                 const service = MicroserviceService.getInstance();
                 const external = await service.registerMicroservice(registration('127.0.0.1:6100'));

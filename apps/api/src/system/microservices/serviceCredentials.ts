@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from 'fs/promises';
+import { chmod, mkdir, readFile, writeFile } from 'fs/promises';
 import * as Os from 'os';
 import * as Path from 'path';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
@@ -109,5 +109,9 @@ export async function writeServiceCredentials(
         },
     };
 
-    await writeFile(file, JSON.stringify(merged, null, 4), 'utf8');
+    // Owner-only: the file holds live credentials and lives as a plain file on the host. The
+    // container reads it through the bind mount as root (the default), which mode does not stop —
+    // an image that drops to another uid has to match the api's, and says so in its own docs.
+    await writeFile(file, JSON.stringify(merged, null, 4), { encoding: 'utf8', mode: 0o600 });
+    await chmod(file, 0o600).catch(() => undefined);
 }
