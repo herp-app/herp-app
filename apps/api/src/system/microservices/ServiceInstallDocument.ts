@@ -30,14 +30,19 @@ export const INSTALL_STEPS: ReadonlyArray<{ key: string; label: string }> = [
 /**
  * The steps an update walks.
  *
- * Same shape as an installation, minus the service user — that exists already — and the container
- * step replaces rather than starts: the old one is removed and the new image takes its place.
+ * Same shape as an installation, minus the service user — that exists already — with two
+ * differences that carry the update's whole correctness. Migrations run *before* the
+ * configuration: they are the history that brings the old installation forward (a rename acts on
+ * the old shape), and the configuration then ensures the final state, which is mostly a no-op.
+ * And the container is not replaced blindly: a candidate runs the new version next to the old
+ * container first, and only once it has come up and reported itself is the old one swapped out.
  */
 export const UPDATE_STEPS: ReadonlyArray<{ key: string; label: string }> = [
     { key: "validation", label: "Checking the delivered configuration" },
-    { key: "configuration", label: "Bundle configuration" },
     { key: "migrations", label: "Shipped migrations" },
+    { key: "configuration", label: "Bundle configuration" },
     { key: "permissions", label: "Service permissions" },
+    { key: "candidate", label: "Bringing up the new version" },
     { key: "swap", label: "Replacing the container" },
     { key: "nodeTypes", label: "Workflow node types" },
 ];

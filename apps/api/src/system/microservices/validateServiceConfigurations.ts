@@ -97,6 +97,20 @@ export async function validateServiceConfigurations(configurations?: Array<Servi
 
     const problems: Array<string> = [];
 
+    // The same object delivered twice is always an authoring mistake — typically a stray copy of a
+    // file that was meant to be edited in place. Applied, the later one wins by parse order; in the
+    // review, the object appears twice. Both silently confusing, so it fails loudly here instead.
+    const seenHids = new Set<string>();
+    for (const configuration of configurations) {
+        if (typeof configuration._hid !== 'string') {
+            continue;
+        }
+        if (seenHids.has(configuration._hid)) {
+            problems.push(`${describe(configuration)} is delivered twice (${configuration._hid}) — one of its files is a stray copy`);
+        }
+        seenHids.add(configuration._hid);
+    }
+
     for (const configuration of configurations) {
         try {
             buildThroughSchema(configuration);

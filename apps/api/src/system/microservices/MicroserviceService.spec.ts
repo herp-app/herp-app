@@ -7,6 +7,9 @@ import ServiceError from './ServiceError.js';
 import UserService from '../user/UserService.js';
 import Microservice, { type IMicroservice } from './Microservice.js';
 import MicroserviceService, { type IMicroserviceInstallation } from './MicroserviceService.js';
+import type User from '../user/User.js';
+import HerpId from '../utils/idProvider/IdProvider.js';
+import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
 import ContentGenerator from '../../../test/ContentGenerator.js';
 import * as yaml from 'js-yaml';
 import * as Fs from 'fs';
@@ -613,6 +616,30 @@ describe('Microservice Service Tests', () => {
             });
 
 
+            // A service ships its whole history; the review lists only the stretch this update
+            // will run — the same selection the apply makes. Listing everything made a
+            // one-migration update read like a replay of everything since 1.0.
+            it('reviews only the migrations this update will run', async () => {
+                const { service, id } = await installed();
+                packaged({ version: '1.4.0' }, {
+                    migrations: [
+                        {
+                            name: '0001__old.migration.yml',
+                            content: 'bundle: shipping\nversion: 1.0.0\nlabel: Already part of the installed state\noperations:\n  - action: ensureField\n    params: { entity: parcel, name: weight, bundle: shipping }\n',
+                        },
+                        {
+                            name: '0002__new.migration.yml',
+                            content: 'bundle: shipping\nversion: 1.4.0\nlabel: Rename for 1.4.0\noperations:\n  - action: renameField\n    params: { entity: parcel, from: weight, to: grossWeight, bundle: shipping }\n',
+                        },
+                    ],
+                });
+
+                const info = await service.getUpdateInfo(id);
+
+                expect((info.migrations ?? []).map((migration) => migration.label)).toEqual(['Rename for 1.4.0']);
+            });
+
+
             // What makes an update visible is the package, read without running it — so the newer
             // version is known before a line of the new code has executed.
             it('reports the version the image brings', async () => {
@@ -651,6 +678,96 @@ describe('Microservice Service Tests', () => {
 
                 await expect(service.checkForUpdate(external._hid.toString())).rejects.toBeInstanceOf(ServiceError);
             });
+
+
+            describe('applying an update', () => {
+                let dataPath: string;
+
+                beforeEach(() => {
+                    dataPath = Fs.mkdtempSync(Path.join(Os.tmpdir(), 'herp-update-'));
+                    nconf.set('containerRuntime', { provider: 'docker', serviceDataPath: dataPath, updateConfirmTimeoutMs: 3000 });
+                    test.spy(UserService.getInstance(), 'hasUserWithEmail').mockImplementation(async () => true);
+                    test.spy(UserService.getInstance(), 'setServiceRolePermissions').mockImplementation(async () => false);
+                });
+
+                afterEach(() => {
+                    nconf.set('containerRuntime', undefined);
+                    Fs.rmSync(dataPath, { recursive: true, force: true });
+                });
+
+
+                // The whole update path in one walk: consent armed, candidate up, version reported,
+                // old container swapped, and only then the version fields written.
+                it('runs candidate, gate and swap, and persists only at the end', async () => {
+                    const { service, id } = await installed();
+                    packaged({ version: '1.4.0' });
+
+                    await service.getUpdateInfo(id);
+                    const armed = String(service.getMicroserviceById(id).values.updateChecksum);
+                    expect(armed).toBeTruthy();
+
+                    // The registration arrives only after the candidate container actually ran,
+                    // and a beat later — so the gate genuinely polls and observes a mid-wait
+                    // report, the scenario it exists for.
+                    const runNames: Array<string> = [];
+                    const originalRun = runtime.run.bind(runtime);
+                    runtime.run = async (spec) => {
+                        runNames.push(spec.name);
+                        const info = await originalRun(spec);
+                        if (spec.name.endsWith('-next')) {
+                            setTimeout(() => {
+                                void service.registerMicroservice({ ...registration('ignored'), version: '1.4.0' });
+                            }, 50);
+                        }
+                        return info;
+                    };
+
+                    await expect(service.updateMicroservice(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+                    // Candidate first, under its temporary name; the real container after the gate.
+                    expect(runNames).toEqual(['shipping-svc-next', 'shipping-svc']);
+
+                    const values = service.getMicroserviceById(id).values;
+                    expect(values).toMatchObject({
+                        version: '1.4.0',
+                        installedVersion: '1.4.0',
+                        // Consent given for the update is consent recorded for the installation.
+                        installationChecksum: armed,
+                    });
+                    expect(values.updateChecksum).toBeUndefined();
+                    expect(runtime.getContainer(String(values.containerId))?.spec.name).toBe('shipping-svc');
+                });
+
+
+                // The gate is what "no rollback" leans on: a new version that starts but never
+                // reports itself fails the update with the old container untouched and everything
+                // still in place for a retry.
+                it('fails and keeps the old container when the new version never reports itself', async () => {
+                    const { service, id } = await installed();
+                    const old = await runtime.run({ image: IMAGE, name: 'shipping-svc' });
+                    service.getMicroserviceById(id).values.containerId = old.containerId;
+
+                    packaged({ version: '1.4.0' });
+                    await service.getUpdateInfo(id);
+
+                    nconf.set('containerRuntime', { provider: 'docker', serviceDataPath: dataPath, updateConfirmTimeoutMs: 400 });
+                    await expect(service.updateMicroservice(id)).rejects.toThrow(/never reported itself/);
+
+                    const values = service.getMicroserviceById(id).values;
+                    expect(values.installedVersion).toBe('1.0.0');
+                    expect(values.containerId).toBe(old.containerId);
+                    expect(runtime.calls.filter((call) => call.op === 'remove' && call.arg === old.containerId)).toHaveLength(0);
+                    // Still armed and still pending: the operator can simply try again.
+                    expect(values.updateChecksum).toBeTruthy();
+                    expect(await service.getPendingUpdate(id)).toEqual({ version: '1.4.0' });
+
+                    // And the retry goes through once the new version actually comes up.
+                    nconf.set('containerRuntime', { provider: 'docker', serviceDataPath: dataPath, updateConfirmTimeoutMs: 3000 });
+                    const retrying = service.updateMicroservice(id);
+                    await service.registerMicroservice({ ...registration('ignored'), version: '1.4.0' });
+                    await expect(retrying).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+                });
+            });
         });
     });
 
@@ -667,6 +784,9 @@ describe('Microservice Service Tests', () => {
         beforeEach(async () => {
             test.spy(UserService.getInstance(), 'createRole').mockImplementation(() => null);
             test.spy(UserService.getInstance(), 'createUser').mockImplementation(() => null);
+            // The user step counts existing users under the service address before creating one; a
+            // fresh install finds none.
+            test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 0);
         });
 
         afterEach(() => {
@@ -699,8 +819,9 @@ describe('Microservice Service Tests', () => {
             const installInfo = await microserviceService.getInstallInfo(microservice1._hid.toString());
 
             // Assert — the manifest as delivered, plus what only the core can add: the notes for
-            // the version being installed (none here) and what each delivered object would change.
-            expect(installInfo).toStrictEqual({ ...mockResponse, releaseNotes: [], changes: [] });
+            // the version being installed (none here), what each delivered object would change,
+            // and the migrations that will run — none, a fresh install applies no history.
+            expect(installInfo).toStrictEqual({ ...mockResponse, releaseNotes: [], changes: [], migrations: [] });
             expect(axiosGetMock).toHaveBeenCalledTimes(1);
         });
 
@@ -749,6 +870,29 @@ describe('Microservice Service Tests', () => {
                 expect(e).toBeInstanceOf(ServiceError);
                 expect(e.message).toBe('The installation configuration is not the same transmitted via getInstallInfo');
             }
+        });
+
+
+        // A stray copy of a config file ships the same object twice. Applied, the later one wins by
+        // parse order; reviewed, the object shows up twice — the validation names the mistake.
+        it('refuses a delivery that ships the same object twice', async () => {
+            const duplicated = {
+                type: 'field', _hid: 'Field__string.dddddddddddddddddddddddd',
+                name: 'dup', fieldType: 'string', bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            };
+            const doubled = async () => ({
+                data: { configurations: [duplicated, { ...duplicated }], permissions: [] },
+            });
+            // Once per read: the review arms the checksum, the install re-reads to verify it.
+            axiosGetMock.mockImplementationOnce(doubled).mockImplementationOnce(doubled);
+            // The reference check also consults what is on disk — nothing, here.
+            test.spy(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async () => []);
+            const microserviceService = MicroserviceService.getInstance();
+            await microserviceService.init();
+            await microserviceService.getInstallInfo(microservice1._hid.toString());
+
+            await expect(microserviceService.installMicroservice(microservice1._hid.toString()))
+                .rejects.toThrow(/delivered twice/);
         });
 
 
@@ -964,6 +1108,89 @@ describe('Microservice Service Tests', () => {
                 expect((await service.stopService(id)).containerStatus).toBe('exited');
                 expect((await service.startService(id)).containerStatus).toBe('running');
                 expect((await service.restartService(id)).containerStatus).toBe('running');
+            });
+
+
+            // A failed installation leaves the service user behind — installed was never written,
+            // so the operator simply tries again, and the retry must reuse that user instead of
+            // duplicating it (a duplicate breaks every later update's user check for good).
+            it('retries a failed installation without duplicating the service user', async () => {
+                const service = MicroserviceService.getInstance();
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                await service.awaitProvisioning(provisioningId);
+                const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+                const id = added._hid.toString();
+                await service.getInstallInfo(id);
+
+                // The first attempt dies at the very end, after the user step already ran.
+                const originalRun = runtime.run.bind(runtime);
+                let failNextRun = true;
+                runtime.run = async (spec) => {
+                    if (failNextRun) {
+                        failNextRun = false;
+                        throw new ServiceError('runtimeError', 'no disk left');
+                    }
+                    return originalRun(spec);
+                };
+                await expect(service.installMicroservice(id)).rejects.toThrow('no disk left');
+                expect(test.mocks.UserService.createUser).toHaveBeenCalledTimes(1);
+                expect(service.getMicroserviceById(id).values.installed).toBeFalsy();
+
+                // The retry finds the user from the first attempt and keeps it.
+                test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
+                test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+                    async () => ({ _hid: new HerpId('Content__system__users'), values: { userType: ['service'] } } as unknown as User),
+                );
+                const roleRefresh = test.spy(UserService.getInstance(), 'setServiceRolePermissions').mockImplementation(async () => true);
+
+                await service.getInstallInfo(id);
+                const handedOver = await service.installMicroservice(id);
+
+                expect(test.mocks.UserService.createUser).toHaveBeenCalledTimes(1);
+                expect(service.getMicroserviceById(id).values.installed).toBe(true);
+                // The three promises of the reuse branch, pinned: role refreshed, fresh api key
+                // pair handed over, and no password — the key pair is the credential.
+                expect(roleRefresh).toHaveBeenCalledWith('shipping-svc@herp.app', []);
+                expect(handedOver).toMatchObject({ installed: true, password: '' });
+                expect(String(handedOver.apiKey)).toBeTruthy();
+                expect(String(handedOver.apiSecret)).toBeTruthy();
+            });
+
+
+            // The email is derived from the manifest name — attacker-chosen — and herp.app is a
+            // real domain: a staff account under that address is never the install's to adopt.
+            it('refuses to adopt a non-service user carrying the service address', async () => {
+                const service = MicroserviceService.getInstance();
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                await service.awaitProvisioning(provisioningId);
+                const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+                const id = added._hid.toString();
+                await service.getInstallInfo(id);
+
+                test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
+                test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+                    async () => ({ _hid: new HerpId('Content__system__users'), values: { userType: ['person'] } } as unknown as User),
+                );
+
+                await expect(service.installMicroservice(id)).rejects.toThrow(/belongs to a regular user/);
+                expect(service.getMicroserviceById(id).values.installed).toBeFalsy();
+            });
+
+
+            // Duplicates from installs older than the reuse logic: creating a third user would
+            // bury the problem — the install names the cleanup instead.
+            it('refuses to install over duplicate service users', async () => {
+                const service = MicroserviceService.getInstance();
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                await service.awaitProvisioning(provisioningId);
+                const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+                const id = added._hid.toString();
+                await service.getInstallInfo(id);
+
+                test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 2);
+
+                await expect(service.installMicroservice(id)).rejects.toThrow(/2 users with the address/);
+                expect(test.mocks.UserService.createUser).not.toHaveBeenCalled();
             });
 
 

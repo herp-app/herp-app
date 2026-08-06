@@ -22,7 +22,7 @@ import { buildQueryParameters } from '../utils/query/QueryUtils.js';
 import { Query } from 'mingo';
 import Filter from '../filters/Filter.js';
 import ContentService from '../content/ContentService.js';
-import { applyServiceMigrations, validateServiceMigrations } from './applyServiceMigrations.js';
+import { applyServiceMigrations, selectMigrations, validateServiceMigrations } from './applyServiceMigrations.js';
 import { selectReleases } from './serviceReleases.js';
 import { applyServiceConfigurations } from './applyServiceConfigurations.js';
 import ServiceInstallDocumentService, { UPDATE_STEPS } from './ServiceInstallDocument.js';
@@ -149,6 +149,17 @@ class MicroserviceService {
                 this._microservices,
                 microservice => microservice.name === (configuration as IMicroservice).name && microservice.bundle.toString() === (configuration as IMicroservice).bundle.toString(),
             );
+        }
+
+        // A core that died while an update waited on its candidate leaves a "<alias>-next"
+        // container running with nobody left to remove it — and it keeps re-registering a version
+        // that is not installed. Sweep the known names at boot, best-effort.
+        if (this._runtime.available) {
+            for (const microservice of this._microservices) {
+                if (microservice.values.managed) {
+                    await this._runtime.remove(`${this._serviceAlias(microservice)}-next`).catch(() => undefined);
+                }
+            }
         }
     }
 
@@ -504,6 +515,9 @@ class MicroserviceService {
         return {
             ...manifest,
             releaseNotes: selectReleases(releases, { to: String(microservice.values.version ?? '') }),
+            // A fresh installation applies no migration — the shipped configuration already is the
+            // target state — and the review says what *will happen*, not what the package carries.
+            migrations: [],
             changes: await serviceConfigurationChanges(result.configurations ?? []),
         };
     }
@@ -546,6 +560,13 @@ class MicroserviceService {
         return {
             ...manifest,
             releaseNotes: selectReleases(releases, { from: installedVersion, to: pending.version }),
+            // The migrations this step will actually run — the same selection the apply makes. A
+            // service ships its whole history, and listing all of it made a one-migration update
+            // read like a replay of everything since 1.0.
+            migrations: selectMigrations(
+                (result.migrations ?? []).filter((migration) => Boolean(Semver.valid(migration.version))),
+                { from: installedVersion, to: pending.version },
+            ),
             version: pending.version,
             installedVersion,
             // The point of an update review: most of what a package delivers is already installed,
@@ -592,9 +613,11 @@ class MicroserviceService {
         }
 
         // A version is allowed to move the folder it keeps its configuration in, so the record
-        // follows it — before the container is replaced, which is what reads it.
-        if (configurationPath) {
-            microservice.values.configurationPath = configurationPath;
+        // follows it — before the container is replaced, which is what reads it. Persisted through
+        // the list rather than onto this local instance: the candidate's registration replaces the
+        // array entry, and a mutation on a detached instance would be silently lost.
+        if (configurationPath && configurationPath !== String(microservice.values.configurationPath ?? '')) {
+            await this._writeService(microservice, { configurationPath });
         }
 
         const serviceHid = microservice._hid.toString();
@@ -614,7 +637,9 @@ class MicroserviceService {
         updateRun.setStep(serviceHid, 'validation', 'running');
         try {
             await validateServiceConfigurations(response.configurations);
-            validateServiceMigrations(response.migrations);
+            // With the delivery: migration targets must exist today or arrive in this very
+            // package, or the migrations-before-configuration order would wedge at apply time.
+            await validateServiceMigrations(response.migrations, response.configurations);
 
             // Everything that has to be true before the first write belongs here. The service's own
             // user is one of those things: the permissions step cannot refresh a role that has no
@@ -633,18 +658,11 @@ class MicroserviceService {
             fail('validation', error);
         }
 
-        updateRun.setStep(serviceHid, 'configuration', 'running');
-        try {
-            await applyServiceConfigurations(
-                microservice.name,
-                response.configurations,
-                (event) => updateRun.operation(serviceHid, event),
-            );
-            updateRun.setStep(serviceHid, 'configuration', 'done');
-        } catch (error) {
-            fail('configuration', error);
-        }
-
+        // Migrations first, configuration second — the order is the correctness. The migrations
+        // are the history that brings the old installation forward: a rename still finds the old
+        // shape it renames. The configuration then ensures the final state, which after the
+        // migrations is mostly a no-op. The other way round, the ensured target state made every
+        // rename fail over its own destination and silently lost the data move with it.
         updateRun.setStep(serviceHid, 'migrations', 'running');
         try {
             await applyServiceMigrations(
@@ -656,6 +674,18 @@ class MicroserviceService {
             updateRun.setStep(serviceHid, 'migrations', 'done');
         } catch (error) {
             fail('migrations', error);
+        }
+
+        updateRun.setStep(serviceHid, 'configuration', 'running');
+        try {
+            await applyServiceConfigurations(
+                microservice.name,
+                response.configurations,
+                (event) => updateRun.operation(serviceHid, event),
+            );
+            updateRun.setStep(serviceHid, 'configuration', 'done');
+        } catch (error) {
+            fail('configuration', error);
         }
 
         updateRun.setStep(serviceHid, 'permissions', 'running');
@@ -670,28 +700,70 @@ class MicroserviceService {
             fail('permissions', error);
         }
 
-        // Last, because it is the first moment the new code runs at all: the configuration it needs
-        // is in place and the operator has seen what it would do.
-        updateRun.setStep(serviceHid, 'swap', 'running');
+        // The first moment the new code runs at all — and it runs as a candidate: a second
+        // container under a temporary name, next to the old one, which keeps serving. Nothing is
+        // replaced until the candidate has come up and *reported itself* — a broken image that
+        // starts but never registers fails the update here, with the old container untouched, the
+        // version fields unwritten, and the update still pending and retryable. This is the gate
+        // "no rollback" leans on: the only way forward must be proven before the way back is gone.
         let containerId = String(microservice.values.containerId ?? '');
-        try {
-            if (microservice.values.managed) {
-                containerId = await this._runContainer(microservice);
+        if (microservice.values.managed) {
+            updateRun.setStep(serviceHid, 'candidate', 'running');
+            let candidateId = '';
+            try {
+                candidateId = await this._runCandidate(this._getMicroserviceById(id));
+                updateRun.log(serviceHid, `Candidate container started — waiting for version ${pending.version} to report itself.`);
+                const reported = await this._awaitVersionReport(serviceHid, pending.version);
+                await this._runtime.remove(candidateId).catch(() => undefined);
+                if (!reported) {
+                    throw new ServiceError(
+                        'badData',
+                        `The new version started but never reported itself. The running service was left untouched `
+                        + `and the update stays pending — check the new image's logs and apply the update again.`,
+                    );
+                }
+                updateRun.setStep(serviceHid, 'candidate', 'done');
+            } catch (error) {
+                if (candidateId) {
+                    await this._runtime.remove(candidateId).catch(() => undefined);
+                }
+                fail('candidate', error);
             }
+
+            updateRun.setStep(serviceHid, 'swap', 'running');
+            try {
+                // Re-resolved: the candidate's registration replaced the in-memory record, and the
+                // instance this method started with no longer is the one in the list.
+                containerId = await this._runContainer(this._getMicroserviceById(id));
+                updateRun.setStep(serviceHid, 'swap', 'done');
+            } catch (error) {
+                // The old container is already gone here. A dead id on the record would make every
+                // later start/stop/state call fail over a container that does not exist — record
+                // the loss honestly instead. The proven candidate makes this window narrow.
+                await this._writeService(this._getMicroserviceById(id), { containerId: '', containerStatus: 'removed' })
+                    .catch(() => undefined);
+                fail('swap', error);
+            }
+        } else {
+            // Nothing of an external service's process is the core's to replace; the pending
+            // version exists because the new code already registered.
+            updateRun.setStep(serviceHid, 'candidate', 'done');
             updateRun.setStep(serviceHid, 'swap', 'done');
-        } catch (error) {
-            fail('swap', error);
+            updateRun.log(serviceHid, 'External service — no container to replace.');
         }
 
-        // Only now is the new version installed: everything that can fail has run.
-        const updated = microservice.values;
+        // Only now is the new version installed: everything that can fail has run. Built from the
+        // *current* record, not the one this method started with — the candidate's registration
+        // refreshed version and endpoints, and persisting a stale copy would throw that away.
+        const current = this._getMicroserviceById(id);
+        const updated = current.values;
         updated.version = pending.version;
         updated.installedVersion = pending.version;
         updated.installationChecksum = String(updated.updateChecksum ?? '');
         updated.updateChecksum = undefined;
         updated.containerId = containerId;
 
-        const changedMicroservice = microservice.schema.build(updated, microservice.values);
+        const changedMicroservice = current.schema.build(updated, current.values);
         const index = this._microservices.findIndex((entry) => entry._hid.toString() === serviceHid);
         if (index >= 0) {
             this._microservices[index] = changedMicroservice;
@@ -728,6 +800,10 @@ class MicroserviceService {
         if (microservice.values.containerId) {
             await this._runtime.remove(String(microservice.values.containerId)).catch(() => undefined);
         }
+        // Also by name: the id on the record and the container holding the alias can drift apart —
+        // a swallowed remove failure, a hand-created container, a cleared id after a failed swap.
+        // Whatever holds the name has to go, or the run below dies on a name conflict forever.
+        await this._runtime.remove(alias).catch(() => undefined);
 
         const configDir = serviceConfigDirectory(alias);
         await mkdir(configDir, { recursive: true });
@@ -742,6 +818,65 @@ class MicroserviceService {
         });
 
         return info.containerId;
+    }
+
+
+    /**
+     * Run the new version as a candidate: same image, same config mount, a temporary name.
+     *
+     * The candidate proves the one thing the update must know before the old container goes: that
+     * the new version comes up and reports itself. It publishes no port on purpose — the old
+     * container still holds it — and its temporary name keeps it out of the alias; the api it has
+     * to reach, it reaches outbound, which is the same road the real container takes.
+     */
+    private async _runCandidate(microservice: Microservice): Promise<string> {
+        const runtimeConfig = getContainerRuntimeConfig();
+        const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
+        const alias = this._serviceAlias(microservice);
+        const candidateName = `${alias}-next`;
+
+        // A candidate a previous failed attempt left behind still holds the name.
+        await this._runtime.remove(candidateName).catch(() => undefined);
+
+        const configDir = serviceConfigDirectory(alias);
+        await mkdir(configDir, { recursive: true });
+
+        const info = await this._runtime.run({
+            image: String(microservice.values.image ?? ''),
+            name: candidateName,
+            network: runtimeConfig.network,
+            env: this._containerEnvironment(alias, hostReachable),
+            configMount: { hostPath: configDir, containerPath: await this._configMountPath(microservice) },
+        });
+        return info.containerId;
+    }
+
+
+    /**
+     * Wait for a service to report the given version through its registration.
+     *
+     * The registration is the strongest signal there is: it proves the process booted, read its
+     * configuration and reached the api — everything a health probe would show, plus the version
+     * that actually came up. Nothing here asks the container; the answer arrives on the register
+     * endpoint and lands in the record, which is what this polls.
+     */
+    private async _awaitVersionReport(serviceHid: string, version: string): Promise<boolean> {
+        const timeout = Number(getContainerRuntimeConfig().updateConfirmTimeoutMs ?? 90_000);
+        const interval = Math.max(250, Math.min(2_000, Math.floor(timeout / 30)));
+        const deadline = Date.now() + timeout;
+
+        while (Date.now() < deadline) {
+            const current = this.getMicroserviceById(serviceHid);
+            if (String(current?.values.version ?? '') === version) {
+                return true;
+            }
+            await new Promise((resolve) => setTimeout(resolve, interval));
+        }
+
+        // One last look after the deadline: a report that raced the final sleep is a boot that
+        // succeeded, and calling it a timeout would leave the record claiming a version nothing
+        // runs — the worse mistake of the two.
+        return String(this.getMicroserviceById(serviceHid)?.values.version ?? '') === version;
     }
 
 
@@ -837,7 +972,7 @@ class MicroserviceService {
             // Even though a fresh install selects no migrations: the files travel with the package,
             // and an author must learn about a broken one at their own first install — not when a
             // customer's update reaches its version.
-            validateServiceMigrations(response.migrations);
+            await validateServiceMigrations(response.migrations, response.configurations);
             installRun.setStep(serviceHid, 'validation', 'done');
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
@@ -848,49 +983,97 @@ class MicroserviceService {
 
         installRun.setStep(serviceHid, 'user', 'running');
 
-        // Create a user with permissions, for the microservice
         const microServiceUserEmail: string = microservice.name + '@herp.app';
-        const microServiceUserPassword: string = Generator.generate({ length: 32, strict: true, numbers: true, symbols: true });
         const microServiceApiSecret: string = Generator.generate({ length: 12, strict: true, numbers: true, symbols: false });
-        
-        const userId = new HerpId('Content__system__users');
+        let microServiceUserPassword = '';
+        let userId: HerpId;
+        let apiKeyHid = '';
+        let apiKeySecret = '';
 
         try {
+            // Three answers, three roads. None: create the user. Exactly one: a failed earlier
+            // attempt left it behind (`installed` was never written, the user step had run) — keep
+            // it, refresh its role, issue a fresh api key; the password stays unset, since what a
+            // service works with is the api key pair and only that is handed over. Several: old
+            // duplicates need cleaning up, and quietly creating another would bury that deeper.
+            const existingUsers = await UserService.getInstance().countUsersWithEmail(microServiceUserEmail);
 
-            await UserService.getInstance().createUser(
-                {
-                    _hid: userId.toString(),
-                    email: microServiceUserEmail,
-                    password: microServiceUserPassword,
-                    realName: microservice.name,
-                    username: microservice.name,
-                    language: 'en',
-                    roles: [],
-                    userType: ["service"],
-                },
-                {
-                    creatorUserId: userId.toString(),
-                    permissions: response.permissions ? response.permissions : [],
-                },
-            );
+            if (existingUsers > 1) {
+                throw new ServiceError(
+                    'badData',
+                    `There are ${existingUsers} users with the address ${microServiceUserEmail} — leftovers of earlier failed `
+                    + `installations. Remove all but one (or all) of them, then install again.`,
+                );
+            }
+
+            if (existingUsers === 1) {
+                const existingUser = await UserService.getInstance().getUserByEmail(microServiceUserEmail);
+
+                // Only a *service* user is the install's to adopt. The email is derived from the
+                // manifest's name — attacker-chosen — and a staff account under that address must
+                // never have its role rewritten or an api key minted in its name.
+                const userTypes = existingUser.values.userType;
+                if (!Array.isArray(userTypes) || !userTypes.includes('service')) {
+                    throw new ServiceError(
+                        'badData',
+                        `${microServiceUserEmail} belongs to a regular user, not to a service. The service cannot `
+                        + `install under this name.`,
+                    );
+                }
+
+                userId = existingUser._hid;
+                await UserService.getInstance().setServiceRolePermissions(microServiceUserEmail, response.permissions ?? []);
+                installRun.log(serviceHid, 'The service user already existed — kept, its role refreshed, a new api key issued.');
+            } else {
+                microServiceUserPassword = Generator.generate({ length: 32, strict: true, numbers: true, symbols: true });
+                userId = new HerpId('Content__system__users');
+
+                try {
+                    await UserService.getInstance().createUser(
+                        {
+                            _hid: userId.toString(),
+                            email: microServiceUserEmail,
+                            password: microServiceUserPassword,
+                            realName: microservice.name,
+                            username: microservice.name,
+                            language: 'en',
+                            roles: [],
+                            userType: ["service"],
+                        },
+                        {
+                            creatorUserId: userId.toString(),
+                            permissions: response.permissions ? response.permissions : [],
+                        },
+                    );
+                } catch (error) {
+                    throw new ServiceError('badData', `User could not be created: \n ${error}`);
+                }
+            }
+
+            // Create an API Key for the microservice
+            const schema = ContentService.getInstance().getContentSchemaByName("Bundle.60225c7f7b6d3248e45a5f00", "userApiKeys");
+
+            const contentToCreate = schema.build({
+                label: `${microservice.name} API Access`,
+                secret: microServiceApiSecret,
+                createdBy: userId,
+                updatedBy: userId,
+                createdAt: new Date(),
+                updatedAt: new Date(),
+            });
+            const apiKey = await ContentService.getInstance().create(contentToCreate);
+            apiKeyHid = apiKey._hid.toString().replace("Content__system__userApiKeys.", "");
+            apiKeySecret = String(apiKey.values.secret);
+
+            installRun.setStep(serviceHid, 'user', 'done');
         } catch (error) {
-            throw new ServiceError('badData', `User could not be created: \n ${error}`);
+            // The same failure protocol as every other step: a run that dies here must not leave
+            // the live document spinning on 'user' forever.
+            const message = error instanceof Error ? error.message : String(error);
+            installRun.setStep(serviceHid, 'user', 'failed', message);
+            installRun.finish(serviceHid, 'failed', message);
+            throw error;
         }
-
-        // Create an API Key for the microservice
-        const schema = ContentService.getInstance().getContentSchemaByName("Bundle.60225c7f7b6d3248e45a5f00", "userApiKeys");
-
-        let contentToCreate = schema.build({
-            label: `${microservice.name} API Access`,
-            secret: microServiceApiSecret,
-            createdBy: userId, 
-            updatedBy: userId, 
-            createdAt: new Date(), 
-            updatedAt: new Date(), 
-        });
-        const apiKey = await ContentService.getInstance().create(contentToCreate);
-
-        installRun.setStep(serviceHid, 'user', 'done');
 
         try {
             // the service's bundle configuration: raw config objects the core turns into ensure
@@ -929,8 +1112,8 @@ class MicroserviceService {
             installed: true,
             user: microServiceUserEmail,
             password: microServiceUserPassword,
-            apiKey: apiKey._hid.toString().replace("Content__system__userApiKeys.", ""),
-            apiSecret: apiKey.values.secret,
+            apiKey: apiKeyHid,
+            apiSecret: apiKeySecret,
         };
         try {
             if (microservice.values.managed) {
@@ -1038,6 +1221,11 @@ class MicroserviceService {
         if (input.name !== undefined) {
             if (!SERVICE_NAME_PATTERN.test(input.name)) {
                 throw new ServiceError('badData', `"${input.name}" cannot be a service alias — lowercase letters, digits, "_", ".", "-", at most 32 characters.`);
+            }
+            // "-next" is the update's candidate suffix: a service under that alias would have its
+            // container force-removed by any update of its "-next"-less sibling.
+            if (input.name.endsWith('-next')) {
+                throw new ServiceError('badData', `"${input.name}" cannot be a service alias — "-next" is reserved for update candidates.`);
             }
             if (this._usedAliases().has(input.name)) {
                 throw new ServiceError('badData', `The alias "${input.name}" is already in use by another service.`);
@@ -1159,7 +1347,11 @@ class MicroserviceService {
         const withoutDigest = image.split('@')[0];
         const lastSegment = withoutDigest.substring(withoutDigest.lastIndexOf('/') + 1);
         const nameOnly = lastSegment.split(':')[0];
-        const base = nameOnly.toLowerCase().replace(/[^a-z0-9_.-]/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'service';
+        const base = nameOnly.toLowerCase().replace(/[^a-z0-9_.-]/g, '-').replace(/^[-.]+|[-.]+$/g, '')
+            // "-next" is reserved for update candidates — an image that happens to end in it must
+            // not derive an alias whose container every sibling update would remove.
+            .replace(/-next$/, '')
+            || 'service';
 
         const used = this._usedAliases();
 

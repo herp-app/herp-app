@@ -92,6 +92,21 @@ class UserService {
         return mongoDbResults.length === 1;
     }
 
+    /**
+     * How many users carry this email.
+     *
+     * Apart from {@link hasUserWithEmail} because a caller about to *reuse* a user has to tell the
+     * three answers apart: none (create one), exactly one (reuse it), several (refuse — duplicates
+     * from old failed installs need cleaning up, and quietly creating another would bury the
+     * problem deeper).
+     */
+    async countUsersWithEmail(email: string): Promise<number> {
+        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
+        const mongoDbResults: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
+
+        return mongoDbResults.length;
+    }
+
     async getRoleById(id: string): Promise<Role> {
         const mongoDbResult: IValues = await MongoAdapter.getInstance().findDocumentById(rolesCollectionName, id);
 

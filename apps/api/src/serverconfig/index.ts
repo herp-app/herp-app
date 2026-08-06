@@ -123,6 +123,14 @@ export interface IContainerRuntimeConfiguration {
    * image that keeps its configuration somewhere else than its working directory.
    */
   configMountPath?: string;
+  /**
+   * How long an update waits for the new version's candidate container to come up and report
+   * itself before the update is declared failed (milliseconds, default 90000).
+   *
+   * The wait is what keeps a broken image from being swapped in: until the candidate has
+   * registered, the old container keeps running and the update stays pending and retryable.
+   */
+  updateConfirmTimeoutMs?: number;
 }
 
 export interface IBlobConfiguration {
