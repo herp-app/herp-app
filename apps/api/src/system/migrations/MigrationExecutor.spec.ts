@@ -30,7 +30,7 @@ function createMockAdapter(name: string, supportedActions: MigrationAction[]): M
 
     // Add mock implementations for all supported actions
     for (const action of supportedActions) {
-        (adapter as any)[action] = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+        (adapter as unknown as Record<string, unknown>)[action] = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
     }
 
     return adapter;

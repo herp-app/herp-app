@@ -139,6 +139,20 @@ export async function ensureStandaloneField(
         return;
     }
 
+    // The hid missed, but the NAME may still be taken: the file below is written by name, and in a
+    // shared bundle a different field under the same name — the operator's, or another service's —
+    // would be silently replaced, leaving every entity that references the old hid dangling.
+    const collision = await ctx.fileAdapter.findFile<FieldConfig>(
+        ctx.configurationsPath,
+        { type: 'field', name: fieldName, bundle: bundleHid },
+    );
+    if (collision) {
+        throw new Error(
+            `Field "${fieldName}" already exists in bundle "${bundleName}" under a different id `
+            + `(${collision.data._hid} vs ${String(params._hid)}) — refusing to overwrite it`,
+        );
+    }
+
     const fieldHid = (params._hid as string) || generateNewId(`Field__${fieldType}`).toString();
     const fieldData: FieldConfig = {
         _hid: fieldHid,
@@ -205,11 +219,25 @@ export async function configChangeKind(
     const data = existing.data as Record<string, unknown>;
     for (const field of fields) {
         if (params[field] !== undefined && !_.isEqual(data[field], params[field])) {
+            // A cleared value and an absent key mean the same thing: the writers delete the yml
+            // key when a value is cleared, so this pairing reported as "update" would produce a
+            // fresh no-op migration on every single save, forever.
+            if (data[field] === undefined && isClearedValue(params[field])) {
+                continue;
+            }
             return 'update';
         }
     }
 
     return 'unchanged';
+}
+
+/** Empty in every shape a designer payload clears to — the values whose yml key a writer deletes. */
+function isClearedValue(value: unknown): boolean {
+    return value === null
+        || value === ''
+        || (Array.isArray(value) && value.length === 0)
+        || (_.isPlainObject(value) && Object.keys(value as object).length === 0);
 }
 
 

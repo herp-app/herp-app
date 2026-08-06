@@ -133,6 +133,29 @@ class MigrationService {
         onOperation?: MigrationProgress,
         options?: { reloadConfiguration?: boolean },
     ): Promise<IMigration | null> {
+        // One at a time, whoever calls: _getNextSequence reads disk and tracker before the file is
+        // written, so two concurrent saves — two designers, a designer racing a service install —
+        // would mint the same sequence and the same _mid.
+        return this._serialized(() => this._createAndApplyMigration(bundle, source, label, operations, onOperation, options));
+    }
+
+    /** All create-and-apply work chained; failures reach their caller, the chain itself never breaks. */
+    private _applyChain: Promise<unknown> = Promise.resolve();
+
+    private _serialized<T>(work: () => Promise<T>): Promise<T> {
+        const next = this._applyChain.then(work, work);
+        this._applyChain = next.catch(() => undefined);
+        return next;
+    }
+
+    private async _createAndApplyMigration(
+        bundle: string,
+        source: string,
+        label: string,
+        operations: IMigration['operations'],
+        onOperation?: MigrationProgress,
+        options?: { reloadConfiguration?: boolean },
+    ): Promise<IMigration | null> {
         // Check if operations would actually change anything
         const wouldChange = await this._executor.wouldOperationsChange(operations);
         if (!wouldChange) {

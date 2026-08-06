@@ -27,6 +27,10 @@ function readYaml<T>(filePath: string): T {
     return yaml.load(Fs.readFileSync(filePath, 'utf-8')) as T;
 }
 
+interface EntityYaml { name?: string; fields: Record<string, string>; }
+interface FieldYaml { name: string; label?: string; }
+interface MigrationYaml { _mid: string; source: string; bundle: string; }
+
 async function seedBundle(tmpDir: string, name: string) {
     await writeYaml(Path.join(tmpDir, name, `${name}.bundle.yml`), {
         _hid: BUNDLE_HID, type: 'bundle', name, label: name,
@@ -64,7 +68,7 @@ describe('applyServiceMigrations', () => {
 
     beforeEach(async () => {
         tmpDir = await Fs.promises.mkdtemp(Path.join(os.tmpdir(), 'herp-svc-migrations-'));
-        (MigrationService as any).instance = undefined;
+        (MigrationService as unknown as { instance?: MigrationService }).instance = undefined;
         const service = MigrationService.getInstance();
         service.registerAdapter(new ConfigMigrationAdapter(tmpDir));
         await service.init(tmpDir);
@@ -90,7 +94,7 @@ describe('applyServiceMigrations', () => {
         await applyServiceMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
 
         // MERGE: the admin-added field survives and the ensured field is added
-        const entity = readYaml<any>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+        const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
         expect(entity.fields.adminNote).toBe(ADMIN_FIELD_HID);
         expect(entity.fields.parcelWidth).toMatch(/^Field__number\.[a-f0-9]{24}$/);
 
@@ -98,7 +102,7 @@ describe('applyServiceMigrations', () => {
         const migrationsDir = Path.join(tmpDir, 'shipping', 'migrations');
         const files = Fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.migration.yml'));
         expect(files).toHaveLength(1);
-        const migration = readYaml<any>(Path.join(migrationsDir, files[0]));
+        const migration = readYaml<MigrationYaml>(Path.join(migrationsDir, files[0]));
         expect(migration.source).toBe(SERVICE);
         expect(migration.bundle).toBe('shipping');
         expect(migration._mid).toBe('Migration.shipping.1');
@@ -138,13 +142,13 @@ describe('applyServiceMigrations', () => {
         // Drift: an admin removes the field again. The retried update must not force it back —
         // the migration ran; what the admin did afterwards is the admin's.
         const entityPath = Path.join(tmpDir, 'shipping', 'parcel.entity.yml');
-        const entity = readYaml<any>(entityPath);
+        const entity = readYaml<EntityYaml>(entityPath);
         delete entity.fields.parcelWidth;
         await writeYaml(entityPath, entity);
 
         await applyServiceMigrations(SERVICE, [migration], UPDATE_RANGE);
 
-        expect(readYaml<any>(entityPath).fields.parcelWidth).toBeUndefined();
+        expect(readYaml<EntityYaml>(entityPath).fields.parcelWidth).toBeUndefined();
     });
 
 
@@ -165,7 +169,7 @@ describe('applyServiceMigrations', () => {
         await seedEntity(tmpDir, 'shipping', 'ghost', {});
         await applyServiceMigrations(SERVICE, [rename], UPDATE_RANGE);
 
-        expect(readYaml<any>(Path.join(tmpDir, 'shipping', 'ghost.entity.yml')).name).toBe('phantom');
+        expect(readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'ghost.entity.yml')).name).toBe('phantom');
     });
 
 
@@ -213,7 +217,7 @@ describe('applyServiceMigrations', () => {
             applyServiceMigrations(SERVICE, [failing, successor], UPDATE_RANGE),
         ).rejects.toThrow(/Rename missing entity.*1 later migration\(s\) were not attempted/s);
 
-        const entity = readYaml<any>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+        const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
         expect(entity.fields.parcelDepth).toBeUndefined();
         expect(await MigrationService.getInstance().tracker.isApplied(serviceMigrationKey(SERVICE, successor))).toBe(false);
     });
@@ -288,13 +292,13 @@ describe('applyServiceMigrations', () => {
             await applyServiceMigrations(SERVICE, migrations, UPDATE_RANGE);
             await applyServiceConfigurations(SERVICE, configurations);
 
-            const entity = readYaml<any>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+            const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
             expect(entity.fields.remark).toBe(NOTE_HID);
             expect(entity.fields.note).toBeUndefined();
             // One field, once — not the shipped one docked next to a stranded old one.
             expect(Object.values(entity.fields).filter((hid) => hid === NOTE_HID)).toHaveLength(1);
 
-            const field = readYaml<any>(Path.join(tmpDir, 'shipping', 'note.field.yml'));
+            const field = readYaml<FieldYaml>(Path.join(tmpDir, 'shipping', 'note.field.yml'));
             expect(field.name).toBe('remark');
         });
     });

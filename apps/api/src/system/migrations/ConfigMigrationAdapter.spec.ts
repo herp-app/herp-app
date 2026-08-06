@@ -292,6 +292,55 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
+        // The standalone write goes by file NAME: a different field already holding that name — an
+        // operator's, or another service's in a shared bundle — must never be silently replaced.
+        it('refuses to overwrite a same-named field that has a different id', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'status', 'string');
+
+            await expect(adapter.ensureField({
+                name: 'status',
+                bundle: 'masterdata',
+                fieldType: 'string',
+                label: 'Status',
+                _hid: 'Field__string.ffffffffffffffffffffffff',
+            })).rejects.toThrow(/different id/);
+
+            // The operator's file is untouched.
+            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'status.field.yml'));
+            expect(field._hid).toBe(TEST_FIELD_HID);
+        });
+
+
+        // The dock guard ensureField and addField already carry: a hid referenced under a DIFFERENT
+        // key is an operator's rename, and docking it again would give the entity the field twice.
+        it('skips a dock whose field is already referenced under another key', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'title', 'string');
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                renamedTitle: TEST_FIELD_HID,
+            });
+
+            await adapter.ensureFieldInEntity({
+                entity: 'product',
+                key: 'title',
+                field: TEST_FIELD_HID,
+                bundle: 'masterdata',
+            });
+
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.fields).toEqual({ renamedTitle: TEST_FIELD_HID });
+
+            expect(await adapter.changeKind('ensureFieldInEntity', {
+                entity: 'product',
+                key: 'title',
+                field: TEST_FIELD_HID,
+                bundle: 'masterdata',
+                bundleHid: TEST_BUNDLE_HID,
+            })).toBe('unchanged');
+        });
+
+
         it('should skip if field already exists (idempotent)', async () => {
             await createBundle(tmpDir, 'masterdata');
             await createField(tmpDir, 'masterdata', 'title', 'string');
@@ -582,6 +631,27 @@ describe('ConfigMigrationAdapter', () => {
                     label: 'My Form',
                     description: 'A form',
                     layouts: [{ type: 'main', fields: ['name'] }],
+                });
+
+                expect(result).toBe('unchanged');
+            });
+
+
+            // The writers delete the yml key when a value is cleared, so a cleared value in the
+            // params and an absent key on disk are the same state — reported as "update", this
+            // pairing produced one fresh no-op migration per save, forever.
+            it('treats a cleared value and an absent key as the same state', async () => {
+                await createBundle(tmpDir, 'masterdata');
+                await createForm(tmpDir, 'masterdata', 'myForm', TEST_BUNDLE_HID, {
+                    label: 'My Form',
+                });
+
+                const result = await adapter.changeKind('ensureForm', {
+                    name: 'myForm',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    label: 'My Form',
+                    contextSchema: {},
                 });
 
                 expect(result).toBe('unchanged');

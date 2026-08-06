@@ -127,6 +127,14 @@ export async function ensureFieldInEntity(ctx: ConfigOperationContext, params: I
         return;
     }
 
+    // Docked under a DIFFERENT key: the operator renamed the key in the yml, which is allowed —
+    // the same guard ensureField and addField carry. Docking the hid a second time would give the
+    // entity the field twice, once under each name.
+    if (entityData.fields && Object.values(entityData.fields).some((docked) => String(docked) === fieldHid)) {
+        consoleLog(`Field "${fieldHid}" already referenced on entity "${entity}" under a different key, skipping`);
+        return;
+    }
+
     const fieldFile = await ctx.fileAdapter.findFile<FieldConfig>(
         ctx.configurationsPath,
         { type: 'field', _hid: fieldHid },
@@ -165,9 +173,14 @@ export async function fieldInEntityChangeKind(ctx: ConfigOperationContext, param
         // skipped, and so the failure surfaces where it can be read.
         return 'create';
     }
-    const current = (entityFile.data as EntityConfig).fields?.[String(params.key)];
+    const fields = (entityFile.data as EntityConfig).fields ?? {};
+    const current = fields[String(params.key)];
     if (current === undefined) {
-        return 'create';
+        // Mirrors the executor's guard: a hid already referenced under a DIFFERENT key is an
+        // operator's rename, and the dock skips — reporting "create" here re-ran it every time.
+        return Object.values(fields).some((docked) => String(docked) === String(params.field))
+            ? 'unchanged'
+            : 'create';
     }
     return String(current) === String(params.field) ? 'unchanged' : 'update';
 }
