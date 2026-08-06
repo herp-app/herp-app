@@ -184,6 +184,38 @@ describe("serviceManifest", () => {
         });
 
 
+        // The documented authoring path is copying a core-written migration file as it is — and
+        // such a file carries the core's bookkeeping (_mid, source, sequence), which the install
+        // validation rightly refuses as unknown keys. The parser strips it: that identity belongs
+        // to the installation that wrote the file, and the receiving core mints its own.
+        it("strips the core's bookkeeping off a copied migration file", () => {
+            const workdir = serviceFolder({
+                'manifest.yml': MANIFEST,
+                'migrations/0002__rename.migration.yml': [
+                    '_mid: Migration.shipping.35',
+                    'source: rest-api',
+                    'sequence: 35',
+                    'bundle: shipping',
+                    'label: Rename active',
+                    'version: 1.1.0',
+                    'operations:',
+                    '  - action: renameField',
+                    '    params: { entity: carrier, from: active, to: inUse, bundle: shipping }',
+                ].join('\n'),
+            });
+
+            const data = loadInstallationData(readManifest(workdir), workdir);
+
+            expect(data.migrations).toHaveLength(1);
+            expect(data.migrations?.[0]).toEqual({
+                bundle: 'shipping',
+                label: 'Rename active',
+                version: '1.1.0',
+                operations: [{ action: 'renameField', params: { entity: 'carrier', from: 'active', to: 'inUse', bundle: 'shipping' } }],
+            });
+        });
+
+
         // The classic slip: a migration for the next version committed without raising the
         // manifest's — no update range can ever include it, and nothing would ever say so.
         it("stops on a migration beyond the version the manifest ships", () => {

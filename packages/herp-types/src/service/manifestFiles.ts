@@ -278,7 +278,7 @@ export function parseMigrations(files: Array<IServiceFile>): Array<IServiceMigra
         .filter((file) => isYaml(file.name))
         .sort((a, b) => a.name.localeCompare(b.name))
         .map((file) => {
-            const parsed = yaml.load(file.content) as IServiceMigration;
+            const parsed = yaml.load(file.content) as IServiceMigration & { _mid?: unknown; source?: unknown; sequence?: unknown };
 
             // A malformed migration must fail loudly: silently shipping nothing would look like a
             // successful install that configured half a bundle.
@@ -292,7 +292,14 @@ export function parseMigrations(files: Array<IServiceFile>): Array<IServiceMigra
                 throw new Error(`"${file.name}" has no version — a migration must state which service version it belongs to`);
             }
 
-            return { ...parsed, label: parsed.label ?? file.name.replace(/\.ya?ml$/, '') };
+            // The whole point of this format is that a core-written migration file can be copied
+            // into the service as it is — and such a file carries the core's own bookkeeping. That
+            // is the *installation's* identity, not the package's: the receiving core mints fresh
+            // ones, and the install validation rightly refuses unknown keys. Stripped here, so the
+            // documented copy workflow actually works.
+            const { _mid, source, sequence, ...shipped } = parsed;
+
+            return { ...shipped, label: shipped.label ?? file.name.replace(/\.ya?ml$/, '') };
         });
 }
 
