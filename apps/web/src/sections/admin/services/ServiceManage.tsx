@@ -12,6 +12,7 @@ import ServiceUpdateWizard from "./ServiceUpdateWizard";
 import ServiceManageTaskRunner from "./ServiceManageTaskRunner";
 import ServiceHealthIndicator from "./ServiceHealthIndicator";
 import ServiceManageContainer from "./ServiceManageContainer";
+import ServiceManageDelivery from "./ServiceManageDelivery";
 
 
 
@@ -31,7 +32,6 @@ const ServiceManage = () => {
         {key: "version", label: "Version", value: service.version},
         {key: "installedVersion", label: "Installed Version", value: service.installedVersion ?? "not installed yet"},
         {key: "installed", label: "Installed", value: service.installed ? "Yes" : "No"},
-        {key: "installChecksum", label: "Installation Checksum", value: service.installationChecksum ?? "not requested yet"},
         {key: "host", label: "Host", value: service.host},
         {key: "port", label: "Port", value: service.port},
     ];
@@ -92,6 +92,11 @@ const ServiceManage = () => {
                 { /* Tasks UI */}
                 {service.installed && <Grid item xs={12} sm={6} md={4}>
                     <ServiceManageTaskRunner service={service} />
+                </Grid>}
+
+                { /* Drift repair — installed services only */}
+                {service.installed && <Grid item xs={12} sm={6} md={4}>
+                    <ServiceManageDelivery service={service} />
                 </Grid>}
             </Grid>
 

@@ -7,10 +7,12 @@ import { LoadingButton } from "@mui/lab";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import StopIcon from "@mui/icons-material/Stop";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
+import PublishedWithChangesIcon from "@mui/icons-material/PublishedWithChanges";
+import { Tooltip } from "@mui/material";
 import Config from "../../../Config";
 import T, { useT } from "../../../components/translation/Translation";
 
-type LifecycleAction = "start" | "stop" | "restart";
+type LifecycleAction = "start" | "stop" | "restart" | "redeploy";
 
 /** Colour the container status chip by its lifecycle state. */
 const statusColor = (status?: string): "success" | "warning" | "error" | "default" => {
@@ -116,6 +118,23 @@ export default function ServiceManageContainer({ service, onChanged }: { service
                     >
                         {t("Restart")}
                     </LoadingButton>
+                    {/* The developer loop: a restart keeps the container's image bytes, a redeploy
+                        recreates the container from the image as it is on this host — which is how
+                        a rebuild under the same version becomes visible at all. */}
+                    <Tooltip title={<T>Recreate the container from the image on this host — how a rebuild under the same version goes live</T>}>
+                        <span>
+                            <LoadingButton
+                                variant="outlined"
+                                size="small"
+                                startIcon={<PublishedWithChangesIcon />}
+                                loading={pending === "redeploy"}
+                                disabled={busy}
+                                onClick={() => run("redeploy")}
+                            >
+                                {t("Redeploy")}
+                            </LoadingButton>
+                        </span>
+                    </Tooltip>
                 </Box>
             </CardContent>
         </Card>

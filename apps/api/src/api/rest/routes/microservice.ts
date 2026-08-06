@@ -295,6 +295,74 @@ export function routeMicroservices(fastify: FastifyInstance) {
     });
 
     fastify.route<{ Params: { id: string } }>({
+        method: 'POST',
+        url: '/api/services/:id/redeploy',
+        schema: {
+            description: 'Recreate the managed container from the image as it is on this host — the developer loop for a rebuild under the same version',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await MicroserviceResolver.getInstance().redeployService(request.params.id, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'POST',
+        url: '/api/services/:id/reapply-configuration',
+        schema: {
+            description: 'Re-apply the delivered configuration under the consent on record — drift repair, refused when the package changed',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await MicroserviceResolver.getInstance().reapplyConfiguration(request.params.id, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
         method: 'GET',
         url: '/api/services/:id/update',
         schema: {

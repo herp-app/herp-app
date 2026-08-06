@@ -1419,6 +1419,102 @@ class MicroserviceService {
         return updated;
     }
 
+    /**
+     * Recreate a managed service's container from the image as it is on this host.
+     *
+     * The developer's loop: rebuild the image under the same tag, redeploy, watch it run. An
+     * update cannot express this on purpose — updates are keyed by version, and a rebuild under
+     * the same version is "you already have this". Nothing is read or applied here: the
+     * configuration, credentials and consent are exactly where they were, only the container is
+     * recreated, the same way the update's swap does it. The tag is trusted the way the operator's
+     * own docker host is trusted; a pinned production install never needs this.
+     */
+    public async redeployService(id: string): Promise<{ containerId: string }> {
+        return this._exclusively(id, async () => {
+            const microservice = this._getMicroserviceById(id);
+            if (!microservice.values.managed) {
+                throw new ServiceError('badData', 'Only a service whose container the core runs can be redeployed.');
+            }
+            if (!microservice.values.installed) {
+                throw new ServiceError('badData', 'The service is not installed — install it instead of redeploying it.');
+            }
+
+            // Strictly the same-version loop it is documented as. An image carrying a different
+            // version is an update — and letting it run here would register that version ahead of
+            // the update's candidate, satisfying the gate before the candidate ever boots.
+            const packaged = await this._packagedVersion(String(microservice.values.image ?? ''));
+            const installedVersion = this._installedVersionOf(microservice);
+            if (packaged && installedVersion && packaged !== installedVersion) {
+                throw new ServiceError(
+                    'badData',
+                    `The image carries version ${packaged} while ${installedVersion} is installed — that is an update. `
+                    + `Review and apply it instead of redeploying.`,
+                );
+            }
+
+            try {
+                const containerId = await this._runContainer(microservice);
+                await this._writeService(this._getMicroserviceById(id), { containerId, containerStatus: 'running' });
+                return { containerId };
+            } catch (error) {
+                // Same protocol as the update's swap: the old container is already gone here, and a
+                // dead id on the record would make every later start/stop/state call lie.
+                await this._writeService(this._getMicroserviceById(id), { containerId: '', containerStatus: 'removed' })
+                    .catch(() => undefined);
+                throw error;
+            }
+        });
+    }
+
+
+    /**
+     * Re-apply the delivered configuration of an installed service, under the consent on record.
+     *
+     * Drift repair: somebody edited what a service delivered, and the way back to the delivered
+     * state should not require faking an update. The package is read again and must hash to the
+     * recorded consent — the ensure operations are idempotent, so re-applying what was already
+     * agreed to is safe by construction. A package that no longer matches is refused: new content
+     * is an update's business, version bump and review included.
+     */
+    public async reapplyConfiguration(id: string): Promise<{ reapplied: boolean }> {
+        return this._exclusively(id, async () => {
+            const microservice = this._getMicroserviceById(id);
+            if (!microservice.values.installed) {
+                throw new ServiceError('badData', 'The service is not installed — install it instead.');
+            }
+
+            // A consent recorded under the old integrity format (bcrypt, or none at all) can never
+            // match — but the package did not change, and saying it did would send the operator
+            // hunting a difference that does not exist.
+            const recorded = String(microservice.values.installationChecksum ?? '');
+            if (!/^[0-9a-f]{64}$/.test(recorded)) {
+                throw new ServiceError(
+                    'invalidChecksum',
+                    'The consent on record predates the current integrity format, so nothing can be verified against it. '
+                    + 'The next reviewed update re-records it — drift repair works from then on.',
+                );
+            }
+
+            const { data: response } = await this._readInstallation(microservice);
+            if (this._installationChecksum(response, String(microservice.values.version ?? '')) !== recorded) {
+                throw new ServiceError(
+                    'invalidChecksum',
+                    'The package no longer matches what was installed. Raise the version and go through the update — '
+                    + 're-applying unreviewed content would bypass the consent the review records.',
+                );
+            }
+
+            // The same gate the install and the update run before their first write: the checksum
+            // proves the payload was consented to, not that the environment still satisfies it —
+            // and drift repair's premise is that somebody edited exactly that environment.
+            await validateServiceConfigurations(response.configurations);
+
+            await applyServiceConfigurations(microservice.name, response.configurations);
+            return { reapplied: true };
+        });
+    }
+
+
     /** Start a managed service's container. */
     public startService(id: string): Promise<Microservice> {
         return this._controlContainer(id, (runtime, containerId) => runtime.start(containerId));

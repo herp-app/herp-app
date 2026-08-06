@@ -1111,6 +1111,108 @@ describe('Microservice Service Tests', () => {
             });
 
 
+            // The developer loop: a rebuild under the same tag is invisible to the version-keyed
+            // update — redeploy recreates the container from the image as it is on this host,
+            // without touching configuration, credentials or consent.
+            it('redeploys the container from the current image', async () => {
+                const { service, id } = await install();
+                const before = String(service.getMicroserviceById(id).values.containerId);
+
+                const { containerId } = await service.redeployService(id);
+
+                expect(containerId).not.toBe(before);
+                expect(runtime.getContainer(before)).toBeUndefined();
+                expect(runtime.getContainer(containerId)?.spec.name).toBe('shipping-svc');
+                expect(service.getMicroserviceById(id).values).toMatchObject({
+                    containerId,
+                    containerStatus: 'running',
+                    installedVersion: '1.0.0',
+                });
+            });
+
+
+            // Redeploy is strictly the same-version loop: an image carrying another version is an
+            // update, and running it here would pre-arm the version report the update's candidate
+            // gate later relies on.
+            it('refuses to redeploy an image that carries a different version', async () => {
+                const { service, id } = await install();
+                runtime.imageFiles.set(IMAGE, new Map([[`${WORKDIR}/manifest.yml`, [{
+                    name: 'manifest.yml',
+                    content: yaml.dump({
+                        name: 'shipping-svc',
+                        label: 'Shipping',
+                        hid: 'Microservice.5e464570b8bb5fe826744444',
+                        bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                        version: '1.4.0',
+                    }),
+                }]]]));
+
+                await expect(service.redeployService(id)).rejects.toThrow(/that is an update/);
+            });
+
+
+            // The same failure protocol as the update's swap: the old container is gone once the
+            // run fails, and a dead id on the record would make every later call lie.
+            it('clears the container reference when a redeploy run fails', async () => {
+                const { service, id } = await install();
+                const originalRun = runtime.run.bind(runtime);
+                runtime.run = async () => { throw new ServiceError('runtimeError', 'no disk left'); };
+
+                await expect(service.redeployService(id)).rejects.toThrow('no disk left');
+
+                expect(service.getMicroserviceById(id).values).toMatchObject({
+                    containerId: '',
+                    containerStatus: 'removed',
+                });
+                runtime.run = originalRun;
+            });
+
+
+            // A consent recorded under the old integrity format can never verify — the message must
+            // say that, not claim the package changed.
+            it('names the legacy consent format instead of claiming the package changed', async () => {
+                const { service, id } = await install();
+                service.getMicroserviceById(id).values.installationChecksum = '$2b$10$legacy-bcrypt-hash';
+
+                await expect(service.reapplyConfiguration(id)).rejects.toThrow(/predates the current integrity format/);
+            });
+
+
+            it('refuses to redeploy a service that is not installed', async () => {
+                const service = MicroserviceService.getInstance();
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                await service.awaitProvisioning(provisioningId);
+                const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+
+                await expect(service.redeployService(added._hid.toString())).rejects.toThrow(/not installed/);
+            });
+
+
+            // Drift repair works only under the consent on record: the unchanged package re-applies,
+            // a changed one is refused towards the update path.
+            it('reapplies the delivered configuration only while the package matches the consent', async () => {
+                const { service, id } = await install();
+
+                await expect(service.reapplyConfiguration(id)).resolves.toEqual({ reapplied: true });
+
+                // The package changes without a review (a new permission — part of the consented
+                // payload) — refused, with the way forward named.
+                runtime.imageFiles.set(IMAGE, new Map([[`${WORKDIR}/manifest.yml`, [{
+                    name: 'manifest.yml',
+                    content: yaml.dump({
+                        name: 'shipping-svc',
+                        label: 'Shipping',
+                        hid: 'Microservice.5e464570b8bb5fe826744444',
+                        bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                        version: '1.0.0',
+                        permissions: [{ label: 'Everything', type: 'allow', schema: 'Content__shipping', actions: ['all'] }],
+                    }),
+                }]]]));
+
+                await expect(service.reapplyConfiguration(id)).rejects.toThrow(/no longer matches/);
+            });
+
+
             // A failed installation leaves the service user behind — installed was never written,
             // so the operator simply tries again, and the retry must reuse that user instead of
             // duplicating it (a duplicate breaks every later update's user check for good).

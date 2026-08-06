@@ -339,6 +339,29 @@ class MicroserviceResolver {
     }
 
     /**
+     * Recreate a managed service's container from the image as it is on this host.
+     *
+     * Install-level, not task-level: unlike a restart this brings whatever the tag holds *now* to
+     * execution, which is the same trust decision installing is.
+     */
+    public async redeployService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().redeployService(id);
+    }
+
+    /**
+     * Re-apply the delivered configuration under the consent on record — drift repair.
+     */
+    public async reapplyConfiguration(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().reapplyConfiguration(id);
+    }
+
+    /**
      * Live docker state of a managed service's container — a read-level poll for the manage page.
      *
      * @param {string} id
