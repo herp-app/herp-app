@@ -162,5 +162,91 @@ describe("User Service Tests", () => {
     });
 
 
-    
+    describe('deleteServiceUsers', () => {
+        const USER_HID = 'Content__system__users.5e46457051e6aab371ec1111';
+        const OWN_ROLE = 'Content__system__roles.5e46457051e6aab371ec2222';
+        const OTHER_ROLE = 'Content__system__roles.5e46457051e6aab371ec3333';
+        const KEY_ONE = 'Content__system__userApiKeys.5e46457051e6aab371ec4444';
+        const KEY_TWO = 'Content__system__userApiKeys.5e46457051e6aab371ec5555';
+
+        const serviceUser = (hid: string = USER_HID) => ({
+            _hid: hid,
+            email: 'shipping@herp.app',
+            userType: ['service'],
+            roles: [OWN_ROLE, OTHER_ROLE],
+            ...systemFieldsValues,
+        });
+
+        const mockCollections = (users: Array<Record<string, unknown>>, keys: Array<Record<string, unknown>>) => {
+            test.mocks.MongoAdapter.findDocuments.mockImplementation(
+                async (collection: string) => collection === 'system__users' ? users : keys,
+            );
+        };
+
+
+        // The address derives from an attacker-choosable manifest name; a staff account under it
+        // is never the service subsystem's to remove.
+        it('never touches a non-service user under the address', async () => {
+            mockCollections([{ ...serviceUser(), userType: ['person'] }], []);
+            test.mocks.MongoAdapter.deleteDocumentById.mockImplementation(async () => ({}));
+
+            const removed = await UserService.getInstance().deleteServiceUsers('shipping@herp.app');
+
+            expect(removed).toBe(0);
+            expect(test.mocks.MongoAdapter.deleteDocumentById).not.toHaveBeenCalled();
+        });
+
+
+        it('removes the user, its own role and every api key it issued — the other roles stay', async () => {
+            mockCollections([serviceUser()], [{ _hid: KEY_ONE }, { _hid: KEY_TWO }]);
+            test.mocks.MongoAdapter.deleteDocumentById.mockImplementation(async () => ({}));
+
+            const removed = await UserService.getInstance().deleteServiceUsers('shipping@herp.app');
+
+            expect(removed).toBe(1);
+            const deleted = test.mocks.MongoAdapter.deleteDocumentById.mock.calls.map((call) => call[1]);
+            expect(deleted).toEqual([OWN_ROLE, KEY_ONE, KEY_TWO, USER_HID]);
+        });
+
+
+        it('sweeps stray duplicates from installs older than the reuse logic', async () => {
+            const second = serviceUser('Content__system__users.5e46457051e6aab371ec6666');
+            mockCollections([serviceUser(), second], []);
+            test.mocks.MongoAdapter.deleteDocumentById.mockImplementation(async () => ({}));
+
+            expect(await UserService.getInstance().deleteServiceUsers('shipping@herp.app')).toBe(2);
+        });
+
+
+        // The user is the retry's only anchor: a real failure on a key delete must surface BEFORE
+        // the user record goes, or the surviving key stays a working credential no retry revisits.
+        it('lets a key-delete failure propagate before the user is deleted', async () => {
+            mockCollections([serviceUser()], [{ _hid: KEY_ONE }]);
+            test.mocks.MongoAdapter.deleteDocumentById.mockImplementation(async (_collection: string, id: string) => {
+                if (id === KEY_ONE) {
+                    throw new Error('mongo hiccup');
+                }
+                return {};
+            });
+
+            await expect(UserService.getInstance().deleteServiceUsers('shipping@herp.app')).rejects.toThrow('mongo hiccup');
+            expect(test.mocks.MongoAdapter.deleteDocumentById.mock.calls.map((call) => call[1])).not.toContain(USER_HID);
+        });
+
+
+        // "Not there any more" is done, not an error — deleteDocumentById trips over the missing
+        // document with a TypeError, and the retry must walk on.
+        it('treats an already-gone role or key as done', async () => {
+            mockCollections([serviceUser()], [{ _hid: KEY_ONE }]);
+            test.mocks.MongoAdapter.deleteDocumentById.mockImplementation(async (_collection: string, id: string) => {
+                if (id === OWN_ROLE || id === KEY_ONE) {
+                    throw new TypeError("Cannot read properties of null (reading 'toObject')");
+                }
+                return {};
+            });
+
+            expect(await UserService.getInstance().deleteServiceUsers('shipping@herp.app')).toBe(1);
+            expect(test.mocks.MongoAdapter.deleteDocumentById.mock.calls.map((call) => call[1])).toContain(USER_HID);
+        });
+    });
 });

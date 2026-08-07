@@ -47,6 +47,19 @@ export const UPDATE_STEPS: ReadonlyArray<{ key: string; label: string }> = [
     { key: "nodeTypes", label: "Workflow node types" },
 ];
 
+/**
+ * The steps an uninstall walks — the installation backwards, each one tolerant of "already gone":
+ * a retried uninstall finds no half-states, only work that is done or still to do. The record
+ * flips last, the same discipline the install ends on: uninstalled means everything ran.
+ */
+export const UNINSTALL_STEPS: ReadonlyArray<{ key: string; label: string }> = [
+    { key: "container", label: "Removing the container" },
+    { key: "credentials", label: "Taking the credentials back" },
+    { key: "access", label: "Removing user, role and api keys" },
+    { key: "record", label: "Marking the service uninstalled" },
+    { key: "nodeTypes", label: "Workflow node types" },
+];
+
 /** Keys the document publishes. A key missing here would silently never reach an observer. */
 const PUBLISHED_KEYS = [
     "serviceHid",

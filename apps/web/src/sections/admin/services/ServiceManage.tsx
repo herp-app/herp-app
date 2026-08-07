@@ -13,6 +13,7 @@ import ServiceManageTaskRunner from "./ServiceManageTaskRunner";
 import ServiceHealthIndicator from "./ServiceHealthIndicator";
 import ServiceManageContainer from "./ServiceManageContainer";
 import ServiceManageDelivery from "./ServiceManageDelivery";
+import ServiceManageUninstall from "./ServiceManageUninstall";
 
 
 
@@ -98,6 +99,11 @@ const ServiceManage = () => {
                 {service.installed && <Grid item xs={12} sm={6} md={4}>
                     <ServiceManageDelivery service={service} />
                 </Grid>}
+
+                { /* The way out — uninstall, or remove a not-installed record */}
+                <Grid item xs={12} sm={6} md={4}>
+                    <ServiceManageUninstall service={service} onChanged={() => { refetch(); }} />
+                </Grid>
             </Grid>
 
             

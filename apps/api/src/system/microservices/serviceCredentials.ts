@@ -115,3 +115,35 @@ export async function writeServiceCredentials(
     await writeFile(file, JSON.stringify(merged, null, 4), { encoding: 'utf8', mode: 0o600 });
     await chmod(file, 0o600).catch(() => undefined);
 }
+
+/**
+ * Take a service's connection out of the file again — the uninstall's half of the handover.
+ *
+ * The mirror of the merge above, and just as careful: only `service.connection` goes, everything
+ * else in the file is the operator's or the service's own and survives. The credentials themselves
+ * are already dead by then — the user they belong to is deleted, and authentication reads that —
+ * so this is hygiene, not the lock: a copy of dead credentials has no business outliving them.
+ *
+ * A file (or folder) that is not there is success, not an error — the uninstall retries.
+ */
+export async function removeServiceCredentials(serviceName: string): Promise<void> {
+    const directory = serviceConfigDirectory(serviceName);
+    const file = Path.join(directory, CONFIG_FILE);
+
+    const existing = await readFile(file, 'utf8')
+        .then((content) => JSON.parse(content) as Record<string, unknown>)
+        .catch(() => undefined);
+    if (!existing) {
+        return;
+    }
+
+    const service = (existing.service ?? {}) as Record<string, unknown>;
+    if (service.connection === undefined) {
+        return;
+    }
+    delete service.connection;
+
+    const cleaned = { ...existing, service };
+    await writeFile(file, JSON.stringify(cleaned, null, 4), { encoding: 'utf8', mode: 0o600 });
+    await chmod(file, 0o600).catch(() => undefined);
+}

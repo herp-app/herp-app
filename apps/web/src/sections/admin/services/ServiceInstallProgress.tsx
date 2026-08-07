@@ -27,7 +27,7 @@ function duration(step: IServiceInstallStep): string | undefined {
  * kept per service, so opening this after a failed installation still shows which operation stopped
  * it and how much had already been applied.
  */
-export default function ServiceInstallProgress({ serviceId, enabled = true, since }: { serviceId: string; enabled?: boolean; since?: number }) {
+export default function ServiceInstallProgress({ serviceId, enabled = true, since, placeholder }: { serviceId: string; enabled?: boolean; since?: number; placeholder?: string }) {
     const t = useT();
     const { document } = useSharedDocument<IServiceInstallRun>({
         namespace: `/serviceInstall/${serviceId}`,
@@ -51,7 +51,7 @@ export default function ServiceInstallProgress({ serviceId, enabled = true, sinc
         return (
             <Stack alignItems="center" spacing={2} sx={{ py: 3 }}>
                 <CircularProgress />
-                <Typography>{t("Installing…")}</Typography>
+                <Typography>{placeholder ?? t("Installing…")}</Typography>
             </Stack>
         );
     }

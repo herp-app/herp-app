@@ -25,12 +25,12 @@ import ContentService from '../content/ContentService.js';
 import { applyServiceMigrations, selectMigrations, validateServiceMigrations } from './applyServiceMigrations.js';
 import { selectReleases } from './serviceReleases.js';
 import { applyServiceConfigurations } from './applyServiceConfigurations.js';
-import ServiceInstallDocumentService, { UPDATE_STEPS } from './ServiceInstallDocument.js';
+import ServiceInstallDocumentService, { UNINSTALL_STEPS, UPDATE_STEPS } from './ServiceInstallDocument.js';
 import { validateServiceConfigurations } from './validateServiceConfigurations.js';
 import { serviceConfigurationChanges } from './serviceConfigurationChanges.js';
 import type { IInstallationRead } from './installationSource.js';
 import { readFromEndpoint, readFromImage, readManifestFromImage } from './installationSource.js';
-import { internalApiAddress, serviceConfigDirectory, writeServiceCredentials } from './serviceCredentials.js';
+import { internalApiAddress, removeServiceCredentials, serviceConfigDirectory, writeServiceCredentials } from './serviceCredentials.js';
 import { DEFAULT_CONFIGURATION_PATH, MANIFEST_FILE, SERVICE_NAME_PATTERN } from 'herp-types/service';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
@@ -1442,6 +1442,151 @@ class MicroserviceService {
         await ConfigurationDAO.getInstance().set(updated.values);
         return updated;
     }
+
+    /**
+     * Make a service uninstalled again: the installation backwards, the data left alone.
+     *
+     * What goes: the container, the connection handed into its config folder, the service user
+     * with its role and every api key it issued. What deliberately stays: the delivered
+     * configuration — it carries the structure the (untouchable) user data lives in, and removing
+     * one without the other would only hide the data — the migration files and their tracking,
+     * which describe what happened to exactly this data, and the record itself: image and alias
+     * stay on it, so a reinstall is one review away.
+     *
+     * Every step treats "already gone" as done, so a failed uninstall is retried by simply running
+     * it again; the record flips to uninstalled only at the end, once everything fallible ran.
+     */
+    public async uninstallService(id: string): Promise<{ uninstalled: boolean }> {
+        return this._exclusively(id, () => this._performUninstall(id));
+    }
+
+    private async _performUninstall(id: string): Promise<{ uninstalled: boolean }> {
+        const microservice = this._getMicroserviceById(id);
+        if (!microservice.values.installed) {
+            throw new ServiceError('badData', 'The service is not installed — a record without an installation is removed, not uninstalled.');
+        }
+
+        const serviceHid = microservice._hid.toString();
+        const run = ServiceInstallDocumentService.getInstance();
+        run.start(serviceHid, microservice.name, UNINSTALL_STEPS);
+
+        const fail = (step: string, error: unknown): never => {
+            const message = error instanceof Error ? error.message : String(error);
+            run.setStep(serviceHid, step, 'failed', message);
+            run.finish(serviceHid, 'failed', message);
+            throw error;
+        };
+
+        run.setStep(serviceHid, 'container', 'running');
+        try {
+            if (microservice.values.managed) {
+                const alias = this._serviceAlias(microservice);
+                if (microservice.values.containerId) {
+                    await this._runtime.remove(String(microservice.values.containerId)).catch(() => undefined);
+                }
+                // By name too, and the candidate leftover with it — whatever holds the alias goes.
+                await this._runtime.remove(alias).catch(() => undefined);
+                await this._runtime.remove(`${alias}-next`).catch(() => undefined);
+                run.log(serviceHid, 'The image stays on the docker host — remove it there if nothing else uses it.');
+            } else {
+                run.log(serviceHid, 'External service — its process is not the core\'s to stop; its credentials die with the user below.');
+            }
+            run.setStep(serviceHid, 'container', 'done');
+        } catch (error) {
+            fail('container', error);
+        }
+
+        run.setStep(serviceHid, 'credentials', 'running');
+        try {
+            if (microservice.values.managed) {
+                await removeServiceCredentials(this._serviceAlias(microservice));
+                run.log(serviceHid, 'The configuration folder itself stays — it is the operator\'s, and may hold the service\'s own files.');
+            }
+            run.setStep(serviceHid, 'credentials', 'done');
+        } catch (error) {
+            fail('credentials', error);
+        }
+
+        run.setStep(serviceHid, 'access', 'running');
+        try {
+            const removed = await UserService.getInstance().deleteServiceUsers(`${String(microservice.name)}@herp.app`);
+            run.log(serviceHid, removed > 0
+                ? `Removed ${removed} service user(s), their roles and every api key they issued.`
+                : 'No service user found — an earlier attempt already removed it.');
+            run.setStep(serviceHid, 'access', 'done');
+        } catch (error) {
+            fail('access', error);
+        }
+
+        run.setStep(serviceHid, 'record', 'running');
+        try {
+            // Only now is the service uninstalled: everything that can fail has run. Read fresh —
+            // a registration may have replaced the instance while the steps above were running.
+            const current = this._getMicroserviceById(id);
+            const updated = current.values;
+            updated.installed = false;
+            updated.installedVersion = undefined;
+            updated.installationChecksum = undefined;
+            updated.updateChecksum = undefined;
+            updated.containerId = undefined;
+            updated.containerStatus = undefined;
+
+            const changed = current.schema.build(updated, current.values);
+
+            // Disk before memory: the guard at the top refuses uninstalled services, so flipping
+            // the list first would make a failed write unretryable — memory saying uninstalled,
+            // the yml still saying installed, and a restart resurrecting the half-state.
+            await ConfigurationDAO.getInstance().set(changed.values);
+            const index = this._microservices.findIndex((entry) => entry._hid.toString() === serviceHid);
+            if (index >= 0) {
+                this._microservices[index] = changed;
+            }
+            run.setStep(serviceHid, 'record', 'done');
+        } catch (error) {
+            fail('record', error);
+        }
+
+        run.setStep(serviceHid, 'nodeTypes', 'running');
+        NodeTypeService.getInstance().registerServiceNodeTypes();
+        run.setStep(serviceHid, 'nodeTypes', 'done');
+
+        run.finish(serviceHid, 'done');
+        return { uninstalled: true };
+    }
+
+
+    /**
+     * Take a service out of the list — only ever a record without an installation.
+     *
+     * The complement of {@link uninstallService}: uninstalling leaves the record so a reinstall is
+     * cheap, and removing is the explicit second decision that it is not wanted at all. The config
+     * record is soft-deleted the way every configuration is.
+     */
+    public async removeService(id: string): Promise<void> {
+        return this._exclusively(id, async () => {
+            const microservice = this._getMicroserviceById(id);
+            if (microservice.values.installed) {
+                throw new ServiceError('badData', 'An installed service cannot be removed — uninstall it first.');
+            }
+
+            const index = this._microservices.findIndex((entry) => entry._hid.toString() === microservice._hid.toString());
+            if (index >= 0) {
+                await ConfigurationDAO.getInstance().set({ ...this._microservices[index].values, deleted: true });
+                this._microservices.splice(index, 1);
+            }
+
+            // The provisioning that created a managed record keeps living in its own map — left
+            // there, it reserves the alias against a re-add and reports a status for a service
+            // that no longer exists.
+            for (const [provisioningId, record] of this._provisionings) {
+                if (record.serviceHid === microservice._hid.toString()) {
+                    this._provisionings.delete(provisioningId);
+                    this._provisioningJobs.delete(provisioningId);
+                }
+            }
+        });
+    }
+
 
     /**
      * Recreate a managed service's container from the image as it is on this host.

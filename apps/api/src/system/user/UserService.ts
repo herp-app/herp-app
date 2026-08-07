@@ -93,6 +93,69 @@ class UserService {
     }
 
     /**
+     * Remove a service's identity: every service-typed user under the address, each one's own
+     * role, and every api key those users issued — including strays accumulated by earlier failed
+     * installs, which is why this deliberately takes all matches rather than exactly one.
+     *
+     * Only `userType: service` accounts are touched — the same protection the install's reuse path
+     * carries: the address is derived from an attacker-choosable manifest name, and a staff account
+     * under it is never the service subsystem's to remove. Everything is a soft delete, which is
+     * also what invalidates the keys: authentication reads the `deleted` flag.
+     *
+     * @returns how many users were removed
+     */
+    public async deleteServiceUsers(email: string): Promise<number> {
+        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
+        const users: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
+        const apiKeysCollection = this._userApiKeysSchema.name.replace("Content__", "");
+
+        // "Not there any more" is done; every OTHER failure must propagate — and it must do so
+        // BEFORE the user record goes, because the user is the retry's only anchor: once it is
+        // soft-deleted, findDocuments no longer surfaces it, and a key whose deletion silently
+        // failed would stay a working credential no retry ever revisits.
+        const deleteIfPresent = async (collection: string, id: string): Promise<void> => {
+            try {
+                await MongoAdapter.getInstance().deleteDocumentById(collection, id);
+            } catch (error) {
+                // deleteDocumentById trips over the missing document's null result — that one
+                // case is success for an uninstall, not an error.
+                if (error instanceof TypeError) {
+                    return;
+                }
+                throw error;
+            }
+        };
+
+        let removed = 0;
+        for (const userData of users) {
+            const userTypes = userData.userType;
+            if (!Array.isArray(userTypes) || !userTypes.includes('service')) {
+                continue;
+            }
+
+            const userHid = String(userData._hid);
+
+            // The user's own role sits at the head of the list — createUser minted it there.
+            const ownRole = Array.isArray(userData.roles) ? userData.roles[0] : undefined;
+            if (ownRole) {
+                await deleteIfPresent(rolesCollectionName, String(ownRole));
+            }
+
+            const keyFilter = FilterService.getInstance().getFilterSchema(this._userApiKeysSchema).build({fields: {createdBy: {$eq: userHid}}});
+            const keys: Array<IValues> = await MongoAdapter.getInstance().findDocuments(apiKeysCollection, this._userApiKeysSchema, { filter: keyFilter });
+            for (const key of keys) {
+                await deleteIfPresent(apiKeysCollection, String(key._hid));
+            }
+
+            // Last, once everything hanging off the user is gone.
+            await MongoAdapter.getInstance().deleteDocumentById(userCollectionName, userHid);
+            removed += 1;
+        }
+
+        return removed;
+    }
+
+    /**
      * How many users carry this email.
      *
      * Apart from {@link hasUserWithEmail} because a caller about to *reuse* a user has to tell the
@@ -337,6 +400,13 @@ class UserService {
                 });
 
         if (apiKey.deleted) {
+            throw Error("Unauthenticated");
+        }
+
+        // The key's owner may be soft-deleted while the key itself survived (an uninstall that
+        // died between the two writes). The populate does not filter deleted documents, so the
+        // gate has to look — a credential must never outlive the identity it authenticates.
+        if ((apiKey.createdBy as IValues | undefined)?.deleted === true) {
             throw Error("Unauthenticated");
         }
 

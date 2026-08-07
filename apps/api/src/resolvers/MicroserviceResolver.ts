@@ -362,6 +362,29 @@ class MicroserviceResolver {
     }
 
     /**
+     * Uninstall a service — the installation backwards; data and configuration stay.
+     *
+     * Same gate as installing: granting and revoking a service's access are the same decision.
+     */
+    public async uninstallService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().uninstallService(id);
+    }
+
+    /**
+     * Remove a not-installed service's record from the list.
+     */
+    public async removeService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        await MicroserviceService.getInstance().removeService(id);
+        return { removed: true };
+    }
+
+    /**
      * Live docker state of a managed service's container — a read-level poll for the manage page.
      *
      * @param {string} id

@@ -1320,6 +1320,84 @@ describe('Microservice Service Tests', () => {
             });
 
 
+            // The installation backwards: container gone, connection taken out of the config file
+            // (the operator's other keys survive), access removed, record flipped last — and the
+            // node palette follows. Configuration, migrations and data are deliberately not here.
+            it('uninstalls: container, credentials and access go, the record stays reinstallable', async () => {
+                Fs.mkdirSync(Path.join(dataPath, 'shipping-svc', 'configuration'), { recursive: true });
+                Fs.writeFileSync(
+                    Path.join(dataPath, 'shipping-svc', 'configuration', 'config.json'),
+                    JSON.stringify({ service: { server: { port: 7000 } } }),
+                );
+                const { service, id } = await install();
+                const containerId = String(service.getMicroserviceById(id).values.containerId);
+                const removeUsers = test.spy(UserService.getInstance(), 'deleteServiceUsers').mockImplementation(async () => 1);
+
+                await expect(service.uninstallService(id)).resolves.toEqual({ uninstalled: true });
+
+                expect(runtime.getContainer(containerId)).toBeUndefined();
+                expect(removeUsers).toHaveBeenCalledWith('shipping-svc@herp.app');
+
+                const config = JSON.parse(Fs.readFileSync(Path.join(dataPath, 'shipping-svc', 'configuration', 'config.json'), 'utf8'));
+                expect(config.service.connection).toBeUndefined();
+                expect(config.service.server.port).toBe(7000);
+
+                expect(service.getMicroserviceById(id).values).toMatchObject({ installed: false });
+                const values = service.getMicroserviceById(id).values;
+                expect(values.installedVersion).toBeUndefined();
+                expect(values.installationChecksum).toBeUndefined();
+                expect(values.containerId).toBeUndefined();
+                // Image and alias stay — a reinstall is one review away.
+                expect(values.image).toBe(IMAGE);
+                expect(values.alias).toBe('shipping-svc');
+            });
+
+
+            // A failed uninstall is retried by running it again: every step treats "already gone"
+            // as done, and the record stays installed until everything fallible ran.
+            it('retries a failed uninstall from where it stopped', async () => {
+                const { service, id } = await install();
+                test.spy(UserService.getInstance(), 'deleteServiceUsers')
+                    .mockImplementationOnce(async () => { throw new ServiceError('runtimeError', 'mongo hiccup'); })
+                    .mockImplementation(async () => 0);
+
+                await expect(service.uninstallService(id)).rejects.toThrow('mongo hiccup');
+                expect(service.getMicroserviceById(id).values.installed).toBe(true);
+
+                await expect(service.uninstallService(id)).resolves.toEqual({ uninstalled: true });
+                expect(service.getMicroserviceById(id).values.installed).toBe(false);
+            });
+
+
+            it('refuses to uninstall what is not installed, and to remove what is', async () => {
+                const service = MicroserviceService.getInstance();
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                await service.awaitProvisioning(provisioningId);
+                const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+
+                await expect(service.uninstallService(added._hid.toString())).rejects.toThrow(/not installed/);
+
+                added.values.installed = true;
+                await expect(service.removeService(added._hid.toString())).rejects.toThrow(/uninstall it first/);
+            });
+
+
+            it('removes an uninstalled service from the list, and a reinstall works before that', async () => {
+                const { service, id } = await install();
+                test.spy(UserService.getInstance(), 'deleteServiceUsers').mockImplementation(async () => 1);
+                await service.uninstallService(id);
+
+                // The full circle: uninstall → reinstall — the record still carries image and alias.
+                await service.getInstallInfo(id);
+                await service.installMicroservice(id);
+                expect(service.getMicroserviceById(id).values.installed).toBe(true);
+
+                await service.uninstallService(id);
+                await service.removeService(id);
+                expect(service.getMicroserviceById(id)).toBeUndefined();
+            });
+
+
             // The operator may add a service under a different alias than the manifest's name.
             // Everything that has to agree — container name, its network alias, the recorded host,
             // the credentials folder and its mount — then follows the *alias*: the record's host is

@@ -296,6 +296,74 @@ export function routeMicroservices(fastify: FastifyInstance) {
 
     fastify.route<{ Params: { id: string } }>({
         method: 'POST',
+        url: '/api/services/:id/uninstall',
+        schema: {
+            description: 'Uninstall the service: container, credentials, user, role and api keys go; configuration, migrations and data stay. The record remains for a reinstall.',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await MicroserviceResolver.getInstance().uninstallService(request.params.id, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'DELETE',
+        url: '/api/services/:id',
+        schema: {
+            description: 'Remove a not-installed service from the list — an installed one has to be uninstalled first',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await MicroserviceResolver.getInstance().removeService(request.params.id, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'POST',
         url: '/api/services/:id/redeploy',
         schema: {
             description: 'Recreate the managed container from the image as it is on this host — the developer loop for a rebuild under the same version',
