@@ -20,16 +20,19 @@ type Props = {
     subtitle?: string;
     actions?: React.ReactNode;
     actionsLeft?: React.ReactNode;
+    /** Rendered left of the title block — an entity's face (e.g. a service icon). */
+    avatar?: React.ReactNode;
 }
 
 export default function SectionHeader (props: Props) {
-    const { title, subtitle, actions, actionsLeft } = props;
+    const { title, subtitle, actions, actionsLeft, avatar } = props;
 
     return <HeaderRoot>
         <MenuBreadcrumb />
 
         <Box display="flex">
             <Box flexGrow={1} display="flex" alignItems="center" gap={1}>
+                {avatar}
                 <Box>
                     <Typography variant="h4" component="h1" sx={{fontSize: "1.75rem"}}>
                         {title}

@@ -11,8 +11,10 @@ import { getCardListViewConfigFromSchema, getTableViewConfigFromSchema } from '.
 import useConfiguration from "../../../utils/useConfiguration";
 import { getAdminMenu } from "../adminMenuItems";
 import ServiceHealthIndicator from "./ServiceHealthIndicator";
-import { Box, Chip, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { Avatar, Box, Chip, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import ExtensionIcon from "@mui/icons-material/Extension";
 import { useQuery } from "@tanstack/react-query";
+import { assetPreviewUrl } from "../../../components/assets/assetUtils";
 import TableRowsIcon from "@mui/icons-material/TableRows";
 import GridViewIcon from "@mui/icons-material/GridView";
 import { useT } from "../../../components/translation/Translation";
@@ -79,14 +81,17 @@ function buildMicroserviceCardLayout(schema: ISchema): LayoutField {
             gap: "sm",
             elements: [
                 {
-                    // Title row: service name on the left, update badge and the live health lamp
-                    // (code-only slot overrides — see the slot components) top-right.
+                    // Title row: the service's icon, its name, then update badge and the live
+                    // health lamp (code-only slot overrides — see the slot components) top-right.
                     region: {
                         id: "titleRow",
                         layout: "grid",
-                        columns: [{ span: 8 }, { span: 2 }, { span: 2 }],
+                        // The icon is a fixed 40px avatar — the narrowest track it fits keeps the
+                        // title's share close to what it had before the icon moved in.
+                        columns: [{ span: 1 }, { span: 7 }, { span: 2 }, { span: 2 }],
                         gap: "sm",
                         elements: [
+                            { slot: { id: "icon" } },
                             { slot: { id: "title" } },
                             { slot: { id: "update" } },
                             { slot: { id: "health" } },
@@ -135,6 +140,18 @@ const ServicesTableView = (props: Props) => {
     // so both ride the generic columnComponents mechanism rather than real columns.
     const serviceColumnComponents: ViewColumnComponent[] = useMemo(() => [
         {
+            id: "icon",
+            header: "",
+            position: "start",
+            // Always through <img> (the Avatar's src) — never inline: an svg icon is service-
+            // shipped content, and image contexts are where its scripts cannot run.
+            component: ({ row }) => (
+                <Avatar src={row.icon ? assetPreviewUrl(String(row.icon)) : undefined} alt={String(row.label ?? "")} variant="rounded" sx={{ width: 28, height: 28 }}>
+                    <ExtensionIcon fontSize="inherit" />
+                </Avatar>
+            ),
+        },
+        {
             id: "health",
             header: "Status",
             position: "start",
@@ -153,6 +170,11 @@ const ServicesTableView = (props: Props) => {
 
     // Card-list counterparts: code-only slot overrides for the layout's unmapped slots.
     const serviceSlotComponents: CardSlotComponents = useMemo(() => ({
+        icon: (item: IValues) => (
+            <Avatar src={item.icon ? assetPreviewUrl(String(item.icon)) : undefined} alt={String(item.label ?? "")} variant="rounded" sx={{ width: 40, height: 40 }}>
+                <ExtensionIcon fontSize="small" />
+            </Avatar>
+        ),
         health: (item: IValues) => <ServiceHealthIndicator serviceId={String(item._hid)} compact />,
         update: (item: IValues) => {
             const version = updateByHid.get(String(item._hid));

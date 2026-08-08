@@ -4,7 +4,9 @@ import Section from "../../../ui/section/Section";
 import SectionContent from "../../../ui/section/SectionContent";
 import SectionHeader from "../../../ui/section/SectionHeader";
 import useConfiguration from "../../../utils/useConfiguration";
-import { Card, CardContent, CardHeader, Divider, Grid, List, ListItem, Typography } from "@mui/material";
+import { Avatar, Card, CardContent, CardHeader, Divider, Grid, List, ListItem, Typography } from "@mui/material";
+import ExtensionIcon from "@mui/icons-material/Extension";
+import { assetPreviewUrl } from "../../../components/assets/assetUtils";
 import T from "../../../components/translation/Translation";
 import React from "react";
 import ServiceInstallWizard from "./ServiceInstallWizard";
@@ -41,6 +43,11 @@ const ServiceManage = () => {
         <SectionHeader
             title={`Manage Service ${service?.label}`}
             subtitle={service.description}
+            avatar={service.icon
+                ? <Avatar src={assetPreviewUrl(String(service.icon))} alt={String(service.label ?? service.name ?? "")} variant="rounded" sx={{ width: 48, height: 48 }}>
+                    <ExtensionIcon />
+                </Avatar>
+                : undefined}
             actions={!service.installed
                 ? <ServiceInstallWizard serviceId={service._hid.toString()} service={service} onInstalled={() => { refetch(); }} />
                 : <ServiceUpdateWizard serviceId={service._hid.toString()} service={service} onUpdated={() => { refetch(); }} />}
