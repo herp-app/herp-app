@@ -129,6 +129,15 @@ class MicroserviceService {
     /** The aggregate pending-updates answer, cached briefly: the managed half reads an image
      *  manifest from the docker host per service, and the list polls. */
     private _pendingUpdatesCache?: { at: number; updates: Array<{ serviceHid: string; version: string }> };
+    /** Bumped on every invalidation — a recompute that started before the bump must not re-cache
+     *  its pre-change answer over a fresher one (last-writer-wins race). */
+    private _pendingUpdatesGeneration = 0;
+
+    /** Drop the aggregate answer AND outdate every recompute already in flight. */
+    private _invalidatePendingUpdates(): void {
+        this._pendingUpdatesGeneration += 1;
+        this._pendingUpdatesCache = undefined;
+    }
     /** The hourly discovery sweep's timer, when configured. */
     private _updateCheckTimer?: ReturnType<typeof setInterval>;
 
@@ -199,6 +208,7 @@ class MicroserviceService {
             return { updates: this._pendingUpdatesCache.updates, checkedAt: this._pendingUpdatesCache.at };
         }
 
+        const generation = this._pendingUpdatesGeneration;
         const updates: Array<{ serviceHid: string; version: string }> = [];
         for (const microservice of [...this._microservices]) {
             if (!microservice.values.installed) {
@@ -214,8 +224,12 @@ class MicroserviceService {
             }
         }
 
-        this._pendingUpdatesCache = { at: Date.now(), updates };
-        return { updates, checkedAt: this._pendingUpdatesCache.at };
+        // Cache only when nothing invalidated while this was computing: a slow recompute that
+        // started before an update finished must not re-cache the pre-change answer over it.
+        if (generation === this._pendingUpdatesGeneration) {
+            this._pendingUpdatesCache = { at: Date.now(), updates };
+        }
+        return { updates, checkedAt: Date.now() };
     }
 
 
@@ -229,6 +243,12 @@ class MicroserviceService {
             if (!microservice.values.managed || !microservice.values.installed || !microservice.values.image) {
                 continue;
             }
+            // Never move the tag under a running install or update: the candidate and the swap
+            // re-resolve it at container-run time, and a sweep landing inside that window would
+            // boot bytes nobody reviewed — or fail the update late with half of it applied.
+            if (this._activeRuns.has(microservice._hid.toString())) {
+                continue;
+            }
             try {
                 await this._runtime.pull(String(microservice.values.image));
             } catch (e) {
@@ -236,7 +256,7 @@ class MicroserviceService {
             }
         }
 
-        this._pendingUpdatesCache = undefined;
+        this._invalidatePendingUpdates();
         await this.getPendingUpdates();
     }
 
@@ -426,7 +446,7 @@ class MicroserviceService {
         }
 
         // The pull may have brought a new manifest — the list's aggregate answer is stale now.
-        this._pendingUpdatesCache = undefined;
+        this._invalidatePendingUpdates();
 
         return this.getPendingUpdate(serviceHid);
     }
@@ -873,7 +893,7 @@ class MicroserviceService {
             this._microservices[index] = changedMicroservice;
         }
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
-        this._pendingUpdatesCache = undefined;
+        this._invalidatePendingUpdates();
 
         updateRun.setStep(serviceHid, 'nodeTypes', 'running');
         NodeTypeService.getInstance().registerServiceNodeTypes();
@@ -1622,7 +1642,7 @@ class MicroserviceService {
             if (index >= 0) {
                 this._microservices[index] = changed;
             }
-            this._pendingUpdatesCache = undefined;
+            this._invalidatePendingUpdates();
             run.setStep(serviceHid, 'record', 'done');
         } catch (error) {
             fail('record', error);
