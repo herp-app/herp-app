@@ -7,6 +7,10 @@
 # packages, so the whole workspace has to be part of the build context.
 
 FROM node:22-alpine AS build
+# With PNPM_HOME set, pnpm keeps its content-addressable store under $PNPM_HOME/store —
+# the one place the cache mount below has to cover.
+ENV PNPM_HOME="/pnpm"
+ENV PATH="$PNPM_HOME:$PATH"
 RUN corepack enable
 WORKDIR /repo
 
@@ -15,9 +19,13 @@ WORKDIR /repo
 # re-pushed, whenever a single source file changes.
 COPY --parents pnpm-lock.yaml pnpm-workspace.yaml package.json packages/*/package.json apps/services/shipping/package.json ./
 
+# The store rides in a build-cache mount: packages download once and every later build
+# reuses them — without it each build pulled all ~780 packages fresh and left them behind
+# as another ~1 GB of dead build-cache layers.
+#
 # TODO: back to --frozen-lockfile once pnpm-lock.yaml carries the dockerode
 # entries from apps/api; it currently predates them and CI would fail too.
-RUN pnpm install --no-frozen-lockfile --filter herp-service-shipping...
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --no-frozen-lockfile --filter herp-service-shipping...
 
 COPY . .
 RUN pnpm --filter herp-service-shipping... build
