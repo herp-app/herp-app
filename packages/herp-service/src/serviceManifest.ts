@@ -1,6 +1,6 @@
-import type { IServiceInstallationData, IServiceManifest } from "herp-types";
+import type { IServiceIcon, IServiceInstallationData, IServiceManifest } from "herp-types";
 import type { IServiceFile } from "herp-types/service";
-import { installationDataFromManifest, MANIFEST_FILE, parseManifest } from "herp-types/service";
+import { iconCandidatesOf, installationDataFromManifest, MANIFEST_FILE, parseManifest, validateServiceIcon } from "herp-types/service";
 import * as Path from 'path';
 import * as Fs from 'fs';
 
@@ -40,6 +40,28 @@ export function loadInstallationData(manifest: IServiceManifest, workdir: string
         const root = Path.resolve(workdir, directory);
         return Fs.existsSync(root) ? readFilesRecursively(root, root) : undefined;
     });
+}
+
+
+/**
+ * The service's icon, read from next to the manifest — `icon.svg` / `icon.png` by convention, or
+ * the path the manifest declares. Validated by the same shared gate the core applies to an image:
+ * type, size, no script — a broken icon fails here, at the author's own startup, not at the
+ * operator's review. A service without one simply has none.
+ */
+export function loadServiceIcon(manifest: IServiceManifest, workdir: string): IServiceIcon | undefined {
+    for (const candidate of iconCandidatesOf(manifest)) {
+        const file = Path.resolve(workdir, candidate);
+        if (!Fs.existsSync(file)) {
+            continue;
+        }
+        return validateServiceIcon(Path.basename(candidate), Fs.readFileSync(file).toString('base64'), file);
+    }
+
+    if (manifest.icon) {
+        throw new Error(`"${MANIFEST_FILE}" declares icon as "${manifest.icon}", but that file does not exist`);
+    }
+    return undefined;
 }
 
 

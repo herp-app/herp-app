@@ -121,6 +121,12 @@ export interface IMicroservice extends IValues {
      * An update refreshes it: a service is allowed to move the folder between versions.
      */
     configurationPath?: string;
+    /**
+     * The service's icon as an Asset reference (`Content__system__assets.<id>`), written by the
+     * core at install, refreshed by updates and cleared when a version ships none. The same asset
+     * serves as the service user's avatar, so the service is recognisable wherever users appear.
+     */
+    icon?: string;
     /** Runtime-assigned container id the core steers for start/stop/restart (managed only). */
     containerId?: string;
     /** Last observed container lifecycle state (managed only). */
@@ -129,6 +135,20 @@ export interface IMicroservice extends IValues {
         task?: IServiceTask;
         node?: IServiceNodeEndpoint;
     }[];
+}
+
+/**
+ * A service's icon as delivered: the file, its type, and the bytes as base64 — the one encoding
+ * that carries svg and png alike, over every transport an installation read takes.
+ *
+ * Travels OUTSIDE the consented installation payload, like the manifest: the icon is cosmetic
+ * identity, and changing it must not invalidate a recorded consent.
+ */
+export interface IServiceIcon {
+    filename: string;
+    mimeType: string;
+    /** The file's bytes, base64-encoded. */
+    content: string;
 }
 
 export interface IServiceInstallationData {
@@ -165,6 +185,8 @@ export interface IServiceInstallationData {
      * service be identified before it has ever run, or without it running on this machine at all.
      */
     manifest?: IServiceManifest;
+    /** The service's icon, riding along like the manifest — identity, outside the consented payload. */
+    icon?: IServiceIcon;
 }
 
 /**

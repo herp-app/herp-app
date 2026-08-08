@@ -3,7 +3,7 @@ import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
 import { configurationPathOf } from "herp-types/service";
-import { loadInstallationData, readManifest } from "./serviceManifest.js";
+import { loadInstallationData, loadServiceIcon, readManifest } from "./serviceManifest.js";
 
 /**
  * The manifest is what a service *is*, so this is written against real files in a temp directory:
@@ -273,6 +273,53 @@ describe("serviceManifest", () => {
 
             expect(configurationPathOf(declared)).toBe('var/instance');
             expect(configurationPathOf(plain)).toBe('configuration');
+        });
+
+
+        describe("loadServiceIcon", () => {
+            const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>';
+
+            it("finds the conventional icon and carries it as base64", () => {
+                const workdir = serviceFolder({ 'manifest.yml': MANIFEST, 'icon.svg': SVG });
+
+                const icon = loadServiceIcon(readManifest(workdir), workdir);
+
+                expect(icon).toMatchObject({ filename: 'icon.svg', mimeType: 'image/svg+xml' });
+                expect(Buffer.from(icon!.content, 'base64').toString('utf8')).toBe(SVG);
+            });
+
+
+            it("has none when no icon ships — and fails when a declared one is missing", () => {
+                const plain = serviceFolder({ 'manifest.yml': MANIFEST });
+                expect(loadServiceIcon(readManifest(plain), plain)).toBeUndefined();
+
+                const declared = serviceFolder({ 'manifest.yml': `${MANIFEST}\nicon: art/logo.svg\n` });
+                expect(() => loadServiceIcon(readManifest(declared), declared)).toThrow(/declares icon as "art\/logo.svg"/);
+            });
+
+
+            // The renderer is the real gate (icons only ever render through <img>) — this is the
+            // author hearing about a scripted icon at their own desk. The shapes cover the ways
+            // script rides in an svg: element, handler (with and without a whitespace separator),
+            // javascript: href, embedded HTML.
+            it.each([
+                ['an on* handler', '<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"><rect/></svg>'],
+                ['a separator-free handler', '<svg/onload=alert(1)>'],
+                ['a script element', '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'],
+                ['a javascript: href', '<svg xmlns="http://www.w3.org/2000/svg"><a href="javascript:alert(1)"><rect/></a></svg>'],
+                ['a foreignObject', '<svg xmlns="http://www.w3.org/2000/svg"><foreignObject><iframe src="https://x"/></foreignObject></svg>'],
+            ])("refuses an svg that carries script via %s", (_shape, svg) => {
+                const workdir = serviceFolder({ 'manifest.yml': MANIFEST, 'icon.svg': svg });
+
+                expect(() => loadServiceIcon(readManifest(workdir), workdir)).toThrow(/carries script/);
+            });
+
+
+            it("refuses a png that is not one", () => {
+                const workdir = serviceFolder({ 'manifest.yml': MANIFEST, 'icon.png': 'just text' });
+
+                expect(() => loadServiceIcon(readManifest(workdir), workdir)).toThrow(/not actually a png/);
+            });
         });
 
 

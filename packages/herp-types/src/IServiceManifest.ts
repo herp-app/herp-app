@@ -76,6 +76,14 @@ export interface IServiceManifest {
     permissions?: Array<IServiceManifestPermission>;
     /** Where the shipped configuration, migrations and release notes live. */
     paths?: IServiceManifestPaths;
+    /**
+     * Path to the service's icon, relative to the working directory — svg or png, at most 256 KB.
+     *
+     * Usually left out: an `icon.svg` or `icon.png` next to the manifest is found by convention.
+     * Declaring a path is an intent, and a declared icon that is missing fails the package —
+     * exactly the rule the folders follow.
+     */
+    icon?: string;
     /** Configurations delivered at install (unchanged wire shape). */
     configurations?: IServiceInstallationData["configurations"];
     /**

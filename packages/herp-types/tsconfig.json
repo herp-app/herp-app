@@ -3,7 +3,10 @@
   "compilerOptions": {
     "outDir": "lib",
     "rootDir": "src",
-    "declaration": true
+    "declaration": true,
+    // Node types for the service-contract half (Buffer in the icon gate). The public .d.ts
+    // surface stays node-free, so browser consumers are unaffected.
+    "types": ["node"]
   },
   "include": ["src/**/*"],
   "exclude": ["**/*.test.*", "**/__tests__/**"]

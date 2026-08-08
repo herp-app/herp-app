@@ -14,6 +14,8 @@ example lives in [examples/simple_service](./examples/simple_service).
 ```
 my-service/
 ├── manifest.yml        # what the service IS — identity, version, permissions, paths
+├── icon.svg            # its face — svg or png, ≤256 KB; shows in the list and as the
+│                       # service user's avatar (icon.png works too, or `icon:` in the manifest)
 ├── config/             # what it SHIPS — bundle configuration as plain yml (state, not operations)
 ├── migrations/         # versioned history for updates — NNNN__name.migration.yml
 ├── releases/           # release notes per version — <version>.md

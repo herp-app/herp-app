@@ -1,5 +1,5 @@
 import * as yaml from 'js-yaml';
-import type { IServiceInstallationData } from "../IMicroservice.js";
+import type { IServiceIcon, IServiceInstallationData } from "../IMicroservice.js";
 import type { IServiceMigration } from "../IMigration.js";
 import type { IServiceRelease } from "../IServiceRelease.js";
 import type { IServiceManifest } from "../IServiceManifest.js";
@@ -17,6 +17,8 @@ import type { IServiceManifest } from "../IServiceManifest.js";
 export interface IServiceFile {
     name: string;
     content: string;
+    /** How `content` is encoded. Absent means utf8 text; `base64` carries binary (a png icon). */
+    encoding?: 'base64';
 }
 
 /**
@@ -38,6 +40,71 @@ export const DEFAULT_PATHS = {
 
 /** Folder a service writes its instance configuration to, when the manifest names none. */
 export const DEFAULT_CONFIGURATION_PATH = 'configuration';
+
+/** The files a service's icon is looked for in, next to the manifest, in this order. */
+export const ICON_FILES = ['icon.svg', 'icon.png'] as const;
+
+/** What an icon may weigh. It renders at avatar size and travels inside installation reads. */
+export const MAX_ICON_BYTES = 256 * 1024;
+
+const ICON_MIME_BY_EXTENSION: Record<string, string> = {
+    svg: 'image/svg+xml',
+    png: 'image/png',
+};
+
+/**
+ * The icon paths to try, relative to the working directory: the declared one alone — declaring is
+ * an intent, and an intent that cannot be met is a broken package — or the conventions.
+ */
+export function iconCandidatesOf(manifest: IServiceManifest): Array<string> {
+    return manifest.icon ? [manifest.icon] : [...ICON_FILES];
+}
+
+/**
+ * Validate a delivered icon, whichever way its bytes were obtained.
+ *
+ * The renderer is the real gate — an icon only ever renders through `<img>`, where svg script does
+ * not execute — so what this enforces is the author-facing contract: svg or png, honest bytes
+ * (a png must actually be one), a sane size, and no script in the svg at all. A service carrying
+ * script in its icon is a mistake or an attempt; either way it is said out loud, at the author's
+ * own startup or at the operator's add.
+ */
+export function validateServiceIcon(filename: string, contentBase64: string, source: string): IServiceIcon {
+    const extension = filename.split('.').pop()?.toLowerCase() ?? '';
+    const mimeType = ICON_MIME_BY_EXTENSION[extension];
+    if (!mimeType) {
+        throw new Error(`"${source}": an icon is svg or png — "${filename}" is neither`);
+    }
+
+    const bytes = Buffer.from(contentBase64, 'base64');
+    if (bytes.length === 0) {
+        throw new Error(`"${source}": icon "${filename}" is empty`);
+    }
+    if (bytes.length > MAX_ICON_BYTES) {
+        throw new Error(`"${source}": icon "${filename}" weighs ${bytes.length} bytes — the limit is ${MAX_ICON_BYTES}. An icon renders at avatar size; ship it accordingly.`);
+    }
+
+    if (extension === 'svg') {
+        const text = bytes.toString('utf8');
+        // `[\s/]on…` also catches the whitespace-free `<svg/onload=…>` form; `javascript:` covers
+        // href payloads and `<foreignObject>` embedded-HTML ones. The net is deliberately wide —
+        // a benign icon has none of these shapes, and a false refusal names itself clearly.
+        const carriesScript = /<script[\s>]/i.test(text)
+            || /[\s/]on[a-z]+\s*=/i.test(text)
+            || /javascript\s*:/i.test(text)
+            || /<foreignObject[\s>]/i.test(text);
+        if (carriesScript) {
+            throw new Error(`"${source}": icon "${filename}" carries script (a <script> element, an on* handler, a javascript: reference or a <foreignObject>) — an icon is a plain image`);
+        }
+    } else {
+        const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47];
+        if (!PNG_MAGIC.every((byte, index) => bytes[index] === byte)) {
+            throw new Error(`"${source}": icon "${filename}" is not actually a png`);
+        }
+    }
+
+    return { filename, mimeType, content: contentBase64 };
+}
 
 /**
  * Where a service reads and writes its own configuration, relative to its working directory.
