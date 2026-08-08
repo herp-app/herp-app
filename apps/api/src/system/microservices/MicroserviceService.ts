@@ -17,7 +17,7 @@ import DataError from '../systemLogMessages/DataError.js';
 import { MicroserviceInstallSchema } from './MicroserviceInstallSchema.js';
 import UserService from '../user/UserService.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
-import { consoleError } from '../utils/helper.js';
+import { consoleError, consoleWarn } from '../utils/helper.js';
 import { buildQueryParameters } from '../utils/query/QueryUtils.js';
 import { Query } from 'mingo';
 import Filter from '../filters/Filter.js';
@@ -126,6 +126,12 @@ class MicroserviceService {
      *  corrupt the shared install document — the live document lets the second admin watch instead. */
     private _activeRuns: Set<string> = new Set();
 
+    /** The aggregate pending-updates answer, cached briefly: the managed half reads an image
+     *  manifest from the docker host per service, and the list polls. */
+    private _pendingUpdatesCache?: { at: number; updates: Array<{ serviceHid: string; version: string }> };
+    /** The hourly discovery sweep's timer, when configured. */
+    private _updateCheckTimer?: ReturnType<typeof setInterval>;
+
     private get _runtime(): IContainerRuntime {
         return ContainerRuntimeService.getInstance().runtime;
     }
@@ -161,6 +167,77 @@ class MicroserviceService {
                 }
             }
         }
+
+        // The hourly discovery: without it a managed service never learns about a newer version
+        // unless the operator asks by hand. `updateCheckIntervalMs: 0` turns it off.
+        const interval = Number(getContainerRuntimeConfig().updateCheckIntervalMs ?? 3_600_000);
+        if (this._updateCheckTimer) {
+            clearInterval(this._updateCheckTimer);
+            this._updateCheckTimer = undefined;
+        }
+        if (interval > 0 && this._runtime.available) {
+            this._updateCheckTimer = setInterval(() => {
+                void this.checkAllForUpdates();
+            }, interval);
+            // Never the reason the process stays alive.
+            this._updateCheckTimer.unref?.();
+        }
+    }
+
+
+    /**
+     * Which installed services have a newer version waiting — one answer for the whole list.
+     *
+     * The external half is an in-memory compare; the managed half reads the image manifest as it
+     * lies on this host (no pull — discovery is {@link checkAllForUpdates}' or the operator's
+     * move). Cached briefly because the list polls, and a manifest read per service per poll adds
+     * up. A service whose image cannot be read right now simply reports nothing.
+     */
+    public async getPendingUpdates(): Promise<{ updates: Array<{ serviceHid: string; version: string }>; checkedAt: number }> {
+        const CACHE_TTL_MS = 60_000;
+        if (this._pendingUpdatesCache && Date.now() - this._pendingUpdatesCache.at < CACHE_TTL_MS) {
+            return { updates: this._pendingUpdatesCache.updates, checkedAt: this._pendingUpdatesCache.at };
+        }
+
+        const updates: Array<{ serviceHid: string; version: string }> = [];
+        for (const microservice of [...this._microservices]) {
+            if (!microservice.values.installed) {
+                continue;
+            }
+            try {
+                const pending = await this.getPendingUpdate(microservice._hid.toString());
+                if (pending) {
+                    updates.push({ serviceHid: microservice._hid.toString(), version: pending.version });
+                }
+            } catch {
+                // unreadable right now — the badge simply stays off for this one
+            }
+        }
+
+        this._pendingUpdatesCache = { at: Date.now(), updates };
+        return { updates, checkedAt: this._pendingUpdatesCache.at };
+    }
+
+
+    /**
+     * The discovery sweep: pull every installed managed service's image, then refresh the pending
+     * answer. Per-service failures are logged and never take the sweep down — a registry being
+     * unreachable is a fact to note, not a reason to stop asking about the others.
+     */
+    public async checkAllForUpdates(): Promise<void> {
+        for (const microservice of [...this._microservices]) {
+            if (!microservice.values.managed || !microservice.values.installed || !microservice.values.image) {
+                continue;
+            }
+            try {
+                await this._runtime.pull(String(microservice.values.image));
+            } catch (e) {
+                consoleWarn(`Update check: pulling ${microservice.values.image} failed — ${e instanceof Error ? e.message : String(e)}`);
+            }
+        }
+
+        this._pendingUpdatesCache = undefined;
+        await this.getPendingUpdates();
     }
 
     /**
@@ -347,6 +424,9 @@ class MicroserviceService {
             }
             await this._writeService(service, { image });
         }
+
+        // The pull may have brought a new manifest — the list's aggregate answer is stale now.
+        this._pendingUpdatesCache = undefined;
 
         return this.getPendingUpdate(serviceHid);
     }
@@ -793,6 +873,7 @@ class MicroserviceService {
             this._microservices[index] = changedMicroservice;
         }
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
+        this._pendingUpdatesCache = undefined;
 
         updateRun.setStep(serviceHid, 'nodeTypes', 'running');
         NodeTypeService.getInstance().registerServiceNodeTypes();
@@ -1541,6 +1622,7 @@ class MicroserviceService {
             if (index >= 0) {
                 this._microservices[index] = changed;
             }
+            this._pendingUpdatesCache = undefined;
             run.setStep(serviceHid, 'record', 'done');
         } catch (error) {
             fail('record', error);

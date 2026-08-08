@@ -616,6 +616,26 @@ describe('Microservice Service Tests', () => {
             });
 
 
+            // The list's badge feed: one aggregate answer, cached until something changes — and
+            // the discovery sweep is what changes it: pull, then a fresh look at every image.
+            it('aggregates pending updates and refreshes them through the discovery sweep', async () => {
+                const { service, id } = await installed();
+                packaged({ version: '1.4.0' });
+
+                expect((await service.getPendingUpdates()).updates).toEqual([{ serviceHid: id, version: '1.4.0' }]);
+
+                // A newer image lands on the host — the cached answer stays put …
+                packaged({ version: '1.5.0' });
+                expect((await service.getPendingUpdates()).updates).toEqual([{ serviceHid: id, version: '1.4.0' }]);
+
+                // … until the sweep runs: it pulls every managed image and refreshes.
+                runtime.pulled.length = 0;
+                await service.checkAllForUpdates();
+                expect(runtime.pulled).toEqual([IMAGE]);
+                expect((await service.getPendingUpdates()).updates).toEqual([{ serviceHid: id, version: '1.5.0' }]);
+            });
+
+
             // A service ships its whole history; the review lists only the stretch this update
             // will run — the same selection the apply makes. Listing everything made a
             // one-migration update read like a replay of everything since 1.0.

@@ -294,6 +294,33 @@ export function routeMicroservices(fastify: FastifyInstance) {
         },
     });
 
+    fastify.route({
+        method: 'GET',
+        url: '/api/services/updates',
+        schema: {
+            description: 'Pending updates across all installed services — read-only, the list badge\'s feed; discovery itself is the hourly sweep or the manual check',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await MicroserviceResolver.getInstance().getPendingUpdates(request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
     fastify.route<{ Params: { id: string } }>({
         method: 'POST',
         url: '/api/services/:id/uninstall',

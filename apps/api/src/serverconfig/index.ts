@@ -131,6 +131,13 @@ export interface IContainerRuntimeConfiguration {
    * registered, the old container keeps running and the update stays pending and retryable.
    */
   updateConfirmTimeoutMs?: number;
+  /**
+   * How often the core pulls every installed managed service's image to discover new versions
+   * (milliseconds, default 3600000 — hourly). `0` turns the sweep off; updates are then only
+   * discovered when the operator checks by hand. Discovery pulls, but never installs: a found
+   * version becomes a pending update the operator still reviews.
+   */
+  updateCheckIntervalMs?: number;
 }
 
 export interface IBlobConfiguration {

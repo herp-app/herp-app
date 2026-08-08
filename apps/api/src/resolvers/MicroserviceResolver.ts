@@ -190,6 +190,16 @@ class MicroserviceResolver {
 
 
     /**
+     * Pending updates across all installed services — the list's badge feed. Read-only.
+     */
+    public async getPendingUpdates(user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        return await MicroserviceService.getInstance().getPendingUpdates();
+    }
+
+    /**
      * Whether a newer version is waiting, without arming anything.
      *
      * Deliberately separate from {@link getUpdateInfos}: that one reads the whole package and
