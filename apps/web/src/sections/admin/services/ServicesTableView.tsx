@@ -11,7 +11,8 @@ import { getCardListViewConfigFromSchema, getTableViewConfigFromSchema } from '.
 import useConfiguration from "../../../utils/useConfiguration";
 import { getAdminMenu } from "../adminMenuItems";
 import ServiceHealthIndicator from "./ServiceHealthIndicator";
-import { Box, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { Box, Chip, ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { useQuery } from "@tanstack/react-query";
 import TableRowsIcon from "@mui/icons-material/TableRows";
 import GridViewIcon from "@mui/icons-material/GridView";
 import { useT } from "../../../components/translation/Translation";
@@ -49,10 +50,22 @@ function buildMicroserviceCardLayout(schema: ISchema): LayoutField {
     const installed = fieldHid(schema, "installed");
 
     const slots: Array<Record<string, unknown>> = [];
-    if (title) slots.push({ slotId: "title", element: { field: { fieldReference: title } }, fieldDesign: "none" });
-    if (description) slots.push({ slotId: "description", element: { field: { fieldReference: description } }, fieldDesign: "none" });
-    if (version) slots.push({ slotId: "version", element: { field: { fieldReference: version } } });
-    if (installed) slots.push({ slotId: "status", element: { field: { fieldReference: installed } } });
+    // No box framing anywhere on the card, and the identity fields speak for themselves: the
+    // label as an h6 heading, the description as plain text — neither needs its field caption.
+    if (title) slots.push({
+        slotId: "title",
+        element: { field: { fieldReference: title } },
+        fieldDesign: "none",
+        widget: { configuration: { displayLabel: "disable", variant: "h6" } },
+    });
+    if (description) slots.push({
+        slotId: "description",
+        element: { field: { fieldReference: description } },
+        fieldDesign: "none",
+        widget: { configuration: { displayLabel: "disable" } },
+    });
+    if (version) slots.push({ slotId: "version", element: { field: { fieldReference: version } }, fieldDesign: "none" });
+    if (installed) slots.push({ slotId: "status", element: { field: { fieldReference: installed } }, fieldDesign: "none" });
 
     const layout = {
         _hid: "Layout.microserviceCard",
@@ -66,16 +79,16 @@ function buildMicroserviceCardLayout(schema: ISchema): LayoutField {
             gap: "sm",
             elements: [
                 {
-                    // Title row: service name on the left, the live health lamp
-                    // (a code-only slot override — see `serviceSlotComponents`)
-                    // top-right.
+                    // Title row: service name on the left, update badge and the live health lamp
+                    // (code-only slot overrides — see the slot components) top-right.
                     region: {
                         id: "titleRow",
                         layout: "grid",
-                        columns: [{ span: 10 }, { span: 2 }],
+                        columns: [{ span: 8 }, { span: 2 }, { span: 2 }],
                         gap: "sm",
                         elements: [
                             { slot: { id: "title" } },
+                            { slot: { id: "update" } },
                             { slot: { id: "health" } },
                         ],
                     },
@@ -100,31 +113,52 @@ function buildMicroserviceCardLayout(schema: ISchema): LayoutField {
     return [{ layout, slots }] as unknown as LayoutField;
 }
 
-// Leftmost synthetic column — the microservice entity has no "health"
-// field, so this rides the generic ViewTable columnComponents mechanism
-// rather than a real column. Each cell probes the row's service on mount.
-const serviceColumnComponents: ViewColumnComponent[] = [
-    {
-        id: "health",
-        header: "Status",
-        position: "start",
-        component: ({ row }) => <ServiceHealthIndicator serviceId={row._hid.toString()} compact />,
-    },
-];
-
-// Card-list counterpart of the table's synthetic "health" column: a code-only
-// slot override that drops the live health lamp into the card layout's
-// `health` slot (which carries no field mapping).
-const serviceSlotComponents: CardSlotComponents = {
-    health: (item: IValues) => <ServiceHealthIndicator serviceId={String(item._hid)} compact />,
-};
-
 const ServicesTableView = (props: Props) => {
     const t = useT();
-    const [viewMode, setViewMode] = useState<ServicesViewMode>("table");
+    const [viewMode, setViewMode] = useState<ServicesViewMode>("cardList");
     const [refreshKey, setRefreshKey] = useState(0);
     const [configuration, setConfiguration] = useState<IView>();
     const {data: schema} = useConfiguration<{schema: ISchema, filterSchema: IFilter}>("/services/schema");
+
+    // The badge feed: one aggregate answer for the whole list, read-only and server-cached — the
+    // actual discovery is the core's hourly sweep (or the manual check in the update wizard).
+    const { data: pendingUpdates } = useQuery<{ updates: Array<{ serviceHid: string; version: string }> }>(
+        [`/services/updates`],
+        { refetchInterval: 120_000, refetchOnWindowFocus: false, retry: false },
+    );
+    const updateByHid = useMemo(
+        () => new Map((pendingUpdates?.updates ?? []).map((entry) => [entry.serviceHid, entry.version])),
+        [pendingUpdates],
+    );
+
+    // Synthetic columns — the microservice entity has neither a "health" nor an "update" field,
+    // so both ride the generic columnComponents mechanism rather than real columns.
+    const serviceColumnComponents: ViewColumnComponent[] = useMemo(() => [
+        {
+            id: "health",
+            header: "Status",
+            position: "start",
+            component: ({ row }) => <ServiceHealthIndicator serviceId={row._hid.toString()} compact />,
+        },
+        {
+            id: "update",
+            header: t("Update"),
+            position: "start",
+            component: ({ row }) => {
+                const version = updateByHid.get(row._hid.toString());
+                return version ? <Chip size="small" color="warning" label={version} /> : null;
+            },
+        },
+    ], [updateByHid, t]);
+
+    // Card-list counterparts: code-only slot overrides for the layout's unmapped slots.
+    const serviceSlotComponents: CardSlotComponents = useMemo(() => ({
+        health: (item: IValues) => <ServiceHealthIndicator serviceId={String(item._hid)} compact />,
+        update: (item: IValues) => {
+            const version = updateByHid.get(String(item._hid));
+            return version ? <Chip size="small" color="warning" label={version} /> : null;
+        },
+    }), [updateByHid]);
 
     useEffect(() => {
         if (!schema) return;
