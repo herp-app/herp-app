@@ -1,5 +1,5 @@
 import type { IMicroservice } from "herp-types";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Axios from "axios";
 import {
     Alert, Box, Button, Card, CardContent, CardHeader,
@@ -33,6 +33,17 @@ export default function ServiceManageUninstall({ service, onChanged }: { service
     const [error, setError] = useState<string>();
 
     const serviceId = service._hid.toString();
+
+    // The run document is shared by install, update and uninstall — one per service, last writer
+    // wins. The fence only bounds the PAST, so once our uninstall succeeded and the page flipped,
+    // a later install's run would sail right through it and render its log in this card. The
+    // moment the service shows uninstalled, the uninstall run has told its story: drop the fence,
+    // and nothing newer ever belongs to this card again.
+    useEffect(() => {
+        if (!service.installed) {
+            setRunSince(undefined);
+        }
+    }, [service.installed]);
 
     const uninstall = async () => {
         setConfirming(undefined);
