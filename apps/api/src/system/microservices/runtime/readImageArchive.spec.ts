@@ -47,6 +47,22 @@ describe("readImageArchive", () => {
     });
 
 
+    // Bytes must survive as bytes: a png decoded as utf8 is destroyed. Binary files come back
+    // base64 and say so.
+    it("carries a png as base64 instead of mangling it through utf8", async () => {
+        const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff, 0xfe, 0x80]);
+        const pack = tar.pack();
+        pack.entry({ name: 'icon.png' }, pngBytes);
+        pack.finalize();
+
+        const files = await readImageArchive(pack as unknown as NodeJS.ReadableStream, '/repo/app/icon.png');
+
+        expect(files).toHaveLength(1);
+        expect(files[0].encoding).toBe('base64');
+        expect(Buffer.from(files[0].content, 'base64').equals(pngBytes)).toBe(true);
+    });
+
+
     // Asking for a single file yields one entry named after the file itself — there is nothing
     // below it to be relative to.
     it("reads a single file", async () => {

@@ -1,7 +1,12 @@
 import type { IMicroservice } from './Microservice.js';
 import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
-import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus, IServiceMigration, IServiceRelease, IServiceManifest } from 'herp-types';
+import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus, IServiceIcon, IServiceMigration, IServiceRelease, IServiceManifest } from 'herp-types';
+import { Readable } from 'node:stream';
+import AssetService from '../assets/AssetService.js';
+import AssetTypeService from '../assetTypes/AssetTypeService.js';
+import ThumbnailService from '../assets/ThumbnailService.js';
+import MongoAdapter from '../../adapters/MongoAdapter.js';
 import ConfigurationService from '../configurations/ConfigurationService.js';
 import { setConfiguration } from '../configurations/ConfigurationUtils.js';
 import _ from 'lodash';
@@ -538,6 +543,7 @@ class MicroserviceService {
         schema.forbidField("containerStatus");
         schema.forbidField("alias");
         schema.forbidField("updateChecksum");
+        schema.forbidField("icon");
 
         const newMicroservice = schema.build(microserviceConfiguration);
 
@@ -731,7 +737,7 @@ class MicroserviceService {
             throw new ServiceError('badData', 'There is no newer version of this service to install.');
         }
 
-        const { data: response, configurationPath } = await this._readInstallation(microservice);
+        const { data: response, configurationPath, icon } = await this._readInstallation(microservice);
         if (this._installationChecksum(response, pending.version) !== String(microservice.values.updateChecksum)) {
             throw new ServiceError('invalidChecksum', 'The update changed since it was reviewed. Please review it again.');
         }
@@ -876,6 +882,34 @@ class MicroserviceService {
             updateRun.log(serviceHid, 'External service — no container to replace.');
         }
 
+        // A new face travels with a new version, and a version that ships none takes the old one
+        // with it. Best-effort on purpose: an otherwise-done update must not fail over its icon,
+        // so a storage error only logs and keeps the recorded state.
+        let updatedIconHid: string | undefined;
+        let clearIcon = false;
+        const recordedIconHid = String(microservice.values.icon ?? '') || undefined;
+        if (icon) {
+            try {
+                const serviceUser = await UserService.getInstance().getUserByEmail(serviceUserEmail);
+                updatedIconHid = await this._storeServiceIcon(icon, serviceUser._hid.toString(), recordedIconHid);
+                await this._syncServiceUserAvatar(serviceUserEmail, updatedIconHid);
+            } catch (e) {
+                consoleWarn(`Updating the icon of "${microservice.name}" failed — keeping the recorded one: ${e instanceof Error ? e.message : String(e)}`);
+            }
+        } else if (recordedIconHid) {
+            // The asset was the install's own creation, so it goes with the reference — asset
+            // records have no garbage collection that would pick it up later. The reference is
+            // cleared only once the disposal actually happened: cleared-but-not-deleted would be
+            // an orphan no later run could ever reach again.
+            try {
+                await this._syncServiceUserAvatar(serviceUserEmail, undefined);
+                await this._discardIconAsset(recordedIconHid);
+                clearIcon = true;
+            } catch (e) {
+                consoleWarn(`Removing the icon of "${microservice.name}" failed: ${e instanceof Error ? e.message : String(e)}`);
+            }
+        }
+
         // Only now is the new version installed: everything that can fail has run. Built from the
         // *current* record, not the one this method started with — the candidate's registration
         // refreshed version and endpoints, and persisting a stale copy would throw that away.
@@ -886,6 +920,11 @@ class MicroserviceService {
         updated.installationChecksum = String(updated.updateChecksum ?? '');
         updated.updateChecksum = undefined;
         updated.containerId = containerId;
+        if (updatedIconHid) {
+            updated.icon = updatedIconHid;
+        } else if (clearIcon) {
+            updated.icon = undefined;
+        }
 
         const changedMicroservice = current.schema.build(updated, current.values);
         const index = this._microservices.findIndex((entry) => entry._hid.toString() === serviceHid);
@@ -1005,6 +1044,110 @@ class MicroserviceService {
     }
 
 
+    /** The system Image asset type — the one the user avatar field is typed by, which is exactly
+     *  why the icon is stored under it: the same asset serves as the service user's avatar. */
+    private static readonly IMAGE_ASSET_TYPE = 'AssetType.6b0000000000000000000120';
+
+    /**
+     * Store a delivered icon as an Image asset, reusing the record the service already has.
+     *
+     * The blob store is content-addressed, so identical bytes always land on the same key — and a
+     * recorded asset already carrying that key IS this icon, whatever the update delivered it as.
+     * New bytes replace the blob ON that record instead of minting a second one: the hid stays
+     * stable, so the service record and the user avatar keep pointing at the current face — and
+     * nothing orphans, because asset records have no garbage collection to fall to.
+     */
+    private async _storeServiceIcon(icon: IServiceIcon, creatorId: string, existingIconHid?: string): Promise<string> {
+        const assetType = AssetTypeService.getInstance().getAssetTypeById(MicroserviceService.IMAGE_ASSET_TYPE);
+        if (!assetType) {
+            throw new ServiceError('badData', 'The system Image asset type is not available — the icon cannot be stored.');
+        }
+
+        const blob = await AssetService.getInstance().storeBlob(
+            assetType,
+            icon.filename,
+            icon.mimeType,
+            Readable.from(Buffer.from(icon.content, 'base64')),
+        );
+
+        const schema = ContentService.getInstance().getContentSchemaByName("Bundle.60225c7f7b6d3248e45a5f00", "assets");
+
+        if (existingIconHid) {
+            // A reference that no longer resolves — or resolves to a soft-deleted record, which a
+            // findById still returns — is simply gone: a fresh asset takes its place.
+            const existing = await ContentService.getInstance().getByHerpId(new HerpId(existingIconHid)).catch(() => undefined);
+            if (existing && existing.values.deleted !== true) {
+                if ((existing.values.blob as { key?: string } | undefined)?.key === blob.key
+                    && String(existing.values.filename ?? '') === icon.filename) {
+                    return existingIconHid;
+                }
+                await ContentService.getInstance().update(existingIconHid, schema.build({
+                    ...existing.values,
+                    filename: icon.filename,
+                    blob,
+                    updatedBy: creatorId,
+                    updatedAt: new Date(),
+                }, existing.values));
+                // The cached preview is keyed by the hid this replace deliberately keeps — without
+                // this, every viewer keeps meeting the old face.
+                await ThumbnailService.getInstance().remove(existingIconHid).catch(() => undefined);
+                return existingIconHid;
+            }
+        }
+
+        // Assets are tenant-scoped, and a service belongs to the instance: its icon lands in the
+        // default tenant — the oldest one, the same resolution the request layer applies when a
+        // request names none.
+        const tenantSchema = ContentService.getInstance().getContentSchemaByName('system', 'tenants');
+        const tenants = await MongoAdapter.getInstance().findDocuments('system__tenants', tenantSchema, { sort: { createdAt: 1 }, limit: 1 });
+        const tenant = tenants?.[0]?._hid?.toString();
+
+        const asset = await ContentService.getInstance().create(schema.build({
+            assetType: MicroserviceService.IMAGE_ASSET_TYPE,
+            filename: icon.filename,
+            blob,
+            ...(tenant ? { tenant } : {}),
+            createdBy: creatorId,
+            updatedBy: creatorId,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        }));
+        return asset._hid.toString();
+    }
+
+
+    /**
+     * Dispose of an icon asset the service stops referencing: the record and its cached
+     * thumbnail — nothing else would ever collect either. A failing record delete propagates so
+     * the caller can keep the reference for a retry; the thumbnail is best-effort.
+     */
+    private async _discardIconAsset(iconAssetHid: string): Promise<void> {
+        await ContentService.getInstance().deleteByNameAndId('system', 'assets', iconAssetHid);
+        await ThumbnailService.getInstance().remove(iconAssetHid).catch(() => undefined);
+    }
+
+
+    /**
+     * Point the service user's avatar at the icon asset — or away from a removed one.
+     *
+     * The user is the service's face wherever people meet it (comments, createdBy chips, audit
+     * trails), and it has to show what the services list shows. Only a real change is written.
+     */
+    private async _syncServiceUserAvatar(serviceUserEmail: string, iconAssetHid: string | undefined): Promise<void> {
+        const user = await UserService.getInstance().getUserByEmail(serviceUserEmail);
+        if ((String(user.values.avatar ?? '') || undefined) === iconAssetHid) {
+            return;
+        }
+        const schema = ContentService.getInstance().getContentSchemaByName('system', 'users');
+        await ContentService.getInstance().update(user._hid.toString(), schema.build({
+            ...user.values,
+            // null, not undefined: undefined means "unchanged" to an update build — null resets.
+            avatar: iconAssetHid ?? null,
+            updatedAt: new Date(),
+        }, user.values));
+    }
+
+
     /**
      * The one name a managed service's container lives under.
      *
@@ -1066,7 +1209,7 @@ class MicroserviceService {
 
     private async _performInstall(id: string) {
         const microservice = this._getMicroserviceById(id);
-        const { data: response } = await this._readInstallation(microservice);
+        const { data: response, icon } = await this._readInstallation(microservice);
 
         if (!microservice.installationChecksum) {
             throw new ServiceError('noPreinstallCheck', 'The installation was not checked before. Please get install information first.');
@@ -1114,6 +1257,7 @@ class MicroserviceService {
         let userId: HerpId;
         let apiKeyHid = '';
         let apiKeySecret = '';
+        let iconAssetHid: string | undefined;
 
         try {
             // Three answers, three roads. None: create the user. Exactly one: a failed earlier
@@ -1149,9 +1293,43 @@ class MicroserviceService {
                 userId = existingUser._hid;
                 await UserService.getInstance().setServiceRolePermissions(microServiceUserEmail, response.permissions ?? []);
                 installRun.log(serviceHid, 'The service user already existed — kept, its role refreshed, a new api key issued.');
+
+                // Best-effort like the update path: an icon is cosmetic and must not fail an
+                // install. The leftover user's avatar doubles as the dedupe anchor — a failed
+                // earlier run stored the asset but never reached the record write at the end.
+                if (icon) {
+                    try {
+                        let anchor = String(microservice.values.icon ?? '') || undefined;
+                        const avatarHid = String(existingUser.values.avatar ?? '') || undefined;
+                        if (!anchor && avatarHid) {
+                            // The avatar is an ordinary admin-editable field that can point at any
+                            // library asset — only one the service user itself created is the
+                            // failed run's leftover, and only that is the service's to rewrite.
+                            const candidate = await ContentService.getInstance().getByHerpId(new HerpId(avatarHid)).catch(() => undefined);
+                            if (candidate && String(candidate.values.createdBy ?? '') === userId.toString()) {
+                                anchor = avatarHid;
+                            }
+                        }
+                        iconAssetHid = await this._storeServiceIcon(icon, userId.toString(), anchor);
+                        await this._syncServiceUserAvatar(microServiceUserEmail, iconAssetHid);
+                    } catch (error) {
+                        consoleWarn(`Storing the icon of "${microservice.name}" failed — installing without it: ${error instanceof Error ? error.message : String(error)}`);
+                    }
+                }
             } else {
                 microServiceUserPassword = Generator.generate({ length: 32, strict: true, numbers: true, symbols: true });
                 userId = new HerpId('Content__system__users');
+
+                // The asset first, the user second: the avatar reference has to exist when the
+                // user is built, and the asset's creator can reference the minted id already.
+                // Best-effort — an icon is cosmetic and must not fail an install.
+                if (icon) {
+                    try {
+                        iconAssetHid = await this._storeServiceIcon(icon, userId.toString(), String(microservice.values.icon ?? '') || undefined);
+                    } catch (error) {
+                        consoleWarn(`Storing the icon of "${microservice.name}" failed — installing without it: ${error instanceof Error ? error.message : String(error)}`);
+                    }
+                }
 
                 try {
                     await UserService.getInstance().createUser(
@@ -1164,6 +1342,9 @@ class MicroserviceService {
                             language: 'en',
                             roles: [],
                             userType: ["service"],
+                            // The service's face wherever users appear — the same asset the list
+                            // and the manage page show.
+                            ...(iconAssetHid ? { avatar: iconAssetHid } : {}),
                         },
                         {
                             creatorUserId: userId.toString(),
@@ -1171,6 +1352,12 @@ class MicroserviceService {
                         },
                     );
                 } catch (error) {
+                    // A FRESH asset dies with the user that never came to reference it — but a
+                    // reinstall may have deduped onto the hid the record still carries from before
+                    // the uninstall, and that one is not this attempt's to destroy.
+                    if (iconAssetHid && iconAssetHid !== String(microservice.values.icon ?? '')) {
+                        await this._discardIconAsset(iconAssetHid).catch(() => undefined);
+                    }
                     throw new ServiceError('badData', `User could not be created: \n ${error}`);
                 }
             }
@@ -1296,6 +1483,20 @@ class MicroserviceService {
         // The configuration now matches what this container reports. From here the two only drift
         // apart again when a newer image registers, and that difference is the pending update.
         newMicroservice.installedVersion = microservice.values.version;
+        if (iconAssetHid) {
+            newMicroservice.icon = iconAssetHid;
+        } else if (!icon && String(newMicroservice.icon ?? '')) {
+            // A reinstall of a package that ships no icon: the one recorded before the uninstall
+            // is not this version's face — same disposal as an update that drops its icon. Only a
+            // completed disposal clears the reference; a failed one keeps it reachable for later.
+            try {
+                await this._syncServiceUserAvatar(microServiceUserEmail, undefined);
+                await this._discardIconAsset(String(newMicroservice.icon));
+                newMicroservice.icon = undefined;
+            } catch (error) {
+                consoleWarn(`Removing the recorded icon of "${microservice.name}" failed: ${error instanceof Error ? error.message : String(error)}`);
+            }
+        }
 
         const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
 
@@ -1675,6 +1876,13 @@ class MicroserviceService {
             if (index >= 0) {
                 await ConfigurationDAO.getInstance().set({ ...this._microservices[index].values, deleted: true });
                 this._microservices.splice(index, 1);
+            }
+
+            // The icon asset was the install's creation; with the record gone nothing references
+            // it, and asset records have no garbage collection that would pick it up.
+            const iconHid = String(microservice.values.icon ?? '') || undefined;
+            if (iconHid) {
+                await this._discardIconAsset(iconHid).catch(() => undefined);
             }
 
             // The provisioning that created a managed record keeps living in its own map — left

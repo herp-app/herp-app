@@ -197,6 +197,19 @@ export default class MicroserviceSchema extends Schema {
         );
 
         this.setField(
+            'icon',
+            new FieldString({
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'icon',
+                label: 'Icon',
+                description: 'Asset reference of the service icon — written by the core at install, refreshed by updates',
+                optional: true,
+            }),
+        );
+
+        this.setField(
             'containerId',
             new FieldString({
                 type: 'field',

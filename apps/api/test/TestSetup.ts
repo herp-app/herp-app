@@ -26,6 +26,9 @@ import notificationSystemConfiguration from "../src/system/notifications/Notific
 import workflowTaskSystemConfiguration from "../src/system/workflows/tasks/WorkflowTaskSystemConfigurations.js";
 import filterSystemConfiguration from "../src/system/filters/FilterSystemConfigurations";
 import userApiKeysSystemConfiguration from "../src/system/user/UserApiKeysSystemConfigurations.js";
+import assetSystemConfiguration from "../src/system/assets/AssetSystemConfigurations.js";
+import assetTypeSystemConfiguration from "../src/system/assetTypes/AssetTypeSystemConfigurations.js";
+import AssetTypeService from "../src/system/assetTypes/AssetTypeService.js";
 import FieldWidgetService from "../src/system/fieldWidgets/FieldWidgetService";
 import FieldWidgetTypeService from "../src/system/fieldWidgets/FieldWidgetTypeService";
 import MigrationService from "../src/system/migrations/MigrationService";
@@ -173,6 +176,10 @@ export default class TestSetup {
             workflowTaskSystemConfiguration();
             filterSystemConfiguration();
             userApiKeysSystemConfiguration();
+            // The asset plane, the same way bootstrap seeds it — the service icon intake stores
+            // an Image asset at install, and its schema has to exist here like everywhere.
+            assetSystemConfiguration();
+            assetTypeSystemConfiguration();
         }
         await SystemConfigurationService.getInstance().init();
 
@@ -184,6 +191,7 @@ export default class TestSetup {
             await FieldWidgetService.getInstance().init();
             await EntityService.getInstance().init();
             await ContentService.getInstance().init();
+            await AssetTypeService.getInstance().init();
         }
 
 

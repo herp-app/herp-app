@@ -18,6 +18,16 @@ export const MicroserviceInstallSchema = Joi.object().keys({
         bundle: Joi.string().required(),
         version: Joi.string().required(),
     }).unknown().optional(),
+    /**
+     * The service's icon — identity, not installation: it is stripped alongside the manifest
+     * before the consent checksum, and its content is re-validated (type, size, no svg script)
+     * by the shared gate.
+     */
+    icon: Joi.object().keys({
+        filename: Joi.string().required(),
+        mimeType: Joi.string().required(),
+        content: Joi.string().required(),
+    }).optional(),
     configurations: Joi.array().items(
         Joi.object().keys({
             type: Joi.string().required(),

@@ -1,6 +1,6 @@
-import type { IServiceManifest } from 'herp-types';
+import type { IServiceIcon, IServiceManifest } from 'herp-types';
 import type { IServiceFile } from 'herp-types/service';
-import { configurationPathOf, installationDataFromManifest, DEFAULT_PATHS, MANIFEST_FILE, parseManifest } from 'herp-types/service';
+import { configurationPathOf, iconCandidatesOf, installationDataFromManifest, DEFAULT_PATHS, MANIFEST_FILE, parseManifest, validateServiceIcon } from 'herp-types/service';
 import Axios from 'axios';
 import * as Path from 'path';
 import type { IMicroserviceInstallation } from './MicroserviceService.js';
@@ -32,6 +32,11 @@ export interface IInstallationRead {
      * against the image's working directory — so only that source answers it.
      */
     configurationPath?: string;
+    /**
+     * The service's icon, when it ships one. Outside `data` like the manifest: cosmetic identity,
+     * deliberately not part of what the consent checksum covers.
+     */
+    icon?: IServiceIcon;
 }
 
 
@@ -88,14 +93,41 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
     const workdir = (await runtime.workingDirectory(image)) || '/';
     const manifest = await readManifestFromImage(runtime, image);
 
-    // One round trip for all three areas: which folders to ask for is the manifest's to say, and it
-    // has just said it.
+    // One round trip for everything: which folders to ask for is the manifest's to say, and it
+    // has just said it — the icon candidates ride in the same batch.
     const directories = new Map<string, string>();
     for (const area of Object.keys(DEFAULT_PATHS) as Array<keyof typeof DEFAULT_PATHS>) {
         const declared = manifest.paths?.[area] ?? DEFAULT_PATHS[area];
         directories.set(declared, Path.posix.join(workdir, declared));
     }
-    const contents = await runtime.readFiles(image, [...directories.values()]);
+    // resolve, not join: a declared absolute path means that path, the same way
+    // `paths.configuration` is treated below — and the same way the SDK reads it from disk.
+    const iconCandidates = iconCandidatesOf(manifest)
+        .map((candidate) => ({ candidate, absolute: Path.posix.resolve(workdir, candidate) }));
+    const contents = await runtime.readFiles(image, [
+        ...directories.values(),
+        ...iconCandidates.map((entry) => entry.absolute),
+    ]);
+
+    // The first candidate that is there wins; a DECLARED icon that is missing fails the package,
+    // an absent conventional one is simply a service without an icon.
+    let icon: IServiceIcon | undefined;
+    for (const { candidate, absolute } of iconCandidates) {
+        const file = contents.get(absolute)?.[0];
+        if (!file) {
+            continue;
+        }
+        const base64 = file.encoding === 'base64' ? file.content : Buffer.from(file.content, 'utf8').toString('base64');
+        try {
+            icon = validateServiceIcon(Path.posix.basename(candidate), base64, `${image}:${candidate}`);
+        } catch (e) {
+            throw new ServiceError('badData', e instanceof Error ? e.message : String(e));
+        }
+        break;
+    }
+    if (!icon && manifest.icon) {
+        throw new ServiceError('badData', `"${MANIFEST_FILE}" declares icon as "${manifest.icon}", but that file is not in the image`);
+    }
 
     const read = (directory: string): Array<IServiceFile> | undefined => {
         const absolute = directories.get(directory);
@@ -114,6 +146,7 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
         // Outside the validated payload on purpose: it is not something the service delivers, it is
         // something the core worked out about the image so it can mount where the service reads.
         configurationPath: Path.posix.resolve(workdir, configurationPathOf(manifest)),
+        icon,
     };
 }
 
@@ -131,6 +164,19 @@ function validate(data: unknown): IInstallationRead {
         throw new ServiceError('badData', valid.error.annotate());
     }
 
-    const { manifest, ...installation } = valid.value as IMicroserviceInstallation & { manifest?: IServiceManifest };
-    return { manifest, data: installation };
+    // Manifest and icon travel alongside the installation, never inside it: both are identity,
+    // and the consent checksum must cover what a service DOES, not what it looks like. The icon
+    // is re-validated here — an external service's answer is as untrusted as an image.
+    const { manifest, icon: rawIcon, ...installation } = valid.value as IMicroserviceInstallation & { manifest?: IServiceManifest; icon?: IServiceIcon };
+
+    let icon: IServiceIcon | undefined;
+    if (rawIcon) {
+        try {
+            icon = validateServiceIcon(rawIcon.filename, rawIcon.content, 'the service\'s install answer');
+        } catch (e) {
+            throw new ServiceError('badData', e instanceof Error ? e.message : String(e));
+        }
+    }
+
+    return { manifest, data: installation, icon };
 }

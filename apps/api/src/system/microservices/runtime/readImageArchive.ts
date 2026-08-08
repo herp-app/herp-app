@@ -19,6 +19,12 @@ const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
 /** Entries accepted from one archive, so a million empty files cannot exhaust the heap either. */
 const MAX_ENTRIES = 2000;
 
+/** Extensions whose bytes must survive as bytes — decoding a png as utf8 destroys it. */
+const BINARY_EXTENSIONS = ['.png'];
+
+const isBinaryFile = (name: string): boolean =>
+    BINARY_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension));
+
 
 /**
  * Collect the regular files from a docker archive stream.
@@ -72,7 +78,10 @@ export async function readImageArchive(stream: NodeJS.ReadableStream, requested:
                 chunks.push(chunk);
             });
             entryStream.on('end', () => {
-                files.push({ name, content: Buffer.concat(chunks).toString('utf8') });
+                const bytes = Buffer.concat(chunks);
+                files.push(isBinaryFile(name)
+                    ? { name, content: bytes.toString('base64'), encoding: 'base64' }
+                    : { name, content: bytes.toString('utf8') });
                 next();
             });
             entryStream.on('error', fail);

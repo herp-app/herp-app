@@ -10,6 +10,10 @@ import MicroserviceService, { type IMicroserviceInstallation } from './Microserv
 import type User from '../user/User.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
 import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
+import AssetService from '../assets/AssetService.js';
+import AssetTypeService from '../assetTypes/AssetTypeService.js';
+import ContentService from '../content/ContentService.js';
+import type AssetType from '../assetTypes/AssetType.js';
 import ContentGenerator from '../../../test/ContentGenerator.js';
 import * as yaml from 'js-yaml';
 import * as Fs from 'fs';
@@ -811,6 +815,103 @@ describe('Microservice Service Tests', () => {
                     await service.registerMicroservice({ ...registration('ignored'), version: '1.4.0' });
                     await expect(retrying).resolves.toMatchObject({ updated: true, version: '1.4.0' });
                 });
+
+
+                /** The candidate registers itself once it ran — the gate the update waits behind. */
+                const registerOnCandidate = (service: MicroserviceService, version: string): void => {
+                    const originalRun = runtime.run.bind(runtime);
+                    runtime.run = async (spec) => {
+                        const info = await originalRun(spec);
+                        if (spec.name.endsWith('-next')) {
+                            setTimeout(() => { void service.registerMicroservice({ ...registration('ignored'), version }); }, 50);
+                        }
+                        return info;
+                    };
+                };
+
+
+                // A changed icon replaces the bytes ON the recorded asset: the hid stays stable, so
+                // the record and the user avatar keep showing the current face — and no orphan
+                // records pile up, because asset records have no garbage collection.
+                it('replaces the icon bytes on the recorded asset instead of minting a second one', async () => {
+                    const { service, id } = await installed();
+                    const iconHid = 'Content__system__assets.5e46457051e6aab371ec0001';
+                    service.getMicroserviceById(id).values.icon = iconHid;
+                    packaged({ version: '1.4.0' }, {
+                        'icon.svg': [{ name: 'icon.svg', content: '<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>' }],
+                    });
+
+                    const storeBlob = test.spy(AssetService.getInstance(), 'storeBlob').mockImplementation(
+                        async () => ({ key: 'blob-key-b', size: 42, mimeType: 'image/svg+xml', checksum: 'blob-key-b' }),
+                    );
+                    const readUser = test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+                        async () => ({ _hid: new HerpId('Content__system__users'), values: { userType: ['service'], avatar: iconHid } } as unknown as User),
+                    );
+                    const readRecorded = test.spy(ContentService.getInstance(), 'getByHerpId').mockImplementation(
+                        async () => ({ values: { blob: { key: 'blob-key-a' } } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>),
+                    );
+                    const replaceRecord = test.spy(ContentService.getInstance(), 'update').mockImplementation(
+                        async (contentId, content) => content,
+                    );
+
+                    await service.getUpdateInfo(id);
+                    registerOnCandidate(service, '1.4.0');
+                    await expect(service.updateMicroservice(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+                    expect(replaceRecord).toHaveBeenCalledTimes(1);
+                    expect(replaceRecord.mock.calls[0][0]).toBe(iconHid);
+                    const assetCreates = test.mocks.MongoAdapter.createDocument.mock.calls
+                        .filter((call) => String(call[0]).endsWith('__assets'));
+                    expect(assetCreates).toHaveLength(0);
+                    expect(String(service.getMicroserviceById(id).values.icon)).toBe(iconHid);
+
+                    storeBlob.mockRestore();
+                    readUser.mockRestore();
+                    readRecorded.mockRestore();
+                    replaceRecord.mockRestore();
+                });
+
+
+                // A version that ships no icon takes the recorded one with it: reference cleared,
+                // avatar cleared, asset deleted — nothing else would ever collect it.
+                it('clears the icon when the new version ships none', async () => {
+                    const { service, id } = await installed();
+                    const iconHid = 'Content__system__assets.5e46457051e6aab371ec0002';
+                    service.getMicroserviceById(id).values.icon = iconHid;
+                    packaged({ version: '1.4.0' });
+
+                    const readUser = test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+                        async () => ({ _hid: new HerpId('Content__system__users.5e46457051e6aab371ec0044'), values: {
+                            email: 'shipping-svc@herp.app',
+                            username: 'shipping-svc',
+                            realName: 'Shipping',
+                            language: 'en',
+                            roles: [],
+                            userType: ['service'],
+                            avatar: iconHid,
+                        } } as unknown as User),
+                    );
+                    const writeUser = test.spy(ContentService.getInstance(), 'update').mockImplementation(
+                        async (contentId, content) => content,
+                    );
+                    const removeAsset = test.spy(ContentService.getInstance(), 'deleteByNameAndId').mockImplementation(
+                        async () => ({} as unknown as Awaited<ReturnType<ContentService['deleteByNameAndId']>>),
+                    );
+
+                    await service.getUpdateInfo(id);
+                    registerOnCandidate(service, '1.4.0');
+                    await expect(service.updateMicroservice(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+                    expect(service.getMicroserviceById(id).values.icon).toBeUndefined();
+                    expect(removeAsset).toHaveBeenCalledWith('system', 'assets', iconHid);
+                    expect(writeUser).toHaveBeenCalledTimes(1);
+                    const rewritten = writeUser.mock.calls[0][1] as { values: { avatar?: string } };
+                    expect(rewritten.values.avatar).toBeUndefined();
+
+                    readUser.mockRestore();
+                    writeUser.mockRestore();
+                    removeAsset.mockRestore();
+                });
             });
         });
     });
@@ -1254,6 +1355,139 @@ describe('Microservice Service Tests', () => {
                 }]]]));
 
                 await expect(service.reapplyConfiguration(id)).rejects.toThrow(/no longer matches/);
+            });
+
+
+            // The icon travels with the package, becomes an Image asset at install, lands on the
+            // record and as the service user's avatar — one face everywhere.
+            it('stores a shipped icon as an asset, on the record and as the user avatar', async () => {
+                const service = MicroserviceService.getInstance();
+                runtime.imageFiles.set(IMAGE, new Map([
+                    [`${WORKDIR}/manifest.yml`, [{
+                        name: 'manifest.yml',
+                        content: yaml.dump({
+                            name: 'shipping-svc',
+                            label: 'Shipping',
+                            hid: 'Microservice.5e464570b8bb5fe826744444',
+                            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                            version: '1.0.0',
+                        }),
+                    }]],
+                    [`${WORKDIR}/icon.svg`, [{
+                        name: 'icon.svg',
+                        content: '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>',
+                    }]],
+                ]));
+                // Real asset-type gate, mocked blob store — the disk half has no place in a unit test.
+                const storeBlob = test.spy(AssetService.getInstance(), 'storeBlob').mockImplementation(
+                    async () => ({ key: 'blob-key', size: 42, mimeType: 'image/svg+xml', checksum: 'blob-key' }),
+                );
+                // The default tenant the asset is filed under.
+                test.mocks.MongoAdapter.findDocuments.mockImplementation(
+                    async (collection: string) => collection === 'system__tenants'
+                        ? [{ _hid: 'Content__system__tenants.5e46457051e6aab371ec9999' }]
+                        : [],
+                );
+
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                await service.awaitProvisioning(provisioningId);
+                const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+                const id = added._hid.toString();
+
+                await service.getInstallInfo(id);
+                await service.installMicroservice(id);
+
+                expect(storeBlob).toHaveBeenCalledTimes(1);
+                const iconHid = String(service.getMicroserviceById(id).values.icon);
+                expect(iconHid).toMatch(/^Content__system__assets\./);
+
+                const createdUser = test.mocks.UserService.createUser.mock.calls[0][0] as { avatar?: string };
+                expect(createdUser.avatar).toBe(iconHid);
+
+                storeBlob.mockRestore();
+            });
+
+
+            // A failed install has stored the asset but never reached the record write at the end —
+            // the leftover user's avatar is the surviving reference, and the retry anchors its
+            // dedupe on it instead of minting a duplicate record for the same bytes.
+            it('reuses the icon asset a failed attempt left on the service user', async () => {
+                const service = MicroserviceService.getInstance();
+                runtime.imageFiles.set(IMAGE, new Map([
+                    [`${WORKDIR}/manifest.yml`, [{
+                        name: 'manifest.yml',
+                        content: yaml.dump({
+                            name: 'shipping-svc',
+                            label: 'Shipping',
+                            hid: 'Microservice.5e464570b8bb5fe826744444',
+                            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                            version: '1.0.0',
+                        }),
+                    }]],
+                    [`${WORKDIR}/icon.svg`, [{
+                        name: 'icon.svg',
+                        content: '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>',
+                    }]],
+                ]));
+                test.spy(AssetService.getInstance(), 'storeBlob').mockImplementation(
+                    async () => ({ key: 'blob-key', size: 42, mimeType: 'image/svg+xml', checksum: 'blob-key' }),
+                );
+                test.mocks.MongoAdapter.findDocuments.mockImplementation(
+                    async (collection: string) => collection === 'system__tenants'
+                        ? [{ _hid: 'Content__system__tenants.5e46457051e6aab371ec9999' }]
+                        : [],
+                );
+
+                const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                await service.awaitProvisioning(provisioningId);
+                const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+                const id = added._hid.toString();
+                await service.getInstallInfo(id);
+
+                // The first attempt dies at the container, after asset and user exist.
+                const originalRun = runtime.run.bind(runtime);
+                let failNextRun = true;
+                runtime.run = async (spec) => {
+                    if (failNextRun) {
+                        failNextRun = false;
+                        throw new ServiceError('runtimeError', 'no disk left');
+                    }
+                    return originalRun(spec);
+                };
+                await expect(service.installMicroservice(id)).rejects.toThrow('no disk left');
+                const iconHid = String((test.mocks.UserService.createUser.mock.calls[0][0] as { avatar?: string }).avatar);
+                expect(service.getMicroserviceById(id).values.icon).toBeUndefined();
+
+                // The retry adopts the user — and with it the asset its avatar still references.
+                // The anchor is accepted only because the asset was created BY this very user;
+                // an admin-linked library asset would be left alone.
+                const reuseUserHid = 'Content__system__users.5e46457051e6aab371ec0055';
+                const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
+                const readUser = test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+                    async () => ({ _hid: new HerpId(reuseUserHid), values: { userType: ['service'], avatar: iconHid } } as unknown as User),
+                );
+                const roleRefresh = test.spy(UserService.getInstance(), 'setServiceRolePermissions').mockImplementation(async () => true);
+                const readRecorded = test.spy(ContentService.getInstance(), 'getByHerpId').mockImplementation(
+                    async () => ({ values: {
+                        blob: { key: 'blob-key' },
+                        filename: 'icon.svg',
+                        createdBy: reuseUserHid,
+                    } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>),
+                );
+
+                await service.getInstallInfo(id);
+                await service.installMicroservice(id);
+
+                expect(String(service.getMicroserviceById(id).values.icon)).toBe(iconHid);
+                const assetCreates = test.mocks.MongoAdapter.createDocument.mock.calls
+                    .filter((call) => String(call[0]).endsWith('__assets'));
+                expect(assetCreates).toHaveLength(1);
+
+                countUsers.mockRestore();
+                readUser.mockRestore();
+                roleRefresh.mockRestore();
+                readRecorded.mockRestore();
+                test.mocks.AssetService.storeBlob.mockRestore();
             });
 
 
