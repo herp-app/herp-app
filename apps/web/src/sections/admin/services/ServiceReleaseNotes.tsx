@@ -74,9 +74,24 @@ const RELEASE_NOTE_OPTIONS = {
     },
 };
 
+/**
+ * CommonMark reads up to three leading spaces as insignificant; markdown-to-jsx does not, and a
+ * note whose lines all carry the same accidental indent renders its headings as literal text. The
+ * indent every non-blank line shares is removed (capped at three — four is a code block and stays
+ * one); relative indentation, which nested lists depend on, survives.
+ */
+function dedent(markdown: string): string {
+    const lines = markdown.split("\n");
+    const indents = lines
+        .filter((line) => line.trim().length > 0)
+        .map((line) => (/^ */.exec(line) as RegExpExecArray)[0].length);
+    const common = indents.length ? Math.min(3, ...indents) : 0;
+    return common > 0 ? lines.map((line) => line.slice(common)).join("\n") : markdown;
+}
+
 /** The markdown of one note. Compiled in a memo — `compiler` re-parses on every call. */
 function ReleaseNoteBody({ markdown }: { markdown: string }) {
-    const content = useMemo(() => compiler(markdown, RELEASE_NOTE_OPTIONS), [markdown]);
+    const content = useMemo(() => compiler(dedent(markdown), RELEASE_NOTE_OPTIONS), [markdown]);
 
     return (
         <Box sx={{ pl: 4, pr: 1, pb: 1, "& ul, & ol": { pl: 3, m: 0 }, "& li": { typography: "body2" } }}>
