@@ -13,6 +13,8 @@ export interface EntityConfig {
     label: string;
     description?: string;
     fields: Record<string, string>;
+    /** The entity's remaining configuration (flags, default menu/display, search) — see ENTITY_KEYS. */
+    [key: string]: unknown;
 }
 
 export interface FieldConfig {

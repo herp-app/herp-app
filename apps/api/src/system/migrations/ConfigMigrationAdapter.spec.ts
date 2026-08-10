@@ -137,16 +137,38 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
-        it('should skip if entity already exists (idempotent)', async () => {
+        it('should update an existing entity and leave its fields map alone', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, { title: TEST_FIELD_HID });
+
+            await adapter.ensureEntity({
+                name: 'product',
+                bundle: 'masterdata',
+                label: 'Changed Label',
+                description: 'Now with a description',
+                tenantScoped: true,
+            });
+
+            const entity = readYaml<Record<string, unknown>>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.label).toBe('Changed Label');
+            expect(entity.description).toBe('Now with a description');
+            expect(entity.tenantScoped).toBe(true);
+            expect(entity._hid).toBe(TEST_ENTITY_HID);
+            // The fields map belongs to the field operations — an entity upsert never rewrites it,
+            // so a locally added field survives a delivery that knows nothing about it.
+            expect(entity.fields).toEqual({ title: TEST_FIELD_HID });
+        });
+
+
+        it('should delete a cleared optional key rather than storing it empty', async () => {
             await createBundle(tmpDir, 'masterdata');
             await createEntity(tmpDir, 'masterdata', 'product');
+            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', description: 'Temporary' });
 
-            // Should not throw
-            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', label: 'Changed Label' });
+            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', description: '' });
 
-            // Original entity should be unchanged
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
-            expect(entity.label).toBe('product'); // original label, NOT 'Changed Label'
+            const entity = readYaml<Record<string, unknown>>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity).not.toHaveProperty('description');
         });
 
 

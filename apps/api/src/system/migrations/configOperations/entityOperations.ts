@@ -2,26 +2,25 @@ import * as Fs from 'fs';
 import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
 import { consoleLog } from '../../utils/helper.js';
 import type { ConfigOperationContext, EntityConfig } from './types.js';
-import { ensureBundleExists, findBundleHid, findEntity, createEntityFile } from './helpers.js';
+import { ensureBundleExists, findBundleHid, findEntity, createEntityFile, writeEntityBack, configChangeKind } from './helpers.js';
 
 
 /**
- * Note what this reports for an entity that exists: `unchanged`, whatever the operation carries.
+ * Every persisted Entity key must be listed here AND handled in {@link ensureEntity} — otherwise the
+ * field silently never reaches the yml (see CLAUDE.md config-migration rule).
  *
- * That is not an oversight but a faithful reading of {@link ensureEntity}, which skips an entity it
- * finds — so a shipped label or description never reaches one that is already there. Saying
- * "unchanged" is therefore correct about what *happens*, and the review is the place where a service
- * author will notice that it is not what they expected.
+ * `fields` is deliberately absent, and the only key of an entity this operation never writes: the
+ * map is rebuilt additively by `ensureField`/`ensureFieldInEntity`, one dock at a time, so a field
+ * added by an operator or by another service survives a delivery that knows nothing about it.
  */
+export const ENTITY_KEYS = ['label', 'description', 'tenantScoped', 'versionSnapshot', 'defaultMenu', 'defaultDisplay', 'search'];
+
+/** Flags whose `false` is a value, not a cleared field — writing them keeps the change detection stable. */
+const ENTITY_FLAG_KEYS = new Set(['tenantScoped', 'versionSnapshot']);
+
+
 export async function entityChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
-    let bundleHid: string;
-    try {
-        bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
-    } catch {
-        return 'create'; // Bundle doesn't exist → neither does the entity
-    }
-    const existing = await findEntity(ctx, params.name, bundleHid);
-    return existing ? 'unchanged' : 'create';
+    return configChangeKind(ctx, 'entity', params, ENTITY_KEYS);
 }
 
 
@@ -55,17 +54,67 @@ export async function renameEntityChangeKind(ctx: ConfigOperationContext, params
 }
 
 
+/**
+ * The entity's own configuration as it goes into a yml — every {@link ENTITY_KEYS} entry the
+ * operation carries, minus the two the file layout owns (`label` is written by the caller, and a
+ * cleared optional value means the key goes away rather than being stored empty).
+ */
+function entityValues(params: IMigrationOperationParams): Record<string, unknown> {
+    const values: Record<string, unknown> = {};
+    for (const key of ENTITY_KEYS) {
+        if (key === 'label' || key === 'description' || params[key] === undefined) continue;
+        if (!isCleared(key, params[key])) values[key] = params[key];
+    }
+    return values;
+}
+
+/**
+ * Empty in every shape a payload clears to — mirrors the writers' delete-the-key rule.
+ *
+ * A flag is the exception: `false` is what it means, not the absence of an answer, so only a
+ * genuinely absent value clears one. Reading `false` as empty would delete the key the operation
+ * just asked for and make every following save report a change again.
+ */
+function isCleared(key: string, value: unknown): boolean {
+    if (value === null || value === undefined) return true;
+    if (ENTITY_FLAG_KEYS.has(key)) return false;
+    return value === ''
+        || (Array.isArray(value) && value.length === 0)
+        || (typeof value === 'object' && Object.keys(value as object).length === 0);
+}
+
+
+/**
+ * Create-or-update, like every other `ensureX`: an entity that is already there has its own
+ * configuration brought in line with the operation.
+ *
+ * That includes a delivered one — a service shipping its bundle a second time writes its label and
+ * flags over whatever the target instance holds, which is the same deal every other config type
+ * already offers. What it never touches is the `fields` map (see {@link ENTITY_KEYS}), so locally
+ * added fields are never lost to a delivery.
+ */
 export async function ensureEntity(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { name, bundle, label, description } = params;
     const bundleHid = await ensureBundleExists(ctx, bundle);
 
     const existing = await findEntity(ctx, name, bundleHid);
     if (existing) {
-        consoleLog(`Entity "${name}" already exists in bundle "${bundle}", skipping`);
+        const data = existing.data;
+        // A label is the one key that is never dropped — an entity without one has nothing to be
+        // called. Everything else: an empty value means the field was cleared, so the yml key goes
+        // away rather than being stored empty, which is what the change detection expects to find.
+        if (label !== undefined && !isCleared('label', label)) data.label = label;
+        for (const key of ENTITY_KEYS) {
+            if (key === 'label' || params[key] === undefined) continue;
+            if (isCleared(key, params[key])) delete data[key];
+            else data[key] = params[key];
+        }
+        await writeEntityBack(ctx, existing);
+        consoleLog(`Updated entity "${name}" in bundle "${bundle}"`);
         return;
     }
 
-    await createEntityFile(ctx, name, bundle, bundleHid, label || name, description, params._hid as string);
+    await createEntityFile(ctx, name, bundle, bundleHid, label || name, description, params._hid as string, entityValues(params));
 }
 
 
@@ -78,7 +127,7 @@ export async function createEntity(ctx: ConfigOperationContext, params: IMigrati
         throw new Error(`Entity "${name}" already exists in bundle "${bundle}"`);
     }
 
-    await createEntityFile(ctx, name, bundle, bundleHid, label || name, description, params._hid as string);
+    await createEntityFile(ctx, name, bundle, bundleHid, label || name, description, params._hid as string, entityValues(params));
 }
 
 

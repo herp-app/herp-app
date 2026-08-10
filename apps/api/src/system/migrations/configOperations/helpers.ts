@@ -71,6 +71,8 @@ export async function createEntityFile(
     label: string,
     description?: string,
     entityHid?: string,
+    /** The entity's remaining configuration keys, already filtered by the caller. */
+    extraValues?: Record<string, unknown>,
 ): Promise<void> {
     const hid = entityHid || generateNewId('Entity').toString();
     const entityData: EntityConfig = {
@@ -82,6 +84,9 @@ export async function createEntityFile(
         fields: {},
     };
     if (description) entityData.description = description;
+    for (const [key, value] of Object.entries(extraValues ?? {})) {
+        entityData[key] = value;
+    }
 
     const dirPath = Path.join(ctx.configurationsPath, bundleName, pluralizeType('entity'));
     await Fs.promises.mkdir(dirPath, { recursive: true });
