@@ -1,5 +1,5 @@
 import type { IMicroservice } from "herp-types";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -16,6 +16,7 @@ import ReplayIcon from "@mui/icons-material/Replay";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import Config from "../../../Config";
 import T, { useT } from "../../../components/translation/Translation";
+import { Modal } from "../../../app/modal/Modal";
 import ServiceInstallProgress from "./ServiceInstallProgress";
 
 type LifecycleAction = "start" | "stop" | "restart" | "redeploy";
@@ -64,24 +65,17 @@ export default function ServiceManageLifecycle({ service, onChanged }: { service
     const [reapplying, setReapplying] = useState(false);
     const [reapplied, setReapplied] = useState(false);
 
-    // The way out.
+    // The way out. The run itself lives in a modal — a process with a log deserves the window the
+    // install and update flows already give it, not a corner of a card.
     const [confirming, setConfirming] = useState<"uninstall" | "remove">();
+    const [uninstallOpen, setUninstallOpen] = useState(false);
     const [uninstalling, setUninstalling] = useState(false);
+    const [uninstallDone, setUninstallDone] = useState(false);
+    const [uninstallError, setUninstallError] = useState<string>();
     const [runSince, setRunSince] = useState<number>();
     const [removed, setRemoved] = useState(false);
 
     const [error, setError] = useState<string>();
-
-    // The run document is shared by install, update and uninstall — one per service, last writer
-    // wins. The fence only bounds the PAST, so once our uninstall succeeded and the page flipped,
-    // a later install's run would sail right through it and render its log in this card. The
-    // moment the service shows uninstalled, the uninstall run has told its story: drop the fence,
-    // and nothing newer ever belongs to this card again.
-    useEffect(() => {
-        if (!service.installed) {
-            setRunSince(undefined);
-        }
-    }, [service.installed]);
 
     const runContainerAction = async (action: LifecycleAction) => {
         setPendingAction(action);
@@ -113,14 +107,17 @@ export default function ServiceManageLifecycle({ service, onChanged }: { service
 
     const uninstall = async () => {
         setConfirming(undefined);
+        setUninstallOpen(true);
         setUninstalling(true);
+        setUninstallDone(false);
+        setUninstallError(undefined);
         setRunSince(Date.now());
-        setError(undefined);
         try {
             await Axios.post(`${Config.backend_uri}/services/${serviceId}/uninstall`);
+            setUninstallDone(true);
             onChanged();
         } catch (e) {
-            setError(messageOf(e, "Uninstall failed"));
+            setUninstallError(messageOf(e, "Uninstall failed"));
             // A request refused before the run ever started (guards, a concurrent update) has no
             // run newer than the fence — the progress would spin forever under the error. The
             // alert carries the reason; the fence goes.
@@ -128,6 +125,15 @@ export default function ServiceManageLifecycle({ service, onChanged }: { service
         } finally {
             setUninstalling(false);
         }
+    };
+
+    // Closing drops the fence with the modal: the run document is shared by install, update and
+    // uninstall — one per service, last writer wins — and a later install's run would otherwise
+    // sail right through the fence and render its log as this uninstall's.
+    const closeUninstall = () => {
+        setUninstallOpen(false);
+        setRunSince(undefined);
+        setUninstallError(undefined);
     };
 
     const remove = async () => {
@@ -279,11 +285,36 @@ export default function ServiceManageLifecycle({ service, onChanged }: { service
                     )}
                 </Box>
 
-                {(uninstalling || runSince !== undefined) && (
-                    <Box sx={{ mt: 2 }}>
+                {/* The running uninstall, in the same kind of window install and update get. No
+                    backdrop close, and while it runs canClose vetoes X, Escape and crumbs too —
+                    the dialog is the window onto a process that must not lose its watcher. */}
+                <Modal
+                    open={uninstallOpen}
+                    label={t("Uninstall service")}
+                    size="md"
+                    onClose={closeUninstall}
+                    closeOnBackdrop={false}
+                    canClose={() => !uninstalling}
+                    showApply={false}
+                >
+                    <Box sx={{ p: 2 }}>
                         <ServiceInstallProgress serviceId={serviceId} since={runSince} placeholder={t("Uninstalling…")} />
+
+                        {!uninstalling && uninstallError && (
+                            <Alert severity="error" sx={{ mt: 2 }}>{uninstallError}</Alert>
+                        )}
+                        {!uninstalling && uninstallDone && (
+                            <Alert severity="success" sx={{ mt: 2 }}>
+                                {t("The service was uninstalled. Its record stays in the list, ready for a reinstall.")}
+                            </Alert>
+                        )}
+                        {!uninstalling && (
+                            <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 2 }}>
+                                <Button variant="contained" onClick={closeUninstall}>{t("Close")}</Button>
+                            </Box>
+                        )}
                     </Box>
-                )}
+                </Modal>
 
                 <Dialog open={confirming !== undefined} onClose={() => setConfirming(undefined)}>
                     <DialogTitle>
