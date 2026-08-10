@@ -14,6 +14,12 @@ export function pluginAuth(fastify: FastifyInstance) {
         /^\/api\/install/,
         "/api/startRunner",
         "/api/services/register",
+        // A liveness probe carries no data — and the core updater polls it from a container
+        // that has no credentials to present.
+        "/api/health",
+        // The update candidate's report: it has no user (it never installed one), what it has is
+        // the one-time token the running update injected — the handler refuses everything else.
+        "/api/system/update/report",
 
         // Service request authentication
         /^\/api\/services\/[^/]+\/embedded-token$/,

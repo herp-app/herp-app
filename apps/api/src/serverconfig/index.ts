@@ -135,9 +135,30 @@ export interface IContainerRuntimeConfiguration {
    * How often the core pulls every installed managed service's image to discover new versions
    * (milliseconds, default 3600000 — hourly). `0` turns the sweep off; updates are then only
    * discovered when the operator checks by hand. Discovery pulls, but never installs: a found
-   * version becomes a pending update the operator still reviews.
+   * version becomes a pending update the operator still reviews. The core's own update discovery
+   * shares this knob.
    */
   updateCheckIntervalMs?: number;
+  /**
+   * The core's own container, for self-update. Normally left unset: the core inspects its own
+   * hostname — inside a container that is the short container id — and follows the image
+   * reference that container was created from, so the operator's compose file stays the single
+   * place the channel is chosen.
+   */
+  core?: {
+    /** Container name/id of the core itself. Set only when autodetection cannot work, e.g. a
+     *  compose file that assigns a custom `hostname` differing from the container name. */
+    containerName?: string;
+    /** Image reference the core follows for updates, overriding the one its container was
+     *  created from. */
+    image?: string;
+    /**
+     * How long the core update waits for its candidate to boot, apply its migrations and report
+     * itself (milliseconds, default 300000). Larger than the services' knob on purpose: the
+     * candidate runs the whole system boot plus every shipped migration of the jump.
+     */
+    updateConfirmTimeoutMs?: number;
+  };
 }
 
 export interface IBlobConfiguration {

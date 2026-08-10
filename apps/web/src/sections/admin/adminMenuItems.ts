@@ -1,4 +1,5 @@
 import type {IMenu } from "herp-types";
+import { SYSTEM_MENU_HID } from "herp-types";
 
 export function getAdminMenu(name: string): IMenu {
     const found = adminMenuItems.find(menu => menu.name === name);
@@ -643,15 +644,17 @@ const adminMenuItems: Array<IMenu> = [
         }
     },
 
-    // SYSTEM LOG MESSAGES
+    // SYSTEM LOG MESSAGES — the log viewer is an admin route the menu system cannot express, so
+    // this stays a web-side item; its parent is the api-served "System" menu (a system
+    // configuration linking the System dashboard), under which it renders as "Logs".
     {
         _hid: "Menu.67d0a1b2c3e4f5a6b7c8d901",
         type: "menu",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-        label: "System Logs",
+        label: "Logs",
         name: "systemLogMessages",
         icon: "terminal",
-        parent: "Menu.639830ae97358f8ef3d26835",
+        parent: SYSTEM_MENU_HID,
         action: {
             _hid: "Field__block__fields.67d0a1b2c3e4f5a6b7c8d902",
             link: {

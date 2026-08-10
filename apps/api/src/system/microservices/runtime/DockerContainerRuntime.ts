@@ -4,6 +4,8 @@ import type { ContainerInfo, ContainerSpec, IContainerRuntime } from "./Containe
 import { ContainerState } from "./ContainerRuntime.js";
 import ServiceError from "../ServiceError.js";
 import { readImageArchive } from "./readImageArchive.js";
+import type { IContainerCloneOverrides } from "./containerClone.js";
+import { deriveCreateOptions } from "./containerClone.js";
 
 /** Docker `State.Status` strings that do NOT map 1:1 onto our vocabulary. Any status that already
  *  matches a {@link ContainerState} value is used verbatim; anything unrecognized falls back to Unknown. */
@@ -176,6 +178,29 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         }
     }
 
+    public async runFrom(sourceContainerId: string, overrides: IContainerCloneOverrides): Promise<ContainerInfo> {
+        let source: Docker.ContainerInspectInfo;
+        try {
+            source = await this._docker.getContainer(sourceContainerId).inspect();
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            throw new ServiceError("runtimeError", `Could not inspect ${sourceContainerId} to derive a container from it: ${message}`);
+        }
+
+        let container: Docker.Container | undefined;
+        try {
+            container = await this._docker.createContainer(deriveCreateOptions(source, overrides));
+            await container.start();
+            return { containerId: container.id, state: ContainerState.Running, address: overrides.name, image: overrides.image };
+        } catch (error) {
+            if (container) {
+                await container.remove({ force: true }).catch(() => undefined);
+            }
+            const message = error instanceof Error ? error.message : String(error);
+            throw new ServiceError("runtimeError", `Could not run ${overrides.image} derived from ${sourceContainerId}: ${message}`);
+        }
+    }
+
     public async start(containerId: string): Promise<void> {
         await this._lifecycle(containerId, (container) => container.start());
     }
@@ -196,7 +221,16 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         try {
             const info = await this._docker.getContainer(containerId).inspect();
             const address = info.Name ? info.Name.replace(/^\//, "") : undefined;
-            return { containerId, state: toContainerState(info.State?.Status ?? ""), address };
+            return {
+                // Canonical id, not the handle: inspect accepts a name or a short id (the core's
+                // self-detection passes its own hostname), and callers deserve the real id back.
+                containerId: info.Id ?? containerId,
+                state: toContainerState(info.State?.Status ?? ""),
+                address,
+                // Config.Image keeps the reference the container was created with (tag included);
+                // info.Image would be the content digest, which nothing can follow for updates.
+                image: info.Config?.Image || undefined,
+            };
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
             throw new ServiceError("runtimeError", `Could not inspect ${containerId}: ${message}`);

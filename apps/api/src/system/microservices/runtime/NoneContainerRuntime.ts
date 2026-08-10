@@ -1,5 +1,6 @@
 import type { IServiceFile } from "herp-types/service";
 import type { ContainerInfo, ContainerSpec, IContainerRuntime } from "./ContainerRuntime.js";
+import type { IContainerCloneOverrides } from "./containerClone.js";
 import ServiceError from "../ServiceError.js";
 
 /**
@@ -32,6 +33,10 @@ export default class NoneContainerRuntime implements IContainerRuntime {
     }
 
     public async run(_spec: ContainerSpec): Promise<ContainerInfo> {
+        return this._disabled();
+    }
+
+    public async runFrom(_sourceContainerId: string, _overrides: IContainerCloneOverrides): Promise<ContainerInfo> {
         return this._disabled();
     }
 

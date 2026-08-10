@@ -10,6 +10,7 @@ export * from './Hid.js';
 export * from './general.js';
 export * from './app.js';
 export * from './IMicroservice.js';
+export * from './ICoreUpdate.js';
 export * from './IServiceManifest.js';
 export * from './IServiceInstallRun.js';
 export * from './IServiceRelease.js';

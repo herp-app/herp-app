@@ -13,7 +13,7 @@ import UserService from '../../../system/user/UserService.js';
  * newer version, not reviewed, review gone stale. Both go out with `readableOnUi: false` because the
  * update card renders the reason in place, the way the installation card does.
  */
-function replyServiceError(reply: FastifyReply, error: ServiceError): void {
+export function replyServiceError(reply: FastifyReply, error: ServiceError): void {
     const unreachable = ['noConnection', 'runtimeUnavailable', 'runtimeError'].includes(error.status);
     reply.status(unreachable ? 503 : 400).send({ message: error.message, readableOnUi: false });
 }

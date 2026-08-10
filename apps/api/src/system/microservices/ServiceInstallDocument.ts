@@ -48,6 +48,21 @@ export const UPDATE_STEPS: ReadonlyArray<{ key: string; label: string }> = [
 ];
 
 /**
+ * The steps the core's own update walks.
+ *
+ * Shorter than a service's on purpose: the core delivers no bundle configuration and has no
+ * service user, and its migrations run *inside* the candidate — the new code applies its own
+ * history, which is the one thing the old code cannot do for it. The swap step never reaches
+ * "done" in this document: the process that writes it is the one being replaced, and the UI
+ * treats the connection loss during the swap as the restart phase it is.
+ */
+export const CORE_UPDATE_STEPS: ReadonlyArray<{ key: string; label: string }> = [
+    { key: "validation", label: "Checking the reviewed package" },
+    { key: "candidate", label: "Booting the new version (migrations run here)" },
+    { key: "swap", label: "Replacing the core container" },
+];
+
+/**
  * The steps an uninstall walks — the installation backwards, each one tolerant of "already gone":
  * a retried uninstall finds no half-states, only work that is done or still to do. The record
  * flips last, the same discipline the install ends on: uninstalled means everything ran.

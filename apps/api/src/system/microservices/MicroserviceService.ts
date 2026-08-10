@@ -45,6 +45,10 @@ import { mkdir } from 'fs/promises';
 // Deferred use only (called inside methods) — the import cycle
 // NodeTypeService → MicroserviceService is safe at module evaluation time.
 import NodeTypeService from '../workflows/engine/NodeTypeService.js';
+// Deferred use only (called inside methods) — the import cycle
+// CoreUpdateService → MicroserviceService is safe at module evaluation time.
+import CoreUpdateService from '../coreUpdate/CoreUpdateService.js';
+import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER } from '../coreUpdate/coreBoot.js';
 
 export interface IMicroserviceInstallation {
     configurations: Array<{
@@ -1204,11 +1208,22 @@ class MicroserviceService {
         return this._exclusively(id, () => this._performInstall(id));
     }
 
+    /** Whether any service install/update/uninstall is in flight — the core's own update refuses
+     *  to start under one, and this is the other direction's guard. */
+    public hasActiveRuns(): boolean {
+        return this._activeRuns.size > 0;
+    }
+
     /** Run one install/update per service at a time; a concurrent second request is refused. */
     private async _exclusively<T>(id: string, run: () => Promise<T>): Promise<T> {
         const serviceHid = this._getMicroserviceById(id)._hid.toString();
         if (this._activeRuns.has(serviceHid)) {
             throw new ServiceError('badData', 'An installation or update of this service is already running.');
+        }
+        // The api is about to be replaced — a service run started now would die with it, half
+        // applied. The core update checks the same thing in the other direction.
+        if (CoreUpdateService.getInstance().isUpdateRunning()) {
+            throw new ServiceError('badData', 'A core update is running — service installations and updates wait until the core is back.');
         }
         this._activeRuns.add(serviceHid);
         try {
@@ -1712,6 +1727,10 @@ class MicroserviceService {
      */
     private _usedAliases(): Set<string> {
         const used = new Set<string>();
+        // The core's own update runs under fixed container names — a service claiming one of
+        // them (or the name whose "-next" is the core's candidate) would be removed mid-update.
+        used.add(CORE_UPDATER_CONTAINER);
+        used.add(CORE_CANDIDATE_CONTAINER.replace(/-next$/, ''));
         for (const microservice of this._microservices) {
             used.add(microservice.host);
             if (microservice.values.managed) {

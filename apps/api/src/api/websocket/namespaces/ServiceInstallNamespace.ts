@@ -1,6 +1,8 @@
 import NamespaceSocket from "../NamespaceSocket.js";
 import { Socket } from "socket.io";
+import { CORE_SERVICE_HID } from "herp-types";
 import MicroserviceResolver from "../../../resolvers/MicroserviceResolver.js";
+import CoreUpdateResolver from "../../../resolvers/CoreUpdateResolver.js";
 
 /**
  * Live service-installation documents under /serviceInstall/<microserviceHid>.
@@ -32,7 +34,13 @@ export default class ServiceInstallNamespace extends NamespaceSocket {
         }
         const observerKey = `${serviceHid}:${socket.User._hid.toString()}`;
 
-        MicroserviceResolver.getInstance().joinInstallDocument(socket.User, serviceHid).then(({ room, userDoc }) => {
+        // The core's own update run lives under the reserved core hid and is gated by the System
+        // permission — a service admin does not silently get to watch (or infer) core updates.
+        const join = serviceHid === CORE_SERVICE_HID
+            ? CoreUpdateResolver.getInstance().joinInstallDocument(socket.User)
+            : MicroserviceResolver.getInstance().joinInstallDocument(socket.User, serviceHid);
+
+        join.then(({ room, userDoc }) => {
             this._observerCounts.set(observerKey, (this._observerCounts.get(observerKey) ?? 0) + 1);
 
             this._wireSharedDocumentSocket({

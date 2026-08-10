@@ -6,6 +6,7 @@ import { useT } from "../../components/translation/Translation";
 import useConfiguration from "../../utils/useConfiguration";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import Layout from "../../components/layout/Layout";
+import { dashboardSlotOverridesOf } from "../../components/dashboards/dashboardSlotOverrides";
 
 type Props = {
     dashboard: {
@@ -44,6 +45,9 @@ const DashboardSection = (props: Props) => {
                     <Layout
                         configuration={configuration.layouts ?? []}
                         elements={[]}
+                        // Code widgets for slots configuration cannot express (e.g. the System
+                        // dashboard's core status) — nothing for ordinary dashboards.
+                        slotOverrides={dashboardSlotOverridesOf(dashboard._hid)}
                     />
                 )}
             </SectionContent>

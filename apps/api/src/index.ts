@@ -18,6 +18,8 @@ import PersonaService from "./system/personas/PersonaService.js";
 import CronService from "./system/cron/CronService.js";
 import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
 import RunnerHost from "./system/workflows/engine/RunnerHost.js";
+import { isUpdateCandidateBoot } from "./system/coreUpdate/coreBoot.js";
+import { runUpdateCandidate } from "./system/coreUpdate/updateCandidate.js";
 
 consoleLog(`Running environment ${process.env.NODE_ENV || "dev"}`);
 
@@ -95,9 +97,15 @@ Microservices(${microservices.length})`);
 
 
 
-// Start the server
-start().catch((e) => {
-    // eslint-disable-next-line no-console
-    console.error("FATAL during start:", e?.message, "\n", e?.stack ?? e);
-    process.exit(1);
-});
+// An update candidate never serves: it boots the system layer (migrations included), reports to
+// the old core, and exits — the whole run is runUpdateCandidate's, exit codes included.
+if (isUpdateCandidateBoot()) {
+    void runUpdateCandidate();
+} else {
+    // Start the server
+    start().catch((e) => {
+        // eslint-disable-next-line no-console
+        console.error("FATAL during start:", e?.message, "\n", e?.stack ?? e);
+        process.exit(1);
+    });
+}

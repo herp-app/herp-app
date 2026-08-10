@@ -9,6 +9,7 @@
  */
 
 import type { IServiceFile } from "herp-types/service";
+import type { IContainerCloneOverrides } from "./containerClone.js";
 
 /** Lifecycle state of a container, normalized across runtimes. Values are the plain strings a
  *  container reports (and that persist as `containerStatus`); a string enum keeps this consistent
@@ -51,6 +52,9 @@ export interface ContainerInfo {
     state: ContainerState;
     /** Network-internal address other containers reach it by (name/alias); undefined until known. */
     address?: string;
+    /** The image reference the container was created from (tag preserved, not the digest) —
+     *  what the core's self-detection follows for its own updates; undefined until known. */
+    image?: string;
 }
 
 /**
@@ -82,6 +86,16 @@ export interface IContainerRuntime {
     readFiles(image: string, paths: Array<string>): Promise<Map<string, Array<IServiceFile>>>;
     /** Create and start a container from a spec, returning its id + observed state. */
     run(spec: ContainerSpec): Promise<ContainerInfo>;
+    /**
+     * Create and start a container derived from an existing one — same env, mounts and network,
+     * with the given overrides applied (see {@link IContainerCloneOverrides}).
+     *
+     * What the core self-update runs its candidate with: the candidate must reach the same
+     * database with the same configuration the core has, and the core's own container is the one
+     * honest source of that — under Docker-out-of-Docker its inspect reports host paths as the
+     * daemon sees them, which no path built from the api's own filesystem could.
+     */
+    runFrom(sourceContainerId: string, overrides: IContainerCloneOverrides): Promise<ContainerInfo>;
     /** Start a stopped container. */
     start(containerId: string): Promise<void>;
     /** Stop a running container. */

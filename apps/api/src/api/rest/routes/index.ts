@@ -30,9 +30,11 @@ import { routeAssetTypes } from "./assetTypes.js";
 import { routeAssets } from "./assets.js";
 import { routeUsages } from "./usages.js";
 import { routeConfiguration } from "./configuration.js";
+import { routeSystemUpdate } from "./systemUpdate.js";
 
 export function registerRoutes(fastify: FastifyInstance) {
     routeHealth(fastify);
+    routeSystemUpdate(fastify);
     routeUsers(fastify);
     routeInstall(fastify);
     routeBundles(fastify);

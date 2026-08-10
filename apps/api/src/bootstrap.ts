@@ -33,6 +33,7 @@ import AssetService from "./system/assets/AssetService.js";
 import BlobService from "./system/blobs/BlobService.js";
 import assetSystemConfiguration from "./system/assets/AssetSystemConfigurations.js";
 import assetTypeSystemConfiguration from "./system/assetTypes/AssetTypeSystemConfigurations.js";
+import systemDashboardConfiguration from "./system/coreUpdate/systemDashboardConfiguration.js";
 import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations.js";
 import PersonaService from "./system/personas/PersonaService.js";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations.js";
@@ -60,6 +61,11 @@ import TriggerStateStore from "./system/workflows/engine/TriggerStateStore.js";
 import WorkflowTriggerService from "./system/workflows/engine/WorkflowTriggerService.js";
 import WorkflowRetentionService from "./system/workflows/engine/WorkflowRetentionService.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
+import CoreIdentityService from "./system/coreUpdate/CoreIdentityService.js";
+import CoreUpdateService from "./system/coreUpdate/CoreUpdateService.js";
+import CoreUpdateResolver from "./resolvers/CoreUpdateResolver.js";
+import { applyCoreMigrations } from "./system/coreUpdate/coreMigrations.js";
+import { isUpdateCandidateBoot } from "./system/coreUpdate/coreBoot.js";
 import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
 import { initSearchEngine } from "./system/search/SearchEngineFactory.js";
@@ -98,11 +104,23 @@ export const bootstrapSystem = async (): Promise<void> => {
     workflowTaskSystemConfiguration();
     assetSystemConfiguration();
     assetTypeSystemConfiguration();
+    // The System Manager: dashboard + layout + admin menu, all system configuration.
+    systemDashboardConfiguration();
 
     SystemConfigurationService.getInstance().init();
     MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter());
     MigrationService.getInstance().registerAdapter(new MongoMigrationAdapter());
     await MigrationService.getInstance().init();
+    // The core knowing itself (read-only), then its shipped history, then the stamp — in exactly
+    // this order: the shipped migrations select their range FROM the previous stamp, so stamping
+    // first would collapse the range on the one boot that has work to do. A candidate boot applies
+    // the migrations but never stamps: the old core is still what runs, and the stamp is the new
+    // core's first normal boot's to make.
+    await CoreIdentityService.getInstance().init();
+    await applyCoreMigrations();
+    if (!isUpdateCandidateBoot()) {
+        await CoreIdentityService.getInstance().stampVersion();
+    }
     await ConfigurationService.getInstance().loadConfigurations();
     await FieldService.getInstance().init();
     await FieldWidgetTypeService.getInstance().init();
@@ -162,6 +180,10 @@ export const bootstrapSystem = async (): Promise<void> => {
     // `node` endpoint. After the registry is loaded; installMicroservice
     // re-runs this so new services need no restart.
     NodeTypeService.getInstance().registerServiceNodeTypes();
+    // The core's own update discovery — armed only when the core manages its own container.
+    // Register the System read/update permissions with it.
+    CoreUpdateResolver.getInstance();
+    await CoreUpdateService.getInstance().init();
 
     await TranslationService.getInstance().init();
     await FormService.getInstance().init();

@@ -1,5 +1,6 @@
 import type { IServiceFile } from "herp-types/service";
 import type { ContainerInfo, ContainerSpec, IContainerRuntime } from "./ContainerRuntime.js";
+import type { IContainerCloneOverrides } from "./containerClone.js";
 import { ContainerState } from "./ContainerRuntime.js";
 import ServiceError from "../ServiceError.js";
 
@@ -29,12 +30,22 @@ export default class FakeContainerRuntime implements IContainerRuntime {
         return this._containers.get(containerId);
     }
 
-    private _require(containerId: string): FakeContainer {
-        const container = this._containers.get(containerId);
-        if (!container) {
-            throw new ServiceError("runtimeError", `No such container: ${containerId}`);
+    /** Like docker, a container is addressable by id or by name. */
+    private _resolve(handle: string): { id: string; container: FakeContainer } | undefined {
+        const byId = this._containers.get(handle);
+        if (byId) {
+            return { id: handle, container: byId };
         }
-        return container;
+        const entry = [...this._containers.entries()].find(([, container]) => container.spec.name === handle);
+        return entry ? { id: entry[0], container: entry[1] } : undefined;
+    }
+
+    private _require(handle: string): FakeContainer {
+        const resolved = this._resolve(handle);
+        if (!resolved) {
+            throw new ServiceError("runtimeError", `No such container: ${handle}`);
+        }
+        return resolved.container;
     }
 
     public async pull(image: string): Promise<void> {
@@ -73,6 +84,29 @@ export default class FakeContainerRuntime implements IContainerRuntime {
         return { containerId, state: ContainerState.Running, address: spec.name };
     }
 
+    /** Derive a container from an existing one, the way the docker runtime does via inspect —
+     *  the fake merges specs instead, which is what the pipeline tests need to assert on. */
+    public async runFrom(sourceContainerId: string, overrides: IContainerCloneOverrides): Promise<ContainerInfo> {
+        const source = this._resolve(sourceContainerId)?.container;
+        if (!source) {
+            throw new ServiceError("runtimeError", `No such container: ${sourceContainerId}`);
+        }
+
+        this._counter += 1;
+        const containerId = `fake-container-${this._counter}`;
+        const spec: ContainerSpec = {
+            image: overrides.image,
+            name: overrides.name,
+            network: source.spec.network,
+            env: { ...source.spec.env, ...overrides.env },
+            ports: overrides.assumeIdentity ? source.spec.ports : undefined,
+            configMount: source.spec.configMount,
+        };
+        this._containers.set(containerId, { spec, state: ContainerState.Running, address: overrides.name });
+        this.calls.push({ op: "runFrom", arg: `${sourceContainerId}->${overrides.name}` });
+        return { containerId, state: ContainerState.Running, address: overrides.name, image: overrides.image };
+    }
+
     public async start(containerId: string): Promise<void> {
         this._require(containerId).state = ContainerState.Running;
         this.calls.push({ op: "start", arg: containerId });
@@ -89,13 +123,24 @@ export default class FakeContainerRuntime implements IContainerRuntime {
     }
 
     public async remove(containerId: string): Promise<void> {
-        this._require(containerId);
-        this._containers.delete(containerId);
+        const resolved = this._resolve(containerId);
+        if (!resolved) {
+            throw new ServiceError("runtimeError", `No such container: ${containerId}`);
+        }
+        this._containers.delete(resolved.id);
         this.calls.push({ op: "remove", arg: containerId });
     }
 
     public async inspect(containerId: string): Promise<ContainerInfo> {
-        const container = this._require(containerId);
-        return { containerId, state: container.state, address: container.address };
+        const resolved = this._resolve(containerId);
+        if (!resolved) {
+            throw new ServiceError("runtimeError", `No such container: ${containerId}`);
+        }
+        return {
+            containerId: resolved.id,
+            state: resolved.container.state,
+            address: resolved.container.address,
+            image: resolved.container.spec.image,
+        };
     }
 }
