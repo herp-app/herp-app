@@ -13,9 +13,7 @@ import ServiceInstallWizard from "./ServiceInstallWizard";
 import ServiceUpdateWizard from "./ServiceUpdateWizard";
 import ServiceManageTaskRunner from "./ServiceManageTaskRunner";
 import ServiceHealthIndicator from "./ServiceHealthIndicator";
-import ServiceManageContainer from "./ServiceManageContainer";
-import ServiceManageDelivery from "./ServiceManageDelivery";
-import ServiceManageUninstall from "./ServiceManageUninstall";
+import ServiceManageLifecycle from "./ServiceManageLifecycle";
 
 
 
@@ -92,25 +90,16 @@ const ServiceManage = () => {
                     </Card>
                 </Grid>
 
-                { /* Container lifecycle — core-managed services only */}
-                {service.managed && <Grid item xs={12} sm={6} md={4}>
-                    <ServiceManageContainer service={service} onChanged={() => { refetch(); }} />
-                </Grid>}
+                { /* Everything that acts on the service as a whole: container (managed only),
+                     drift repair, uninstall/remove — rare actions, one card. */}
+                <Grid item xs={12} sm={6} md={4}>
+                    <ServiceManageLifecycle service={service} onChanged={() => { refetch(); }} />
+                </Grid>
 
                 { /* Tasks UI */}
                 {service.installed && <Grid item xs={12} sm={6} md={4}>
                     <ServiceManageTaskRunner service={service} />
                 </Grid>}
-
-                { /* Drift repair — installed services only */}
-                {service.installed && <Grid item xs={12} sm={6} md={4}>
-                    <ServiceManageDelivery service={service} />
-                </Grid>}
-
-                { /* The way out — uninstall, or remove a not-installed record */}
-                <Grid item xs={12} sm={6} md={4}>
-                    <ServiceManageUninstall service={service} onChanged={() => { refetch(); }} />
-                </Grid>
             </Grid>
 
             
