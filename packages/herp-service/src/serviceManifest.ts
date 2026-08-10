@@ -1,6 +1,6 @@
-import type { IServiceIcon, IServiceInstallationData, IServiceManifest } from "herp-types";
+import type { IServiceIcon, IServiceInstallationData, IServiceManifest, IServiceRelease, IServiceReleaseImage } from "herp-types";
 import type { IServiceFile } from "herp-types/service";
-import { iconCandidatesOf, installationDataFromManifest, MANIFEST_FILE, parseManifest, validateServiceIcon } from "herp-types/service";
+import { DEFAULT_PATHS, iconCandidatesOf, installationDataFromManifest, MANIFEST_FILE, MAX_RELEASE_IMAGES, parseManifest, releaseImageRefsOf, validateReleaseImage, validateServiceIcon } from "herp-types/service";
 import * as Path from 'path';
 import * as Fs from 'fs';
 
@@ -62,6 +62,36 @@ export function loadServiceIcon(manifest: IServiceManifest, workdir: string): IS
         throw new Error(`"${MANIFEST_FILE}" declares icon as "${manifest.icon}", but that file does not exist`);
     }
     return undefined;
+}
+
+
+/**
+ * The images the release notes reference, read from the releases folder.
+ *
+ * Only package-relative references count — an external URL is never fetched by any reader of these
+ * notes, and stays the renderer's business. A referenced file that is missing fails here, at the
+ * author's own startup, exactly like a declared icon: the reference is an intent, and an intent
+ * that cannot be met is a broken package. Validated by the same shared gate the core applies to an
+ * image read: honest bytes, sane size, no script in an svg.
+ */
+export function loadReleaseImages(manifest: IServiceManifest, workdir: string, releases: Array<IServiceRelease>): Array<IServiceReleaseImage> {
+    const releasesRoot = Path.resolve(workdir, manifest.paths?.releases ?? DEFAULT_PATHS.releases);
+    const refs = [...new Set(releases.flatMap((release) => releaseImageRefsOf(release.notes ?? '')))];
+    if (refs.length > MAX_RELEASE_IMAGES) {
+        throw new Error(`The release notes reference ${refs.length} images — the limit is ${MAX_RELEASE_IMAGES}. They travel inside every review of this package.`);
+    }
+
+    return refs.map((ref) => {
+        const file = Path.resolve(releasesRoot, ref);
+        // The parser already refuses `..` and backslashes; this holds the line if it ever slips.
+        if (!file.startsWith(releasesRoot + Path.sep)) {
+            throw new Error(`A release note references "${ref}", which points outside the releases folder`);
+        }
+        if (!Fs.existsSync(file)) {
+            throw new Error(`A release note references the image "${ref}", but that file does not exist in the releases folder`);
+        }
+        return validateReleaseImage(ref, Fs.readFileSync(file).toString('base64'), file);
+    });
 }
 
 

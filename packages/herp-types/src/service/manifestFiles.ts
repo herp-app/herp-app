@@ -1,5 +1,5 @@
 import * as yaml from 'js-yaml';
-import type { IServiceIcon, IServiceInstallationData } from "../IMicroservice.js";
+import type { IServiceIcon, IServiceInstallationData, IServiceReleaseImage } from "../IMicroservice.js";
 import type { IServiceMigration } from "../IMigration.js";
 import type { IServiceRelease } from "../IServiceRelease.js";
 import type { IServiceManifest } from "../IServiceManifest.js";
@@ -85,25 +85,144 @@ export function validateServiceIcon(filename: string, contentBase64: string, sou
     }
 
     if (extension === 'svg') {
-        const text = bytes.toString('utf8');
-        // `[\s/]on…` also catches the whitespace-free `<svg/onload=…>` form; `javascript:` covers
-        // href payloads and `<foreignObject>` embedded-HTML ones. The net is deliberately wide —
-        // a benign icon has none of these shapes, and a false refusal names itself clearly.
-        const carriesScript = /<script[\s>]/i.test(text)
-            || /[\s/]on[a-z]+\s*=/i.test(text)
-            || /javascript\s*:/i.test(text)
-            || /<foreignObject[\s>]/i.test(text);
-        if (carriesScript) {
+        if (svgCarriesScript(bytes.toString('utf8'))) {
             throw new Error(`"${source}": icon "${filename}" carries script (a <script> element, an on* handler, a javascript: reference or a <foreignObject>) — an icon is a plain image`);
         }
-    } else {
-        const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47];
-        if (!PNG_MAGIC.every((byte, index) => bytes[index] === byte)) {
-            throw new Error(`"${source}": icon "${filename}" is not actually a png`);
-        }
+    } else if (!matchesMagic(bytes, 'png')) {
+        throw new Error(`"${source}": icon "${filename}" is not actually a png`);
     }
 
     return { filename, mimeType, content: contentBase64 };
+}
+
+/**
+ * The shapes script rides in an svg. `[\s/]on…` also catches the whitespace-free `<svg/onload=…>`
+ * form; `javascript:` covers href payloads and `<foreignObject>` embedded-HTML ones. The net is
+ * deliberately wide — a benign image has none of these shapes, and a false refusal names itself.
+ */
+function svgCarriesScript(text: string): boolean {
+    return /<script[\s>]/i.test(text)
+        || /[\s/]on[a-z]+\s*=/i.test(text)
+        || /javascript\s*:/i.test(text)
+        || /<foreignObject[\s>]/i.test(text);
+}
+
+/** The first bytes each raster format is required to open with. */
+const MAGIC_BY_EXTENSION: Record<string, Array<number>> = {
+    png: [0x89, 0x50, 0x4e, 0x47],
+    jpg: [0xff, 0xd8],
+    jpeg: [0xff, 0xd8],
+    gif: [0x47, 0x49, 0x46, 0x38],
+    webp: [0x52, 0x49, 0x46, 0x46],
+};
+
+function matchesMagic(bytes: Buffer, extension: string): boolean {
+    const magic = MAGIC_BY_EXTENSION[extension];
+    if (magic && !magic.every((byte, index) => bytes[index] === byte)) {
+        return false;
+    }
+    // RIFF is a container, not a format: a wav opens the same way. The fourcc names the content.
+    if (extension === 'webp') {
+        return bytes.length > 11 && bytes.toString('latin1', 8, 12) === 'WEBP';
+    }
+    return true;
+}
+
+/** What one release-note image may weigh — a screenshot, not an art print. */
+export const MAX_RELEASE_IMAGE_BYTES = 512 * 1024;
+
+/**
+ * How many images a package's notes may reference in total. Sized WITH the notes under the 8 MB an
+ * image read allows for the whole releases folder — a budget the folder cannot fit through the
+ * archive read would be a promise the core cannot keep.
+ */
+export const MAX_RELEASE_IMAGES = 12;
+
+const RELEASE_IMAGE_MIME_BY_EXTENSION: Record<string, string> = {
+    svg: 'image/svg+xml',
+    png: 'image/png',
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    gif: 'image/gif',
+    webp: 'image/webp',
+};
+
+/**
+ * The package-relative images a release note references.
+ *
+ * Only those are the package's to serve: external URLs are never fetched (a changelog must not
+ * learn when an operator reads it) and stay the renderer's business, an absolute, escaping or
+ * backslashed path points at nothing the package delivers, and CommonMark's `<…>` form is not
+ * supported — the browser-side markdown renderer does not resolve it either, and the two parsers
+ * must agree on what ships. Paths come back normalised, without a leading `./`.
+ *
+ * A hand-rolled scan instead of a regex, deliberately: this runs on the core against notes from
+ * unconsented packages, and an unterminated `![…](…` in a crafted note sends a backtracking regex
+ * quadratic. The scan is linear, with bounded windows for label and target.
+ */
+export function releaseImageRefsOf(markdown: string): Array<string> {
+    const refs = new Set<string>();
+
+    for (let index = markdown.indexOf('!['); index >= 0; index = markdown.indexOf('![', index + 2)) {
+        // A label longer than the window is no image reference anyone wrote by hand.
+        const labelEnd = markdown.slice(index + 2, index + 502).indexOf(']');
+        if (labelEnd < 0 || markdown[index + 2 + labelEnd + 1] !== '(') {
+            continue;
+        }
+        const targetStart = index + 2 + labelEnd + 2;
+        const window = markdown.slice(targetStart, targetStart + 600);
+        const closing = window.indexOf(')');
+        if (closing < 0) {
+            continue;
+        }
+        const target = window.slice(0, closing).trim().split(/\s+/)[0] ?? '';
+
+        if (target.length === 0 || target.startsWith('<') || target.includes('\\')) {
+            continue;
+        }
+        if (/^([a-z][a-z0-9+.-]*:|\/\/|#|\/)/i.test(target)) {
+            continue;
+        }
+        const normalized = target.replace(/^\.\//, '');
+        if (normalized.length === 0 || normalized.split('/').includes('..')) {
+            continue;
+        }
+        refs.add(normalized);
+    }
+    return [...refs];
+}
+
+/**
+ * Validate one referenced release-note image, whichever way its bytes were obtained.
+ *
+ * The same contract as {@link validateServiceIcon}, widened to the formats a screenshot comes in:
+ * honest bytes for the extension, a sane size, no script in an svg. Rendered only ever through an
+ * `<img>` with a `data:` source — this gate is the author-facing half.
+ */
+export function validateReleaseImage(path: string, contentBase64: string, source: string): IServiceReleaseImage {
+    const extension = path.split('.').pop()?.toLowerCase() ?? '';
+    const mimeType = RELEASE_IMAGE_MIME_BY_EXTENSION[extension];
+    if (!mimeType) {
+        throw new Error(`"${source}": a release-note image is svg, png, jpeg, gif or webp — "${path}" is none of them`);
+    }
+
+    const bytes = Buffer.from(contentBase64, 'base64');
+    if (bytes.length === 0) {
+        throw new Error(`"${source}": release-note image "${path}" is empty`);
+    }
+    if (bytes.length > MAX_RELEASE_IMAGE_BYTES) {
+        throw new Error(`"${source}": release-note image "${path}" weighs ${bytes.length} bytes — the limit is ${MAX_RELEASE_IMAGE_BYTES}. It travels inside every review of this package; ship it accordingly.`);
+    }
+
+    if (extension === 'svg') {
+        if (svgCarriesScript(bytes.toString('utf8'))) {
+            throw new Error(`"${source}": release-note image "${path}" carries script (a <script> element, an on* handler, a javascript: reference or a <foreignObject>) — a note's image is a plain image`);
+        }
+    } else if (!matchesMagic(bytes, extension)) {
+        throw new Error(`"${source}": release-note image "${path}" is not actually a ${extension}`);
+    }
+
+    return { path, mimeType, content: contentBase64 };
 }
 
 /**

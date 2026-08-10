@@ -3,7 +3,7 @@ import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
 import { configurationPathOf } from "herp-types/service";
-import { loadInstallationData, loadServiceIcon, readManifest } from "./serviceManifest.js";
+import { loadInstallationData, loadReleaseImages, loadServiceIcon, readManifest } from "./serviceManifest.js";
 
 /**
  * The manifest is what a service *is*, so this is written against real files in a temp directory:
@@ -319,6 +319,92 @@ describe("serviceManifest", () => {
                 const workdir = serviceFolder({ 'manifest.yml': MANIFEST, 'icon.png': 'just text' });
 
                 expect(() => loadServiceIcon(readManifest(workdir), workdir)).toThrow(/not actually a png/);
+            });
+        });
+
+
+        describe("loadReleaseImages", () => {
+
+            /** What the loader answers for the folder's releases, in one call. */
+            function imagesOf(workdir: string) {
+                const manifest = readManifest(workdir);
+                return loadReleaseImages(manifest, workdir, loadInstallationData(manifest, workdir).releases ?? []);
+            }
+
+            const SVG = '<svg xmlns="http://www.w3.org/2000/svg"><rect width="1" height="1"/></svg>';
+
+            it("loads exactly the package-relative images the notes reference, bytes intact", () => {
+                const workdir = serviceFolder({
+                    'manifest.yml': MANIFEST,
+                    'releases/1.2.0.md': 'See ![the list](./assets/list.svg) and ![shot](assets/shot.png).\n\n![ext](https://example.com/x.png)',
+                    'releases/assets/list.svg': SVG,
+                });
+                const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0xff]);
+                Fs.writeFileSync(Path.join(workdir, 'releases/assets/shot.png'), png);
+
+                const images = imagesOf(workdir);
+
+                expect(images.map((image) => [image.path, image.mimeType])).toEqual([
+                    ['assets/list.svg', 'image/svg+xml'],
+                    ['assets/shot.png', 'image/png'],
+                ]);
+                expect(Buffer.from(images[1].content, 'base64').equals(png)).toBe(true);
+            });
+
+
+            // The reference is an intent, like a declared icon: an intent the package cannot meet
+            // fails at the author's own startup, not at the operator's review.
+            it("fails when a note references an image the package does not ship", () => {
+                const workdir = serviceFolder({ 'manifest.yml': MANIFEST, 'releases/1.2.0.md': '![gone](assets/gone.png)' });
+
+                expect(() => imagesOf(workdir)).toThrow(/references the image "assets\/gone.png"/);
+            });
+
+
+            it("refuses a scripted svg and a png that is not one", () => {
+                const scripted = serviceFolder({
+                    'manifest.yml': MANIFEST,
+                    'releases/1.2.0.md': '![x](assets/x.svg)',
+                    'releases/assets/x.svg': '<svg/onload=alert(1)>',
+                });
+                expect(() => imagesOf(scripted)).toThrow(/carries script/);
+
+                const fake = serviceFolder({
+                    'manifest.yml': MANIFEST,
+                    'releases/1.2.0.md': '![x](assets/x.png)',
+                    'releases/assets/x.png': 'just text',
+                });
+                expect(() => imagesOf(fake)).toThrow(/not actually a png/);
+            });
+
+
+            // External URLs are the renderer's business (shown as alt text, never fetched); an
+            // absolute, escaping or backslashed path points at nothing the package delivers, and
+            // the `<…>` form is not resolved by the browser-side renderer — both parsers agree.
+            it("ignores external, absolute, inline, escaping, backslashed and bracketed references", () => {
+                const workdir = serviceFolder({
+                    'manifest.yml': MANIFEST,
+                    'releases/1.2.0.md': [
+                        '![a](https://x/y.png) ![b](/etc/x.png) ![c](../icon.svg) ![d](data:image/png;base64,AAAA)',
+                        '![e](..\\\\..\\\\icon.svg) ![f](<assets/x.png>)',
+                    ].join('\n'),
+                });
+
+                expect(imagesOf(workdir)).toEqual([]);
+            });
+
+
+            // The parser runs on the core against notes from unconsented packages — a crafted,
+            // never-closed reference must not send it quadratic.
+            it("stays fast on a note built to stall a backtracking parser", () => {
+                const workdir = serviceFolder({
+                    'manifest.yml': MANIFEST,
+                    'releases/1.2.0.md': '![](' + 'a'.repeat(400_000),
+                });
+
+                const start = Date.now();
+                expect(imagesOf(workdir)).toEqual([]);
+                expect(Date.now() - start).toBeLessThan(1000);
             });
         });
 

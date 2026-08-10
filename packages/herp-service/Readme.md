@@ -19,6 +19,7 @@ my-service/
 ├── config/             # what it SHIPS — bundle configuration as plain yml (state, not operations)
 ├── migrations/         # versioned history for updates — NNNN__name.migration.yml
 ├── releases/           # release notes per version — <version>.md
+│   └── assets/         # images the notes reference, relative paths — shipped, never fetched
 ├── src/index.ts        # what it DOES — the process
 └── Dockerfile          # how it runs — WORKDIR is the contract, see below
 ```
@@ -86,6 +87,13 @@ Rules, all enforced at your startup or at the operator's review — never silent
 `releases/1.1.0.md`, markdown with optional frontmatter (`title`, `date`, `breaking: true`).
 The operator reads exactly the notes of the versions an update covers. Broken frontmatter renders
 as plain markdown — prose can never fail an install.
+
+Images work when they ship with the package: `![the new list](assets/list.png)` next to the notes
+(svg/png/jpeg/gif/webp, ≤512 KB each, at most 12 per package — the whole releases folder has to fit
+the 8 MB an image read allows). They travel with the review and render from the delivered bytes —
+an external URL is never fetched (a changelog must not learn when an operator reads it) and shows
+as its alt text instead. A referenced file that is missing fails at startup, like a declared icon;
+the core reading an already-published image is tolerant and renders such a note's alt text.
 
 ## The process
 

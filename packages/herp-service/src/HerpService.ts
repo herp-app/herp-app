@@ -11,7 +11,7 @@ import HerpServiceTask from "./HerpServiceTask.js";
 import HerpServiceNode from "./HerpServiceNode.js";
 import HerpServiceAddon from "./HerpServiceAddon.js";
 import HerpServiceUiAddon from "./HerpServiceUiAddon.js";
-import { loadInstallationData, loadServiceIcon, readManifest } from "./serviceManifest.js";
+import { loadInstallationData, loadReleaseImages, loadServiceIcon, readManifest } from "./serviceManifest.js";
 import { configurationPathOf } from "herp-types/service";
 
 export { HerpServiceConfiguration, HerpServiceInstance, HerpServiceUiAddon, HerpServiceAddon, HerpServiceNode };
@@ -111,11 +111,15 @@ export default class HerpService<ServiceConfiguration = {}> {
         // The manifest travels with the installation data, so the core is told what this service is
         // by the same file whichever way it asked — over the endpoint here, or read out of the image
         // before this process ever ran. Nothing downstream has to know which of the two happened.
-        // The icon rides along the same way: identity, outside the consented payload.
+        // The icon rides along the same way: identity, outside the consented payload — and so do
+        // the images the release notes reference, which a review renders instead of ever fetching
+        // anything external.
+        const delivered = loadInstallationData(this._manifest, workdir);
         const installationData = {
-            ...loadInstallationData(this._manifest, workdir),
+            ...delivered,
             manifest: this._manifest,
             icon: loadServiceIcon(this._manifest, workdir),
+            releaseImages: loadReleaseImages(this._manifest, workdir, delivered.releases ?? []),
         };
 
         const serviceInformation: Omit<IMicroservice, "host" | "port"> = {

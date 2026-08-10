@@ -151,6 +151,21 @@ export interface IServiceIcon {
     content: string;
 }
 
+/**
+ * One image a release note references, as delivered with the package.
+ *
+ * A note may only show what its package ships: an external URL is never fetched (a changelog must
+ * not learn when an operator reads it), so images travel as bytes alongside the notes. Like the
+ * icon they ride OUTSIDE the consented payload — illustration, not behaviour.
+ */
+export interface IServiceReleaseImage {
+    /** The path the note references, relative to the releases folder, posix separators. */
+    path: string;
+    mimeType: string;
+    /** The file's bytes, base64-encoded. */
+    content: string;
+}
+
 export interface IServiceInstallationData {
     /**
      * Raw bundle configuration the service ships — one entry per config object, the same shape the
@@ -187,6 +202,8 @@ export interface IServiceInstallationData {
     manifest?: IServiceManifest;
     /** The service's icon, riding along like the manifest — identity, outside the consented payload. */
     icon?: IServiceIcon;
+    /** The images the release notes reference, riding along like the icon — illustration, outside the consented payload. */
+    releaseImages?: Array<IServiceReleaseImage>;
 }
 
 /**
@@ -200,6 +217,8 @@ export interface IServiceInstallationData {
 export interface IServiceReviewData extends Omit<IServiceInstallationData, "releases"> {
     /** Notes for the versions this step covers, newest first. Empty when the service ships none. */
     releaseNotes?: Array<IParsedServiceRelease>;
+    /** The package-shipped images those notes reference — only the ones this step's notes use. */
+    releaseImages?: Array<IServiceReleaseImage>;
     /** The version being installed. Only on an update. */
     version?: string;
     /** The version the configuration is at. Only on an update, and undefined before the first one. */
