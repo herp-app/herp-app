@@ -276,7 +276,7 @@ export default function ServiceInstallReview({ data, nodes = [] }: { data: IServ
             {releases.length > 0 && (
                 <Box>
                     <Typography variant="subtitle2" gutterBottom>{t("What the service says about this")}</Typography>
-                    <ServiceReleaseNotes releases={releases} />
+                    <ServiceReleaseNotes releases={releases} images={data.releaseImages} />
                 </Box>
             )}
 
