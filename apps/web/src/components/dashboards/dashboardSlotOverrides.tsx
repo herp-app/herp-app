@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { SYSTEM_DASHBOARD_HID } from "herp-types";
 import SystemCoreCard from "../../sections/admin/system/SystemCoreCard";
+import SystemActionsCard from "../../sections/admin/system/SystemActionsCard";
 
 /**
  * Code widgets for configured dashboards, keyed by dashboard hid and slot id.
@@ -17,6 +18,7 @@ import SystemCoreCard from "../../sections/admin/system/SystemCoreCard";
 const DASHBOARD_SLOT_OVERRIDES: Record<string, Record<string, ReactNode>> = {
     [SYSTEM_DASHBOARD_HID]: {
         core: <SystemCoreCard />,
+        actions: <SystemActionsCard />,
     },
 };
 

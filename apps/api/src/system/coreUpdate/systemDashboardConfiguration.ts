@@ -34,24 +34,18 @@ export default function systemDashboardConfiguration() {
             label: 'System Layout',
             root: {
                 id: 'root',
-                layout: 'stack',
+                // Three equal columns: the code-owned widgets (core version/update state, then the
+                // endpoint card) in the first two, room to grow in the rest — `left` fills the
+                // third column, `right` flows into the next row; placements land in both via the
+                // designer, as configuration.
+                layout: 'grid',
+                columns: [{ span: 4 }, { span: 4 }, { span: 4 }],
                 gap: 'md',
                 elements: [
-                    // The code-owned widget: core version, update state, the update wizard.
                     { slot: { id: 'core' } },
-                    // Room to grow — placements land here via the designer, as configuration.
-                    {
-                        region: {
-                            id: 'extension',
-                            layout: 'grid',
-                            columns: [{ span: 6 }, { span: 6 }],
-                            gap: 'md',
-                            elements: [
-                                { slot: { id: 'left' } },
-                                { slot: { id: 'right' } },
-                            ],
-                        },
-                    },
+                    { slot: { id: 'actions' } },
+                    { slot: { id: 'left' } },
+                    { slot: { id: 'right' } },
                 ],
             },
         },

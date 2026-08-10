@@ -103,6 +103,33 @@ export function routeSystemUpdate(fastify: FastifyInstance) {
         },
     });
 
+    fastify.route({
+        method: 'POST',
+        url: '/api/system/restart',
+        schema: {
+            description: "Restart the core's own container — answered first, restarted a beat later",
+            tags: ['system'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await CoreUpdateResolver.getInstance().restartCore(request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
     fastify.route<{ Body: { token?: string; version?: string; error?: string } }>({
         method: 'POST',
         url: '/api/system/update/report',

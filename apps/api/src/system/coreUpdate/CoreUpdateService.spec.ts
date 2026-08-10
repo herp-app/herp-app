@@ -6,6 +6,7 @@ import CoreUpdateJournal from './CoreUpdateJournal.js';
 import ContainerRuntimeService from '../microservices/runtime/ContainerRuntimeService.js';
 import FakeContainerRuntime from '../microservices/runtime/FakeContainerRuntime.js';
 import { ContainerState } from '../microservices/runtime/ContainerRuntime.js';
+import MicroserviceService from '../microservices/MicroserviceService.js';
 import ServiceError from '../microservices/ServiceError.js';
 
 // Fresh instances per call — update state is per-test here.
@@ -117,6 +118,39 @@ describe('CoreUpdateService', () => {
 
         await expect(CoreUpdateService.getInstance().checkForUpdate()).rejects.toThrow(ServiceError);
         expect(runtime.pulled).toHaveLength(0);
+    });
+
+    it('restarts its own container — after answering, so the caller gets its 200', async () => {
+        jest.useFakeTimers();
+        try {
+            identifyAs('1.0.0');
+            const own = await runtime.run({ image: CORE_IMAGE, name: 'herp-app' });
+            jest.spyOn(identity, 'detectContainer').mockResolvedValue({
+                containerId: own.containerId,
+                state: ContainerState.Running,
+                image: CORE_IMAGE,
+            });
+
+            const result = await CoreUpdateService.getInstance().restartCore();
+            expect(result).toEqual({ restarting: true });
+            // Not yet — the answer leaves first.
+            expect(runtime.calls.some((call) => call.op === 'restart')).toBe(false);
+
+            await jest.advanceTimersByTimeAsync(500);
+            expect(runtime.calls).toContainEqual({ op: 'restart', arg: own.containerId });
+        } finally {
+            jest.useRealTimers();
+        }
+    });
+
+    it('refuses to restart unmanaged, and while a service run is in flight', async () => {
+        identifyAs('1.0.0', { managed: false });
+        await expect(CoreUpdateService.getInstance().restartCore()).rejects.toThrow(ServiceError);
+
+        identifyAs('1.0.0');
+        jest.spyOn(MicroserviceService.getInstance(), 'hasActiveRuns').mockReturnValue(true);
+        await expect(CoreUpdateService.getInstance().restartCore()).rejects.toThrow(ServiceError);
+        expect(runtime.calls.some((call) => call.op === 'restart')).toBe(false);
     });
 
     it('arms the sweep only for a managed core, and the sweep pulls', async () => {

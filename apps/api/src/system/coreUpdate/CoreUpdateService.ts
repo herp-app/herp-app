@@ -259,6 +259,36 @@ class CoreUpdateService {
     }
 
     /**
+     * Restart the core's own container.
+     *
+     * The one lifecycle action that needs no candidate and no updater: `docker restart` is the
+     * daemon's move, so it completes although the process asking for it dies mid-way. The answer
+     * goes out first, the restart follows a beat later — the caller gets its 200, then watches
+     * health come back. Refused while an update or a service run is in flight for the same
+     * reason those refuse each other: a restart under either kills it half done.
+     */
+    public async restartCore(): Promise<{ restarting: boolean }> {
+        const container = await CoreIdentityService.getInstance().detectContainer();
+        if (!container) {
+            throw new ServiceError('badData', 'The core does not manage its own container here — restart it the way it was started.');
+        }
+        if (this._updateRunning) {
+            throw new ServiceError('badData', 'A core update is running — it restarts the core itself.');
+        }
+        if (MicroserviceService.getInstance().hasActiveRuns()) {
+            throw new ServiceError('badData', 'A service installation or update is running — the core cannot restart under it.');
+        }
+
+        const containerId = container.containerId;
+        setTimeout(() => {
+            this._runtime.restart(containerId).catch((error) => {
+                consoleWarn(`Core restart failed — ${error instanceof Error ? error.message : String(error)}`);
+            });
+        }, 500);
+        return { restarting: true };
+    }
+
+    /**
      * A candidate reporting in — token-gated, since the route carries no user authentication (the
      * candidate has no user; what it has is the one-time token the run injected into it).
      */

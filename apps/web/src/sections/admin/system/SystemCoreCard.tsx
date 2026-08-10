@@ -1,4 +1,4 @@
-import { Avatar, Box, Card, Chip, Tooltip, Typography } from "@mui/material";
+import { Avatar, Box, Card, Chip, Divider, Tooltip, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import type { ICoreUpdateStatus } from "herp-types";
 import logo from "../../../assets/logo.svg";
@@ -37,9 +37,10 @@ const SystemCoreCard = () => {
 
     return (
         <Card variant="outlined" sx={{ p: 2 }}>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+            {/* Identity row: logo and name — everything else sits below it, full width. */}
+            <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
                 <Avatar src={logo} alt="herp" variant="rounded" sx={{ width: 40, height: 40 }} />
-                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Box sx={{ minWidth: 0 }}>
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                         <Typography variant="h6">herp</Typography>
                         {status.pending && (
@@ -52,23 +53,33 @@ const SystemCoreCard = () => {
                         {t("The herp core system")}
                     </Typography>
                 </Box>
-                <Box sx={{ textAlign: "right", flexShrink: 0 }}>
-                    <Typography variant="body2">
-                        {status.version ? `v${status.version}` : t("Version unknown")}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                        {status.managed
-                            ? t("Managed container")
-                            : t("Updates are managed outside herp")}
-                    </Typography>
-                </Box>
-                {status.managed && (
+            </Box>
+            <Divider sx={{ mb: 2 }} />
+
+            {/* The facts, in the same label/value rows the endpoints card uses. */}
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 1 }}>
+                <Typography variant="body2" color="text.secondary">{t("Version")}</Typography>
+                <Typography variant="body2">
+                    {status.version ? `v${status.version}` : t("unknown")}
+                </Typography>
+            </Box>
+            <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <Typography variant="body2" color="text.secondary">{t("Updates")}</Typography>
+                <Typography variant="body2">
+                    {status.managed
+                        ? t("Managed container")
+                        : t("Managed outside herp")}
+                </Typography>
+            </Box>
+
+            {status.managed && (
+                <Box sx={{ mt: 2 }}>
                     <CoreUpdateWizard
                         status={status}
                         onUpdated={() => queryClient.invalidateQueries([`/system/update`])}
                     />
-                )}
-            </Box>
+                </Box>
+            )}
         </Card>
     );
 };

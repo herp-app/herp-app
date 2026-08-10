@@ -97,6 +97,14 @@ class CoreUpdateResolver {
         return CoreUpdateService.getInstance().performUpdate();
     }
 
+    /** Restart the core's container — update-tier: it takes the whole instance down for a beat. */
+    public async restartCore(user: User): Promise<{ restarting: boolean }> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionUpdate, roles);
+
+        return CoreUpdateService.getInstance().restartCore();
+    }
+
     /**
      * Join the live document of the core's update run — gated like starting one: whoever may
      * update may watch, including a run somebody else started. Same create-then-seed order as the
