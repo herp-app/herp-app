@@ -1,12 +1,13 @@
-import type { IServiceIcon, IServiceManifest } from 'herp-types';
+import type { IServiceIcon, IServiceManifest, IServiceReleaseImage } from 'herp-types';
 import type { IServiceFile } from 'herp-types/service';
-import { configurationPathOf, iconCandidatesOf, installationDataFromManifest, DEFAULT_PATHS, MANIFEST_FILE, parseManifest, validateServiceIcon } from 'herp-types/service';
+import { configurationPathOf, iconCandidatesOf, installationDataFromManifest, DEFAULT_PATHS, MANIFEST_FILE, MAX_RELEASE_IMAGES, parseManifest, releaseImageRefsOf, validateReleaseImage, validateServiceIcon } from 'herp-types/service';
 import Axios from 'axios';
 import * as Path from 'path';
 import type { IMicroserviceInstallation } from './MicroserviceService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
 import { MicroserviceInstallSchema } from './MicroserviceInstallSchema.js';
 import ServiceError from './ServiceError.js';
+import { consoleWarn } from '../utils/helper.js';
 
 /**
  * @file Where the core gets a service's installation data from.
@@ -37,6 +38,11 @@ export interface IInstallationRead {
      * deliberately not part of what the consent checksum covers.
      */
     icon?: IServiceIcon;
+    /**
+     * The images the release notes reference, delivered with the package. Outside `data` like the
+     * icon: illustration, and a review renders them instead of ever fetching anything external.
+     */
+    releaseImages?: Array<IServiceReleaseImage>;
 }
 
 
@@ -135,6 +141,31 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
     };
 
     const data = installationDataFromManifest(manifest, read);
+
+    // The images the notes reference are already in hand — the releases folder came in the same
+    // batch. Tolerant on purpose, unlike the SDK's author-side gate: notes are prose, a package's
+    // whole history rides along, and a ref some years-old note cannot serve must not make the
+    // package unreadable — the renderer shows the alt text, the log names what was dropped.
+    const releaseFiles = read(manifest.paths?.releases ?? DEFAULT_PATHS.releases) ?? [];
+    const refs = [...new Set((data.releases ?? []).flatMap((release) => releaseImageRefsOf(release.notes ?? '')))];
+    if (refs.length > MAX_RELEASE_IMAGES) {
+        consoleWarn(`${image}: the release notes reference ${refs.length} images — only the first ${MAX_RELEASE_IMAGES} travel with a review.`);
+    }
+    const releaseImages: Array<IServiceReleaseImage> = [];
+    for (const ref of refs.slice(0, MAX_RELEASE_IMAGES)) {
+        const file = releaseFiles.find((entry) => entry.name === ref);
+        if (!file) {
+            consoleWarn(`${image}: a release note references the image "${ref}", but that file is not in the image's releases folder — it renders as its alt text.`);
+            continue;
+        }
+        const base64 = file.encoding === 'base64' ? file.content : Buffer.from(file.content, 'utf8').toString('base64');
+        try {
+            releaseImages.push(validateReleaseImage(ref, base64, `${image}:${ref}`));
+        } catch (e) {
+            consoleWarn(`${image}: release-note image "${ref}" was dropped — ${e instanceof Error ? e.message : String(e)}`);
+        }
+    }
+
     return {
         ...validate({
             manifest,
@@ -147,6 +178,7 @@ export async function readFromImage(runtime: IContainerRuntime, image: string): 
         // something the core worked out about the image so it can mount where the service reads.
         configurationPath: Path.posix.resolve(workdir, configurationPathOf(manifest)),
         icon,
+        releaseImages,
     };
 }
 
@@ -164,10 +196,11 @@ function validate(data: unknown): IInstallationRead {
         throw new ServiceError('badData', valid.error.annotate());
     }
 
-    // Manifest and icon travel alongside the installation, never inside it: both are identity,
-    // and the consent checksum must cover what a service DOES, not what it looks like. The icon
-    // is re-validated here — an external service's answer is as untrusted as an image.
-    const { manifest, icon: rawIcon, ...installation } = valid.value as IMicroserviceInstallation & { manifest?: IServiceManifest; icon?: IServiceIcon };
+    // Manifest, icon and note images travel alongside the installation, never inside it: identity
+    // and illustration, and the consent checksum must cover what a service DOES, not what it looks
+    // like. Both are re-validated here — an external service's answer is as untrusted as an image.
+    const { manifest, icon: rawIcon, releaseImages: rawReleaseImages, ...installation } = valid.value as IMicroserviceInstallation
+        & { manifest?: IServiceManifest; icon?: IServiceIcon; releaseImages?: Array<IServiceReleaseImage> };
 
     let icon: IServiceIcon | undefined;
     if (rawIcon) {
@@ -178,5 +211,22 @@ function validate(data: unknown): IInstallationRead {
         }
     }
 
-    return { manifest, data: installation, icon };
+    // Tolerant like the image read: an illustration that does not hold up is dropped with a named
+    // warning and its note renders the alt text — prose must never make a package unreadable.
+    let releaseImages: Array<IServiceReleaseImage> | undefined;
+    if (rawReleaseImages?.length) {
+        if (rawReleaseImages.length > MAX_RELEASE_IMAGES) {
+            consoleWarn(`The service delivers ${rawReleaseImages.length} release-note images — only the first ${MAX_RELEASE_IMAGES} travel with a review.`);
+        }
+        releaseImages = [];
+        for (const raw of rawReleaseImages.slice(0, MAX_RELEASE_IMAGES)) {
+            try {
+                releaseImages.push(validateReleaseImage(raw.path, raw.content, 'the service\'s install answer'));
+            } catch (e) {
+                consoleWarn(`Release-note image "${raw.path}" was dropped — ${e instanceof Error ? e.message : String(e)}`);
+            }
+        }
+    }
+
+    return { manifest, data: installation, icon, releaseImages };
 }

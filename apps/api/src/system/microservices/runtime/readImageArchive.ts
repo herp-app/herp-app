@@ -20,7 +20,9 @@ const MAX_TOTAL_BYTES = 8 * 1024 * 1024;
 const MAX_ENTRIES = 2000;
 
 /** Extensions whose bytes must survive as bytes — decoding a png as utf8 destroys it. */
-const BINARY_EXTENSIONS = ['.png'];
+// svg is text, but travels as bytes on purpose: decoding a non-UTF-8 one through utf8 replaces
+// what it cannot map, and the review would show different bytes than the package ships.
+const BINARY_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.gif', '.webp', '.svg'];
 
 const isBinaryFile = (name: string): boolean =>
     BINARY_EXTENSIONS.some((extension) => name.toLowerCase().endsWith(extension));

@@ -28,6 +28,17 @@ export const MicroserviceInstallSchema = Joi.object().keys({
         mimeType: Joi.string().required(),
         content: Joi.string().required(),
     }).optional(),
+    /**
+     * Images the release notes reference — illustration, not installation: stripped alongside the
+     * icon before the consent checksum, each one re-validated by the shared gate.
+     */
+    releaseImages: Joi.array().items(
+        Joi.object().keys({
+            path: Joi.string().required(),
+            mimeType: Joi.string().required(),
+            content: Joi.string().required(),
+        }),
+    ).optional(),
     configurations: Joi.array().items(
         Joi.object().keys({
             type: Joi.string().required(),

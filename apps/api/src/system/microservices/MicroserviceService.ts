@@ -1,7 +1,7 @@
 import type { IMicroservice } from './Microservice.js';
 import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
-import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus, IServiceIcon, IServiceMigration, IServiceRelease, IServiceManifest } from 'herp-types';
+import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus, IServiceIcon, IServiceMigration, IServiceRelease, IServiceReleaseImage, IServiceManifest } from 'herp-types';
 import { Readable } from 'node:stream';
 import AssetService from '../assets/AssetService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
@@ -36,7 +36,7 @@ import { serviceConfigurationChanges } from './serviceConfigurationChanges.js';
 import type { IInstallationRead } from './installationSource.js';
 import { readFromEndpoint, readFromImage, readManifestFromImage } from './installationSource.js';
 import { internalApiAddress, removeServiceCredentials, serviceConfigDirectory, writeServiceCredentials } from './serviceCredentials.js';
-import { DEFAULT_CONFIGURATION_PATH, MANIFEST_FILE, SERVICE_NAME_PATTERN } from 'herp-types/service';
+import { DEFAULT_CONFIGURATION_PATH, MANIFEST_FILE, releaseImageRefsOf, SERVICE_NAME_PATTERN } from 'herp-types/service';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
@@ -617,7 +617,7 @@ class MicroserviceService {
     public async getInstallInfo(id: string) {
         const microservice = this._getMicroserviceById(id);
 
-        const { data: result } = await this._readInstallation(microservice);
+        const { data: result, releaseImages } = await this._readInstallation(microservice);
 
         // Arming is for a service that can still be installed. On an installed one the recorded
         // checksum IS the consent — drift repair verifies against it, and looking at the install
@@ -642,14 +642,23 @@ class MicroserviceService {
         // reading here is what this one version says about itself. Built after the checksum, which
         // must keep hashing what the service actually answered.
         const { releases, ...manifest } = result;
+        const releaseNotes = selectReleases(releases, { to: String(microservice.values.version ?? '') });
         return {
             ...manifest,
-            releaseNotes: selectReleases(releases, { to: String(microservice.values.version ?? '') }),
+            releaseNotes,
+            releaseImages: this._releaseImagesFor(releaseNotes, releaseImages),
             // A fresh installation applies no migration — the shipped configuration already is the
             // target state — and the review says what *will happen*, not what the package carries.
             migrations: [],
             changes: await serviceConfigurationChanges(result.configurations ?? []),
         };
+    }
+
+
+    /** Of everything the package delivers, the images the notes being shown actually reference. */
+    private _releaseImagesFor(releaseNotes: Array<{ body: string }>, delivered: Array<IServiceReleaseImage> | undefined): Array<IServiceReleaseImage> {
+        const wanted = new Set(releaseNotes.flatMap((release) => releaseImageRefsOf(release.body)));
+        return (delivered ?? []).filter((image) => wanted.has(image.path));
     }
 
     /**
@@ -667,7 +676,7 @@ class MicroserviceService {
             throw new ServiceError('badData', 'There is no newer version of this service to install.');
         }
 
-        const { data: result } = await this._readInstallation(microservice);
+        const { data: result, releaseImages } = await this._readInstallation(microservice);
 
         const newMicroservice = microservice.values;
         newMicroservice.updateChecksum = this._installationChecksum(result, pending.version);
@@ -687,9 +696,11 @@ class MicroserviceService {
         // the apply ran every intermediate migration: the operator approved less than executed.
         const installedVersion = this._installedVersionOf(microservice) || undefined;
         const { releases, ...manifest } = result;
+        const releaseNotes = selectReleases(releases, { from: installedVersion, to: pending.version });
         return {
             ...manifest,
-            releaseNotes: selectReleases(releases, { from: installedVersion, to: pending.version }),
+            releaseNotes,
+            releaseImages: this._releaseImagesFor(releaseNotes, releaseImages),
             // The migrations this step will actually run — the same selection the apply makes. A
             // service ships its whole history, and listing all of it made a one-migration update
             // read like a replay of everything since 1.0.

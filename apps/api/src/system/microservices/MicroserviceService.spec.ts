@@ -664,6 +664,45 @@ describe('Microservice Service Tests', () => {
             });
 
 
+            // A note may only show what its package ships: relative references come back as bytes
+            // with the review — only for the notes this step shows — and externals stay what they
+            // are, a link the renderer never fetches.
+            it('delivers the package images the shown notes reference', async () => {
+                const { service, id } = await installed();
+                const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+                packaged({ version: '1.4.0' }, {
+                    releases: [
+                        { name: '1.4.0.md', content: '# New\n\n![shot](assets/shot.png)\n\n![ext](https://example.com/x.png)' },
+                        { name: '1.0.0.md', content: '![old](assets/old.png)' },
+                        { name: 'assets/shot.png', content: png.toString('base64'), encoding: 'base64' },
+                        { name: 'assets/old.png', content: png.toString('base64'), encoding: 'base64' },
+                    ],
+                });
+
+                const info = await service.getUpdateInfo(id);
+
+                const images = info.releaseImages ?? [];
+                expect(images.map((image) => [image.path, image.mimeType])).toEqual([['assets/shot.png', 'image/png']]);
+                expect(Buffer.from(images[0].content, 'base64').equals(png)).toBe(true);
+            });
+
+
+            // Tolerant on purpose, unlike the SDK's author-side gate: a package's whole history
+            // rides along, and a ref some years-old note cannot serve must not make the package
+            // unreadable — the note renders its alt text instead.
+            it('leaves a reference the package cannot serve to the renderer instead of failing', async () => {
+                const { service, id } = await installed();
+                packaged({ version: '1.4.0' }, {
+                    releases: [{ name: '1.4.0.md', content: '![gone](assets/gone.png)' }],
+                });
+
+                const info = await service.getUpdateInfo(id);
+
+                expect(info.releaseImages).toEqual([]);
+                expect((info.releaseNotes ?? []).map((release) => release.version)).toEqual(['1.4.0']);
+            });
+
+
             // What makes an update visible is the package, read without running it — so the newer
             // version is known before a line of the new code has executed.
             it('reports the version the image brings', async () => {
@@ -966,7 +1005,7 @@ describe('Microservice Service Tests', () => {
             // Assert — the manifest as delivered, plus what only the core can add: the notes for
             // the version being installed (none here), what each delivered object would change,
             // and the migrations that will run — none, a fresh install applies no history.
-            expect(installInfo).toStrictEqual({ ...mockResponse, releaseNotes: [], changes: [], migrations: [] });
+            expect(installInfo).toStrictEqual({ ...mockResponse, releaseNotes: [], releaseImages: [], changes: [], migrations: [] });
             expect(axiosGetMock).toHaveBeenCalledTimes(1);
         });
 
