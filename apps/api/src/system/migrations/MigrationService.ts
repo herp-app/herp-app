@@ -346,8 +346,10 @@ class MigrationService {
         const dbManifest = await this._tracker.getVersionManifest();
 
         if (!dbManifest) {
-            // First time: save current manifest to DB
-            await this._tracker.setVersionManifest(diskManifest);
+            // First time: save current manifest to DB. The services map is environment-local (what
+            // THIS environment completed) — a version.yml that travelled with a deploy must never
+            // seed it.
+            await this._tracker.setVersionManifest({ ...diskManifest, services: {} });
             return;
         }
 
@@ -376,8 +378,9 @@ class MigrationService {
             consoleLog(`HERP core version bump: ${dbManifest.herp} → ${diskManifest.herp}`);
         }
 
-        // Update DB manifest to match disk
-        await this._tracker.setVersionManifest(diskManifest);
+        // Update DB manifest to match disk — but the services map stays the DB's: it records what
+        // this environment completed, which no deployed file knows.
+        await this._tracker.setVersionManifest({ ...diskManifest, services: dbManifest.services ?? {} });
     }
 
 

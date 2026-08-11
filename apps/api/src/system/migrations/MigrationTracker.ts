@@ -146,6 +146,42 @@ class MigrationTracker {
 
 
     /**
+     * The version this ENVIRONMENT last completed for a service — install, update or reconcile.
+     *
+     * Deliberately in the DB and never on disk: the yml record's `installedVersion` travels with a
+     * configuration deploy and states the TARGET, while this marker states what the local data has
+     * actually seen — it is the lower bound the reconciler selects migrations from.
+     */
+    public async getServiceVersion(name: string): Promise<string | undefined> {
+        const manifest = await this.getVersionManifest();
+        return manifest?.services?.[name];
+    }
+
+
+    /** Chain for {@link setServiceVersion}: read-modify-write on the services map, serialised. */
+    private _serviceVersionWrites: Promise<void> = Promise.resolve();
+
+    /**
+     * Records the version this environment completed for a service.
+     *
+     * Whole-map write on purpose: service names may contain dots (`shipping.herp.app`), which a
+     * dotted `$set` path would explode into nested objects. The read-modify-write is serialised
+     * through a chain so two services completing at once cannot lose each other's write.
+     */
+    public async setServiceVersion(name: string, version: string): Promise<void> {
+        this._ensureInitialized();
+        const write = this._serviceVersionWrites.then(async () => {
+            const manifest = await this.getVersionManifest();
+            const services = { ...(manifest?.services ?? {}), [name]: version };
+            await this.setVersionManifest({ herp: manifest?.herp ?? '0.0.0', bundles: manifest?.bundles ?? {}, services });
+        });
+        // The chain must survive a failed write, or every later one would reject with it.
+        this._serviceVersionWrites = write.catch(() => undefined);
+        return write;
+    }
+
+
+    /**
      * Removes migration tracking entries for a specific bundle.
      * Reserved for a full uninstall (removing an entire bundle's history).
      */

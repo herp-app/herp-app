@@ -184,6 +184,43 @@ describe('MigrationTracker', () => {
     });
 
 
+    describe('service completion marker', () => {
+
+        it('records and reads what this environment completed, fresh manifest included', async () => {
+            expect(await tracker.getServiceVersion('shipping-svc')).toBeUndefined();
+
+            await tracker.setServiceVersion('shipping-svc', '1.2.0');
+
+            expect(await tracker.getServiceVersion('shipping-svc')).toBe('1.2.0');
+        });
+
+
+        // Service names carry dots (`shipping.herp.app`) — a dotted $set path would explode the
+        // name into nested objects. The whole-map write must keep the key one key.
+        it('keeps a dotted service name one key', async () => {
+            await tracker.setServiceVersion('shipping.herp.app', '2.0.0');
+
+            const manifest = await tracker.getVersionManifest();
+            expect(manifest!.services!['shipping.herp.app']).toBe('2.0.0');
+            expect(await tracker.getServiceVersion('shipping.herp.app')).toBe('2.0.0');
+        });
+
+
+        // Two services completing at once must not lose each other's write — the read-modify-write
+        // is serialised through a chain.
+        it('keeps concurrent completions of different services', async () => {
+            await Promise.all([
+                tracker.setServiceVersion('one', '1.0.0'),
+                tracker.setServiceVersion('two', '2.0.0'),
+                tracker.setServiceVersion('three', '3.0.0'),
+            ]);
+
+            const manifest = await tracker.getVersionManifest();
+            expect(manifest!.services).toMatchObject({ one: '1.0.0', two: '2.0.0', three: '3.0.0' });
+        });
+    });
+
+
     describe('clearMigrationsForBundle', () => {
 
         it('should delete all applied migrations for a bundle', async () => {
