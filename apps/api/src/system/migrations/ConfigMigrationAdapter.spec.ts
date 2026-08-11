@@ -415,13 +415,38 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
-        it('should throw if field already exists on entity', async () => {
+        // The end state being there already is "done", not a failure: a deployed configuration
+        // lands before its history replays here (the boot reconcile), so an add whose field exists
+        // skips — unless the name provably belongs to a DIFFERENT field.
+        it('skips when the field already exists, throws when the name belongs to a different field', async () => {
             await createBundle(tmpDir, 'masterdata');
             await createField(tmpDir, 'masterdata', 'title', 'string');
             await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
                 title: TEST_FIELD_HID,
             });
 
+            // No hid to compare — tolerated as reached end state, nothing rewritten.
+            await adapter.addField({
+                entity: 'product',
+                name: 'title',
+                bundle: 'masterdata',
+                fieldType: 'string',
+                label: 'Title',
+            });
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.fields.title).toBe(TEST_FIELD_HID);
+
+            // Same hid — the very field, tolerated the same way.
+            await adapter.addField({
+                entity: 'product',
+                name: 'title',
+                bundle: 'masterdata',
+                fieldType: 'string',
+                label: 'Title',
+                _hid: TEST_FIELD_HID,
+            });
+
+            // A different field under the taken name is a genuine conflict.
             await expect(
                 adapter.addField({
                     entity: 'product',
@@ -429,8 +454,9 @@ describe('ConfigMigrationAdapter', () => {
                     bundle: 'masterdata',
                     fieldType: 'string',
                     label: 'Title',
+                    _hid: 'Field__string.ffffffffffffffffffffffff',
                 }),
-            ).rejects.toThrow(/already exists/);
+            ).rejects.toThrow(/with a different id/);
         });
 
 
@@ -605,6 +631,32 @@ describe('ConfigMigrationAdapter', () => {
                     to: 'boolean',
                 }),
             ).rejects.toThrow(/Expected field "price" to have type "number" but found "string"/);
+        });
+
+
+        // Already at the target type = done. Deciding this BEFORE the from-guard matters: after a
+        // configuration deploy the field already reads `to`, and re-changing would mint a fresh
+        // hid and orphan every reference to the old one.
+        it('skips without minting a new hid when the field already has the target type', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'price', 'string');
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                price: TEST_FIELD_HID,
+            });
+
+            await adapter.changeFieldType({
+                entity: 'product',
+                name: 'price',
+                bundle: 'masterdata',
+                from: 'number',
+                to: 'string',
+            });
+
+            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'price.field.yml'));
+            expect(field.fieldType).toBe('string');
+            expect(field._hid).toBe(TEST_FIELD_HID);
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.fields.price).toBe(TEST_FIELD_HID);
         });
     });
 

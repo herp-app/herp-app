@@ -195,12 +195,19 @@ export async function addField(ctx: ConfigOperationContext, params: IMigrationOp
     }
 
     const entityData = entityFile.data as EntityConfig;
+    const addHid = params._hid ? String(params._hid) : undefined;
     if (entityData.fields?.[name]) {
-        throw new Error(`Field "${name}" already exists on entity "${entity}"`);
+        // The end state — this field under this name — is already there: a deployed configuration
+        // lands before its history replays here, so "already exists" is done, not a failure. Only
+        // a provably DIFFERENT field under the name is a genuine conflict.
+        if (addHid && String(entityData.fields[name]) !== addHid) {
+            throw new Error(`Field "${name}" already exists on entity "${entity}" with a different id`);
+        }
+        consoleLog(`Field "${name}" already exists on entity "${entity}", skipping`);
+        return;
     }
     // Same field hid already referenced under a different key — don't add it
     // a second time (matches ensureField's guard).
-    const addHid = params._hid ? String(params._hid) : undefined;
     if (addHid && entityData.fields && Object.values(entityData.fields).some((h) => String(h) === addHid)) {
         consoleLog(`Field "${addHid}" already referenced on entity "${entity}" under a different key, skipping`);
         return;
@@ -341,6 +348,13 @@ export async function changeFieldType(ctx: ConfigOperationContext, params: IMigr
     );
     if (!fieldFile) {
         throw new Error(`Field file not found for "${name}" (_hid: ${fieldHid})`);
+    }
+
+    // The end state is already there — a deployed configuration lands before its history replays
+    // here. Changing again would mint a new field hid for nothing and orphan every reference.
+    if (fieldFile.data.fieldType === to) {
+        consoleLog(`Field "${name}" already has type "${to}", skipping`);
+        return;
     }
 
     if (from && fieldFile.data.fieldType !== from) {
