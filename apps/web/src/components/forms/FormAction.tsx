@@ -10,7 +10,9 @@ import { isOfType } from "../../utils/helper";
 import { isEqual } from "lodash";
 import { useDataContextSet } from "../../app/dataContext/DataContext";
 import { Button } from "@mui/material";
-import T from "../translation/Translation";
+import T, { useT } from "../translation/Translation";
+import { useSystemLogMessage } from "../systemLogMessages/SystemLogMessagesContext";
+import { randomId } from "../systemLogMessages/utils";
 
 export const emptyValue = (field: IField) => {
     if (!field) {
@@ -55,6 +57,8 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
     const schema = useFormSchema();
     const formConfiguration = useFormConfiguration();
     const formActions = useFormActions();
+    const { addMessage } = useSystemLogMessage();
+    const t = useT();
     const lastChangedValues = useRef<IValues>();
     const formTouched = useRef(false);
     const [, setContext] = useDataContextSet(contextKey ?? "formValues");
@@ -165,19 +169,47 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
             _.set(toSave, _.toPath(fieldPath), _.cloneDeep(field.value));
         }
 
-        // Validate the data with the schema
+        // Validate the data with the schema. abortEarly:false so every
+        // unsatisfied field is marked, not only the first.
         const validation = getSchemaValidation(schema, {mode: formConfiguration?.mode});
-        validation.validate(toSave).then(valid => {
+        validation.validate(toSave, { abortEarly: false }).then(valid => {
             if (!onSubmit) return;
             onSubmit(valid as IValues, dispatch).then(() => {
                 if (callback) callback(true);
             }).catch(() => {
                 if (callback) callback(false);
             });
-        }).catch(error => {
-            const path = _.toPath(error.path);
-            formActions.touched(path);
-            formActions.setError(path, error.message);
+        }).catch((error: unknown) => {
+            const errors = error instanceof ValidationError
+                ? (error.inner.length > 0 ? error.inner : [error])
+                : [];
+            for (const e of errors) {
+                const path = _.toPath(e.path ?? '');
+                formActions.touched(path);
+                formActions.setError(path, e.message);
+            }
+
+            // A save that does nothing must say why: a required field that no
+            // layout places gets its error written onto a field that renders no
+            // widget (or none at all), so the save silently aborts with nothing
+            // visible. Surface those blockers as a diagnostic.
+            const invisibleBlockers = errors
+                .map(e => _.toPath(e.path ?? '').join('.'))
+                .filter(key => key && (!renderedFields[key] || renderedFields[key].excluded));
+            if (invisibleBlockers.length > 0) {
+                addMessage({
+                    id: randomId(),
+                    title: t("Save blocked"),
+                    message: t("Required field(s) with no visible input: ") + invisibleBlockers.join(', '),
+                    category: "validation",
+                    variant: "error",
+                    readableOnUi: true,
+                    source: "client",
+                    timestamp: new Date().toISOString(),
+                    details: t("The field is required by the schema but is not placed in any form layout, so it cannot be filled or corrected."),
+                });
+            }
+
             if (callback) callback(false);
         });
 
