@@ -4,7 +4,7 @@ import type { ICoreUpdateStatus } from "herp-types";
 import logo from "../../../assets/logo.svg";
 import { useT } from "../../../components/translation/Translation";
 import { queryClient } from "../../../Initializer";
-import CoreUpdateWizard from "../services/CoreUpdateWizard";
+import CoreUpdateWizard from "../apps/CoreUpdateWizard";
 
 /**
  * The core widget of the System dashboard — herp itself.
@@ -20,7 +20,7 @@ import CoreUpdateWizard from "../services/CoreUpdateWizard";
 const SystemCoreCard = () => {
     const t = useT();
 
-    // Same cadence as the services' badge feed: the answer is server-cached, discovery itself is
+    // Same cadence as the apps' badge feed: the answer is server-cached, discovery itself is
     // the hourly sweep (or an explicit check from the update dialog).
     const { data: status, isError } = useQuery<ICoreUpdateStatus>(
         [`/system/update`],

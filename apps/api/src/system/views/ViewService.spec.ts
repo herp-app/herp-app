@@ -27,7 +27,7 @@ MigrationService.getInstance = jest.fn().mockImplementation(() => ({
     createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
 }));
 
-describe("View Service Tests", () => {
+describe("View App Tests", () => {
 
     let views: Array<IView>;
 

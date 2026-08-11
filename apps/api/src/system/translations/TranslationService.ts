@@ -36,7 +36,7 @@ class TranslationService {
      *
      * Not {@link rebuildRegistry}: these are not arrays but maps keyed by language, and init() merges
      * into them with `setStrings` rather than pushing. Merging is exactly wrong for a reload — a key
-     * a service stopped shipping would survive forever — so the maps are replaced outright, and the
+     * an app stopped shipping would survive forever — so the maps are replaced outright, and the
      * previous ones are put back if the rebuild fails.
      */
     public async reload(): Promise<void> {

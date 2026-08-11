@@ -24,7 +24,7 @@ MigrationService.getInstance = jest.fn().mockImplementation(() => ({
     createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
 }));
 
-describe("Layout Service Tests", () => {
+describe("Layout App Tests", () => {
 
     const layouts: Array<ILayout> = [
         ConfigurationGenerator.layouts.oneColumn(),

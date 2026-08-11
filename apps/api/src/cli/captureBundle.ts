@@ -7,9 +7,9 @@ import { consoleLog, consoleError } from '../system/utils/helper.js';
 
 /**
  * In-process "capture" command: read a bundle's config from the configurations folder and emit a
- * merged, service-shippable ensure migration (the inverse of the ensure writers). Boots the full
+ * merged, app-shippable ensure migration (the inverse of the ensure writers). Boots the full
  * system layer via {@link bootstrapSystem} (no HTTP / cron), so it needs a running Mongo and a real
- * configurations tree. This is the dev→live promotion / export-as-service generator.
+ * configurations tree. This is the dev→live promotion / export-as-app generator.
  *
  *   pnpm --filter api capture-bundle -- --bundle=<name> [--label=<label>] [--out=<path>]
  */

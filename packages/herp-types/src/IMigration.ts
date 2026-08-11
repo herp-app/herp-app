@@ -2,7 +2,7 @@
 /**
  * Supported migration actions.
  *
- * "ensure" actions are idempotent (safe for first-time installs, cross-service usage).
+ * "ensure" actions are idempotent (safe for first-time installs, cross-app usage).
  * Other actions are mutative (the source knows the previous state).
  */
 export type MigrationAction =
@@ -152,7 +152,7 @@ export interface IMigrationOperationEvent {
 export interface IMigration {
     /** Unique migration ID: Migration.{bundle}.{sequence} */
     _mid: string;
-    /** Who created this migration (herp-core | service-name | user) */
+    /** Who created this migration (herp-core | app-name | user) */
     source: string;
     /** Sequential order within the bundle */
     sequence: number;
@@ -190,25 +190,25 @@ export interface IMigrationStatus {
 export interface IVersionManifest {
     herp: string;
     bundles?: Record<string, string>;
-    services?: Record<string, string>;
+    apps?: Record<string, string>;
 }
 
 
 /**
- * A migration a service ships in its install manifest.
+ * A migration an app ships in its install manifest.
  *
- * The service ships only the ensure operations, a label, and the target bundle NAME; the core
- * assigns `source` (the service name), `sequence`, and `_mid` when it applies the migration via
+ * The app ships only the ensure operations, a label, and the target bundle NAME; the core
+ * assigns `source` (the app name), `sequence`, and `_mid` when it applies the migration via
  * `MigrationService.createAndApplyMigration` — this split keeps sequence numbers collision-free
  * with locally-authored (designer) migrations in the same bundle.
  */
-export interface IServiceMigration {
+export interface IAppMigration {
     /** Target bundle NAME (the directory under configurations/), e.g. "shipping" — not the bundle hid. */
     bundle: string;
     /**
-     * The service version this migration belongs to (semver).
+     * The app version this migration belongs to (semver).
      *
-     * A service ships its whole update path, and the core applies what lies between the installed
+     * An app ships its whole update path, and the core applies what lies between the installed
      * and the target version. That makes the version the migration's identity: everything up to the
      * installed version is done by definition, so nothing has to be tracked and a migration cannot
      * run twice — which matters because the mutative operations a migration exists for are not

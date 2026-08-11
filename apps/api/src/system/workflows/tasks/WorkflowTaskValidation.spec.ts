@@ -58,35 +58,35 @@ describe("WorkflowTaskService.validateSubmission", () => {
         } as unknown as IWorkflowUserForm;
     }
 
-    const service = () => WorkflowTaskService.getInstance();
+    const app = () => WorkflowTaskService.getInstance();
 
     it("validates a submission against the legacy plain field map", () => {
-        const validated = service().validateSubmission(legacySchema(), { quantity: 5, note: "ok" });
+        const validated = app().validateSubmission(legacySchema(), { quantity: 5, note: "ok" });
         expect(validated).toEqual({ quantity: 5, note: "ok" });
     });
 
     it("rejects a legacy submission missing a required field", () => {
-        expect(() => service().validateSubmission(legacySchema(), { note: "no quantity" })).toThrow();
+        expect(() => app().validateSubmission(legacySchema(), { note: "no quantity" })).toThrow();
     });
 
     it("validates a submission against the designer blob (hydrated flat fields)", () => {
-        const validated = service().validateSubmission(blobSchema(), { quantity: 7 });
+        const validated = app().validateSubmission(blobSchema(), { quantity: 7 });
         expect(validated).toEqual({ quantity: 7 });
     });
 
     it("rejects a blob submission missing a required field", () => {
-        expect(() => service().validateSubmission(blobSchema(), { note: "no quantity" })).toThrow();
+        expect(() => app().validateSubmission(blobSchema(), { note: "no quantity" })).toThrow();
     });
 
     it("fails loudly on a broken blob (entity field references a missing field)", () => {
         const blob = blobSchema();
         (blob.form.entity as unknown as { fields: Record<string, string> }).fields.ghost = "Field__string.missing";
-        expect(() => service().validateSubmission(blob, { quantity: 1 })).toThrow(/broken/);
+        expect(() => app().validateSubmission(blob, { quantity: 1 })).toThrow(/broken/);
     });
 
     it("fails loudly on an unreadable formSchema value", () => {
         const unreadable = { fields: "not-an-array", form: 42 } as unknown as ISchema;
-        expect(() => service().validateSubmission(unreadable, {})).toThrow(/unreadable/);
+        expect(() => app().validateSubmission(unreadable, {})).toThrow(/unreadable/);
     });
 
     // Regression: the inline designer mints READABLE hids
@@ -99,7 +99,7 @@ describe("WorkflowTaskService.validateSubmission", () => {
             quantity: "Field.workflow_x0",
             note: "Field.workflow_x1",
         };
-        const validated = service().validateSubmission(blob, { quantity: 3, note: "ok" });
+        const validated = app().validateSubmission(blob, { quantity: 3, note: "ok" });
         expect(validated).toEqual({ quantity: 3, note: "ok" });
     });
 });

@@ -1,10 +1,10 @@
 import * as Fs from 'node:fs';
 import * as Path from 'node:path';
-import type { IMigration, IServiceMigration } from 'herp-types';
-import type { IServiceFile } from 'herp-types/service';
-import { parseMigrations } from 'herp-types/service';
+import type { IMigration, IAppMigration } from 'herp-types';
+import type { IAppFile } from 'herp-types/app';
+import { parseMigrations } from 'herp-types/app';
 import MigrationService from '../migrations/MigrationService.js';
-import { selectMigrations, serviceMigrationKey } from '../microservices/applyServiceMigrations.js';
+import { selectMigrations, appMigrationKey } from '../apps/applyAppMigrations.js';
 import CoreIdentityService from './CoreIdentityService.js';
 import { CORE_APP_ROOTS } from './coreBoot.js';
 import { consoleLog } from '../utils/helper.js';
@@ -12,22 +12,22 @@ import { consoleLog } from '../utils/helper.js';
 /**
  * @file The core's shipped, versioned migrations — the image's `migrations/` folder.
  *
- * The same file contract a service ships (`NNNN__slug.migration.yml`, each carrying `bundle`,
- * `version`, `label`, `operations`), applied by a different hand: a service's migrations are
+ * The same file contract an app ships (`NNNN__slug.migration.yml`, each carrying `bundle`,
+ * `version`, `label`, `operations`), applied by a different hand: an app's migrations are
  * applied by the OLD core reading them out of the image, the core's own are applied by the NEW
  * code itself — at candidate boot on the reviewed road, at first boot on the compose road. That
  * is why there is no allow-list here: these run as trusted first-party code from the image the
  * operator chose, and `databaseScript` modules resolve against the shipped folder the way every
  * migration's `_sourcePath` does.
  *
- * Selection is the services' rule exactly: `(previous stamp, own version]`, fresh install runs
+ * Selection is the apps' rule exactly: `(previous stamp, own version]`, fresh install runs
  * nothing (the shipped state already IS the target), tracked per migration under the same
  * content-addressed keys — so a retried or interrupted update resumes instead of re-running.
  */
 
 const MIGRATIONS_DIRECTORY = 'migrations';
 
-type ShippedMigration = IServiceMigration & { sourcePath: string };
+type ShippedMigration = IAppMigration & { sourcePath: string };
 
 /** The migration files of the first app root that ships a `migrations/` folder. */
 function readShippedMigrations(appRoots: Array<string>): Array<ShippedMigration> {
@@ -40,7 +40,7 @@ function readShippedMigrations(appRoots: Array<string>): Array<ShippedMigration>
     const migrations: Array<ShippedMigration> = [];
     for (const name of names) {
         const sourcePath = Path.join(root, name);
-        const file: IServiceFile = { name, content: Fs.readFileSync(sourcePath, 'utf8') };
+        const file: IAppFile = { name, content: Fs.readFileSync(sourcePath, 'utf8') };
         // One file at a time so each parsed migration keeps its path — a broken file throws and
         // fails the boot loudly, which on the candidate becomes the reported error.
         const [parsed] = parseMigrations([file]);
@@ -79,7 +79,7 @@ export async function applyCoreMigrations(options?: { appRoots?: Array<string> }
 
     let applied = 0;
     for (const migration of selected) {
-        const key = serviceMigrationKey('herp', migration);
+        const key = appMigrationKey('herp', migration);
         if (await tracker.isApplied(key)) {
             continue;
         }

@@ -53,7 +53,7 @@ function buildAssetTypeFormLayout(schema: ISchema): LayoutField {
     pushGroup("general", "General", ["label", "name", "description", "bundle"]);
     pushGroup("allowed", "Allowed files", ["allowed"]);
     pushGroup("viewer", "Viewer", ["viewer"]);
-    pushGroup("preview", "Preview service", ["previewService"]);
+    pushGroup("preview", "Preview app", ["previewApp"]);
     pushGroup("retention", "Versioning & limits", ["versioning", "constraints"]);
 
     const rest = Object.keys(schema).filter((n) => hidByName[n] && !used.has(n));

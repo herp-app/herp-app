@@ -105,7 +105,7 @@ export async function ensureField(ctx: ConfigOperationContext, params: IMigratio
  * Dock an already-created field (referenced by hid) into an entity under a given key.
  *
  * Purely additive and idempotent: it sets exactly `entityData.fields[key]` and never touches other
- * entries, so admin- or other-service-added fields on the entity survive. Unlike `ensureField`, it
+ * entries, so admin- or other-app-added fields on the entity survive. Unlike `ensureField`, it
  * does NOT create the field (the field must already exist, e.g. from a prior standalone
  * `ensureField`) and it keys the entity map by an explicit `key` rather than the field name — so the
  * same field can be docked into multiple entities, each with its own key.

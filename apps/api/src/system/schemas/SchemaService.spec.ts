@@ -7,7 +7,7 @@ import TestSetup from "../../../test/TestSetup.js";
 // @ts-ignore 
 SchemaService.getInstance = jest.fn().mockImplementation(() => { return new SchemaService(); });
 
-describe("Schema Service Tests", () => {
+describe("Schema App Tests", () => {
 
     const test = new TestSetup();
 

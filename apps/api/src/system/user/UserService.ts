@@ -81,7 +81,7 @@ class UserService {
      * Whether a user with this email exists.
      *
      * {@link getUserByEmail} throws when there is none, which makes it unusable as a question — and
-     * the service subsystem has one worth asking before it starts writing: an installed service
+     * the app subsystem has one worth asking before it starts writing: an installed app
      * whose own user has gone missing cannot have its permissions refreshed, and finding that out
      * halfway through an update means the update stops with the configuration already applied.
      */
@@ -93,13 +93,13 @@ class UserService {
     }
 
     /**
-     * Remove a service's identity: every service-typed user under the address, each one's own
+     * Remove an app's identity: every app-typed user under the address, each one's own
      * role, and every api key those users issued — including strays accumulated by earlier failed
      * installs, which is why this deliberately takes all matches rather than exactly one.
      *
-     * Only `userType: service` accounts are touched — the same protection the install's reuse path
+     * Only `userType: app` accounts are touched — the same protection the install's reuse path
      * carries: the address is derived from an attacker-choosable manifest name, and a staff account
-     * under it is never the service subsystem's to remove. Everything is a soft delete, which is
+     * under it is never the app subsystem's to remove. Everything is a soft delete, which is
      * also what invalidates the keys: authentication reads the `deleted` flag.
      *
      * @returns how many users were removed
@@ -129,7 +129,7 @@ class UserService {
         let removed = 0;
         for (const userData of users) {
             const userTypes = userData.userType;
-            if (!Array.isArray(userTypes) || !userTypes.includes('service')) {
+            if (!Array.isArray(userTypes) || !userTypes.includes('app')) {
                 continue;
             }
 
@@ -241,24 +241,24 @@ class UserService {
      * @memberof UserService
      */
     /**
-     * Replace the permissions of a service's own role.
+     * Replace the permissions of an app's own role.
      *
      * An update may ask for more than the installation did, and the operator approves that in the
-     * review — but createUser was the only place that ever set permissions, so an installed service
+     * review — but createUser was the only place that ever set permissions, so an installed app
      * was stuck with what it asked for on the day it was installed.
      *
-     * Only the service's *own* role is touched: createUser puts it at the head of the user's role
+     * Only the app's *own* role is touched: createUser puts it at the head of the user's role
      * list, and anything an operator granted on top lives in other roles that stay untouched. The
      * Menu read grant createUser adds is re-applied, so replacing the set does not silently take it
      * away.
      *
      * @returns whether anything changed
      */
-    public async setServiceRolePermissions(email: string, permissions: IRole["permissions"]): Promise<boolean> {
+    public async setAppRolePermissions(email: string, permissions: IRole["permissions"]): Promise<boolean> {
         const user = await this.getUserByEmail(email);
         const roleId = String(user.roles[0] ?? '');
         if (!roleId) {
-            throw new Error(`The service user ${email} has no own role to grant permissions on`);
+            throw new Error(`The app user ${email} has no own role to grant permissions on`);
         }
 
         const role = await ContentService.getInstance().getByNameAndId({ bundle: 'system', entity: 'roles', id: roleId });

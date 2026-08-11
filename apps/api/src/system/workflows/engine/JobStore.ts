@@ -208,7 +208,7 @@ class JobStore {
      *  wait state carries a correlation token, the caller MUST present it —
      *  external callbacks can never wake foreign jobs by id alone.
      *
-     *  Early callbacks: a service can call back while the node's HTTP call is
+     *  Early callbacks: an app can call back while the node's HTTP call is
      *  still in flight (the job is `running`, the suspend not yet persisted).
      *  Such a resume is BUFFERED and reports true (accepted for delivery);
      *  the token is verified against the wait state when the suspend lands

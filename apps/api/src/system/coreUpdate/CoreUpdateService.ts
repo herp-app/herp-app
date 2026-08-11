@@ -1,20 +1,20 @@
 import { createHash, randomBytes } from 'node:crypto';
 import Semver from 'semver';
 import type { ICoreUpdateReview, ICoreUpdateStatus } from 'herp-types';
-import { CORE_SERVICE_HID } from 'herp-types';
-import type { IContainerRuntime } from '../microservices/runtime/ContainerRuntime.js';
-import { ContainerState } from '../microservices/runtime/ContainerRuntime.js';
-import ContainerRuntimeService from '../microservices/runtime/ContainerRuntimeService.js';
-import type { IMicroserviceInstallation } from '../microservices/MicroserviceService.js';
-import { readFromImage, readManifestFromImage } from '../microservices/installationSource.js';
-import { selectMigrations } from '../microservices/applyServiceMigrations.js';
-import { selectReleases } from '../microservices/serviceReleases.js';
-import { internalApiAddress } from '../microservices/serviceCredentials.js';
-import ServiceInstallDocumentService, { CORE_UPDATE_STEPS } from '../microservices/ServiceInstallDocument.js';
-import ServiceError from '../microservices/ServiceError.js';
+import { CORE_APP_HID } from 'herp-types';
+import type { IContainerRuntime } from '../apps/runtime/ContainerRuntime.js';
+import { ContainerState } from '../apps/runtime/ContainerRuntime.js';
+import ContainerRuntimeService from '../apps/runtime/ContainerRuntimeService.js';
+import type { IAppInstallation } from '../apps/AppService.js';
+import { readFromImage, readManifestFromImage } from '../apps/installationSource.js';
+import { selectMigrations } from '../apps/applyAppMigrations.js';
+import { selectReleases } from '../apps/appReleases.js';
+import { internalApiAddress } from '../apps/appCredentials.js';
+import AppInstallDocumentService, { CORE_UPDATE_STEPS } from '../apps/AppInstallDocument.js';
+import AppError from '../apps/AppError.js';
 // Deferred use only (called inside methods) — the import cycle
-// MicroserviceService → CoreUpdateService is safe at module evaluation time.
-import MicroserviceService from '../microservices/MicroserviceService.js';
+// AppService → CoreUpdateService is safe at module evaluation time.
+import AppService from '../apps/AppService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
 import CoreIdentityService from './CoreIdentityService.js';
 import CoreUpdateJournal from './CoreUpdateJournal.js';
@@ -31,10 +31,10 @@ interface ICandidateReport {
 /**
  * The core's own update flow.
  *
- * The semantics are the services' exactly: the followed reference is a moving tag, identity is
+ * The semantics are the apps' exactly: the followed reference is a moving tag, identity is
  * the manifest version read out of the image *as it lies on this host*, discovery pulls but never
  * installs, a review arms a checksum-bound consent, and a candidate proves the new version before
- * the old one goes. What differs follows from who the subject is: the core has no service record
+ * the old one goes. What differs follows from who the subject is: the core has no app record
  * (identity comes from {@link CoreIdentityService}, run state from {@link CoreUpdateJournal}),
  * its migrations run INSIDE the candidate (new code applies its own history), and the swap is a
  * one-shot updater container — a process cannot replace its own container from within.
@@ -47,7 +47,7 @@ class CoreUpdateService {
     /** The pending answer, cached briefly: the card polls, and a manifest read per poll adds up. */
     private _pendingCache?: { at: number; pending?: { version: string } };
     /** Bumped on every invalidation so a recompute that started before a pull cannot re-cache
-     *  its pre-pull answer over the fresher one (same race the services' aggregate cache has). */
+     *  its pre-pull answer over the fresher one (same race the apps' aggregate cache has). */
     private _pendingGeneration = 0;
     /** The hourly discovery timer, when armed. */
     private _updateCheckTimer?: ReturnType<typeof setInterval>;
@@ -114,7 +114,7 @@ class CoreUpdateService {
         }
     }
 
-    /** Whether an update run is in flight — the services' install flows refuse to start under it. */
+    /** Whether an update run is in flight — the apps' install flows refuse to start under it. */
     public isUpdateRunning(): boolean {
         return this._updateRunning;
     }
@@ -147,10 +147,10 @@ class CoreUpdateService {
     public async checkForUpdate(): Promise<{ version: string } | undefined> {
         const info = CoreIdentityService.getInstance().getVersionInfo();
         if (!info.managed || !info.image) {
-            throw new ServiceError('badData', 'The core does not manage its own container here — its updates happen outside herp.');
+            throw new AppError('badData', 'The core does not manage its own container here — its updates happen outside herp.');
         }
         if (this._updateRunning) {
-            throw new ServiceError('badData', 'A core update is already running.');
+            throw new AppError('badData', 'A core update is already running.');
         }
 
         await this._runtime.pull(info.image);
@@ -165,22 +165,22 @@ class CoreUpdateService {
      *
      * Describes the new package as it lies on this host: the release notes of the whole jump and
      * the shipped migrations the candidate will run. The consent checksum binds what was reviewed
-     * to what may be applied — the same gate a service update passes.
+     * to what may be applied — the same gate an app update passes.
      */
     public async getReview(): Promise<ICoreUpdateReview> {
         const info = CoreIdentityService.getInstance().getVersionInfo();
         if (!info.managed || !info.version || !info.image) {
-            throw new ServiceError('badData', 'The core does not manage its own container here — its updates happen outside herp.');
+            throw new AppError('badData', 'The core does not manage its own container here — its updates happen outside herp.');
         }
         if (this._updateRunning) {
-            throw new ServiceError('badData', 'A core update is already running.');
+            throw new AppError('badData', 'A core update is already running.');
         }
 
         // The review must describe what IS there, not a cached answer from before the last pull.
         this._invalidatePending();
         const pending = await this._getPendingUpdate(info.version, info.image);
         if (!pending) {
-            throw new ServiceError('badData', 'There is no newer core version to install.');
+            throw new AppError('badData', 'There is no newer core version to install.');
         }
 
         const read = await readFromImage(this._runtime, info.image);
@@ -208,7 +208,7 @@ class CoreUpdateService {
      * connection is going to die with the swap anyway, so the answer that can honestly be given is
      * "the run has started"; the live document carries it from here, the journal across the gap.
      *
-     * Deliberately no rollback, the services' stance: migrations only run forwards, and the
+     * Deliberately no rollback, the apps' stance: migrations only run forwards, and the
      * candidate gate is what makes forward-only acceptable — the way forward is proven before the
      * way back is gone. The updater keeps the old container stopped under `<name>-old` as the
      * documented manual way back for the swap window itself.
@@ -217,39 +217,39 @@ class CoreUpdateService {
         const identity = CoreIdentityService.getInstance();
         const info = identity.getVersionInfo();
         if (!info.managed || !info.version || !info.image) {
-            throw new ServiceError('badData', 'The core does not manage its own container here — its updates happen outside herp.');
+            throw new AppError('badData', 'The core does not manage its own container here — its updates happen outside herp.');
         }
         if (this._updateRunning) {
-            throw new ServiceError('badData', 'A core update is already running.');
+            throw new AppError('badData', 'A core update is already running.');
         }
-        // One restart at a time, whichever direction: a service run would die with the core.
-        if (MicroserviceService.getInstance().hasActiveRuns()) {
-            throw new ServiceError('badData', 'A service installation or update is running — the core cannot restart under it.');
+        // One restart at a time, whichever direction: an app run would die with the core.
+        if (AppService.getInstance().hasActiveRuns()) {
+            throw new AppError('badData', 'An app installation or update is running — the core cannot restart under it.');
         }
 
         const journal = CoreUpdateJournal.getInstance();
         const armed = await journal.getActive();
         if (!armed || armed.state !== 'reviewed') {
-            throw new ServiceError('noPreinstallCheck', 'The update was not reviewed. Please fetch the update review first.');
+            throw new AppError('noPreinstallCheck', 'The update was not reviewed. Please fetch the update review first.');
         }
 
         this._invalidatePending();
         const pending = await this._getPendingUpdate(info.version, info.image);
         if (!pending) {
-            throw new ServiceError('badData', 'There is no newer core version to install.');
+            throw new AppError('badData', 'There is no newer core version to install.');
         }
         if (pending.version !== armed.toVersion) {
-            throw new ServiceError('invalidChecksum', 'The available version changed since the review. Please review the update again.');
+            throw new AppError('invalidChecksum', 'The available version changed since the review. Please review the update again.');
         }
 
         const read = await readFromImage(this._runtime, info.image);
         if (this._consentChecksum(read.data, pending.version) !== armed.checksum) {
-            throw new ServiceError('invalidChecksum', 'The update changed since it was reviewed. Please review it again.');
+            throw new AppError('invalidChecksum', 'The update changed since it was reviewed. Please review it again.');
         }
 
         const container = await identity.detectContainer();
         if (!container) {
-            throw new ServiceError('badData', 'The core lost sight of its own container — it cannot replace what it cannot find.');
+            throw new AppError('badData', 'The core lost sight of its own container — it cannot replace what it cannot find.');
         }
 
         this._updateRunning = true;
@@ -264,19 +264,19 @@ class CoreUpdateService {
      * The one lifecycle action that needs no candidate and no updater: `docker restart` is the
      * daemon's move, so it completes although the process asking for it dies mid-way. The answer
      * goes out first, the restart follows a beat later — the caller gets its 200, then watches
-     * health come back. Refused while an update or a service run is in flight for the same
+     * health come back. Refused while an update or an app run is in flight for the same
      * reason those refuse each other: a restart under either kills it half done.
      */
     public async restartCore(): Promise<{ restarting: boolean }> {
         const container = await CoreIdentityService.getInstance().detectContainer();
         if (!container) {
-            throw new ServiceError('badData', 'The core does not manage its own container here — restart it the way it was started.');
+            throw new AppError('badData', 'The core does not manage its own container here — restart it the way it was started.');
         }
         if (this._updateRunning) {
-            throw new ServiceError('badData', 'A core update is running — it restarts the core itself.');
+            throw new AppError('badData', 'A core update is running — it restarts the core itself.');
         }
-        if (MicroserviceService.getInstance().hasActiveRuns()) {
-            throw new ServiceError('badData', 'A service installation or update is running — the core cannot restart under it.');
+        if (AppService.getInstance().hasActiveRuns()) {
+            throw new AppError('badData', 'An app installation or update is running — the core cannot restart under it.');
         }
 
         const containerId = container.containerId;
@@ -295,7 +295,7 @@ class CoreUpdateService {
     public handleCandidateReport(report: { token?: string; version?: string; error?: string }): { accepted: boolean } {
         const waiter = this._reportWaiter;
         if (!waiter || !report.token || report.token !== waiter.token) {
-            throw new ServiceError('badData', 'No core update is waiting for a report.');
+            throw new AppError('badData', 'No core update is waiting for a report.');
         }
         waiter.resolve({ version: report.version, error: report.error });
         return { accepted: true };
@@ -304,14 +304,14 @@ class CoreUpdateService {
     /** The background half of {@link performUpdate}: candidate → swap, every failure landing on
      *  the live document and in the journal, the old core untouched until the swap. */
     private async _runUpdate(toVersion: string, image: string, ownContainerId: string, ownName?: string): Promise<void> {
-        const doc = ServiceInstallDocumentService.getInstance();
+        const doc = AppInstallDocumentService.getInstance();
         const journal = CoreUpdateJournal.getInstance();
-        doc.start(CORE_SERVICE_HID, 'herp', CORE_UPDATE_STEPS);
+        doc.start(CORE_APP_HID, 'herp', CORE_UPDATE_STEPS);
 
         const fail = async (step: string, error: unknown): Promise<void> => {
             const message = error instanceof Error ? error.message : String(error);
-            doc.setStep(CORE_SERVICE_HID, step, 'failed', message);
-            doc.finish(CORE_SERVICE_HID, 'failed', message);
+            doc.setStep(CORE_APP_HID, step, 'failed', message);
+            doc.finish(CORE_APP_HID, 'failed', message);
             await journal.finish('failed', message).catch(() => undefined);
             SystemLogMessageService.getInstance().log({
                 message: `Core update to ${toVersion} failed: ${message}`,
@@ -323,11 +323,11 @@ class CoreUpdateService {
         };
 
         // Everything behind this step ran in performUpdate — the step exists so the run reads
-        // like a service update's.
-        doc.setStep(CORE_SERVICE_HID, 'validation', 'running');
-        doc.setStep(CORE_SERVICE_HID, 'validation', 'done');
+        // like an app update's.
+        doc.setStep(CORE_APP_HID, 'validation', 'running');
+        doc.setStep(CORE_APP_HID, 'validation', 'done');
 
-        doc.setStep(CORE_SERVICE_HID, 'candidate', 'running');
+        doc.setStep(CORE_APP_HID, 'candidate', 'running');
         try {
             await journal.setState('migrating');
             // A candidate a previous failed attempt left behind still holds the name.
@@ -350,38 +350,38 @@ class CoreUpdateService {
                 // source container may carry.
                 restartPolicy: 'no',
             });
-            doc.log(CORE_SERVICE_HID, `Candidate started — the new version boots beside the running core and applies its migrations.`);
+            doc.log(CORE_APP_HID, `Candidate started — the new version boots beside the running core and applies its migrations.`);
 
             const report = await reported;
             await this._runtime.remove(CORE_CANDIDATE_CONTAINER).catch(() => undefined);
 
             if (!report) {
-                throw new ServiceError(
+                throw new AppError(
                     'badData',
                     `The new version started but never reported itself within ${Math.round(Number(getContainerRuntimeConfig().core?.updateConfirmTimeoutMs ?? 300_000) / 1000)}s. `
                     + `The running core is untouched and the update stays pending — check the candidate's logs and apply the update again.`,
                 );
             }
             if (report.error) {
-                throw new ServiceError(
+                throw new AppError(
                     'badData',
                     `The new version failed to boot: ${report.error} — the running core is untouched; migrations that already ran are tracked, so applying the update again resumes.`,
                 );
             }
             if (report.version !== toVersion) {
-                throw new ServiceError(
+                throw new AppError(
                     'badData',
                     `The candidate reported version ${report.version ?? '(none)'} instead of ${toVersion} — the followed tag may have moved. Review the update again.`,
                 );
             }
-            doc.setStep(CORE_SERVICE_HID, 'candidate', 'done');
+            doc.setStep(CORE_APP_HID, 'candidate', 'done');
         } catch (error) {
             await this._runtime.remove(CORE_CANDIDATE_CONTAINER).catch(() => undefined);
             await fail('candidate', error);
             return;
         }
 
-        doc.setStep(CORE_SERVICE_HID, 'swap', 'running');
+        doc.setStep(CORE_APP_HID, 'swap', 'running');
         try {
             await journal.setState('swapping');
             const socketPath = getContainerRuntimeConfig().socketPath ?? '/var/run/docker.sock';
@@ -401,7 +401,7 @@ class CoreUpdateService {
                 binds: [`${socketPath}:/var/run/docker.sock`],
                 restartPolicy: 'no',
             });
-            doc.log(CORE_SERVICE_HID, 'Updater started — the core restarts now; the page reconnects on the new version.');
+            doc.log(CORE_APP_HID, 'Updater started — the core restarts now; the page reconnects on the new version.');
             // Deliberately neither step-done nor finish: the process writing this document is the
             // one being replaced. The journal carries the run across the gap; the new core closes it.
         } catch (error) {
@@ -429,10 +429,10 @@ class CoreUpdateService {
     }
 
     /**
-     * The fingerprint the consent gate compares — the services' recipe exactly: sha256 over the
+     * The fingerprint the consent gate compares — the apps' recipe exactly: sha256 over the
      * whole reviewed payload, bound to the version it would install.
      */
-    private _consentChecksum(installation: IMicroserviceInstallation, version: string): string {
+    private _consentChecksum(installation: IAppInstallation, version: string): string {
         return createHash('sha256')
             .update(JSON.stringify({ version, installation }))
             .digest('hex');
@@ -472,7 +472,7 @@ class CoreUpdateService {
         });
     }
 
-    /** Newer = strictly greater, the services' rule: equal is "you already have this", lower is a
+    /** Newer = strictly greater, the apps' rule: equal is "you already have this", lower is a
      *  downgrade migrations cannot follow. Cached briefly with the generation guard. */
     private async _getPendingUpdate(installed: string, image: string): Promise<{ version: string } | undefined> {
         const CACHE_TTL_MS = 60_000;

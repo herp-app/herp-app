@@ -20,7 +20,7 @@ type Props = {
     subtitle?: string;
     actions?: React.ReactNode;
     actionsLeft?: React.ReactNode;
-    /** Rendered left of the title block — an entity's face (e.g. a service icon). */
+    /** Rendered left of the title block — an entity's face (e.g. an app icon). */
     avatar?: React.ReactNode;
 }
 

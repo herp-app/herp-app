@@ -27,7 +27,7 @@ export const CORE_APP_ROOTS = [
  */
 export const isUpdateCandidateBoot = (): boolean => process.env.HERP_BOOT_MODE === 'update-candidate';
 
-/** The candidate container's fixed name — reserved the way `<alias>-next` is for services. */
+/** The candidate container's fixed name — reserved the way `<alias>-next` is for apps. */
 export const CORE_CANDIDATE_CONTAINER = 'herp-core-next';
 
 /** The one-shot updater container's fixed name. */

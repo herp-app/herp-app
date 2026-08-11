@@ -8,12 +8,12 @@ export default Test;
 
 export * from './Hid.js';
 export * from './general.js';
-export * from './app.js';
-export * from './IMicroservice.js';
+export * from './uiState.js';
+export * from './IApp.js';
 export * from './ICoreUpdate.js';
-export * from './IServiceManifest.js';
-export * from './IServiceInstallRun.js';
-export * from './IServiceRelease.js';
+export * from './IAppManifest.js';
+export * from './IAppInstallRun.js';
+export * from './IAppRelease.js';
 export * from './IConfigChange.js';
 export * from './namespaceEvents.js';
 export * from './ISchema.js';

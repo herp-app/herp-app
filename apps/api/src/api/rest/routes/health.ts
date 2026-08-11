@@ -5,7 +5,7 @@ export function routeHealth(fastify: FastifyInstance) {
         method: 'GET',
         url: '/api/health',
         handler: async function (_request, reply) {
-            // Uptime rides along the way the service SDK's health does — it is what the System
+            // Uptime rides along the way the app SDK's health does — it is what the System
             // dashboard shows, and a process age is no secret worth an auth gate.
             reply.send({ status: 'ok', uptime: Math.round(process.uptime()) });
         },

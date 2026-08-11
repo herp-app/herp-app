@@ -42,7 +42,7 @@ const permissionDelete = PermissionService.getInstance().createPermission({
 
 /**
  * Resolver singleton for the AssetType definition resource. Mirrors
- * `DashboardResolver` (config CRUD via the corresponding Service, which
+ * `DashboardResolver` (config CRUD via the corresponding App, which
  * persists through MigrationService). AssetType administration is
  * deliberately NOT part of the install-time user role — file *type*
  * definitions are admin territory; working with Assets is not.

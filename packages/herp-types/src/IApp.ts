@@ -1,0 +1,280 @@
+import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
+import type { IAppMigration } from "./IMigration.js";
+import type { IParsedAppRelease, IAppRelease } from "./IAppRelease.js";
+import type { IAppManifest } from "./IAppManifest.js";
+import type { IConfigChange } from "./IConfigChange.js";
+
+/** The `node` declaration of an app endpoint (AppSchema):
+ *  the contract an app ships at registration time for the workflow node
+ *  it provides. `configuration`/`inputs`/`outputs` are field-definition maps
+ *  and feed the node type schemas directly. */
+export interface IAppNodeEndpoint {
+    _hid?: HerpId;
+    path: string;
+    /** Palette label of the node; falls back to "<app>: <path>". */
+    label?: string;
+    description?: string;
+    /** Material icon name; falls back to "cloud". */
+    icon?: string;
+    /** Request timeout in ms; non-positive values fall back to the engine's
+     *  default (30000 ms). */
+    timeout?: number;
+    configuration?: ISchema;
+    inputs?: ISchema;
+    outputs?: ISchema;
+}
+
+/**
+ * Authoring shape of `app.node(...)` (herp-app SDK) — the ergonomic
+ * twin of {@link IAppTask}: the SDK derives the route (`/nodes/<name>`
+ * unless `path` overrides it), registers the fastify handler, answers the
+ * engine protocol and collects the endpoint into the registration payload.
+ */
+export interface IAppNodeConfiguration extends Omit<IAppNodeEndpoint, '_hid' | 'path'> {
+    /** Node name — route defaults to `/nodes/<name>`, so the node type id
+     *  reads `workflow/app/<appName>/nodes/<name>`. */
+    name: string;
+    /** Explicit route path override (must start with "/"). */
+    path?: string;
+}
+
+/** The request body an app node endpoint receives from the workflow
+ *  engine when its node executes. */
+export interface IAppNodeRequest {
+    jobId: string;
+    nodeId: string;
+    /** Stable across re-runs of the same node in the same job (reclaim after
+     *  a runner crash) — apps deduplicate side effects with it. */
+    idempotencyKey: string;
+    config: Record<string, unknown>;
+    inputs: Record<string, unknown>;
+    /** Where the app completes an async execution:
+     *  POST /api/workflows/jobs/:jobId/resume { token, payload: outputs }.
+     *  The token is stable across re-runs of the same node in the same job,
+     *  and a callback that arrives before the job is parked is buffered
+     *  server-side — apps never need to retry a resume call. */
+    callback: { jobId: string; token: string };
+}
+
+/** What an app node endpoint answers. `{ async: true }` (or HTTP 202)
+ *  parks the job; the app later completes it through the resume
+ *  callback. Otherwise `outputs` are published to the job context. */
+export interface IAppNodeResponse {
+    async?: boolean;
+    outputs?: Record<string, unknown>;
+}
+
+export interface IApp extends IValues {
+    type: "app";
+    bundle: string;
+    name: string;
+    label: string;
+    description?: string;
+    host: string;
+    port: number;
+    frontendURI?: string;
+    /** The manifest the operator approved at installation. */
+    installationChecksum?: string;
+    /**
+     * The manifest of a pending update, armed when the operator asked to see it.
+     *
+     * Kept apart from `installationChecksum` on purpose: that one records consent already given,
+     * and an update that is looked at and abandoned must not overwrite it. On a successful update
+     * this becomes the new installationChecksum.
+     */
+    updateChecksum?: string;
+    installed?: boolean;
+    /** The version the running container reports — refreshed on every registration. */
+    version: string;
+    /**
+     * The version the *configuration* is at, written only by a successful install or update.
+     *
+     * Separate from `version` because the two drift apart on purpose: swap the image and the
+     * container registers its new version long before anything has been migrated. That difference
+     * is what makes an update visible, and it also keeps the migration range honest — reading the
+     * lower bound from `version` would make it equal to the upper one, and every migration of the
+     * new version would be skipped without a trace. Undefined until the first installation.
+     */
+    installedVersion?: string;
+    /** True when the core runs this app's container itself (Docker-managed),
+     *  as opposed to a self-registered external/dev app. Undefined/false ⇒
+     *  external: no container lifecycle, works purely via self-registration. */
+    managed?: boolean;
+    /**
+     * The one name a managed app's container lives under (managed only).
+     *
+     * Assigned by the core at add time — operator-chosen or derived from the image — and used for
+     * everything that has to agree: the container name, its network alias, the recorded host and
+     * the config folder on the core's host. Undefined for records from before the field existed;
+     * their containers ran under `name`.
+     */
+    alias?: string;
+    /** Image reference incl. tag/digest the managed container runs (managed only). */
+    image?: string;
+    /** Optional registry / pull server the image is fetched from (managed only). */
+    pullSource?: string;
+    /**
+     * Path inside the container the app keeps its own configuration in (managed only).
+     *
+     * Read out of the image's manifest at install and remembered, so starting a container does not
+     * have to look into the image again — and so the core mounts exactly where the app reads.
+     * An update refreshes it: an app is allowed to move the folder between versions.
+     */
+    configurationPath?: string;
+    /**
+     * The app's icon as an Asset reference (`Content__system__assets.<id>`), written by the
+     * core at install, refreshed by updates and cleared when a version ships none. The same asset
+     * serves as the app user's avatar, so the app is recognisable wherever users appear.
+     */
+    icon?: string;
+    /** Runtime-assigned container id the core steers for start/stop/restart (managed only). */
+    containerId?: string;
+    /** Last observed container lifecycle state (managed only). */
+    containerStatus?: string;
+    endpoints?: {
+        task?: IAppTask;
+        node?: IAppNodeEndpoint;
+    }[];
+}
+
+/**
+ * An app's icon as delivered: the file, its type, and the bytes as base64 — the one encoding
+ * that carries svg and png alike, over every transport an installation read takes.
+ *
+ * Travels OUTSIDE the consented installation payload, like the manifest: the icon is cosmetic
+ * identity, and changing it must not invalidate a recorded consent.
+ */
+export interface IAppIcon {
+    filename: string;
+    mimeType: string;
+    /** The file's bytes, base64-encoded. */
+    content: string;
+}
+
+/**
+ * One image a release note references, as delivered with the package.
+ *
+ * A note may only show what its package ships: an external URL is never fetched (a changelog must
+ * not learn when an operator reads it), so images travel as bytes alongside the notes. Like the
+ * icon they ride OUTSIDE the consented payload — illustration, not behaviour.
+ */
+export interface IAppReleaseImage {
+    /** The path the note references, relative to the releases folder, posix separators. */
+    path: string;
+    mimeType: string;
+    /** The file's bytes, base64-encoded. */
+    content: string;
+}
+
+export interface IAppInstallationData {
+    /**
+     * Raw bundle configuration the app ships — one entry per config object, the same shape the
+     * yml files in the configurations tree have. The core turns these into ensure operations at
+     * install; the app does not pre-compute them.
+     *
+     * `name` is optional because not every config type has one (a translation is identified by
+     * bundle + language).
+     */
+    configurations?: Array<
+        {
+            [key: string]: any;
+            type: string;
+            name?: string;
+        }
+    >,
+    permissions?: Array<Omit<IPermission, "_hid">>;
+    /** Ensure migrations the app ships; the core applies them via MigrationService at install. */
+    migrations?: Array<IAppMigration>;
+    /**
+     * Release notes, one per version the app knows about — raw, in no particular order.
+     *
+     * An app ships all of them because it has no idea which version an installation is on; the
+     * core picks the range it needs, exactly as it does with the migrations.
+     */
+    releases?: Array<IAppRelease>;
+    /**
+     * What the app says it is, as its manifest states it.
+     *
+     * Sent along so the core is told the same thing whichever way it asked: over the endpoint, or by
+     * reading the manifest out of an image that has not been started. That symmetry is what lets a
+     * app be identified before it has ever run, or without it running on this machine at all.
+     */
+    manifest?: IAppManifest;
+    /** The app's icon, riding along like the manifest — identity, outside the consented payload. */
+    icon?: IAppIcon;
+    /** The images the release notes reference, riding along like the icon — illustration, outside the consented payload. */
+    releaseImages?: Array<IAppReleaseImage>;
+}
+
+/**
+ * What the core answers when an operator reviews an installation or an update.
+ *
+ * The manifest as the app delivered it, plus what only the core can add: the release notes for
+ * exactly this step, already parsed, and — on an update — the two versions the step spans. The raw
+ * `releases` array does not travel on; an app ships its whole history and the operator is being
+ * asked about one step of it.
+ */
+export interface IAppReviewData extends Omit<IAppInstallationData, "releases"> {
+    /** Notes for the versions this step covers, newest first. Empty when the app ships none. */
+    releaseNotes?: Array<IParsedAppRelease>;
+    /** The package-shipped images those notes reference — only the ones this step's notes use. */
+    releaseImages?: Array<IAppReleaseImage>;
+    /** The version being installed. Only on an update. */
+    version?: string;
+    /** The version the configuration is at. Only on an update, and undefined before the first one. */
+    installedVersion?: string;
+    /**
+     * What installing each delivered config object would actually do, by hid.
+     *
+     * An app ships its bundle as state, and the core derives idempotent operations from it — so
+     * on an update most of what is delivered changes nothing, and a list of the package alone says
+     * nothing about the size of the step. Computed against this instance at the moment of the
+     * review, and therefore deliberately outside what the consent checksum covers: that one records
+     * agreement to what the *app* delivers, which must not depend on what happens to be
+     * installed here.
+     */
+    changes?: Array<IConfigChange>;
+}
+
+export interface IAppInstallationResponse {
+    installed: boolean;
+    user: string;
+    password: string;
+    apiKey: string;
+    apiSecret: string;
+}
+
+export interface IAppTaskResponse<D> {
+    data: D;
+    percentage?: number;
+    done: boolean;
+}
+
+/** Payload returned by an app's auto-registered GET /health. */
+export interface IAppHealth {
+    status: "ok";
+    name: string;
+    version: string;
+    /** Process uptime in seconds. */
+    uptime: number;
+    timestamp: string;
+}
+
+/** API → UI shape for an on-demand health probe of a registered app.
+ *  `online: false` carries a human-readable `message` describing why the
+ *  probe failed (unreachable, timeout, bad status). */
+export interface IAppHealthStatus {
+    online: boolean;
+    message?: string;
+    health?: IAppHealth;
+    checkedAt: string;
+}
+
+export interface IAppTask {
+    name: string;
+    title: string;
+    path: string;
+    confirmDialogTitle?: string;
+    confirmDialogText?: string;
+    confirmDialogButtonText?: string;
+}

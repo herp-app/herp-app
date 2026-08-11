@@ -86,12 +86,12 @@ describe("DiskBlobStorage", () => {
 
 describe("BlobService.sweep", () => {
     let root: string;
-    let service: BlobService;
+    let app: BlobService;
 
     beforeEach(async () => {
         root = await mkdtemp(path.join(tmpdir(), "herp-blobs-gc-"));
-        service = BlobService.getInstance();
-        service.init(new DiskBlobStorage(root));
+        app = BlobService.getInstance();
+        app.init(new DiskBlobStorage(root));
     });
 
     afterEach(async () => {
@@ -106,17 +106,17 @@ describe("BlobService.sweep", () => {
     };
 
     it("deletes unreferenced blobs past the grace period and keeps the rest", async () => {
-        const referenced = await service.put(streamOf("still in use"));
-        const orphanOld = await service.put(streamOf("orphan old"));
-        const orphanFresh = await service.put(streamOf("orphan fresh"));
+        const referenced = await app.put(streamOf("still in use"));
+        const orphanOld = await app.put(streamOf("orphan old"));
+        const orphanFresh = await app.put(streamOf("orphan fresh"));
         await age(referenced.key);
         await age(orphanOld.key);
 
-        const result = await service.sweep(new Set([referenced.key]));
+        const result = await app.sweep(new Set([referenced.key]));
 
         expect(result).toEqual({ scanned: 3, deleted: 1, skippedFresh: 1 });
-        expect(await service.exists(referenced.key)).toBe(true);
-        expect(await service.exists(orphanOld.key)).toBe(false);
-        expect(await service.exists(orphanFresh.key)).toBe(true);
+        expect(await app.exists(referenced.key)).toBe(true);
+        expect(await app.exists(orphanOld.key)).toBe(false);
+        expect(await app.exists(orphanFresh.key)).toBe(true);
     });
 });

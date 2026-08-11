@@ -33,7 +33,7 @@
         "socketPath": "/var/run/docker.sock",
         "network": "herp",
         "hostReachable": false,
-        "serviceDataPath": "data/services",
+        "appDataPath": "data/apps",
         "apiAddress": "http://herp-app"
     },
     "app": {

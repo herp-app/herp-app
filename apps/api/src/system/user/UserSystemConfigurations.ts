@@ -132,7 +132,7 @@ export default function userSystemConfiguration() {
             label: "User Type",
             items: {
                 human: "Human",
-                service: "Service",
+                app: "App",
             },
         },
         protectedFields: [],
@@ -147,7 +147,7 @@ export default function userSystemConfiguration() {
             name: "userType",
             fieldType: "multiple",
             label: "User Type",
-            description: "Categorizes the user (Human, Service, ...).",
+            description: "Categorizes the user (Human, App, ...).",
             optional: true,
             defaultValue: ["human"],
             items: sysConf.getHid("field", "system", "userTypeItem") as any,
@@ -171,7 +171,7 @@ export default function userSystemConfiguration() {
                 _hid: "FieldWidgetConfiguration.69efd80100000000000000b1",
                 colors: {
                     human: "#2E8BC4",
-                    service: "#C46A2E",
+                    app: "#C46A2E",
                 },
             },
         },
@@ -193,7 +193,7 @@ export default function userSystemConfiguration() {
                 displayLabel: "disable",
                 colors: {
                     human: "#2E8BC4",
-                    service: "#C46A2E",
+                    app: "#C46A2E",
                 },
             },
         },

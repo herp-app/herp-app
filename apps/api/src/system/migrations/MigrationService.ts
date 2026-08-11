@@ -38,7 +38,7 @@ class MigrationService {
     }
 
     /**
-     * The tracker, for callers that record applied work under an identity of their own — a service
+     * The tracker, for callers that record applied work under an identity of their own — an app
      * update marks each shipped migration it ran, so a retry can skip what already happened.
      */
     public get tracker(): MigrationTracker {
@@ -134,7 +134,7 @@ class MigrationService {
         options?: { reloadConfiguration?: boolean },
     ): Promise<IMigration | null> {
         // One at a time, whoever calls: _getNextSequence reads disk and tracker before the file is
-        // written, so two concurrent saves — two designers, a designer racing a service install —
+        // written, so two concurrent saves — two designers, a designer racing an app install —
         // would mint the same sequence and the same _mid.
         return this._serialized(() => this._createAndApplyMigration(bundle, source, label, operations, onOperation, options));
     }
@@ -191,7 +191,7 @@ class MigrationService {
 
         // Off by default: a designer save already updated its own registry before calling this, and
         // rebuilding all of them on every keystroke-save would be an absurd price for nothing. A
-        // caller that has no registry of its own — a service shipping migrations — asks for it.
+        // caller that has no registry of its own — an app shipping migrations — asks for it.
         if (options?.reloadConfiguration) {
             await this._reloadConfiguration();
         }
@@ -205,11 +205,11 @@ class MigrationService {
     /**
      * Apply operations without writing a migration for them.
      *
-     * For state the caller already holds in another form: a service delivers its bundle as config
+     * For state the caller already holds in another form: an app delivers its bundle as config
      * files, and the operations derived from them describe exactly what those files already say.
      * Persisting them would put the same information in the configuration tree twice, in a file
      * that then competes with the configs for being the truth — and the change history a migration
-     * exists for is already covered by the service's version and its own repository.
+     * exists for is already covered by the app's version and its own repository.
      *
      * Nothing is tracked either: without a file on disk there is nothing a later boot could
      * re-apply, and no sequence number is consumed for a migration that does not exist.
@@ -227,7 +227,7 @@ class MigrationService {
         await this._executor.applyOperations(operations, onOperation);
 
         // Unconditional here, unlike above: this method exists for callers that produce config files
-        // and nothing else — a service delivering its bundle — so there is no registry that already
+        // and nothing else — an app delivering its bundle — so there is no registry that already
         // knows. Before the emit, never after: an observer that refetched on the event while the
         // registries were still the old ones would cache that answer, and the web client holds
         // configuration queries with staleTime Infinity.
@@ -269,7 +269,7 @@ class MigrationService {
      * Announce every configuration this run touched.
      *
      * One source pattern for the whole system: `[type, bundleName, name]`, the same whether the
-     * change came from a designer, from a service delivering its bundle, or from an operator editing
+     * change came from a designer, from an app delivering its bundle, or from an operator editing
      * a yml and asking for a reload. Where the change came from is not something a listener should
      * have to care about, and `useSystemEvents` matches on a prefix — so `["menu"]` follows every
      * menu, `["menu","his"]` one bundle's, `["menu","his","shipping"]` a single one.
@@ -346,10 +346,10 @@ class MigrationService {
         const dbManifest = await this._tracker.getVersionManifest();
 
         if (!dbManifest) {
-            // First time: save current manifest to DB. The services map is environment-local (what
+            // First time: save current manifest to DB. The apps map is environment-local (what
             // THIS environment completed) — a version.yml that travelled with a deploy must never
             // seed it.
-            await this._tracker.setVersionManifest({ ...diskManifest, services: {} });
+            await this._tracker.setVersionManifest({ ...diskManifest, apps: {} });
             return;
         }
 
@@ -378,9 +378,9 @@ class MigrationService {
             consoleLog(`HERP core version bump: ${dbManifest.herp} → ${diskManifest.herp}`);
         }
 
-        // Update DB manifest to match disk — but the services map stays the DB's: it records what
+        // Update DB manifest to match disk — but the apps map stays the DB's: it records what
         // this environment completed, which no deployed file knows.
-        await this._tracker.setVersionManifest({ ...diskManifest, services: dbManifest.services ?? {} });
+        await this._tracker.setVersionManifest({ ...diskManifest, apps: dbManifest.apps ?? {} });
     }
 
 

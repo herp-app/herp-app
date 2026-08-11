@@ -118,11 +118,11 @@ export function pluginJwt(fastify: FastifyInstance) {
                 return done(new Error("unauthorized"));
             }
 
-            // Extract requested service from URL (works even for proxy wildcard routes)
-            const m = (request.url || "").match(/^\/services\/([^/]+)\/api(\/|$)/);
+            // Extract requested app from URL (works even for proxy wildcard routes)
+            const m = (request.url || "").match(/^\/apps\/([^/]+)\/api(\/|$)/);
             const requestedService = m?.[1];
 
-            // If token is service-bound, enforce match.
+            // If token is app-bound, enforce match.
             if (tokenData.sid && requestedService && tokenData.sid !== requestedService) {
                 reply.code(403).send({ reason: "forbidden" });
                 return done(new Error("forbidden"));

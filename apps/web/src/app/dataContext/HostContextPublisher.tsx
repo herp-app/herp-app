@@ -10,7 +10,7 @@ import { usePublishContext } from './usePublishContext';
  *
  * The schema is the host's `contextSchema`; the values are seeded from each
  * entry's `defaultValue` (config-default) — so a `duplicate: { defaultValue:
- * true }` resolves to `true` before any value channel (workflow/service) sets
+ * true }` resolves to `true` before any value channel (workflow/app) sets
  * it. A real producer overwrites these later. No-op when the host declares no
  * `contextSchema`. Mounted both in the designers (picker) and the runtime
  * section render (resolution + visibility).

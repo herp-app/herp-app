@@ -17,7 +17,7 @@ export interface ReindexTypeResult {
 
 /**
  * Rebuilds the search index from the source of truth via the (permission-agnostic)
- * Service path. Used for cold start, schema changes and drift repair. Runs
+ * App path. Used for cold start, schema changes and drift repair. Runs
  * in-process — see `herp-cli reindex`.
  */
 export default class ReindexService {

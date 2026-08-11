@@ -61,7 +61,7 @@ describe('applyCoreMigrations', () => {
     };
 
     it('applies exactly the range (previous stamp, own version], tracked so a rerun skips it', async () => {
-        await MigrationService.getInstance().tracker.setVersionManifest({ herp: '1.0.0', bundles: {}, services: {} });
+        await MigrationService.getInstance().tracker.setVersionManifest({ herp: '1.0.0', bundles: {}, apps: {} });
         identifyAs('1.2.0');
         const root = shippedRoot({
             '0001__one.migration.yml': MIGRATION('1.1.0', 'one'),
@@ -74,7 +74,7 @@ describe('applyCoreMigrations', () => {
         const applied = await MigrationService.getInstance().tracker.getAppliedMigrations();
         const mids = applied.map((entry) => entry._mid);
         expect(mids).toHaveLength(2);
-        expect(mids.every((mid) => mid.startsWith('ServiceMigration.herp.'))).toBe(true);
+        expect(mids.every((mid) => mid.startsWith('AppMigration.herp.'))).toBe(true);
 
         // The tracking is the resume: a second boot (or a retried update) applies nothing again.
         expect(await applyCoreMigrations({ appRoots: [root] })).toBe(0);

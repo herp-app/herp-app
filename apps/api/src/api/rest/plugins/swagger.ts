@@ -33,7 +33,7 @@ export async function pluginSwagger(fastify: FastifyInstance) {
                 { name: "translations", description: "Getting translated strings for the ui." },
                 { name: "permissions", description: "Handles permissions for the system." },
                 { name: "install", description: "Allow installation of herp" },
-                { name: "microservices", description: "Register, install or uninstall services" },
+                { name: "apps", description: "Register, install or uninstall apps" },
                 { name: "workflows", description: "Handle workflows of the system." },
             ],
             definitions: {

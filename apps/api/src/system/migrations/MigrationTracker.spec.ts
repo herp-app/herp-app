@@ -151,7 +151,7 @@ describe('MigrationTracker', () => {
             await tracker.setVersionManifest({
                 herp: '1.0.0',
                 bundles: { masterdata: '1.0.0' },
-                services: {},
+                apps: {},
             });
 
             const manifest = await tracker.getVersionManifest();
@@ -166,57 +166,57 @@ describe('MigrationTracker', () => {
             await tracker.setVersionManifest({
                 herp: '1.0.0',
                 bundles: {},
-                services: {},
+                apps: {},
             });
 
             await tracker.setVersionManifest({
                 herp: '1.1.0',
                 bundles: { masterdata: '2.0.0' },
-                services: { 'article-service': '1.0.0' },
+                apps: { 'article-app': '1.0.0' },
             });
 
             const manifest = await tracker.getVersionManifest();
 
             expect(manifest!.herp).toBe('1.1.0');
             expect(manifest!.bundles!.masterdata).toBe('2.0.0');
-            expect(manifest!.services!['article-service']).toBe('1.0.0');
+            expect(manifest!.apps!['article-app']).toBe('1.0.0');
         });
     });
 
 
-    describe('service completion marker', () => {
+    describe('app completion marker', () => {
 
         it('records and reads what this environment completed, fresh manifest included', async () => {
-            expect(await tracker.getServiceVersion('shipping-svc')).toBeUndefined();
+            expect(await tracker.getAppVersion('shipping-svc')).toBeUndefined();
 
-            await tracker.setServiceVersion('shipping-svc', '1.2.0');
+            await tracker.setAppVersion('shipping-svc', '1.2.0');
 
-            expect(await tracker.getServiceVersion('shipping-svc')).toBe('1.2.0');
+            expect(await tracker.getAppVersion('shipping-svc')).toBe('1.2.0');
         });
 
 
-        // Service names carry dots (`shipping.herp.app`) — a dotted $set path would explode the
+        // App names carry dots (`shipping.herp.app`) — a dotted $set path would explode the
         // name into nested objects. The whole-map write must keep the key one key.
-        it('keeps a dotted service name one key', async () => {
-            await tracker.setServiceVersion('shipping.herp.app', '2.0.0');
+        it('keeps a dotted app name one key', async () => {
+            await tracker.setAppVersion('shipping.herp.app', '2.0.0');
 
             const manifest = await tracker.getVersionManifest();
-            expect(manifest!.services!['shipping.herp.app']).toBe('2.0.0');
-            expect(await tracker.getServiceVersion('shipping.herp.app')).toBe('2.0.0');
+            expect(manifest!.apps!['shipping.herp.app']).toBe('2.0.0');
+            expect(await tracker.getAppVersion('shipping.herp.app')).toBe('2.0.0');
         });
 
 
-        // Two services completing at once must not lose each other's write — the read-modify-write
+        // Two apps completing at once must not lose each other's write — the read-modify-write
         // is serialised through a chain.
-        it('keeps concurrent completions of different services', async () => {
+        it('keeps concurrent completions of different apps', async () => {
             await Promise.all([
-                tracker.setServiceVersion('one', '1.0.0'),
-                tracker.setServiceVersion('two', '2.0.0'),
-                tracker.setServiceVersion('three', '3.0.0'),
+                tracker.setAppVersion('one', '1.0.0'),
+                tracker.setAppVersion('two', '2.0.0'),
+                tracker.setAppVersion('three', '3.0.0'),
             ]);
 
             const manifest = await tracker.getVersionManifest();
-            expect(manifest!.services).toMatchObject({ one: '1.0.0', two: '2.0.0', three: '3.0.0' });
+            expect(manifest!.apps).toMatchObject({ one: '1.0.0', two: '2.0.0', three: '3.0.0' });
         });
     });
 

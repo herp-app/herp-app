@@ -84,7 +84,7 @@ class ConfigurationDAO {
      * The snapshot used to be filled once, at boot, and never again — so every write widened the gap
      * between it and the disk. The config services hide that for their own data because they keep
      * their own registries, but everything that reads *here* was judging against boot state: the
-     * service installation, for one, decides whether a delivered configuration references a bundle
+     * app installation, for one, decides whether a delivered configuration references a bundle
      * it knows, and a bundle created since the process started did not exist as far as it could see.
      *
      * A soft-deleted config is dropped rather than stored, matching what loadConfigurations does
@@ -145,11 +145,11 @@ class ConfigurationDAO {
             }
         });
 
-        // Microservices are a global registry, not bundle content — always stored under the fixed
-        // system/microservices folder, independent of the service's declared bundle (which often does
+        // Apps are a global registry, not bundle content — always stored under the fixed
+        // system/apps folder, independent of the app's declared bundle (which often does
         // not exist yet at registration and would otherwise misfile the entry under `unknown/`).
-        if (data.type === 'microservice') {
-            const targetDir = path.join(this._configurationDir, 'system', 'microservices');
+        if (data.type === 'app') {
+            const targetDir = path.join(this._configurationDir, 'system', 'apps');
             const filename = `${data[identifiers[1]]}.${data[identifiers[2]]}`;
             await this._fileAdapter.writeFile(data, targetDir, filename, 'yml', identifiers, true);
             return;

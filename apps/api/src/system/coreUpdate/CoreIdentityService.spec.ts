@@ -8,8 +8,8 @@ import TestSetup from '../../../test/TestSetup.js';
 import CoreIdentityService from './CoreIdentityService.js';
 import MigrationService from '../migrations/MigrationService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
-import ContainerRuntimeService from '../microservices/runtime/ContainerRuntimeService.js';
-import FakeContainerRuntime from '../microservices/runtime/FakeContainerRuntime.js';
+import ContainerRuntimeService from '../apps/runtime/ContainerRuntimeService.js';
+import FakeContainerRuntime from '../apps/runtime/FakeContainerRuntime.js';
 
 // Each test works on a fresh, un-inited instance — identity is boot-state, and the tests are the boots.
 // @ts-ignore
@@ -20,7 +20,7 @@ CoreIdentityService.getInstance = jest.fn().mockImplementation(() => {
 const CORE_MANIFEST = (version: string): string => [
     'name: herp',
     'label: herp',
-    'hid: Microservice.6b0000000000000000000001',
+    'hid: App.6b0000000000000000000001',
     'bundle: Bundle.60225c7f7b6d3248e45a5f00',
     `version: ${version}`,
 ].join('\n');
@@ -120,7 +120,7 @@ describe('CoreIdentityService', () => {
         await MigrationService.getInstance().tracker.setVersionManifest({
             herp: '1.0.0',
             bundles: { shipping: '1.1.0' },
-            services: {},
+            apps: {},
         });
         const root = tempRoot({ 'manifest.yml': CORE_MANIFEST('1.1.0') });
         const identity = CoreIdentityService.getInstance();
@@ -140,7 +140,7 @@ describe('CoreIdentityService', () => {
     });
 
     it('says so when the version moved backwards instead of calling it an update', async () => {
-        await MigrationService.getInstance().tracker.setVersionManifest({ herp: '2.0.0', bundles: {}, services: {} });
+        await MigrationService.getInstance().tracker.setVersionManifest({ herp: '2.0.0', bundles: {}, apps: {} });
         const root = tempRoot({ 'manifest.yml': CORE_MANIFEST('1.5.0') });
         const identity = CoreIdentityService.getInstance();
 

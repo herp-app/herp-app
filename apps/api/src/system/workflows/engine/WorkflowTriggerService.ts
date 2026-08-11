@@ -48,7 +48,7 @@ const EXTERNAL_TRIGGER_NODE_TYPES: Record<ExternalTriggerSource, string> = {
 /**
  * Turns occurrences into jobs. Content events arrive via the EventLog
  * content-change bus (the same in-process bus the Versions module and the
- * search indexer consume); manual triggers arrive via REST. The service only
+ * search indexer consume); manual triggers arrive via REST. The app only
  * CREATES jobs (applying the workflow's concurrency policy) — execution is
  * the runners' job, decoupled through the claimable job collection.
  */
@@ -489,7 +489,7 @@ class WorkflowTriggerService {
         const label = `${source} trigger`;
         const candidates = workflow.nodes.filter(n => n.nodeType === nodeTypeId);
         if (triggerKey !== undefined) {
-            // Trimmed on both sides — the config-service uniqueness gate
+            // Trimmed on both sides — the config-app uniqueness gate
             // validates trimmed keys, so matching must not be stricter.
             const wanted = triggerKey.trim();
             const node = candidates.find(n => (((n.config ?? {}) as { key?: string }).key ?? "").trim() === wanted);

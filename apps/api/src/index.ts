@@ -9,7 +9,7 @@ import FormService from "./system/forms/FormService.js";
 import LayoutService from "./system/layout/LayoutService.js";
 import SocketService from "./api/websocket/SocketService.js";
 import ViewService from "./system/views/ViewService.js";
-import MicroserviceService from "./system/microservices/MicroserviceService.js";
+import AppService from "./system/apps/AppService.js";
 import FieldWidgetService from "./system/fieldWidgets/FieldWidgetService.js";
 import FieldWidgetTypeService from "./system/fieldWidgets/FieldWidgetTypeService.js";
 import DisplayService from "./system/displays/DisplayService.js";
@@ -35,7 +35,7 @@ process.on("unhandledRejection", (reason: any) => {
 
 
 const start = async () => {
-    // Boot the system layer (DB, configs, migrations, services).
+    // Boot the system layer (DB, configs, migrations, apps).
     await bootstrapSystem();
 
     await RestService.getInstance().start();
@@ -46,11 +46,11 @@ const start = async () => {
     CronService.getInstance().start();
     // Arm the embedded workflow runner (claim loop on workflow__jobs).
     RunnerHost.getInstance().start();
-    // Converge managed services to what their deployed records prescribe (the application-builder
+    // Converge managed apps to what their deployed records prescribe (the application-builder
     // flow: deploy the configuration, restart, everything assembles). After the server listens on
     // purpose — a docker or registry failure is a log line and the hourly sweep's retry, never a
     // dead boot.
-    MicroserviceService.getInstance().reconcileInBackground();
+    AppService.getInstance().reconcileInBackground();
     // Registering a signal handler DISABLES Node's default exit-on-signal —
     // without an explicit exit the process keeps serving forever and the dev
     // watcher (tsx) can never restart it (it lingers as an unkillable
@@ -76,7 +76,7 @@ const start = async () => {
     const menus = MenuService.getInstance().getMenus();
     const personas = PersonaService.getInstance().getPersonas();
     const views = ViewService.getInstance().getViews();
-    const microservices = MicroserviceService.getInstance().getMicroservices();
+    const apps = AppService.getInstance().getApps();
     const workflows = WorkflowConfigService.getInstance().getWorkflows();
 
 
@@ -97,7 +97,7 @@ Views(${views.length}),
 Menus(${menus.length}),
 Personas(${personas.length}),
 Workflows(${workflows.length}),
-Microservices(${microservices.length})`);
+Apps(${apps.length})`);
 };
 
 

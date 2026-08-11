@@ -1,7 +1,7 @@
 import type { INodeTypeDescriptor, INodeTypeMeta } from "./NodeType.js";
 import { WorkflowNodeType, WorkflowTriggerNodeType } from "./NodeType.js";
-import { ServiceNode } from "./nodes/ServiceNode.js";
-import MicroserviceService from "../../microservices/MicroserviceService.js";
+import { AppNode } from "./nodes/AppNode.js";
+import AppService from "../../apps/AppService.js";
 import { consoleError, consoleLog } from "../../utils/helper.js";
 import { DebugNode } from "./nodes/DebugNode.js";
 import { DelayNode } from "./nodes/DelayNode.js";
@@ -32,7 +32,7 @@ import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
 
 /**
  * Registry of executable node types. Core types register here at init;
- * services deliver additional descriptors at install time (Phase 5) through
+ * apps deliver additional descriptors at install time (Phase 5) through
  * the same register() call.
  */
 class NodeTypeService {
@@ -93,48 +93,48 @@ class NodeTypeService {
         return this._nodeTypes.has(id);
     }
 
-    /** Register one ServiceNode per microservice `node` endpoint from the
-     *  service registry. Only INSTALLED services get executable node types —
-     *  a merely-registered service must never receive job data. Idempotent
-     *  and refreshing: re-running (after every service installation) makes
-     *  new nodes available and updates existing ServiceNode instances
+    /** Register one AppNode per app `node` endpoint from the
+     *  app registry. Only INSTALLED apps get executable node types —
+     *  a merely-registered app must never receive job data. Idempotent
+     *  and refreshing: re-running (after every app installation) makes
+     *  new nodes available and updates existing AppNode instances
      *  (host/port/schemas) without a restart. Same-id endpoints of DIFFERENT
-     *  services (service uniqueness is name+bundle, node ids are name-only)
+     *  apps (app uniqueness is name+bundle, node ids are name-only)
      *  are logged loudly and keep the earlier registration. */
-    public registerServiceNodeTypes(): void {
-        const serviceNodes: Array<ServiceNode> = [];
-        for (const microservice of MicroserviceService.getInstance().getMicroservices().data) {
-            if (!microservice.installed) continue;
-            const endpoints = microservice.endpoints ?? [];
+    public registerAppNodeTypes(): void {
+        const serviceNodes: Array<AppNode> = [];
+        for (const app of AppService.getInstance().getApps().data) {
+            if (!app.installed) continue;
+            const endpoints = app.endpoints ?? [];
             for (const endpoint of endpoints) {
                 if (!endpoint.node?.path) continue;
-                serviceNodes.push(new ServiceNode({
-                    microserviceHid: microservice._hid.toString(),
-                    serviceName: microservice.name,
-                    host: microservice.host,
-                    port: microservice.port,
+                serviceNodes.push(new AppNode({
+                    appHid: app._hid.toString(),
+                    appName: app.name,
+                    host: app.host,
+                    port: app.port,
                     endpoint: endpoint.node,
                 }));
             }
         }
 
         // Reconciling, not only additive: a node the new version dropped has to leave the palette,
-        // or workflows keep offering — and POSTing to — a path the service no longer serves. Core
-        // node types are never touched; only ServiceNode entries nobody offers any more go.
+        // or workflows keep offering — and POSTing to — a path the app no longer serves. Core
+        // node types are never touched; only AppNode entries nobody offers any more go.
         const offeredIds = new Set(serviceNodes.map((node) => node.meta.id));
         for (const [id, nodeType] of [...this._nodeTypes]) {
-            if (nodeType instanceof ServiceNode && !offeredIds.has(id)) {
+            if (nodeType instanceof AppNode && !offeredIds.has(id)) {
                 this._nodeTypes.delete(id);
-                consoleLog(`Workflow node type "${id}" is no longer offered by its service — removed`);
+                consoleLog(`Workflow node type "${id}" is no longer offered by its app — removed`);
             }
         }
 
         for (const serviceNode of serviceNodes) {
             const existing = this._nodeTypes.get(serviceNode.meta.id);
-            if (existing && !(existing instanceof ServiceNode)) continue; // never shadow core node types
-            if (existing instanceof ServiceNode && existing.microserviceHid !== serviceNode.microserviceHid) {
-                consoleError(`Workflow node type collision: "${serviceNode.meta.id}" is provided by multiple microservices `
-                    + `(${existing.microserviceHid} and ${serviceNode.microserviceHid}; service uniqueness is name+bundle `
+            if (existing && !(existing instanceof AppNode)) continue; // never shadow core node types
+            if (existing instanceof AppNode && existing.appHid !== serviceNode.appHid) {
+                consoleError(`Workflow node type collision: "${serviceNode.meta.id}" is provided by multiple apps `
+                    + `(${existing.appHid} and ${serviceNode.appHid}; app uniqueness is name+bundle `
                     + `but node ids are name-only); keeping the earlier registration`);
                 continue;
             }

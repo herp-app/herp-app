@@ -129,7 +129,7 @@ function MarkdownCode({ children }: { children?: React.ReactNode }) {
 
 const options = {
     // Markdown here is content someone else wrote — a comment, a text field, a timeline entry, a
-    // release note shipped inside a service image — and it is rendered in the browser of whoever
+    // release note shipped inside an app image — and it is rendered in the browser of whoever
     // opens it, often an administrator. markdown-to-jsx parses embedded HTML into elements by
     // default; React happens to drop the obvious vectors (a string `onerror` is not attached as a
     // handler), but that is a side effect of React internals rather than a boundary anyone

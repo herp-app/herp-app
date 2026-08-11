@@ -15,7 +15,7 @@ import FieldService from "../fields/FieldService.js";
 // @ts-ignore
 BundleService.getInstance = jest.fn().mockImplementation(() => { return new BundleService(); });
 
-describe("Bundle Service Tests", () => {
+describe("Bundle App Tests", () => {
     const bundles: Array<IBundle> = [
         {
             _hid: "Bundle.5e464570b8bb5fe826741c97",

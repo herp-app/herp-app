@@ -13,7 +13,7 @@ import FormSchema from "../forms/FormSchema.js";
 import LayoutEmbeddedSchema from "../layout/embedded/LayoutEmbeddedSchema.js";
 import LayoutSchema from "../layout/LayoutSchema.js";
 import MenuSchema from "../menu/MenuSchema.js";
-import MicroserviceSchema from "../microservices/MicroserviceSchema.js";
+import AppSchema from "../apps/AppSchema.js";
 import PermissionSchema from "../permissions/PermissionSchema.js";
 import PersonaSchema from "../personas/PersonaSchema.js";
 import ViewSchema from "../views/ViewSchema.js";
@@ -32,7 +32,7 @@ type SchemaRegistry = {
     layoutEmbedded?: LayoutEmbeddedSchema;
     menu?: MenuSchema;
     persona?: PersonaSchema;
-    microservice?: MicroserviceSchema;
+    app?: AppSchema;
     display?: DisplaySchema;
     dashboard?: DashboardSchema;
     assetType?: AssetTypeSchema;
@@ -131,8 +131,8 @@ class SchemaService {
                 case "persona":
                     this._registry.persona = new PersonaSchema();
                     break;
-                case "microservice":
-                    this._registry.microservice = new MicroserviceSchema();
+                case "app":
+                    this._registry.app = new AppSchema();
                     break;
                 case "display":
                     this._registry.display = new DisplaySchema();

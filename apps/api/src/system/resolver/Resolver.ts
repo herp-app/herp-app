@@ -32,9 +32,9 @@ import type { IMenu } from "../menu/Menu.js";
 import type Persona from "../personas/Persona.js";
 import type PersonaSchema from "../personas/PersonaSchema.js";
 import type { IPersona } from "../personas/Persona.js";
-import type Microservice from "../microservices/Microservice.js";
-import type MicroserviceSchema from "../microservices/MicroserviceSchema.js";
-import type { IMicroservice } from "../microservices/Microservice.js";
+import type App from "../apps/App.js";
+import type AppSchema from "../apps/AppSchema.js";
+import type { IApp } from "../apps/App.js";
 import type FieldWidgetType from "../fieldWidgets/FieldWidgetType.js";
 import type FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema.js";
 import type { IFieldWidgetType } from "../fieldWidgets/FieldWidgetType.js";
@@ -68,7 +68,7 @@ export interface ResolverOutputs {
     "Form": { value: Form; schema: FormSchema; obj: IForm; };
     "View": { value: View; schema: ViewSchema; obj: IView; };
     "Workflow": { value: Workflow; schema: WorkflowSchema; obj: IWorkflow; };
-    "Microservice": { value: Microservice; schema: MicroserviceSchema; obj: IMicroservice; };
+    "App": { value: App; schema: AppSchema; obj: IApp; };
     "BaseCollection": { value: BaseCollection; schema: SchemaBase; obj: IValues; };
     "User": { value: User; schema: SchemaBase; obj: IUser; };
     "Display": { value: Display; schema: DisplaySchema; obj: IDisplay; };
@@ -91,7 +91,7 @@ export interface ResolverOutputs {
  * the value class. `primeCache(hid, raw, schemaName)` is the explicit
  * entry for callers that already hold the populated raw data (test
  * setup, FieldReference.validate when an embedded object was passed in)
- * and want to short-circuit the service lookup.
+ * and want to short-circuit the app lookup.
  */
 class ResolverImpl {
 
@@ -99,7 +99,7 @@ class ResolverImpl {
     /**
      * Populated raw values handed in synchronously by `FieldReference.validate`
      * (an embedded `{_hid, …}` object). Built lazily on the next `resolve` so a
-     * just-validated reference doesn't re-fetch from the service. Kept separate
+     * just-validated reference doesn't re-fetch from the app. Kept separate
      * from `_cache` because building needs an async schema import that
      * `validate` (Joi, synchronous) can't await.
      */
@@ -167,7 +167,7 @@ class ResolverImpl {
 
     /**
      * Synchronously stage an already-populated raw value (embedded `{_hid, …}`)
-     * so the next `resolve(hid)` builds it instead of hitting the service. The
+     * so the next `resolve(hid)` builds it instead of hitting the app. The
      * synchronous counterpart to `primeCache` for `validate`, which can't await.
      */
     public primeRaw(hid: string, raw: IValues, schemaName?: string): void {
@@ -208,7 +208,7 @@ class ResolverImpl {
 
     /**
      * Resolve a hid to its populated BaseCollection. Throws if the
-     * reference can't be found in the source service.
+     * reference can't be found in the source app.
      */
     public async resolve<T extends keyof ResolverOutputs>(type: T, hid: Hid<T> | string): Promise<ResolverOutputs[T]["value"]> {
         await this._ensureListener();
@@ -284,7 +284,7 @@ class ResolverImpl {
      * Plant a pre-populated BaseCollection in the cache. Used by
      * FieldReference.validate when the caller already passed the
      * embedded object (test setup, designer round-trips), and by test
-     * helpers that build fake entities without a real service.
+     * helpers that build fake entities without a real app.
      *
      * `raw` may be either a fully-built BaseCollection or a plain
      * IValues — for plain values we run the schema through `build` to
@@ -363,10 +363,10 @@ class ResolverImpl {
                 if (!w) throw new Error(`Resolver: workflow ${id} could not be resolved`);
                 return w;
             }
-            case "microservice": {
-                const MicroserviceService = await import("../microservices/MicroserviceService.js");
-                const m = MicroserviceService.default.getInstance().getMicroserviceById(id);
-                if (!m) throw new Error(`Resolver: microservice ${id} could not be resolved`);
+            case "app": {
+                const AppService = await import("../apps/AppService.js");
+                const m = AppService.default.getInstance().getAppById(id);
+                if (!m) throw new Error(`Resolver: app ${id} could not be resolved`);
                 return m;
             }
             case "fieldwidgettype": {

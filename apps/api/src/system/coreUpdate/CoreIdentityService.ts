@@ -3,9 +3,9 @@ import * as Path from 'node:path';
 import * as Fs from 'node:fs';
 import Semver from 'semver';
 import type { ICoreVersionInfo } from 'herp-types';
-import { MANIFEST_FILE, parseManifest } from 'herp-types/service';
-import type { ContainerInfo } from '../microservices/runtime/ContainerRuntime.js';
-import ContainerRuntimeService from '../microservices/runtime/ContainerRuntimeService.js';
+import { MANIFEST_FILE, parseManifest } from 'herp-types/app';
+import type { ContainerInfo } from '../apps/runtime/ContainerRuntime.js';
+import ContainerRuntimeService from '../apps/runtime/ContainerRuntimeService.js';
 import MigrationService from '../migrations/MigrationService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
 import { CORE_APP_ROOTS } from './coreBoot.js';
@@ -103,7 +103,7 @@ class CoreIdentityService {
             await tracker.setVersionManifest({
                 herp: this._version,
                 bundles: manifest?.bundles ?? {},
-                services: manifest?.services ?? {},
+                apps: manifest?.apps ?? {},
             });
         }
     }

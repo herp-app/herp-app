@@ -215,7 +215,7 @@ export function FormDesignerInner({
 
     const entityFields = useMemo<IField[]>(() => Object.values(fieldsByHid), [fieldsByHid]);
 
-    // Embedded layouts (microservice / custom URL drop-ins) — resolved from
+    // Embedded layouts (app / custom URL drop-ins) — resolved from
     // `/layouts/embedded`. Identified later in the layout via `LayoutEmbedded.*`
     // hid prefix; FieldChip renders these specially.
     const embeddedQuery = useConfiguration<EmbeddedLayout[]>('/layouts/embedded');

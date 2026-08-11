@@ -23,7 +23,7 @@ MigrationService.getInstance = jest.fn().mockImplementation(() => ({
     createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
 }));
 
-describe("Menu Service Tests", () => {
+describe("Menu App Tests", () => {
 
     const test = new TestSetup();
 

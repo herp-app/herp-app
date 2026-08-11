@@ -1,11 +1,11 @@
-import type { IParsedServiceRelease } from './IServiceRelease.js';
-import type { IServiceMigration } from './IMigration.js';
+import type { IParsedAppRelease } from './IAppRelease.js';
+import type { IAppMigration } from './IMigration.js';
 
 /**
  * @file The core's own update mechanics — the pinned "herp core" card.
  *
- * The core is deliberately NOT a microservice record: it has no register endpoint, no service
- * user, nothing to uninstall. What it shares with services is the package contract — a
+ * The core is deliberately NOT an app record: it has no register endpoint, no app
+ * user, nothing to uninstall. What it shares with apps is the package contract — a
  * `manifest.yml` carrying its identity and version, `releases/<version>.md` notes, versioned
  * migrations — and the version-not-digest update semantics. These types are the thin surface the
  * `/api/system/*` routes and the web's pinned card talk through.
@@ -14,11 +14,11 @@ import type { IServiceMigration } from './IMigration.js';
 /**
  * The reserved identity the core's own manifest carries.
  *
- * Shaped like a service hid because `parseManifest` validates the shape, but never registrable:
- * `registerMicroservice` refuses duplicate hids, and the services list pins the core card by
+ * Shaped like an app hid because `parseManifest` validates the shape, but never registrable:
+ * `registerApp` refuses duplicate hids, and the apps list pins the core card by
  * contract, not by record.
  */
-export const CORE_SERVICE_HID = 'Microservice.6b0000000000000000000001';
+export const CORE_APP_HID = 'App.6b0000000000000000000001';
 
 /**
  * The System Manager — a real system-configured dashboard the admin "System" menu links to.
@@ -88,7 +88,7 @@ export interface ICoreUpdateReview {
     /** What runs today — the lower bound of the notes and migration ranges. */
     installedVersion: string;
     /** The release notes of the whole jump, newest first. */
-    releaseNotes: Array<IParsedServiceRelease>;
+    releaseNotes: Array<IParsedAppRelease>;
     /** The shipped migrations the candidate will actually run, in order. */
-    migrations: Array<IServiceMigration>;
+    migrations: Array<IAppMigration>;
 }

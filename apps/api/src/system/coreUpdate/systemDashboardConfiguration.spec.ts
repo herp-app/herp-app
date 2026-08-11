@@ -7,7 +7,7 @@ import MenuService from '../menu/MenuService.js';
 
 /**
  * The boot path, exactly: register the System Manager's system configurations, then let the
- * three owning services build them through their real schemas. This is the test that catches a
+ * three owning apps build them through their real schemas. This is the test that catches a
  * config the schema refuses (e.g. the empty-slots dashboard that once failed the whole boot)
  * before a real instance does.
  */

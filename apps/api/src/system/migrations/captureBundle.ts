@@ -50,7 +50,7 @@ function toParams(config: ConfigObject, bundleName: string, bundleHid: string, o
  * ensure-writers. Applying the result reproduces the bundle's config, MERGING into whatever the
  * target instance already has: the captured keys are written over, everything the capture says
  * nothing about is left alone — above all the entity `fields` map, which no operation ever replaces
- * wholesale. This is the generator behind dev→live promotion and export-as-service; migrations are
+ * wholesale. This is the generator behind dev→live promotion and export-as-app; migrations are
  * never hand-authored.
  *
  * The mapping is generic (drop `type`, remap bundle hid→name, forward `_hid`) except for the

@@ -28,7 +28,7 @@ import SchemaCache from "../schemas/SchemaCache.js";
 class ContentService {
     private static instance: ContentService;
 
-    private _contentSchemas: Array<ContentSchema> = []; // first implementation that this service holds it's own schemas. can be maybe moved to SchemaService (maybe get problems with recursive imports)
+    private _contentSchemas: Array<ContentSchema> = []; // first implementation that this app holds it's own schemas. can be maybe moved to SchemaService (maybe get problems with recursive imports)
 
     public static getInstance(): ContentService {
         if (!ContentService.instance) {

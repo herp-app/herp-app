@@ -1,14 +1,14 @@
 import type { FastifyInstance } from 'fastify';
 import CoreUpdateResolver from '../../../resolvers/CoreUpdateResolver.js';
 import CoreUpdateService from '../../../system/coreUpdate/CoreUpdateService.js';
-import ServiceError from '../../../system/microservices/ServiceError.js';
-import { replyServiceError } from './microservice.js';
+import AppError from '../../../system/apps/AppError.js';
+import { replyServiceError } from './app.js';
 
 /**
  * The core's own identity and update flow — `/api/system/*`.
  *
- * Deliberately apart from `/api/services`: the core is not a service record, and the routes it
- * needs are few. The error protocol is the services' (`replyServiceError`), so the web client's
+ * Deliberately apart from `/api/apps`: the core is not an app record, and the routes it
+ * needs are few. The error protocol is the apps' (`replyServiceError`), so the web client's
  * interceptor treats both flows the same.
  */
 export function routeSystemUpdate(fastify: FastifyInstance) {
@@ -67,7 +67,7 @@ export function routeSystemUpdate(fastify: FastifyInstance) {
                 const review = await CoreUpdateResolver.getInstance().getReview(request.User);
                 reply.status(200).send(review);
             } catch (e) {
-                if (e instanceof ServiceError) {
+                if (e instanceof AppError) {
                     replyServiceError(reply, e);
                     return;
                 }
@@ -94,7 +94,7 @@ export function routeSystemUpdate(fastify: FastifyInstance) {
                 const result = await CoreUpdateResolver.getInstance().performUpdate(request.User);
                 reply.status(200).send(result);
             } catch (e) {
-                if (e instanceof ServiceError) {
+                if (e instanceof AppError) {
                     replyServiceError(reply, e);
                     return;
                 }
@@ -121,7 +121,7 @@ export function routeSystemUpdate(fastify: FastifyInstance) {
                 const result = await CoreUpdateResolver.getInstance().restartCore(request.User);
                 reply.status(200).send(result);
             } catch (e) {
-                if (e instanceof ServiceError) {
+                if (e instanceof AppError) {
                     replyServiceError(reply, e);
                     return;
                 }
@@ -151,7 +151,7 @@ export function routeSystemUpdate(fastify: FastifyInstance) {
             try {
                 reply.status(200).send(CoreUpdateService.getInstance().handleCandidateReport(request.body ?? {}));
             } catch (e) {
-                if (e instanceof ServiceError) {
+                if (e instanceof AppError) {
                     replyServiceError(reply, e);
                     return;
                 }
@@ -178,7 +178,7 @@ export function routeSystemUpdate(fastify: FastifyInstance) {
                 const pending = await CoreUpdateResolver.getInstance().checkForUpdate(request.User);
                 reply.status(200).send(pending);
             } catch (e) {
-                if (e instanceof ServiceError) {
+                if (e instanceof AppError) {
                     replyServiceError(reply, e);
                     return;
                 }

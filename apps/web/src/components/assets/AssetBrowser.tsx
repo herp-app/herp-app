@@ -52,7 +52,7 @@ export interface AssetBrowserProps {
  * The asset list — a tile grid over `system__assets` driven by the standard
  * view machinery: ViewProvider owns query/fetching, ViewFilter provides the
  * system-wide search + filter bar (free text runs through the search engine,
- * so service-delivered meta like OCR text is findable). The AssetType is a
+ * so app-delivered meta like OCR text is findable). The AssetType is a
  * reference field, so the filter form offers it as a normal picker condition
  * (scales to dozens of types); a fixed `assetTypes` prop becomes an
  * invisible baseFilter (picker use). Two modes share the machinery: `manage` (admin

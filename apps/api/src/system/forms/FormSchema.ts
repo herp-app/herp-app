@@ -96,14 +96,14 @@ export default class FormSchema extends Schema {
 
         // Extra context keys this form declares, offered in the pill picker and
         // resolved at runtime under the `hostContext` data context (filled by
-        // workflows/services). Each entry is a full field definition.
+        // workflows/apps). Each entry is a full field definition.
         this.setField("contextSchema", new FieldSchema({
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "schema",
             name: "contextSchema",
             label: "Context schema",
-            description: "Extra context keys this form publishes under `hostContext` (e.g. a `duplicate` flag for visibility rules). Filled at runtime by workflows/services.",
+            description: "Extra context keys this form publishes under `hostContext` (e.g. a `duplicate` flag for visibility rules). Filled at runtime by workflows/apps.",
             optional: true,
         }));
     }

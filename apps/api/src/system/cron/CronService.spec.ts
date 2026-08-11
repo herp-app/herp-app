@@ -9,17 +9,17 @@ interface IRegisteredJobAccess extends ICronJob {
     nextRun?: Date | null;
 }
 
-function jobsOf(service: CronService): Map<string, IRegisteredJobAccess> {
-    return (service as unknown as { _jobs: Map<string, IRegisteredJobAccess> })._jobs;
+function jobsOf(app: CronService): Map<string, IRegisteredJobAccess> {
+    return (app as unknown as { _jobs: Map<string, IRegisteredJobAccess> })._jobs;
 }
 
 describe("CronService (schedule validation + boot resilience)", () => {
 
     afterEach(() => {
-        const service = CronService.getInstance();
-        service.stop();
-        service.unregister("spec:good");
-        service.unregister("spec:bad");
+        const app = CronService.getInstance();
+        app.stop();
+        app.unregister("spec:good");
+        app.unregister("spec:bad");
     });
 
     it("register() throws on an invalid cron expression, even before start()", () => {
@@ -33,20 +33,20 @@ describe("CronService (schedule validation + boot resilience)", () => {
     });
 
     it("unregister() disarms and removes a job", () => {
-        const service = CronService.getInstance();
-        service.register({ name: "spec:good", schedule: "0 3 * * *", handler: () => undefined });
-        expect(jobsOf(service).has("spec:good")).toBe(true);
-        service.unregister("spec:good");
-        expect(jobsOf(service).has("spec:good")).toBe(false);
+        const app = CronService.getInstance();
+        app.register({ name: "spec:good", schedule: "0 3 * * *", handler: () => undefined });
+        expect(jobsOf(app).has("spec:good")).toBe(true);
+        app.unregister("spec:good");
+        expect(jobsOf(app).has("spec:good")).toBe(false);
     });
 
     it("start() arms the remaining jobs when one registered job has a broken schedule", () => {
-        const service = CronService.getInstance();
-        service.register({ name: "spec:good", schedule: "0 3 * * *", handler: () => undefined });
+        const app = CronService.getInstance();
+        app.register({ name: "spec:good", schedule: "0 3 * * *", handler: () => undefined });
         // Inject a broken job directly — register() refuses it since the
         // eager validation; this pins the defense-in-depth for any future
         // registrar that bypasses register().
-        jobsOf(service).set("spec:bad", {
+        jobsOf(app).set("spec:bad", {
             name: "spec:bad",
             schedule: "not a cron",
             handler: () => undefined,
@@ -54,8 +54,8 @@ describe("CronService (schedule validation + boot resilience)", () => {
         });
 
         // One bad job must neither crash the boot nor disarm the others.
-        expect(() => service.start()).not.toThrow();
-        expect(jobsOf(service).get("spec:good")?.nextRun).toBeTruthy();
-        expect(jobsOf(service).get("spec:bad")?.lastError).toBeTruthy();
+        expect(() => app.start()).not.toThrow();
+        expect(jobsOf(app).get("spec:good")?.nextRun).toBeTruthy();
+        expect(jobsOf(app).get("spec:bad")?.lastError).toBeTruthy();
     });
 });

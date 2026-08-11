@@ -1,6 +1,6 @@
 
 import type { ILayoutEmbedded as ILayoutEmbeddedBase, Hid } from "herp-types";
-import type { IMicroservice } from "../../microservices/Microservice.js";
+import type { IApp } from "../../apps/App.js";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import BaseCollection from "../../fields/BaseCollection.js";
 import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema.js";
@@ -8,8 +8,8 @@ import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema.js";
 
 export interface ILayoutEmbedded extends OverrideKeys<ILayoutEmbeddedBase, {
     embeddedType: {
-        microservice?: {
-            microservice: Hid<"Microservice"> | IMicroservice | string;
+        app?: {
+            app: Hid<"App"> | IApp | string;
             endpoint: string;
         };
         custom?: {

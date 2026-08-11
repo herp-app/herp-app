@@ -1,6 +1,6 @@
 import * as Mongoose from 'mongoose';
 import type { CoreUpdateRunState, ICoreUpdateRun } from 'herp-types';
-import ServiceError from '../microservices/ServiceError.js';
+import AppError from '../apps/AppError.js';
 
 /** The journal document — the run plus the consent checksum, which never leaves the server. */
 interface ICoreUpdateRunDocument extends ICoreUpdateRun {
@@ -12,7 +12,7 @@ const ACTIVE_STATES: ReadonlyArray<CoreUpdateRunState> = ['reviewed', 'migrating
 /**
  * The state of a core update that must survive the process it kills.
  *
- * A service update's run state lives on the service record; the core has no record, and its
+ * An app update's run state lives on the app record; the core has no record, and its
  * update ends with the process dying mid-run. The journal is the thread across that gap: the old
  * core arms and advances it, the *new* core closes it at boot — `done` when the version that
  * came up is the one the run was for, `failed` when the old version is what answered.
@@ -61,14 +61,14 @@ class CoreUpdateJournal {
      * Arm a run: consent given for exactly this payload (checksum) and this version.
      *
      * A run past the review (migrating/swapping) is never replaced — that one is executing. A
-     * previous `reviewed` run is: reviewing again simply re-arms, the way a service's
+     * previous `reviewed` run is: reviewing again simply re-arms, the way an app's
      * `updateChecksum` is overwritten by a fresh review.
      */
     public async arm(fromVersion: string, toVersion: string, checksum: string): Promise<void> {
         this._ensureInitialized();
         const active = await this.getActive();
         if (active && active.state !== 'reviewed') {
-            throw new ServiceError('badData', 'A core update is already running — it has to finish or fail before a new one is reviewed.');
+            throw new AppError('badData', 'A core update is already running — it has to finish or fail before a new one is reviewed.');
         }
 
         if (active) {

@@ -45,7 +45,7 @@ describe("Engine (headless graph execution)", () => {
 
     /** Build a workflow snapshot through the schema (like the config service
      *  does) and create a claimed job for it, seeded with a manual-trigger
-     *  occurrence — the same shape the trigger service produces. */
+     *  occurrence — the same shape the trigger app produces. */
     async function createClaimedJob(args: {
         nodes: IWorkflowNode[];
         edges: IWorkflowEdge[];

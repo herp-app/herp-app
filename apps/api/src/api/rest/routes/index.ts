@@ -9,7 +9,7 @@ import { routeTranslations } from "./translation.js";
 import { routeMenus } from "./menus.js";
 import { routeLayouts } from "./layouts.js";
 import { routeFields } from "./fields.js";
-import { routeMicroservices } from "./microservice.js";
+import { routeApps } from "./app.js";
 import { routeForms } from "./forms.js";
 import { routeFormsCollaboration } from "./formsCollaboration.js";
 import { routeViews } from "./views.js";
@@ -46,7 +46,7 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeTranslations(fastify);
     routePersonas(fastify);
     routeMenus(fastify);
-    routeMicroservices(fastify);
+    routeApps(fastify);
     routeLayouts(fastify);
     routeForms(fastify);
     routeDisplays(fastify);

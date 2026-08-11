@@ -48,10 +48,10 @@ export async function translationChangeKind(ctx: ConfigOperationContext, params:
 /**
  * Merge a bundle's translation strings into its translation file, creating it when missing.
  *
- * Deviates deliberately from the other ensure writers: for the keys it ships the service wins and
+ * Deviates deliberately from the other ensure writers: for the keys it ships the app wins and
  * overwrites, because otherwise a corrected wording could never be delivered — a translation is
- * content the service owns, not a layout the operator designs. Keys the operator added on their own
- * are untouched, and removing a key from the service does not remove it here (that is
+ * content the app owns, not a layout the operator designs. Keys the operator added on their own
+ * are untouched, and removing a key from the app does not remove it here (that is
  * {@link removeTranslation}'s job). A per-file merge order that would let an operator override
  * shipped strings is a later step.
  */

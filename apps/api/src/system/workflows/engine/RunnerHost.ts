@@ -14,7 +14,7 @@ const MAX_CONCURRENT_JOBS = 4;
 /**
  * The embedded runner: claims jobs from the store and executes them. The
  * engine never depends on WHO claims — this host runs inside the API process
- * (Phase 1), but an external runner service later competes on the identical
+ * (Phase 1), but an external runner app later competes on the identical
  * claim contract (plan: embedded first, extractable by design).
  *
  * Suspend-instead-of-block keeps the concurrency cap meaningful: waiting

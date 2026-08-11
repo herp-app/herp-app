@@ -176,7 +176,7 @@ export default class TestSetup {
             workflowTaskSystemConfiguration();
             filterSystemConfiguration();
             userApiKeysSystemConfiguration();
-            // The asset plane, the same way bootstrap seeds it — the service icon intake stores
+            // The asset plane, the same way bootstrap seeds it — the app icon intake stores
             // an Image asset at install, and its schema has to exist here like everywhere.
             assetSystemConfiguration();
             assetTypeSystemConfiguration();

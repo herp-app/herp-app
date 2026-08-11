@@ -6,11 +6,11 @@ import ConfigurationDAO from "./ConfigurationDAO.js";
 import { consoleLog } from "../utils/helper.js";
 
 /**
- * Rebuild a service's registry from the configuration files, as if the process had just booted.
+ * Rebuild an app's registry from the configuration files, as if the process had just booted.
  *
  * Every config service fills its array once, in `init()`, and nothing re-reads the yml tree
  * afterwards — which is fine for the designers, because they update their own array by hand next to
- * the migration they write. It is not fine for anything that only writes files: a service
+ * the migration they write. It is not fine for anything that only writes files: an app
  * installation, or an operator editing a yml. Those need this.
  *
  * Two things make it more than "clear it and call init() again". The system-seeded configurations

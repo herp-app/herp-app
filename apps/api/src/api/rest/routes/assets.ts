@@ -314,7 +314,7 @@ export function routeAssets(fastify: FastifyInstance) {
 
 
     // Preview write-back — target for the AssetType's previewService
-    // (invoked by the on-create workflow via MicroserviceNode).
+    // (invoked by the on-create workflow via AppNode).
     fastify.route<{ Params: { id: string } }>({
         method: 'PUT',
         url: '/api/assets/:id/preview',

@@ -27,7 +27,7 @@ export interface IDisplay extends IValues {
     /** Extra context keys this display declares, bundled under the `hostContext`
      *  data context. Each entry is a field definition; the picker offers them
      *  and the runtime resolves them (absent ⇒ undefined). Filled by
-     *  workflows/services. */
+     *  workflows/apps. */
     contextSchema?: ISchema;
 }
 

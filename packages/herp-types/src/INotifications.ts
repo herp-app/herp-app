@@ -77,7 +77,7 @@ export interface INotificationRecord extends IValues {
     deleted?: boolean;
 }
 
-/** Payload a client/service sends to create a notification (refs as hids). */
+/** Payload a client/app sends to create a notification (refs as hids). */
 export interface INotificationInput {
     recipientRole: string;
     message: string;

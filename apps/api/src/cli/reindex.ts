@@ -39,10 +39,10 @@ async function main(): Promise<void> {
     }
 
     await bootstrapSystem();
-    const service = ReindexService.getInstance();
+    const app = ReindexService.getInstance();
 
     if (args.hid) {
-        await service.reindexOne(args.hid);
+        await app.reindexOne(args.hid);
         consoleLog(`Done: reindexed ${args.hid}`);
     } else if (args.type) {
         const [bundle, entity] = args.type.split("/");
@@ -50,10 +50,10 @@ async function main(): Promise<void> {
             consoleError("--type must be in the form <bundle>/<entity>");
             process.exit(2);
         }
-        const count = await service.reindexType(bundle, entity);
+        const count = await app.reindexType(bundle, entity);
         consoleLog(`Done: ${count} ${bundle}__${entity} documents`);
     } else {
-        const results = await service.reindexAll();
+        const results = await app.reindexAll();
         const total = results.reduce((sum, r) => sum + r.count, 0);
         consoleLog(`Done: ${results.length} type(s), ${total} documents`);
         for (const r of results) {

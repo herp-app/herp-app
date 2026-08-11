@@ -40,7 +40,7 @@ const App = () => {
     });
 
     // Configuration changes arrive under one source pattern — [type, bundle, name] — whatever wrote
-    // them: a designer, a service delivering its bundle, or an operator editing a yml and asking for
+    // them: a designer, an app delivering its bundle, or an operator editing a yml and asking for
     // a reload. The api rebuilds its registries before announcing, so an event means the new state
     // is there to be fetched. Necessary because useConfiguration holds every config query with
     // staleTime Infinity: without this nothing would ever refetch on its own.

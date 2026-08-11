@@ -47,7 +47,7 @@ async function writeMigrationFile(baseDir: string, relativePath: string, migrati
 }
 
 
-async function writeVersionFile(baseDir: string, manifest: { herp: string; bundles?: Record<string, string>; services?: Record<string, string> }) {
+async function writeVersionFile(baseDir: string, manifest: { herp: string; bundles?: Record<string, string>; apps?: Record<string, string> }) {
     await Fs.promises.writeFile(Path.join(baseDir, 'version.yml'), yaml.dump(manifest));
 }
 
@@ -94,12 +94,12 @@ describe('MigrationService', () => {
     describe('init', () => {
 
         it('should initialize with no migrations on disk', async () => {
-            const service = MigrationService.getInstance();
-            service.registerAdapter(createMockAdapter('test', ['ensureEntity']));
+            const app = MigrationService.getInstance();
+            app.registerAdapter(createMockAdapter('test', ['ensureEntity']));
 
-            await service.init(tmpDir);
+            await app.init(tmpDir);
 
-            const status = await service.getStatus();
+            const status = await app.getStatus();
             expect(status.onDisk).toHaveLength(0);
             expect(status.applied).toHaveLength(0);
             expect(status.pending).toHaveLength(0);
@@ -110,17 +110,17 @@ describe('MigrationService', () => {
             const migration = createMigration();
             await writeMigrationFile(tmpDir, 'testbundle/migrations/0001__test.migration.yml', migration);
 
-            const service = MigrationService.getInstance();
+            const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['ensureEntity']);
-            service.registerAdapter(adapter);
+            app.registerAdapter(adapter);
 
-            await service.init(tmpDir);
+            await app.init(tmpDir);
 
             expect((adapter.ensureEntity as jest.Mock)).toHaveBeenCalledWith(
                 expect.objectContaining({ name: 'test', bundle: 'testbundle' }),
             );
 
-            const status = await service.getStatus();
+            const status = await app.getStatus();
             expect(status.onDisk).toHaveLength(1);
             expect(status.applied).toHaveLength(1);
             expect(status.pending).toHaveLength(0);
@@ -173,17 +173,17 @@ describe('MigrationService', () => {
                 }),
             );
 
-            const service = MigrationService.getInstance();
+            const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['ensureEntity', 'addField']);
             (adapter.ensureEntity as jest.Mock).mockImplementation(async () => { callOrder.push('ensureEntity'); });
             (adapter.addField as jest.Mock).mockImplementation(async () => { callOrder.push('addField'); });
-            service.registerAdapter(adapter);
+            app.registerAdapter(adapter);
 
-            await service.init(tmpDir);
+            await app.init(tmpDir);
 
             expect(callOrder).toEqual(['ensureEntity', 'addField']);
 
-            const status = await service.getStatus();
+            const status = await app.getStatus();
             expect(status.applied).toHaveLength(2);
             expect(status.pending).toHaveLength(0);
         });
@@ -193,13 +193,13 @@ describe('MigrationService', () => {
     describe('applyMigration', () => {
 
         it('should apply a single migration directly', async () => {
-            const service = MigrationService.getInstance();
+            const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['ensureEntity']);
-            service.registerAdapter(adapter);
-            await service.init(tmpDir);
+            app.registerAdapter(adapter);
+            await app.init(tmpDir);
 
             const migration = createMigration();
-            await service.applyMigration(migration);
+            await app.applyMigration(migration);
 
             expect((adapter.ensureEntity as jest.Mock)).toHaveBeenCalledWith(
                 { name: 'test', bundle: 'testbundle' },
@@ -211,12 +211,12 @@ describe('MigrationService', () => {
     describe('createAndApplyMigration', () => {
 
         it('should create a migration file on disk and apply it', async () => {
-            const service = MigrationService.getInstance();
+            const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['addField']);
-            service.registerAdapter(adapter);
-            await service.init(tmpDir);
+            app.registerAdapter(adapter);
+            await app.init(tmpDir);
 
-            const result = await service.createAndApplyMigration(
+            const result = await app.createAndApplyMigration(
                 'masterdata',
                 'user',
                 'Add title field',
@@ -241,7 +241,7 @@ describe('MigrationService', () => {
             );
 
             // Check migration was tracked as applied
-            const status = await service.getStatus();
+            const status = await app.getStatus();
             expect(status.applied).toHaveLength(1);
         });
 
@@ -258,12 +258,12 @@ describe('MigrationService', () => {
                 }),
             );
 
-            const service = MigrationService.getInstance();
+            const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['ensureEntity', 'addField']);
-            service.registerAdapter(adapter);
-            await service.init(tmpDir);
+            app.registerAdapter(adapter);
+            await app.init(tmpDir);
 
-            const result = await service.createAndApplyMigration(
+            const result = await app.createAndApplyMigration(
                 'masterdata',
                 'user',
                 'Add field',
@@ -280,14 +280,14 @@ describe('MigrationService', () => {
 
 
         it('should skip migration creation when no changes detected', async () => {
-            const service = MigrationService.getInstance();
+            const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['ensureForm']);
             // Add a detector that reports the configuration already says this
             (adapter as any).changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('unchanged');
-            service.registerAdapter(adapter);
-            await service.init(tmpDir);
+            app.registerAdapter(adapter);
+            await app.init(tmpDir);
 
-            const result = await service.createAndApplyMigration(
+            const result = await app.createAndApplyMigration(
                 'masterdata',
                 'user',
                 'Update form',
@@ -307,14 +307,14 @@ describe('MigrationService', () => {
 
 
         it('should create migration when changes are detected', async () => {
-            const service = MigrationService.getInstance();
+            const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['ensureForm']);
             // Add a detector that reports work to do
             (adapter as any).changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('update');
-            service.registerAdapter(adapter);
-            await service.init(tmpDir);
+            app.registerAdapter(adapter);
+            await app.init(tmpDir);
 
-            const result = await service.createAndApplyMigration(
+            const result = await app.createAndApplyMigration(
                 'masterdata',
                 'user',
                 'Update form',
@@ -335,12 +335,12 @@ describe('MigrationService', () => {
         // Treating it as nothing is how a migration that only runs a script — no adapter answers for
         // `script` or `databaseScript` — was silently dropped instead of applied.
         it('creates the migration when no adapter can say what an operation would do', async () => {
-            const service = MigrationService.getInstance();
+            const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['addField'], { withoutChangeKind: true });
-            service.registerAdapter(adapter);
-            await service.init(tmpDir);
+            app.registerAdapter(adapter);
+            await app.init(tmpDir);
 
-            const result = await service.createAndApplyMigration(
+            const result = await app.createAndApplyMigration(
                 'masterdata',
                 'user',
                 'Add field',
@@ -353,7 +353,7 @@ describe('MigrationService', () => {
 
 
         it('creates the migration when one adapter reports work and another cannot say', async () => {
-            const service = MigrationService.getInstance();
+            const app = MigrationService.getInstance();
 
             // Adapter that answers, and answers "there is work"
             const configAdapter = createMockAdapter('config', ['addField']);
@@ -362,11 +362,11 @@ describe('MigrationService', () => {
             // Adapter that does not answer at all (like MongoMigrationAdapter)
             const mongoAdapter = createMockAdapter('mongo', ['addField'], { withoutChangeKind: true });
 
-            service.registerAdapter(configAdapter);
-            service.registerAdapter(mongoAdapter);
-            await service.init(tmpDir);
+            app.registerAdapter(configAdapter);
+            app.registerAdapter(mongoAdapter);
+            await app.init(tmpDir);
 
-            const result = await service.createAndApplyMigration(
+            const result = await app.createAndApplyMigration(
                 'masterdata',
                 'user',
                 'Add field',
@@ -379,12 +379,12 @@ describe('MigrationService', () => {
 
 
         it('should sanitize the label for the filename', async () => {
-            const service = MigrationService.getInstance();
+            const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['addField']);
-            service.registerAdapter(adapter);
-            await service.init(tmpDir);
+            app.registerAdapter(adapter);
+            await app.init(tmpDir);
 
-            await service.createAndApplyMigration(
+            await app.createAndApplyMigration(
                 'masterdata',
                 'user',
                 'Add "Special" Field!!!',
@@ -419,11 +419,11 @@ describe('MigrationService', () => {
                 }),
             );
 
-            const service = MigrationService.getInstance();
-            service.registerAdapter(createMockAdapter('test', ['ensureEntity']));
-            await service.init(tmpDir);
+            const app = MigrationService.getInstance();
+            app.registerAdapter(createMockAdapter('test', ['ensureEntity']));
+            await app.init(tmpDir);
 
-            const status = await service.getStatus();
+            const status = await app.getStatus();
             expect(status.onDisk).toHaveLength(2);
             expect(status.applied).toHaveLength(2);
             expect(status.pending).toHaveLength(0);
@@ -437,12 +437,12 @@ describe('MigrationService', () => {
             await writeVersionFile(tmpDir, {
                 herp: '1.0.0',
                 bundles: { masterdata: '1.0.0' },
-                services: {},
+                apps: {},
             });
 
-            const service = MigrationService.getInstance();
-            service.registerAdapter(createMockAdapter('test', ['ensureEntity']));
-            await service.init(tmpDir);
+            const app = MigrationService.getInstance();
+            app.registerAdapter(createMockAdapter('test', ['ensureEntity']));
+            await app.init(tmpDir);
 
             // Re-init with same version should not throw
             (MigrationService as any).instance = undefined;
@@ -467,7 +467,7 @@ describe('MigrationService', () => {
             await writeVersionFile(tmpDir, {
                 herp: '1.0.0',
                 bundles: { masterdata: '1.0.0' },
-                services: {},
+                apps: {},
             });
 
             const service1 = MigrationService.getInstance();
@@ -483,7 +483,7 @@ describe('MigrationService', () => {
             await writeVersionFile(tmpDir, {
                 herp: '1.0.0',
                 bundles: { masterdata: '2.0.0' },
-                services: {},
+                apps: {},
             });
 
             // Re-init should detect version bump and cleanup
@@ -523,7 +523,7 @@ describe('MigrationService', () => {
             await writeVersionFile(tmpDir, {
                 herp: '1.0.0',
                 bundles: { masterdata: '1.0.0', shipping: '1.0.0' },
-                services: {},
+                apps: {},
             });
 
             const service1 = MigrationService.getInstance();
@@ -534,7 +534,7 @@ describe('MigrationService', () => {
             await writeVersionFile(tmpDir, {
                 herp: '1.0.0',
                 bundles: { masterdata: '2.0.0', shipping: '1.0.0' },
-                services: {},
+                apps: {},
             });
 
             (MigrationService as any).instance = undefined;
@@ -572,7 +572,7 @@ describe('MigrationService', () => {
             await writeVersionFile(tmpDir, {
                 herp: '1.0.0',
                 bundles: { core: '1.0.0' },
-                services: {},
+                apps: {},
             });
 
             const service1 = MigrationService.getInstance();
@@ -583,7 +583,7 @@ describe('MigrationService', () => {
             await writeVersionFile(tmpDir, {
                 herp: '1.0.0',
                 bundles: { core: '2.0.0' },
-                services: {},
+                apps: {},
             });
 
             (MigrationService as any).instance = undefined;
@@ -611,7 +611,7 @@ describe('MigrationService', () => {
             await writeVersionFile(tmpDir, {
                 herp: '1.0.0',
                 bundles: { masterdata: '1.0.0' },
-                services: {},
+                apps: {},
             });
 
             const service1 = MigrationService.getInstance();
@@ -626,7 +626,7 @@ describe('MigrationService', () => {
             await writeVersionFile(tmpDir, {
                 herp: '1.0.0',
                 bundles: { masterdata: '2.0.0' },
-                services: {},
+                apps: {},
             });
 
             (MigrationService as any).instance = undefined;
@@ -654,7 +654,7 @@ describe('MigrationService', () => {
             });
             await writeMigrationFile(tmpDir, 'b/migrations/0001__config.migration.yml', configMig);
             await writeMigrationFile(tmpDir, 'b/migrations/0002__data.migration.yml', dataMig);
-            await writeVersionFile(tmpDir, { herp: '1.0.0', bundles: { b: '1.0.0' }, services: {} });
+            await writeVersionFile(tmpDir, { herp: '1.0.0', bundles: { b: '1.0.0' }, apps: {} });
 
             const service1 = MigrationService.getInstance();
             service1.registerAdapter(createMockAdapter('test', ['ensureEntity', 'script']));
@@ -662,7 +662,7 @@ describe('MigrationService', () => {
             expect((await service1.getStatus()).applied).toHaveLength(2);
 
             // Bump the bundle version and re-init.
-            await writeVersionFile(tmpDir, { herp: '1.0.0', bundles: { b: '1.1.0' }, services: {} });
+            await writeVersionFile(tmpDir, { herp: '1.0.0', bundles: { b: '1.1.0' }, apps: {} });
             (MigrationService as any).instance = undefined;
             const service2 = MigrationService.getInstance();
             const adapter2 = createMockAdapter('test', ['ensureEntity', 'script']);

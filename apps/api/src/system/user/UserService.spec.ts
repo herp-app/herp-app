@@ -7,7 +7,7 @@ import type { IRole } from "./Role.js";
 import type { IUser } from "./User.js";
 import UserService from "./UserService.js";
 
-describe("User Service Tests", () => {
+describe("User App Tests", () => {
 
     const test = new TestSetup();
 
@@ -172,7 +172,7 @@ describe("User Service Tests", () => {
         const serviceUser = (hid: string = USER_HID) => ({
             _hid: hid,
             email: 'shipping@herp.app',
-            userType: ['service'],
+            userType: ['app'],
             roles: [OWN_ROLE, OTHER_ROLE],
             ...systemFieldsValues,
         });
@@ -185,8 +185,8 @@ describe("User Service Tests", () => {
 
 
         // The address derives from an attacker-choosable manifest name; a staff account under it
-        // is never the service subsystem's to remove.
-        it('never touches a non-service user under the address', async () => {
+        // is never the app subsystem's to remove.
+        it('never touches a non-app user under the address', async () => {
             mockCollections([{ ...serviceUser(), userType: ['person'] }], []);
             test.mocks.MongoAdapter.deleteDocumentById.mockImplementation(async () => ({}));
 

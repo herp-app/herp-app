@@ -32,7 +32,7 @@ export interface IContentEventOccurrence extends Record<string, unknown> {
 
 /**
  * Fires on content create/update/delete, fed by the EventLog content-change
- * bus. Matching is evaluated by the trigger service; the occurrence seeds the
+ * bus. Matching is evaluated by the trigger app; the occurrence seeds the
  * job's trigger context.
  */
 export class ContentEventTrigger extends WorkflowTriggerNodeType {

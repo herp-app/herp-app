@@ -1,0 +1,32 @@
+{
+  "name": "herp-app-webdav",
+  "version": "0.0.1",
+  "description": "Serves herp content as a WebDAV filesystem: mount trees from webdavMount configs, files backed by Assets.",
+  "type": "module",
+  "main": "build/index.js",
+  "private": true,
+  "scripts": {
+    "dev": "tsx watch src/index.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node build/index.js",
+    "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
+    "typecheck": "tsc --noEmit"
+  },
+  "author": "Johannes Hoffmann",
+  "license": "",
+  "devDependencies": {
+    "@types/jest": "^29.5.12",
+    "@types/node": "^24.1.0",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.1.2",
+    "tsx": "^4.20.6",
+    "typescript": "~5.9.2"
+  },
+  "dependencies": {
+    "axios": "^1.10.0",
+    "fastify": "^5.5.0",
+    "herp-context": "workspace:*",
+    "herp-expressions": "workspace:*",
+    "herp-app": "workspace:*"
+  }
+}

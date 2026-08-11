@@ -13,7 +13,7 @@ const SYSTEM_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000202';
  *
  * The dashboard ships with EMPTY placements on purpose. What it shows today (the core's version
  * and update state) is code — the web overrides the `core` slot with its widget, the same
- * slot-override mechanism the services list uses for its cards. What it shows tomorrow is
+ * slot-override mechanism the apps list uses for its cards. What it shows tomorrow is
  * configuration: the layout carries spare slots (`left`, `right`), and the dashboard being a
  * real dashboard means the designer can place views, displays and metrics into them the normal
  * herp way — no new surface to invent when the next system function arrives.

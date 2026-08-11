@@ -4,7 +4,7 @@ const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /**
  * The built-in Image type, as the hid a typed field needs at construction time — the user avatar and
- * the service icon are both slots of it, and they hold the very same asset.
+ * the app icon are both slots of it, and they hold the very same asset.
  */
 export const IMAGE_ASSET_TYPE = "AssetType.6b0000000000000000000120";
 

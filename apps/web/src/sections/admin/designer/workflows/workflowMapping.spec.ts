@@ -167,14 +167,14 @@ describe("toReactFlow", () => {
 
     it("does not crash on unknown node types — flags the node with an error", () => {
         const workflow = createWorkflow({
-            nodes: [{ id: "n1", nodeType: "service/gone/away" }],
+            nodes: [{ id: "n1", nodeType: "app/gone/away" }],
         });
 
         const { nodes } = toReactFlow(workflow, descriptorMap());
 
         expect(nodes).toHaveLength(1);
-        expect(nodes[0].data.errors).toEqual(['Unknown node type "service/gone/away"']);
-        expect(nodes[0].data.descriptor.id).toBe("service/gone/away");
+        expect(nodes[0].data.errors).toEqual(['Unknown node type "app/gone/away"']);
+        expect(nodes[0].data.descriptor.id).toBe("app/gone/away");
         expect(nodes[0].data.descriptor.branches).toEqual([DEFAULT_BRANCH]);
     });
 
@@ -214,7 +214,7 @@ describe("requirementErrors", () => {
     });
 
     it("ignores entries with foreign prefixes", () => {
-        const descriptor = createDescriptor({ requires: ["service:mailer", "workflow.runAs"] });
+        const descriptor = createDescriptor({ requires: ["app:mailer", "workflow.runAs"] });
         expect(requirementErrors(descriptor, { runAs: "Content__system__users.1" })).toEqual([]);
         expect(requirementErrors(descriptor, {})).toEqual(['Requires workflow setting "runAs"']);
     });

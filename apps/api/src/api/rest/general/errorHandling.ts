@@ -76,7 +76,7 @@ export function errorHandling(fastify: FastifyInstance) {
         }
 
         // Preserve 4xx status codes from framework errors (fastify-jwt, validation, etc.)
-        // so clients can react correctly (e.g. a 401 triggers token refresh on the embedded service client).
+        // so clients can react correctly (e.g. a 401 triggers token refresh on the embedded app client).
         const fwErr = error as { statusCode?: number; message?: string };
         if (typeof fwErr.statusCode === "number" && fwErr.statusCode >= 400 && fwErr.statusCode < 500) {
             reply.status(fwErr.statusCode).send({

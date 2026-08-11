@@ -118,7 +118,7 @@ describe('captureBundle', () => {
     });
 
 
-    it('never deletes foreign fields: docking preserves an admin-added field the service does not know about', async () => {
+    it('never deletes foreign fields: docking preserves an admin-added field the app does not know about', async () => {
         // Pre-seed the target as if an admin already built the parcel entity with their own field.
         await writeYaml(Path.join(tmpDir, 'testbundle', 'testbundle.bundle.yml'), {
             _hid: BUNDLE_HID, type: 'bundle', name: 'testbundle', label: 'Test Bundle',
@@ -133,7 +133,7 @@ describe('captureBundle', () => {
 
         await applyOps(tmpDir, captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID));
 
-        // Admin field survives AND the service's fields were added alongside it.
+        // Admin field survives AND the app's fields were added alongside it.
         const parcel = readConfig<any>(tmpDir, 'parcel.entity.yml');
         expect(parcel.fields).toEqual({ adminNote: ADMIN_HID, width: WIDTH_HID, note: NOTE_HID });
     });

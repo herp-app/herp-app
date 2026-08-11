@@ -67,8 +67,8 @@ describe("FormCollaborationService", () => {
     const permissionUpdate = ps.schema.build(ContentGenerator.users.permission("Test", ["update"]));
     const permissionRead = ps.schema.build(ContentGenerator.users.permission("Test", ["read"]));
 
-    // We need a fresh service instance per test since it's a singleton
-    let service: FormCollaborationService;
+    // We need a fresh app instance per test since it's a singleton
+    let app: FormCollaborationService;
 
     beforeAll(async () => {
         await test.beforeAll();
@@ -76,9 +76,9 @@ describe("FormCollaborationService", () => {
     beforeEach(async () => {
         await test.beforeEach();
         // Reset the singleton between tests by accessing the instance
-        service = FormCollaborationService.getInstance();
+        app = FormCollaborationService.getInstance();
         // Clean up any existing collaborations from previous tests
-        for (const collab of service.getCollaborations()) {
+        for (const collab of app.getCollaborations()) {
             collab.delete();
         }
     });
@@ -93,7 +93,7 @@ describe("FormCollaborationService", () => {
     describe("createCollaboration", () => {
 
         it("should create a new collaboration", () => {
-            const collab = service.createCollaboration("room1", bundleId, entityId);
+            const collab = app.createCollaboration("room1", bundleId, entityId);
 
             expect(collab).toBeDefined();
             expect(collab.name).toBe("room1");
@@ -101,19 +101,19 @@ describe("FormCollaborationService", () => {
 
 
         it("should store the collaboration so it can be retrieved", () => {
-            service.createCollaboration("room1", bundleId, entityId);
+            app.createCollaboration("room1", bundleId, entityId);
 
-            const retrieved = service.getCollaboration("room1");
+            const retrieved = app.getCollaboration("room1");
             expect(retrieved).toBeDefined();
             expect(retrieved.name).toBe("room1");
         });
 
 
         it("should create multiple collaborations", () => {
-            service.createCollaboration("room1", bundleId, entityId);
-            service.createCollaboration("room2", bundleId, entityId);
+            app.createCollaboration("room1", bundleId, entityId);
+            app.createCollaboration("room2", bundleId, entityId);
 
-            expect(service.getCollaborations()).toHaveLength(2);
+            expect(app.getCollaborations()).toHaveLength(2);
         });
 
     });
@@ -122,17 +122,17 @@ describe("FormCollaborationService", () => {
     describe("getCollaboration", () => {
 
         it("should return undefined for non-existent collaboration", () => {
-            const result = service.getCollaboration("nonexistent");
+            const result = app.getCollaboration("nonexistent");
 
             expect(result).toBeUndefined();
         });
 
 
         it("should return the correct collaboration by room name", () => {
-            service.createCollaboration("room1", bundleId, entityId);
-            service.createCollaboration("room2", bundleId, entityId);
+            app.createCollaboration("room1", bundleId, entityId);
+            app.createCollaboration("room2", bundleId, entityId);
 
-            const result = service.getCollaboration("room2");
+            const result = app.getCollaboration("room2");
             expect(result).toBeDefined();
             expect(result.name).toBe("room2");
         });
@@ -143,16 +143,16 @@ describe("FormCollaborationService", () => {
     describe("getCollaborations", () => {
 
         it("should return empty array when no collaborations exist", () => {
-            expect(service.getCollaborations()).toHaveLength(0);
+            expect(app.getCollaborations()).toHaveLength(0);
         });
 
 
         it("should return all collaborations", () => {
-            service.createCollaboration("room1", bundleId, entityId);
-            service.createCollaboration("room2", bundleId, entityId);
-            service.createCollaboration("room3", bundleId, entityId);
+            app.createCollaboration("room1", bundleId, entityId);
+            app.createCollaboration("room2", bundleId, entityId);
+            app.createCollaboration("room3", bundleId, entityId);
 
-            const collabs = service.getCollaborations();
+            const collabs = app.getCollaborations();
             expect(collabs).toHaveLength(3);
             expect(collabs.map(c => c.name)).toEqual(expect.arrayContaining(["room1", "room2", "room3"]));
         });
@@ -162,27 +162,27 @@ describe("FormCollaborationService", () => {
 
     describe("auto-remove on delete", () => {
 
-        it("should remove collaboration from service when deleted", () => {
-            const collab = service.createCollaboration("room1", bundleId, entityId);
+        it("should remove collaboration from app when deleted", () => {
+            const collab = app.createCollaboration("room1", bundleId, entityId);
 
-            expect(service.getCollaborations()).toHaveLength(1);
+            expect(app.getCollaborations()).toHaveLength(1);
 
             collab.delete();
 
-            expect(service.getCollaborations()).toHaveLength(0);
-            expect(service.getCollaboration("room1")).toBeUndefined();
+            expect(app.getCollaborations()).toHaveLength(0);
+            expect(app.getCollaboration("room1")).toBeUndefined();
         });
 
 
         it("should only remove the deleted collaboration, not others", () => {
-            const collab1 = service.createCollaboration("room1", bundleId, entityId);
-            service.createCollaboration("room2", bundleId, entityId);
+            const collab1 = app.createCollaboration("room1", bundleId, entityId);
+            app.createCollaboration("room2", bundleId, entityId);
 
             collab1.delete();
 
-            expect(service.getCollaborations()).toHaveLength(1);
-            expect(service.getCollaboration("room1")).toBeUndefined();
-            expect(service.getCollaboration("room2")).toBeDefined();
+            expect(app.getCollaborations()).toHaveLength(1);
+            expect(app.getCollaboration("room1")).toBeUndefined();
+            expect(app.getCollaboration("room2")).toBeDefined();
         });
 
     });
@@ -190,8 +190,8 @@ describe("FormCollaborationService", () => {
 
     describe("collaboration with users", () => {
 
-        it("should allow joining and patching via service-created collaboration", async () => {
-            const collab = service.createCollaboration("room1", bundleId, entityId);
+        it("should allow joining and patching via app-created collaboration", async () => {
+            const collab = app.createCollaboration("room1", bundleId, entityId);
             await collab.setPermissionContentChange(permissionUpdate);
             await collab.setPermissionContentRead(permissionRead);
             collab.setInitialDocument(initialValues);
@@ -208,7 +208,7 @@ describe("FormCollaborationService", () => {
 
 
         it("should remove collaboration after all users leave and delete is called", async () => {
-            const collab = service.createCollaboration("room1", bundleId, entityId);
+            const collab = app.createCollaboration("room1", bundleId, entityId);
             await collab.setPermissionContentChange(permissionUpdate);
             await collab.setPermissionContentRead(permissionRead);
             collab.setInitialDocument(initialValues);
@@ -221,7 +221,7 @@ describe("FormCollaborationService", () => {
             collab.leave(user1);
             collab.delete();
 
-            expect(service.getCollaboration("room1")).toBeUndefined();
+            expect(app.getCollaboration("room1")).toBeUndefined();
         });
 
     });

@@ -20,7 +20,7 @@ import Config from "../../../Config";
 
 /** Trailing delete cell — config types have no menu-driven delete row action,
  *  so this rides the generic ViewTable columnComponents mechanism (like the
- *  services health lamp) and calls the AssetType DELETE endpoint. */
+ *  apps health lamp) and calls the AssetType DELETE endpoint. */
 function AssetTypeDeleteAction({ hid, onDeleted }: { hid: string; onDeleted: () => void }) {
     const t = useT();
     const { addMessage } = useSystemLogMessage();
@@ -65,7 +65,7 @@ function AssetTypeDeleteAction({ hid, onDeleted }: { hid: string; onDeleted: () 
 
 /**
  * Admin section for AssetType configurations. AssetType is a config BaseCollection
- * (not content), so — like Bundles / Entities / Services — the generic View +
+ * (not content), so — like Bundles / Entities / Apps — the generic View +
  * Form machinery is driven off the resolver's schema endpoint and the config
  * REST endpoints (list/create/update/delete), no bespoke table/form.
  */

@@ -28,7 +28,7 @@ export interface IFieldWidgetType extends IValues {
  * An entity that contains data and the schema
  *
  * @export
- * @class Microservice
+ * @class App
  * @extends {BaseCollection}
  */
 export default class FieldWidgetType extends BaseCollection {

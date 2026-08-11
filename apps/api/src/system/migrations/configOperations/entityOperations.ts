@@ -11,7 +11,7 @@ import { ensureBundleExists, findBundleHid, findEntity, createEntityFile, writeE
  *
  * `fields` is deliberately absent, and the only key of an entity this operation never writes: the
  * map is rebuilt additively by `ensureField`/`ensureFieldInEntity`, one dock at a time, so a field
- * added by an operator or by another service survives a delivery that knows nothing about it.
+ * added by an operator or by another app survives a delivery that knows nothing about it.
  */
 export const ENTITY_KEYS = ['label', 'description', 'tenantScoped', 'versionSnapshot', 'defaultMenu', 'defaultDisplay', 'search'];
 
@@ -88,7 +88,7 @@ function isCleared(key: string, value: unknown): boolean {
  * Create-or-update, like every other `ensureX`: an entity that is already there has its own
  * configuration brought in line with the operation.
  *
- * That includes a delivered one — a service shipping its bundle a second time writes its label and
+ * That includes a delivered one — an app shipping its bundle a second time writes its label and
  * flags over whatever the target instance holds, which is the same deal every other config type
  * already offers. What it never touches is the `fields` map (see {@link ENTITY_KEYS}), so locally
  * added fields are never lost to a delivery.

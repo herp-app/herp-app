@@ -3,11 +3,11 @@ import nconf from 'nconf';
 import CoreUpdateService from './CoreUpdateService.js';
 import CoreIdentityService from './CoreIdentityService.js';
 import CoreUpdateJournal from './CoreUpdateJournal.js';
-import ContainerRuntimeService from '../microservices/runtime/ContainerRuntimeService.js';
-import FakeContainerRuntime from '../microservices/runtime/FakeContainerRuntime.js';
-import { ContainerState } from '../microservices/runtime/ContainerRuntime.js';
-import MicroserviceService from '../microservices/MicroserviceService.js';
-import ServiceError from '../microservices/ServiceError.js';
+import ContainerRuntimeService from '../apps/runtime/ContainerRuntimeService.js';
+import FakeContainerRuntime from '../apps/runtime/FakeContainerRuntime.js';
+import { ContainerState } from '../apps/runtime/ContainerRuntime.js';
+import AppService from '../apps/AppService.js';
+import AppError from '../apps/AppError.js';
 
 // Fresh instances per call — update state is per-test here.
 // @ts-ignore
@@ -20,7 +20,7 @@ const CORE_IMAGE = 'herpapp/herp-app:latest';
 const CORE_MANIFEST = (version: string): string => [
     'name: herp',
     'label: herp',
-    'hid: Microservice.6b0000000000000000000001',
+    'hid: App.6b0000000000000000000001',
     'bundle: Bundle.60225c7f7b6d3248e45a5f00',
     `version: ${version}`,
 ].join('\n');
@@ -97,18 +97,18 @@ describe('CoreUpdateService', () => {
     it('caches the pending answer and drops the cache on an explicit check', async () => {
         identifyAs('1.0.0');
         packagedVersion('1.1.0');
-        const service = CoreUpdateService.getInstance();
+        const app = CoreUpdateService.getInstance();
 
-        await service.getStatus();
-        await service.getStatus();
+        await app.getStatus();
+        await app.getStatus();
         const readsBeforeCheck = runtime.calls.filter((call) => call.op === 'readFiles').length;
         expect(readsBeforeCheck).toBe(1);
 
         // The tag moved on: only a check (pull) may bring the new answer inside the cache window.
         packagedVersion('1.2.0');
-        expect((await service.getStatus()).pending).toEqual({ version: '1.1.0' });
+        expect((await app.getStatus()).pending).toEqual({ version: '1.1.0' });
 
-        const pending = await service.checkForUpdate();
+        const pending = await app.checkForUpdate();
         expect(runtime.pulled).toEqual([CORE_IMAGE]);
         expect(pending).toEqual({ version: '1.2.0' });
     });
@@ -116,7 +116,7 @@ describe('CoreUpdateService', () => {
     it('refuses to check when the core does not manage its own container', async () => {
         identifyAs('1.0.0', { managed: false });
 
-        await expect(CoreUpdateService.getInstance().checkForUpdate()).rejects.toThrow(ServiceError);
+        await expect(CoreUpdateService.getInstance().checkForUpdate()).rejects.toThrow(AppError);
         expect(runtime.pulled).toHaveLength(0);
     });
 
@@ -143,13 +143,13 @@ describe('CoreUpdateService', () => {
         }
     });
 
-    it('refuses to restart unmanaged, and while a service run is in flight', async () => {
+    it('refuses to restart unmanaged, and while an app run is in flight', async () => {
         identifyAs('1.0.0', { managed: false });
-        await expect(CoreUpdateService.getInstance().restartCore()).rejects.toThrow(ServiceError);
+        await expect(CoreUpdateService.getInstance().restartCore()).rejects.toThrow(AppError);
 
         identifyAs('1.0.0');
-        jest.spyOn(MicroserviceService.getInstance(), 'hasActiveRuns').mockReturnValue(true);
-        await expect(CoreUpdateService.getInstance().restartCore()).rejects.toThrow(ServiceError);
+        jest.spyOn(AppService.getInstance(), 'hasActiveRuns').mockReturnValue(true);
+        await expect(CoreUpdateService.getInstance().restartCore()).rejects.toThrow(AppError);
         expect(runtime.calls.some((call) => call.op === 'restart')).toBe(false);
     });
 

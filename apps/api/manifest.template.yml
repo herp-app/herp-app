@@ -1,15 +1,15 @@
-# The core's own identity — the same contract a service manifest follows (herp-types/service).
+# The core's own identity — the same contract an app manifest follows (herp-types/app).
 #
 # This is a TEMPLATE: `scripts/buildManifest.mjs` writes `build/manifest.yml` from it with the
-# release version from package.json, so the manifest lands at the image's WORKDIR the way a
-# service's does. The template itself is never shipped and never read at runtime — a dev core
+# release version from package.json, so the manifest lands at the image's WORKDIR the way an
+# app's does. The template itself is never shipped and never read at runtime — a dev core
 # falls back to package.json for its version.
 name: herp
 label: herp
 description: The herp core system
-# Reserved identity (CORE_SERVICE_HID in herp-types) — shaped like a service hid so the shared
-# parser validates it, but never registrable as a service.
-hid: Microservice.6b0000000000000000000001
+# Reserved identity (CORE_APP_HID in herp-types) — shaped like an app hid so the shared
+# parser validates it, but never registrable as an app.
+hid: App.6b0000000000000000000001
 bundle: Bundle.60225c7f7b6d3248e45a5f00
 # Placeholder — replaced by the build with the version from package.json.
 version: 0.0.0

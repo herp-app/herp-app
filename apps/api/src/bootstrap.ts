@@ -15,7 +15,7 @@ import FieldService from "./system/fields/FieldService.js";
 import FormService from "./system/forms/FormService.js";
 import LayoutService from "./system/layout/LayoutService.js";
 import ViewService from "./system/views/ViewService.js";
-import MicroserviceService from "./system/microservices/MicroserviceService.js";
+import AppService from "./system/apps/AppService.js";
 import FieldWidgetService from "./system/fieldWidgets/FieldWidgetService.js";
 import contentSystemConfiguration from "./system/content/ContentSystemConfigurations.js";
 import layoutSystemConfiguration from "./system/layout/LayoutSystemConfigurations.js";
@@ -145,7 +145,7 @@ export const bootstrapSystem = async (): Promise<void> => {
     CommentResolver.getInstance();
     // Register the notification permissions.
     NotificationResolver.getInstance();
-    // Cron infrastructure: prepare the lock collection, then let services
+    // Cron infrastructure: prepare the lock collection, then let apps
     // register their scheduled jobs (e.g. notification retention).
     await CronService.getInstance().init();
     NotificationService.getInstance().init();
@@ -175,11 +175,11 @@ export const bootstrapSystem = async (): Promise<void> => {
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());
 
-    await MicroserviceService.getInstance().init();
-    // Service-provided workflow node types: one node type per microservice
-    // `node` endpoint. After the registry is loaded; installMicroservice
-    // re-runs this so new services need no restart.
-    NodeTypeService.getInstance().registerServiceNodeTypes();
+    await AppService.getInstance().init();
+    // App-provided workflow node types: one node type per app
+    // `node` endpoint. After the registry is loaded; installApp
+    // re-runs this so new apps need no restart.
+    NodeTypeService.getInstance().registerAppNodeTypes();
     // The core's own update discovery — armed only when the core manages its own container.
     // Register the System read/update permissions with it.
     CoreUpdateResolver.getInstance();

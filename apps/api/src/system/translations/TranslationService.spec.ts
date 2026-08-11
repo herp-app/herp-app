@@ -11,7 +11,7 @@ import FileAdapter from "../../adapters/FileAdapter.js";
 // @ts-ignore 
 TranslationService.getInstance = jest.fn().mockImplementation(() => { return new TranslationService(); });
 
-describe("Translation Service Tests", () => {
+describe("Translation App Tests", () => {
 
     const translations: Array<ITranslation> = [
         {

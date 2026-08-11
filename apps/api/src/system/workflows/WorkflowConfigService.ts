@@ -22,7 +22,7 @@ import { consoleError } from "../utils/helper.js";
  * via ConfigurationService; all writes go through MigrationService
  * (ensureWorkflow / removeWorkflow) — ConfigurationDAO is read-only here.
  *
- * This service owns the configs only; job execution lives in the workflow
+ * This app owns the configs only; job execution lives in the workflow
  * engine.
  */
 class WorkflowConfigService {

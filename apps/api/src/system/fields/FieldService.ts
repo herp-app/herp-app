@@ -275,9 +275,9 @@ class FieldService {
 
         const operations: IMigrationOperation[] = [];
         // What the author decided about existing data — kept apart from the configuration below and
-        // written as its own migration. A service delivers its configuration as plain ymls and ships
+        // written as its own migration. An app delivers its configuration as plain ymls and ships
         // migrations only for what those cannot express, so this is the file an author takes over
-        // into the service; mixed with an ensureField that merely repeats the yml, it would not be
+        // into the app; mixed with an ensureField that merely repeats the yml, it would not be
         // usable as it stands.
         const dataOperations: IMigrationOperation[] = [];
         const fieldDecisions = (decisions ?? []).filter(d => d.kind === 'rename' || d.kind === 'changeType' || d.kind === 'setDefault');

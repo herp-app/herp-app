@@ -24,10 +24,10 @@
       "import": "./lib/utils/index.js",
       "require": "./lib/utils/index.js"
     },
-    "./service": {
-      "types": "./lib/service/index.d.ts",
-      "import": "./lib/service/index.js",
-      "require": "./lib/service/index.js"
+    "./app": {
+      "types": "./lib/appFiles/index.d.ts",
+      "import": "./lib/appFiles/index.js",
+      "require": "./lib/appFiles/index.js"
     }
   },
   "devDependencies": {

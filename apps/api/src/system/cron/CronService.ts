@@ -37,7 +37,7 @@ interface IRegisteredJob extends ICronJob {
 }
 
 /**
- * Time-based job scheduler. Services register jobs (cron expressions) in their
+ * Time-based job scheduler. Apps register jobs (cron expressions) in their
  * init; `start()` arms them. Multi-instance safe: each scheduled tick is run by
  * exactly one instance, claimed via a unique insert into `_cronLocks` (TTL
  * index cleans the lock docs). An in-memory guard additionally prevents a job

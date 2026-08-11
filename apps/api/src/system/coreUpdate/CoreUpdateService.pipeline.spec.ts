@@ -6,17 +6,17 @@ import CoreUpdateService from './CoreUpdateService.js';
 import CoreUpdateJournal from './CoreUpdateJournal.js';
 import CoreIdentityService from './CoreIdentityService.js';
 import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
-import ContainerRuntimeService from '../microservices/runtime/ContainerRuntimeService.js';
-import FakeContainerRuntime from '../microservices/runtime/FakeContainerRuntime.js';
-import { ContainerState } from '../microservices/runtime/ContainerRuntime.js';
-import ServiceError from '../microservices/ServiceError.js';
+import ContainerRuntimeService from '../apps/runtime/ContainerRuntimeService.js';
+import FakeContainerRuntime from '../apps/runtime/FakeContainerRuntime.js';
+import { ContainerState } from '../apps/runtime/ContainerRuntime.js';
+import AppError from '../apps/AppError.js';
 
 const CORE_IMAGE = 'herpapp/herp-app:latest';
 
 const CORE_MANIFEST = (version: string): string => [
     'name: herp',
     'label: herp',
-    'hid: Microservice.6b0000000000000000000001',
+    'hid: App.6b0000000000000000000001',
     'bundle: Bundle.60225c7f7b6d3248e45a5f00',
     `version: ${version}`,
 ].join('\n');
@@ -118,9 +118,9 @@ describe('CoreUpdateService pipeline', () => {
 
     it('review arms the consent and answers the jump (notes + migrations of the range)', async () => {
         packaged('1.1.0');
-        const service = new CoreUpdateService();
+        const app = new CoreUpdateService();
 
-        const review = await service.getReview();
+        const review = await app.getReview();
 
         expect(review.version).toBe('1.1.0');
         expect(review.installedVersion).toBe('1.0.0');
@@ -134,24 +134,24 @@ describe('CoreUpdateService pipeline', () => {
 
     it('refuses to apply without a review, and when the package changed since the review', async () => {
         packaged('1.1.0');
-        const service = new CoreUpdateService();
+        const app = new CoreUpdateService();
 
-        await expect(service.performUpdate()).rejects.toMatchObject({ status: 'noPreinstallCheck' });
+        await expect(app.performUpdate()).rejects.toMatchObject({ status: 'noPreinstallCheck' });
 
-        await service.getReview();
+        await app.getReview();
         // Same version, different content — the checksum is what notices.
         packaged('1.1.0', { migrationLabel: 'edited-after-review' });
-        await expect(service.performUpdate()).rejects.toMatchObject({ status: 'invalidChecksum' });
+        await expect(app.performUpdate()).rejects.toMatchObject({ status: 'invalidChecksum' });
     });
 
     it('runs the whole road: candidate proves, updater swaps, the journal crosses the gap', async () => {
         packaged('1.1.0');
-        const service = new CoreUpdateService();
-        await service.getReview();
+        const app = new CoreUpdateService();
+        await app.getReview();
 
-        const started = await service.performUpdate();
+        const started = await app.performUpdate();
         expect(started).toEqual({ updating: true, version: '1.1.0' });
-        expect(service.isUpdateRunning()).toBe(true);
+        expect(app.isUpdateRunning()).toBe(true);
 
         // The candidate: the new image, derived from the own container, no identity assumed.
         await until(() => runtime.calls.some((call) => call.op === 'runFrom' && call.arg.endsWith('->herp-core-next')));
@@ -160,9 +160,9 @@ describe('CoreUpdateService pipeline', () => {
         expect(token).not.toBe('');
 
         // A wrong token is nobody's report.
-        expect(() => service.handleCandidateReport({ token: 'wrong', version: '1.1.0' })).toThrow(ServiceError);
+        expect(() => app.handleCandidateReport({ token: 'wrong', version: '1.1.0' })).toThrow(AppError);
 
-        service.handleCandidateReport({ token, version: '1.1.0' });
+        app.handleCandidateReport({ token, version: '1.1.0' });
 
         // The swap: the updater rides the new image with the socket, aimed at the own container.
         await until(() => runtime.calls.some((call) => call.op === 'runFrom' && call.arg.endsWith('->herp-updater')));
@@ -176,7 +176,7 @@ describe('CoreUpdateService pipeline', () => {
 
         // The candidate is gone; the run flag stays up — this process is about to be replaced.
         await expect(runtime.inspect('herp-core-next')).rejects.toThrow();
-        expect(service.isUpdateRunning()).toBe(true);
+        expect(app.isUpdateRunning()).toBe(true);
 
         // The boot side of the gap: the NEW core (identity now 1.1.0) closes the journal.
         jest.spyOn(identity, 'version', 'get').mockReturnValue('1.1.0');
@@ -188,15 +188,15 @@ describe('CoreUpdateService pipeline', () => {
     it('a candidate that never reports fails the update with the core untouched, retryable', async () => {
         nconf.set('containerRuntime', { provider: 'docker', core: { updateConfirmTimeoutMs: 250 } });
         packaged('1.1.0');
-        const service = new CoreUpdateService();
-        await service.getReview();
-        await service.performUpdate();
+        const app = new CoreUpdateService();
+        await app.getReview();
+        await app.performUpdate();
 
         await until(async () => (await CoreUpdateJournal.getInstance().getLast())?.state === 'failed');
 
         const run = await CoreUpdateJournal.getInstance().getLast();
         expect(run?.error).toContain('never reported');
-        expect(service.isUpdateRunning()).toBe(false);
+        expect(app.isUpdateRunning()).toBe(false);
         await expect(runtime.inspect('herp-core-next')).rejects.toThrow();
         // No updater was ever started.
         expect(runtime.calls.some((call) => call.arg.endsWith('->herp-updater'))).toBe(false);
@@ -204,11 +204,11 @@ describe('CoreUpdateService pipeline', () => {
 
     it('the boot side calls an interrupted swap what it is: failed, the old version answered', async () => {
         packaged('1.1.0');
-        const service = new CoreUpdateService();
-        await service.getReview();
-        await service.performUpdate();
+        const app = new CoreUpdateService();
+        await app.getReview();
+        await app.performUpdate();
         await until(() => runtime.calls.some((call) => call.arg.endsWith('->herp-core-next')));
-        service.handleCandidateReport({ token: await candidateToken(), version: '1.1.0' });
+        app.handleCandidateReport({ token: await candidateToken(), version: '1.1.0' });
         await until(async () => (await CoreUpdateJournal.getInstance().getLast())?.state === 'swapping');
 
         // The next boot still reports 1.0.0 — the updater restored the old version.

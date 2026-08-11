@@ -210,9 +210,9 @@ export function routeInstall(fastify: FastifyInstance) {
                             ]
                         },
                         {
-                            "label" : "Microservices",
+                            "label" : "Apps",
                             "type" : "allow",
-                            "schema" : "Microservice",
+                            "schema" : "App",
                             "actions" : [
                                 "read"
                             ]

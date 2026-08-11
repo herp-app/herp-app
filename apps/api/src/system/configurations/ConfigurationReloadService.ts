@@ -11,7 +11,7 @@ import { consoleError, consoleLog } from '../utils/helper.js';
  *
  * That holds together as long as whoever writes a config also updates the matching registry, which
  * is what the designers do: they push into their own array right next to the migration they write.
- * Two paths do not, and cannot: a service installation, which only produces ensure operations, and
+ * Two paths do not, and cannot: an app installation, which only produces ensure operations, and
  * an operator editing a yml by hand. This is what those call.
  *
  * Order is the bootstrap order and is not cosmetic — fields before entities before content, bundles
@@ -20,8 +20,8 @@ import { consoleError, consoleLog } from '../utils/helper.js';
  *
  * `SystemConfigurationService.init()` is deliberately not repeated: it appends the code-seeded
  * configurations into its own list without clearing, so a second call would double every one of
- * them. The services read that list, they do not own it, and it cannot change without a restart
- * anyway. `MicroserviceService` is left out for the opposite reason — it keeps its registry correct
+ * them. The apps read that list, they do not own it, and it cannot change without a restart
+ * anyway. `AppService` is left out for the opposite reason — it keeps its registry correct
  * itself at every write, and it holds runtime state (candidates, provisionings) that no reload from
  * disk could reproduce.
  */

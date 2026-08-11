@@ -315,7 +315,7 @@ describe('ConfigMigrationAdapter', () => {
 
 
         // The standalone write goes by file NAME: a different field already holding that name — an
-        // operator's, or another service's in a shared bundle — must never be silently replaced.
+        // operator's, or another app's in a shared bundle — must never be silently replaced.
         it('refuses to overwrite a same-named field that has a different id', async () => {
             await createBundle(tmpDir, 'masterdata');
             await createField(tmpDir, 'masterdata', 'status', 'string');

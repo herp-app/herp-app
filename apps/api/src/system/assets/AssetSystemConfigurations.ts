@@ -273,7 +273,7 @@ export default function assetSystemConfiguration() {
                 meta: sysConf.getHid("field", "system", "assetMeta"),
                 preview: sysConf.getHid("field", "system", "assetPreview"),
             },
-            // Full-text search over filename + meta (service-delivered data
+            // Full-text search over filename + meta (app-delivered data
             // like OCR text lands in meta and becomes findable through the
             // asset browser's search box). Each hit renders via the search
             // display above.

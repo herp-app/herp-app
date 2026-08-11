@@ -242,9 +242,9 @@ class EntityService {
         // decision rides this PUT rather than the field's own create — a create has no hid to carry
         // it, and the fill has to happen after the field is linked under a name, which is here.
         //
-        // Written as its own migration, not folded into the one above. A service delivers its
+        // Written as its own migration, not folded into the one above. An app delivers its
         // configuration as plain ymls and ships migrations only for what those cannot express, so
-        // this is the file an author takes over into the service — next to an ensureField that
+        // this is the file an author takes over into the app — next to an ensureField that
         // merely repeats the yml, it could not be shipped as it stands.
         const dataOperations: IMigrationOperation[] = [];
         for (const decision of (decisions ?? []).filter((d) => d.kind === 'setDefault')) {
@@ -275,7 +275,7 @@ class EntityService {
         // shape, so the next content save silently strips the new field's
         // value (the user has to restart the API process to see new fields
         // accepted). Lazy import — ContentService.init runs after this
-        // service exists, so a top-level import would create a circular
+        // app exists, so a top-level import would create a circular
         // dependency.
         if (fieldOperations.length > 0) {
             const { default: ContentService } = await import("../content/ContentService.js");

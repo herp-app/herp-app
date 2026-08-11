@@ -1,5 +1,5 @@
 import Docker from 'dockerode';
-import { deriveCreateOptions } from './system/microservices/runtime/containerClone.js';
+import { deriveCreateOptions } from './system/apps/runtime/containerClone.js';
 
 /**
  * @file The one-shot core updater — `node updater.js` in its own container.

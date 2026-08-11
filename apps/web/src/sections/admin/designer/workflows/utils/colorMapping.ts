@@ -14,7 +14,7 @@ export default function colorMapping(group: NodeTypeGroup | undefined, theme: Th
             return dark ? yellow[800] : yellow[400];
         case 'calculation':
             return dark ? lime[800] : lime[200];
-        case 'service':
+        case 'app':
             return dark ? orange[800] : orange[200];
         case 'utility':
             return dark ? deepPurple[800] : deepPurple[200];

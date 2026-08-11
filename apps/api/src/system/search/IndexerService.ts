@@ -21,7 +21,7 @@ const MAX_RETRIES = 3;
 /**
  * Keeps the search index in sync with content. Subscribes to the existing
  * `content:create/update/delete` events on {@link EventLogService}, reloads the
- * changed entity through the (permission-agnostic) Service path, builds the
+ * changed entity through the (permission-agnostic) App path, builds the
  * index document and upserts/deletes it on the {@link SearchEngine}.
  *
  * Only entities with `search.enabled` are indexed. Work runs off a bounded

@@ -109,7 +109,7 @@ class AssetResolver {
                 filename,
                 blob,
                 meta,
-                // preview stays absent until the preview service writes one —
+                // preview stays absent until the preview app writes one —
                 // an explicit null would trip schema walkers on stored values.
             } as unknown as IContent,
             tenant,
@@ -174,7 +174,7 @@ class AssetResolver {
 
 
     /**
-     * Stream the preview thumbnail. Order: service-written thumbnail
+     * Stream the preview thumbnail. Order: app-written thumbnail
      * (record `preview` handle) → core-generated thumbnail on disk →
      * lazy core generation (images + PDF, small webp — originals are NEVER
      * served as previews, remote clients must not pull full files) →

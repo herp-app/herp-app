@@ -31,7 +31,7 @@ const META_FIELDS: ReadonlyArray<keyof IWorkflow & string> = [
 const SCOPED_ATOMS = [showOnlyHumanUsersAtom];
 
 /** Flips the EXISTING global human-users-only lever inside this scope only:
- *  a workflow's runAs identity is typically a service account, so its user
+ *  a workflow's runAs identity is typically an app account, so its user
  *  picker must offer non-human users too. No parallel mechanism — the same
  *  atom that will later back the app-wide setting. */
 function ShowAllUsersScope({ children }: { children: React.ReactNode }) {

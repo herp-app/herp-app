@@ -13,7 +13,7 @@ const permissionReload = PermissionService.getInstance().createPermission({
  * Bringing the running process back in line with the configuration files.
  *
  * The core reads the yml tree once, at boot. Everything that writes a config afterwards also updates
- * the registry it belongs to — the designers do it by hand, a service installation does it through
+ * the registry it belongs to — the designers do it by hand, an app installation does it through
  * the migration path. What neither covers is a file changed from outside: an operator editing a yml,
  * restoring one from git, or pulling a branch. This is how that becomes visible without restarting
  * the process.

@@ -44,10 +44,10 @@ function descriptorHids(descriptors: INodeTypeDescriptor[]): Map<string, string 
 }
 
 function initRegistry(): NodeTypeService {
-    const service = NodeTypeService.getInstance();
-    service.clear();
-    service.init();
-    return service;
+    const app = NodeTypeService.getInstance();
+    app.clear();
+    app.init();
+    return app;
 }
 
 describe("nodeFields / node type descriptor hids", () => {
@@ -67,8 +67,8 @@ describe("nodeFields / node type descriptor hids", () => {
     });
 
     it("every descriptor schema field ships a non-empty string _hid", () => {
-        const service = initRegistry();
-        const hids = descriptorHids(service.getNodeTypeDescriptors());
+        const app = initRegistry();
+        const hids = descriptorHids(app.getNodeTypeDescriptors());
 
         expect(hids.size).toBeGreaterThan(0);
         for (const [path, hid] of hids) {
@@ -78,8 +78,8 @@ describe("nodeFields / node type descriptor hids", () => {
     });
 
     it("field hids are unique within each individual schema", () => {
-        const service = initRegistry();
-        for (const descriptor of service.getNodeTypeDescriptors()) {
+        const app = initRegistry();
+        for (const descriptor of app.getNodeTypeDescriptors()) {
             for (const [kind, schema] of [
                 ["configuration", descriptor.configurationSchema],
                 ["input", descriptor.inputSchema],
@@ -94,8 +94,8 @@ describe("nodeFields / node type descriptor hids", () => {
     });
 
     it("bundle/entity binding config fields are reference fields storing the NAME via valueKey", () => {
-        const service = initRegistry();
-        const byId = new Map(service.getNodeTypeDescriptors().map(d => [d.id, d]));
+        const app = initRegistry();
+        const byId = new Map(app.getNodeTypeDescriptors().map(d => [d.id, d]));
 
         const boundNodeTypes = [
             "workflow/data/create",
@@ -126,8 +126,8 @@ describe("nodeFields / node type descriptor hids", () => {
     });
 
     it("entity-filter descriptor fields carry fieldType `filter` (designer filter builder)", () => {
-        const service = initRegistry();
-        const byId = new Map(service.getNodeTypeDescriptors().map(d => [d.id, d]));
+        const app = initRegistry();
+        const byId = new Map(app.getNodeTypeDescriptors().map(d => [d.id, d]));
 
         const fetchFilter = byId.get("workflow/data/fetch")?.inputSchema?.filter;
         expect(fetchFilter?.fieldType).toBe("filter");

@@ -25,7 +25,7 @@ MigrationService.getInstance = jest.fn().mockImplementation(() => ({
     createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
 }));
 
-describe("FieldWidget Service Tests", () => {
+describe("FieldWidget App Tests", () => {
     const field1 = ConfigurationGenerator.fields.fieldString();
     const widget1 = ConfigurationGenerator.fieldWidgets.stringMultiline(field1["_hid"].toString());
 

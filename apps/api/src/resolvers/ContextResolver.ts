@@ -93,7 +93,7 @@ class ContextResolver {
     /**
      * Server-side value-channel write: set `data[key]` of a (per-user) context
      * and broadcast it to the owner's connected clients. The code-level hook a
-     * service or workflow uses to push a key (e.g. `hostContext.duplicate`) into
+     * app or workflow uses to push a key (e.g. `hostContext.duplicate`) into
      * the exact context a user subscribes to — construct the id with
      * `contextName.forUser(...)`.
      *
@@ -102,11 +102,11 @@ class ContextResolver {
      * always bound to a user — `owner` is who created/owns it.
      */
     public setContextValue(contextId: string, key: string, values: IValues, owner: User, schema?: ISchema): IContext | undefined {
-        const service = ContextService.getInstance();
-        const existing = service.getContextById(contextId);
+        const app = ContextService.getInstance();
+        const existing = app.getContextById(contextId);
 
         if (!existing) {
-            const created = service.createContext(contextId);
+            const created = app.createContext(contextId);
             created.setInitialDocument({
                 _hid: contextId,
                 owner: owner._hid.toString(),

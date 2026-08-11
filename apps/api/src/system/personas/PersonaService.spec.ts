@@ -23,7 +23,7 @@ MigrationService.getInstance = jest.fn().mockImplementation(() => ({
     createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
 }));
 
-describe("Persona Service Tests", () => {
+describe("Persona App Tests", () => {
 
     const test = new TestSetup();
 

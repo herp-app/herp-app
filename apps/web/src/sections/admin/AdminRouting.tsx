@@ -21,12 +21,12 @@ import WorkflowDesigner from "./designer/workflows/WorkflowDesigner";
 import EntitiesTableView from "./entities/EntitiesTableView";
 import EntityForm from "./entities/EntityForm";
 import EntityManage from "./entities/EntityManage";
-import ServicesTableView from "./services/ServicesTableView";
+import AppsTableView from "./apps/AppsTableView";
 import AssetsSection from "./assets/AssetsSection";
 import AssetTypesSection from "./assetTypes/AssetTypesSection";
 import AssetTypeForm from "./assetTypes/AssetTypeForm";
 import WorkflowsSection from "./WorkflowsSection";
-import ServiceManage from "./services/ServiceManage";
+import AppManage from "./apps/AppManage";
 import LogViewer from "./systemLogMessages/LogViewer";
 
 type Props = {
@@ -93,10 +93,10 @@ export default function AdminRouting (props: Props) {
             return <AssetTypeForm />
         case "assetTypeEdit":
             return <AssetTypeForm />
-        case "services":
-            return <ServicesTableView />
-        case "serviceManage":
-            return <ServiceManage />
+        case "apps":
+            return <AppsTableView />
+        case "appManage":
+            return <AppManage />
 
         case "workflows":
             return <WorkflowsSection />

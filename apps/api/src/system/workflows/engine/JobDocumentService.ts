@@ -81,12 +81,12 @@ export class WorkflowJobDocument extends SharedDocumentInstance {
  * state into the document and is a no-op without an instance.
  *
  * Deliberately imports nothing from the engine (Engine/JobStore/RunnerHost):
- * the engine calls INTO this service, never the other way around.
+ * the engine calls INTO this app, never the other way around.
  *
  * KNOWN LIMIT (multi-instance live sync): this projection is PROCESS-LOCAL —
  * observers joined to THIS API process only see publish() calls made in the
  * same process. Today that holds because the embedded RunnerHost executes
- * jobs in the API process; extracting the runner into its own service (or
+ * jobs in the API process; extracting the runner into its own app (or
  * running several API instances) requires a cross-process channel (e.g. a
  * change stream or bus) feeding publish() before the live view stays correct.
  */

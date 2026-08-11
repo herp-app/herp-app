@@ -43,7 +43,7 @@ describe('rebuildRegistry', () => {
     });
 
 
-    // A service may own more than one — LayoutService holds layouts and embedded layouts — and a
+    // An app may own more than one — LayoutService holds layouts and embedded layouts — and a
     // failure has to put back all of them, not the first.
     it('handles several registries as one unit', async () => {
         const layouts: Array<string> = ['layout'];
@@ -59,7 +59,7 @@ describe('rebuildRegistry', () => {
     });
 
 
-    // Callers hold the array instance for the life of the process — a service's getter returns it
+    // Callers hold the array instance for the life of the process — an app's getter returns it
     // directly — so it must be emptied in place, never replaced.
     it('keeps the array instance the callers hold', async () => {
         const registry: Array<string> = ['old'];

@@ -12,7 +12,7 @@ import FieldMultiple from '../fields/fields/FieldMultiple.js';
 import FieldReferenceMultiple from '../fields/fields/FieldReferenceMultiple.js';
 
 /**
- * A Schema that handles Microservice
+ * A Schema that handles App
  *
  * @export
  * @class ServiceSchema

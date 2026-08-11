@@ -33,7 +33,7 @@ class MigrationTracker {
         const versionManifestSchema = new Mongoose.Schema({
             herp: { type: String, required: true },
             bundles: { type: Mongoose.Schema.Types.Mixed, default: {} },
-            services: { type: Mongoose.Schema.Types.Mixed, default: {} },
+            apps: { type: Mongoose.Schema.Types.Mixed, default: {} },
         }, { collection: '_herp_meta' });
 
         // Use try/catch to avoid "Cannot overwrite model" errors
@@ -146,34 +146,34 @@ class MigrationTracker {
 
 
     /**
-     * The version this ENVIRONMENT last completed for a service — install, update or reconcile.
+     * The version this ENVIRONMENT last completed for an app — install, update or reconcile.
      *
      * Deliberately in the DB and never on disk: the yml record's `installedVersion` travels with a
      * configuration deploy and states the TARGET, while this marker states what the local data has
      * actually seen — it is the lower bound the reconciler selects migrations from.
      */
-    public async getServiceVersion(name: string): Promise<string | undefined> {
+    public async getAppVersion(name: string): Promise<string | undefined> {
         const manifest = await this.getVersionManifest();
-        return manifest?.services?.[name];
+        return manifest?.apps?.[name];
     }
 
 
-    /** Chain for {@link setServiceVersion}: read-modify-write on the services map, serialised. */
+    /** Chain for {@link setAppVersion}: read-modify-write on the apps map, serialised. */
     private _serviceVersionWrites: Promise<void> = Promise.resolve();
 
     /**
-     * Records the version this environment completed for a service.
+     * Records the version this environment completed for an app.
      *
-     * Whole-map write on purpose: service names may contain dots (`shipping.herp.app`), which a
+     * Whole-map write on purpose: app names may contain dots (`shipping.herp.app`), which a
      * dotted `$set` path would explode into nested objects. The read-modify-write is serialised
-     * through a chain so two services completing at once cannot lose each other's write.
+     * through a chain so two apps completing at once cannot lose each other's write.
      */
-    public async setServiceVersion(name: string, version: string): Promise<void> {
+    public async setAppVersion(name: string, version: string): Promise<void> {
         this._ensureInitialized();
         const write = this._serviceVersionWrites.then(async () => {
             const manifest = await this.getVersionManifest();
-            const services = { ...(manifest?.services ?? {}), [name]: version };
-            await this.setVersionManifest({ herp: manifest?.herp ?? '0.0.0', bundles: manifest?.bundles ?? {}, services });
+            const apps = { ...(manifest?.apps ?? {}), [name]: version };
+            await this.setVersionManifest({ herp: manifest?.herp ?? '0.0.0', bundles: manifest?.bundles ?? {}, apps });
         });
         // The chain must survive a failed write, or every later one would reject with it.
         this._serviceVersionWrites = write.catch(() => undefined);

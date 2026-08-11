@@ -148,7 +148,7 @@ class MigrationExecutor {
     /**
      * Run operations without wrapping them in a migration.
      *
-     * For state a caller already holds in another form — a service delivers its bundle as config
+     * For state a caller already holds in another form — an app delivers its bundle as config
      * files, and writing a migration for the operations derived from them would persist the same
      * information twice, in a file that then competes with the config tree for being the truth.
      * Nothing to track either: without a file on disk there is nothing a later boot could re-apply.

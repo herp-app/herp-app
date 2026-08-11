@@ -145,7 +145,7 @@ export async function ensureStandaloneField(
     }
 
     // The hid missed, but the NAME may still be taken: the file below is written by name, and in a
-    // shared bundle a different field under the same name — the operator's, or another service's —
+    // shared bundle a different field under the same name — the operator's, or another app's —
     // would be silently replaced, leaving every entity that references the old hid dangling.
     const collision = await ctx.fileAdapter.findFile<FieldConfig>(
         ctx.configurationsPath,

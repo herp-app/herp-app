@@ -64,7 +64,7 @@ export const documentValues = defineContext({
 
 /** A host's config-declared extra context (its `contextSchema`), bundled under
  *  one key per host (form/display). Schema comes from the host config; values
- *  are filled at runtime by a workflow/service (absent ⇒ undefined ⇒ falsy). */
+ *  are filled at runtime by a workflow/app (absent ⇒ undefined ⇒ falsy). */
 export const hostContext = defineContext({
     key: 'hostContext',
     availability: { hostScope: 'host' },

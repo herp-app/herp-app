@@ -85,13 +85,13 @@ describe('Tests for ConfigurationDAO', () => {
         expect(writeFilesInDirectoryMock.mock.calls[0][5]).toBe(true);
     });
 
-    it('files a microservice under system/microservices, not its (possibly missing) bundle', async () => {
-        const newService = { type: 'microservice', name: 'shipping.herp.app', bundle: 'Bundle.doesnotexist000000000000' };
+    it('files an app under system/apps, not its (possibly missing) bundle', async () => {
+        const newService = { type: 'app', name: 'shipping.herp.app', bundle: 'Bundle.doesnotexist000000000000' };
         await configurationDAO.set(newService);
 
         expect(writeFilesInDirectoryMock).toHaveBeenCalledTimes(1);
-        expect(String(writeFilesInDirectoryMock.mock.calls[0][1]).endsWith('/system/microservices')).toBe(true);
-        expect(writeFilesInDirectoryMock.mock.calls[0][2]).toBe('shipping.herp.app.microservice');
+        expect(String(writeFilesInDirectoryMock.mock.calls[0][1]).endsWith('/system/apps')).toBe(true);
+        expect(writeFilesInDirectoryMock.mock.calls[0][2]).toBe('shipping.herp.app.app');
     });
 
     it('should override a existing configuration', async () => {
@@ -113,7 +113,7 @@ describe('Tests for ConfigurationDAO', () => {
 
 
     // The snapshot used to be filled once at boot and never again, so anything reading through this
-    // DAO judged against boot state — a service install deciding whether a delivered configuration
+    // DAO judged against boot state — an app install deciding whether a delivered configuration
     // references a bundle that exists, for one.
     describe('keeping the snapshot in step with what it writes', () => {
 

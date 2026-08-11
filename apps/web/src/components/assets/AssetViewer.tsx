@@ -1,4 +1,4 @@
-import type { IAssetBlob, IAssetType, IMicroservice, IValues } from "herp-types";
+import type { IAssetBlob, IAssetType, IApp, IValues } from "herp-types";
 import { useEffect, useMemo, useState } from "react";
 import { Box, IconButton, Tooltip, Typography } from "@mui/material";
 import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
@@ -35,8 +35,8 @@ function aspectSize(aspect: number): ModalSize {
 
 /**
  * Viewer for one Asset in the global modal. Binding order (per AssetType):
- * 1. `viewer.embedded` — iframe onto the microservice endpoint through the
- *    ingress proxy (`/services/{name}/ui…`), the layoutEmbedded mechanism.
+ * 1. `viewer.embedded` — iframe onto the app endpoint through the
+ *    ingress proxy (`/apps/{name}/ui…`), the layoutEmbedded mechanism.
  * 2. `viewer.internal.kind` — shipped element for image/pdf/text/audio/video.
  * 3. Fallback — kind inferred from the blob mime type, else a hint.
  *
@@ -78,16 +78,16 @@ function AssetViewer({ asset, open, onClose }: AssetViewerProps) {
         open && assetTypeHid ? `/asset-types/${assetTypeHid}` : undefined,
     );
 
-    // Embedded viewers address the service by NAME in the proxy path; the
-    // AssetType stores the microservice hid — resolve via the registry list.
+    // Embedded viewers address the app by NAME in the proxy path; the
+    // AssetType stores the app hid — resolve via the registry list.
     const embedded = assetType?.viewer?.embedded;
-    const { data: microservices } = useContent<IMicroservice>(open && embedded ? "/microservices" : undefined);
+    const { data: apps } = useContent<IApp>(open && embedded ? "/apps" : undefined);
     const embeddedSrc = useMemo(() => {
         if (!embedded || !hid) return undefined;
-        const service = microservices?.data?.find((m) => getHid(m) === getHid(embedded.microservice));
-        if (!service) return undefined;
-        return `/services/${service.name}/ui${embedded.viewEndpoint}?asset=${encodeURIComponent(hid)}`;
-    }, [embedded, microservices, hid]);
+        const app = apps?.data?.find((m) => getHid(m) === getHid(embedded.app));
+        if (!app) return undefined;
+        return `/apps/${app.name}/ui${embedded.viewEndpoint}?asset=${encodeURIComponent(hid)}`;
+    }, [embedded, apps, hid]);
 
     if (!open || !tokenReady) return null;
 

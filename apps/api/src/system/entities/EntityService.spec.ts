@@ -14,7 +14,7 @@ import ContentService from "../content/ContentService.js";
 // @ts-ignore 
 const entityServiceInstance = EntityService.getInstance = jest.fn().mockImplementation(() => { return new EntityService(); });
 
-describe("Entity Service Tests", () => {
+describe("Entity App Tests", () => {
 
     const test = new TestSetup();
 

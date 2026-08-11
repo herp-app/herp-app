@@ -1,10 +1,10 @@
 import PermissionService from '../system/permissions/PermissionService.js';
 import type User from '../system/user/User.js';
 import type { ICoreUpdateReview, ICoreUpdateStatus, ICoreVersionInfo } from 'herp-types';
-import { CORE_SERVICE_HID } from 'herp-types';
+import { CORE_APP_HID } from 'herp-types';
 import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser.js';
-import type { ServiceInstallDocument } from '../system/microservices/ServiceInstallDocument.js';
-import ServiceInstallDocumentService from '../system/microservices/ServiceInstallDocument.js';
+import type { AppInstallDocument } from '../system/apps/AppInstallDocument.js';
+import AppInstallDocumentService from '../system/apps/AppInstallDocument.js';
 import CoreIdentityService from '../system/coreUpdate/CoreIdentityService.js';
 import CoreUpdateService from '../system/coreUpdate/CoreUpdateService.js';
 
@@ -26,8 +26,8 @@ const permissionUpdate = PermissionService.getInstance().createPermission({
  * Permission layer over the core's own identity and update flow.
  *
  * Two gates on the `System` schema: `read` shows the pinned card its state, `update` is the
- * operator tier that pulls and (later) applies. Deliberately not the Microservice permissions —
- * updating the core is a decision about the whole instance, and a role built for service
+ * operator tier that pulls and (later) applies. Deliberately not the App permissions —
+ * updating the core is a decision about the whole instance, and a role built for app
  * administration must not inherit it silently. The installation's admin role passes both through
  * the Special-admin bypass; nothing needs granting there.
  *
@@ -71,7 +71,7 @@ class CoreUpdateResolver {
     /**
      * Pull the followed image and report what came with it. Update-tier although it changes
      * nothing about the running core: it reaches out to a registry with this instance's identity,
-     * the same trust decision the services' check is.
+     * the same trust decision the apps' check is.
      */
     public async checkForUpdate(user: User): Promise<{ version: string } | { pending: false }> {
         const roles = await user.getRoles();
@@ -108,16 +108,16 @@ class CoreUpdateResolver {
     /**
      * Join the live document of the core's update run — gated like starting one: whoever may
      * update may watch, including a run somebody else started. Same create-then-seed order as the
-     * services' join, for the same stale-document race.
+     * apps' join, for the same stale-document race.
      */
-    public async joinInstallDocument(user: User): Promise<{ room: ServiceInstallDocument; userDoc: SharedDocumentUser }> {
+    public async joinInstallDocument(user: User): Promise<{ room: AppInstallDocument; userDoc: SharedDocumentUser }> {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionUpdate, roles);
 
-        const service = ServiceInstallDocumentService.getInstance();
-        const room = service.getOrCreate(CORE_SERVICE_HID);
+        const app = AppInstallDocumentService.getInstance();
+        const room = app.getOrCreate(CORE_APP_HID);
 
-        const run = service.getRun(CORE_SERVICE_HID);
+        const run = app.getRun(CORE_APP_HID);
         if (run) {
             room.setInitialDocument(JSON.parse(JSON.stringify(run)));
         }

@@ -28,7 +28,7 @@ MigrationService.getInstance = jest.fn().mockImplementation(() => ({
     createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
 }));
 
-describe("Display Service Tests", () => {
+describe("Display App Tests", () => {
 
     let displays: Array<IDisplay>;
 
@@ -45,7 +45,7 @@ describe("Display Service Tests", () => {
         test.configurations.push(displays[0]);
 
         await FieldService.getInstance().init();
-        // Prevent system configurations from leaking into service init
+        // Prevent system configurations from leaking into app init
         jest.spyOn(SystemConfigurationService.getInstance(), "getConfigurationsByType").mockReturnValue([]);
         await LayoutService.getInstance().init();
     });

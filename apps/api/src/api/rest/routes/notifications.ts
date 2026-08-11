@@ -44,7 +44,7 @@ export function routeNotifications(fastify: FastifyInstance) {
 
     // Create a notification for a SINGLE user (by user hid). Resolves the
     // user's personal role (title === username) and delivers there — lets a
-    // service notify a user without touching roles. Self is always allowed;
+    // app notify a user without touching roles. Self is always allowed;
     // another user needs Notification:create.
     fastify.route<{ Body: { user?: string; message: string; severity?: string; title?: string; type?: string; source?: Record<string, unknown> } }>({
         method: "POST",

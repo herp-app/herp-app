@@ -63,8 +63,8 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
 
     it("updateWorkflow merges partially, keeps nodes, and deleteWorkflow removes via migration", async () => {
         const nodes: IWorkflowNode[] = [{ id: "n1", nodeType: "NodeTypeMeta.60bd8989fbb09614608860b6" }];
-        const service = WorkflowConfigService.getInstance();
-        const created = await service.createWorkflow({
+        const app = WorkflowConfigService.getInstance();
+        const created = await app.createWorkflow({
             _hid: undefined,
             type: "workflow",
             bundle: bundle._hid.toString(),
@@ -74,7 +74,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         } as IWorkflow, "test");
         const hid = created._hid.toString();
 
-        const updated = await service.updateWorkflow(hid, { label: "Renamed" } as IWorkflow, "test");
+        const updated = await app.updateWorkflow(hid, { label: "Renamed" } as IWorkflow, "test");
         expect(updated.label).toBe("Renamed");
         expect(updated.nodes).toEqual(nodes);
 
@@ -84,11 +84,11 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         expect(updateCall[3][0].params.label).toBe("Renamed");
         expect(updateCall[3][0].params.nodes).toEqual(nodes);
 
-        await service.deleteWorkflow(hid, "test");
+        await app.deleteWorkflow(hid, "test");
         const deleteCall = migrate.mock.calls.at(-1) as MigrationCall;
         expect(deleteCall[3][0].action).toBe("removeWorkflow");
         expect(deleteCall[3][0].params.name).toBe("inquiryconvert");
-        expect(service.getWorkflowById(hid)).toBeUndefined();
+        expect(app.getWorkflowById(hid)).toBeUndefined();
     });
 
     it("rejects nested containers (a child that itself has children)", async () => {
@@ -109,7 +109,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
     });
 
     it("rejects edges crossing a container boundary and unknown parents", async () => {
-        const service = WorkflowConfigService.getInstance();
+        const app = WorkflowConfigService.getInstance();
         const base = {
             _hid: undefined,
             type: "workflow",
@@ -118,7 +118,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         };
 
         // Child → outside sibling of another scope.
-        await expect(service.createWorkflow({
+        await expect(app.createWorkflow({
             ...base,
             name: "boundaryedge",
             nodes: [
@@ -134,7 +134,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         } as IWorkflow, "test")).rejects.toThrow("crosses a container boundary");
 
         // Parent referencing a node that does not exist.
-        await expect(service.createWorkflow({
+        await expect(app.createWorkflow({
             ...base,
             name: "ghostparent",
             nodes: [
@@ -146,7 +146,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
 
         // Container ↔ child edges: the runtime ignores them everywhere, so
         // they are rejected instead of faking a semantic that does not exist.
-        await expect(service.createWorkflow({
+        await expect(app.createWorkflow({
             ...base,
             name: "containerchildedge",
             nodes: [
@@ -178,7 +178,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
     });
 
     it("rejects unreadable conditions at write time (If/While/Switch/scheduled query)", async () => {
-        const service = WorkflowConfigService.getInstance();
+        const app = WorkflowConfigService.getInstance();
         const base = {
             _hid: undefined,
             type: "workflow",
@@ -186,7 +186,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
             label: "Conditions gate",
         };
 
-        await expect(service.createWorkflow({
+        await expect(app.createWorkflow({
             ...base,
             name: "brokenif",
             nodes: [
@@ -196,7 +196,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
             edges: [{ from: "start", to: "if1" }],
         } as IWorkflow, "test")).rejects.toThrow('node "if1" has invalid conditions');
 
-        await expect(service.createWorkflow({
+        await expect(app.createWorkflow({
             ...base,
             name: "brokenswitch",
             nodes: [
@@ -210,7 +210,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         } as IWorkflow, "test")).rejects.toThrow('node "sw1" has invalid conditions in case "a"');
 
         // Valid shapes still pass: plain objects, JSON strings, absence.
-        await expect(service.createWorkflow({
+        await expect(app.createWorkflow({
             ...base,
             name: "validconditions",
             nodes: [
@@ -222,7 +222,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
     });
 
     it("gates manual trigger keys: duplicates and multiple keyless reject, valid setups pass", async () => {
-        const service = WorkflowConfigService.getInstance();
+        const app = WorkflowConfigService.getInstance();
         const base = {
             _hid: undefined,
             type: "workflow",
@@ -231,7 +231,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         };
 
         // Duplicate non-empty keys (trimmed comparison) are rejected.
-        await expect(service.createWorkflow({
+        await expect(app.createWorkflow({
             ...base,
             name: "dupkeys",
             nodes: [
@@ -242,7 +242,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         } as IWorkflow, "test")).rejects.toThrow('share the key "scan"');
 
         // More than one manual trigger with any key empty is rejected.
-        await expect(service.createWorkflow({
+        await expect(app.createWorkflow({
             ...base,
             name: "keylesspair",
             nodes: [
@@ -253,7 +253,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         } as IWorkflow, "test")).rejects.toThrow("several manual triggers require distinct keys");
 
         // A single keyless manual trigger stays valid.
-        await expect(service.createWorkflow({
+        await expect(app.createWorkflow({
             ...base,
             name: "singlekeyless",
             nodes: [{ id: "m1", nodeType: "workflow/trigger/manual" }] as IWorkflowNode[],
@@ -261,7 +261,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         } as IWorkflow, "test")).resolves.toBeDefined();
 
         // Several manual triggers with distinct keys stay valid.
-        await expect(service.createWorkflow({
+        await expect(app.createWorkflow({
             ...base,
             name: "distinctkeys",
             nodes: [
@@ -273,7 +273,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
     });
 
     it("gates entity bindings: unknown bundle/entity reject, valid/expression/empty pass", async () => {
-        const service = WorkflowConfigService.getInstance();
+        const app = WorkflowConfigService.getInstance();
         const base = {
             _hid: undefined,
             type: "workflow",
@@ -291,38 +291,38 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         } as unknown as IWorkflow);
 
         // Valid bundle + entity pass.
-        await expect(service.createWorkflow(flow("bindingsvalid", { bundle: "wf", entity: "orders" }), "test"))
+        await expect(app.createWorkflow(flow("bindingsvalid", { bundle: "wf", entity: "orders" }), "test"))
             .resolves.toBeDefined();
 
         // Unknown entity in an existing bundle is rejected.
-        await expect(service.createWorkflow(flow("bindingsbadentity", { bundle: "wf", entity: "ghosts" }), "test"))
+        await expect(app.createWorkflow(flow("bindingsbadentity", { bundle: "wf", entity: "ghosts" }), "test"))
             .rejects.toThrow('node "n1" references the unknown entity "ghosts" in bundle "wf"');
 
         // Unknown bundle is rejected.
-        await expect(service.createWorkflow(flow("bindingsbadbundle", { bundle: "nope", entity: "orders" }), "test"))
+        await expect(app.createWorkflow(flow("bindingsbadbundle", { bundle: "nope", entity: "orders" }), "test"))
             .rejects.toThrow('node "n1" references the unknown bundle "nope"');
 
         // Entity without bundle (contentEvent) must exist in at least one bundle.
-        await expect(service.createWorkflow(
+        await expect(app.createWorkflow(
             flow("bindingseventknown", { entity: "orders", actions: ["create"] }, "workflow/trigger/contentEvent"), "test",
         )).resolves.toBeDefined();
-        await expect(service.createWorkflow(
+        await expect(app.createWorkflow(
             flow("bindingseventghost", { entity: "ghosts", actions: ["create"] }, "workflow/trigger/contentEvent"), "test",
         )).rejects.toThrow('node "n1" references the unknown entity "ghosts"');
 
         // {{...}} expressions resolve at runtime and are skipped.
-        await expect(service.createWorkflow(
+        await expect(app.createWorkflow(
             flow("bindingsexpression", { bundle: "{{context(trigger:bundle)}}", entity: "{{context(trigger:entity)}}" }), "test",
         )).resolves.toBeDefined();
 
         // Empty values are allowed (other gates / runtime own those).
-        await expect(service.createWorkflow(flow("bindingsempty", { bundle: "", entity: "" }), "test"))
+        await expect(app.createWorkflow(flow("bindingsempty", { bundle: "", entity: "" }), "test"))
             .resolves.toBeDefined();
     });
 
     it("updateWorkflow rejects nodes that would not survive the create-mode rebuild at boot", async () => {
-        const service = WorkflowConfigService.getInstance();
-        const created = await service.createWorkflow({
+        const app = WorkflowConfigService.getInstance();
+        const created = await app.createWorkflow({
             _hid: undefined,
             type: "workflow",
             bundle: bundle._hid.toString(),
@@ -330,7 +330,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
             label: "Boot safe",
         } as IWorkflow, "test");
 
-        await expect(service.updateWorkflow(created._hid.toString(), {
+        await expect(app.updateWorkflow(created._hid.toString(), {
             ...created.cloneValues(),
             nodes: [{ nodeType: "NodeTypeMeta.x" } as IWorkflowNode], // missing required id
         }, "test")).rejects.toThrow();
