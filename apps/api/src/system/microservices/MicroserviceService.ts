@@ -5,6 +5,7 @@ import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStat
 import { Readable } from 'node:stream';
 import AssetService from '../assets/AssetService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
+import { IMAGE_ASSET_TYPE } from '../assetTypes/AssetTypeSystemConfigurations.js';
 import ThumbnailService from '../assets/ThumbnailService.js';
 import MongoAdapter from '../../adapters/MongoAdapter.js';
 import ConfigurationService from '../configurations/ConfigurationService.js';
@@ -1059,10 +1060,6 @@ class MicroserviceService {
     }
 
 
-    /** The system Image asset type — the one the user avatar field is typed by, which is exactly
-     *  why the icon is stored under it: the same asset serves as the service user's avatar. */
-    private static readonly IMAGE_ASSET_TYPE = 'AssetType.6b0000000000000000000120';
-
     /**
      * Store a delivered icon as an Image asset, reusing the record the service already has.
      *
@@ -1073,7 +1070,7 @@ class MicroserviceService {
      * nothing orphans, because asset records have no garbage collection to fall to.
      */
     private async _storeServiceIcon(icon: IServiceIcon, creatorId: string, existingIconHid?: string): Promise<string> {
-        const assetType = AssetTypeService.getInstance().getAssetTypeById(MicroserviceService.IMAGE_ASSET_TYPE);
+        const assetType = AssetTypeService.getInstance().getAssetTypeById(IMAGE_ASSET_TYPE);
         if (!assetType) {
             throw new ServiceError('badData', 'The system Image asset type is not available — the icon cannot be stored.');
         }
@@ -1118,7 +1115,7 @@ class MicroserviceService {
         const tenant = tenants?.[0]?._hid?.toString();
 
         const asset = await ContentService.getInstance().create(schema.build({
-            assetType: MicroserviceService.IMAGE_ASSET_TYPE,
+            assetType: IMAGE_ASSET_TYPE,
             filename: icon.filename,
             blob,
             ...(tenant ? { tenant } : {}),
@@ -1779,7 +1776,9 @@ class MicroserviceService {
      * Make a service uninstalled again: the installation backwards, the data left alone.
      *
      * What goes: the container, the connection handed into its config folder, the service user
-     * with its role and every api key it issued. What deliberately stays: the delivered
+     * with its role and every api key it issued — the access, that is, not the records: the user is
+     * soft-deleted, which is what invalidates the keys, and it stays resolvable so the `createdBy`
+     * of everything the service ever wrote still names somebody. What deliberately stays: the delivered
      * configuration — it carries the structure the (untouchable) user data lives in, and removing
      * one without the other would only hide the data — the migration files and their tracking,
      * which describe what happened to exactly this data, and the record itself: image and alias
@@ -1843,8 +1842,9 @@ class MicroserviceService {
         try {
             const removed = await UserService.getInstance().deleteServiceUsers(`${String(microservice.name)}@herp.app`);
             run.log(serviceHid, removed > 0
-                ? `Removed ${removed} service user(s), their roles and every api key they issued.`
-                : 'No service user found — an earlier attempt already removed it.');
+                ? `Deactivated ${removed} service user(s), their roles and every api key they issued — `
+                    + 'the records stay so everything the service created still names its author.'
+                : 'No service user found — an earlier attempt already deactivated it.');
             run.setStep(serviceHid, 'access', 'done');
         } catch (error) {
             fail('access', error);

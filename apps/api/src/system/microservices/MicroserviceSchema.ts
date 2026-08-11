@@ -8,6 +8,8 @@ import FieldService from '../fields/FieldService.js';
 import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
 import FieldMultiple from '../fields/fields/FieldMultiple.js';
 import FieldNumber from '../fields/fields/FieldNumber.js';
+import FieldAsset from '../fields/fields/FieldAsset.js';
+import { IMAGE_ASSET_TYPE } from '../assetTypes/AssetTypeSystemConfigurations.js';
 
 /**
  * A Schema that handles Microservice
@@ -196,16 +198,20 @@ export default class MicroserviceSchema extends Schema {
             }),
         );
 
+        // Typed as the asset it is, not as the string that holds it: the same asset also sits in the
+        // service user's `avatar`, which is an Image slot too, and one of the two being a plain
+        // string was the only reason the pair could ever drift apart.
         this.setField(
             'icon',
-            new FieldString({
+            new FieldAsset({
                 type: 'field',
-                fieldType: 'string',
+                fieldType: 'asset',
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 name: 'icon',
                 label: 'Icon',
-                description: 'Asset reference of the service icon — written by the core at install, refreshed by updates',
+                description: 'Icon of the service — written by the core at install, refreshed by updates',
                 optional: true,
+                assetType: IMAGE_ASSET_TYPE,
             }),
         );
 

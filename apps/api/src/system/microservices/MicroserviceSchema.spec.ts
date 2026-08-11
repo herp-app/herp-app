@@ -89,6 +89,28 @@ describe("MicroserviceSchema Tests", () => {
         expect(data.containerId).toBeUndefined();
     });
 
+    it("keeps the icon an asset hid, and takes an emptied one as none", async () => {
+        const values: IMicroservice = {
+            _hid: "Microservice.5e464570b8bb5fe826741c9a",
+            label: "Iconed",
+            name: "iconed",
+            type: "microservice",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            host: "http://127.0.0.1:9000/",
+            port: 3000,
+            version: "1.0",
+            icon: "Content__system__assets.6a77a8c657b716282a5cba01",
+        };
+
+        // The stored value stays the plain hid a yml holds and the web builds a preview url from —
+        // typing the field as an asset buys the validation, not a different shape on disk.
+        expect(schema.build(values).cloneValues().icon).toBe("Content__system__assets.6a77a8c657b716282a5cba01");
+
+        // A version that ships no icon clears the key; an empty value must not fail the load of a
+        // record written before this field was typed.
+        expect(schema.build({ ...values, icon: "" }).cloneValues().icon).toBeUndefined();
+    });
+
     it("should not build invalid data", async () => {
         // @ts-expect-error
         const values: IMicroservice = {text2: "Test Text"};
