@@ -2,8 +2,7 @@ import { Socket } from "socket.io-client";
 import HerpConnect from "../HerpConnect.js";
 import crypto from "crypto";
 import { IPatchServer, ISyncDocumentPresent } from "herp-types";
-import _ from "lodash";
-import { compare, applyPatch } from "fast-json-patch/index.mjs";
+import { compare, applyPatch, Operation } from "fast-json-patch/index.mjs";
 import { stableStringify } from "herp-types/utils";
 
 
@@ -13,14 +12,37 @@ type SharedDocumentOptions = {
     leaveWhenAlone: boolean;
 }
 
+/** One unacknowledged local patch, in send order. */
+type PendingPatch = {
+    id: string;
+    fromVersion: number;
+    toVersion: number;
+    operations: Operation[];
+    ts: number;
+}
+
+// Liveness backstop: force a full resync rather than let the queue grow without
+// bound when the head is never acknowledged. Generous — the primary recovery is
+// the server's nack-on-reject.
+const PENDING_MAX = 64;
+const PENDING_STALE_MS = 10000;
+
 export default class SharedDocument<F = unknown> {
 
     protected _socket: Socket;
 
-    protected _document: F;
-    private _preOptimisticDocument: F | null = null;
+    // Reconciler state:
+    //   _ack        — last server-acknowledged document
+    //   _ackVersion — its version
+    //   _pending    — FIFO of unacknowledged local patches
+    //   _view       — apply(_ack, all pending) — what document/onChange expose
+    protected _ack: F;
+    protected _view: F;
+    private _ackVersion: number = 0;
+    private _pending: PendingPatch[] = [];
+    private _resyncRequested: boolean = false;
+
     protected _presence: ISyncDocumentPresent[] = [];
-    private _version: number = 0;
     private _presencePing: NodeJS.Timeout;
     private _isLeft: boolean = false;
     protected _options: SharedDocumentOptions = {
@@ -48,11 +70,11 @@ export default class SharedDocument<F = unknown> {
 
 
     get document(): F {
-        return structuredClone(this._document);
+        return structuredClone(this._view);
     }
 
     get version(): number {
-        return this._version;
+        return this._ackVersion + this._pending.length;
     }
 
     get presence(): ISyncDocumentPresent[] {
@@ -71,86 +93,109 @@ export default class SharedDocument<F = unknown> {
             ...options,
         }
 
-        this._socketHandlers["document-init"] = ({version, document}: {version: number, document: F}) => {
+        // document-init and sync-2 both reset to authoritative server state.
+        // Clearing pending is a deliberate loss point for un-acked local edits
+        // that never reached the server.
+        const applyServerState = ({version, document}: {version: number, document: F}) => {
             if (this._isLeft) return;
-            this._document = document;
-            this._version = version;
+            this._ack = structuredClone(document);
+            this._ackVersion = version;
+            this._pending = [];
+            this._view = structuredClone(document);
+            this._resyncRequested = false;
 
-            for (const cb of this._callbacks.onChange) {
-                cb(this._document);
-            }
+            this._notifyChange();
         };
 
-        this._socketHandlers["sync-2"] = ({version, document}: {version: number, document: F}) => {
-            if (this._isLeft) return;
-            this._document = document;
-            this._version = version;
-
-            for (const cb of this._callbacks.onChange) {
-                cb(this._document);
-            }
-        };
+        this._socketHandlers["document-init"] = applyServerState;
+        this._socketHandlers["sync-2"] = applyServerState;
 
         this._socketHandlers["document-patch"] = (patch: IPatchServer) => {
-            if (this._isLeft) return;
+            if (this._isLeft || !this._view) return;
 
-            if (patch.fromVersion === this._version) {
-                try {
-                    const updatedDocument = applyPatch(
-                        structuredClone(this._document),
-                        patch.operations,
-                    ).newDocument;
+            const pending = this._pending;
 
-                    // check integrity:
-                    if (this._hashState(updatedDocument) === patch.integrityCheck) {
-                        this._document = updatedDocument;
-                        this._version = patch.toVersion;
-
-                        for (const cb of this._callbacks.onChange) {
-                            cb(this._document);
-                        }
-                        return;
-                    }
-                } catch (e) {
-                    // Patch application failed, fall through to sync
-                }
+            // Liveness: a head that has sat unacknowledged too long is stuck.
+            if (pending.length > 0 && Date.now() - pending[0].ts > PENDING_STALE_MS) {
+                this._forcedResync();
+                return;
             }
 
-            // Patch already applied (optimistic update echo):
-            if (patch.toVersion === this._version) {
-                if (this._hashState(this._document) === patch.integrityCheck) {
-                    this._preOptimisticDocument = null;
+            // Own echo — version/FIFO is the correctness floor, the id is a
+            // preferred, timing-independent discriminator when present.
+            const isOwnEcho =
+                pending.length > 0 && (
+                    (patch.id != null && patch.id === pending[0].id) ||
+                    (patch.fromVersion === this._ackVersion && patch.toVersion === this._ackVersion + 1)
+                );
+
+            if (isOwnEcho) {
+                let newAck: F;
+                try {
+                    // Adopt the server's own (schema-normalised, permission-filtered)
+                    // ops — this is what makes normalisation exact.
+                    newAck = this._apply(this._ack, patch.operations);
+                } catch (e) {
+                    this._forcedResync();
+                    return;
+                }
+                this._ack = newAck;
+                this._ackVersion = patch.toVersion;
+                pending.shift();
+
+                let newView: F;
+                try {
+                    newView = this._apply(this._ack, this._flatten());
+                } catch (e) {
+                    this._forcedResync();
                     return;
                 }
 
-                // Hash mismatch — server schema validation modified the document.
-                // Apply server's authoritative operations to the pre-optimistic document.
-                if (this._preOptimisticDocument) {
-                    try {
-                        const serverDocument = applyPatch(
-                            structuredClone(this._preOptimisticDocument),
-                            patch.operations,
-                        ).newDocument;
-
-                        if (this._hashState(serverDocument) === patch.integrityCheck) {
-                            this._document = serverDocument;
-                            this._preOptimisticDocument = null;
-
-                            for (const cb of this._callbacks.onChange) {
-                                cb(this._document);
-                            }
-                            return;
-                        }
-                    } catch (e) {
-                        // Fall through to sync
-                    }
+                if (pending.length === 0 && this._hashState(this._ack) !== patch.integrityCheck) {
+                    this._forcedResync();
+                    return;
                 }
 
-                this._preOptimisticDocument = null;
+                const changed = stableStringify(newView) !== stableStringify(this._view);
+                this._view = newView;
+                if (changed) this._notifyChange();
+                return;
             }
 
-            // request sync
-            this._socket.emit("sync-1", this._hashState(this._document));
+            // Foreign patch while we hold pending: the server consumed our head
+            // slot, our head is doomed and a corrective sync-2 is already inbound
+            // in socket order. Do nothing.
+            if (pending.length > 0) {
+                return;
+            }
+
+            // Already applied / stale duplicate — silently ignore.
+            if (patch.toVersion <= this._ackVersion) {
+                return;
+            }
+
+            // Foreign patch with an empty queue: apply if it sits on our baseline.
+            if (patch.fromVersion === this._ackVersion) {
+                let newAck: F;
+                try {
+                    newAck = this._apply(this._ack, patch.operations);
+                } catch (e) {
+                    this._forcedResync();
+                    return;
+                }
+                if (this._hashState(newAck) !== patch.integrityCheck) {
+                    this._forcedResync();
+                    return;
+                }
+                this._ack = newAck;
+                this._ackVersion = patch.toVersion;
+                this._view = newAck;
+                this._notifyChange();
+                return;
+            }
+
+            // Behind or ahead of the server — recover.
+            this._forcedResync();
         };
 
         this._socketHandlers["presence-update"] = (present: ISyncDocumentPresent[]) => {
@@ -192,13 +237,35 @@ export default class SharedDocument<F = unknown> {
         return crypto.createHash("sha256").update(json).digest("hex");
     };
 
+    private _apply(doc: F, ops: Operation[]): F {
+        return applyPatch(structuredClone(doc), ops).newDocument as F;
+    }
+
+    private _flatten(): Operation[] {
+        return this._pending.flatMap(p => p.operations);
+    }
+
+    private _notifyChange() {
+        for (const cb of this._callbacks.onChange) {
+            cb(this._view);
+        }
+    }
+
+    // Forced recovery: an unconditional resync. The "" sentinel never equals the
+    // server's real state hash, so sync-2 is guaranteed with no protocol change.
+    private _forcedResync() {
+        if (this._resyncRequested) return;
+        this._resyncRequested = true;
+        this._socket.emit("sync-1", "");
+    }
+
     public leave() {
         if (this._isLeft) return;
         this._isLeft = true;
 
         // Fire onLeave callbacks before cleanup
         for (const cb of this._callbacks.onLeave) {
-            cb(this._document);
+            cb(this._view);
         }
 
         // Remove socket event listeners
@@ -216,22 +283,25 @@ export default class SharedDocument<F = unknown> {
     }
 
     public update(document: F) {
-        if (this._isLeft || !this._document) return;
+        if (this._isLeft || !this._view) return;
 
-        this._preOptimisticDocument = structuredClone(this._document);
+        const ops = compare(this._view as object, document as object);
+        if (ops.length === 0) return;
 
-        const patches = compare(this._document, document);
-
-        if (patches.length > 0) {
-            this._document = structuredClone(document);
-            this._version++
-
-            this._socket.emit("document-patch", {
-                operations: patches,
-                fromVersion: this._version - 1,
-                toVersion: this._version,
-            });
+        // Safety valve: server not acknowledging — resync and drop this write.
+        if (this._pending.length >= PENDING_MAX) {
+            this._forcedResync();
+            return;
         }
+
+        const fromVersion = this._ackVersion + this._pending.length;
+        const toVersion = fromVersion + 1;
+        const id = crypto.randomUUID();
+
+        this._pending.push({ id, fromVersion, toVersion, operations: ops, ts: Date.now() });
+        this._view = structuredClone(document);
+
+        this._socket.emit("document-patch", { id, operations: ops, fromVersion, toVersion });
     }
 
 

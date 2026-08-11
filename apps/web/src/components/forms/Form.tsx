@@ -16,6 +16,7 @@ import FormAction from "./FormAction"
 import { FormProvider } from "./formContext/FormContext"
 import FormWindowCloseHandler from "./formHelper/FormWindowCloseHandler"
 import { SharedDocumentVersionProvider } from "../../utils/sharedDocumentVersionContext"
+import { FormComputeBarrierProvider } from "./formContext/FormComputeBarrier"
 
 type Props = {
     schema: ISchema;
@@ -101,13 +102,15 @@ export default function Form(props: Props) {
         resetSignal={resetSignal}
     >
         <SharedDocumentVersionProvider>
-            <HostContextPublisher contextSchema={formConfig?.contextSchema} />
-            <FormWindowCloseHandler ref={closeRef} />
-            {collaborationId && <FormCollaborationEditorsWrapper>
-                <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
-            </FormCollaborationEditorsWrapper>}
-            <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
-            <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={showSaveButton} />
+            <FormComputeBarrierProvider>
+                <HostContextPublisher contextSchema={formConfig?.contextSchema} />
+                <FormWindowCloseHandler ref={closeRef} />
+                {collaborationId && <FormCollaborationEditorsWrapper>
+                    <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
+                </FormCollaborationEditorsWrapper>}
+                <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
+                <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={showSaveButton} />
+            </FormComputeBarrierProvider>
         </SharedDocumentVersionProvider>
     </FormProvider>
 }

@@ -832,4 +832,107 @@ describe("useSharedDocument Battle Proof Tests", () => {
             expect(vi.mocked(useSocketConnection)).toHaveBeenCalledWith("/workflowJob/j1", { disconnectOnUnmount: true });
         });
     });
+
+
+    // ────────────────────────────────────────────────────────────────
+    // Two patches in flight (derived field / fast typing) — the reported bug
+    // ────────────────────────────────────────────────────────────────
+    describe("Two patches in flight", () => {
+
+        const emittedPatches = () =>
+            mockEmit.mock.calls.filter(c => c[0] === "document-patch").map(c => c[1]);
+
+        it("echo of the first patch does NOT force a resync and the second survives (id path)", () => {
+            const { result } = renderHook(() => useSharedDocument<TestDoc>({ namespace: "/test" }));
+            act(() => mockSocket.trigger("document-init", { version: 0, document: { name: "", count: 0 } }));
+            mockEmit.mockClear();
+
+            // Two optimistic writes before any echo — a label edit plus the field
+            // that derives itself from it, in the same tick.
+            act(() => result.current.updateDocument(d => { d.name = "d"; }));
+            act(() => result.current.updateDocument(d => { d.count = 1; }));
+
+            expect(result.current.getVersion()).toBe(2);
+            expect(result.current.document).toEqual({ name: "d", count: 1 });
+
+            const [p1, p2] = emittedPatches();
+            expect(p1.fromVersion).toBe(0);
+            expect(p2.fromVersion).toBe(1);
+            expect(typeof p1.id).toBe("string");
+            mockEmit.mockClear();
+
+            // Echo of P1 (0->1). The old handler was at version 2 here, matched
+            // neither branch, and emitted sync-1 — which a stale sync-2 could then
+            // answer, dropping P2.
+            act(() => mockSocket.trigger("document-patch", {
+                id: p1.id, fromVersion: 0, toVersion: 1,
+                operations: [{ op: "replace", path: "/name", value: "d" }],
+                integrityCheck: hashDocument({ name: "d", count: 0 }),
+            }));
+            expect(mockEmit).not.toHaveBeenCalledWith("sync-1", expect.anything());
+            expect(result.current.document).toEqual({ name: "d", count: 1 });
+
+            // Echo of P2 (1->2).
+            act(() => mockSocket.trigger("document-patch", {
+                id: p2.id, fromVersion: 1, toVersion: 2,
+                operations: [{ op: "replace", path: "/count", value: 1 }],
+                integrityCheck: hashDocument({ name: "d", count: 1 }),
+            }));
+            expect(mockEmit).not.toHaveBeenCalledWith("sync-1", expect.anything());
+            expect(result.current.document).toEqual({ name: "d", count: 1 });
+            expect(result.current.getVersion()).toBe(2);
+        });
+
+        it("falls back to the version/FIFO floor when the server does not mirror the id", () => {
+            const { result } = renderHook(() => useSharedDocument<TestDoc>({ namespace: "/test" }));
+            act(() => mockSocket.trigger("document-init", { version: 0, document: { name: "", count: 0 } }));
+            act(() => result.current.updateDocument(d => { d.name = "d"; }));
+            act(() => result.current.updateDocument(d => { d.count = 1; }));
+            mockEmit.mockClear();
+
+            // Echoes without an id — own-echo detection must use the version floor.
+            act(() => mockSocket.trigger("document-patch", {
+                fromVersion: 0, toVersion: 1,
+                operations: [{ op: "replace", path: "/name", value: "d" }],
+                integrityCheck: hashDocument({ name: "d", count: 0 }),
+            }));
+            act(() => mockSocket.trigger("document-patch", {
+                fromVersion: 1, toVersion: 2,
+                operations: [{ op: "replace", path: "/count", value: 1 }],
+                integrityCheck: hashDocument({ name: "d", count: 1 }),
+            }));
+
+            expect(mockEmit).not.toHaveBeenCalledWith("sync-1", expect.anything());
+            expect(result.current.document).toEqual({ name: "d", count: 1 });
+            expect(result.current.getVersion()).toBe(2);
+        });
+
+        it("adopts the server's normalized ops on the first echo and keeps the second edit", () => {
+            const { result } = renderHook(() => useSharedDocument<TestDoc>({ namespace: "/test" }));
+            act(() => mockSocket.trigger("document-init", { version: 0, document: { name: "", count: 0 } }));
+            act(() => result.current.updateDocument(d => { d.name = "d"; }));
+            act(() => result.current.updateDocument(d => { d.count = 1; }));
+            const [p1, p2] = emittedPatches();
+            mockEmit.mockClear();
+
+            // Server normalised the first patch (e.g. upper-cased) — the echo
+            // carries the server's own ops, not what the client sent.
+            act(() => mockSocket.trigger("document-patch", {
+                id: p1.id, fromVersion: 0, toVersion: 1,
+                operations: [{ op: "replace", path: "/name", value: "D" }],
+                integrityCheck: hashDocument({ name: "D", count: 0 }),
+            }));
+            expect(mockEmit).not.toHaveBeenCalledWith("sync-1", expect.anything());
+            // Normalisation applied AND the still-pending second edit preserved.
+            expect(result.current.document).toEqual({ name: "D", count: 1 });
+
+            act(() => mockSocket.trigger("document-patch", {
+                id: p2.id, fromVersion: 1, toVersion: 2,
+                operations: [{ op: "replace", path: "/count", value: 1 }],
+                integrityCheck: hashDocument({ name: "D", count: 1 }),
+            }));
+            expect(mockEmit).not.toHaveBeenCalledWith("sync-1", expect.anything());
+            expect(result.current.document).toEqual({ name: "D", count: 1 });
+        });
+    });
 });

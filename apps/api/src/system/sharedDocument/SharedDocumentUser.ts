@@ -173,7 +173,8 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
 
         for (const patch of patchesToApply) {
             const filteredOperations = this._patchOperationsWithReadPermission(patch);
-            const newPatch = {
+            const newPatch: IPatchServer = {
+                id: patch.id,
                 operations: filteredOperations,
                 fromVersion: this._version,
                 toVersion: this._version + 1,

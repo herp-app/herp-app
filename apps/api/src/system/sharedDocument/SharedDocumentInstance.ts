@@ -166,6 +166,9 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
         if (patch.fromVersion === this._version) {
             // check if patch already applied by matching version range
             if (this._patchHistory.some(p => p.fromVersion === patch.fromVersion && p.toVersion === patch.toVersion)) {
+                // A rejected patch produces no echo — resync the sender so its
+                // pending queue does not stall on a head that will never ack.
+                this._users.get(user._hid.toString())?.syncDocument();
                 return "rejected";
             }
 
@@ -173,6 +176,7 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
             patch.operations = patch.operations.filter(op => op.path !== "/_hid");
 
             if (patch.operations.length === 0) {
+                this._users.get(user._hid.toString())?.syncDocument();
                 return "rejected";
             }
 
@@ -187,6 +191,9 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
                 this._document = doc.cloneValues();
 
                 this._patchHistory.push({
+                    // Mirror the originating client patch's id so the sender can
+                    // match this echo exactly. Absent for id-less (old) clients.
+                    id: patch.id,
                     operations: diff,
                     fromVersion: this._version,
                     toVersion: this._version + 1,
@@ -205,7 +212,9 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
                 return "applied";
 
             } catch (e) {
-                // patch application or validation errors reject the patch
+                // patch application or validation errors reject the patch —
+                // resync the sender so its pending head does not stall.
+                this._users.get(user._hid.toString())?.syncDocument();
                 return "rejected";
             }
         } else {
@@ -239,6 +248,7 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
 
             this._document = built;
             this._patchHistory.push({
+                id: null,
                 operations: diff,
                 fromVersion: this._version,
                 toVersion: this._version + 1,

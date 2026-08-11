@@ -1212,4 +1212,103 @@ describe("SharedDocument Client Battle Proof Tests", () => {
             expect(callback).toHaveBeenCalledWith([]);
         });
     });
+
+
+    // ────────────────────────────────────────────────────────────────
+    // 15. Two patches in flight (derived field / fast typing)
+    // ────────────────────────────────────────────────────────────────
+    describe("Two patches in flight", () => {
+
+        const emittedPatches = (socket: MockSocket) =>
+            socket.getEmitted("document-patch").map(e => e.args[0]);
+
+        it("echo of the first patch does NOT force a resync and the second survives (id path)", () => {
+            const { socket, doc } = createSetup();
+            initDocument(socket, { name: "", count: 0 });
+            socket.clearEmitted();
+
+            // Two optimistic writes before any echo (label + derived field).
+            doc.update({ name: "d", count: 0 });
+            doc.update({ name: "d", count: 1 });
+
+            expect(doc.version).toBe(2);
+            expect(doc.document).toEqual({ name: "d", count: 1 });
+
+            const [p1, p2] = emittedPatches(socket);
+            expect(p1.fromVersion).toBe(0);
+            expect(p2.fromVersion).toBe(1);
+            expect(typeof p1.id).toBe("string");
+            socket.clearEmitted();
+
+            // Echo of P1 (0->1): the old handler was at version 2 here and emitted
+            // a spurious sync-1, which a stale sync-2 could answer by dropping P2.
+            socket.trigger("document-patch", {
+                id: p1.id, fromVersion: 0, toVersion: 1,
+                operations: [{ op: "replace", path: "/name", value: "d" }],
+                integrityCheck: hashDocument({ name: "d", count: 0 }),
+            });
+            expect(socket.getEmitted("sync-1").length).toBe(0);
+            expect(doc.document).toEqual({ name: "d", count: 1 });
+
+            // Echo of P2 (1->2).
+            socket.trigger("document-patch", {
+                id: p2.id, fromVersion: 1, toVersion: 2,
+                operations: [{ op: "replace", path: "/count", value: 1 }],
+                integrityCheck: hashDocument({ name: "d", count: 1 }),
+            });
+            expect(socket.getEmitted("sync-1").length).toBe(0);
+            expect(doc.document).toEqual({ name: "d", count: 1 });
+            expect(doc.version).toBe(2);
+        });
+
+        it("falls back to the version/FIFO floor when the server does not mirror the id", () => {
+            const { socket, doc } = createSetup();
+            initDocument(socket, { name: "", count: 0 });
+            doc.update({ name: "d", count: 0 });
+            doc.update({ name: "d", count: 1 });
+            socket.clearEmitted();
+
+            socket.trigger("document-patch", {
+                fromVersion: 0, toVersion: 1,
+                operations: [{ op: "replace", path: "/name", value: "d" }],
+                integrityCheck: hashDocument({ name: "d", count: 0 }),
+            });
+            socket.trigger("document-patch", {
+                fromVersion: 1, toVersion: 2,
+                operations: [{ op: "replace", path: "/count", value: 1 }],
+                integrityCheck: hashDocument({ name: "d", count: 1 }),
+            });
+
+            expect(socket.getEmitted("sync-1").length).toBe(0);
+            expect(doc.document).toEqual({ name: "d", count: 1 });
+            expect(doc.version).toBe(2);
+        });
+
+        it("adopts the server's normalized ops on the first echo and keeps the second edit", () => {
+            const { socket, doc } = createSetup();
+            initDocument(socket, { name: "", count: 0 });
+            doc.update({ name: "d", count: 0 });
+            doc.update({ name: "d", count: 1 });
+            const [p1, p2] = emittedPatches(socket);
+            socket.clearEmitted();
+
+            // Server normalised the first patch — the echo carries the server's
+            // own ops, not the client's.
+            socket.trigger("document-patch", {
+                id: p1.id, fromVersion: 0, toVersion: 1,
+                operations: [{ op: "replace", path: "/name", value: "D" }],
+                integrityCheck: hashDocument({ name: "D", count: 0 }),
+            });
+            expect(socket.getEmitted("sync-1").length).toBe(0);
+            expect(doc.document).toEqual({ name: "D", count: 1 });
+
+            socket.trigger("document-patch", {
+                id: p2.id, fromVersion: 1, toVersion: 2,
+                operations: [{ op: "replace", path: "/count", value: 1 }],
+                integrityCheck: hashDocument({ name: "D", count: 1 }),
+            });
+            expect(socket.getEmitted("sync-1").length).toBe(0);
+            expect(doc.document).toEqual({ name: "D", count: 1 });
+        });
+    });
 });

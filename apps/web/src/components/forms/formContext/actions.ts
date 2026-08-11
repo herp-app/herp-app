@@ -460,7 +460,16 @@ export const setRenderedFieldsActionAtom = atom(null, (get, set, p: { formId: Fo
                 next = { ...next, value: prev.value };
             }
 
-            // Skip if content is deep-equal. Check happens AFTER focus-override so
+            // A stale incoming snapshot may miss a field's value — e.g. a derived
+            // field (machine name) written a tick after the edit that triggered
+            // the patch, so the patch captured it as undefined. Never let an
+            // undefined incoming value wipe a defined local one; a real clear is
+            // "" / null, never undefined.
+            if (prev && next && next.value === undefined && prev.value !== undefined) {
+                next = { ...next, value: prev.value };
+            }
+
+            // Skip if content is deep-equal. Check happens AFTER the overrides so
             // we don't trigger an atom update (and re-render cascade) for echoes
             // that carry a stale value we just corrected.
             if (prev && next && _.isEqual(prev, next)) continue;
