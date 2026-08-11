@@ -6,6 +6,7 @@ import TestSetup from '../../../test/TestSetup.js';
 import ServiceError from './ServiceError.js';
 import UserService from '../user/UserService.js';
 import Microservice, { type IMicroservice } from './Microservice.js';
+import MicroserviceSchema from './MicroserviceSchema.js';
 import MicroserviceService, { type IMicroserviceInstallation } from './MicroserviceService.js';
 import type User from '../user/User.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
@@ -13,6 +14,8 @@ import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
 import AssetService from '../assets/AssetService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
 import ContentService from '../content/ContentService.js';
+import MigrationService from '../migrations/MigrationService.js';
+import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
 import type AssetType from '../assetTypes/AssetType.js';
 import ContentGenerator from '../../../test/ContentGenerator.js';
 import * as yaml from 'js-yaml';
@@ -848,11 +851,11 @@ describe('Microservice Service Tests', () => {
                     expect(values.updateChecksum).toBeTruthy();
                     expect(await service.getPendingUpdate(id)).toEqual({ version: '1.4.0' });
 
-                    // And the retry goes through once the new version actually comes up.
+                    // And the retry goes through once the new version actually comes up — reported
+                    // AFTER its candidate started, the only report the gate counts.
                     nconf.set('containerRuntime', { provider: 'docker', serviceDataPath: dataPath, updateConfirmTimeoutMs: 3000 });
-                    const retrying = service.updateMicroservice(id);
-                    await service.registerMicroservice({ ...registration('ignored'), version: '1.4.0' });
-                    await expect(retrying).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+                    registerOnCandidate(service, '1.4.0');
+                    await expect(service.updateMicroservice(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
                 });
 
 
@@ -950,6 +953,310 @@ describe('Microservice Service Tests', () => {
                     readUser.mockRestore();
                     writeUser.mockRestore();
                     removeAsset.mockRestore();
+                });
+
+
+                describe('boot reconcile', () => {
+
+                    /** Environment-local tracker stub (the marker map, without a Mongo) plus an
+                     *  executor that claims every action — the test setup registers no adapters. */
+                    const trackerStub = () => {
+                        const versions = new Map<string, string>();
+                        const trackerSpy = jest.spyOn(MigrationService.getInstance(), 'tracker', 'get').mockReturnValue({
+                            getServiceVersion: async (name: string) => versions.get(name),
+                            setServiceVersion: async (name: string, version: string) => { versions.set(name, version); },
+                            isApplied: async () => false,
+                            markApplied: async () => undefined,
+                        } as unknown as MigrationService['tracker']);
+                        const executorSpy = jest.spyOn(MigrationService.getInstance(), 'executor', 'get').mockReturnValue({
+                            supportsAction: () => true,
+                            classifyOperations: async (operations: Array<unknown>) => operations.map(() => 'unchanged'),
+                        } as unknown as MigrationService['executor']);
+                        return { versions, restore: () => { trackerSpy.mockRestore(); executorSpy.mockRestore(); } };
+                    };
+
+                    /** The handed-over credentials file, as an install on THIS host leaves it. */
+                    const writeCredentialsFile = () => {
+                        const directory = Path.join(dataPath, 'shipping-svc', 'configuration');
+                        Fs.mkdirSync(directory, { recursive: true });
+                        Fs.writeFileSync(Path.join(directory, 'config.json'), JSON.stringify({ service: { connection: { apiKey: 'k' } } }));
+                    };
+
+                    /** A record as a deployed yml leaves it: claims installed, carries the consent. */
+                    const deployedRecord = async (): Promise<{ service: MicroserviceService; id: string }> => {
+                        packaged();
+                        const service = MicroserviceService.getInstance();
+                        const { provisioningId } = service.addManagedService({ image: IMAGE, name: 'shipping-svc' });
+                        await service.awaitProvisioning(provisioningId);
+                        const added = service.getMicroservices().data.find((entry) => entry.name === 'shipping-svc')!;
+                        const id = added._hid.toString();
+                        // The consent as the test environment armed it — then the yml travelled.
+                        // Re-fetched after arming: the arming persists through setConfiguration,
+                        // which replaces the list entry — the captured instance is detached.
+                        await service.getInstallInfo(id);
+                        const record = service.getMicroserviceById(id);
+                        record.values.installed = true;
+                        record.values.installedVersion = '1.0.0';
+                        return { service, id };
+                    };
+
+
+                    it('installs into a fresh environment under the consent the record carries', async () => {
+                        const { versions, restore } = trackerStub();
+                        const { service, id } = await deployedRecord();
+                        const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 0);
+                        const createUser = test.spy(UserService.getInstance(), 'createUser').mockImplementation(async () => null as never);
+
+                        await service.reconcileServices();
+
+                        expect(createUser).toHaveBeenCalledTimes(1);
+                        const values = service.getMicroserviceById(id).values;
+                        expect(values.installed).toBe(true);
+                        expect(runtime.getContainer(String(values.containerId))?.spec.name).toBe('shipping-svc');
+                        expect(Fs.existsSync(Path.join(dataPath, 'shipping-svc', 'configuration', 'config.json'))).toBe(true);
+                        expect(versions.get('shipping-svc')).toBe('1.0.0');
+
+                        countUsers.mockRestore();
+                        createUser.mockRestore();
+                        restore();
+                    });
+
+
+                    it('updates a behind environment to what the record prescribes, under the travelled consent', async () => {
+                        const { versions, restore } = trackerStub();
+                        const { service, id } = await installed();
+                        packaged({ version: '1.4.0' }, {
+                            // The migrations' target entity travels in the same delivery — the
+                            // validation gate accepts targets that exist or arrive with the package.
+                            config: [
+                                {
+                                    name: 'shipping.bundle.yml',
+                                    content: yaml.dump({ type: 'bundle', _hid: 'Bundle.60225c7f7b6d3248e45a5f00', name: 'shipping', label: 'Shipping' }),
+                                },
+                                {
+                                    name: 'parcel.entity.yml',
+                                    content: yaml.dump({
+                                        type: 'entity', _hid: 'Entity.5e46457051e6aab371ec7777',
+                                        bundle: 'Bundle.60225c7f7b6d3248e45a5f00', name: 'parcel', label: 'Parcel', fields: {},
+                                    }),
+                                },
+                            ],
+                            migrations: [
+                                {
+                                    name: '0001__old.migration.yml',
+                                    content: 'bundle: shipping\nversion: 1.0.0\nlabel: Already part of this environment\noperations:\n  - action: ensureField\n    params: { entity: parcel, name: weight, bundle: shipping }\n',
+                                },
+                                {
+                                    name: '0002__new.migration.yml',
+                                    content: 'bundle: shipping\nversion: 1.4.0\nlabel: The step this environment is missing\noperations:\n  - action: ensureField\n    params: { entity: parcel, name: grossWeight, bundle: shipping }\n',
+                                },
+                            ],
+                        });
+                        // The test environment reviewed and completed the update; its yml travelled.
+                        await service.getUpdateInfo(id);
+                        const values = service.getMicroserviceById(id).values;
+                        const consent = String(values.updateChecksum);
+                        values.installationChecksum = consent;
+                        values.updateChecksum = undefined;
+                        values.installedVersion = '1.4.0';
+                        values.version = '1.4.0';
+                        // This environment: complete at 1.0.0, user and credentials in place.
+                        versions.set('shipping-svc', '1.0.0');
+                        writeCredentialsFile();
+                        const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
+                        const dao = test.spy(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async () => []);
+
+                        registerOnCandidate(service, '1.4.0');
+                        await (service as unknown as { _reconcileService(hid: string): Promise<void> })._reconcileService(id);
+
+                        const after = service.getMicroserviceById(id).values;
+                        expect(after.installedVersion).toBe('1.4.0');
+                        // The consent it verified against survives — a reconcile must never blank it.
+                        expect(after.installationChecksum).toBe(consent);
+                        expect(runtime.getContainer(String(after.containerId))?.spec.name).toBe('shipping-svc');
+                        expect(versions.get('shipping-svc')).toBe('1.4.0');
+                        // Exactly the missing stretch ran: (1.0.0, 1.4.0] — not the 1.0.0 history.
+                        const applied = test.mocks.MigrationService.createAndApplyMigration.mock.calls
+                            .map((call) => String(call[2]));
+                        expect(applied).toEqual(['The step this environment is missing']);
+
+                        dao.mockRestore();
+                        countUsers.mockRestore();
+                        restore();
+                    });
+
+
+                    // The gate must not trust the version field alone: a deployed record already
+                    // carries the target as its version, and only a report that ARRIVED after the
+                    // candidate started proves the new image actually runs.
+                    it('fails the reconcile-update when the candidate never reports, old state kept', async () => {
+                        const { versions, restore } = trackerStub();
+                        const { service, id } = await installed();
+                        packaged({ version: '1.4.0' });
+                        await service.getUpdateInfo(id);
+                        const values = service.getMicroserviceById(id).values;
+                        values.installationChecksum = String(values.updateChecksum);
+                        values.updateChecksum = undefined;
+                        values.installedVersion = '1.4.0';
+                        values.version = '1.4.0';
+                        versions.set('shipping-svc', '1.0.0');
+                        writeCredentialsFile();
+                        const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
+                        nconf.set('containerRuntime', { provider: 'docker', serviceDataPath: dataPath, updateConfirmTimeoutMs: 400 });
+
+                        // No candidate registration — the broken-image case. The loop swallows the
+                        // failure; the marker must NOT advance, so the next sweep tries again.
+                        await service.reconcileServices();
+
+                        expect(versions.get('shipping-svc')).toBe('1.0.0');
+                        expect(String(service.getMicroserviceById(id).values.containerId ?? '')).toBe('');
+
+                        countUsers.mockRestore();
+                        restore();
+                    });
+
+
+                    // `version` is registration-owned — a surviving old container re-registers its
+                    // own over the deployed value. The consent compare targets what was consented.
+                    it('installs against the consented target even when an old container re-registered its version', async () => {
+                        const { versions, restore } = trackerStub();
+                        const { service, id } = await deployedRecord();
+                        const record = service.getMicroserviceById(id);
+                        const list = service.getMicroservices().data;
+                        list[list.findIndex((entry) => entry._hid.toString() === id)] = new MicroserviceSchema()
+                            .build({ ...record.values, version: '0.9.0' }, record.values) as unknown as Microservice;
+                        const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 0);
+                        const createUser = test.spy(UserService.getInstance(), 'createUser').mockImplementation(async () => null as never);
+
+                        await service.reconcileServices();
+
+                        expect(createUser).toHaveBeenCalledTimes(1);
+                        expect(String(service.getMicroserviceById(id).values.installedVersion)).toBe('1.0.0');
+                        expect(versions.get('shipping-svc')).toBe('1.0.0');
+
+                        countUsers.mockRestore();
+                        createUser.mockRestore();
+                        restore();
+                    });
+
+
+                    // A behind environment whose credentials file broke must still run its UPDATE —
+                    // skipping the data migrations over a corrupt file is the one unrecoverable
+                    // outcome. The credentials repair is the NEXT sweep's install-reuse pass.
+                    it('runs the update, not a reinstall, when a behind environment lost its credentials file', async () => {
+                        const { versions, restore } = trackerStub();
+                        const { service, id } = await installed();
+                        packaged({ version: '1.4.0' }, {
+                            config: [
+                                {
+                                    name: 'shipping.bundle.yml',
+                                    content: yaml.dump({ type: 'bundle', _hid: 'Bundle.60225c7f7b6d3248e45a5f00', name: 'shipping', label: 'Shipping' }),
+                                },
+                                {
+                                    name: 'parcel.entity.yml',
+                                    content: yaml.dump({
+                                        type: 'entity', _hid: 'Entity.5e46457051e6aab371ec7777',
+                                        bundle: 'Bundle.60225c7f7b6d3248e45a5f00', name: 'parcel', label: 'Parcel', fields: {},
+                                    }),
+                                },
+                            ],
+                            migrations: [{
+                                name: '0002__new.migration.yml',
+                                content: 'bundle: shipping\nversion: 1.4.0\nlabel: The gap that must not be skipped\noperations:\n  - action: ensureField\n    params: { entity: parcel, name: grossWeight, bundle: shipping }\n',
+                            }],
+                        });
+                        await service.getUpdateInfo(id);
+                        const values = service.getMicroserviceById(id).values;
+                        values.installationChecksum = String(values.updateChecksum);
+                        values.updateChecksum = undefined;
+                        values.installedVersion = '1.4.0';
+                        values.version = '1.4.0';
+                        versions.set('shipping-svc', '1.0.0');
+                        const directory = Path.join(dataPath, 'shipping-svc', 'configuration');
+                        Fs.mkdirSync(directory, { recursive: true });
+                        Fs.writeFileSync(Path.join(directory, 'config.json'), 'not json at all');
+                        const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
+                        const createUser = test.spy(UserService.getInstance(), 'createUser').mockImplementation(async () => null as never);
+                        const dao = test.spy(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async () => []);
+
+                        registerOnCandidate(service, '1.4.0');
+                        await (service as unknown as { _reconcileService(hid: string): Promise<void> })._reconcileService(id);
+
+                        expect(createUser).not.toHaveBeenCalled();
+                        const applied = test.mocks.MigrationService.createAndApplyMigration.mock.calls.map((call) => String(call[2]));
+                        expect(applied).toContain('The gap that must not be skipped');
+                        expect(versions.get('shipping-svc')).toBe('1.4.0');
+
+                        dao.mockRestore();
+                        countUsers.mockRestore();
+                        createUser.mockRestore();
+                        restore();
+                    });
+
+
+                    it('starts a gone container when in sync, but never a different version', async () => {
+                        const { versions, restore } = trackerStub();
+                        const { service, id } = await deployedRecord();
+                        versions.set('shipping-svc', '1.0.0');
+                        writeCredentialsFile();
+                        const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 1);
+
+                        // In sync, container gone, image still the installed version — brought back.
+                        await service.reconcileServices();
+                        const started = service.getMicroserviceById(id).values;
+                        expect(runtime.getContainer(String(started.containerId))?.spec.name).toBe('shipping-svc');
+
+                        // The image moved on while the record stays at 1.0.0 — not the reconciler's call.
+                        await runtime.remove(String(started.containerId));
+                        started.containerId = '';
+                        packaged({ version: '1.4.0' });
+                        await service.reconcileServices();
+                        expect(String(service.getMicroserviceById(id).values.containerId ?? '')).toBe('');
+
+                        countUsers.mockRestore();
+                        restore();
+                    });
+
+
+                    it('refuses to act when the image does not hash to the travelled consent', async () => {
+                        const { restore } = trackerStub();
+                        const { service, id } = await deployedRecord();
+                        // Rebuilt, not mutated: the instance copies its checksum at build time, and
+                        // a deployed yml arrives exactly like this — as a freshly built record.
+                        const record = service.getMicroserviceById(id);
+                        const list = service.getMicroservices().data;
+                        list[list.findIndex((entry) => entry._hid.toString() === id)] = new MicroserviceSchema()
+                            .build({ ...record.values, installationChecksum: 'deadbeef'.repeat(8) }, record.values) as unknown as Microservice;
+                        const countUsers = test.spy(UserService.getInstance(), 'countUsersWithEmail').mockImplementation(async () => 0);
+                        const createUser = test.spy(UserService.getInstance(), 'createUser').mockImplementation(async () => null as never);
+                        const systemLog = test.spy(SystemLogMessageService.getInstance(), 'log').mockImplementation(() => ({} as never));
+
+                        await service.reconcileServices();
+
+                        expect(createUser).not.toHaveBeenCalled();
+                        expect(String(service.getMicroserviceById(id).values.containerId ?? '')).toBe('');
+                        // The refused convergence is a named entry in the system log, not a silent skip.
+                        expect(systemLog).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error' }));
+
+                        systemLog.mockRestore();
+                        countUsers.mockRestore();
+                        createUser.mockRestore();
+                        restore();
+                    });
+
+
+                    it('does nothing when reconcileOnBoot is off', async () => {
+                        const { restore } = trackerStub();
+                        const { service } = await deployedRecord();
+                        nconf.set('containerRuntime', { provider: 'docker', serviceDataPath: dataPath, reconcileOnBoot: false });
+                        const createUser = test.spy(UserService.getInstance(), 'createUser').mockImplementation(async () => null as never);
+
+                        await service.reconcileServices();
+
+                        expect(createUser).not.toHaveBeenCalled();
+                        createUser.mockRestore();
+                        restore();
+                    });
                 });
             });
         });

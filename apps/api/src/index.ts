@@ -46,6 +46,11 @@ const start = async () => {
     CronService.getInstance().start();
     // Arm the embedded workflow runner (claim loop on workflow__jobs).
     RunnerHost.getInstance().start();
+    // Converge managed services to what their deployed records prescribe (the application-builder
+    // flow: deploy the configuration, restart, everything assembles). After the server listens on
+    // purpose — a docker or registry failure is a log line and the hourly sweep's retry, never a
+    // dead boot.
+    MicroserviceService.getInstance().reconcileInBackground();
     // Registering a signal handler DISABLES Node's default exit-on-signal —
     // without an explicit exit the process keeps serving forever and the dev
     // watcher (tsx) can never restart it (it lingers as an unkillable

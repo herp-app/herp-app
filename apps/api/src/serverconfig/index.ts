@@ -140,6 +140,13 @@ export interface IContainerRuntimeConfiguration {
    */
   updateCheckIntervalMs?: number;
   /**
+   * Whether boot converges managed services to what their deployed records prescribe (default
+   * true). The application-builder flow: consent in a test environment, deploy only the
+   * configuration tree, restart — the core installs or updates whatever the records claim, gated
+   * by the recorded consent checksum. `false` turns it off; the records then only describe.
+   */
+  reconcileOnBoot?: boolean;
+  /**
    * The core's own container, for self-update. Normally left unset: the core inspects its own
    * hostname — inside a container that is the short container id — and follows the image
    * reference that container was created from, so the operator's compose file stays the single

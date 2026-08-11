@@ -117,6 +117,23 @@ export async function writeServiceCredentials(
 }
 
 /**
+ * Whether a handed-over connection exists for this service on THIS host.
+ *
+ * The crispest environment marker there is: the credentials file never travels with a
+ * configuration deploy, so its absence on a record that claims installed is exactly the
+ * fresh-environment case the boot reconciler converges. Unreadable counts as absent.
+ */
+export async function hasServiceCredentials(serviceName: string): Promise<boolean> {
+    const file = Path.join(serviceConfigDirectory(serviceName), CONFIG_FILE);
+    const existing = await readFile(file, 'utf8')
+        .then((content) => JSON.parse(content) as Record<string, unknown>)
+        .catch(() => undefined);
+    const service = existing?.service as Record<string, unknown> | undefined;
+    const connection = service?.connection as Record<string, unknown> | undefined;
+    return Boolean(connection?.apiKey);
+}
+
+/**
  * Take a service's connection out of the file again — the uninstall's half of the handover.
  *
  * The mirror of the merge above, and just as careful: only `service.connection` goes, everything

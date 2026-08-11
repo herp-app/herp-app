@@ -20,15 +20,18 @@ import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
 import Axios from 'axios';
 import ServiceError from './ServiceError.js';
 import DataError from '../systemLogMessages/DataError.js';
+import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
+import type { SystemLogVariant } from '../systemLogMessages/SystemLogMessageError.js';
 import { MicroserviceInstallSchema } from './MicroserviceInstallSchema.js';
 import UserService from '../user/UserService.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
-import { consoleError, consoleWarn } from '../utils/helper.js';
+import { consoleError, consoleLog, consoleWarn } from '../utils/helper.js';
 import { buildQueryParameters } from '../utils/query/QueryUtils.js';
 import { Query } from 'mingo';
 import Filter from '../filters/Filter.js';
 import ContentService from '../content/ContentService.js';
 import { applyServiceMigrations, selectMigrations, validateServiceMigrations } from './applyServiceMigrations.js';
+import MigrationService from '../migrations/MigrationService.js';
 import { selectReleases } from './serviceReleases.js';
 import { applyServiceConfigurations } from './applyServiceConfigurations.js';
 import ServiceInstallDocumentService, { UNINSTALL_STEPS, UPDATE_STEPS } from './ServiceInstallDocument.js';
@@ -36,7 +39,7 @@ import { validateServiceConfigurations } from './validateServiceConfigurations.j
 import { serviceConfigurationChanges } from './serviceConfigurationChanges.js';
 import type { IInstallationRead } from './installationSource.js';
 import { readFromEndpoint, readFromImage, readManifestFromImage } from './installationSource.js';
-import { internalApiAddress, removeServiceCredentials, serviceConfigDirectory, writeServiceCredentials } from './serviceCredentials.js';
+import { hasServiceCredentials, internalApiAddress, removeServiceCredentials, serviceConfigDirectory, writeServiceCredentials } from './serviceCredentials.js';
 import { DEFAULT_CONFIGURATION_PATH, MANIFEST_FILE, releaseImageRefsOf, SERVICE_NAME_PATTERN } from 'herp-types/service';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
@@ -136,6 +139,9 @@ class MicroserviceService {
      *  corrupt the shared install document — the live document lets the second admin watch instead. */
     private _activeRuns: Set<string> = new Set();
 
+    /** When each service last registered itself — the freshness the candidate gate requires. */
+    private _registrationTimes: Map<string, number> = new Map();
+
     /** The aggregate pending-updates answer, cached briefly: the managed half reads an image
      *  manifest from the docker host per service, and the list polls. */
     private _pendingUpdatesCache?: { at: number; updates: Array<{ serviceHid: string; version: string }> };
@@ -187,6 +193,11 @@ class MicroserviceService {
             }
         }
 
+        // Installs that predate the environment-local completion marker get it seeded from the
+        // record: nothing could have yml-deployed before the marker existed, so what the record
+        // says installed IS what this environment completed.
+        await this._seedLocalServiceVersions();
+
         // The hourly discovery: without it a managed service never learns about a newer version
         // unless the operator asks by hand. `updateCheckIntervalMs: 0` turns it off.
         const interval = Number(getContainerRuntimeConfig().updateCheckIntervalMs ?? 3_600_000);
@@ -201,6 +212,193 @@ class MicroserviceService {
             // Never the reason the process stays alive.
             this._updateCheckTimer.unref?.();
         }
+    }
+
+
+    /**
+     * The environment-local completion marker: what THIS environment last finished for a service.
+     * Best-effort on purpose — bookkeeping must never fail a run; a missed write is corrected by
+     * the next completed run or the boot seeding.
+     */
+    private async _recordLocalServiceVersion(name: unknown, version: unknown): Promise<void> {
+        const service = String(name ?? '');
+        const value = String(version ?? '');
+        if (!service || !value) {
+            return;
+        }
+        await MigrationService.getInstance().tracker.setServiceVersion(service, value).catch((e) =>
+            consoleWarn(`Recording the completed version of "${service}" failed: ${e instanceof Error ? e.message : String(e)}`));
+    }
+
+
+    /** Seed markers for installed records that have none yet. Tolerant: no tracker, no seeding. */
+    private async _seedLocalServiceVersions(): Promise<void> {
+        for (const record of this._microservices) {
+            if (!record.values.installed) {
+                continue;
+            }
+            const name = String(record.values.name ?? '');
+            const version = String(record.values.installedVersion ?? record.values.version ?? '');
+            if (!name || !version) {
+                continue;
+            }
+            try {
+                const tracker = MigrationService.getInstance().tracker;
+                if (await tracker.getServiceVersion(name) === undefined) {
+                    await tracker.setServiceVersion(name, version);
+                }
+            } catch (e) {
+                // Per service, not a bail-out: one transient read must not cost the others their
+                // marker until the next restart.
+                consoleWarn(`Seeding the completed-version marker of "${name}" failed: ${e instanceof Error ? e.message : String(e)}`);
+                continue;
+            }
+        }
+    }
+
+
+    /** The kept background job, so tests and callers can await what boot fired. */
+    private _reconcileJob: Promise<void> | undefined;
+
+    /**
+     * Reconcile speaks through the system log — an unattended boot has no operator at the console,
+     * and a skip nobody can find is indistinguishable from a success. Console output rides along
+     * for development; the log write itself must never be the reason a convergence fails.
+     */
+    private _reconcileLog(variant: SystemLogVariant, message: string): void {
+        (variant === 'error' ? consoleError : variant === 'warning' ? consoleWarn : consoleLog)(message);
+        try {
+            SystemLogMessageService.getInstance().log({ message, variant, source: 'server', details: 'service reconcile' });
+        } catch {
+            // Logging is bookkeeping.
+        }
+    }
+
+    /** Boot's entry: fire-and-forget, never throws — failures are per-service log entries. */
+    public reconcileInBackground(): void {
+        this._reconcileJob = this.reconcileServices().catch(() => undefined);
+    }
+
+    /** Await the background reconcile, if one was fired. */
+    public awaitReconcile(): Promise<void> {
+        return this._reconcileJob ?? Promise.resolve();
+    }
+
+    /**
+     * Converge every managed record to what its deployed yml prescribes — the application-builder
+     * flow: consent in a test environment, deploy only the configuration tree, restart. A record
+     * that claims installed into a fresh environment is installed; one whose environment completed
+     * an older version than it prescribes is updated. Both run the ordinary machinery under the
+     * consent that TRAVELLED with the record — the deploy is the review, and nothing the recorded
+     * checksum does not cover is ever applied.
+     *
+     * Never throws: each service converges (or fails) on its own, and a failure is a log line plus
+     * an untouched record — the operator's UI paths all still work.
+     */
+    public async reconcileServices(): Promise<void> {
+        if (getContainerRuntimeConfig().reconcileOnBoot === false || !this._runtime.available) {
+            return;
+        }
+        for (const record of [...this._microservices]) {
+            const values = record.values;
+            if (!values.managed || !values.installed || !String(values.image ?? '')) {
+                continue;
+            }
+            try {
+                await this._exclusively(record._hid.toString(), () => this._reconcileService(record._hid.toString()));
+            } catch (e) {
+                // Also lands here when another run holds the service — that run IS the newer truth.
+                this._reconcileLog('error', `Reconcile of "${values.name}" did not complete: ${e instanceof Error ? e.message : String(e)}`);
+            }
+        }
+    }
+
+
+    /** One service's convergence. Runs inside {@link _exclusively}; throws to the loop's log. */
+    private async _reconcileService(id: string): Promise<void> {
+        const microservice = this._getMicroserviceById(id);
+        const values = microservice.values;
+        const name = String(values.name ?? '');
+        const target = String(values.installedVersion ?? values.version ?? '');
+        if (!target || !String(values.installationChecksum ?? '')) {
+            this._reconcileLog('warning', `Reconcile of "${name}": the record carries no ${target ? 'consent' : 'version'} — nothing to converge under.`);
+            return;
+        }
+
+        // What THIS environment has: the service user, the handed-over credentials, and the
+        // completion marker. None of the three travels with a configuration deploy.
+        const email = `${name}@herp.app`;
+        const users = await UserService.getInstance().countUsersWithEmail(email);
+        if (users > 1) {
+            this._reconcileLog('error', `Reconcile of "${name}": ${users} users carry ${email} — leftovers an operator has to clean up first.`);
+            return;
+        }
+        const credentials = await hasServiceCredentials(this._serviceAlias(microservice));
+        const local = await MigrationService.getInstance().tracker.getServiceVersion(name).catch(() => undefined);
+
+        const behind = local !== undefined && Boolean(Semver.valid(local)) && Boolean(Semver.valid(target))
+            && Semver.lt(local, target);
+        // The user is the authoritative fresh-environment marker. Missing credentials alone route
+        // to a reinstall ONLY when the environment is not behind: a behind one runs its update
+        // first — its data migrations must not be skipped over a broken file — and the NEXT sweep,
+        // level then, repairs the credentials through the install path's reuse branch.
+        const freshEnvironment = users === 0 || (!credentials && !behind);
+
+        if (!freshEnvironment && !behind) {
+            await this._ensureContainerPresent(id);
+            return;
+        }
+
+        // The image is what everything is read from and verified against — pulled first, so a
+        // registry that is down becomes one warning instead of a half-run.
+        await this._runtime.pull(String(values.image));
+
+        if (freshEnvironment) {
+            const reason = users === 0 ? 'no service user' : 'no handed-over credentials';
+            this._reconcileLog('info', `Reconciling "${name}": the record claims installed, this environment has ${reason} — installing under the recorded consent.`);
+            await this._performInstall(id, true);
+            this._reconcileLog('success', `Reconciled "${name}": installed at ${target}.`);
+        } else {
+            if (!credentials) {
+                this._reconcileLog('warning', `Reconciling "${name}": its credentials file is missing or unreadable — updating first, the next sweep reissues the credentials.`);
+            }
+            this._reconcileLog('info', `Reconciling "${name}": this environment completed ${local}, the record prescribes ${target} — updating under the recorded consent.`);
+            await this._performUpdate(id, { fromVersion: local });
+            this._reconcileLog('success', `Reconciled "${name}": updated ${local} → ${target}.`);
+        }
+    }
+
+
+    /**
+     * An in-sync record whose container is gone (pruned host, crashed daemon): bring it back —
+     * but only when the image on this host still IS the installed version AND still hashes to the
+     * recorded consent. The hourly sweep moves tags without an operator watching, so unlike the
+     * operator-invoked redeploy this start trusts nothing it has not verified. Anything else is an
+     * update and belongs to the operator's review.
+     */
+    private async _ensureContainerPresent(id: string): Promise<void> {
+        const microservice = this._getMicroserviceById(id);
+        const containerId = String(microservice.values.containerId ?? '');
+        if (containerId && await this._runtime.inspect(containerId).catch(() => undefined)) {
+            return;
+        }
+
+        const target = String(microservice.values.installedVersion ?? microservice.values.version ?? '');
+        const packaged = await this._packagedVersion(String(microservice.values.image)).catch(() => undefined);
+        if (!packaged || packaged !== target) {
+            this._reconcileLog('warning', `Reconcile of "${microservice.name}": its container is gone, but the image on this host reads ${packaged ?? 'unreadable'} while ${target} is installed — not starting it. Redeploy or update through the UI.`);
+            return;
+        }
+        const read = await this._readInstallation(microservice).catch(() => undefined);
+        if (!read || this._installationChecksum(read.data, target) !== String(microservice.values.installationChecksum ?? '')) {
+            this._reconcileLog('warning', `Reconcile of "${microservice.name}": its container is gone, but the image on this host no longer hashes to the recorded consent — not starting it. Review the update through the UI.`);
+            return;
+        }
+
+        this._reconcileLog('info', `Reconciling "${microservice.name}": the container is gone — starting it from the installed image.`);
+        const startedId = await this._runContainer(microservice);
+        await this._writeService(this._getMicroserviceById(id), { containerId: startedId, containerStatus: 'running' });
+        this._reconcileLog('success', `Reconciled "${microservice.name}": its container is back at ${target}.`);
     }
 
 
@@ -268,6 +466,11 @@ class MicroserviceService {
 
         this._invalidatePendingUpdates();
         await this.getPendingUpdates();
+
+        // The reconcile's retry ride: whatever boot could not converge (registry down, daemon
+        // still starting) gets another chance every sweep. In-sync services cost three local
+        // reads and no pull.
+        await this.reconcileServices().catch(() => undefined);
     }
 
     /**
@@ -601,6 +804,9 @@ class MicroserviceService {
         const updatedMicroservice = new MicroserviceSchema().build(refreshed, existing.values);
         this._microservices[existingMicroserviceArrayIndex] = updatedMicroservice;
         await ConfigurationDAO.getInstance().set(updatedMicroservice.values);
+        // When this registration ARRIVED — the candidate gate only trusts reports newer than the
+        // candidate's start, not a version a deployed record already carried.
+        this._registrationTimes.set(updatedMicroservice._hid.toString(), Date.now());
 
         // The registration is the moment the new truth about a service's endpoints arrives — the
         // node palette follows it here, adding what the new code offers and dropping what it no
@@ -738,24 +944,44 @@ class MicroserviceService {
         return this._exclusively(id, () => this._performUpdate(id));
     }
 
-    private async _performUpdate(id: string) {
+    private async _performUpdate(id: string, reconcile?: { fromVersion?: string }) {
         const microservice = this._getMicroserviceById(id);
 
         if (!microservice.values.installed) {
             throw new ServiceError('badData', 'The service is not installed — install it instead of updating it.');
         }
-        if (!microservice.values.updateChecksum) {
-            throw new ServiceError('noPreinstallCheck', 'The update was not reviewed. Please fetch the update information first.');
-        }
 
-        const pending = await this.getPendingUpdate(id);
-        if (!pending) {
-            throw new ServiceError('badData', 'There is no newer version of this service to install.');
+        // Two consents, one flow. A reviewed update runs under the freshly armed updateChecksum
+        // towards the pending version. A reconcile runs under the consent that TRAVELLED with the
+        // deployed record, towards the version that record prescribes — nothing was reviewed here,
+        // the deploy is the review.
+        let pending: { version: string };
+        if (reconcile) {
+            const target = String(microservice.values.installedVersion ?? microservice.values.version ?? '');
+            if (!target) {
+                throw new ServiceError('badData', 'The record names no version to reconcile to.');
+            }
+            if (!microservice.values.installationChecksum) {
+                throw new ServiceError('noPreinstallCheck', 'The record carries no consent to reconcile under.');
+            }
+            pending = { version: target };
+        } else {
+            if (!microservice.values.updateChecksum) {
+                throw new ServiceError('noPreinstallCheck', 'The update was not reviewed. Please fetch the update information first.');
+            }
+            const found = await this.getPendingUpdate(id);
+            if (!found) {
+                throw new ServiceError('badData', 'There is no newer version of this service to install.');
+            }
+            pending = found;
         }
 
         const { data: response, configurationPath, icon } = await this._readInstallation(microservice);
-        if (this._installationChecksum(response, pending.version) !== String(microservice.values.updateChecksum)) {
-            throw new ServiceError('invalidChecksum', 'The update changed since it was reviewed. Please review it again.');
+        const consent = reconcile ? microservice.values.installationChecksum : microservice.values.updateChecksum;
+        if (this._installationChecksum(response, pending.version) !== String(consent)) {
+            throw new ServiceError('invalidChecksum', reconcile
+                ? 'The image does not hash to the consent the deployed record carries — review and update through the UI instead.'
+                : 'The update changed since it was reviewed. Please review it again.');
         }
 
         // A version is allowed to move the folder it keeps its configuration in, so the record
@@ -767,7 +993,10 @@ class MicroserviceService {
         }
 
         const serviceHid = microservice._hid.toString();
-        const installedVersion = this._installedVersionOf(microservice);
+        // The migration lower bound: what was completed BEFORE this run. A reconcile cannot read
+        // it off the record — the deployed installedVersion already states the target — so it
+        // brings the environment-local marker instead.
+        const installedVersion = reconcile ? reconcile.fromVersion : this._installedVersionOf(microservice);
         const updateRun = ServiceInstallDocumentService.getInstance();
         updateRun.start(serviceHid, microservice.name, UPDATE_STEPS);
 
@@ -857,9 +1086,10 @@ class MicroserviceService {
             updateRun.setStep(serviceHid, 'candidate', 'running');
             let candidateId = '';
             try {
+                const gateSince = Date.now();
                 candidateId = await this._runCandidate(this._getMicroserviceById(id));
                 updateRun.log(serviceHid, `Candidate container started — waiting for version ${pending.version} to report itself.`);
-                const reported = await this._awaitVersionReport(serviceHid, pending.version);
+                const reported = await this._awaitVersionReport(serviceHid, pending.version, gateSince);
                 await this._runtime.remove(candidateId).catch(() => undefined);
                 if (!reported) {
                     throw new ServiceError(
@@ -933,8 +1163,13 @@ class MicroserviceService {
         const updated = current.values;
         updated.version = pending.version;
         updated.installedVersion = pending.version;
-        updated.installationChecksum = String(updated.updateChecksum ?? '');
-        updated.updateChecksum = undefined;
+        if (!reconcile) {
+            // Consent given for the update is consent recorded for the installation. A reconcile
+            // ran UNDER the recorded installation consent — moving an (empty) updateChecksum over
+            // it would blank the very consent it verified against.
+            updated.installationChecksum = String(updated.updateChecksum ?? '');
+            updated.updateChecksum = undefined;
+        }
         updated.containerId = containerId;
         if (updatedIconHid) {
             updated.icon = updatedIconHid;
@@ -949,6 +1184,7 @@ class MicroserviceService {
         }
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
         this._invalidatePendingUpdates();
+        await this._recordLocalServiceVersion(current.values.name, pending.version);
 
         updateRun.setStep(serviceHid, 'nodeTypes', 'running');
         NodeTypeService.getInstance().registerServiceNodeTypes();
@@ -1040,14 +1276,22 @@ class MicroserviceService {
      * that actually came up. Nothing here asks the container; the answer arrives on the register
      * endpoint and lands in the record, which is what this polls.
      */
-    private async _awaitVersionReport(serviceHid: string, version: string): Promise<boolean> {
+    private async _awaitVersionReport(serviceHid: string, version: string, since: number): Promise<boolean> {
         const timeout = Number(getContainerRuntimeConfig().updateConfirmTimeoutMs ?? 90_000);
         const interval = Math.max(250, Math.min(2_000, Math.floor(timeout / 30)));
         const deadline = Date.now() + timeout;
 
-        while (Date.now() < deadline) {
+        // A report only counts when it ARRIVED after the candidate started: a yml-deployed record
+        // already carries the target as its version, and trusting the field alone would pass the
+        // gate before the candidate ever booted — swapping in an image that never proved itself.
+        const reported = (): boolean => {
             const current = this.getMicroserviceById(serviceHid);
-            if (String(current?.values.version ?? '') === version) {
+            return String(current?.values.version ?? '') === version
+                && (this._registrationTimes.get(serviceHid) ?? 0) > since;
+        };
+
+        while (Date.now() < deadline) {
+            if (reported()) {
                 return true;
             }
             await new Promise((resolve) => setTimeout(resolve, interval));
@@ -1056,7 +1300,7 @@ class MicroserviceService {
         // One last look after the deadline: a report that raced the final sleep is a boot that
         // succeeded, and calling it a timeout would leave the record claiming a version nothing
         // runs — the worse mistake of the two.
-        return String(this.getMicroserviceById(serviceHid)?.values.version ?? '') === version;
+        return reported();
     }
 
 
@@ -1230,20 +1474,31 @@ class MicroserviceService {
         }
     }
 
-    private async _performInstall(id: string) {
+    private async _performInstall(id: string, reconcile?: boolean) {
         const microservice = this._getMicroserviceById(id);
         const { data: response, icon } = await this._readInstallation(microservice);
 
         if (!microservice.installationChecksum) {
             throw new ServiceError('noPreinstallCheck', 'The installation was not checked before. Please get install information first.');
         }
-        
-        if (microservice.installed) {
+
+        // A reconcile converges a record that CLAIMS installed into an environment that is not —
+        // the deployed yml said so, this host has none of it. Everything below is retry-idempotent
+        // already; only this guard knows the difference.
+        if (microservice.installed && !reconcile) {
             throw new ServiceError('alreadyInstalled', 'Microservice already installed!');
         }
 
+        // What this install is FOR. A fresh install targets what the package says it is; a
+        // reconcile targets what the deployed record consented to — `version` is registration-
+        // owned, and the surviving old container of a half-environment re-registers its own over
+        // it, which must not be able to wedge the consent compare.
+        const targetVersion = reconcile
+            ? String(microservice.values.installedVersion ?? microservice.values.version ?? '')
+            : String(microservice.values.version ?? '');
+
         // Check if installation configuration is still the same
-        if (this._installationChecksum(response, String(microservice.values.version ?? '')) !== String(microservice.installationChecksum)) {
+        if (this._installationChecksum(response, targetVersion) !== String(microservice.installationChecksum)) {
             throw new ServiceError('invalidChecksum', 'The installation configuration is not the same transmitted via getInstallInfo');
         }
 
@@ -1429,7 +1684,7 @@ class MicroserviceService {
             await applyServiceMigrations(
                 microservice.name,
                 response.migrations,
-                { to: String(microservice.version) },
+                { to: targetVersion },
                 (event) => installRun.operation(serviceHid, event),
             );
             installRun.setStep(serviceHid, 'migrations', 'done');
@@ -1505,7 +1760,7 @@ class MicroserviceService {
         newMicroservice.installed = true;
         // The configuration now matches what this container reports. From here the two only drift
         // apart again when a newer image registers, and that difference is the pending update.
-        newMicroservice.installedVersion = microservice.values.version;
+        newMicroservice.installedVersion = targetVersion;
         if (iconAssetHid) {
             newMicroservice.icon = iconAssetHid;
         } else if (!icon && String(newMicroservice.icon ?? '')) {
@@ -1531,6 +1786,7 @@ class MicroserviceService {
 
         // save to configuration
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
+        await this._recordLocalServiceVersion(microservice.name, newMicroservice.installedVersion);
 
         // Make the service's workflow node types available immediately —
         // registration is idempotent and refreshes already known service
