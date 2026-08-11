@@ -146,6 +146,38 @@ describe('Mongo Adapter Tests', () => {
         expect(result).toEqual(newDataComplex.values);
     });
 
+    it('_removeMongoId does not crash on a null inside an array (dangling reference target)', () => {
+        // Regression: _populate writes null into a `multiple` reference array for
+        // a dangling target; typeof null === "object" reached elem.constructor and
+        // threw, taking down every read of the collection.
+        const adapter = MongoAdapter.getInstance() as unknown as {
+            _removeMongoId: (data: Record<string, unknown>) => Record<string, unknown>;
+        };
+
+        const withNullInArray = {
+            _id: "abc",
+            name: "keep",
+            roles: ["Role.1", null, "Role.2"],
+            nested: [{ _id: "x", value: "v" }],
+        };
+
+        let result: Record<string, unknown> | undefined;
+        expect(() => { result = adapter._removeMongoId(withNullInArray); }).not.toThrow();
+        // null is preserved, _id stripped, object elements still recursed.
+        expect(result).toEqual({
+            name: "keep",
+            roles: ["Role.1", null, "Role.2"],
+            nested: [{ value: "v" }],
+        });
+    });
+
+    it('_removeMongoId does not crash on a top-level null value', () => {
+        const adapter = MongoAdapter.getInstance() as unknown as {
+            _removeMongoId: (data: Record<string, unknown>) => Record<string, unknown>;
+        };
+        expect(() => adapter._removeMongoId({ _id: "abc", ref: null, name: "keep" })).not.toThrow();
+    });
+
 
     it('should not create a unique field with same entries', async () => {
         const data = simpleSchema.build({

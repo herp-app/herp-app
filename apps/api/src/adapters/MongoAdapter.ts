@@ -388,11 +388,15 @@ class MongoAdapter implements StorageAdapter {
                 const sub = d[key];
                 if (Array.isArray(sub)) {
                     sub.forEach((elem, index) => {
-                        if (typeof elem === "object" && elem.constructor.name === "Object") {
+                        // typeof null === "object", and null has no constructor —
+                        // a dangling reference target (mongoose transforms it to
+                        // null inside a `multiple` array) would throw here and take
+                        // down every read of the collection.
+                        if (elem !== null && typeof elem === "object" && elem.constructor?.name === "Object") {
                             d[key][index] = this._removeMongoId(elem as IValues);
                         }
                     });
-                } else if (typeof sub === "object" && sub.constructor.name === "Object") {
+                } else if (typeof sub === "object" && sub.constructor?.name === "Object") {
                     d[key] = this._removeMongoId(sub as IValues);
                 }
             }
