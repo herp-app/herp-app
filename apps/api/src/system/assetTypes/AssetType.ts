@@ -10,7 +10,7 @@ export interface IAssetType extends OverrideKeys<IAssetTypeBase, {
 /**
  * The definition of a file purpose (print file, website image, GPX track …):
  * accepted extensions, author-defined metadata fields, viewer binding and
- * preview service. Persisted as a yml configuration; file instances are
+ * preview app. Persisted as a yml configuration; file instances are
  * Asset content records typed by this definition.
  * See notes/FILE_MANAGEMENT_PLAN.md.
  */

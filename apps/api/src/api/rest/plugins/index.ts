@@ -6,7 +6,7 @@ import { pluginStatic } from "./static.js";
 import { pluginCookie } from "./cookie.js";
 import { pluginApiKey } from "./apiKey.js";
 import { pluginAuth } from "./auth.js";
-import { pluginServiceProxy } from "./serviceProxy.js";
+import { pluginServiceProxy } from "./appProxy.js";
 import { pluginDevUiProxy } from "./devUiProxy.js";
 import { pluginTenant } from "./tenant.js";
 import { pluginMultipart } from "./multipart.js";

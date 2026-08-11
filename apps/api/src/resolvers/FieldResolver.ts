@@ -1,3 +1,4 @@
+import type { IFieldMigrationDecision } from "herp-types";
 import type { IFields } from "../system/fields/fields/index.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
@@ -8,7 +9,6 @@ import FieldService from "../system/fields/FieldService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
-import EventLogService from "../system/eventLogs/EventLogService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Field",
@@ -138,12 +138,6 @@ class FieldResolver {
         });
         const fieldToReturn = await FieldService.getInstance().createField(fieldToCreate.values as IFields, source);
 
-        EventLogService.getInstance().emit({
-            source: ["field", field.fieldType, fieldToReturn.name],
-            action: "create",
-            name: "field:create",
-            payload: {data: fieldToReturn._hid.toString()},
-        });
 
         const populatedFieldToReturn = await populateByLevel({data: fieldToReturn, exclude: [["bundle"]]});
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldToReturn);
@@ -158,7 +152,7 @@ class FieldResolver {
      * @return {*}  {Promise<Field>}
      * @memberof FieldResolver
      */
-    public async updateField(id: string, field: Partial<IField>, user: User, source: string = 'system'): Promise<Partial<IField>> {
+    public async updateField(id: string, field: Partial<IField>, user: User, source: string = 'system', decisions?: Array<IFieldMigrationDecision>): Promise<Partial<IField>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, field);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(field);
@@ -169,15 +163,10 @@ class FieldResolver {
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
         const fieldUpdateData = schemaUpdate.build(toUpdateWithPermission as IField, loadedField.values);
 
-        // perform the update and getting the complete data without handling permission back
-        const fieldToReturn = await FieldService.getInstance().updateField(id, fieldUpdateData.values as IFields, source);
+        // perform the update; `decisions` is side-band data-migration context, NOT part of the field
+        // schema — pass it straight through (schema.build above already dropped any non-schema key).
+        const fieldToReturn = await FieldService.getInstance().updateField(id, fieldUpdateData.values as IFields, source, decisions);
 
-        EventLogService.getInstance().emit({
-            source: ["field", fieldToReturn.name],
-            action: "update",
-            name: "field:update",
-            payload: {data: id},
-        });
 
         const populatedFieldToReturn = await populateByLevel({data: fieldToReturn, exclude: [["bundle"]]});
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldToReturn);

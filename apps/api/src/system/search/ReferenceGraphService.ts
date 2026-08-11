@@ -82,7 +82,7 @@ export default class ReferenceGraphService {
 
             // An entity can be flagged `search.enabled` while its content schema
             // failed to build (ContentService.init swallows the build error and
-            // skips it — e.g. a microservice entity with an unresolvable field).
+            // skips it — e.g. an app entity with an unresolvable field).
             // Tolerate that here too: skip the entity with a warning instead of
             // taking the whole boot down.
             let schema;

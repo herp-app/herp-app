@@ -1,7 +1,19 @@
-import type { IMigration } from 'herp-types';
+import type { IMigration, IMigrationOperation, IMigrationOperationEvent, ConfigChangeKind } from 'herp-types';
 import type MigrationAdapter from './MigrationAdapter.js';
 import MigrationTracker from './MigrationTracker.js';
 import { consoleLog, consoleError } from '../utils/helper.js';
+
+/** Reports each operation of a running migration. Optional — nothing depends on being observed. */
+export type MigrationProgress = (event: IMigrationOperationEvent) => void;
+
+/** What an operation touches, condensed into one readable fragment. */
+function describeTarget(operation: IMigrationOperation): string {
+    const params = operation.params as Record<string, unknown>;
+    return [params.entity, params.name ?? params.field, params.key, params.language]
+        .filter(Boolean)
+        .map(String)
+        .join(' · ');
+}
 
 /**
  * Executes migrations by running each operation through all registered adapters.
@@ -34,6 +46,12 @@ class MigrationExecutor {
     }
 
 
+    /** Whether any registered adapter would run this action — false means a typo'd or unknown one. */
+    public supportsAction(action: IMigrationOperation['action']): boolean {
+        return this._adapters.some((adapter) => adapter.supports(action));
+    }
+
+
     /**
      * Executes a list of migrations in order.
      * Each migration's operations are run through all adapters.
@@ -41,12 +59,12 @@ class MigrationExecutor {
      *
      * @returns The number of migrations successfully applied
      */
-    public async execute(migrations: IMigration[]): Promise<number> {
+    public async execute(migrations: IMigration[], onOperation?: MigrationProgress): Promise<number> {
         let appliedCount = 0;
 
         for (const migration of migrations) {
             try {
-                await this._executeMigration(migration);
+                await this._executeMigration(migration, onOperation);
                 await this._tracker.markApplied(migration);
                 appliedCount++;
             } catch (error) {
@@ -64,54 +82,134 @@ class MigrationExecutor {
 
 
     /**
-     * Checks if any of the given operations would produce actual changes.
-     * Only adapters that implement hasChanges participate in the check.
-     * Adapters without hasChanges are skipped (they don't drive change detection).
+     * What each of these operations would do, in the order they were given.
+     *
+     * An adapter that does not implement `changeKind` makes no claim about its actions, so those
+     * come back `unknown` — the one answer that must never be confused with `unchanged`, since
+     * treating "I cannot tell" as "nothing to do" is how an operation gets silently skipped.
+     */
+    public async classifyOperations(operations: IMigration['operations']): Promise<Array<ConfigChangeKind>> {
+        const kinds: Array<ConfigChangeKind> = [];
+
+        for (const { action, params } of operations) {
+            const handlers = this._adapters.filter((adapter) => adapter.supports(action));
+
+            // Nobody would run it, so it would do nothing. Different from an adapter that runs it
+            // but cannot say what it does — that one is `unknown`, and `unknown` means "assume work".
+            if (!handlers.length) {
+                kinds.push('unchanged');
+                continue;
+            }
+
+            // An adapter without changeKind runs the operation but makes no claim about it. Its
+            // silence must never be outvoted by another adapter's "unchanged": the config yml
+            // matching says nothing about the data work a second adapter would still do.
+            const silentHandler = handlers.some((adapter) => typeof adapter.changeKind !== 'function');
+
+            let claimed: ConfigChangeKind | undefined;
+            for (const adapter of handlers) {
+                if (typeof adapter.changeKind !== 'function') continue;
+
+                const adapterKind = await adapter.changeKind(action, params);
+                // Several adapters may claim one action — a config write and a data migration for
+                // the same field. Any of them having work to do is work to do.
+                if (adapterKind !== 'unchanged') {
+                    claimed = adapterKind;
+                    break;
+                }
+                claimed = 'unchanged';
+            }
+
+            const kind: ConfigChangeKind = claimed === undefined || (claimed === 'unchanged' && silentHandler)
+                ? 'unknown'
+                : claimed;
+
+            kinds.push(kind);
+        }
+
+        return kinds;
+    }
+
+
+    /**
+     * Whether any of these operations would change anything.
+     *
+     * `unknown` counts as yes: an adapter that cannot say must not have its operations dropped.
      */
     public async wouldOperationsChange(operations: IMigration['operations']): Promise<boolean> {
-        for (const { action, params } of operations) {
-            for (const adapter of this._adapters) {
-                if (!adapter.supports(action)) continue;
-                if (typeof adapter.hasChanges !== 'function') continue;
-
-                if (await adapter.hasChanges(action, params)) return true;
-            }
-        }
-        return false;
+        const kinds = await this.classifyOperations(operations);
+        return kinds.some((kind) => kind !== 'unchanged');
     }
 
 
     /**
      * Executes a single migration through all adapters.
      */
-    private async _executeMigration(migration: IMigration): Promise<void> {
-        consoleLog(`Executing migration: ${migration._mid} (${migration.label})`);
+    /**
+     * Run operations without wrapping them in a migration.
+     *
+     * For state a caller already holds in another form — an app delivers its bundle as config
+     * files, and writing a migration for the operations derived from them would persist the same
+     * information twice, in a file that then competes with the config tree for being the truth.
+     * Nothing to track either: without a file on disk there is nothing a later boot could re-apply.
+     */
+    public async applyOperations(operations: IMigration['operations'], onOperation?: MigrationProgress): Promise<void> {
+        await this._runOperations(operations, undefined, onOperation);
+    }
 
-        for (const operation of migration.operations) {
+
+    private async _executeMigration(migration: IMigration, onOperation?: MigrationProgress): Promise<void> {
+        consoleLog(`Executing migration: ${migration._mid} (${migration.label})`);
+        await this._runOperations(migration.operations, migration._sourcePath, onOperation);
+    }
+
+
+    private async _runOperations(
+        operations: IMigration['operations'],
+        sourcePath: string | undefined,
+        onOperation?: MigrationProgress,
+    ): Promise<void> {
+        const total = operations.length;
+
+        for (const [position, operation] of operations.entries()) {
             const { action } = operation;
             // Forward the migration source path so adapters can resolve
             // relative file references (e.g. databaseScript.scriptPath).
-            const params = { ...operation.params, _sourcePath: migration._sourcePath };
+            const params = { ...operation.params, _sourcePath: sourcePath };
+            const progress = { index: position + 1, total, action, target: describeTarget(operation) };
 
-            for (const adapter of this._adapters) {
-                if (!adapter.supports(action)) continue;
+            try {
+                for (const adapter of this._adapters) {
+                    if (!adapter.supports(action)) continue;
 
-                const handler = adapter[action];
-                if (typeof handler !== 'function') {
-                    throw new Error(
-                        `Adapter "${adapter.name}" claims to support "${action}" but has no implementation`,
-                    );
+                    const handler = adapter[action];
+                    if (typeof handler !== 'function') {
+                        throw new Error(
+                            `Adapter "${adapter.name}" claims to support "${action}" but has no implementation`,
+                        );
+                    }
+
+                    try {
+                        await handler.call(adapter, params);
+                    } catch (error) {
+                        const msg = error instanceof Error ? error.message : String(error);
+                        throw new Error(
+                            `Adapter "${adapter.name}" failed on action "${action}": ${msg}`,
+                        );
+                    }
                 }
-
-                try {
-                    await handler.call(adapter, params);
-                } catch (error) {
-                    const msg = error instanceof Error ? error.message : String(error);
-                    throw new Error(
-                        `Adapter "${adapter.name}" failed on action "${action}": ${msg}`,
-                    );
-                }
+            } catch (error) {
+                // Report before rethrowing: the migration stops here, and an observer that only
+                // learns about successes would show the run as silently stalling.
+                onOperation?.({
+                    ...progress,
+                    status: 'failed',
+                    error: error instanceof Error ? error.message : String(error),
+                });
+                throw error;
             }
+
+            onOperation?.({ ...progress, status: 'done' });
         }
     }
 }

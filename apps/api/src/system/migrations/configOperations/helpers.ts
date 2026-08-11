@@ -7,7 +7,7 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext, BundleConfig, EntityConfig, FieldConfig } from './types.js';
-import type { IMigrationOperationParams } from 'herp-types';
+import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 
 
 export async function writeYaml(filePath: string, data: unknown): Promise<void> {
@@ -71,6 +71,8 @@ export async function createEntityFile(
     label: string,
     description?: string,
     entityHid?: string,
+    /** The entity's remaining configuration keys, already filtered by the caller. */
+    extraValues?: Record<string, unknown>,
 ): Promise<void> {
     const hid = entityHid || generateNewId('Entity').toString();
     const entityData: EntityConfig = {
@@ -82,6 +84,9 @@ export async function createEntityFile(
         fields: {},
     };
     if (description) entityData.description = description;
+    for (const [key, value] of Object.entries(extraValues ?? {})) {
+        entityData[key] = value;
+    }
 
     const dirPath = Path.join(ctx.configurationsPath, bundleName, pluralizeType('entity'));
     await Fs.promises.mkdir(dirPath, { recursive: true });
@@ -139,6 +144,20 @@ export async function ensureStandaloneField(
         return;
     }
 
+    // The hid missed, but the NAME may still be taken: the file below is written by name, and in a
+    // shared bundle a different field under the same name — the operator's, or another app's —
+    // would be silently replaced, leaving every entity that references the old hid dangling.
+    const collision = await ctx.fileAdapter.findFile<FieldConfig>(
+        ctx.configurationsPath,
+        { type: 'field', name: fieldName, bundle: bundleHid },
+    );
+    if (collision) {
+        throw new Error(
+            `Field "${fieldName}" already exists in bundle "${bundleName}" under a different id `
+            + `(${collision.data._hid} vs ${String(params._hid)}) — refusing to overwrite it`,
+        );
+    }
+
     const fieldHid = (params._hid as string) || generateNewId(`Field__${fieldType}`).toString();
     const fieldData: FieldConfig = {
         _hid: fieldHid,
@@ -167,22 +186,28 @@ export async function ensureStandaloneField(
 
 /**
  * Shared change detection for generic ensure* operations (form, view, display, etc.).
- * Compares the given params against the existing config file on disk.
- * Returns true if any of the listed fields would change, or if the config doesn't exist yet.
+ *
+ * Answers what the operation would *do* rather than merely whether it would do something. The
+ * distinction is the whole point of a review: an operator looking at an update wants to see the two
+ * or three objects that actually change, and telling "creates" from "rewrites" from "nothing" is
+ * what turns a list of everything a package contains into that.
+ *
+ * The fields listed are the ones the matching `ensureX` writes — they have to stay in step, or this
+ * reports "unchanged" for a difference that is then written anyway.
  */
-export async function configHasChanges(
+export async function configChangeKind(
     ctx: ConfigOperationContext,
     type: string,
     params: IMigrationOperationParams,
     fields: string[],
-): Promise<boolean> {
+): Promise<ConfigChangeKind> {
     let bundleHid: string;
     try {
         bundleHid = type === 'bundle'
             ? ''
             : (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
     } catch {
-        return true; // Bundle not found → would create
+        return 'create'; // Bundle not found → nothing of this exists yet
     }
 
     const identifiers = type === 'bundle'
@@ -194,16 +219,30 @@ export async function configHasChanges(
         identifiers,
     );
 
-    if (!existing) return true; // Would create new config
+    if (!existing) return 'create';
 
     const data = existing.data as Record<string, unknown>;
     for (const field of fields) {
         if (params[field] !== undefined && !_.isEqual(data[field], params[field])) {
-            return true;
+            // A cleared value and an absent key mean the same thing: the writers delete the yml
+            // key when a value is cleared, so this pairing reported as "update" would produce a
+            // fresh no-op migration on every single save, forever.
+            if (data[field] === undefined && isClearedValue(params[field])) {
+                continue;
+            }
+            return 'update';
         }
     }
 
-    return false;
+    return 'unchanged';
+}
+
+/** Empty in every shape a designer payload clears to — the values whose yml key a writer deletes. */
+function isClearedValue(value: unknown): boolean {
+    return value === null
+        || value === ''
+        || (Array.isArray(value) && value.length === 0)
+        || (_.isPlainObject(value) && Object.keys(value as object).length === 0);
 }
 
 

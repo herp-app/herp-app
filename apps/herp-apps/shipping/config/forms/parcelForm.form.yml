@@ -1,0 +1,41 @@
+_hid: Form.69131d56b1a75016b8d8ba1c
+type: form
+bundle: Bundle.691304f599c1f62ba23b1d61
+name: parcelForm
+label: Parcel
+entity: Entity.69131d39b1a75016b8d8aadf
+layouts:
+  - layout: Layout.70866b7a6a08f4edbfecbd41
+    slots:
+      - slotId: bottom
+        element:
+          field:
+            fieldReference: Field__reference.691345e9b97b5e9d2a8e10ac
+      - slotId: bottom
+        element:
+          field:
+            fieldReference: Field__number.69132063b1a75016b8d8c2eb
+      - slotId: bottom
+        element:
+          field:
+            fieldReference: Field__number.69132063b1a75016b8d8c233
+      - slotId: bottom
+        element:
+          field:
+            fieldReference: Field__number.69132063b1a75016b8d8c17b
+      - slotId: bottom
+        element:
+          field:
+            fieldReference: Field__number.69132063b1a75016b8d8c0c3
+      - slotId: bottom
+        element:
+          field:
+            fieldReference: Field__number.691346589e08425474a175cc
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__document.691336926c022cd8a14cff39
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__document.691324203641b19fa39e8df3

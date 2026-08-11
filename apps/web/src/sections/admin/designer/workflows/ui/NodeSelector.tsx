@@ -10,7 +10,7 @@ import { WorkflowNodePreview } from '../nodes/WorkflowNode';
 import { NODE_DRAG_MIME } from '../workflowMapping';
 
 /** Palette group order (mirrors the execution mental model). */
-const GROUP_ORDER: NodeTypeGroup[] = ['trigger', 'data', 'logic', 'calculation', 'service', 'utility'];
+const GROUP_ORDER: NodeTypeGroup[] = ['trigger', 'data', 'logic', 'calculation', 'app', 'utility'];
 
 export interface NodeSelectorProps {
     /** Restricts the offered node types (e.g. the placeholder pickers only

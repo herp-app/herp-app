@@ -1,0 +1,475 @@
+import type { IApp } from '../system/apps/App.js';
+import type { ISchema } from '../system/schemas/ISchema.js';
+import type { IListResponse, IListSort } from '../system/utils/query/IQuery.js';
+import type { IFilter } from '../system/filters/Filter.js';
+import PermissionService from '../system/permissions/PermissionService.js';
+import User from '../system/user/User.js';
+import _ from 'lodash';
+import AppSchema from '../system/apps/AppSchema.js';
+import AppService from '../system/apps/AppService.js';
+import FilterService from '../system/filters/FilterService.js';
+import { populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
+import SchemaService from '../system/schemas/SchemaService.js';
+import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser.js';
+import type { AppInstallDocument } from '../system/apps/AppInstallDocument.js';
+import AppInstallDocumentService from '../system/apps/AppInstallDocument.js';
+
+const permissionRead = PermissionService.getInstance().createPermission({
+    label: 'List apps',
+    type: "allow",
+    schema: `App`,
+    actions: ['read'],
+});
+
+const permissionInstall = PermissionService.getInstance().createPermission({
+    label: 'Register/Install an app',
+    type: "allow",
+    schema: `App`,
+    actions: ['install'],
+});
+
+const permissionTasks = PermissionService.getInstance().createPermission({
+    label: 'Run a task of an app',
+    type: "allow",
+    schema: `App`,
+    actions: ['task'],
+});
+
+/**
+ * Service singleton to work with apps
+ *
+ * @class AppResolver
+ */
+class AppResolver {
+    private static instance: AppResolver;
+
+    /**
+     * Creates an instance of AppResolver.
+     * @memberof AppResolver
+     */
+    private constructor() {
+        const permissionService = PermissionService.getInstance();
+        permissionService.register(permissionRead);
+        permissionService.register(permissionInstall);
+    }
+
+    public static getInstance(): AppResolver {
+        if (!AppResolver.instance) {
+            AppResolver.instance = new AppResolver();
+        }
+
+        return AppResolver.instance;
+    }
+
+    /**
+     * Returns all registered apps with permission check
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Array<IApp>>}
+     * @memberof AppResolver
+     */
+    public async getApps(args: {
+        user: User;
+        filter?: IFilter<IApp>, 
+        limit?: number; 
+        skip?: number; 
+        sort?: IListSort;
+    }): Promise<IListResponse<Partial<IApp>>> {
+        const { user, limit, skip, sort } = args;
+        const roles = await user.getRoles();
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const schema = SchemaService.getInstance().getSchema("app");
+        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
+        const filterMask: IFilter = {
+            _hid: "",
+            fields: {
+                deleted: {$ne: true},
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
+        };
+        const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
+
+        const apps = AppService.getInstance().getApps({ filter, limit, sort, skip });
+
+        return {
+            data: permissionReadChecker.applyPermissionOnContents(apps.data),
+            length: apps.length,
+        };
+    }
+
+    /**
+     * Returns a specific App by id for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<App>}
+     * @memberof AppResolver
+     */
+    public async getServiceById(id: string, user: User): Promise<Partial<IApp>> {
+        const roles = await user.getRoles();
+
+        // check general read permission
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const app = AppService.getInstance().getAppById(id);
+
+        return  app ? permissionReadChecker.applyPermissionOnContent(app) : undefined;
+    }
+
+    /**
+     * register a new app in the system with permission check
+     *
+     * @param {IApp} appConfiguration
+     * @param {User} user
+     * @memberof AppResolver
+     */
+    public async registerApp(appConfiguration: IApp, user: User) {
+        const registeredApp = await AppService.getInstance().registerApp(appConfiguration);
+        return registeredApp.cloneValues();
+    }
+
+    /**
+     * Join the live document of an app's installation.
+     *
+     * Gated by the install permission — whoever may start one may watch it, including one started
+     * by someone else, which is the point: a second administrator opening the page sees that an
+     * installation is already under way instead of triggering a second.
+     *
+     * Creating the instance before seeding it is deliberate. The reverse order has a gap in which
+     * the installation's publish is still a no-op while the read already returned the older state,
+     * and a run finishing in that gap would leave the document stale forever.
+     */
+    public async joinInstallDocument(user: User, appHid: string): Promise<{ room: AppInstallDocument; userDoc: SharedDocumentUser }> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        const app = AppInstallDocumentService.getInstance();
+        const room = app.getOrCreate(appHid);
+
+        // Seeds an observer joining while a run is going on, and one joining long after it ended —
+        // the last run is kept precisely so a failure stays readable.
+        const run = app.getRun(appHid);
+        if (run) {
+            room.setInitialDocument(JSON.parse(JSON.stringify(run)));
+        }
+
+        const userDoc = await room.join(user);
+        return { room, userDoc };
+    }
+
+
+    /**
+     * returns all information's of an installation process with permission check
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*}
+     * @memberof AppResolver
+     */
+    public async getInstallInfos(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().getInstallInfo(id);
+    }
+
+    /**
+     * What a pending update would apply, with permission check.
+     *
+     * Same gate as installing: whoever may install may update, and both are the moment the operator
+     * sees what an app brings before agreeing to it.
+     */
+    public async getUpdateInfos(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().getUpdateInfo(id);
+    }
+
+
+    /**
+     * Pending updates across all installed apps — the list's badge feed. Read-only.
+     */
+    public async getPendingUpdates(user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        return await AppService.getInstance().getPendingUpdates();
+    }
+
+    /**
+     * Whether a newer version is waiting, without arming anything.
+     *
+     * Deliberately separate from {@link getUpdateInfos}: that one reads the whole package and
+     * records the operator's consent to it, which is far too much for a page that only wants to
+     * know whether to offer an update at all.
+     */
+    public async getPendingUpdate(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const pending = await AppService.getInstance().getPendingUpdate(id);
+        return pending ?? { pending: false };
+    }
+
+
+    /**
+     * Fetch the app's image again and report what came with it.
+     *
+     * Needs the install permission although it changes nothing about the app: it pulls, and
+     * pulling is reaching out to a registry with this instance's credentials. Reading whether an
+     * update exists afterwards is free — the answer sits in the image on disk.
+     *
+     * `{ pending: false }` is the answer to "is there anything new?" being no. Worth saying out loud
+     * rather than showing an empty dialog that looks like nothing happened.
+     */
+    public async checkForUpdate(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        const pending = await AppService.getInstance().checkForUpdate(id);
+        return pending ?? { pending: false };
+    }
+
+
+    /**
+     * applies a pending update with permission check
+     */
+    public async updateApp(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().updateApp(id);
+    }
+
+
+    /**
+     * installs a registered app with permission check
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*} 
+     * @memberof AppResolver
+     */
+    public async installApp(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().installApp(id);
+    }
+
+
+    /**
+     * Add a core-managed app (pull image + run container). Provisioning is an install-tier
+     * operation, so it is gated by the install permission.
+     *
+     * @param input image reference, unique network name, optional pull source
+     * @param {User} user
+     * @memberof AppResolver
+     */
+    public async addManagedApp(input: { image: string; name?: string; pullSource?: string }, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().addManagedApp(input);
+    }
+
+    /**
+     * The polled provisioning view of a managed-app add (ordered steps + logs). The add dialog
+     * polls this; gated like provisioning.
+     *
+     * @param {string} provisioningId
+     * @param {User} user
+     * @memberof AppResolver
+     */
+    public async getProvisioning(provisioningId: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().getProvisioning(provisioningId);
+    }
+
+    /**
+     * Remove a provisioning's container (cleanup after a failed/timed-out add).
+     *
+     * @param {string} provisioningId
+     * @param {User} user
+     * @memberof AppResolver
+     */
+    public async removeProvisioning(provisioningId: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        await AppService.getInstance().removeProvisioning(provisioningId);
+        return { removed: true };
+    }
+
+    /**
+     * Start a managed app's container — operational control, gated like running a task.
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof AppResolver
+     */
+    public async startService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return (await AppService.getInstance().startService(id)).cloneValues();
+    }
+
+    /**
+     * Stop a managed app's container.
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof AppResolver
+     */
+    public async stopService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return (await AppService.getInstance().stopService(id)).cloneValues();
+    }
+
+    /**
+     * Restart a managed app's container.
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof AppResolver
+     */
+    public async restartService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return (await AppService.getInstance().restartService(id)).cloneValues();
+    }
+
+    /**
+     * Recreate a managed app's container from the image as it is on this host.
+     *
+     * Install-level, not task-level: unlike a restart this brings whatever the tag holds *now* to
+     * execution, which is the same trust decision installing is.
+     */
+    public async redeployService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().redeployService(id);
+    }
+
+    /**
+     * Re-apply the delivered configuration under the consent on record — drift repair.
+     */
+    public async reapplyConfiguration(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().reapplyConfiguration(id);
+    }
+
+    /**
+     * Uninstall an app — the installation backwards; data and configuration stay.
+     *
+     * Same gate as installing: granting and revoking an app's access are the same decision.
+     */
+    public async uninstallService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await AppService.getInstance().uninstallService(id);
+    }
+
+    /**
+     * Remove a not-installed app's record from the list.
+     */
+    public async removeService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        await AppService.getInstance().removeService(id);
+        return { removed: true };
+    }
+
+    /**
+     * Live docker state of a managed app's container — a read-level poll for the manage page.
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof AppResolver
+     */
+    public async getContainerState(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        return await AppService.getInstance().getContainerState(id);
+    }
+
+    /**
+     * Checks the status of a specific task of an app
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*}
+     * @memberof AppResolver
+     */
+    public async getTaskStatus(id: string, taskName: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return await AppService.getInstance().getTaskStatus(id, taskName);
+    }
+
+
+    /**
+     * On-demand liveness probe of a registered app. A read-level
+     * operation — it only pings the app's /health and reports back.
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof AppResolver
+     */
+    public async checkHealth(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        return await AppService.getInstance().checkHealth(id);
+    }
+
+
+    /**
+     * Checks the status of a specific task of an app
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*} 
+     * @memberof AppResolver
+     */
+    public async startTask(id: string, taskName: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return await AppService.getInstance().startTask(id, taskName);
+    }
+    
+
+    /**
+     * Returns the schema of an app
+     * @param user 
+     * @returns 
+     */
+    public async getAppSchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {
+        const schema = new AppSchema();
+        const filterFormSchema = FilterService.getInstance().getFilterFormSchema(schema).getDefinition();
+
+        return {
+            schema: await populateSchemaWidgets(schema.getDefinition()),
+            filterSchema: await populateSchemaWidgets(filterFormSchema),
+        };
+    }
+}
+
+export default AppResolver;

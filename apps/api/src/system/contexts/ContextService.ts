@@ -87,7 +87,7 @@ class ContextService {
      * isomorphic context resolution (resolveContextValue is the shared
      * implementation from herp-context).
      *
-     * Use for jobs/services that resolve expressions in the scope of a specific
+     * Use for jobs/apps that resolve expressions in the scope of a specific
      * context (e.g. a workflow run): pass it via
      * `schema.build(data, old, { resolverContext })`. Absent key/value ⇒ the
      * expression's fallback, exactly like the FE.

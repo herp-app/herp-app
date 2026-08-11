@@ -6,10 +6,13 @@ import type { IMigration, IVersionManifest } from 'herp-types';
 import MigrationLoader from './MigrationLoader.js';
 import MigrationTracker from './MigrationTracker.js';
 import MigrationExecutor from './MigrationExecutor.js';
+import type { MigrationProgress } from './MigrationExecutor.js';
 import type MigrationAdapter from './MigrationAdapter.js';
-import { consoleLog, consoleWarn } from '../utils/helper.js';
+import { consoleError, consoleLog, consoleWarn } from '../utils/helper.js';
+import { configEvents } from './configEventSource.js';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
+import { isConfigOnlyMigration } from './migrationClassification.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
@@ -24,6 +27,23 @@ class MigrationService {
     private _loader: MigrationLoader;
     private _tracker: MigrationTracker;
     private _executor: MigrationExecutor;
+    /**
+     * The executor, for callers that need to ask what operations would do without running them.
+     *
+     * Exposed rather than proxied: a review classifies operations, and wrapping that in a method
+     * here would only restate `classifyOperations` under a second name.
+     */
+    public get executor(): MigrationExecutor {
+        return this._executor;
+    }
+
+    /**
+     * The tracker, for callers that record applied work under an identity of their own — an app
+     * update marks each shipped migration it ran, so a retry can skip what already happened.
+     */
+    public get tracker(): MigrationTracker {
+        return this._tracker;
+    }
     private _configurationsPath: string;
 
     private constructor() {
@@ -110,6 +130,31 @@ class MigrationService {
         source: string,
         label: string,
         operations: IMigration['operations'],
+        onOperation?: MigrationProgress,
+        options?: { reloadConfiguration?: boolean },
+    ): Promise<IMigration | null> {
+        // One at a time, whoever calls: _getNextSequence reads disk and tracker before the file is
+        // written, so two concurrent saves — two designers, a designer racing an app install —
+        // would mint the same sequence and the same _mid.
+        return this._serialized(() => this._createAndApplyMigration(bundle, source, label, operations, onOperation, options));
+    }
+
+    /** All create-and-apply work chained; failures reach their caller, the chain itself never breaks. */
+    private _applyChain: Promise<unknown> = Promise.resolve();
+
+    private _serialized<T>(work: () => Promise<T>): Promise<T> {
+        const next = this._applyChain.then(work, work);
+        this._applyChain = next.catch(() => undefined);
+        return next;
+    }
+
+    private async _createAndApplyMigration(
+        bundle: string,
+        source: string,
+        label: string,
+        operations: IMigration['operations'],
+        onOperation?: MigrationProgress,
+        options?: { reloadConfiguration?: boolean },
     ): Promise<IMigration | null> {
         // Check if operations would actually change anything
         const wouldChange = await this._executor.wouldOperationsChange(operations);
@@ -130,45 +175,133 @@ class MigrationService {
         };
 
         // Save to disk
-        await this._saveMigrationToDisk(migration);
+        const savedPath = await this._saveMigrationToDisk(migration);
 
-        // Execute
-        await this._executor.execute([migration]);
+        // Execute. A failure takes the just-written file (and its tracker entry) back out: the file
+        // was saved before running so the migration is real the moment it acts, but left behind it
+        // would be re-offered at every boot, fail again, and wedge startup — the caller carries the
+        // error, the file must not carry it forever.
+        try {
+            await this._executor.execute([migration], onOperation);
+        } catch (error) {
+            await Fs.promises.unlink(savedPath).catch(() => undefined);
+            await this._tracker.clearMigrations([migration._mid]).catch(() => undefined);
+            throw error;
+        }
 
-        // Emit an EventLog change per touched config so the Resolver's per-hid
-        // `_cache` (and any other listener, incl. the frontend) is invalidated
-        // without a restart. Every config write — designer save or migration —
-        // funnels through here, so this is the one place that keeps the
-        // resolved-config cache coherent for ALL config types (display, form,
-        // fieldWidget, layout, menu, dashboard, …). Without it, services update
-        // their own cache but the Resolver keeps serving the stale embedded
-        // config (e.g. a display populates a just-edited widget from the stale
-        // cache, so the change only shows after a restart). Best-effort: a
-        // failed/early-boot EventLog just falls back to restart-time coherence.
+        // Off by default: a designer save already updated its own registry before calling this, and
+        // rebuilding all of them on every keystroke-save would be an absurd price for nothing. A
+        // caller that has no registry of its own — an app shipping migrations — asks for it.
+        if (options?.reloadConfiguration) {
+            await this._reloadConfiguration();
+        }
+
+        await this._emitConfigChanges(operations);
+
+        return migration;
+    }
+
+
+    /**
+     * Apply operations without writing a migration for them.
+     *
+     * For state the caller already holds in another form: an app delivers its bundle as config
+     * files, and the operations derived from them describe exactly what those files already say.
+     * Persisting them would put the same information in the configuration tree twice, in a file
+     * that then competes with the configs for being the truth — and the change history a migration
+     * exists for is already covered by the app's version and its own repository.
+     *
+     * Nothing is tracked either: without a file on disk there is nothing a later boot could
+     * re-apply, and no sequence number is consumed for a migration that does not exist.
+     *
+     * @returns whether anything was applied
+     */
+    public async applyConfigurationOperations(
+        operations: IMigration['operations'],
+        onOperation?: MigrationProgress,
+    ): Promise<boolean> {
+        if (!await this._executor.wouldOperationsChange(operations)) {
+            return false;
+        }
+
+        await this._executor.applyOperations(operations, onOperation);
+
+        // Unconditional here, unlike above: this method exists for callers that produce config files
+        // and nothing else — an app delivering its bundle — so there is no registry that already
+        // knows. Before the emit, never after: an observer that refetched on the event while the
+        // registries were still the old ones would cache that answer, and the web client holds
+        // configuration queries with staleTime Infinity.
+        await this._reloadConfiguration();
+        await this._emitConfigChanges(operations);
+        return true;
+    }
+
+
+    /**
+     * Bring the registries in line with the files these operations just wrote.
+     *
+     * Never fatal: the operations succeeded, the configuration on disk is correct, and a failure
+     * here costs a restart rather than the change itself.
+     */
+    private async _reloadConfiguration(): Promise<void> {
+        try {
+            const { default: ConfigurationDAO } = await import('../configurations/ConfigurationDAO.js');
+
+            // Only when this migration wrote into the tree the registries are actually built from.
+            // The two are the same directory in a running instance, but the path is injectable —
+            // a capture tool or a test points the executor at a directory of its own, and rebuilding
+            // the live registries because something happened somewhere else would be wrong twice
+            // over: pointless, and a rebuild writes back (a config missing an `_hid` gets one), so it
+            // would edit files the caller never asked about.
+            if (Path.resolve(this._configurationsPath) !== Path.resolve(ConfigurationDAO.getInstance().configurationDir)) {
+                return;
+            }
+
+            const { default: ConfigurationReloadService } = await import('../configurations/ConfigurationReloadService.js');
+            await ConfigurationReloadService.getInstance().reload();
+        } catch (e) {
+            consoleError('Reloading the configuration after a migration failed', e);
+        }
+    }
+
+
+    /**
+     * Announce every configuration this run touched.
+     *
+     * One source pattern for the whole system: `[type, bundleName, name]`, the same whether the
+     * change came from a designer, from an app delivering its bundle, or from an operator editing
+     * a yml and asking for a reload. Where the change came from is not something a listener should
+     * have to care about, and `useSystemEvents` matches on a prefix — so `["menu"]` follows every
+     * menu, `["menu","his"]` one bundle's, `["menu","his","shipping"]` a single one.
+     *
+     * Every config write funnels through this class, which is why this is the only emitter that has
+     * to exist. It runs *after* the registries have been brought in line, so the event means "come
+     * and get it" rather than "something is about to change".
+     *
+     * Best-effort: a failed or too-early EventLog costs a restart, not the change.
+     */
+    private async _emitConfigChanges(operations: IMigration['operations']): Promise<void> {
         try {
             const { default: EventLogService } = await import('../eventLogs/EventLogService.js');
             for (const op of operations) {
-                const hid = (op.params as { _hid?: unknown } | undefined)?._hid;
-                if (typeof hid !== 'string') continue;
-                const action = op.action.startsWith('remove') ? 'delete' : 'update';
-                // Derive the config type from the operation verb
-                // (ensureDisplay → display) so frontend listeners can subscribe
-                // per type, e.g. useSystemEvents(['config','display'], …).
-                const rawType = op.action.replace(/^(ensure|remove|create|add|rename)/, '');
-                const type = rawType ? rawType.charAt(0).toLowerCase() + rawType.slice(1) : '';
-                EventLogService.getInstance().emit({
-                    source: type ? ['config', type] : ['config'],
-                    action,
-                    name: `config:${action}`,
-                    payload: { data: hid },
-                });
+                // One operation can change two objects — adding a field writes the field and
+                // changes the entity that lists it — and each gets its own announcement.
+                for (const event of configEvents(op)) {
+                    EventLogService.getInstance().emit({
+                        source: event.source,
+                        action: event.action,
+                        name: `${event.source[0]}:${event.action}`,
+                        // Only ever a hid. It is also the last segment of the source, so a listener
+                        // keyed by path and one keyed by hid are both served; where the operation
+                        // names none, the path is the only identity there is.
+                        ...event.hid ? { payload: { data: event.hid } } : {},
+                    });
+                }
             }
         } catch {
             // EventLog unavailable — resolution still works; cache stays
             // restart-coherent only.
         }
-
-        return migration;
     }
 
 
@@ -188,8 +321,9 @@ class MigrationService {
 
 
     /**
-     * Checks version.yml against _herp_meta.
-     * If a version was bumped, deletes applied migration files for that bundle.
+     * Checks version.yml against _herp_meta. On a bundle version bump, squashes that bundle's
+     * config-only (idempotent-ensure) migrations — file + tracker entry — while leaving data
+     * migrations (mutative, run-once) untouched so they are never re-applied.
      */
     private async _handleVersionBumps(configurationsPath: string): Promise<void> {
         const versionFilePath = Path.join(configurationsPath, 'version.yml');
@@ -212,8 +346,10 @@ class MigrationService {
         const dbManifest = await this._tracker.getVersionManifest();
 
         if (!dbManifest) {
-            // First time: save current manifest to DB
-            await this._tracker.setVersionManifest(diskManifest);
+            // First time: save current manifest to DB. The apps map is environment-local (what
+            // THIS environment completed) — a version.yml that travelled with a deploy must never
+            // seed it.
+            await this._tracker.setVersionManifest({ ...diskManifest, apps: {} });
             return;
         }
 
@@ -229,8 +365,11 @@ class MigrationService {
 
             if (diskVersion && diskVersion !== dbVersion) {
                 consoleLog(`Version bump detected for bundle "${bundle}": ${dbVersion || 'none'} → ${diskVersion}`);
-                await this._cleanupMigrations(bundle, configurationsPath);
-                await this._tracker.clearMigrationsForBundle(bundle);
+                // Squash only config-only (idempotent) migrations; data migrations keep their file
+                // and tracker entry so they stay run-once. File deletion and tracker clearing use
+                // the same set of mids to stay in sync.
+                const clearedMids = await this._cleanupMigrations(bundle, configurationsPath);
+                await this._tracker.clearMigrations(clearedMids);
             }
         }
 
@@ -239,15 +378,19 @@ class MigrationService {
             consoleLog(`HERP core version bump: ${dbManifest.herp} → ${diskManifest.herp}`);
         }
 
-        // Update DB manifest to match disk
-        await this._tracker.setVersionManifest(diskManifest);
+        // Update DB manifest to match disk — but the apps map stays the DB's: it records what
+        // this environment completed, which no deployed file knows.
+        await this._tracker.setVersionManifest({ ...diskManifest, apps: dbManifest.apps ?? {} });
     }
 
 
     /**
-     * Deletes applied migration files from disk for a bundle.
+     * Deletes the CONFIG-ONLY migration files of a bundle from disk (the idempotent-ensure squash);
+     * data-bearing migrations are left in place. Returns the `_mid`s of the files it deleted so the
+     * caller can clear exactly those from the tracker.
      */
-    private async _cleanupMigrations(bundle: string, configurationsPath: string): Promise<void> {
+    private async _cleanupMigrations(bundle: string, configurationsPath: string): Promise<string[]> {
+        const clearedMids: string[] = [];
         const migrationDirs = [
             Path.join(configurationsPath, bundle, 'migrations'),
             Path.join(configurationsPath, '_migrations'),
@@ -265,12 +408,14 @@ class MigrationService {
                 if (entry.isFile() && entry.name.endsWith('.migration.yml')) {
                     const fullPath = Path.join(dir, entry.name);
                     try {
-                        // Only delete if this migration belongs to the bundle being cleaned
                         const content = await Fs.promises.readFile(fullPath, 'utf-8');
                         const parsed = yaml.load(content) as IMigration;
-                        if (parsed?.bundle === bundle) {
+                        // Squash only config-only migrations of this bundle; keep data-bearing ones
+                        // (their tracker entry is the run-once guard).
+                        if (parsed?.bundle === bundle && isConfigOnlyMigration(parsed)) {
                             await Fs.promises.unlink(fullPath);
-                            consoleLog(`Deleted migration file: ${entry.name}`);
+                            clearedMids.push(parsed._mid);
+                            consoleLog(`Deleted config migration file: ${entry.name}`);
                         }
                     } catch (error) {
                         consoleWarn(`Failed to cleanup migration file ${fullPath}: ${error}`);
@@ -278,6 +423,8 @@ class MigrationService {
                 }
             }
         }
+
+        return clearedMids;
     }
 
 
@@ -299,8 +446,10 @@ class MigrationService {
 
     /**
      * Saves a migration to disk as a YAML file.
+     *
+     * @returns the full path it was written to, so a failed execution can take it back out
      */
-    private async _saveMigrationToDisk(migration: IMigration): Promise<void> {
+    private async _saveMigrationToDisk(migration: IMigration): Promise<string> {
         const dirPath = Path.join(this._configurationsPath, migration.bundle, 'migrations');
         await Fs.promises.mkdir(dirPath, { recursive: true });
 
@@ -314,6 +463,7 @@ class MigrationService {
         const fullPath = Path.join(dirPath, filename);
         await Fs.promises.writeFile(fullPath, yaml.dump(migration));
         consoleLog(`Migration file created: ${filename}`);
+        return fullPath;
     }
 }
 

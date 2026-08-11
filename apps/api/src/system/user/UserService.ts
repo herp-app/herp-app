@@ -77,6 +77,99 @@ class UserService {
         return new User(userData, this._userSchema);
     }
 
+    /**
+     * Whether a user with this email exists.
+     *
+     * {@link getUserByEmail} throws when there is none, which makes it unusable as a question — and
+     * the app subsystem has one worth asking before it starts writing: an installed app
+     * whose own user has gone missing cannot have its permissions refreshed, and finding that out
+     * halfway through an update means the update stops with the configuration already applied.
+     */
+    async hasUserWithEmail(email: string): Promise<boolean> {
+        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
+        const mongoDbResults: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
+
+        return mongoDbResults.length === 1;
+    }
+
+    /**
+     * Remove an app's identity: every app-typed user under the address, each one's own
+     * role, and every api key those users issued — including strays accumulated by earlier failed
+     * installs, which is why this deliberately takes all matches rather than exactly one.
+     *
+     * Only `userType: app` accounts are touched — the same protection the install's reuse path
+     * carries: the address is derived from an attacker-choosable manifest name, and a staff account
+     * under it is never the app subsystem's to remove. Everything is a soft delete, which is
+     * also what invalidates the keys: authentication reads the `deleted` flag.
+     *
+     * @returns how many users were removed
+     */
+    public async deleteServiceUsers(email: string): Promise<number> {
+        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
+        const users: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
+        const apiKeysCollection = this._userApiKeysSchema.name.replace("Content__", "");
+
+        // "Not there any more" is done; every OTHER failure must propagate — and it must do so
+        // BEFORE the user record goes, because the user is the retry's only anchor: once it is
+        // soft-deleted, findDocuments no longer surfaces it, and a key whose deletion silently
+        // failed would stay a working credential no retry ever revisits.
+        const deleteIfPresent = async (collection: string, id: string): Promise<void> => {
+            try {
+                await MongoAdapter.getInstance().deleteDocumentById(collection, id);
+            } catch (error) {
+                // deleteDocumentById trips over the missing document's null result — that one
+                // case is success for an uninstall, not an error.
+                if (error instanceof TypeError) {
+                    return;
+                }
+                throw error;
+            }
+        };
+
+        let removed = 0;
+        for (const userData of users) {
+            const userTypes = userData.userType;
+            if (!Array.isArray(userTypes) || !userTypes.includes('app')) {
+                continue;
+            }
+
+            const userHid = String(userData._hid);
+
+            // The user's own role sits at the head of the list — createUser minted it there.
+            const ownRole = Array.isArray(userData.roles) ? userData.roles[0] : undefined;
+            if (ownRole) {
+                await deleteIfPresent(rolesCollectionName, String(ownRole));
+            }
+
+            const keyFilter = FilterService.getInstance().getFilterSchema(this._userApiKeysSchema).build({fields: {createdBy: {$eq: userHid}}});
+            const keys: Array<IValues> = await MongoAdapter.getInstance().findDocuments(apiKeysCollection, this._userApiKeysSchema, { filter: keyFilter });
+            for (const key of keys) {
+                await deleteIfPresent(apiKeysCollection, String(key._hid));
+            }
+
+            // Last, once everything hanging off the user is gone.
+            await MongoAdapter.getInstance().deleteDocumentById(userCollectionName, userHid);
+            removed += 1;
+        }
+
+        return removed;
+    }
+
+    /**
+     * How many users carry this email.
+     *
+     * Apart from {@link hasUserWithEmail} because a caller about to *reuse* a user has to tell the
+     * three answers apart: none (create one), exactly one (reuse it), several (refuse — duplicates
+     * from old failed installs need cleaning up, and quietly creating another would bury the
+     * problem deeper).
+     */
+    async countUsersWithEmail(email: string): Promise<number> {
+        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
+        const mongoDbResults: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
+
+        return mongoDbResults.length;
+    }
+
     async getRoleById(id: string): Promise<Role> {
         const mongoDbResult: IValues = await MongoAdapter.getInstance().findDocumentById(rolesCollectionName, id);
 
@@ -147,6 +240,45 @@ class UserService {
      * @return {*}
      * @memberof UserService
      */
+    /**
+     * Replace the permissions of an app's own role.
+     *
+     * An update may ask for more than the installation did, and the operator approves that in the
+     * review — but createUser was the only place that ever set permissions, so an installed app
+     * was stuck with what it asked for on the day it was installed.
+     *
+     * Only the app's *own* role is touched: createUser puts it at the head of the user's role
+     * list, and anything an operator granted on top lives in other roles that stay untouched. The
+     * Menu read grant createUser adds is re-applied, so replacing the set does not silently take it
+     * away.
+     *
+     * @returns whether anything changed
+     */
+    public async setAppRolePermissions(email: string, permissions: IRole["permissions"]): Promise<boolean> {
+        const user = await this.getUserByEmail(email);
+        const roleId = String(user.roles[0] ?? '');
+        if (!roleId) {
+            throw new Error(`The app user ${email} has no own role to grant permissions on`);
+        }
+
+        const role = await ContentService.getInstance().getByNameAndId({ bundle: 'system', entity: 'roles', id: roleId });
+        const wanted = [
+            { label: "Menu", schema: "Menu", actions: ["read"], type: "allow" },
+            ...permissions ?? [],
+        ];
+
+        // Rewriting an unchanged set would churn the record and its updatedAt for nothing — and the
+        // common update asks for exactly what it asked for last time.
+        if (JSON.stringify(role.values.permissions) === JSON.stringify(wanted)) {
+            return false;
+        }
+
+        const updated = this._roleSchema.build({ ...role.values, permissions: wanted, updatedAt: new Date() });
+        await ContentService.getInstance().update(roleId, updated);
+        return true;
+    }
+
+
     public async createRole(data: IRole, creatorUserId: string) {
         const date = new Date();
         const newRole = this._roleSchema.build({
@@ -268,6 +400,13 @@ class UserService {
                 });
 
         if (apiKey.deleted) {
+            throw Error("Unauthenticated");
+        }
+
+        // The key's owner may be soft-deleted while the key itself survived (an uninstall that
+        // died between the two writes). The populate does not filter deleted documents, so the
+        // gate has to look — a credential must never outlive the identity it authenticates.
+        if ((apiKey.createdBy as IValues | undefined)?.deleted === true) {
             throw Error("Unauthenticated");
         }
 

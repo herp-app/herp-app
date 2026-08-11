@@ -1,0 +1,16 @@
+---
+fieldType: document
+bundle: Bundle.691304f599c1f62ba23b1d61
+label: To Address
+name: toAddress
+type: field
+optional: false
+description: To address for shipping
+fields:
+  name: Field__string.613b557054287329f4f40084
+  street: Field__string.613b557254287329f4f401cd
+  streetNumber: Field__string.613b552e9d8b7829a1395849
+  zip: Field__string.613b55a9708e752a1e7aa06d
+  city: Field__string.613b554ed0b77929cf4b4e20
+options: {}
+_hid: Field__document.691324203641b19fa39e8df3

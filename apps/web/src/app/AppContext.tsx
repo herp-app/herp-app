@@ -1,16 +1,16 @@
-import type IAppState from './IApp';
-import type { IAppStateMenu } from './IApp';
+import type IUiState from './IUiState';
+import type { IUiStateMenu } from './IUiState';
 import { atom } from 'jotai';
 import _ from "lodash";
 
-const localStorageKey = "app";
+const localStorageKey = "ui";
 
-const stored: Partial<IAppState> = JSON.parse(
+const stored: Partial<IUiState> = JSON.parse(
     localStorage.getItem(localStorageKey) ?? "{}"
 );
 
-const defaults: IAppState = {
-    appMode: "user",
+const defaults: IUiState = {
+    uiMode: "user",
     persona: undefined,
     menus: [],
     ui: {
@@ -21,14 +21,14 @@ const defaults: IAppState = {
     widgets: {},
 };
 
-const initial: IAppState = _.merge({}, defaults, stored);
+const initial: IUiState = _.merge({}, defaults, stored);
 
 // --- Individual Atoms ---
 
-export const appModeAtom = atom<IAppState["appMode"]>(initial.appMode);
-appModeAtom.debugLabel = 'App:mode';
+export const uiModeAtom = atom<IUiState["uiMode"]>(initial.uiMode);
+uiModeAtom.debugLabel = 'Ui:mode';
 
-export const personaAtom = atom<IAppState["persona"]>(initial.persona);
+export const personaAtom = atom<IUiState["persona"]>(initial.persona);
 personaAtom.debugLabel = 'App:persona';
 
 /** Whether the global command palette (⌘K) is open. */
@@ -36,7 +36,7 @@ export const paletteOpenAtom = atom<boolean>(false);
 paletteOpenAtom.debugLabel = 'App:paletteOpen';
 
 /** Collapse state per menu (by _hid) */
-export const appMenusAtom = atom<IAppStateMenu[]>(initial.menus);
+export const appMenusAtom = atom<IUiStateMenu[]>(initial.menus);
 appMenusAtom.debugLabel = 'App:menus';
 
 export const menuUiAtom = atom<{ menuMode: "normal" | "icon"; menuWidth: number }>({
@@ -51,7 +51,7 @@ sidebarRightWidthAtom.debugLabel = 'App:sidebarRightWidth';
 export const widgetsAtom = atom<{ [key: string]: unknown }>(initial.widgets);
 widgetsAtom.debugLabel = 'App:widgets';
 
-/** Hide non-human users (services, future bot accounts) from user-facing UI lists.
+/** Hide non-human users (apps, future bot accounts) from user-facing UI lists.
  *  Hardcoded to true for now — wire up to a setting later. */
 export const showOnlyHumanUsersAtom = atom<boolean>(true);
 showOnlyHumanUsersAtom.debugLabel = 'App:showOnlyHumanUsers';
@@ -65,8 +65,8 @@ selectedTenantAtom.debugLabel = 'App:selectedTenant';
 // --- localStorage Persistence (write-only atom, call after any state change) ---
 
 const persistAtom = atom(null, (get) => {
-    const state: IAppState = {
-        appMode: get(appModeAtom),
+    const state: IUiState = {
+        uiMode: get(uiModeAtom),
         persona: get(personaAtom),
         menus: get(appMenusAtom),
         ui: {
@@ -82,7 +82,7 @@ const persistAtom = atom(null, (get) => {
 
 // --- Action Atoms ---
 
-export const setAppMenuAtom = atom(null, (get, set, menu: IAppStateMenu) => {
+export const setAppMenuAtom = atom(null, (get, set, menu: IUiStateMenu) => {
     const menus = get(appMenusAtom);
     const index = menus.findIndex(item => item._hid === menu._hid);
     if (index >= 0) {
@@ -110,13 +110,13 @@ export const setSidebarRightWidthAtom = atom(null, (get, set, payload: { key: st
 });
 setSidebarRightWidthAtom.debugLabel = 'App:setSidebarRightWidth';
 
-export const setAppModeAtom = atom(null, (_get, set, mode: IAppState["appMode"]) => {
-    set(appModeAtom, mode);
+export const setUiModeAtom = atom(null, (_get, set, mode: IUiState["uiMode"]) => {
+    set(uiModeAtom, mode);
     set(persistAtom);
 });
-setAppModeAtom.debugLabel = 'App:setMode';
+setUiModeAtom.debugLabel = 'Ui:setMode';
 
-export const setPersonaAtom = atom(null, (_get, set, persona: IAppState["persona"]) => {
+export const setPersonaAtom = atom(null, (_get, set, persona: IUiState["persona"]) => {
     set(personaAtom, persona);
     set(persistAtom);
 });

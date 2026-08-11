@@ -9,7 +9,7 @@ describe("Resolver", () => {
 
 
     describe("primeCache + resolve", () => {
-        it("returns a previously primed BaseCollection by hid without hitting any service", async () => {
+        it("returns a previously primed BaseCollection by hid without hitting any app", async () => {
             const fakeHid = "Entity.aaaaaaaaaaaaaaaaaaaaaaaa";
             const fakeBC = {
                 _hid: fakeHid,

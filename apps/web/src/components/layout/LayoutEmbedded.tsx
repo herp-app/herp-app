@@ -119,8 +119,8 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
             }}
         >
             <HtmlComment text={`ELEMENT: LayoutEmbedded: ${configuration._hid}`} />
-            {configuration.embeddedType?.microservice?.microservice?.name && <iframe
-                src={`/services/${configuration.embeddedType.microservice.microservice.name.replace(/\./g, "-")}/ui${configuration.embeddedType.microservice.endpoint}${query}`}
+            {configuration.embeddedType?.app?.app?.name && <iframe
+                src={`/apps/${configuration.embeddedType.app.app.name.replace(/\./g, "-")}/ui${configuration.embeddedType.app.endpoint}${query}`}
                 title={configuration.name}
                 frameBorder={0}
                 ref={refs}

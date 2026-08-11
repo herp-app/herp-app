@@ -3,7 +3,8 @@
   "version": "0.0.1",
   "type": "module",
   "dependencies": {
-    "herp-expressions": "workspace:*"
+    "herp-expressions": "workspace:*",
+    "js-yaml": "^4.1.0"
   },
   "types": "./lib/types.d.ts",
   "main": "./lib/types.js",
@@ -22,9 +23,16 @@
       "types": "./lib/utils/index.d.ts",
       "import": "./lib/utils/index.js",
       "require": "./lib/utils/index.js"
+    },
+    "./app": {
+      "types": "./lib/appFiles/index.d.ts",
+      "import": "./lib/appFiles/index.js",
+      "require": "./lib/appFiles/index.js"
     }
   },
   "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^24.10.9",
     "typescript": "~5.9.3"
   },
   "scripts": {

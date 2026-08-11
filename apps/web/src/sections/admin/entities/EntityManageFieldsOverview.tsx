@@ -68,6 +68,8 @@ export default function EntityManageFieldsOverview({ entity }: Props) {
             open={!!editingFieldHid}
             onClose={() => setEditingFieldHid(undefined)}
             onSaved={refetchEntity}
+            entityName={entity.name}
+            entityBundle={getHid(entity.bundle)}
         />
         <AddFieldDialog
             parentType="entity"

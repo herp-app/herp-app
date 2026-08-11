@@ -33,22 +33,22 @@ export default class LayoutEmbeddedSchema extends Schema {
                 label: 'Type',
                 description: 'Type of the embedded content',
                 fields: {
-                    microservice: {
+                    app: {
                         type: 'field',
                         fieldType: 'document',
                         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: 'embeddedTypeMicroservice',
-                        label: 'Embedded Microservice',
-                        description: 'Content provided by a microservice',
+                        name: 'embeddedTypeApp',
+                        label: 'Embedded App',
+                        description: 'Content provided by an app',
                         fields: {
-                            microservice: {
+                            app: {
                                 type: 'field',
                                 fieldType: 'reference',
                                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                name: 'microservice',
-                                label: 'Microservice',
+                                name: 'app',
+                                label: 'App',
                                 reference: {
-                                    type: "Microservice",
+                                    type: "App",
                                 }
                             },
                             endpoint: {
@@ -57,7 +57,7 @@ export default class LayoutEmbeddedSchema extends Schema {
                                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                                 name: 'endpoint',
                                 label: 'Endpoint',
-                                description: 'The endpoint of the embedded content on the microservice without the host or ip address',
+                                description: 'The endpoint of the embedded content on the app without the host or ip address',
                             }
                         }
                     },

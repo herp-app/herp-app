@@ -2,7 +2,7 @@
 /**
  * Supported migration actions.
  *
- * "ensure" actions are idempotent (safe for first-time installs, cross-service usage).
+ * "ensure" actions are idempotent (safe for first-time installs, cross-app usage).
  * Other actions are mutative (the source knows the previous state).
  */
 export type MigrationAction =
@@ -16,6 +16,7 @@ export type MigrationAction =
     | 'renameEntity'
     // Field operations
     | 'ensureField'
+    | 'ensureFieldInEntity'
     | 'addField'
     | 'removeField'
     | 'renameField'
@@ -54,6 +55,9 @@ export type MigrationAction =
     // Workflow operations
     | 'ensureWorkflow'
     | 'removeWorkflow'
+    // Translation operations
+    | 'ensureTranslation'
+    | 'removeTranslation'
     // Free-form
     | 'script'
     // Custom database script (file-based) — runs an external .ts/.js module
@@ -95,8 +99,16 @@ export interface IMigrationOperationParams {
     from?: string;
     /** Target field name (for rename) or target type (for changeType) */
     to?: string;
-    /** Data transformation strategy (for changeFieldType) */
+    /** Data transformation strategy (for changeFieldType): a cast (toString/toNumber/toBoolean/toDate) or 'drop'. */
     transform?: string;
+    /** Keep/drop/move strategy for mutative field ops: renameField ('move'|'drop'), removeField ('drop'|'keep'). */
+    strategy?: 'move' | 'drop' | 'keep';
+    /** Ordered (filter → value) switch-cascade for setDefault backfill; the fallback value is `default`. */
+    branches?: Array<{ filter: unknown; value: unknown }>;
+    /** Translation language code (ensureTranslation/removeTranslation) */
+    language?: string;
+    /** Translation strings keyed by source string (ensureTranslation/removeTranslation) */
+    strings?: Record<string, string>;
     /** Adapter-specific script (e.g. MongoDB aggregation pipeline) */
     pipeline?: unknown[];
     /** Target collection name (for script operations) */
@@ -114,12 +126,33 @@ export interface IMigrationOperationParams {
 
 
 /**
+ * One operation of a running migration, reported as it is applied.
+ *
+ * A migration stops at its first failing operation, so knowing which one that was — and how many
+ * never ran — is the difference between a diagnosis and a guess. Reported through a callback handed
+ * to the executor with the migration rather than a shared emitter, so an event can always be
+ * attributed to the run that caused it.
+ */
+export interface IMigrationOperationEvent {
+    /** Position within the migration, 1-based. */
+    index: number;
+    /** Number of operations the migration carries. */
+    total: number;
+    action: MigrationAction;
+    /** What the operation touches, e.g. "parcel · carrier" — for a readable log line. */
+    target: string;
+    status: "done" | "failed";
+    error?: string;
+}
+
+
+/**
  * A complete migration file definition.
  */
 export interface IMigration {
     /** Unique migration ID: Migration.{bundle}.{sequence} */
     _mid: string;
-    /** Who created this migration (herp-core | service-name | user) */
+    /** Who created this migration (herp-core | app-name | user) */
     source: string;
     /** Sequential order within the bundle */
     sequence: number;
@@ -157,5 +190,34 @@ export interface IMigrationStatus {
 export interface IVersionManifest {
     herp: string;
     bundles?: Record<string, string>;
-    services?: Record<string, string>;
+    apps?: Record<string, string>;
+}
+
+
+/**
+ * A migration an app ships in its install manifest.
+ *
+ * The app ships only the ensure operations, a label, and the target bundle NAME; the core
+ * assigns `source` (the app name), `sequence`, and `_mid` when it applies the migration via
+ * `MigrationService.createAndApplyMigration` — this split keeps sequence numbers collision-free
+ * with locally-authored (designer) migrations in the same bundle.
+ */
+export interface IAppMigration {
+    /** Target bundle NAME (the directory under configurations/), e.g. "shipping" — not the bundle hid. */
+    bundle: string;
+    /**
+     * The app version this migration belongs to (semver).
+     *
+     * An app ships its whole update path, and the core applies what lies between the installed
+     * and the target version. That makes the version the migration's identity: everything up to the
+     * installed version is done by definition, so nothing has to be tracked and a migration cannot
+     * run twice — which matters because the mutative operations a migration exists for are not
+     * idempotent. A fresh installation applies none of them: the shipped configuration already is
+     * the target state.
+     */
+    version: string;
+    /** Human-readable label; becomes the migration label and filename slug. */
+    label: string;
+    /** Ordered ensure* operations. Idempotent and merge-into-existing (config layer only). */
+    operations: IMigrationOperation[];
 }

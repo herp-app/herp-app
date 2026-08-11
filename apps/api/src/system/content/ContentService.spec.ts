@@ -7,7 +7,7 @@ import ContentSchema from "./ContentSchema.js";
 import ContentService from "./ContentService.js";
 
 
-describe("Content Service Tests", () => {
+describe("Content App Tests", () => {
 
     const test = new TestSetup();
     let bundle: IBundle;

@@ -5,7 +5,7 @@ import FieldWidgetType from './FieldWidgetType.js';
 import FieldWidgetTypeService from "./FieldWidgetTypeService.js";
 import Widgets from "./widgetTypes.js";
 
-describe("FieldWidgetType Service Tests", () => {
+describe("FieldWidgetType App Tests", () => {
 
     const numberOfTypes = Widgets.length;
 

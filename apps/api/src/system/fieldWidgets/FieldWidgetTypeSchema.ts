@@ -11,7 +11,7 @@ import fields from "../fields/fields/index.js";
 import FieldBoolean from '../fields/fields/FieldBoolean.js';
 
 /**
- * A Schema that handles Microservice
+ * A Schema that handles App
  *
  * @export
  * @class ServiceSchema

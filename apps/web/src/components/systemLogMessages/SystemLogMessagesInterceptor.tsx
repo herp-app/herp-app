@@ -22,19 +22,13 @@ export default function SystemLogMessagesInterceptor() {
                 }
 
                 const responseData = error?.response?.data;
-                const status = error?.response?.status as number | undefined;
-                const serverReadable = responseData?.readableOnUi ?? true;
-                const isServerError = typeof status === "number" && status >= 500;
 
-                // 5xx: surface SOMETHING to the user even when the backend
-                // marked the error non-readable. Backend policy is "don't
-                // leak internal details", which is correct — but it leaves
-                // the user staring at a non-responsive UI. Override with a
-                // generic, sanitized message so they know something failed.
-                const readableOnUi = isServerError ? true : serverReadable;
-                const message = isServerError && !serverReadable
-                    ? "Server error. Please retry or contact your administrator."
-                    : (responseData?.message ?? error?.message ?? "An unknown error occurred");
+                // Respect the backend's readableOnUi across all statuses (incl. 5xx): the server
+                // decides whether an error should surface to the user. Genuine unexpected failures
+                // still surface because the generic 500 handler marks them readableOnUi:true; an
+                // endpoint can deliberately silence an expected condition with readableOnUi:false.
+                const readableOnUi = responseData?.readableOnUi ?? true;
+                const message = responseData?.message ?? error?.message ?? "An unknown error occurred";
                 const category = responseData?.category ?? "administration";
                 const variant = responseData?.variant ?? "error";
 

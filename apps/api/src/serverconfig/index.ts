@@ -82,6 +82,92 @@ export interface IConfigurationManagement {
   path: string;
 }
 
+export type ContainerRuntimeProvider = "docker" | "none";
+
+export interface IContainerRuntimeConfiguration {
+  /** Which runtime drives managed app containers. `none` (default) disables
+   *  container management entirely — apps then only work via self-registration,
+   *  exactly as before this feature existed. */
+  provider: ContainerRuntimeProvider;
+  /** Docker daemon socket path (provider `docker`). */
+  socketPath?: string;
+  /** User-defined docker network the api shares with the app containers, so
+   *  the api reaches them by container name and they self-register a reachable host. */
+  network?: string;
+  /** Dev mode for a host-run (non-containerized) api: a host process cannot reach a container by
+   *  its docker-network alias, so managed containers publish their port to the host and self-register
+   *  `localhost`. Leave false/undefined in production, where the api shares the docker network and
+   *  reaches containers by name. */
+  hostReachable?: boolean;
+  /** Host root under which each managed app's persistent config folder lives, bind-mounted into
+   *  the container so credentials survive container recreation and stay editable / backup-able as
+   *  plain files (like the blob store). Default `data/apps` (relative to the api cwd). */
+  appDataPath?: string;
+  /**
+   * How the api is reached *from inside* the container network, e.g. `http://herp-api:5050`.
+   *
+   * Written into a managed app's configuration alongside its credentials, so its traffic stays
+   * on the internal network instead of going out and back in through the public address — which is
+   * what makes the firewall rules simple: apps never need to reach the outside at all.
+   *
+   * Left unset, the api's own container hostname is used, which docker's embedded DNS resolves
+   * within a user-defined network. Set it whenever that guess would be wrong — an api behind a
+   * proxy, a differently named container, a port that is not the one it serves on.
+   */
+  apiAddress?: string;
+  /**
+   * Path inside the container the app's config folder is bind-mounted to.
+   *
+   * Normally left unset: the path is derived from the image's own `WORKDIR`, which is where the SDK
+   * reads and writes from, so neither side has to be told where the other looks. Set it only for an
+   * image that keeps its configuration somewhere else than its working directory.
+   */
+  configMountPath?: string;
+  /**
+   * How long an update waits for the new version's candidate container to come up and report
+   * itself before the update is declared failed (milliseconds, default 90000).
+   *
+   * The wait is what keeps a broken image from being swapped in: until the candidate has
+   * registered, the old container keeps running and the update stays pending and retryable.
+   */
+  updateConfirmTimeoutMs?: number;
+  /**
+   * How often the core pulls every installed managed app's image to discover new versions
+   * (milliseconds, default 3600000 — hourly). `0` turns the sweep off; updates are then only
+   * discovered when the operator checks by hand. Discovery pulls, but never installs: a found
+   * version becomes a pending update the operator still reviews. The core's own update discovery
+   * shares this knob.
+   */
+  updateCheckIntervalMs?: number;
+  /**
+   * Whether boot converges managed apps to what their deployed records prescribe (default
+   * true). The application-builder flow: consent in a test environment, deploy only the
+   * configuration tree, restart — the core installs or updates whatever the records claim, gated
+   * by the recorded consent checksum. `false` turns it off; the records then only describe.
+   */
+  reconcileOnBoot?: boolean;
+  /**
+   * The core's own container, for self-update. Normally left unset: the core inspects its own
+   * hostname — inside a container that is the short container id — and follows the image
+   * reference that container was created from, so the operator's compose file stays the single
+   * place the channel is chosen.
+   */
+  core?: {
+    /** Container name/id of the core itself. Set only when autodetection cannot work, e.g. a
+     *  compose file that assigns a custom `hostname` differing from the container name. */
+    containerName?: string;
+    /** Image reference the core follows for updates, overriding the one its container was
+     *  created from. */
+    image?: string;
+    /**
+     * How long the core update waits for its candidate to boot, apply its migrations and report
+     * itself (milliseconds, default 300000). Larger than the apps' knob on purpose: the
+     * candidate runs the whole system boot plus every shipped migration of the jump.
+     */
+    updateConfirmTimeoutMs?: number;
+  };
+}
+
 export interface IBlobConfiguration {
   /** Root directory of the content-addressed blob store. */
   path: string;
@@ -104,6 +190,11 @@ export function getSearchConfig(): ISearchConfiguration {
 
 export function getConfigurationManagement(): IConfigurationManagement {
   return nconf.get("configurationManagement");
+}
+
+export function getContainerRuntimeConfig(): IContainerRuntimeConfiguration {
+  const config = nconf.get("containerRuntime") ?? {};
+  return { provider: "none", socketPath: "/var/run/docker.sock", appDataPath: "data/apps", ...config };
 }
 
 export function getBlobConfig(): IBlobConfiguration {

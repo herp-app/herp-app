@@ -76,7 +76,7 @@ export function errorHandling(fastify: FastifyInstance) {
         }
 
         // Preserve 4xx status codes from framework errors (fastify-jwt, validation, etc.)
-        // so clients can react correctly (e.g. a 401 triggers token refresh on the embedded service client).
+        // so clients can react correctly (e.g. a 401 triggers token refresh on the embedded app client).
         const fwErr = error as { statusCode?: number; message?: string };
         if (typeof fwErr.statusCode === "number" && fwErr.statusCode >= 400 && fwErr.statusCode < 500) {
             reply.status(fwErr.statusCode).send({
@@ -88,10 +88,12 @@ export function errorHandling(fastify: FastifyInstance) {
             return;
         }
 
-        // Unknown errors - don't expose details to client
+        // Unknown errors - don't expose details, but DO surface a sanitized message: the client
+        // interceptor now respects readableOnUi across all statuses, so a genuine crash must be
+        // marked readable here or the user would be left staring at a silently-broken UI.
         reply.status(500).send({
             message: "An internal server error occurred",
-            readableOnUi: false,
+            readableOnUi: true,
             category: "administration",
             variant: "error",
         });

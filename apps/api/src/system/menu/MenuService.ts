@@ -4,7 +4,7 @@ import MenuSchema from "./MenuSchema.js";
 import Menu from "./Menu.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
@@ -28,6 +28,16 @@ class MenuService {
         }
 
         return MenuService.instance;
+    }
+
+    /**
+     * Rebuild the menus from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this.menus], () => this.init());
     }
 
     public async init() {

@@ -4,6 +4,7 @@ import ContextSchema from "../contexts/ContextSchema.js";
 import DashboardSchema from "../dashboards/DashboardSchema.js";
 import DisplaySchema from "../displays/DisplaySchema.js";
 import TimelineSchema from "../timelines/TimelineSchema.js";
+import TranslationSchema from "../translations/TranslationSchema.js";
 import EntitySchema from "../entities/EntitySchema.js";
 import EventLogSchema from "../eventLogs/EventLogSchema.js";
 import FieldWidgetSchema from "../fieldWidgets/FieldWidgetSchema.js";
@@ -12,7 +13,7 @@ import FormSchema from "../forms/FormSchema.js";
 import LayoutEmbeddedSchema from "../layout/embedded/LayoutEmbeddedSchema.js";
 import LayoutSchema from "../layout/LayoutSchema.js";
 import MenuSchema from "../menu/MenuSchema.js";
-import MicroserviceSchema from "../microservices/MicroserviceSchema.js";
+import AppSchema from "../apps/AppSchema.js";
 import PermissionSchema from "../permissions/PermissionSchema.js";
 import PersonaSchema from "../personas/PersonaSchema.js";
 import ViewSchema from "../views/ViewSchema.js";
@@ -31,7 +32,7 @@ type SchemaRegistry = {
     layoutEmbedded?: LayoutEmbeddedSchema;
     menu?: MenuSchema;
     persona?: PersonaSchema;
-    microservice?: MicroserviceSchema;
+    app?: AppSchema;
     display?: DisplaySchema;
     dashboard?: DashboardSchema;
     assetType?: AssetTypeSchema;
@@ -39,6 +40,7 @@ type SchemaRegistry = {
     permission?: PermissionSchema;
     eventLog?: EventLogSchema;
     timeline?: TimelineSchema;
+    translation?: TranslationSchema;
 };
 
 class SchemaService {
@@ -129,8 +131,8 @@ class SchemaService {
                 case "persona":
                     this._registry.persona = new PersonaSchema();
                     break;
-                case "microservice":
-                    this._registry.microservice = new MicroserviceSchema();
+                case "app":
+                    this._registry.app = new AppSchema();
                     break;
                 case "display":
                     this._registry.display = new DisplaySchema();
@@ -149,6 +151,9 @@ class SchemaService {
                     break;
                 case "eventLog":
                     this._registry.eventLog = new EventLogSchema();
+                    break;
+                case "translation":
+                    this._registry.translation = new TranslationSchema();
                     break;
                 case "timeline":
                     this._registry.timeline = new TimelineSchema();

@@ -7,5 +7,10 @@ export interface ITranslationStrings {
 export interface ITranslation extends IValues {
     type: "translation" | "untranslated";
     language: string;
+    /**
+     * Owning bundle hid. Optional because system-level translation files sit outside any bundle;
+     * a bundled translation needs it so bundle capture and the ensure writer can find it.
+     */
+    bundle?: string;
     strings: ITranslationStrings;
 }

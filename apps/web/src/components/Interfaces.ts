@@ -1,7 +1,7 @@
 import type { HerpId, ISchema, IValues } from "herp-types";
 
-export interface IMicroservice extends IValues {
-    type: "microservice";
+export interface IApp extends IValues {
+    type: "app";
     bundle: string;
     name: string;
     label: string;

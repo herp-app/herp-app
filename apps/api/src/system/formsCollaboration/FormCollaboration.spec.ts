@@ -1132,11 +1132,11 @@ describe("FormCollaboration", () => {
             const callback2 = jest.fn();
             user2Doc.onChange(callback2);
 
-            user1Doc.setValues({ newServiceField: "from-service" });
+            user1Doc.setValues({ newServiceField: "from-app" });
 
             expect(callback2).toHaveBeenCalledTimes(1);
             expect(user2Doc.getDocument().renderedFields.newServiceField).toBeDefined();
-            expect(user2Doc.getDocument().renderedFields.newServiceField.value).toBe("from-service");
+            expect(user2Doc.getDocument().renderedFields.newServiceField.value).toBe("from-app");
         });
 
     });

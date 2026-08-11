@@ -31,7 +31,7 @@ type Props = {
     /** Code-only slot overrides: render a host-supplied node into a named
      *  slot, bypassing the persisted element config. Keyed by `slotId`; a
      *  slot present here wins over any config element for the same id. Used
-     *  for live/synthetic content a Display can't express (e.g. a service
+     *  for live/synthetic content a Display can't express (e.g. an app
      *  health probe) — the layout just declares an empty `{ slot: { id } }`. */
     slotOverrides?: Record<string, React.ReactNode>;
 };

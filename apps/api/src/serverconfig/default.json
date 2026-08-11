@@ -28,6 +28,14 @@
     "configurationManagement": {
         "path": "configurations"
     },
+    "containerRuntime": {
+        "provider": "none",
+        "socketPath": "/var/run/docker.sock",
+        "network": "herp",
+        "hostReachable": false,
+        "appDataPath": "data/apps",
+        "apiAddress": "http://herp-app"
+    },
     "app": {
         "notifications": {
             "retentionDays": 7

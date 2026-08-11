@@ -9,7 +9,7 @@ import { routeTranslations } from "./translation.js";
 import { routeMenus } from "./menus.js";
 import { routeLayouts } from "./layouts.js";
 import { routeFields } from "./fields.js";
-import { routeMicroservices } from "./microservice.js";
+import { routeApps } from "./app.js";
 import { routeForms } from "./forms.js";
 import { routeFormsCollaboration } from "./formsCollaboration.js";
 import { routeViews } from "./views.js";
@@ -29,9 +29,12 @@ import { routeNotifications } from "./notifications.js";
 import { routeAssetTypes } from "./assetTypes.js";
 import { routeAssets } from "./assets.js";
 import { routeUsages } from "./usages.js";
+import { routeConfiguration } from "./configuration.js";
+import { routeSystemUpdate } from "./systemUpdate.js";
 
 export function registerRoutes(fastify: FastifyInstance) {
     routeHealth(fastify);
+    routeSystemUpdate(fastify);
     routeUsers(fastify);
     routeInstall(fastify);
     routeBundles(fastify);
@@ -43,7 +46,7 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeTranslations(fastify);
     routePersonas(fastify);
     routeMenus(fastify);
-    routeMicroservices(fastify);
+    routeApps(fastify);
     routeLayouts(fastify);
     routeForms(fastify);
     routeDisplays(fastify);
@@ -61,4 +64,5 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeTimelines(fastify);
     routeWorkflows(fastify);
     routeNotifications(fastify);
+    routeConfiguration(fastify);
 }

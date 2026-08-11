@@ -19,7 +19,7 @@ export interface IFieldWidget<C extends MakeHidOptional<IValues> = MakeHidOption
  * An entity that contains data and the schema
  *
  * @export
- * @class Microservice
+ * @class App
  * @extends {BaseCollection}
  */
 export default class FieldWidget extends BaseCollection {

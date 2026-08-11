@@ -16,7 +16,7 @@ interface IFieldAssetDefaultWidgetConfiguration extends IValues {
 
 /**
  * Default display widget for the (single-value) `asset` field type: preview
- * thumb with click-through to the viewer (internal kind or embedded service,
+ * thumb with click-through to the viewer (internal kind or embedded app,
  * resolved by AssetViewer). Lists render via `FieldMultipleAssetDefault`.
  */
 function FieldAssetDefault(props: IFieldsDisplayWidgetProps<AssetValue, IFieldAsset, IFieldWidget<IFieldAssetDefaultWidgetConfiguration>>) {

@@ -24,7 +24,7 @@ export interface IWorkflowNode {
     /** Unique within the workflow; edges reference it and its outputs are
      *  published to the job context under `nodes.<id>`. */
     id: string;
-    /** Hid of the node type (core-registered or delivered by a service). */
+    /** Hid of the node type (core-registered or delivered by an app). */
     nodeType: string;
     label?: string;
     /** Author note shown on the canvas node — the "why" of this node
@@ -95,8 +95,8 @@ export interface IWorkflow extends IValues {
 /**
  * Registry ids of the CORE node types (`IWorkflowNode.nodeType`) — the single
  * source for the api node classes, the save-time config gates and the
- * designer's per-type behavior. Service node types are namespaced by their
- * service name and never appear here. Renaming an id is a BREAKING change for
+ * designer's per-type behavior. App node types are namespaced by their
+ * app name and never appear here. Renaming an id is a BREAKING change for
  * persisted workflows — never do it casually.
  */
 export const WORKFLOW_NODE_TYPES = {
@@ -135,7 +135,7 @@ export type WorkflowNodeTypeId = (typeof WORKFLOW_NODE_TYPES)[keyof typeof WORKF
 export const WORKFLOW_DEFAULT_BRANCH = 'default';
 
 /** The static `workflow.*` job-meta paths the engine seeds into every job
- *  context — shared by the trigger service (writer) and the designer's pill
+ *  context — shared by the trigger app (writer) and the designer's pill
  *  picker / condition options (readers). */
 export const WORKFLOW_JOB_META_PATHS = ['name', 'label', 'hid', 'startedAt'] as const;
 
@@ -178,7 +178,7 @@ export function workflowSwitchBranches(rawCases: unknown): string[] {
 
 // ── Node type descriptor (wire format of GET /api/workflows/nodeTypes) ──
 
-export type WorkflowNodeTypeGroup = 'trigger' | 'data' | 'logic' | 'calculation' | 'service' | 'utility';
+export type WorkflowNodeTypeGroup = 'trigger' | 'data' | 'logic' | 'calculation' | 'app' | 'utility';
 
 /**
  * Serializable descriptor of a registered workflow node type — the single
@@ -188,8 +188,8 @@ export type WorkflowNodeTypeGroup = 'trigger' | 'data' | 'logic' | 'calculation'
  */
 export interface INodeTypeDescriptor {
     /** Stable registry id referenced by `IWorkflowNode.nodeType`,
-     *  e.g. `workflow/logic/if`. Service node types are namespaced by their
-     *  service name. */
+     *  e.g. `workflow/logic/if`. App node types are namespaced by their
+     *  app name. */
     id: string;
     group: WorkflowNodeTypeGroup;
     label: string;

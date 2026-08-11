@@ -7,7 +7,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import Workflow from "./Workflow.js";
 import WorkflowSchema from "./WorkflowSchema.js";
 import SchemaService from "../schemas/SchemaService.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 // Deferred use only (called inside create/update/delete) — the import cycle
@@ -22,7 +22,7 @@ import { consoleError } from "../utils/helper.js";
  * via ConfigurationService; all writes go through MigrationService
  * (ensureWorkflow / removeWorkflow) — ConfigurationDAO is read-only here.
  *
- * This service owns the configs only; job execution lives in the workflow
+ * This app owns the configs only; job execution lives in the workflow
  * engine.
  */
 class WorkflowConfigService {
@@ -38,6 +38,16 @@ class WorkflowConfigService {
     }
 
     private constructor() {}
+
+    /**
+     * Rebuild the workflows from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this._workflows], () => this.init());
+    }
 
     public async init() {
         const systemWorkflows = SystemConfigurationService.getInstance().getConfigurationsByType("workflow");

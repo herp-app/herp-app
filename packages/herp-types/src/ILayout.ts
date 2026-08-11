@@ -197,9 +197,9 @@ export interface IElementEmbeddedLayoutVariant {
 
 /**
  * An embedded-layout configuration document: loads an external resource
- * (a microservice endpoint or a custom URL) into an iframe. This is the
+ * (an app endpoint or a custom URL) into an iframe. This is the
  * shared base shape; the API refines `embeddedType` with concrete
- * reference/microservice types on top of this (see the API's LayoutEmbedded).
+ * reference/app types on top of this (see the API's LayoutEmbedded).
  */
 export interface ILayoutEmbedded extends IValues {
     type?: HerpId;
@@ -208,9 +208,9 @@ export interface ILayoutEmbedded extends IValues {
     label: string;
     description?: string;
     embeddedType?: {
-        microservice?: {
-            /** Populated Microservice reference (or its hid). */
-            microservice?: { _hid?: string; name?: string;[key: string]: unknown };
+        app?: {
+            /** Populated App reference (or its hid). */
+            app?: { _hid?: string; name?: string;[key: string]: unknown };
             endpoint?: string;
         };
         custom?: {

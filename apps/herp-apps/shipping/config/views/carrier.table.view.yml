@@ -1,0 +1,57 @@
+
+---
+_hid: View.691333b63e960e150cf62776
+type: view
+bundle: Bundle.691304f599c1f62ba23b1d61
+name: shippingCarrier
+label: Carrier
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.691325e32bef4d7749dd4616
+    rowActions:
+      - Menu.691333e0c37e0bde42beb5fe
+      - Menu.691333e7da6f295801c59d30
+entity: Entity.691325052bef4d7749dd2bb0
+actions:
+  - Menu.691333f37b2aee9fc60f7511
+
+---
+_hid: Menu.691333f37b2aee9fc60f7511
+type: menu
+bundle: Bundle.691304f599c1f62ba23b1d61
+name: add_shipping_carrier
+label: Add
+icon: add
+parent: Menu.691330889fae3d696bf23aae
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6a01df0dca718ad44dcc41be
+  link: Form.6913254b2bef4d7749dd3bfb
+
+---
+_hid: Menu.691333e0c37e0bde42beb5fe
+type: menu
+bundle: Bundle.691304f599c1f62ba23b1d61
+name: edit_shipping_carrier
+label: Edit
+icon: edit
+parent: Menu.691330889fae3d696bf23aae
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6a01df0dca718ad44dcc4207
+  edit: Form.6913254b2bef4d7749dd3bfb
+
+---
+_hid: Menu.691333e7da6f295801c59d30
+type: menu
+bundle: Bundle.691304f599c1f62ba23b1d61
+name: delete_shipping_carrier
+label: Delete
+icon: delete
+parent: Menu.691330889fae3d696bf23aae
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6a01df0dca718ad44dcc4250
+  delete: Entity.691325052bef4d7749dd2bb0

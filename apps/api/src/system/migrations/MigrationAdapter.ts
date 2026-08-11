@@ -1,4 +1,4 @@
-import type { IMigrationOperationParams, MigrationAction } from 'herp-types';
+import type { IMigrationOperationParams, MigrationAction , ConfigChangeKind } from 'herp-types';
 
 /**
  * Interface that every migration adapter must implement.
@@ -14,10 +14,16 @@ export default interface MigrationAdapter {
     supports(action: MigrationAction): boolean;
 
     /**
-     * Optional. Returns true if the given operation would actually change state.
-     * Used to prevent no-op migrations from being created.
+     * Optional. What this operation would do to the state it names.
+     *
+     * Two things hang on it. A migration whose every operation is `unchanged` is never written, so
+     * a re-install leaves no trail of empty migrations. And a review can say which of the objects a
+     * package delivers would actually be touched — the reason it answers a kind and not a boolean.
+     *
+     * An adapter that does not implement it makes no claim: the answer is `unknown`, never
+     * "nothing".
      */
-    hasChanges?(action: MigrationAction, params: IMigrationOperationParams): Promise<boolean>;
+    changeKind?(action: MigrationAction, params: IMigrationOperationParams): Promise<ConfigChangeKind>;
 
     // --- Bundle operations ---
 
@@ -34,6 +40,7 @@ export default interface MigrationAdapter {
     // --- Field operations ---
 
     ensureField?(params: IMigrationOperationParams): Promise<void>;
+    ensureFieldInEntity?(params: IMigrationOperationParams): Promise<void>;
     addField?(params: IMigrationOperationParams): Promise<void>;
     removeField?(params: IMigrationOperationParams): Promise<void>;
     renameField?(params: IMigrationOperationParams): Promise<void>;

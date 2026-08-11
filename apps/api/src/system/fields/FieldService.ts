@@ -2,7 +2,7 @@ import type { IFields } from "./fields/index.js";
 import type { IValues } from "./BaseCollection.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { IFilter } from "../filters/Filter.js";
-import type { IMigrationOperation } from "herp-types";
+import type { IMigrationOperation, IFieldMigrationDecision } from "herp-types";
 import { getFieldInstance } from "./fields/index.js";
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
@@ -18,7 +18,9 @@ import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
+import { buildFieldMigrationOps } from "../migrations/buildFieldMigrationOps.js";
 import { registerFieldService } from "./fieldServiceAccessor.js";
+import { rebuildRegistry } from "../configurations/ConfigurationUtils.js";
 
 /**
  * Service singleton to work with content
@@ -41,6 +43,16 @@ class FieldService {
 
     private constructor() {
         
+    }
+
+    /**
+     * Rebuild the fields from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this.fields], () => this.init());
     }
 
     public async init() {
@@ -234,7 +246,7 @@ class FieldService {
      * @return {*}  {Promise<Entity>}
      * @memberof EntityService
      */
-    public async updateField(id: string, fieldConfiguration: IFields, source: string = 'system'): Promise<Field> {
+    public async updateField(id: string, fieldConfiguration: IFields, source: string = 'system', decisions?: Array<IFieldMigrationDecision>): Promise<Field> {
         const existingFieldArrayIndex = this.fields.findIndex(field => field._hid.toString() === id);
         if (existingFieldArrayIndex < 0) {
             throw new Error(`The Field ${fieldConfiguration.name} with the id ${id} does not exist.`);
@@ -242,6 +254,7 @@ class FieldService {
 
         const oldField = this.fields[existingFieldArrayIndex];
         const bundleName = BundleService.getInstance().getBundleById(oldField.bundle.toString()).name;
+        const bundleHid = oldField.bundle.toString();
 
         // Lazy import to avoid circular dependency: FieldService ↔ EntityService
         const { default: EntityService } = await import("../entities/EntityService.js");
@@ -250,53 +263,74 @@ class FieldService {
         const entity = EntityService.getInstance().getEntities().data
             .find(e => Object.values(e.fields || {}).some(ref => ref.toString() === id));
 
-        const operations: IMigrationOperation[] = [];
+        // In-memory update first, so the full-config ensureField below reflects the new values.
+        const updatedValues = this.fields[existingFieldArrayIndex].schema.build(fieldConfiguration, this.fields[existingFieldArrayIndex].values) as Field;
+        this.fields[existingFieldArrayIndex] = getFieldInstance(updatedValues.values);
+        const updatedField = this.fields[existingFieldArrayIndex];
 
-        // Detect field type change
-        if (entity && oldField.values.fieldType !== fieldConfiguration.fieldType) {
+        const ensureFullConfig: IMigrationOperation = {
+            action: 'ensureField',
+            params: { ...updatedField.cloneValues(), bundle: bundleName, bundleHid },
+        };
+
+        const operations: IMigrationOperation[] = [];
+        // What the author decided about existing data — kept apart from the configuration below and
+        // written as its own migration. An app delivers its configuration as plain ymls and ships
+        // migrations only for what those cannot express, so this is the file an author takes over
+        // into the app; mixed with an ensureField that merely repeats the yml, it would not be
+        // usable as it stands.
+        const dataOperations: IMigrationOperation[] = [];
+        const fieldDecisions = (decisions ?? []).filter(d => d.kind === 'rename' || d.kind === 'changeType' || d.kind === 'setDefault');
+
+        if (fieldDecisions.length > 0) {
+            // Author-supplied data strategies: map each decision to its migration op(s). The decision
+            // carries from/to/fromType/toType explicitly, so we trust it instead of re-diffing.
+            for (const decision of fieldDecisions) {
+                dataOperations.push(...buildFieldMigrationOps(
+                    { ...decision, entity: decision.entity || String(entity?.name ?? '') },
+                    { bundleName, bundleHid, entityHid: entity?._hid?.toString() },
+                ));
+            }
+            // Persist the full field config too — except when a type change owns the field hid
+            // (changeFieldType regenerates it; an ensureField keyed by the old hid would conflict).
+            if (!fieldDecisions.some(d => d.kind === 'changeType')) {
+                operations.push(ensureFullConfig);
+            }
+        } else if (entity && oldField.values.fieldType !== fieldConfiguration.fieldType) {
+            // Legacy path (no authored decision): a structural type change with no data strategy.
             operations.push({ action: 'changeFieldType', params: {
-                entity: entity.name, bundle: bundleName,
+                entity: entity.name, bundle: bundleName, entityHid: entity._hid.toString(),
                 name: oldField.name,
                 from: oldField.values.fieldType, to: fieldConfiguration.fieldType,
             }});
+        } else {
+            operations.push(ensureFullConfig);
         }
 
-        if (operations.length > 0 && entity) {
+        // Configuration first: a data operation reads the field through the configuration it is
+        // about, so it has to be current before the data is touched.
+        if (operations.length > 0) {
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName, source, `Update field ${oldField.name}`,
                 operations,
             );
         }
 
-        // In-memory update
-        const updatedValues = this.fields[existingFieldArrayIndex].schema.build(fieldConfiguration, this.fields[existingFieldArrayIndex].values) as Field;
-        this.fields[existingFieldArrayIndex] = getFieldInstance(updatedValues.values);
-
-        // Persist non-structural changes via migration
-        if (operations.length === 0) {
+        if (dataOperations.length > 0) {
             await MigrationService.getInstance().createAndApplyMigration(
-                bundleName, source, `Update field ${oldField.name}`,
-                [{ action: 'ensureField', params: {
-                    ...this.fields[existingFieldArrayIndex].cloneValues(),
-                    bundle: bundleName,
-                    bundleHid: this.fields[existingFieldArrayIndex].bundle.toString(),
-                }}],
+                bundleName, source, `Migrate data of field ${oldField.name}`,
+                dataOperations,
             );
         }
 
-        // Refresh the affected entity's ContentSchema + mongoose model so the
-        // updated Field instance is what the next save sees. The cached
-        // ContentSchema holds resolved Field references that are now stale
-        // (in-memory update above replaced the entry in `this.fields`), and
-        // for changeFieldType migrations the mongoose model's storage type
-        // is also out of date. Lazy import to avoid the FieldService ↔
-        // ContentService ↔ EntityService cycle.
+        // Refresh the affected entity's ContentSchema + mongoose model so the updated Field instance
+        // is what the next save sees (stale resolved references / storage type after the update).
         if (entity) {
             const { default: ContentService } = await import("../content/ContentService.js");
             await ContentService.getInstance().refreshSchema(bundleName, entity.name);
         }
 
-        return this.fields[existingFieldArrayIndex];
+        return updatedField;
     }
 
 

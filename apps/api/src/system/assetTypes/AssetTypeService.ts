@@ -5,7 +5,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import AssetType from "./AssetType.js";
 import AssetTypeSchema from "./AssetTypeSchema.js";
 import SchemaService from "../schemas/SchemaService.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import type { IMigrationOperationParams } from "herp-types";
 import BundleService from "../bundles/BundleService.js";
@@ -32,6 +32,16 @@ class AssetTypeService {
     }
 
     private constructor() {}
+
+    /**
+     * Rebuild the asset types from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this._assetTypes], () => this.init());
+    }
 
     public async init() {
         // Load system asset types

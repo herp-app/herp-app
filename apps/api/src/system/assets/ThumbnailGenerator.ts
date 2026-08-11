@@ -10,7 +10,7 @@ import { consoleWarn } from "../utils/helper.js";
 const THUMBNAIL_EDGE = 360;
 const WEBP_QUALITY = 80;
 
-/** Originals above this size are not thumbnailed in-process (services can). */
+/** Originals above this size are not thumbnailed in-process (apps can). */
 const MAX_SOURCE_BYTES = 64 * 1024 * 1024;
 
 export interface IGeneratedThumbnail {
@@ -21,7 +21,7 @@ export interface IGeneratedThumbnail {
 /**
  * Core thumbnail generation for the COMMON file types — images (via sharp)
  * and PDF first pages (via pdf.js + node canvas). Everything else (EPS, GPX,
- * STL, …) is service territory: those AssetTypes bring their own
+ * STL, …) is app territory: those AssetTypes bring their own
  * `previewService` and write back through `PUT /assets/:id/preview`, as
  * planned. Output is always a small webp so thumbnails stay cheap to serve.
  */

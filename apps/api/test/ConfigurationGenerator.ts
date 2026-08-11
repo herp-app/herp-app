@@ -8,7 +8,7 @@ import type { IFieldMultiple } from "../src/system/fields/fields/FieldMultiple";
 import type { IFields } from "../src/system/fields/fields";
 import type { IMenu } from "../src/system/menu/Menu";
 import type { IFieldBlock } from "../src/system/fields/fields/FieldBlock";
-import type { IMicroservice } from "../src/system/microservices/Microservice.js";
+import type { IApp } from "../src/system/apps/App.js";
 import type { IForm } from "../src/system/forms/Form";
 import SystemConfigurationService from "../src/system/configurations/SystemConfigurationService";
 import type { ILayout } from "../src/system/layout/Layout";
@@ -199,12 +199,12 @@ const ConfigurationGenerator = {
         },
       })
   },
-  microservices: {
-      microservice: (): IMicroservice => ({
-        _hid: new HerpId("Microservice").toString(),
+  apps: {
+      app: (): IApp => ({
+        _hid: new HerpId("App").toString(),
         label: Faker.lorem.word(),
         name: nameFaker(),
-        type: 'microservice',
+        type: 'app',
         bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
         host: 'http://127.0.0.1:9001',
         port: 9001,

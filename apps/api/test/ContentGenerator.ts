@@ -17,7 +17,7 @@ const ContentGenerator = {
         const roleHid = new HerpId("Content__system__roles").toString();
         // Prime the Resolver cache with the populated role so callers doing
         // `Resolver.resolve("BaseCollection", roleHid)` get the generated
-        // role without hitting any service. Prime a *built* role instance:
+        // role without hitting any app. Prime a *built* role instance:
         // primeCache then takes its direct-cache branch and skips the
         // dynamic `import()` in getSchema, which the jest ESM sandbox blocks.
         // Falls back to the raw object for setups without ContentService.

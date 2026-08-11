@@ -1,0 +1,20 @@
+_hid: Translation.617aa5637b511cebd2569df0
+type: translation
+language: de
+bundle: Bundle.691304f599c1f62ba23b1d61
+strings:
+  shipping: versenden
+  Shipping: Versand
+  Pickup parcel at workshop: Abholung vor Ort
+  Choosen carrier to fullfill parcel.: Wähle einen Versanddienstleister
+  Parcel Costs: Paket Kosten
+  Parcel Width: Paket Breite
+  Parcel Length: Paket Länge
+  Parcel Height: Paket Höhe
+  Parcel Weight: Paket Gewicht
+  Ship products with a carrier: Versende produkte mit einem Versanddienstleister
+  No Shipping service needed: Kein Versand benötigt
+  No Shipping Service: Ohne Versand
+  Pickup: Abholung
+  Parcels: Pakete
+  Carrier: Versanddienstleister

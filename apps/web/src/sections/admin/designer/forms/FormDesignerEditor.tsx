@@ -48,13 +48,16 @@ import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShor
  * selection (see FieldChip) and shows FieldEdit.
  */
 export function FormDesignerEditor({
-    entityFields, bundle, formLabel, embeddedItems,
+    entityFields, bundle, formLabel, embeddedItems, entityName, entityBundle,
     templates, currentTemplateHid, onSelectTemplate, onSelectCustom,
     saveActions, hideSave, formMetadata, onMetadataChange, onTempHidsResolved,
     formHid, entityHid, headerTitle, onHeaderTitleChange,
     actions, actionLayout, onActionsChange, onActionLayoutChange,
 }: {
     entityFields: IField[];
+    /** The edited form's entity + its bundle, for the field save's backfill question. */
+    entityName?: string;
+    entityBundle?: string;
     bundle: string;
     formLabel: string;
     embeddedItems: EmbeddedLayout[];
@@ -229,6 +232,8 @@ export function FormDesignerEditor({
                         onClose={() => setSaveModalOpen(false)}
                         actions={saveActions}
                         onSuccess={handleSaveSuccess}
+                        entityName={entityName}
+                        entityBundle={entityBundle}
                     />
                 )}
 

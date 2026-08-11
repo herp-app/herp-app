@@ -102,7 +102,7 @@ export interface IWorkflowJobRecord {
         payload: Record<string, unknown>;
     };
     /** A resume callback that arrived while the job was still `running`
-     *  (the service answered faster than the suspend was persisted). Buffered
+     *  (the app answered faster than the suspend was persisted). Buffered
      *  with its token; suspend() applies it atomically when the token matches
      *  the persisted wait state. */
     earlyResume?: {

@@ -19,11 +19,11 @@ export interface IAssetViewerInternal {
 }
 
 /**
- * Viewer/editor served by a microservice, rendered in an iframe through the
- * ingress proxy (`/services/{name}/ui…`) — the `layoutEmbedded` mechanism.
+ * Viewer/editor served by an app, rendered in an iframe through the
+ * ingress proxy (`/apps/{name}/ui…`) — the `layoutEmbedded` mechanism.
  */
 export interface IAssetViewerEmbedded {
-    microservice: Hid<"Microservice">;
+    app: Hid<"App">;
     viewEndpoint: string;
     /** Absent ⇒ view-only (e.g. an STL viewer without editing). */
     editEndpoint?: string;
@@ -47,7 +47,7 @@ export interface IAssetTypeVersioning {
     squashWindowMinutes?: number;
 }
 
-/** Viewer binding of an AssetType — internal kind or embedded service. */
+/** Viewer binding of an AssetType — internal kind or embedded app. */
 export interface IAssetViewer {
     internal?: IAssetViewerInternal;
     embedded?: IAssetViewerEmbedded;
@@ -72,9 +72,9 @@ export interface IAssetType extends IValues {
      *  produces, so they get normal widgets and validation. */
     fields?: ISchema;
     viewer?: IAssetViewer;
-    /** Service that generates the preview image for Assets of this type. */
-    previewService?: {
-        microservice: Hid<"Microservice">;
+    /** App that generates the preview image for Assets of this type. */
+    previewApp?: {
+        app: Hid<"App">;
         endpoint: string;
     };
     constraints?: {

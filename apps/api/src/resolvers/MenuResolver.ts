@@ -12,7 +12,6 @@ import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
-import EventLogService from "../system/eventLogs/EventLogService.js";
 import Resolver from "../system/resolver/Resolver.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -192,13 +191,6 @@ class MenuResolver {
         const menuCreated = await MenuService.getInstance().createMenu(menuToCreate.values as IMenu);
         const output = await this._populateAction({data: menuCreated});
 
-        // Trigger events
-        EventLogService.getInstance().emit({
-            source: ["menu", (await Resolver.resolve("Bundle", menuCreated.bundle)).name, menuCreated.name], 
-            action: "create", 
-            name: "menu:create", 
-            payload: {data: menuCreated._hid.toString()},
-        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }
@@ -229,12 +221,6 @@ class MenuResolver {
 
         const output = await this._populateAction({data: menuUpdated});
 
-        EventLogService.getInstance().emit({
-            source: ["menu", (await Resolver.resolve("Bundle", menuUpdated.bundle)).name, menuUpdated.name], 
-            action: "update", 
-            name: "menu:update", 
-            payload: {data: menuUpdated._hid.toString()},
-        });
         
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }
@@ -251,12 +237,6 @@ class MenuResolver {
 
         await MenuService.getInstance().deleteMenu(id);
 
-        EventLogService.getInstance().emit({
-            source: ["menu", menu.name],
-            action: "delete",
-            name: "menu:delete",
-            payload: {data: id},
-        });
     }
 
 

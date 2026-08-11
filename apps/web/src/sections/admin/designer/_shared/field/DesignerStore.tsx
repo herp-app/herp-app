@@ -11,6 +11,8 @@ import {
 } from 'react';
 import { isEqual } from 'lodash';
 import { rewriteRefs } from '../save/references';
+import { detectFieldMigrations } from '../save/fieldMigration/detectFieldMigrations';
+import type { DraftFieldMigration } from '../save/fieldMigration/types';
 import useConfiguration from '../../../../../utils/useConfiguration';
 
 /**
@@ -117,6 +119,9 @@ export interface DesignerStoreApi {
     commitBaseline(tempToReal?: Map<string, string>): void;
     /** Compute the save-plan from baseline vs current. */
     getDiff(): DesignerChange[];
+    /** Detect the field data-migrations (rename/type/default/remove) implied by baseline-vs-current,
+     *  with their strategy unset — driven at save time. Creates (no baseline) produce none. */
+    getMigrationDrafts(ctx: { entity: string }): DraftFieldMigration[];
     /** Synchronous snapshot of the CURRENT flat maps (not the baseline).
      *  Serialization seam for embedded designer sessions (e.g. the workflow
      *  Ask-user-input inline form) that persist the whole session state into
@@ -159,6 +164,26 @@ export function DesignerStoreProvider({ children }: { children: ReactNode }) {
         },
         getDiff() {
             return computeDiff(stateRef.current);
+        },
+        getMigrationDrafts(ctx) {
+            const state = stateRef.current;
+            const drafts: DraftFieldMigration[] = [];
+            for (const [hid, current] of Object.entries(state.fields)) {
+                const baseline = state.baselineFields[hid];
+                // No baseline means the field is being created. Worth asking about after all: a
+                // required one leaves every existing record without a value it is supposed to have.
+                if (!baseline) {
+                    drafts.push(...detectFieldMigrations(undefined, current, { entity: ctx.entity, fieldHid: hid }));
+                } else if (!isEqual(current, baseline)) {
+                    drafts.push(...detectFieldMigrations(baseline, current, { entity: ctx.entity, fieldHid: hid }));
+                }
+            }
+            for (const hid of state.deletedFieldHids) {
+                if (state.baselineFields[hid]) {
+                    drafts.push(...detectFieldMigrations(state.baselineFields[hid], null, { entity: ctx.entity, fieldHid: hid }));
+                }
+            }
+            return drafts;
         },
         getState() {
             return {

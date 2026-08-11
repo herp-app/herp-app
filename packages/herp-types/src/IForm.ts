@@ -44,7 +44,7 @@ export interface IForm extends IValues {
     /** Extra context keys this form declares, bundled under the `hostContext`
      *  data context (e.g. a `duplicate` boolean a workflow flips). Each entry is
      *  a field definition; the picker offers them and the runtime resolves them
-     *  (absent ⇒ undefined). Filled by workflows/services. */
+     *  (absent ⇒ undefined). Filled by workflows/apps. */
     contextSchema?: ISchema;
 }
 

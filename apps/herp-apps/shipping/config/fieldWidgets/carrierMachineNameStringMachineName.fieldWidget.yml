@@ -1,0 +1,7 @@
+_hid: FieldWidget.69c14d10b5f169f3f8a91412
+type: fieldWidget
+bundle: Bundle.691304f599c1f62ba23b1d61
+name: carrierMachineNameStringMachineName
+label: Machine readable name
+widgetType: FieldWidgetType.67ce1a01b3f4e7a1c0d5e005
+configuration: {}

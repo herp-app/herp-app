@@ -28,7 +28,7 @@ import SchemaCache from "../schemas/SchemaCache.js";
 class ContentService {
     private static instance: ContentService;
 
-    private _contentSchemas: Array<ContentSchema> = []; // first implementation that this service holds it's own schemas. can be maybe moved to SchemaService (maybe get problems with recursive imports)
+    private _contentSchemas: Array<ContentSchema> = []; // first implementation that this app holds it's own schemas. can be maybe moved to SchemaService (maybe get problems with recursive imports)
 
     public static getInstance(): ContentService {
         if (!ContentService.instance) {
@@ -59,6 +59,45 @@ class ContentService {
        }
     }
 
+
+    /**
+     * Rebuild every content schema from the entities currently registered, without a restart.
+     *
+     * Not {@link rebuildRegistry}, because a content schema is more than an array entry: each one
+     * owns a mongoose model, and `init()` registers those with `createSchema`, which throws
+     * OverwriteModelError the second time. {@link refreshSchema} already does the deregister-and-
+     * register dance for one entity and inserts it when it is new, so a reload is that, per entity —
+     * and entities that disappeared drop out because the list is rebuilt from EntityService.
+     *
+     * Best-effort per entity, like init(): one entity whose fields do not resolve must not cost the
+     * others their model.
+     */
+    public async reload(): Promise<void> {
+        const entities = EntityService.getInstance().getEntities().data;
+        const wanted = new Set<string>();
+
+        for (const entity of entities) {
+            const bundleName = BundleService.getInstance().getBundleById(entity.bundle.toString())?.name;
+            if (!bundleName) {
+                continue;
+            }
+            wanted.add(`${bundleName}/${entity.name}`);
+            try {
+                await this.refreshSchema(bundleName, entity.name);
+            } catch (e) {
+                consoleLog('This Content is not valid', e);
+            }
+        }
+
+        // An entity that is gone leaves its schema behind otherwise, and a stale schema still answers
+        // reads for a collection nothing writes to any more.
+        for (let index = this._contentSchemas.length - 1; index >= 0; index--) {
+            const schema = this._contentSchemas[index];
+            if (!wanted.has(`${schema.bundle}/${schema.entity}`)) {
+                this._contentSchemas.splice(index, 1);
+            }
+        }
+    }
 
     /**
      * Rebuilds the cached ContentSchema + mongoose model for a single entity.

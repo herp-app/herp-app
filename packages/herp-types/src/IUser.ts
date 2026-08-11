@@ -3,7 +3,7 @@ import type { IPermission } from "./IPermission.js";
 
 export interface IRole extends IValues {
     title: string;
-    type: "system" | "user" | "custom" | "microservice";
+    type: "system" | "user" | "custom" | "app";
     permissions: Array<IPermission>;
 }
 

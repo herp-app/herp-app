@@ -27,7 +27,7 @@ MigrationService.getInstance = jest.fn().mockImplementation(() => ({
     createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
 }));
 
-describe("Form Service Tests", () => {
+describe("Form App Tests", () => {
 
     let forms: Array<IForm>;
 

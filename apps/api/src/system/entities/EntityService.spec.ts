@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import type { IMigrationOperation } from 'herp-types';
 import Entity from "./Entity.js";
 import type { IEntity } from "./Entity.js";
 import EntityService from "./EntityService.js";
@@ -13,7 +14,7 @@ import ContentService from "../content/ContentService.js";
 // @ts-ignore 
 const entityServiceInstance = EntityService.getInstance = jest.fn().mockImplementation(() => { return new EntityService(); });
 
-describe("Entity Service Tests", () => {
+describe("Entity App Tests", () => {
 
     const test = new TestSetup();
 
@@ -237,6 +238,32 @@ describe("Entity Service Tests", () => {
         expect(newEntity).toHaveProperty("_hid");
         expect(entitiesList).toHaveLength(2);
         expect(entitiesList[1].label).toEqual("BarBar");
+    });
+
+
+    it("should write a label-only change through a migration, not past it", async () => {
+        const entityService = EntityService.getInstance();
+        await entityService.init();
+        test.mocks.MigrationService.createAndApplyMigration.mockClear();
+
+        await entityService.updateEntity(
+            entities[0]._hid as string,
+            { ...entities[0], label: "Renamed" },
+        );
+
+        // Every configuration change travels as an operation: MigrationService is the only emitter of
+        // the change events the web refetches on, so a write past it would leave the UI on stale data.
+        const calls = test.mocks.MigrationService.createAndApplyMigration.mock.calls as Array<[string, string, string, Array<IMigrationOperation>]>;
+        expect(calls).toHaveLength(1);
+        const [operation] = calls[0][3];
+        expect(operation.action).toBe("ensureEntity");
+        expect(operation.params).toEqual(expect.objectContaining({
+            name: entities[0].name,
+            label: "Renamed",
+            _hid: entities[0]._hid,
+        }));
+        // The fields map is the field operations' business — this one carries none.
+        expect(operation.params).not.toHaveProperty("fields");
     });
 
 

@@ -4,7 +4,7 @@ import BundleSchema from "./BundleSchema.js";
 import Bundle from "./Bundle.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { Query } from "mingo";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
@@ -36,6 +36,16 @@ class BundleService {
         }
 
         return BundleService.instance;
+    }
+
+    /**
+     * Rebuild the bundles from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this.bundles], () => this.init());
     }
 
     public async init() {

@@ -33,7 +33,7 @@ class MigrationTracker {
         const versionManifestSchema = new Mongoose.Schema({
             herp: { type: String, required: true },
             bundles: { type: Mongoose.Schema.Types.Mixed, default: {} },
-            services: { type: Mongoose.Schema.Types.Mixed, default: {} },
+            apps: { type: Mongoose.Schema.Types.Mixed, default: {} },
         }, { collection: '_herp_meta' });
 
         // Use try/catch to avoid "Cannot overwrite model" errors
@@ -146,12 +146,62 @@ class MigrationTracker {
 
 
     /**
+     * The version this ENVIRONMENT last completed for an app — install, update or reconcile.
+     *
+     * Deliberately in the DB and never on disk: the yml record's `installedVersion` travels with a
+     * configuration deploy and states the TARGET, while this marker states what the local data has
+     * actually seen — it is the lower bound the reconciler selects migrations from.
+     */
+    public async getAppVersion(name: string): Promise<string | undefined> {
+        const manifest = await this.getVersionManifest();
+        return manifest?.apps?.[name];
+    }
+
+
+    /** Chain for {@link setAppVersion}: read-modify-write on the apps map, serialised. */
+    private _serviceVersionWrites: Promise<void> = Promise.resolve();
+
+    /**
+     * Records the version this environment completed for an app.
+     *
+     * Whole-map write on purpose: app names may contain dots (`shipping.herp.app`), which a
+     * dotted `$set` path would explode into nested objects. The read-modify-write is serialised
+     * through a chain so two apps completing at once cannot lose each other's write.
+     */
+    public async setAppVersion(name: string, version: string): Promise<void> {
+        this._ensureInitialized();
+        const write = this._serviceVersionWrites.then(async () => {
+            const manifest = await this.getVersionManifest();
+            const apps = { ...(manifest?.apps ?? {}), [name]: version };
+            await this.setVersionManifest({ herp: manifest?.herp ?? '0.0.0', bundles: manifest?.bundles ?? {}, apps });
+        });
+        // The chain must survive a failed write, or every later one would reject with it.
+        this._serviceVersionWrites = write.catch(() => undefined);
+        return write;
+    }
+
+
+    /**
      * Removes migration tracking entries for a specific bundle.
-     * Called after a version bump to clean up.
+     * Reserved for a full uninstall (removing an entire bundle's history).
      */
     public async clearMigrationsForBundle(bundle: string): Promise<number> {
         this._ensureInitialized();
         const result = await this._MigrationStatus.deleteMany({ bundle });
+        return result.deletedCount;
+    }
+
+
+    /**
+     * Removes specific migration tracking entries by mid. Used by the version-bump squash to forget
+     * only config-only migrations, leaving data migrations' run-once entries intact.
+     */
+    public async clearMigrations(mids: string[]): Promise<number> {
+        this._ensureInitialized();
+        if (mids.length === 0) {
+            return 0;
+        }
+        const result = await this._MigrationStatus.deleteMany({ _mid: { $in: mids } });
         return result.deletedCount;
     }
 

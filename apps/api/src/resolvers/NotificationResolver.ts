@@ -96,7 +96,7 @@ class NotificationResolver {
      * Deliver a notification to a SINGLE user, addressed by user hid. Since
      * notifications are role-scoped, we resolve the recipient's personal role
      * — the role whose `title` equals the user's `username` — and target
-     * that. Lets a service (e.g. WebDAV) notify a user without knowing about
+     * that. Lets an app (e.g. WebDAV) notify a user without knowing about
      * roles at all.
      *
      * Notifying oneself is always allowed; targeting a different user needs

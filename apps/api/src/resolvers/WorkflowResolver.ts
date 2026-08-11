@@ -193,9 +193,9 @@ class WorkflowResolver {
         // publish is still a no-op (no instance yet) although the read
         // already returned the older state — a job finishing in that gap
         // would leave the seeded document stale forever.
-        const service = JobDocumentService.getInstance();
-        const preExisting = service.isObserved(jobId);
-        const room = service.getOrCreate(jobId);
+        const app = JobDocumentService.getInstance();
+        const preExisting = app.isObserved(jobId);
+        const room = app.getOrCreate(jobId);
         const job = await JobStore.getInstance().getById(jobId);
         if (!job) {
             // Drop the just-created empty instance again — but never one that
@@ -208,7 +208,7 @@ class WorkflowResolver {
         // closing publish converges the hydrated case onto the fresh read —
         // together they make the join race-free in both directions.
         room.setInitialDocument(projectJobDocument(job));
-        service.publish(job);
+        app.publish(job);
         const userDoc = await room.join(user);
         return { room, userDoc };
     }

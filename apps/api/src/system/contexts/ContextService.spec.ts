@@ -8,7 +8,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 // @ts-ignore
 const contextServiceInstance = ContextService.getInstance = jest.fn().mockImplementation(() => { return new ContextService(); });
 
-describe("Context Service Tests", () => {
+describe("Context App Tests", () => {
 
     const test = new TestSetup();
 

@@ -21,7 +21,7 @@ MigrationService.getInstance = jest.fn().mockImplementation(() => ({
     createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
 }));
 
-describe("Field Service Tests", () => {
+describe("Field App Tests", () => {
 
     const fields: Array<IField> = [
         {

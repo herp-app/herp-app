@@ -11,8 +11,8 @@ export type NodeTypeGroup = WorkflowNodeTypeGroup;
 
 export interface INodeTypeMeta {
     /** Stable registry id referenced by IWorkflowNode.nodeType,
-     *  e.g. "workflow/logic/if". Service node types are namespaced by their
-     *  service name. */
+     *  e.g. "workflow/logic/if". App node types are namespaced by their
+     *  app name. */
     id: string;
     group: NodeTypeGroup;
     label: string;
@@ -95,7 +95,7 @@ export const DEFAULT_BRANCH = WORKFLOW_DEFAULT_BRANCH;
 
 /**
  * A node type: the executable unit a workflow node references by id.
- * Core node types are registered in code (NodeTypeService.init); services
+ * Core node types are registered in code (NodeTypeService.init); apps
  * deliver descriptors at install time (Phase 5).
  */
 export abstract class WorkflowNodeType {
@@ -192,7 +192,7 @@ export interface INodeTypeDescriptor extends Omit<INodeTypeDescriptorShared, "co
 }
 
 /**
- * Trigger node types never execute() — the trigger service evaluates
+ * Trigger node types never execute() — the trigger app evaluates
  * `matches()` against an occurrence and materializes the trigger node as an
  * already-completed node run whose outputs seed `context.trigger`.
  */

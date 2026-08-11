@@ -9,6 +9,7 @@ import { clientMessage } from "../../../../../components/systemLogMessages/utils
 import LoadingConfiguration from "../../../../../ui/loadingIndicators/LoadingConfiguration";
 import { FieldResolverProvider, useFieldResolver } from "./FieldResolver";
 import { DesignerSave, useDesignerSave, useChanges } from "../save/DesignerSave";
+import { useFieldMigrationDecisions } from "../save/fieldMigration/useFieldMigrationDecisions";
 import { DesignerModeBoundary } from "../state/designerMode.atom";
 import { normalizeForResolver } from "./normalizeForResolver";
 import FieldEdit from "./FieldEdit";
@@ -20,6 +21,10 @@ export interface FieldEditHostProps {
     onClose: () => void;
     /** Called after a successful save (owner can refetch its config). */
     onSaved?: () => void;
+    /** The entity this field belongs to — lets a field data-migration name its target collection. */
+    entityName?: string;
+    /** That entity's bundle (hid), so the save can ask whether it already holds records. */
+    entityBundle?: string;
 }
 
 /**
@@ -33,14 +38,14 @@ export interface FieldEditHostProps {
  * Provider order matters: DesignerStore must wrap DesignerSave so the latter
  * forwards field/widget writes into the store (its diff is the save-plan).
  */
-export default function FieldEditHost({ fieldHid, open, onClose, onSaved }: FieldEditHostProps) {
+export default function FieldEditHost({ fieldHid, open, onClose, onSaved, entityName, entityBundle }: FieldEditHostProps) {
     if (!open) return null;
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
             <FieldResolverProvider>
                 <DesignerSave>
                     <DesignerModeBoundary mode="all">
-                        <FieldEditHostInner fieldHid={fieldHid} onClose={onClose} onSaved={onSaved} />
+                        <FieldEditHostInner fieldHid={fieldHid} onClose={onClose} onSaved={onSaved} entityName={entityName} entityBundle={entityBundle} />
                     </DesignerModeBoundary>
                 </DesignerSave>
             </FieldResolverProvider>
@@ -48,12 +53,13 @@ export default function FieldEditHost({ fieldHid, open, onClose, onSaved }: Fiel
     );
 }
 
-function FieldEditHostInner({ fieldHid, onClose, onSaved }: { fieldHid: string; onClose: () => void; onSaved?: () => void }) {
+function FieldEditHostInner({ fieldHid, onClose, onSaved, entityName, entityBundle }: { fieldHid: string; onClose: () => void; onSaved?: () => void; entityName?: string; entityBundle?: string }) {
     const t = useT();
     const { addMessage } = useSystemLogMessage();
     const resolver = useFieldResolver();
     const api = useDesignerSave();
     const changes = useChanges();
+    const { request, reviewNode } = useFieldMigrationDecisions();
     const [saving, setSaving] = useState(false);
 
     const { data: field } = useConfiguration<IField>(fieldHid ? `/fields/${fieldHid}` : undefined);
@@ -70,7 +76,7 @@ function FieldEditHostInner({ fieldHid, onClose, onSaved }: { fieldHid: string; 
     const save = async () => {
         setSaving(true);
         try {
-            await api.save();
+            await api.save({ onMigrationReview: request, entityName, entityBundle });
             addMessage(clientMessage({ title: t("Field"), message: t("Saved field"), variant: "success" }));
             onSaved?.();
             onClose();
@@ -82,6 +88,7 @@ function FieldEditHostInner({ fieldHid, onClose, onSaved }: { fieldHid: string; 
     };
 
     return <>
+        {reviewNode}
         <DialogTitle>{field?.label ? `${t("Edit field")} · ${field.label}` : t("Edit field")}</DialogTitle>
         <DialogContent dividers>
             {!field ? <LoadingConfiguration /> : <FieldEdit hid={fieldHid} field={field} />}

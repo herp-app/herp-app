@@ -73,7 +73,7 @@ export default class AssetTypeSchema extends Schema {
         // field config hid) the entity designer produces for entity fields.
         this.setField("fields", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
 
-        // Viewer binding: internal kind or embedded-service endpoints.
+        // Viewer binding: internal kind or embedded-app endpoints.
         this.setField("viewer", new FieldDocument({
             type: "field",
             bundle: BUNDLE,
@@ -115,14 +115,14 @@ export default class AssetTypeSchema extends Schema {
                     label: "Embedded viewer",
                     optional: true,
                     fields: {
-                        microservice: {
+                        app: {
                             type: "field",
                             bundle: BUNDLE,
                             fieldType: "reference",
-                            name: "microservice",
-                            label: "Microservice",
+                            name: "app",
+                            label: "App",
                             optional: true,
-                            reference: { type: "Microservice" },
+                            reference: { type: "App" },
                         },
                         viewEndpoint: {
                             type: "field",
@@ -146,23 +146,23 @@ export default class AssetTypeSchema extends Schema {
             },
         }));
 
-        // Service generating the preview image for Assets of this type.
+        // App generating the preview image for Assets of this type.
         this.setField("previewService", new FieldDocument({
             type: "field",
             bundle: BUNDLE,
             fieldType: "document",
             name: "previewService",
-            label: "Preview service",
+            label: "Preview app",
             optional: true,
             fields: {
-                microservice: {
+                app: {
                     type: "field",
                     bundle: BUNDLE,
                     fieldType: "reference",
-                    name: "microservice",
-                    label: "Microservice",
+                    name: "app",
+                    label: "App",
                     optional: true,
-                    reference: { type: "Microservice" },
+                    reference: { type: "App" },
                 },
                 endpoint: {
                     type: "field",

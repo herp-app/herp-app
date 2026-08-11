@@ -55,12 +55,12 @@ export default function roleSystemConfiguration() {
             name: "roleType",
             fieldType: "enumeration",
             label: "Role Type",
-            description: "Should be a enumeration field but this does not exists atm. Values are: system|custom|user|microservice",
+            description: "Should be a enumeration field but this does not exists atm. Values are: system|custom|user|app",
             items: {
                 custom: "Custom",
                 system: "System",
                 user: "User Role",
-                microservice: "Microservice",
+                app: "App",
             }
         },
         protectedFields: []

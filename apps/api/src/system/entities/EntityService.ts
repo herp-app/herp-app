@@ -1,13 +1,13 @@
 import type { IEntity } from "./Entity.js";
+import type { IValues } from "../fields/BaseCollection.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
-import type { IMigrationOperation, Hid } from "herp-types";
+import type { IMigrationOperation, IFieldMigrationDecision, Hid } from "herp-types";
 import EntitySchema from "./EntitySchema.js";
 import Entity from "./Entity.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import ValidationError from "../schemas/ValidationError.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
@@ -15,6 +15,8 @@ import SchemaService from "../schemas/SchemaService.js";
 import Filter from "../filters/Filter.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
+import { buildFieldMigrationOps } from "../migrations/buildFieldMigrationOps.js";
+import { ENTITY_KEYS } from "../migrations/configOperations/entityOperations.js";
 
 
 /**
@@ -52,6 +54,16 @@ class EntityService {
             e.name === name
             && (e.bundle.toString() === bundle || (bundleHid && e.bundle.toString() === bundleHid)),
         );
+    }
+
+    /**
+     * Rebuild the entities from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this.entities], () => this.init());
     }
 
     public async init() {
@@ -127,11 +139,7 @@ class EntityService {
         // Create and apply migration (writes YAML + tracks in DB)
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, 'form-designer', `Create entity ${newEntity.name}`,
-            [{ action: 'ensureEntity', params: {
-                name: newEntity.name, bundle: bundleName,
-                label: newEntity.label, description: newEntity.description,
-                _hid: newEntity._hid.toString(),
-            }}],
+            [this._entityOperation(newEntity, bundleName)],
         );
 
         // In-memory update
@@ -147,7 +155,7 @@ class EntityService {
      * @return {*}  {Promise<Entity>}
      * @memberof EntityService
      */
-    public async updateEntity(id: string, entityConfiguration: IEntity): Promise<Entity> {
+    public async updateEntity(id: string, entityConfiguration: IEntity, source: string = 'form-designer', decisions?: Array<IFieldMigrationDecision>): Promise<Entity> {
         const existingEntityArrayIndex = this.entities.findIndex(entity => entity._hid.toString() === id);
 
         if (existingEntityArrayIndex < 0) {
@@ -162,9 +170,27 @@ class EntityService {
         // field.name (editable in yml). A key-based diff would treat the same
         // field as both "removed" (old key) and "new" (name key) and emit a
         // spurious removeField + ensureField that duplicates the field.
-        const oldFields = oldEntity.fields || {};
+        const oldValues = oldEntity.cloneValues();
+        const oldFields = (oldValues.fields ?? {}) as IEntity["fields"];
         const newFields = entityConfiguration.fields || {};
-        const operations: IMigrationOperation[] = [];
+
+        // In-memory update first, so the ensureEntity below carries the new values — the same order
+        // FieldService.updateField uses for its own full-config ensure.
+        this.entities[existingEntityArrayIndex] = oldEntity.schema.build(entityConfiguration, oldEntity.values);
+        const updatedEntity = this.entities[existingEntityArrayIndex];
+
+        // The entity's own configuration — label, description, flags, defaults. Always sent, never
+        // conditional on the field diff below: `ensureEntity` is an upsert that classifies itself, so
+        // an unchanged one writes no migration and announces nothing, while a changed one travels the
+        // same path as every other configuration change instead of a silent write past it.
+        // Identified by the name it carries on disk, not by the one that arrived: moving an entity to
+        // another name is `renameEntity`'s job, and an ensure under a new name would write a second
+        // file instead of moving the old one.
+        const entityOperation = this._entityOperation(updatedEntity, bundleName, oldEntity.name, oldValues);
+
+        // The field diff, kept apart from the operation above so the ContentSchema rebuild at the
+        // end can still ask whether the *field set* changed — which it does not when a label did.
+        const fieldOperations: IMigrationOperation[] = [];
 
         // Normalise a fields-map value to its hid string (hid string |
         // embedded field object | hid object).
@@ -184,8 +210,12 @@ class EntityService {
             if (!oldHids.has(fieldHidOf(hid)) && !this._isSystemField(name)) {
                 const field = FieldService.getInstance().getFieldById(fieldHidOf(hid));
                 if (field) {
-                    operations.push({ action: 'ensureField', params: {
+                    fieldOperations.push({ action: 'ensureField', params: {
                         entity: oldEntity.name, bundle: bundleName,
+                        // The entity's own identity, next to its name the way bundleHid sits next to
+                        // bundle: this operation changes the entity as well as the field, and the
+                        // announcement for it needs something a cache can be keyed by.
+                        entityHid: oldEntity._hid.toString(),
                         name, fieldType: field.values.fieldType, label: field.label,
                         _hid: field._hid.toString(),
                     }});
@@ -193,29 +223,50 @@ class EntityService {
             }
         }
 
-        // Removed fields: a field hid no longer referenced under any key.
+        // Removed fields: a field hid no longer referenced under any key. An authored `remove`
+        // decision picks whether stored values are dropped (default) or kept orphaned.
+        const removeDecisions = (decisions ?? []).filter((d) => d.kind === 'remove');
         for (const [name, hid] of Object.entries(oldFields)) {
             if (!newHids.has(fieldHidOf(hid)) && !this._isSystemField(name)) {
-                operations.push({ action: 'removeField', params: {
+                const decision = removeDecisions.find((d) => d.field === name);
+                fieldOperations.push({ action: 'removeField', params: {
                     entity: oldEntity.name, bundle: bundleName, name,
+                    entityHid: oldEntity._hid.toString(),
+                    ...(decision?.kind === 'remove' && decision.strategy === 'keep' ? { strategy: 'keep' } : {}),
                 }});
             }
         }
 
-        // Create migration for field changes
-        if (operations.length > 0) {
-            await MigrationService.getInstance().createAndApplyMigration(
-                bundleName, 'form-designer', `Update entity ${oldEntity.name}`,
-                operations,
-            );
+        // A field that arrived with this update and is required: every record that already exists
+        // holds no value for it. The author decided in the review whether to fill them, and the
+        // decision rides this PUT rather than the field's own create — a create has no hid to carry
+        // it, and the fill has to happen after the field is linked under a name, which is here.
+        //
+        // Written as its own migration, not folded into the one above. An app delivers its
+        // configuration as plain ymls and ships migrations only for what those cannot express, so
+        // this is the file an author takes over into the app — next to an ensureField that
+        // merely repeats the yml, it could not be shipped as it stands.
+        const dataOperations: IMigrationOperation[] = [];
+        for (const decision of (decisions ?? []).filter((d) => d.kind === 'setDefault')) {
+            dataOperations.push(...buildFieldMigrationOps(
+                { ...decision, entity: decision.entity || oldEntity.name },
+                { bundleName, bundleHid: oldEntity.bundle.toString() },
+            ));
         }
 
-        // In-memory update
-        this.entities[existingEntityArrayIndex] = this.entities[existingEntityArrayIndex].schema.build(entityConfiguration, this.entities[existingEntityArrayIndex].values);
+        // Configuration first: the data operation looks the field up through the entity, so it has to
+        // be linked there before the records are touched. Always attempted — what actually changed is
+        // decided by the operations themselves, and one that changes nothing writes no migration.
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName, source, `Update entity ${oldEntity.name}`,
+            [entityOperation, ...fieldOperations],
+        );
 
-        // Non-field changes (label, description) still via ConfigurationDAO
-        if (operations.length === 0) {
-            await ConfigurationDAO.getInstance().set(this.entities[existingEntityArrayIndex].values);
+        if (dataOperations.length > 0) {
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName, source, `Backfill fields of ${oldEntity.name}`,
+                dataOperations,
+            );
         }
 
         // Rebuild the entity's ContentSchema + mongoose model when the field
@@ -224,14 +275,46 @@ class EntityService {
         // shape, so the next content save silently strips the new field's
         // value (the user has to restart the API process to see new fields
         // accepted). Lazy import — ContentService.init runs after this
-        // service exists, so a top-level import would create a circular
+        // app exists, so a top-level import would create a circular
         // dependency.
-        if (operations.length > 0) {
+        if (fieldOperations.length > 0) {
             const { default: ContentService } = await import("../content/ContentService.js");
             await ContentService.getInstance().refreshSchema(bundleName, oldEntity.name);
         }
 
         return this.entities[existingEntityArrayIndex];
+    }
+
+
+    /**
+     * The entity's own configuration as an `ensureEntity` operation — its label, description and the
+     * rest of {@link ENTITY_KEYS}, never its `fields` map (the field operations own that).
+     *
+     * `cloneValues()` rather than `values`: the params end up in a migration yml, and only the plain
+     * clone carries hids as the strings a yml can hold.
+     *
+     * @param previous the values before the change, on an update. A key it held that the new values
+     *                 no longer carry was cleared by the user and travels as `null`, which is how the
+     *                 writer is told to drop the yml key — without it, clearing a reference in the
+     *                 designer would leave the old one on disk. Keys neither side has stay out of the
+     *                 operation entirely, so a migration lists what happened and nothing else.
+     */
+    private _entityOperation(entity: Entity, bundleName: string, name: string = entity.name, previous?: IValues): IMigrationOperation {
+        const values = entity.cloneValues();
+        const changed = ENTITY_KEYS
+            .filter((key) => values[key] !== undefined || previous?.[key] !== undefined)
+            .map((key) => [key, values[key] ?? null]);
+
+        return {
+            action: 'ensureEntity',
+            params: {
+                name,
+                bundle: bundleName,
+                bundleHid: entity.bundle.toString(),
+                _hid: entity._hid.toString(),
+                ...Object.fromEntries(changed),
+            },
+        };
     }
 
 

@@ -11,7 +11,6 @@ import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import SchemaService from "../system/schemas/SchemaService.js";
-import EventLogService from "../system/eventLogs/EventLogService.js";
 
 
 
@@ -157,13 +156,6 @@ class BundleResolver {
         });
         const bundleToReturn = await BundleService.getInstance().createBundle(bundleToCreate.values as IBundle);
 
-        // Trigger events
-        EventLogService.getInstance().emit({
-            source: ["bundle", bundleToReturn.name], 
-            action: "create", 
-            name: "bundle:create", 
-            payload: {data: bundleToReturn._hid.toString()},
-        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn);
     }
@@ -191,13 +183,6 @@ class BundleResolver {
         // perform the update and getting the complete data without handling permission back
         const bundleToReturn = await BundleService.getInstance().updateBundle(id, bundleUpdateData.values);
         
-        // Trigger events
-        EventLogService.getInstance().emit({
-            source: ["bundle", bundleToReturn.name], 
-            action: "update", 
-            name: "bundle:update", 
-            payload: {data: bundleToReturn._hid.toString()},
-        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn.values);
     }
@@ -217,13 +202,6 @@ class BundleResolver {
 
         await BundleService.getInstance().deleteBundle(id);
 
-        // Trigger events
-        EventLogService.getInstance().emit({
-            source: ["bundle", id],
-            action: "delete",
-            name: "bundle:delete",
-            payload: { data: id },
-        });
     }
 
 

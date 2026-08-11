@@ -13,18 +13,24 @@ export function pluginAuth(fastify: FastifyInstance) {
         "/api/users/refresh",
         /^\/api\/install/,
         "/api/startRunner",
-        "/api/services/register",
+        "/api/apps/register",
+        // A liveness probe carries no data — and the core updater polls it from a container
+        // that has no credentials to present.
+        "/api/health",
+        // The update candidate's report: it has no user (it never installed one), what it has is
+        // the one-time token the running update injected — the handler refuses everything else.
+        "/api/system/update/report",
 
-        // Service request authentication
-        /^\/api\/services\/[^/]+\/embedded-token$/,
-        /^\/services\/[^/]+\/ui(\/|$)/,
-        // Public service-served images (no sensitive data, must be loadable via <img>)
-        /^\/services\/[^/]+\/api\/image\/[^/]+$/,
+        // App request authentication
+        /^\/api\/apps\/[^/]+\/embedded-token$/,
+        /^\/apps\/[^/]+\/ui(\/|$)/,
+        // Public app-served images (no sensitive data, must be loadable via <img>)
+        /^\/apps\/[^/]+\/api\/image\/[^/]+$/,
       ];
 
       const authenticationList: Array<string | RegExp> = [
           "/api",
-          /^\/services\/[^/]+\/api(\/|$)/,
+          /^\/apps\/[^/]+\/api(\/|$)/,
       ];
       
       for (const matcher of noAuthenticationList) {
@@ -75,8 +81,8 @@ export function pluginAuth(fastify: FastifyInstance) {
 
       if (authenticate) {
         const isServiceApi =
-          (request?.routeOptions.url && request.routeOptions.url.match(/^\/services\/[^/]+\/api(\/|$)/)) ||
-          (request.url || "").match(/^\/services\/[^/]+\/api(\/|$)/);
+          (request?.routeOptions.url && request.routeOptions.url.match(/^\/apps\/[^/]+\/api(\/|$)/)) ||
+          (request.url || "").match(/^\/apps\/[^/]+\/api(\/|$)/);
 
         //@ts-ignore
         fastify.auth([

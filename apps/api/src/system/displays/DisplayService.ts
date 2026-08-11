@@ -5,7 +5,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import Display from "./Display.js";
 import DisplaySchema from "./DisplaySchema.js";
 import SchemaService from "../schemas/SchemaService.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
@@ -26,6 +26,16 @@ class DisplayService {
     }
 
     private constructor() {}
+
+    /**
+     * Rebuild the displays from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this._displays], () => this.init());
+    }
 
     public async init() {
         // Load system displays
