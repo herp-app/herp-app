@@ -1,0 +1,18 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: backup.herp.app
+label: Backup Manager
+description: "Coordinates backup client containers: enrollment, backup definitions and job status reporting"
+
+# Identity the core registers the app under.
+hid: App.6a3a51ca9dc66fa53f62dd6f
+bundle: Bundle.6438f93c9893109d5aaa5aea
+
+# The version the core compares against what is installed: it decides whether an update is pending.
+version: 1.0.0
+
+# What the app asks to be allowed to do; the operator sees this before installing.
+permissions:
+  - label: Backup
+    type: allow
+    schema: Content__backup
+    actions: [all]

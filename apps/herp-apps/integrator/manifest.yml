@@ -1,0 +1,31 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: integrator.herp.app
+label: Integrator
+description: integrates a live sync between herp and other databases
+
+# Identity the core registers the app under.
+hid: App.637cb3403a08a75b4489f798
+# No bundle of its own — runs on the shared system bundle.
+bundle: Bundle.60225c7f7b6d3248e45a5f00
+
+# The version the core compares against what is installed: it decides whether an update is pending.
+version: 1.0.0
+
+# What the app asks to be allowed to do; the operator sees this before installing.
+permissions:
+  - label: Ordermanagement
+    type: allow
+    schema: Content__ordermanagement
+    actions: [all]
+  - label: Masterdata
+    type: allow
+    schema: Content__masterdata
+    actions: [all]
+  - label: Users
+    type: allow
+    schema: Content__system__users
+    actions: [read]
+  - label: CreatedFields
+    type: allow
+    schema: Special__content__createdFields
+    actions: [update, create, all]

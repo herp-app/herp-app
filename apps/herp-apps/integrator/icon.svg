@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+    <!-- Two systems kept in live sync — herp colours: top #74bcdd, left #575756, right #e94a27. -->
+    <path d="M15 20.5 L26 26 L15 31.5 L4 26 Z" fill="#74bcdd"/>
+    <path d="M4 26 L15 31.5 L15 41.5 L4 36 Z" fill="#575756"/>
+    <path d="M26 26 L15 31.5 L15 41.5 L26 36 Z" fill="#e94a27"/>
+    <path d="M49 20.5 L60 26 L49 31.5 L38 26 Z" fill="#74bcdd"/>
+    <path d="M38 26 L49 31.5 L49 41.5 L38 36 Z" fill="#575756"/>
+    <path d="M60 26 L49 31.5 L49 41.5 L60 36 Z" fill="#e94a27"/>
+    <!-- bidirectional sync arrow between them -->
+    <path d="M28 30.5 L36 30.5 L36 32.5 L28 32.5 Z" fill="#ffffff"/>
+    <path d="M28 29 L24 31.5 L28 34 Z" fill="#ffffff"/>
+    <path d="M36 29 L40 31.5 L36 34 Z" fill="#ffffff"/>
+</svg>

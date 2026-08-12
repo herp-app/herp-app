@@ -1,46 +1,10 @@
 import HerpApp from "herp-app";
-import * as Path from "node:path";
-import { fileURLToPath } from "node:url";
 import type { SyncResult, WebsiteAppConfig } from "./types.js";
 import { SyncManager } from "./sync.js";
 
-const appInformation = {
-    _hid: "App.6a100c00471722d3b912dd55",
-    name: "website.herp.app",
-    label: "Website Builder",
-    description:
-        "Reads site and page entities from hERP and pushes them to the herp-website-proxy.",
-    bundle: "Bundle.6a02d30f235e24205379b540",
-    type: "app" as const,
-    version: "0.0.1",
-    endpoints: [],
-};
-
-const installData = {
-    permissions: [
-        {
-            label: "Website",
-            type: "allow",
-            schema: "Content__website",
-            actions: ["read"],
-        },
-    ],
-    configurations: [],
-};
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = Path.dirname(__filename);
-
-const app = new HerpApp<WebsiteAppConfig>(
-    appInformation,
-    installData,
-    {
-        configurationPath: Path.join(
-            __dirname,
-            `../configuration/config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`,
-        ),
-    },
-);
+// Identity, version, permissions and the folders this app ships are declared in manifest.yml,
+// read from the working directory at startup.
+const app = new HerpApp<WebsiteAppConfig>();
 
 const cfg = app.configuration.get().app;
 const sync = new SyncManager(app.connector, cfg, app.app.fastify.log);

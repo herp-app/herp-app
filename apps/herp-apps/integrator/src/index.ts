@@ -2,7 +2,6 @@ import type { IService } from "./interfaces/interfaces.js";
 import type { ISyncTableStatus } from "./sync/Sync.js";
 import HerpApp from "herp-app";
 import * as Path from "node:path";
-import { fileURLToPath } from "node:url";
 import Sync from "./sync/Sync.js";
 import { createHerpClientFromApp } from "./sync/HerpClient.js";
 
@@ -22,38 +21,12 @@ export interface IConfiguration {
           };
 }
 
-const appInformation = {
-    _hid: "App.637cb3403a08a75b4489f798",
-    name: "integrator.herp.app",
-    label: "Integrator",
-    description: "integrates a live sync between herp and other databases",
-    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-    type: "app",
-    version: "1.0.0",
-    endpoints: [],
-};
-
-const installData = {
-    permissions: [
-        { label: "Ordermanagement", type: "allow", schema: "Content__ordermanagement", actions: ["all"] },
-        { label: "Masterdata", type: "allow", schema: "Content__masterdata", actions: ["all"] },
-        { label: "Users", type: "allow", schema: "Content__system__users", actions: ["read"] },
-        { label: "CreatedFields", type: "allow", schema: "Special__content__createdFields", actions: ["update", "create", "all"] },
-    ],
-    configurations: [],
-};
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = Path.dirname(__filename);
-const app = new HerpApp<IConfiguration>(appInformation, installData, {
-    configurationPath: Path.join(
-        __dirname,
-        `../configuration/config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`,
-    ),
-});
+// Identity, version, permissions and the folders this app ships are declared in manifest.yml,
+// read from the working directory at startup.
+const app = new HerpApp<IConfiguration>();
 
 const sync = new Sync(app.configuration.get().app, {
-    configurationPath: app.options?.configurationPath,
+    configurationPath: Path.join(app.workdir, "configuration", "config.json"),
     herp: createHerpClientFromApp(app),
 });
 

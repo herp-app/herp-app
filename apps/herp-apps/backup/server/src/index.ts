@@ -1,6 +1,4 @@
 import HerpApp from "herp-app";
-import * as Path from "node:path";
-import { fileURLToPath } from "node:url";
 import BackupStore from "./BackupStore.js";
 import CommandQueue from "./CommandQueue.js";
 import { registerClientRoutes } from "./routes/clients.js";
@@ -8,35 +6,9 @@ import { registerJobRoutes } from "./routes/jobs.js";
 import type { RouteApp } from "./http.js";
 import type { IBackupServiceConfig } from "./types.js";
 
-const appInformation = {
-    _hid: "App.6a3a51ca9dc66fa53f62dd6f",
-    name: "backup.herp.app",
-    label: "Backup Manager",
-    description: "Coordinates backup client containers: enrollment, backup definitions and job status reporting",
-    bundle: "Bundle.6438f93c9893109d5aaa5aea",
-    type: "app",
-    version: "1.0.0",
-    endpoints: [],
-};
-
-const installData = {
-    permissions: [
-        {
-            label: "Backup",
-            type: "allow",
-            schema: "Content__backup",
-            actions: ["all"],
-        },
-    ],
-    configurations: [],
-};
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = Path.dirname(__filename);
-
-const app = new HerpApp<IBackupServiceConfig>(appInformation, installData, {
-    configurationPath: Path.join(__dirname, `../configuration/config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`),
-});
+// Identity, version, permissions and the folders this app ships are declared in manifest.yml,
+// read from the working directory at startup.
+const app = new HerpApp<IBackupServiceConfig>();
 
 const serviceConfig = app.configuration.get().app as unknown as IBackupServiceConfig;
 const store = new BackupStore(app.connector);

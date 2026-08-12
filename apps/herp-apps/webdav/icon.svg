@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+    <!-- A mountable volume in the three herp colours: top #74bcdd, left #575756, right #e94a27. -->
+    <path d="M32 13 L54 24 L32 35 L10 24 Z" fill="#74bcdd"/>
+    <path d="M10 24 L32 35 L32 45 L10 34 Z" fill="#575756"/>
+    <path d="M54 24 L32 35 L32 45 L54 34 Z" fill="#e94a27"/>
+    <!-- file surface served over the mount -->
+    <path d="M32 18 L46 25 L32 32 L18 25 Z" fill="#ffffff" opacity="0.9"/>
+    <path d="M32 21 L40 25 L32 29 L24 25 Z" fill="#74bcdd" opacity="0.9"/>
+</svg>

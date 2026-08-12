@@ -1,0 +1,18 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: website.herp.app
+label: Website Builder
+description: Reads site and page entities from hERP and pushes them to the herp-website-proxy.
+
+# Identity the core registers the app under.
+hid: App.6a100c00471722d3b912dd55
+bundle: Bundle.6a02d30f235e24205379b540
+
+# The version the core compares against what is installed: it decides whether an update is pending.
+version: 0.0.1
+
+# What the app asks to be allowed to do; the operator sees this before installing.
+permissions:
+  - label: Website
+    type: allow
+    schema: Content__website
+    actions: [read]

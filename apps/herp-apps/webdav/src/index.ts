@@ -9,33 +9,14 @@ import Notifier from "./notifier.js";
 import { registerDavRoutes } from "./dav.js";
 import type { IWebdavAppConfig } from "./types.js";
 
-const appInformation = {
-    _hid: "App.be3307c7faf48fa523cd10b1",
-    name: "webdav",
-    label: "WebDAV Access",
-    description:
-        "Serves herp content as a mountable WebDAV filesystem — folder trees are declared in the app configuration, files are Assets.",
-    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-    type: "app" as const,
-    version: "0.0.1",
-    endpoints: [],
-};
-
-// No permissions of its own: every request is signed with the END USER's
-// api key, so the herp Provider layer enforces that user's permissions.
-const installData = {
-    permissions: [],
-    configurations: [],
-};
+// Identity and version are declared in manifest.yml. No permissions of its own:
+// every request is signed with the END USER's api key, so the herp Provider layer
+// enforces that user's permissions.
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
 
-const app = new HerpApp<IWebdavAppConfig>(appInformation, installData, {
-    configurationPath: Path.join(
-        __dirname,
-        `../configuration/config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`,
-    ),
+const app = new HerpApp<IWebdavAppConfig>({
     cache: { enabled: false },
 });
 

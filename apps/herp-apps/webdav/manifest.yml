@@ -1,0 +1,12 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: webdav
+label: WebDAV Access
+description: Serves herp content as a mountable WebDAV filesystem — folder trees are declared in the app configuration, files are Assets.
+
+# Identity the core registers the app under.
+hid: App.be3307c7faf48fa523cd10b1
+# No bundle of its own — runs on the shared system bundle.
+bundle: Bundle.60225c7f7b6d3248e45a5f00
+
+# The version the core compares against what is installed: it decides whether an update is pending.
+version: 0.0.1
