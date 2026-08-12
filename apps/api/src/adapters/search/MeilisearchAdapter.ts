@@ -193,6 +193,36 @@ export default class MeilisearchAdapter implements SearchEngine {
         await this._client.index(name).deleteDocuments(hids.map(meiliId)).waitTask();
     }
 
+    async listIds(name: string): Promise<string[]> {
+        const ids: string[] = [];
+        const limit = 1000;
+        let offset = 0;
+        try {
+            for (;;) {
+                const res = await this._client.index(name).getDocuments<{ _hid: string }>({
+                    fields: ["_hid"],
+                    limit,
+                    offset,
+                });
+                for (const doc of res.results) {
+                    if (typeof doc._hid === "string") {
+                        ids.push(doc._hid);
+                    }
+                }
+                if (res.results.length < limit) {
+                    break;
+                }
+                offset += res.results.length;
+            }
+        } catch (error) {
+            if (isMeiliCode(error, "index_not_found")) {
+                return [];
+            }
+            throw error;
+        }
+        return ids;
+    }
+
     async search(name: string | string[], query: SearchQuery): Promise<SearchResult> {
         const { q, filter, sort } = this._prepare(query);
         const page = Math.max(1, query.page ?? 1);

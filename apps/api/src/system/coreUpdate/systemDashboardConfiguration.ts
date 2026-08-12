@@ -34,9 +34,9 @@ export default function systemDashboardConfiguration() {
             label: 'System Layout',
             root: {
                 id: 'root',
-                // Three equal columns: the code-owned widgets (core version/update state, then the
-                // endpoint card) in the first two, room to grow in the rest — `left` fills the
-                // third column, `right` flows into the next row; placements land in both via the
+                // Three equal columns: the code-owned widgets (core version/update state, the
+                // endpoint card, the search-index card) fill the first row, room to grow in the
+                // rest — `left`/`right` flow into the next row; placements land in them via the
                 // designer, as configuration.
                 layout: 'grid',
                 columns: [{ span: 4 }, { span: 4 }, { span: 4 }],
@@ -44,6 +44,7 @@ export default function systemDashboardConfiguration() {
                 elements: [
                     { slot: { id: 'core' } },
                     { slot: { id: 'actions' } },
+                    { slot: { id: 'search' } },
                     { slot: { id: 'left' } },
                     { slot: { id: 'right' } },
                 ],

@@ -31,6 +31,7 @@ import { routeAssets } from "./assets.js";
 import { routeUsages } from "./usages.js";
 import { routeConfiguration } from "./configuration.js";
 import { routeSystemUpdate } from "./systemUpdate.js";
+import { routeSystemSearch } from "./systemSearch.js";
 
 export function registerRoutes(fastify: FastifyInstance) {
     routeHealth(fastify);
@@ -65,4 +66,5 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeWorkflows(fastify);
     routeNotifications(fastify);
     routeConfiguration(fastify);
+    routeSystemSearch(fastify);
 }

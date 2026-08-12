@@ -64,6 +64,7 @@ import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessage
 import CoreIdentityService from "./system/coreUpdate/CoreIdentityService.js";
 import CoreUpdateService from "./system/coreUpdate/CoreUpdateService.js";
 import CoreUpdateResolver from "./resolvers/CoreUpdateResolver.js";
+import SearchIndexResolver from "./resolvers/SearchIndexResolver.js";
 import { applyCoreMigrations } from "./system/coreUpdate/coreMigrations.js";
 import { isUpdateCandidateBoot } from "./system/coreUpdate/coreBoot.js";
 import Schema from "./system/schemas/Schema.js";
@@ -204,4 +205,6 @@ export const bootstrapSystem = async (): Promise<void> => {
     await initSearchEngine();
     // Keep the index in sync with content changes.
     IndexerService.getInstance().init();
+    // Register the SearchIndex/manage permission behind the reindex/repair endpoints.
+    SearchIndexResolver.getInstance();
 };

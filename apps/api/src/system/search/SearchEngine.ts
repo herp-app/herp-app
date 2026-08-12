@@ -90,6 +90,13 @@ export interface SearchEngine {
     upsert(name: string, docs: SearchDocument[]): Promise<void>;
     delete(name: string, hids: string[]): Promise<void>;
 
+    /**
+     * All content `_hid`s currently stored in the index, paginated internally.
+     * Returns `[]` for an index that does not exist. Used by drift repair to
+     * find entries the index holds but the source of truth no longer has.
+     */
+    listIds(name: string): Promise<string[]>;
+
     search(name: string | string[], query: SearchQuery): Promise<SearchResult>;
 
     /**

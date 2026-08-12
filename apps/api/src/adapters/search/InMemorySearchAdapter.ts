@@ -60,6 +60,11 @@ export default class InMemorySearchAdapter implements SearchEngine {
         }
     }
 
+    async listIds(name: string): Promise<string[]> {
+        const index = this._indexes.get(name);
+        return index ? [...index.docs.keys()] : [];
+    }
+
     async search(name: string | string[], query: SearchQuery): Promise<SearchResult> {
         const names = Array.isArray(name) ? name : [name];
         const indexes = names.map((n) => this._requireIndex(n));

@@ -161,4 +161,20 @@ describe("InMemorySearchAdapter", () => {
         await engine.dropIndex("content__order");
         await expect(engine.search("content__order", {})).rejects.toThrow(/not defined/);
     });
+
+    it("lists all stored ids and returns [] for an unknown index", async () => {
+        const engine = await seed();
+        expect((await engine.listIds("content__order")).sort()).toEqual([
+            "Content__order.1", "Content__order.2", "Content__order.3",
+        ]);
+        expect(await engine.listIds("content__unknown")).toEqual([]);
+    });
+
+    it("listIds reflects deletes — the primitive drift repair reconciles against", async () => {
+        const engine = await seed();
+        await engine.delete("content__order", ["Content__order.2"]);
+        expect((await engine.listIds("content__order")).sort()).toEqual([
+            "Content__order.1", "Content__order.3",
+        ]);
+    });
 });
