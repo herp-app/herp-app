@@ -8,12 +8,13 @@ type ConfigObject = Record<string, unknown>;
  * it is applied (layout before views/forms; views before menus that link to them).
  */
 const DOC_TYPE_ORDER: Array<string> = [
-    'layout', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget', 'assetType', 'timeline',
+    'layout', 'layoutEmbedded', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget', 'assetType', 'timeline',
     'workflow', 'translation',
 ];
 
 const DOC_ACTION: Record<string, MigrationAction> = {
     layout: 'ensureLayout',
+    layoutEmbedded: 'ensureLayoutEmbedded',
     view: 'ensureView',
     form: 'ensureForm',
     display: 'ensureDisplay',
@@ -68,6 +69,23 @@ function toParams(config: ConfigObject, bundleName: string, bundleHid: string, o
 export function captureBundle(configObjects: Array<ConfigObject>, bundleName: string, bundleHid: string): Array<IMigrationOperation> {
     const ops: Array<IMigrationOperation> = [];
     const byType = (type: string): Array<ConfigObject> => configObjects.filter((config) => config.type === type);
+
+    // A config type with a schema but no emit mapping would be dropped silently (as layoutEmbedded
+    // once was): validation passes, install "succeeds", nothing is written and the change never even
+    // shows in the review. Fail loud instead. `app` is the instance-level registration a bundle
+    // capture deliberately never ships, so it is allowed here rather than emitted.
+    const EMITTED_TYPES = new Set<string>(['bundle', 'entity', 'field', ...DOC_TYPE_ORDER]);
+    const NOT_CAPTURED_TYPES = new Set<string>(['app']);
+    for (const config of configObjects) {
+        const type = String(config.type);
+        if (!EMITTED_TYPES.has(type) && !NOT_CAPTURED_TYPES.has(type)) {
+            throw new Error(
+                `captureBundle: config type "${type}" (${String(config._hid)}) has no emit mapping — it `
+                + `would be silently dropped. Add it to DOC_TYPE_ORDER/DOC_ACTION, or to NOT_CAPTURED_TYPES `
+                + `if a bundle capture should never ship it.`,
+            );
+        }
+    }
 
     // 1. bundle
     const bundleConfig = configObjects.find((config) => config.type === 'bundle' && String(config._hid) === bundleHid)

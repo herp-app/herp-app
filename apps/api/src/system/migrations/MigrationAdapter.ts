@@ -52,6 +52,11 @@ export default interface MigrationAdapter {
     ensureLayout?(params: IMigrationOperationParams): Promise<void>;
     removeLayout?(params: IMigrationOperationParams): Promise<void>;
 
+    // --- LayoutEmbedded operations ---
+
+    ensureLayoutEmbedded?(params: IMigrationOperationParams): Promise<void>;
+    removeLayoutEmbedded?(params: IMigrationOperationParams): Promise<void>;
+
     // --- Free-form ---
 
     script?(params: IMigrationOperationParams): Promise<void>;

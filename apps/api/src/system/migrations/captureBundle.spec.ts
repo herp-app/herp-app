@@ -107,6 +107,44 @@ describe('captureBundle', () => {
     });
 
 
+    it('captures a layoutEmbedded: emits ensureLayoutEmbedded and round-trips its embeddedType into layouts/', async () => {
+        const EMBEDDED_HID = 'LayoutEmbedded.aa0000000000000000000009';
+        const APP_HID = 'App.a00000000000000000000001';
+        const configs: Array<IValues> = [
+            ...sourceConfigs(),
+            {
+                _hid: EMBEDDED_HID, type: 'layoutEmbedded', bundle: BUNDLE_HID,
+                name: 'parcelActions', label: 'Parcel Actions', description: 'Trigger actions',
+                embeddedType: { app: { app: APP_HID, endpoint: 'ui/actions' } },
+            },
+        ];
+
+        const ops = captureBundle(configs, 'testbundle', BUNDLE_HID);
+        expect(ops.some((o) => o.action === 'ensureLayoutEmbedded')).toBe(true);
+
+        await applyOps(tmpDir, ops);
+
+        const file = findYaml(tmpDir, 'parcelActions.layoutEmbedded.yml');
+        expect(file).not.toBeNull();
+        expect(file).toMatch(/[/\\]layouts[/\\]/); // his-consistent folder, next to layouts
+
+        const embedded = readConfig<any>(tmpDir, 'parcelActions.layoutEmbedded.yml');
+        expect(embedded._hid).toBe(EMBEDDED_HID);
+        expect(embedded.type).toBe('layoutEmbedded');
+        expect(embedded.description).toBe('Trigger actions');
+        expect(embedded.embeddedType).toEqual({ app: { app: APP_HID, endpoint: 'ui/actions' } });
+    });
+
+
+    it('fails loud on a config type with no emit mapping instead of dropping it silently', () => {
+        const configs: Array<IValues> = [
+            ...sourceConfigs(),
+            { _hid: 'Unmapped.a00000000000000000000001', type: 'unmappedType', bundle: BUNDLE_HID, name: 'x', label: 'X' },
+        ];
+        expect(() => captureBundle(configs, 'testbundle', BUNDLE_HID)).toThrow(/no emit mapping/);
+    });
+
+
     it('emits ops in dependency order: bundle < entities < fields < docks < doc types', async () => {
         const actions: Array<string> = captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID).map((o) => o.action);
         const first = (a: string) => actions.indexOf(a);

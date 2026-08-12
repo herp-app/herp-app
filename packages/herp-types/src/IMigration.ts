@@ -31,6 +31,9 @@ export type MigrationAction =
     // Layout operations
     | 'ensureLayout'
     | 'removeLayout'
+    // LayoutEmbedded operations
+    | 'ensureLayoutEmbedded'
+    | 'removeLayoutEmbedded'
     // Form operations
     | 'ensureForm'
     | 'removeForm'

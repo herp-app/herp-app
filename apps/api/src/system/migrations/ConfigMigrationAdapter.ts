@@ -25,6 +25,7 @@ const CHANGE_KIND_MAP: Record<string, (ctx: ConfigOperationContext, params: IMig
     ensureMenu: ops.menuChangeKind,
     ensurePersona: ops.personaChangeKind,
     ensureLayout: ops.layoutChangeKind,
+    ensureLayoutEmbedded: ops.layoutEmbeddedChangeKind,
     ensureFieldWidget: ops.fieldWidgetChangeKind,
     ensureTimeline: ops.timelineChangeKind,
     ensureWorkflow: ops.workflowChangeKind,
@@ -57,6 +58,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'ensureMenu', 'removeMenu',
         'ensurePersona', 'removePersona',
         'ensureLayout', 'removeLayout',
+        'ensureLayoutEmbedded', 'removeLayoutEmbedded',
         'ensureForm', 'removeForm',
         'ensureView', 'removeView',
         'ensureDisplay', 'removeDisplay',
@@ -192,6 +194,17 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
     public async removeLayout(params: IMigrationOperationParams): Promise<void> {
         return ops.removeLayout(this._ctx, params);
+    }
+
+
+    // ── LayoutEmbedded Operations ─────────────────────────────────────
+
+    public async ensureLayoutEmbedded(params: IMigrationOperationParams): Promise<void> {
+        return ops.ensureLayoutEmbedded(this._ctx, params);
+    }
+
+    public async removeLayoutEmbedded(params: IMigrationOperationParams): Promise<void> {
+        return ops.removeLayoutEmbedded(this._ctx, params);
     }
 
 
