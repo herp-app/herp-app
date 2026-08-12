@@ -4,6 +4,7 @@
 - _hid is the main identifier of a content beginning with its Type / Schema name and a Object.ID based hash number
 - always use english even when the user suggests text in other languages.
 - types are shared in ./packages/herp-types
+- herp features are structure-independent: platform code (API core, field types, engines) never contains domain structure or domain logic. Domain structure and logic are implemented with herp features in the configuration — workflows are the designated tool for domain logic and automation. New backend code is only justified for generic platform capabilities.
 
 ---
 paths:
