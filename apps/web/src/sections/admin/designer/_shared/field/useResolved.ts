@@ -62,29 +62,27 @@ export function useResolvedField(
         }
         if (!result) return undefined;
         // Preserve explicit widget overlays from `loaded` when the caller
-        // injected an EMBEDDED widget object that the store version doesn't
-        // carry — without this, FieldChip's per-placement override (built
-        // as `{ ...field, defaultInputWidget: overrideWidget }`) would be
-        // silently swapped out for the store's field (which only has the
+        // injected a per-placement override the store version doesn't carry —
+        // without this, FieldChip's per-placement override (built as
+        // `{ ...field, defaultInputWidget: overrideWidget }`) OR FieldBlockContent's
+        // per-variant override (built as `{ ...sub, defaultDisplayWidget: overrideHid }`)
+        // would be silently swapped out for the store's field (which only has the
         // field-level default, if any). The store wins for field identity /
-        // sub-field structure / renames; `loaded` wins for an inline widget
-        // object that wasn't pushed through `setField`.
+        // sub-field structure / renames; `loaded` wins for an injected override
+        // that wasn't pushed through `setField`.
+        //
+        // The override may be either an embedded widget OBJECT (FieldChip) or a
+        // bare hid STRING (FieldBlockContent's variants), so compare by resolved
+        // hid — a string override was previously dropped, which lost the block
+        // variant widgets in the designer preview while runtime kept them.
         if (loaded) {
-            const lInput = (loaded as IField).defaultInputWidget;
-            const lDisplay = (loaded as IField).defaultDisplayWidget;
-            if (lInput && typeof lInput === 'object' && '_hid' in lInput) {
-                const storeInput = (result as IField).defaultInputWidget;
-                if (!storeInput || typeof storeInput === 'string'
-                    || String((storeInput as { _hid?: unknown })._hid ?? '') !== String((lInput as { _hid?: unknown })._hid ?? '')) {
-                    result = { ...result, defaultInputWidget: lInput };
-                }
+            const lInputHid = extractWidgetHid((loaded as IField).defaultInputWidget);
+            const lDisplayHid = extractWidgetHid((loaded as IField).defaultDisplayWidget);
+            if (lInputHid && extractWidgetHid((result as IField).defaultInputWidget) !== lInputHid) {
+                result = { ...result, defaultInputWidget: (loaded as IField).defaultInputWidget };
             }
-            if (lDisplay && typeof lDisplay === 'object' && '_hid' in lDisplay) {
-                const storeDisplay = (result as IField).defaultDisplayWidget;
-                if (!storeDisplay || typeof storeDisplay === 'string'
-                    || String((storeDisplay as { _hid?: unknown })._hid ?? '') !== String((lDisplay as { _hid?: unknown })._hid ?? '')) {
-                    result = { ...result, defaultDisplayWidget: lDisplay };
-                }
+            if (lDisplayHid && extractWidgetHid((result as IField).defaultDisplayWidget) !== lDisplayHid) {
+                result = { ...result, defaultDisplayWidget: (loaded as IField).defaultDisplayWidget };
             }
         }
         // P4: re-embed sub-field/widget hid references from the flat store
