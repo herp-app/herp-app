@@ -66,14 +66,26 @@ class TimelineService {
             const entity = EntityService.getInstance().getEntityById(String(plugin.entity));
             if (!entity) continue;
             const bundleName = BundleService.getInstance().getBundleById(String(entity.bundle)).name;
-            // Plug-ins reference the parent via their configured parentReferenceField.
+            // Plug-ins reference the parent via their configured parentReferenceField,
+            // optionally AND-ed with a per-source filter (JSON IFilter). A malformed
+            // filter is ignored (parent link still applies) rather than breaking the feed.
+            let configuredFields: Record<string, unknown> = {};
+            if (plugin.filter) {
+                try {
+                    const parsed = JSON.parse(plugin.filter) as { fields?: Record<string, unknown> };
+                    configuredFields = parsed?.fields ?? {};
+                } catch {
+                    configuredFields = {};
+                }
+            }
             const pluginSchema = ContentService.getInstance().getContentSchemaByName(bundleName, entity.name);
             const filter = FilterService.getInstance().getFilterSchema(pluginSchema).build({
-                _hid: "", fields: { [plugin.parentReferenceField]: { $eq: parentHid } },
+                _hid: "", fields: { [plugin.parentReferenceField]: { $eq: parentHid }, ...configuredFields },
             });
             const result = await ContentService.getInstance().get(bundleName, entity.name, {
                 filter,
                 sort: { [plugin.datetimeField]: -1 },
+                ...(plugin.limit && plugin.limit > 0 ? { limit: plugin.limit } : {}),
             });
             for (const doc of cap(result.data)) {
                 const v = doc.cloneValues();

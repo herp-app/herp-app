@@ -72,6 +72,12 @@ export default class TimelineSchema extends Schema {
                                 defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e020",
                                 defaultDisplayWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e021",
                             },
+                            // Optional per-source cap on contributed records.
+                            limit: { type: "field", bundle: BUNDLE, fieldType: "number", name: "limit", label: "Limit", optional: true },
+                            // Optional per-source filter (JSON IFilter), scoped to the
+                            // sibling `entity`; the designer renders it with the entity
+                            // filter widget (see FieldFilterChips).
+                            filter: { type: "field", bundle: BUNDLE, fieldType: "string", name: "filter", label: "Filter", optional: true },
                         },
                     },
                 },

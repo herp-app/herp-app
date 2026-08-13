@@ -13,6 +13,11 @@ export interface ITimelineSource {
     display?: IDisplay;
     label?: string;
     icon?: string;
+    /** Optional cap on how many records this source contributes to the feed. */
+    limit?: number;
+    /** Optional per-source filter (JSON-serialised IFilter), AND-ed with the
+     *  parent link so a source can restrict which of its records appear. */
+    filter?: string;
 }
 
 /**
