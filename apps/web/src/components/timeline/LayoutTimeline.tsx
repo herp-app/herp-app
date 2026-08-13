@@ -34,8 +34,10 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     );
     const config = configOverride ?? fetchedConfig;
     // Skip the network feed when a preview feed is supplied.
-    const { data: fetchedFeed, isLoading, refetch } = useTimeline(configurationId, !feedOverride);
-    const feed = feedOverride ? { data: feedOverride } : fetchedFeed;
+    const { data: fetchedFeed, isLoading, refetch, fetchNextPage, hasNextPage, isFetchingNextPage } = useTimeline(configurationId, !feedOverride);
+    // Flatten the loaded pages (each newest-first, older pages appended).
+    const fetchedEntries = fetchedFeed ? fetchedFeed.pages.flatMap((p) => p.data) : [];
+    const feedEntries = feedOverride ?? fetchedEntries;
 
     // Target entity → field definitions for the change lines (labels + display widgets).
     const targetHid = getHid(config?.target);
@@ -56,7 +58,7 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     if (!isValidHid(parentHid)) return <TimelineEmpty />;
 
     // Backend returns newest-first; display oldest-top / newest-bottom.
-    const entries = feed ? [...feed.data].reverse() : [];
+    const entries = [...feedEntries].reverse();
 
     return (
         <Box sx={{ width: "100%" }}>
@@ -68,7 +70,7 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
                 <PluginChangeListener key={String(p.entity)} entityHid={getHid(p.entity)} onChange={refetch} />
             ))}
 
-            {isLoading && !feed && (
+            {isLoading && !fetchedFeed && (
                 <Stack spacing={1}>
                     {[0, 1, 2].map((i) => <Skeleton key={i} variant="rectangular" height={40} />)}
                 </Stack>
@@ -78,6 +80,11 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
 
             {entries.length > 0 && (
                 <TimelineRail>
+                    {/* Older entries sit at the top (oldest-first display), so the
+                        "load older" cut belongs above them. */}
+                    {!feedOverride && hasNextPage && (
+                        <LoadOlder loading={isFetchingNextPage} onClick={() => fetchNextPage()} />
+                    )}
                     {entries.map((entry) => (
                         <TimelineEntry key={`${entry.source}:${entry.hid}`} entry={entry} config={config} fieldOf={fieldOf} />
                     ))}
@@ -100,6 +107,20 @@ function TimelineEmpty() {
     return (
         <Box sx={{ py: 2, px: 1, color: "text.secondary", textAlign: "center" }}>
             <Typography variant="body2"><T>No timeline available</T></Typography>
+        </Box>
+    );
+}
+
+/** "——— load older ———" cut above the oldest loaded entry; loads the next
+ *  (older) page on click. Only shown when another page exists. */
+function LoadOlder({ loading, onClick }: { loading: boolean; onClick: () => void }) {
+    return (
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, pl: 5, pr: 1 }}>
+            <Box sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
+            <Button size="small" variant="text" onClick={onClick} disabled={loading} sx={{ whiteSpace: "nowrap" }}>
+                {loading ? <T>Loading…</T> : <T>Load older</T>}
+            </Button>
+            <Box sx={{ flex: 1, height: "1px", bgcolor: "divider" }} />
         </Box>
     );
 }

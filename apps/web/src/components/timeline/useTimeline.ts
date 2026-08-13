@@ -1,11 +1,17 @@
 import type { ITimelineEntry } from "herp-types";
-import useConfiguration from "../../utils/useConfiguration";
+import Axios from "axios";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { Config } from "../../Config";
 import { isValidHid } from "../../utils/helper";
 import { useDataContextById } from "../../app/dataContext/DataContext";
 
 export interface ITimelineFeedResponse {
     data: ITimelineEntry[];
     length: number;
+    /** ISO cursor to pass as `before` for the next (older) page; absent at the end. */
+    nextBefore?: string;
+    /** Whether an older page may exist. */
+    hasMore: boolean;
 }
 
 /**
@@ -23,23 +29,36 @@ export function useHostRecordHid(): string {
 }
 
 /**
- * Fetches the aggregated feed of a timeline (by config hid). The parent content
- * is the host record (form or display). What the feed shows lives in the
- * timeline config; the backend aggregator builds the per-source filters from
- * it — the client passes no filter, only the two identifiers (timeline +
- * parent). Returns the react-query result.
+ * Fetches the aggregated feed of a timeline (by config hid), page by page. The
+ * parent content is the host record (form or display). What the feed shows lives
+ * in the timeline config; the backend aggregator builds the per-source filters
+ * from it — the client passes only the two identifiers plus a `before` cursor to
+ * load older entries.
+ *
+ * Uses an infinite query so "load older" appends the next (older) page while a
+ * refetch (live update) refreshes every loaded page — the newest page picks up
+ * new entries, the older pages stay put.
  */
 export function useTimeline(timelineId: string, enabled = true) {
     const parentHid = useHostRecordHid();
+    const active = enabled && isValidHid(timelineId) && isValidHid(parentHid);
+    const base = `/timelines/${timelineId}/feed/${parentHid}`;
 
-    return useConfiguration<ITimelineFeedResponse>(
-        enabled && isValidHid(timelineId) && isValidHid(parentHid)
-            ? `/timelines/${timelineId}/feed/${parentHid}`
-            : undefined,
+    return useInfiniteQuery<ITimelineFeedResponse, Error, ITimelineFeedResponse, string[]>({
+        queryKey: [base],
+        queryFn: async ({ pageParam }) => {
+            const before = pageParam as string | undefined;
+            const url = `${Config.backend_uri}${base}`
+                + (before ? `?before=${encodeURIComponent(before)}` : "");
+            const res = await Axios.get<ITimelineFeedResponse>(url);
+            return res.data;
+        },
+        getNextPageParam: (lastPage) => (lastPage.hasMore ? lastPage.nextBefore : undefined),
+        enabled: active,
         // The timeline unmounts during navigation (e.g. opening a create-form via
         // an action, then "save & back"). Refetch on every mount so the feed
         // reflects records created while it was away; the per-source listeners
         // (LayoutTimeline) cover live updates while it stays mounted.
-        { refetchOnMount: "always" },
-    );
+        refetchOnMount: "always",
+    });
 }
