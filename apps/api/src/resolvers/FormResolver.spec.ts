@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import type { IForm } from "../system/forms/Form.js";
 import ValidationError from "../system/schemas/ValidationError.js";
+import PermissionError from "../system/permissions/PermissionError.js";
 import FormResolver from "./FormResolver.js";
 import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
@@ -86,9 +87,25 @@ describe("Test FormResolver", () => {
         it("should get a Form with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Form", ["read"]),
+                // Reading a form now also requires a content right on its entity.
+                ContentGenerator.users.permission("Content", ["read"]),
             ]));
             const fetchedForm = await FormResolver.getInstance().getFormById(form._hid, user);
             expect(fetchedForm.name).toBe(form.name);
+        });
+
+        it("forbids a Form whose entity the user has no content right on", async () => {
+            // Generic Form:read but NO content permission on the form's entity —
+            // the field structure must not be readable.
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Form", ["read"]),
+            ]));
+            expect.assertions(1);
+            try {
+                await FormResolver.getInstance().getFormById(form._hid, user);
+            } catch (e) {
+                expect(e).toBeInstanceOf(PermissionError);
+            }
         });
     
 

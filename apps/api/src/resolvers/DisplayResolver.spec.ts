@@ -82,6 +82,8 @@ describe("Test DisplayResolver", () => {
         it("should get a Display with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Display", ["read"]),
+                // Reading a display now also requires read on its entity's content.
+                ContentGenerator.users.permission("Content", ["read"]),
             ]));
             const fetchedDisplay = await DisplayResolver.getInstance().getDisplayById(display._hid, user);
             expect(fetchedDisplay.name).toBe(display.name);

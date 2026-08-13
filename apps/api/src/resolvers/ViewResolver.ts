@@ -22,6 +22,8 @@ import IndexProvider from "../system/utils/indexProvider/index.js";
 import { parse } from "herp-expressions";
 import SchemaService from "../system/schemas/SchemaService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -154,6 +156,10 @@ class ViewResolver {
 
         const data: IView[] = [];
         for (const item of views.data) {
+            // Skip views whose entity the user has no read right on.
+            if (item.entity && !userHasEntityContentAccess(item.entity, roles, ["read"])) {
+                continue;
+            }
             data.push(await this._populate({data: item}));
         }
         return {
@@ -180,6 +186,11 @@ class ViewResolver {
         const view = ViewService.getInstance().getViewById(id);
 
         if (view) {
+            // Reading a view's fields requires read on its entity's content.
+            if (view.entity && !userHasEntityContentAccess(view.entity, roles, ["read"])) {
+                throw new PermissionError(permissionRead);
+            }
+
             let populatedView = await this._populate({data: view});
 
             if (!populatedView.entity) {

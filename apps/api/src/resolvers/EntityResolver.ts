@@ -13,6 +13,8 @@ import Resolver from "../system/resolver/Resolver.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Entity",
@@ -99,7 +101,10 @@ class EntityResolver {
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
         const entities = EntityService.getInstance().getEntities({filter, limit, skip, sort});
-        const entitiesList = await Promise.all(entities.data.map(async item => {
+        // An entity config IS the field structure — gate the list on the entity's
+        // own content read so a user only sees entities they may access.
+        const accessibleEntities = entities.data.filter(item => userHasEntityContentAccess(item._hid, roles, ["read"]));
+        const entitiesList = await Promise.all(accessibleEntities.map(async item => {
             // Always keep `bundle` as a hid (consistent with getEntityById; the
             // list consumer handles `string | IBundle`). The previous
             // `[populateLevel ? ["bundle"] : []]` populated bundle into an object
@@ -110,7 +115,7 @@ class EntityResolver {
         }));
         return {
             data: permissionReadChecker.applyPermissionOnContents(entitiesList),
-            length: entities.length,
+            length: entitiesList.length,
         };
     }
 
@@ -144,6 +149,10 @@ class EntityResolver {
         let output: IEntityPopulated;
 
         if (entity) {
+            // Reading an entity's fields requires read on its content.
+            if (!userHasEntityContentAccess(entity._hid, roles, ["read"])) {
+                throw new PermissionError(permissionRead);
+            }
             output = await populateByLevel({data: entity, exclude: [["bundle"]]}) as IEntityPopulated;
         }
 

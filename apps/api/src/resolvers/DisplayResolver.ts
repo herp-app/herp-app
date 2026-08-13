@@ -13,6 +13,8 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import DisplaySchema from "../system/displays/DisplaySchema.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -126,9 +128,14 @@ class DisplayResolver {
 
         const displays = DisplayService.getInstance().getDisplays({skip, limit, sort, filter});
 
-        // Populate
+        // Populate. Skip displays whose entity the user has no read right on, so
+        // a list read cannot leak the field structure of configs for entities
+        // they cannot see.
         const populatedDisplays: Array<IDisplay> = [];
         for (const item of displays.data) {
+            if (item.entity && !userHasEntityContentAccess(item.entity, roles, ["read"])) {
+                continue;
+            }
             if (item.entity) { // can be undefined due to forbidden permissions - if so the compact below will kick out the item.
                 populatedDisplays.push(await this._populate({data: item}));
                 continue;
@@ -139,7 +146,7 @@ class DisplayResolver {
 
         return {
             data: permissionReadChecker.applyPermissionOnContents(populatedDisplays),
-            length: displays.length,
+            length: populatedDisplays.length,
         };
     }
 
@@ -162,6 +169,10 @@ class DisplayResolver {
         let output: IDisplay;
 
         if (display) {
+            // Reading a display's fields requires read on its entity's content.
+            if (display.entity && !userHasEntityContentAccess(display.entity, roles, ["read"])) {
+                throw new PermissionError(permissionRead);
+            }
             if (display.entity) {
                 output =  await this._populate({data: display});
             } else {

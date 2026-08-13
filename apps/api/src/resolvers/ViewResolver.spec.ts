@@ -85,6 +85,8 @@ describe("Test ViewResolver", () => {
                 ContentGenerator.users.permission("Field", ["read"]),
                 ContentGenerator.users.permission("FieldWidget", ["read"]),
                 ContentGenerator.users.permission("FieldWidgetType", ["read"]),
+                // Reading a view now also requires read on its entity's content.
+                ContentGenerator.users.permission("Content", ["read"]),
             ]));
             const fetchedView = await ViewResolver.getInstance().getViewById(view._hid.toString(), user);
             expect(fetchedView.name).toBe(view.name);

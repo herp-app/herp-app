@@ -15,6 +15,11 @@ import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
+
+/** A form serves create + edit, so any of these content rights justifies reading it. */
+const FORM_CONTENT_ACTIONS = ["read", "create", "update"];
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -118,11 +123,14 @@ class FormResolver {
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
         const forms = FormService.getInstance().getForms({filter, limit, skip, sort});
-        const formsList = await Promise.all(forms.data.map(async item => await this._populate({data: item})));
+        // Drop forms whose entity the user has no content right on, so a list read
+        // does not leak the existence/structure of configs they can't use.
+        const accessibleForms = forms.data.filter(item => userHasEntityContentAccess(item.entity, roles, FORM_CONTENT_ACTIONS));
+        const formsList = await Promise.all(accessibleForms.map(async item => await this._populate({data: item})));
 
         return {
             data: permissionReadChecker.applyPermissionOnContents(formsList),
-            length: forms.length,
+            length: formsList.length,
         };
     }
 
@@ -145,6 +153,14 @@ class FormResolver {
         if (!form) {
             return undefined;
         }
+
+        // Couple config read to the underlying entity: reading a form's fields
+        // requires a content right (read/create/update) on its entity, so the
+        // structure of a form for an entity the user cannot touch stays hidden.
+        if (!userHasEntityContentAccess(form.entity, roles, FORM_CONTENT_ACTIONS)) {
+            throw new PermissionError(permissionRead);
+        }
+
         let output: IForm;
         if (form.entity) {
             output =  await this._populate({data: form});
