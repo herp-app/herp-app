@@ -1,4 +1,4 @@
-import type { ITimelineEntry, ITimelineSources } from "herp-types";
+import type { ITimelineEntry, ITimelinePage, ITimelineSources } from "herp-types";
 import type { ITimeline } from "../system/timelines/Timeline.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IFilter } from "../system/filters/Filter.js";
@@ -130,11 +130,12 @@ class TimelineResolver {
      * run; the aggregator builds the per-source filters from the parent. Sources
      * the caller cannot read are silently dropped (not an error).
      */
-    public async getTimeline(args: { user: User; timelineId: string; parentHid: string }): Promise<ITimelineEntry[]> {
+    public async getTimeline(args: { user: User; timelineId: string; parentHid: string; before?: string }): Promise<ITimelinePage> {
         const config = TimelineConfigService.getInstance().getTimelineById(args.timelineId);
-        if (!config || !args.parentHid) return [];
+        if (!config || !args.parentHid) return { entries: [], hasMore: false };
         const fetch = await this._buildFetch(args.user, config.values.sources as ITimelineSources | undefined, args.parentHid);
-        return TimelineService.getInstance().getTimeline(args.parentHid, fetch);
+        const pageSize = typeof config.values.pageSize === "number" ? config.values.pageSize : undefined;
+        return TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, before: args.before, pageSize });
     }
 
     /**
@@ -166,7 +167,8 @@ class TimelineResolver {
         }
 
         const fetch = await this._buildFetch(args.user, sources, args.parentHid);
-        return TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, limitPerSource: args.limitPerSource ?? 2 });
+        const page = await TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, limitPerSource: args.limitPerSource ?? 2 });
+        return page.entries;
     }
 
     /**

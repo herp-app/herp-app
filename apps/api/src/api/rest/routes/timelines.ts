@@ -21,11 +21,11 @@ export function routeTimelines(fastify: FastifyInstance) {
     // The aggregator maps the parent onto each source (versions/comments via
     // `parent`, plug-ins via their parentReferenceField) — the client builds no
     // filter.
-    fastify.route<{ Params: { id: string, parentHid: string } }>({
+    fastify.route<{ Params: { id: string, parentHid: string }, Querystring: { before?: string } }>({
         method: "GET",
         url: "/api/timelines/:id/feed/:parentHid",
         schema: {
-            description: "Get the aggregated feed of a timeline for a content document",
+            description: "Get one (paged) page of a timeline feed. Pass ?before=<ISO> to load older entries.",
             tags: ["timelines"],
             response: 200,
             security: [{ "Authorization": [] }],
@@ -34,14 +34,20 @@ export function routeTimelines(fastify: FastifyInstance) {
                 properties: { id: { type: "string" }, parentHid: { type: "string" } },
                 additionalProperties: false,
             },
+            querystring: {
+                type: "object",
+                properties: { before: { type: "string" } },
+                additionalProperties: false,
+            },
         },
         handler: async function (request, reply) {
-            const data = await TimelineResolver.getInstance().getTimeline({
+            const page = await TimelineResolver.getInstance().getTimeline({
                 user: request.User,
                 timelineId: request.params.id,
                 parentHid: request.params.parentHid,
+                before: request.query.before,
             });
-            reply.status(200).send({ data, length: data.length });
+            reply.status(200).send({ data: page.entries, length: page.entries.length, nextBefore: page.nextBefore, hasMore: page.hasMore });
         },
     });
 

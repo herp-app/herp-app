@@ -48,6 +48,9 @@ export interface ITimeline extends IValues {
     sources: ITimelineSources;
     /** Menu actions rendered above the comment input (e.g. "Create E-Mail"). */
     actions?: IMenu[];
+    /** Entries per page in the feed; the client pages older with a cursor.
+     *  Defaults to 50 when unset. */
+    pageSize?: number;
 }
 
 /**
@@ -60,4 +63,15 @@ export interface ITimelineEntry {
     hid: string;
     ts: string;
     data: IValues;
+}
+
+/**
+ * One page of a timeline feed. `nextBefore` is the ISO timestamp cursor to pass
+ * back as `before` to load the next (older) page; `hasMore` tells the client
+ * whether to offer a "load older" affordance.
+ */
+export interface ITimelinePage {
+    entries: ITimelineEntry[];
+    nextBefore?: string;
+    hasMore: boolean;
 }

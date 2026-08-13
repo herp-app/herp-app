@@ -1,5 +1,6 @@
-import type { ITimelineEntry, ITimelineSource } from "herp-types";
+import type { ITimelineEntry, ITimelinePage, ITimelineSource } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IFilter } from "../filters/Filter.js";
 import VersionService from "../versions/VersionService.js";
 import CommentService from "../comments/CommentService.js";
 import ContentService from "../content/ContentService.js";
@@ -14,7 +15,15 @@ export interface ITimelineFetch {
     plugins: ITimelineSource[];
     /** Cap entries per source (designer preview keeps it concise). Unset = all. */
     limitPerSource?: number;
+    /** ISO timestamp cursor — only entries strictly older than this are returned
+     *  ("load older"). Unset = newest page. */
+    before?: string;
+    /** Page window size (entries returned). Defaults to {@link DEFAULT_PAGE_SIZE}. */
+    pageSize?: number;
 }
+
+/** Default timeline page size when the config sets none. */
+export const DEFAULT_PAGE_SIZE = 50;
 
 function toIso(value: unknown): string {
     if (value instanceof Date) return value.toISOString();
@@ -38,22 +47,26 @@ class TimelineService {
         return TimelineService.instance;
     }
 
-    public async getTimeline(parentHid: string, fetch: ITimelineFetch): Promise<ITimelineEntry[]> {
+    public async getTimeline(parentHid: string, fetch: ITimelineFetch): Promise<ITimelinePage> {
         const entries: ITimelineEntry[] = [];
+        const pageSize = fetch.pageSize && fetch.pageSize > 0 ? fetch.pageSize : DEFAULT_PAGE_SIZE;
+        const before = fetch.before;
         const cap = <T>(arr: T[]): T[] => fetch.limitPerSource && fetch.limitPerSource > 0 ? arr.slice(0, fetch.limitPerSource) : arr;
 
-        // Built-in sources are scoped by their `parent` field.
-        const parentFilter = { parent: { $eq: parentHid } };
+        // Built-in sources are scoped by their `parent` field; the cursor pages by
+        // createdAt (a Date, so compare against a Date, not the ISO string).
+        const parentFilter: Record<string, unknown> = { parent: { $eq: parentHid } };
+        const builtinFilter = before ? { ...parentFilter, createdAt: { $lt: new Date(before) } } : parentFilter;
 
         if (fetch.versions) {
-            const versions = cap(await VersionService.getInstance().list(parentFilter));
+            const versions = cap(await VersionService.getInstance().list(builtinFilter as IFilter["fields"]));
             for (const v of versions) {
                 entries.push({ source: "version", hid: String(v._hid ?? ""), ts: toIso(v.createdAt), data: v as IValues });
             }
         }
 
         if (fetch.comments) {
-            const comments = cap(await CommentService.getInstance().list(parentFilter));
+            const comments = cap(await CommentService.getInstance().list(builtinFilter as IValues));
             for (const c of comments) {
                 entries.push({ source: "comment", hid: String(c._hid ?? ""), ts: toIso(c.createdAt), data: c as IValues });
             }
@@ -78,16 +91,22 @@ class TimelineService {
                     configuredFields = {};
                 }
             }
+            // A source with a hard `limit` may only ever show its newest `limit`
+            // records, so it is fetched WITHOUT the page cursor (the global cursor
+            // filter below paginates within that capped set). A source without a
+            // limit pages efficiently: the cursor goes into the query.
+            const cursorField = (before && !plugin.limit) ? { [plugin.datetimeField]: { $lt: before } } : {};
             const pluginSchema = ContentService.getInstance().getContentSchemaByName(bundleName, entity.name);
             // buildResolved so a configured filter value may be a herp-expression
             // (e.g. `{{date(now-5y)}}`), resolved before the filter schema validates it.
             const filter = FilterService.getInstance().buildResolved(pluginSchema, {
-                _hid: "", fields: { [plugin.parentReferenceField]: { $eq: parentHid }, ...configuredFields },
+                _hid: "", fields: { [plugin.parentReferenceField]: { $eq: parentHid }, ...configuredFields, ...cursorField },
             });
+            const perSourceLimit = plugin.limit && plugin.limit > 0 ? plugin.limit : pageSize;
             const result = await ContentService.getInstance().get(bundleName, entity.name, {
                 filter,
                 sort: { [plugin.datetimeField]: -1 },
-                ...(plugin.limit && plugin.limit > 0 ? { limit: plugin.limit } : {}),
+                limit: perSourceLimit,
             });
             for (const doc of cap(result.data)) {
                 const v = doc.cloneValues();
@@ -100,8 +119,15 @@ class TimelineService {
             }
         }
 
-        // Newest first. ISO strings sort lexicographically by time.
-        return entries.sort((a, b) => b.ts.localeCompare(a.ts));
+        // Apply the cursor to the merged set (a no-op for cursor-fetched sources;
+        // it paginates the limit-capped ones fetched without it), newest first,
+        // then take one page. A full page implies another (older) page may exist.
+        const visible = before ? entries.filter(e => e.ts && e.ts < before) : entries;
+        const sorted = visible.sort((a, b) => b.ts.localeCompare(a.ts));
+        const page = sorted.slice(0, pageSize);
+        const hasMore = page.length >= pageSize;
+        const nextBefore = page.length > 0 ? page[page.length - 1].ts : undefined;
+        return { entries: page, nextBefore, hasMore };
     }
 }
 

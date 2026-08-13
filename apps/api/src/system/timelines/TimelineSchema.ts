@@ -27,6 +27,12 @@ export default class TimelineSchema extends Schema {
         this.setField("label", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "description")));
 
+        // How many entries the feed returns per page (client pages older with a cursor).
+        this.setField("pageSize", getFieldInstance({
+            type: "field", bundle: BUNDLE, fieldType: "number", name: "pageSize", label: "Page size",
+            description: "Entries per page (default 50)", optional: true,
+        }));
+
         // The content type this timeline serves.
         this.setField("target", new FieldReference({
             type: "field",

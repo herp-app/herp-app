@@ -20,7 +20,7 @@ describe("TimelineService.getTimeline", () => {
             { _hid: "Content__system__comments.c1", body: "hi", createdAt: new Date("2026-05-12T00:00:00Z") },
         ] as any);
 
-        const feed = await TimelineService.getInstance().getTimeline("Content__his__order.1", {
+        const { entries: feed } = await TimelineService.getInstance().getTimeline("Content__his__order.1", {
             versions: true, comments: true, plugins: [],
         });
 
@@ -35,7 +35,7 @@ describe("TimelineService.getTimeline", () => {
             { _hid: "Content__system__comments.c1", body: "hi", createdAt: new Date("2026-05-12T00:00:00Z") },
         ] as any);
 
-        const feed = await TimelineService.getInstance().getTimeline("Content__his__order.1", {
+        const { entries: feed } = await TimelineService.getInstance().getTimeline("Content__his__order.1", {
             versions: false, comments: true, plugins: [],
         });
 
@@ -91,5 +91,29 @@ describe("TimelineService.getTimeline", () => {
         // The raw expression must have been resolved (no longer a `{{…}}` template).
         expect(typeof gt === "string" ? gt.includes("{{") : false).toBe(false);
         expect(gt).toBeDefined();
+    });
+
+    it("pages by cursor: returns one page, reports hasMore + nextBefore, and honours `before`", async () => {
+        // Six comments, newest first; a pageSize of 3 → one page of 3, more to come.
+        const comments = Array.from({ length: 6 }, (_, i) => ({
+            _hid: `Content__system__comments.c${i}`,
+            body: "hi",
+            createdAt: new Date(`2026-05-${String(20 - i).padStart(2, "0")}T00:00:00Z`),
+        }));
+        const commentMock = jest.spyOn(CommentService.getInstance(), "list").mockResolvedValue(comments as unknown as never);
+        jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([] as unknown as never);
+
+        const page1 = await TimelineService.getInstance().getTimeline("Content__his__order.1", {
+            versions: false, comments: true, plugins: [], pageSize: 3,
+        });
+        expect(page1.entries).toHaveLength(3);
+        expect(page1.hasMore).toBe(true);
+        expect(page1.nextBefore).toBe("2026-05-18T00:00:00.000Z"); // ts of the 3rd (oldest on page)
+
+        // Load older: `before` is pushed into the built-in query as a Date.
+        await TimelineService.getInstance().getTimeline("Content__his__order.1", {
+            versions: false, comments: true, plugins: [], pageSize: 3, before: page1.nextBefore,
+        });
+        expect(commentMock).toHaveBeenLastCalledWith({ parent: { $eq: "Content__his__order.1" }, createdAt: { $lt: new Date(page1.nextBefore!) } });
     });
 });

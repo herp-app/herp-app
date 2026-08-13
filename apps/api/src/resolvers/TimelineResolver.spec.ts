@@ -60,7 +60,8 @@ describe("TimelineResolver", () => {
             const result = await TimelineResolver.getInstance().getTimeline({
                 user, timelineId: "Timeline.missing", parentHid: "Content__his__order.5e46457051e6aab371ec6667",
             });
-            expect(result).toEqual([]);
+            expect(result.entries).toEqual([]);
+            expect(result.hasMore).toBe(false);
         });
     });
 
