@@ -68,4 +68,28 @@ describe("TimelineService.getTimeline", () => {
             limit: 5,
         }));
     });
+
+    it("resolves a herp-expression in a plug-in filter value before querying", async () => {
+        jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([] as unknown as never);
+        jest.spyOn(CommentService.getInstance(), "list").mockResolvedValue([] as unknown as never);
+        jest.spyOn(EntityService.getInstance(), "getEntityById").mockReturnValue({ bundle: "Bundle.1", name: "order" } as unknown as ReturnType<EntityService["getEntityById"]>);
+        jest.spyOn(BundleService.getInstance(), "getBundleById").mockReturnValue({ name: "his" } as unknown as ReturnType<BundleService["getBundleById"]>);
+        jest.spyOn(ContentService.getInstance(), "getContentSchemaByName").mockReturnValue({} as unknown as ReturnType<ContentService["getContentSchemaByName"]>);
+        jest.spyOn(FilterService.getInstance(), "getFilterSchema").mockReturnValue({ build: (x: unknown) => x } as unknown as ReturnType<FilterService["getFilterSchema"]>);
+        const getMock = jest.spyOn(ContentService.getInstance(), "get").mockResolvedValue({ data: [], length: 0 } as unknown as never);
+
+        await TimelineService.getInstance().getTimeline("Content__his__order.1", {
+            versions: false, comments: false,
+            plugins: [{
+                entity: "Entity.1", parentReferenceField: "parent", datetimeField: "createdAt",
+                filter: JSON.stringify({ fields: { deliveryDate: { $gt: "{{date(now-5y)}}" } } }),
+            }] as unknown as never,
+        });
+
+        const passedFilter = getMock.mock.calls[0][2] as { filter: { fields: { deliveryDate: { $gt: unknown } } } };
+        const gt = passedFilter.filter.fields.deliveryDate.$gt;
+        // The raw expression must have been resolved (no longer a `{{…}}` template).
+        expect(typeof gt === "string" ? gt.includes("{{") : false).toBe(false);
+        expect(gt).toBeDefined();
+    });
 });

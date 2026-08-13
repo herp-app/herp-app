@@ -1,13 +1,14 @@
-import type { IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from "herp-types";
-import { useMemo, useState } from "react";
+import type { IBundle, IEntity, IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from "herp-types";
+import { useMemo, useRef, useState } from "react";
 import { Box, Chip, IconButton } from "@mui/material";
 import { Modal } from "../../../../app/modal/Modal";
 import { Edit } from "@mui/icons-material";
 import FilterWidget from "../../../filter/FilterWidget";
 import { getContextFilterFields, getHostContextFilterFields } from "../../../filter/contextFilterFields";
 import { useDataContextSchemaById } from "../../../../app/dataContext/DataContext";
+import useDataContextResolver from "../../../../app/dataContext/useDataContextResolver";
 import T, { useT } from "../../../translation/Translation";
-import { parseContentType } from "../../../../utils/helper";
+import { getHid, isValidHid, parseContentType } from "../../../../utils/helper";
 import useConfiguration from "../../../../utils/useConfiguration";
 import HtmlComment from "../../../../utils/HtmlComment";
 
@@ -27,7 +28,40 @@ function FieldFilterChips(props: Props) {
     const t = useT();
     const [dialogOpen, setDialogOpen] = useState(false);
 
-    const contentType = field.filterSchema ? parseContentType(field.filterSchema) : undefined;
+    // `filterSchema` is a herp-expression resolved against `formValues` — a plain
+    // `Content__b__e` literal passes through unchanged, an expression like
+    // `{{context(formValues:./entity)}}` binds the filter to a dynamic sibling
+    // entity (relative paths resolve against this field's position).
+    const { resolved } = useDataContextResolver(
+        field.filterSchema ? ({ filterSchema: field.filterSchema } as unknown as IValues) : undefined,
+        { currentPosition: (path ?? []).slice(0, -1) },
+    );
+    const resolvedSchema = (typeof resolved?.filterSchema === "string" ? resolved.filterSchema : undefined)
+        // A literal (non-expression) filterSchema must work even without a data
+        // context (e.g. a view/dashboard filter rendered outside a form scope).
+        ?? (field.filterSchema && !field.filterSchema.includes("{{") ? field.filterSchema : undefined);
+
+    // The published `formValues` context can transiently drop a nested sibling
+    // right after an unrelated edit (the form republishes a rebuilt value that
+    // momentarily lacks it), so an expression like `{{context(formValues:./entity)}}`
+    // resolves to undefined and the schema would flap to "loading". The bound
+    // entity is stable in form state, so keep the last successfully-resolved
+    // schema instead of tearing the widget down on a spurious blank.
+    const lastGoodSchema = useRef<string | undefined>(undefined);
+    if (resolvedSchema) lastGoodSchema.current = resolvedSchema;
+    const schemaValue = resolvedSchema ?? lastGoodSchema.current;
+
+    // The resolved value is either a `Content__b__e` content type, or an Entity
+    // hid that we resolve to its bundle/entity names (bundle excluded from the
+    // entity populate, so fetched separately).
+    const parsedContentType = schemaValue ? parseContentType(schemaValue) : undefined;
+    const resolvedEntityHid = !parsedContentType && schemaValue?.startsWith("Entity.") && isValidHid(schemaValue) ? schemaValue : undefined;
+    const { data: resolvedEntity } = useConfiguration<IEntity>(resolvedEntityHid ? `/entities/${resolvedEntityHid}` : undefined);
+    const resolvedBundleHid = resolvedEntity ? getHid(resolvedEntity.bundle) : undefined;
+    const { data: resolvedBundle } = useConfiguration<IBundle>(resolvedBundleHid ? `/bundles/${resolvedBundleHid}` : undefined);
+
+    const contentType = parsedContentType
+        ?? (resolvedEntity && resolvedBundle ? { bundle: resolvedBundle.name, entity: resolvedEntity.name } : undefined);
     const filterSchemaPath = contentType ? `/content/${contentType.bundle}/${contentType.entity}/filter-schema` : undefined;
     const {data: loadedFilterSchema} = useConfiguration<IFilter>(filterSchemaPath);
 
@@ -169,7 +203,7 @@ function FieldFilterChips(props: Props) {
                             filterSchema={filterSchema}
                             value={filter}
                             onChange={handleFilterChange}
-                            allowDataInput={!!formConfiguration?.allowDataInput}
+                            allowDataInput={field.allowDataInput ?? !!formConfiguration?.allowDataInput}
                             dataInputScope={formConfiguration?.dataInputScope}
                         />
                     ) : (

@@ -74,10 +74,11 @@ export default class TimelineSchema extends Schema {
                             },
                             // Optional per-source cap on contributed records.
                             limit: { type: "field", bundle: BUNDLE, fieldType: "number", name: "limit", label: "Limit", optional: true },
-                            // Optional per-source filter (JSON IFilter), scoped to the
-                            // sibling `entity`; the designer renders it with the entity
-                            // filter widget (see FieldFilterChips).
-                            filter: { type: "field", bundle: BUNDLE, fieldType: "string", name: "filter", label: "Filter", optional: true },
+                            // Optional per-source filter. A `filter`-type field auto-renders
+                            // FieldFilterChips; `filterSchema` is a herp-expression resolved
+                            // against formValues, binding it to the sibling `entity` of this
+                            // plug-in source (relative to the field's position).
+                            filter: { type: "field", bundle: BUNDLE, fieldType: "filter", name: "filter", label: "Filter", optional: true, filterSchema: "{{context(formValues:./entity)}}", allowDataInput: true },
                         },
                     },
                 },

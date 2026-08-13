@@ -32,12 +32,21 @@ export default class FieldFilter extends Field {
 
     public readonly storageType = StorageTypes.String;
     declare public readonly defaultValue: string;
+    /** The content type the filter is built against. A literal `Content__b__e`
+     *  for a fixed entity, OR a herp-expression resolved against `formValues`
+     *  (client-side) so a filter can bind to a dynamic sibling entity — e.g. a
+     *  timeline plug-in source: `{{context(formValues:./entity)}}`. */
     public readonly filterSchema: string;
+    /** Allow herp-expressions (pill / data input) inside the filter values.
+     *  Field-level opt-in so a single filter can enable it without turning on
+     *  data input for the whole form; falls back to the form config otherwise. */
+    public readonly allowDataInput?: boolean;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
         _hid: Joi.string().default(() => new HerpId("Field__filter").toString()),
         fieldType: Joi.string().valid('filter').required(),
         filterSchema: Joi.string(),
+        allowDataInput: Joi.boolean().optional(),
         defaultValue: Joi.string().optional(),
     }).id('FieldFilter');
 
@@ -161,6 +170,7 @@ export default class FieldFilter extends Field {
             ...super.getDefinition(),
             fieldType: FieldFilter.fieldType,
             filterSchema: this.filterSchema,
+            allowDataInput: this.allowDataInput,
             defaultValue: this.defaultValue,
         };
     }

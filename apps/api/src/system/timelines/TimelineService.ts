@@ -79,7 +79,9 @@ class TimelineService {
                 }
             }
             const pluginSchema = ContentService.getInstance().getContentSchemaByName(bundleName, entity.name);
-            const filter = FilterService.getInstance().getFilterSchema(pluginSchema).build({
+            // buildResolved so a configured filter value may be a herp-expression
+            // (e.g. `{{date(now-5y)}}`), resolved before the filter schema validates it.
+            const filter = FilterService.getInstance().buildResolved(pluginSchema, {
                 _hid: "", fields: { [plugin.parentReferenceField]: { $eq: parentHid }, ...configuredFields },
             });
             const result = await ContentService.getInstance().get(bundleName, entity.name, {
