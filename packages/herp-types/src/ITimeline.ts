@@ -18,6 +18,15 @@ export interface ITimelineSource {
     /** Optional per-source filter (JSON-serialised IFilter), AND-ed with the
      *  parent link so a source can restrict which of its records appear. */
     filter?: string;
+    /** When true, a consecutive run of entries from this source (no other source
+     *  between them) collapses into a "N more" group once it reaches the
+     *  threshold. Client-side presentation only. */
+    collapsible?: boolean;
+    /** Per-source overrides for the collapse behaviour; each falls back to the
+     *  timeline-level default (then the built-in 4 / 1 / 1). */
+    collapseThreshold?: number;
+    collapseVisibleBefore?: number;
+    collapseVisibleAfter?: number;
 }
 
 /**
@@ -51,6 +60,15 @@ export interface ITimeline extends IValues {
     /** Entries per page in the feed; the client pages older with a cursor.
      *  Defaults to 50 when unset. */
     pageSize?: number;
+    /** Min length of a same-source consecutive run before it collapses into a
+     *  "N more" group (only sources with `collapsible` participate). Default 4. */
+    collapseThreshold?: number;
+    /** How many entries at the start (oldest side) of a collapsing run stay
+     *  visible. Default 1. */
+    collapseVisibleBefore?: number;
+    /** How many entries at the end (newest side) of a collapsing run stay
+     *  visible. Default 1. */
+    collapseVisibleAfter?: number;
 }
 
 /**

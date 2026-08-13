@@ -1,5 +1,6 @@
 import type { IBundle, IEntity, IMenu, ITimeline, ITimelineEntry, IValues } from "herp-types";
 import type { ReactNode } from "react";
+import { useState } from "react";
 import { useAtomValue } from "jotai";
 import { Box, Button, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
 import T from "../translation/Translation";
@@ -8,6 +9,7 @@ import MenuAction from "../menus/MenuAction";
 import useConfiguration from "../../utils/useConfiguration";
 import { getHid, isValidHid } from "../../utils/helper";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
+import { useT } from "../translation/Translation";
 import { useTimeline, useHostRecordHid } from "./useTimeline";
 import type { FieldOf } from "./timelineShared";
 import TimelineEntry from "./TimelineRows";
@@ -60,6 +62,28 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     // Backend returns newest-first; display oldest-top / newest-bottom.
     const entries = [...feedEntries].reverse();
 
+    // Collapse: a consecutive run of a `collapsible` source (matched by entry
+    // source = plug-in entity hid) folds its middle into a "N more" group once it
+    // reaches the threshold — keeping the first and last of the run visible.
+    const plugins = config?.sources?.plugins ?? [];
+    const collapsibleSources = new Set(plugins.filter((p) => p.collapsible).map((p) => getHid(p.entity)));
+    const sourceLabel = (source: string): string => plugins.find((p) => getHid(p.entity) === source)?.label ?? "";
+    // Per-source collapse settings fall back to the timeline default, then the
+    // built-in 4 / 1 / 1.
+    const num = (value: unknown, fallback: number): number => (typeof value === "number" && value >= 0 ? value : fallback);
+    const defThreshold = num(config?.collapseThreshold, 4);
+    const defBefore = num(config?.collapseVisibleBefore, 1);
+    const defAfter = num(config?.collapseVisibleAfter, 1);
+    const settingsFor = (source: string) => {
+        const p = plugins.find((pl) => getHid(pl.entity) === source);
+        return {
+            threshold: num(p?.collapseThreshold, defThreshold),
+            before: num(p?.collapseVisibleBefore, defBefore),
+            after: num(p?.collapseVisibleAfter, defAfter),
+        };
+    };
+    const items = collapseRuns(entries, collapsibleSources, settingsFor);
+
     return (
         <Box sx={{ width: "100%" }}>
             {/* Plug-in records are separate documents — their content events carry
@@ -85,8 +109,16 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
                     {!feedOverride && hasNextPage && (
                         <LoadOlder loading={isFetchingNextPage} onClick={() => fetchNextPage()} />
                     )}
-                    {entries.map((entry) => (
-                        <TimelineEntry key={`${entry.source}:${entry.hid}`} entry={entry} config={config} fieldOf={fieldOf} />
+                    {items.map((item) => (
+                        "collapsed" in item
+                            ? <CollapsedGroup
+                                key={`collapsed:${item.collapsed[0]?.source}:${item.collapsed[0]?.hid}`}
+                                entries={item.collapsed}
+                                label={sourceLabel(item.collapsed[0]?.source ?? "")}
+                                config={config}
+                                fieldOf={fieldOf}
+                              />
+                            : <TimelineEntry key={`${item.entry.source}:${item.entry.hid}`} entry={item.entry} config={config} fieldOf={fieldOf} />
                     ))}
                 </TimelineRail>
             )}
@@ -99,6 +131,97 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
                 </Box>
             )}
         </Box>
+    );
+}
+
+type RenderItem = { entry: ITimelineEntry } | { collapsed: ITimelineEntry[] };
+
+/** Fold consecutive runs of a collapsible source into a "N more" group, keeping
+ *  `visibleBefore` entries at the start and `visibleAfter` at the end of the run
+ *  visible. Only runs of a collapsible source that reach `threshold` and still
+ *  have a hidden middle collapse; everything else passes through unchanged. */
+function collapseRuns(
+    entries: ITimelineEntry[],
+    collapsible: Set<string>,
+    settingsFor: (source: string) => { threshold: number; before: number; after: number },
+): RenderItem[] {
+    const out: RenderItem[] = [];
+    let i = 0;
+    while (i < entries.length) {
+        const source = entries[i].source;
+        let j = i;
+        while (j < entries.length && entries[j].source === source) j++;
+        const run = entries.slice(i, j);
+        // `run` is oldest → newest (display order: oldest at top, newest at the
+        // bottom near the comment input). Chronologically: `after` = older, kept
+        // visible AFTER the cut (higher up, the run's start); `before` = newer,
+        // kept visible BEFORE the cut (lower down near the comment field, the
+        // run's end).
+        const { threshold, before, after } = settingsFor(source);
+        const middle = run.slice(after, run.length - before);
+        if (collapsible.has(source) && run.length >= threshold && middle.length >= 1) {
+            for (const entry of run.slice(0, after)) out.push({ entry });
+            out.push({ collapsed: middle });
+            for (const entry of run.slice(run.length - before)) out.push({ entry });
+        } else {
+            for (const entry of run) out.push({ entry });
+        }
+        i = j;
+    }
+    return out;
+}
+
+/** A collapsed run rendered as a "N more <label>" toggle; expands in place. */
+function CollapsedGroup({ entries, label, config, fieldOf }: { entries: ITimelineEntry[]; label: string; config?: ITimeline; fieldOf: FieldOf }) {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+    // Plural/singular via the translation `{{d}}` selector on the count; the label
+    // gets a simple English plural, overridable per language in the translation.
+    const moreText = label
+        ? t("$count more {{d($count = 1 >> $label; >> $plural)}}", { "$count": entries.length, "$label": label, "$plural": `${label}s` })
+        : t("$count more", { "$count": entries.length });
+    if (open) {
+        return <>{entries.map((entry) => (
+            <TimelineEntry key={`${entry.source}:${entry.hid}`} entry={entry} config={config} fieldOf={fieldOf} />
+        ))}</>;
+    }
+    return (
+        <Box sx={{ display: "flex", alignItems: "stretch", minHeight: 30 }}>
+            {/* Vertical jagged rail segment (the horizontal tear rotated 90°) —
+                reads as the stream squeezed together. This row draws no straight
+                line, so the rail is genuinely interrupted here. Extends 6px past
+                each end to meet the neighbouring rows' line segments. */}
+            <Box sx={{ width: 32, flexShrink: 0, display: "flex", justifyContent: "center", alignItems: "stretch", zIndex: 1, my: "-6px" }}>
+                <ZigZag vertical />
+            </Box>
+            {/* Horizontal jagged "tear" flanking the toggle — a broken stream. */}
+            <Box sx={{ flex: 1, display: "flex", alignItems: "center", gap: 1, pr: 1 }}>
+                <ZigZag />
+                <Button size="small" variant="text" onClick={() => setOpen(true)} sx={{ textTransform: "none", color: "text.secondary", whiteSpace: "nowrap" }}>
+                {moreText}
+                </Button>
+                <ZigZag />
+            </Box>
+        </Box>
+    );
+}
+
+/** A jagged "tear" line (themed divider colour via an SVG mask). Horizontal by
+ *  default — flanks a collapsed group's toggle to read as a broken stream;
+ *  `vertical` rotates the same pattern 90° for the collapsed rail segment. */
+function ZigZag({ vertical = false }: { vertical?: boolean }) {
+    const hMask = "url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='18'%20height='12'%3E%3Cpath%20d='M0%209%20L4.5%203%20L9%209%20L13.5%203%20L18%209'%20fill='none'%20stroke='black'%20stroke-width='2'/%3E%3C/svg%3E\")";
+    const vMask = "url(\"data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20width='12'%20height='18'%3E%3Cpath%20d='M9%200%20L3%204.5%20L9%209%20L3%2013.5%20L9%2018'%20fill='none'%20stroke='black'%20stroke-width='2'/%3E%3C/svg%3E\")";
+    const mask = vertical ? vMask : hMask;
+    return (
+        <Box aria-hidden sx={{
+            bgcolor: "divider",
+            ...(vertical
+                ? { width: "12px", alignSelf: "stretch", maskRepeat: "repeat-y", WebkitMaskRepeat: "repeat-y", maskSize: "12px 18px", WebkitMaskSize: "12px 18px" }
+                : { height: "12px", flex: 1, maskRepeat: "repeat-x", WebkitMaskRepeat: "repeat-x", maskSize: "18px 12px", WebkitMaskSize: "18px 12px" }),
+            maskImage: mask,
+            WebkitMaskImage: mask,
+        }} />
     );
 }
 
@@ -125,14 +248,11 @@ function LoadOlder({ loading, onClick }: { loading: boolean; onClick: () => void
     );
 }
 
-/** Vertical rail behind the entries; each row places its marker on the line. */
+/** Vertical rail behind the entries. The connector line is drawn per-row (see
+ *  RailMarker) so a collapsed run can interrupt it with a zigzag — no continuous
+ *  line to colour-mask against the (placement-dependent) background. */
 function TimelineRail({ children }: { children: ReactNode }) {
-    return (
-        <Box sx={{ position: "relative" }}>
-            <Box sx={{ position: "absolute", left: 15, top: 6, bottom: 6, width: "2px", bgcolor: "divider", zIndex: 0 }} />
-            <Stack spacing={1.5} sx={{ position: "relative", zIndex: 1 }}>{children}</Stack>
-        </Box>
-    );
+    return <Stack spacing={1.5} sx={{ position: "relative" }}>{children}</Stack>;
 }
 
 /** Configured menu actions rendered above the comment input (e.g. "Create

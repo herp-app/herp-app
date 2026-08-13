@@ -43,12 +43,18 @@ export function actionVerb(action: VersionAction): string {
     return "changed";
 }
 
-/** Fixed-width rail gutter holding a marker centred on the line. The marker's
- *  paper background masks the line behind it. */
+/** Fixed-width rail gutter holding a marker centred on the line. The connector
+ *  line is drawn per-row (bridging the inter-row gap) rather than as one
+ *  continuous element, so non-line rows (e.g. a collapsed zigzag) leave a real
+ *  gap instead of relying on a colour mask. */
 export function RailMarker({ children }: { children: ReactNode }) {
     return (
-        <Box sx={{ width: 32, flexShrink: 0, display: "flex", justifyContent: "center" }}>
-            <Box sx={{ bgcolor: "background.paper", borderRadius: "50%", display: "flex", p: 0.25 }}>
+        <Box sx={{ width: 32, flexShrink: 0, alignSelf: "stretch", position: "relative", display: "flex", justifyContent: "center", alignItems: "flex-start" }}>
+            {/* Spans the full row height (marker + card) and extends 6px past each
+                end to meet the neighbouring rows' segments across the Stack's 12px
+                spacing. */}
+            <Box sx={{ position: "absolute", top: "-6px", bottom: "-6px", left: "50%", transform: "translateX(-50%)", width: "2px", bgcolor: "divider", zIndex: 0 }} />
+            <Box sx={{ position: "relative", zIndex: 1, display: "flex" }}>
                 {children}
             </Box>
         </Box>

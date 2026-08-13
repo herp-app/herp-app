@@ -30,7 +30,22 @@ export default class TimelineSchema extends Schema {
         // How many entries the feed returns per page (client pages older with a cursor).
         this.setField("pageSize", getFieldInstance({
             type: "field", bundle: BUNDLE, fieldType: "number", name: "pageSize", label: "Page size",
-            description: "Entries per page (default 50)", optional: true,
+            description: "Entries per page", optional: true, defaultValue: 50,
+        }));
+
+        // Min consecutive same-source run length before it collapses into "N more".
+        this.setField("collapseThreshold", getFieldInstance({
+            type: "field", bundle: BUNDLE, fieldType: "number", name: "collapseThreshold", label: "Collapse threshold",
+            description: "Collapse a run of a collapsible source from this length", optional: true, defaultValue: 4,
+        }));
+        // How many entries stay visible at each end of a collapsed run.
+        this.setField("collapseVisibleBefore", getFieldInstance({
+            type: "field", bundle: BUNDLE, fieldType: "number", name: "collapseVisibleBefore", label: "Visible before",
+            description: "Newer entries kept visible before the cut (lower, near the comment input)", optional: true, defaultValue: 1,
+        }));
+        this.setField("collapseVisibleAfter", getFieldInstance({
+            type: "field", bundle: BUNDLE, fieldType: "number", name: "collapseVisibleAfter", label: "Visible after",
+            description: "Older entries kept visible after the cut (higher up in the list)", optional: true, defaultValue: 1,
         }));
 
         // The content type this timeline serves.
@@ -85,6 +100,12 @@ export default class TimelineSchema extends Schema {
                             // against formValues, binding it to the sibling `entity` of this
                             // plug-in source (relative to the field's position).
                             filter: { type: "field", bundle: BUNDLE, fieldType: "filter", name: "filter", label: "Filter", optional: true, filterSchema: "{{context(formValues:./entity)}}", allowDataInput: true },
+                            // Collapse a consecutive run of this source into a "N more" group.
+                            collapsible: { type: "field", bundle: BUNDLE, fieldType: "boolean", name: "collapsible", label: "Collapsible", optional: true },
+                            // Per-source collapse overrides (fall back to the timeline defaults).
+                            collapseThreshold: { type: "field", bundle: BUNDLE, fieldType: "number", name: "collapseThreshold", label: "Collapse threshold", description: "Overrides the timeline default for this source", optional: true },
+                            collapseVisibleBefore: { type: "field", bundle: BUNDLE, fieldType: "number", name: "collapseVisibleBefore", label: "Visible before", description: "Newer entries kept visible before the cut (lower, near the comment input)", optional: true },
+                            collapseVisibleAfter: { type: "field", bundle: BUNDLE, fieldType: "number", name: "collapseVisibleAfter", label: "Visible after", description: "Older entries kept visible after the cut (higher up in the list)", optional: true },
                         },
                     },
                 },

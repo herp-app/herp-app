@@ -1,5 +1,5 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
-import type { ITimeline, ITimelineEntry, IEntity, IBundle, ISchema, IValues } from "herp-types";
+import type { ITimeline, ITimelineEntry, IEntity, IBundle, ISchema, IValues, LayoutField } from "herp-types";
 import { Box, MenuItem, Paper, Select, Typography } from "@mui/material";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
@@ -14,6 +14,7 @@ import { menusAtom } from "../../../../components/menus/MenuContext";
 import { ActionsList } from "../views/viewSidebar/ActionsList";
 import { extractActionHids } from "../views/viewSidebar/extractActionHids";
 import LayoutTimeline from "../../../../components/timeline/LayoutTimeline";
+import { LayoutFieldsetRaw } from "../../../../components/layout/components/LayoutFieldset";
 import T, { useT } from "../../../../components/translation/Translation";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 import Section from "../../../../ui/section/Section";
@@ -78,6 +79,48 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
         delete s.actions;
         return s;
     }, [schema]);
+
+    // Two-column form layout: left column = general identity + a "Pagination &
+    // collapse" fieldset; right column = the sources. Slots map to fields by hid
+    // (pulled from the loaded schema), like a saved form layout.
+    const configLayouts = useMemo(() => {
+        const fieldHid = (name: string): string => getHid((schema[name] as { _hid?: unknown } | undefined)?._hid) || "";
+        const slotFor = (name: string) => ({ slotId: name, element: { field: { fieldReference: fieldHid(name) } } });
+        const fs = (id: string, label: string, region: object) => ({ fieldset: { id, props: { label, region } } });
+        const stack = (id: string, elements: object[]) => ({ id, layout: "stack", gap: "sm", elements });
+        return [{
+            layout: {
+                _hid: generateTemporaryHid("Layout"),
+                type: "layout",
+                bundle: getHid(timeline.bundle) || String(timeline.bundle ?? ""),
+                name: "timelineConfigLayout",
+                root: {
+                    id: "root",
+                    layout: "grid",
+                    columns: [{ span: 5 }, { span: 7 }],
+                    gap: "md",
+                    elements: [
+                        { region: stack("left", [
+                            fs("fs-general", "General", stack("r-general", [
+                                { slot: { id: "name" } }, { slot: { id: "label" } }, { slot: { id: "description" } },
+                            ])),
+                            fs("fs-collapse", "Pagination & collapse", {
+                                id: "r-collapse", layout: "grid", columns: [{ span: 6 }, { span: 6 }], gap: "sm",
+                                elements: [
+                                    { slot: { id: "pageSize" } }, { slot: { id: "collapseThreshold" } },
+                                    { slot: { id: "collapseVisibleBefore" } }, { slot: { id: "collapseVisibleAfter" } },
+                                ],
+                            }),
+                        ]) },
+                        { region: stack("right", [
+                            fs("fs-sources", "Sources", stack("r-sources", [{ slot: { id: "sources" } }])),
+                        ]) },
+                    ],
+                },
+            },
+            slots: ["name", "label", "description", "pageSize", "collapseThreshold", "collapseVisibleBefore", "collapseVisibleAfter", "sources"].map(slotFor),
+        }];
+    }, [schema, timeline.bundle]);
 
     // Live preview: debounce config/record changes, then ask the preview endpoint
     // to build a capped feed from the unsaved config. Only fire when the config is
@@ -157,28 +200,34 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
                         invalid={previewInvalid}
                     />
                 </Box>
-                <Box sx={{ width: 400, flexShrink: 0 }}>
+                <Box sx={{ flex: 2, minWidth: 0 }}>
                     <Form
                         hid={`timelineConfig:${hid}`}
                         key={`timelineConfig:${hid}`}
                         name="timelineConfiguration"
                         schema={configSchema}
+                        layouts={configLayouts as unknown as LayoutField}
                         values={timeline}
                         onChange={(values) => setLiveConfig(values as ITimeline)}
                         onSubmit={save}
                         actionRef={formRef}
                     />
+                    {/* Actions use the specialised chooser (pick existing + create a
+                        menu), which a generic form field can't do — so they live
+                        outside the <Form>, wrapped in a matching fieldset. */}
                     <Box sx={{ mt: 2 }}>
-                        <ActionsList
-                            bundle={getHid(timeline.bundle) || String(timeline.bundle ?? "")}
-                            entityHid={getHid(timeline.target) || undefined}
-                            actions={actions}
-                            onActionsChange={setActions}
-                            allMenus={allMenus}
-                            title="Actions"
-                            subtitle="Buttons shown above the comment input."
-                            suggestedActionKind="link"
-                        />
+                        <LayoutFieldsetRaw _hid="" label={t("Actions")}>
+                            <ActionsList
+                                bundle={getHid(timeline.bundle) || String(timeline.bundle ?? "")}
+                                entityHid={getHid(timeline.target) || undefined}
+                                actions={actions}
+                                onActionsChange={setActions}
+                                allMenus={allMenus}
+                                title=""
+                                subtitle="Buttons shown above the comment input."
+                                suggestedActionKind="link"
+                            />
+                        </LayoutFieldsetRaw>
                     </Box>
                 </Box>
             </Box>
