@@ -1,3 +1,5 @@
+import { format as formatDate } from 'date-fns';
+
 /**
  * Pick a human unit + count and ONE translatable template per unit (always the
  * plural form, e.g. `$count minutes ago`). Singular/plural is handled IN the
@@ -22,4 +24,16 @@ export function relativeParts(date: Date): { template: string; count: number } {
 
     const template = future ? `in $count ${unit}s` : `$count ${unit}s ago`;
     return { template, count };
+}
+
+/**
+ * Exact, locale-neutral timestamp (`dd.MM.yyyy HH:mm:ss`) shown on hover next to
+ * a relative date — the relative text trades precision for readability, so keep
+ * the full timestamp one tooltip away. Shared by the FieldDateRelative display
+ * widget and the timeline so the hover detail is identical. Falls back to ISO if
+ * formatting throws.
+ */
+export function absoluteTimestamp(date: Date): string {
+    try { return formatDate(date, 'dd.MM.yyyy HH:mm:ss'); }
+    catch { return date.toISOString(); }
 }

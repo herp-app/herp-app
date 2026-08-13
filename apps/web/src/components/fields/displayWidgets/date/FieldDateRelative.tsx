@@ -1,8 +1,8 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { Tooltip, Typography } from '@mui/material';
-import { format as formatDate, isValid } from 'date-fns';
+import { isValid } from 'date-fns';
 import HtmlComment from '../../../../utils/HtmlComment';
-import { relativeParts } from '../../../../utils/relativeTime';
+import { relativeParts, absoluteTimestamp } from '../../../../utils/relativeTime';
 import { useT } from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
@@ -26,12 +26,8 @@ function FieldDateRelative(props: IFieldsDisplayWidgetProps<string, IFieldString
     const labelMode = resolveDisplayLabel(widget, display);
 
     const parts = valid ? relativeParts(date as Date) : undefined;
-    // Absolute date shown on hover — the relative text trades precision for
-    // readability, so keep the exact timestamp one tooltip away.
-    const exact = valid ? (() => {
-        try { return formatDate(date as Date, 'dd.MM.yyyy HH:mm:ss'); }
-        catch { return (date as Date).toISOString(); }
-    })() : '';
+    // Absolute date shown on hover (shared with the timeline).
+    const exact = valid ? absoluteTimestamp(date as Date) : '';
 
     return (
         <div>

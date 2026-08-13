@@ -1,12 +1,12 @@
 import type { IField, IUser, IValues, VersionAction } from "herp-types";
 import type { ReactNode } from "react";
-import { Avatar, Box, Typography } from "@mui/material";
+import { Avatar, Box, Tooltip, Typography } from "@mui/material";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import AddCircleOutline from "@mui/icons-material/AddCircleOutline";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import useConfiguration from "../../utils/useConfiguration";
 import { isValidHid } from "../../utils/helper";
-import { relativeParts } from "../../utils/relativeTime";
+import { relativeParts, absoluteTimestamp } from "../../utils/relativeTime";
 import { useT } from "../translation/Translation";
 import UserAvatar from "../user/UserAvatar";
 
@@ -18,15 +18,20 @@ export const RICH_FIELD_TYPES = new Set(["enumeration", "multiple", "reference",
 /** Resolves a field path to its definition (from the target entity schema). */
 export type FieldOf = (path: string) => IField | undefined;
 
-/** Relative timestamp ("5 minutes ago"), translated via the same template layer
- *  as the FieldDateRelative display widget so the phrasing localizes. */
+/** Relative timestamp ("5 minutes ago") with the exact date/time on hover —
+ *  same relative-text template and tooltip as the FieldDateRelative display
+ *  widget, so phrasing and hover detail are identical. */
 export function RelativeTime({ ts }: { ts: string }) {
     const t = useT();
     if (!ts) return null;
     const date = new Date(ts);
     if (Number.isNaN(date.getTime())) return null;
     const parts = relativeParts(date);
-    return <>{t(parts.template, { "$count": parts.count })}</>;
+    return (
+        <Tooltip title={absoluteTimestamp(date)} placement="top" arrow>
+            <Box component="span">{t(parts.template, { "$count": parts.count })}</Box>
+        </Tooltip>
+    );
 }
 
 export function actionIcon(action: VersionAction) {
