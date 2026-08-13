@@ -11,6 +11,8 @@ import ViewService from "../system/views/ViewService.js";
 import FormService from "../system/forms/FormService.js";
 import type { IEntity } from "../system/entities/Entity.js";
 import type { IBundle } from "../system/bundles/Bundle.js";
+import type { IForm } from "../system/forms/Form.js";
+import HerpId from "../system/utils/idProvider/IdProvider.js";
 import { allReferenceValuesToString } from "../system/utils/helper.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 
@@ -26,14 +28,30 @@ describe("Test MenuResolver", () => {
     let bundle: IBundle;
     let entity: IEntity;
     let menu: IMenu;
-    
+    let form: IForm;
+    let formMenu: IMenu;
+
     beforeAll(async () => {
         bundle = ConfigurationGenerator.bundles.bundle({name: "myMenu"});
         entity = ConfigurationGenerator.entities.entity({bundle: bundle._hid.toString()});
         menu = ConfigurationGenerator.menus.menu(entity._hid.toString(), {bundle: bundle._hid.toString()});
+        // A create-form for the entity, plus a menu that opens it via `link` —
+        // the shape whose visibility must follow the content `create` permission.
+        form = {
+            _hid: new HerpId("Form").toString(),
+            type: "form",
+            name: "myMenuForm",
+            bundle: bundle._hid.toString(),
+            label: "My Menu Form",
+            entity: entity._hid.toString(),
+            layouts: [],
+        };
+        formMenu = ConfigurationGenerator.menus.menu(form._hid.toString(), {bundle: bundle._hid.toString(), name: "formAdd"});
         test.addConfiguration(bundle);
         test.addConfiguration(entity);
         test.addConfiguration(menu);
+        test.addConfiguration(form);
+        test.addConfiguration(formMenu);
 
         test.spy(SocketService.getInstance(), "getNamespace").mockImplementation(() => ({
             sendEvent: jest.fn(),
@@ -99,6 +117,32 @@ describe("Test MenuResolver", () => {
             const menusUser2 = await MenuResolver.getInstance().getMenus({user: user2, filter: {fields: {bundle: {"$eq": menu.bundle}}}});
             expect(menusUser1.data).toHaveLength(0);
             expect(menusUser2.data).toHaveLength(1);
+        });
+
+
+        it("drops a link->Form (create) menu when the user lacks create on the form's entity", async () => {
+            // Both users can read menus/entities; only the difference in the
+            // content permission (read vs. all) decides whether the create-form
+            // menu is offered.
+            const denied = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["read"]),
+                ContentGenerator.users.permission("Entity", ["all"]),
+                ContentGenerator.users.permission("Form", ["all"]),
+                ContentGenerator.users.permission("Content", ["read"]),
+            ]));
+            const allowed = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["read"]),
+                ContentGenerator.users.permission("Entity", ["all"]),
+                ContentGenerator.users.permission("Form", ["all"]),
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+
+            const formMenuHid = formMenu._hid.toString();
+            const deniedMenus = await MenuResolver.getInstance().getMenus({user: denied, filter: {fields: {bundle: {"$eq": formMenu.bundle}}}});
+            const allowedMenus = await MenuResolver.getInstance().getMenus({user: allowed, filter: {fields: {bundle: {"$eq": formMenu.bundle}}}});
+
+            expect(deniedMenus.data.find(m => m._hid?.toString() === formMenuHid)).toBeUndefined();
+            expect(allowedMenus.data.find(m => m._hid?.toString() === formMenuHid)).toBeDefined();
         });
     });
 

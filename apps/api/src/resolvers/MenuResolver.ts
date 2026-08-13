@@ -3,11 +3,16 @@ import type { IFilter } from "../system/filters/Filter.js";
 import type { IDisplay } from "../system/displays/Display.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IValues } from "../system/fields/BaseCollection.js";
 import Menu from "../system/menu/Menu.js";
 import MenuSchema from "../system/menu/MenuSchema.js";
 import MenuService from "../system/menu/MenuService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
+import EntityService from "../system/entities/EntityService.js";
+import BundleService from "../system/bundles/BundleService.js";
+import Role from "../system/user/Role.js";
 import User from "../system/user/User.js";
+import { getHid } from "../system/utils/helper.js";
 import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import SchemaService from "../system/schemas/SchemaService.js";
@@ -84,6 +89,53 @@ class MenuResolver {
     }
 
     /**
+     * Whether the user may actually use a menu whose action opens a create/edit
+     * FORM: `link -> Form` needs the `create` permission on the form's entity,
+     * `edit -> Form` needs `update`. Being able to read the form config is not
+     * the same as being allowed to create/update the record behind it.
+     *
+     * Returns true for anything that is not a form action (views/dashboards are
+     * read-gated elsewhere) or that cannot be resolved — this only narrows.
+     */
+    private async _mayUseActionForm(action: IMenu["action"] | undefined, roles: Array<Role>): Promise<boolean> {
+        if (!action) return true;
+        const isEdit = !!action.edit;
+        const target: unknown = action.link ?? action.edit;
+        if (!target) return true;
+
+        // `link` is populated to the Form object by _populateAction; `edit` stays a hid string.
+        const targetHid = getHid(target);
+        if (!targetHid.startsWith("Form.")) return true;
+
+        let form: IValues | undefined = (typeof target === "object" && target !== null && (target as IValues).entity)
+            ? target as IValues
+            : undefined;
+        if (!form) {
+            try {
+                form = (await Resolver.resolve("Form" as "BaseCollection", targetHid)).cloneValues();
+            } catch {
+                return true;
+            }
+        }
+
+        const entityHid = getHid(form?.entity) || undefined;
+        if (!entityHid) return true;
+
+        const entity = EntityService.getInstance().getEntityById(entityHid);
+        if (!entity) return true;
+        const bundleName = BundleService.getInstance().getBundleById(entity.bundle.toString())?.name;
+        if (!bundleName) return true;
+
+        const permission = PermissionService.getInstance().createPermission({
+            label: `Content ${isEdit ? "update" : "create"} via menu form`,
+            type: "allow",
+            schema: `Content__${bundleName}__${entity.name}`,
+            actions: [isEdit ? "update" : "create"],
+        });
+        return PermissionService.getInstance().permission(permission, roles).hasAccess();
+    }
+
+    /**
      * Returns all Menus for api endpoints
      * This considers the Permission and later filter selection.
      *
@@ -125,11 +177,23 @@ class MenuResolver {
         
         const menusWithPermission = permissionReadChecker.applyPermissionOnContents(data);
 
+        // A menu that opens a create/edit FORM is unusable without the matching
+        // content permission — reading the form config is not the same as being
+        // allowed to create/update the record. Drop those the user can't act on
+        // (async form/entity resolution, so pre-compute the denied set).
+        const droppedByFormPermission = new Set<string>();
+        for (const item of data) {
+            if (!(await this._mayUseActionForm(item.action, roles))) {
+                droppedByFormPermission.add(String(item._hid));
+            }
+        }
+
         // Filter out menus whose action.link was stripped by permissions —
         // the menu is unusable if the user cannot read the linked entity.
         const filtered = menusWithPermission.filter(menu => {
             const originalAction = data.find(d => d._hid === menu._hid)?.action;
             if (originalAction?.link && !menu.action?.link) return false;
+            if (droppedByFormPermission.has(String(menu._hid))) return false;
             return true;
         });
 
@@ -163,6 +227,9 @@ class MenuResolver {
 
         // Return undefined if the linked entity was stripped by permissions
         if (populated.action?.link && !result.action?.link) return undefined;
+
+        // Hide a create/edit-form menu the user has no content permission for.
+        if (!(await this._mayUseActionForm(populated.action, roles))) return undefined;
 
         return result;
     }

@@ -30,9 +30,32 @@ export const consoleWarn = function(...args: any[]) {
 };
 
 /**
+ * Extract a bare hid string from a hid-value, whatever shape it arrives in
+ * (mirrors the web `getHid`):
+ *   - bare hid string (`"Menu.xxx"`)
+ *   - populated IValues with `_hid: "Menu.xxx"`
+ *   - populated IValues whose `_hid` is itself a wrapper (recurses)
+ *
+ * Returns `""` for shapes that carry no extractable hid (undefined, plain `{}`,
+ * numbers) — guard with `getHid(x) || undefined` when "no hid" must be
+ * distinguished from an empty string.
+ */
+export function getHid(object: unknown): string {
+    if (object === null || object === undefined) return "";
+    if (typeof object === "string") return object;
+    if (typeof object !== "object") return "";
+    const obj = object as { _hid?: unknown };
+    if (obj._hid !== undefined && obj._hid !== object) {
+        const nested = getHid(obj._hid);
+        if (nested) return nested;
+    }
+    return "";
+}
+
+/**
  * Checks if a object is of an typescript type via an unique key
  *  @param varToBeChecked a object to check
- *  @param propertyToCheckFor a property of the type the object must have 
+ *  @param propertyToCheckFor a property of the type the object must have
  */
 export const isOfType = <T>(
     varToBeChecked: any,
