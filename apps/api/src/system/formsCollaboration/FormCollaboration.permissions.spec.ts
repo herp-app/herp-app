@@ -119,6 +119,44 @@ describe("FormCollaboration Permissions", () => {
         });
 
 
+        it("should reject the whole patch when the current form state matches a field-less filter-disallow", async () => {
+            const collaboration = new FormCollaboration("Test", bundleId, entityId);
+            await collaboration.setPermissionContentChange(permissionUpdate);
+            await collaboration.setPermissionContentRead(permissionRead);
+            collaboration.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Test", ["read", "update"]),
+            ]));
+
+            // user2 may update in general, but not while title === "Hello World"
+            // (the current state) — a field-LESS filter disallow, exactly the
+            // "no edit once done==true" shape. The masking path skips field-less
+            // filters, so only the strict record-state gate rejects this.
+            const user2 = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Test", ["read", "update"]),
+                ContentGenerator.users.permission("Test", ["update"], {type: "disallow", filter: JSON.stringify({title: {$eq: "Hello World"}})}),
+            ]));
+
+            const user1Doc = await collaboration.join(user1);
+            const user2Doc = await collaboration.join(user2);
+
+            const callback1 = jest.fn();
+            user1Doc.onChange(callback1);
+
+            // user2 patches the description (a field-level ALLOWED field), but the
+            // record state matches the deny filter, so the whole patch is rejected.
+            await user2Doc.patch({
+                fromVersion: 0,
+                toVersion: 1,
+                operations: [{ "op": "replace", "path": "/renderedFields/description/value", "value": "Should be blocked" }],
+            });
+
+            expect(callback1).not.toHaveBeenCalled();
+            expect(collaboration.document.renderedFields.description.value).toBe("This world suffers climate change!");
+        });
+
+
         it("should allow patch on permitted field even when another field is forbidden", async () => {
             const collaboration = new FormCollaboration("Test", bundleId, entityId);
             await collaboration.setPermissionContentChange(permissionUpdate);

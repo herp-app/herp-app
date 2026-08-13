@@ -387,6 +387,50 @@ describe("Test ContentResolver", () => {
                 expect(e).toBeInstanceOf(PermissionError);
             }
         });
+
+        it("denies update when the CURRENT record matches a filter-disallow, even if the payload omits the filtered field", async () => {
+            // Record has calculation === 110 (from beforeEach). A filter-based
+            // disallow on update for calculation==110 must deny — regardless of
+            // whether the client includes `calculation` in the payload. Omitting
+            // it was the bypass: the gate now evaluates the persisted record, not
+            // the payload.
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__bar", ["update"], {type: "disallow", filter: JSON.stringify({calculation: {$eq: 110}})}),
+            ]));
+
+            const updateData: Partial<IContent> = { label: "Television" };
+
+            expect.assertions(1);
+            try {
+                await ContentResolver.getInstance().updateContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667", content: updateData});
+            } catch (e) {
+                expect(e).toBeInstanceOf(PermissionError);
+            }
+        });
+
+        it("allows updating a record INTO the filtered state (gate is on current state, not the payload)", async () => {
+            // Current record does NOT match the filter (calculation !== 110), so
+            // the update is allowed even though it transitions the record to 110.
+            // The payload-based check would have wrongly denied this.
+            test.mocks.ContentService.getByNameAndId.mockReturnValue(Promise.resolve(
+                ContentService.getInstance().getContentSchemaByName("foo", "bar").build({
+                    _hid: "Content.5e46457051e6aab371ec6667", label: "TV",
+                    bills: [{item: "repair", price: 100}], calculation: 999, ...systemFieldsValues,
+                }),
+            ));
+
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__bar", ["update"], {type: "disallow", filter: JSON.stringify({calculation: {$eq: 110}})}),
+            ]));
+
+            const updateData: Partial<IContent> = { calculation: 110 };
+
+            await ContentResolver.getInstance().updateContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667", content: updateData});
+
+            expect(updateMock).toHaveBeenCalled();
+        });
     });
 
 

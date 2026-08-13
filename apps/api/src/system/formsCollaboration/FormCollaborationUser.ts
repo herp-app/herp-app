@@ -166,6 +166,18 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
         }
 
         const value = this.getValues();
+
+        // Record-state filter-disallow: if the current form values already match a
+        // filter-based deny for the update action, reject the whole patch. The
+        // field masking below only covers field-level permissions and skips
+        // field-less filter permissions (getNotPermittedFieldPaths ignores them),
+        // so this strict gate is what enforces e.g. "no edit once done==true" —
+        // mirroring the REST update gate on the persisted record.
+        if (!this._permissionCheckerContentChange.hasAccessStrict(value)) {
+            patch.operations = [];
+            return patch;
+        }
+
         try {
             const fieldPaths = this._permissionCheckerContentChange.getNotPermittedFieldPaths(value).map(p => "/renderedFields/" + p.join("/"));
             if (!fieldPaths || fieldPaths.length <= 0) {

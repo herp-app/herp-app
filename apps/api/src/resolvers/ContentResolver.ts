@@ -569,9 +569,13 @@ class ContentResolver {
 
         const roles = await user.getRoles();
 
-        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, content);
-
         const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id, validationOptions: { validationMode: ValidationMode.saveLoad}});
+
+        // Gate the update on the CURRENT persisted record, not on the incoming
+        // payload: a filter-based `disallow` (e.g. "deny update once done==true")
+        // must be evaluated against the record's real state. Checking the payload
+        // let a client bypass the deny by simply omitting the filtered field.
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, loadedContent);
 
         // Tenant scope check — only content from the active tenant may be updated.
         const isTenantsEntity = bundleName === "system" && entity === "tenants";
@@ -582,7 +586,14 @@ class ContentResolver {
             }
         }
 
-        const contentToUpdateWithPermission = permissionChecker.applyPermissionOnContent(content);
+        // Field-level masking stays on the PAYLOAD (which fields the user may
+        // write) but must NOT re-run the record-state gate above — otherwise
+        // legitimately transitioning the record into the filtered state (e.g.
+        // setting done=true to close it) would be stripped. `getNotPermittedFieldPaths`
+        // ignores field-less filter permissions, so only true field-level
+        // disallows mask here; the record-state deny is enforced by the gate above.
+        const forbiddenPaths = permissionChecker.getNotPermittedFieldPaths(content);
+        const contentToUpdateWithPermission = _.omit(content, forbiddenPaths.map(p => p.join("."))) as Partial<IContent>;
 
         // Generate content to update
         let contentToUpdate = {...contentToUpdateWithPermission as IContent, updatedBy: user.values, updatedAt: new Date()};

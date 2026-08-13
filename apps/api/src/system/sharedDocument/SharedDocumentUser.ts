@@ -123,7 +123,12 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
 
 
         if (this._permissionCheckerToChange) {
-            if (!this._permissionCheckerToChange.hasAccess()) {
+            // Strict: evaluate filter-based disallows against the CURRENT document
+            // state. The loose `hasAccess()` ignores filters, which let a
+            // field-less filter-disallow (e.g. "no edit once done==true") be
+            // bypassed on this live-edit channel — the REST update path gates on
+            // the persisted record for the same reason.
+            if (!this._permissionCheckerToChange.hasAccessStrict(this._main.document as IValues)) {
                 return "rejected";
             }
 
