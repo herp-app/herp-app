@@ -13,6 +13,8 @@ import EntityService from "../system/entities/EntityService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
 
@@ -61,15 +63,31 @@ class TimelineResolver {
 
     public async getTimelines(user: User, filter?: IFilter<ITimeline>): Promise<ITimeline[]> {
         await this._checkConfig(user, "read");
+        const roles = await user.getRoles();
         const built = filter
             ? FilterService.getInstance().getFilterSchema(new TimelineSchema()).build(filter)
             : undefined;
-        return TimelineConfigService.getInstance().getTimelines({ filter: built }).data.map(t => t.cloneValues());
+        // Couple the config read to its host entity — a timeline config exposes
+        // the entity's field structure, so only surface it to users who may read
+        // that entity's content.
+        return TimelineConfigService.getInstance().getTimelines({ filter: built }).data
+            .filter(t => userHasEntityContentAccess(t.values.entity, roles, ["read"]))
+            .map(t => t.cloneValues());
     }
 
     public async getTimelineById(user: User, id: string): Promise<ITimeline | undefined> {
         await this._checkConfig(user, "read");
-        return TimelineConfigService.getInstance().getTimelineById(id)?.cloneValues();
+        const timeline = TimelineConfigService.getInstance().getTimelineById(id);
+        if (!timeline) {
+            return undefined;
+        }
+        const roles = await user.getRoles();
+        if (!userHasEntityContentAccess(timeline.values.entity, roles, ["read"])) {
+            throw new PermissionError(PermissionService.getInstance().createPermission({
+                label: "Read a Timeline", type: "allow", schema: TIMELINE_SCHEMA, actions: ["read"],
+            }));
+        }
+        return timeline.cloneValues();
     }
 
     public async createTimeline(timeline: ITimeline, user: User, source = "rest-api"): Promise<ITimeline> {
