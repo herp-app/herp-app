@@ -1,10 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAtom, useAtomValue } from "jotai";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-    Dialog, InputBase, List, ListSubheader, ListItemButton, ListItemText, ListItemIcon, Box, Typography, Chip,
+    Dialog, InputBase, List, ListSubheader, ListItemButton, ListItemText, ListItemIcon, Box, Typography, Chip, IconButton,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
+import ClearIcon from "@mui/icons-material/Clear";
 import Icon from "../../ui/Icon";
 import DisplayLoader from "../displays/DisplayLoader";
 import T, { t } from "../translation/Translation";
@@ -167,7 +168,7 @@ export default function CommandPalette() {
             open={open}
             onClose={() => setOpen(false)}
             fullWidth
-            maxWidth="sm"
+            maxWidth="md"
             PaperProps={{ sx: { position: "fixed", top: 80, m: 0, borderRadius: 2 } }}
             TransitionProps={{ onEntered: () => inputRef.current?.select() }}
         >
@@ -182,6 +183,16 @@ export default function CommandPalette() {
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={onKeyDown}
                 />
+                {query && (
+                    <IconButton
+                        size="small"
+                        aria-label={t("Clear search")}
+                        onClick={() => { setQuery(""); inputRef.current?.focus(); }}
+                        sx={{ color: "text.secondary", ml: 0.5 }}
+                    >
+                        <ClearIcon fontSize="small" />
+                    </IconButton>
+                )}
             </Box>
 
             {recordTypes.length > 0 && (
@@ -192,7 +203,7 @@ export default function CommandPalette() {
                             <Chip
                                 key={type}
                                 size="small"
-                                label={typeLabel(type)}
+                                label={<T>{typeLabel(type)}</T>}
                                 color={active ? "primary" : "default"}
                                 variant={active ? "filled" : "outlined"}
                                 onClick={() => toggleType(type)}
@@ -202,7 +213,7 @@ export default function CommandPalette() {
                 </Box>
             )}
 
-            <Box sx={{ maxHeight: 360, overflowY: "auto" }}>
+            <Box sx={{ maxHeight: 540, overflowY: "auto" }}>
                 {visible.length === 0 ? (
                     <Box sx={{ p: 3, textAlign: "center", color: "text.secondary" }}>
                         <Typography variant="body2">
@@ -269,10 +280,34 @@ export default function CommandPalette() {
 
 /** Narrow vertical type label on the left of a record row. Absolutely
  *  positioned so a long type name never grows the row; clipped to the row
- *  height and faded out at the top instead. */
+ *  height and — only when the rotated text is actually longer than the row —
+ *  faded out at the top to signal the clipping. A short name that fits shows
+ *  no fade. */
 function TypeStrip({ label }: { label: string }) {
+    const containerRef = useRef<HTMLDivElement>(null);
+    const textRef = useRef<HTMLDivElement>(null);
+    const [faded, setFaded] = useState(false);
+
+    // The label runs vertically (writing-mode), so it overflows along the row's
+    // height axis. Re-measure on resize: the row height follows the async-loaded
+    // display content, so a first-paint measurement alone would be stale.
+    useLayoutEffect(() => {
+        const container = containerRef.current;
+        const text = textRef.current;
+        if (!container || !text) {
+            return;
+        }
+        const measure = () => setFaded(text.scrollHeight > container.clientHeight + 1);
+        measure();
+        const ro = new ResizeObserver(measure);
+        ro.observe(container);
+        ro.observe(text);
+        return () => ro.disconnect();
+    }, [label]);
+
     return (
         <Box
+            ref={containerRef}
             aria-hidden
             sx={{
                 position: "absolute",
@@ -290,6 +325,7 @@ function TypeStrip({ label }: { label: string }) {
             }}
         >
             <Box
+                ref={textRef}
                 sx={{
                     writingMode: "vertical-rl",
                     transform: "rotate(180deg)",
@@ -301,8 +337,10 @@ function TypeStrip({ label }: { label: string }) {
                     color: "text.secondary",
                     whiteSpace: "nowrap",
                     py: 0.5,
-                    maskImage: "linear-gradient(to top, transparent, #000 16px)",
-                    WebkitMaskImage: "linear-gradient(to top, transparent, #000 16px)",
+                    ...(faded ? {
+                        maskImage: "linear-gradient(to top, transparent, #000 16px)",
+                        WebkitMaskImage: "linear-gradient(to top, transparent, #000 16px)",
+                    } : {}),
                 }}
             >
                 <T>{label}</T>

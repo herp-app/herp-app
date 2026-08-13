@@ -21,7 +21,11 @@ export const navigateSource: PaletteSource = {
 
         return ctx.menus
             .map((menu) => {
-                const actionable = menu.action?.link || menu.action?.edit || menu.action?.display || menu.action?.custom;
+                // Only launch-from-anywhere actions belong in search. `edit` and
+                // `display` bind to a record (contentId) from the surrounding
+                // context; opened cold from the palette they just render the
+                // "no record" warning, so they must not be searchable.
+                const actionable = menu.action?.link || menu.action?.custom;
                 if (!actionable || !menu.label) {
                     return undefined;
                 }
