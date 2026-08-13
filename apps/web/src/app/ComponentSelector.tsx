@@ -6,7 +6,6 @@ import DashboardSection from '../sections/user/DashboardSection';
 import AdminRouting from '../sections/admin/AdminRouting';
 import ViewSection from '../sections/user/ViewSection';
 import HomeSection from '../sections/user/HomeSection';
-import AdminSection from '../sections/admin/AdminSection';
 import TestSection from '../sections/user/TestSection';
 import SystemLogMessagesPage from '../components/systemLogMessages/SystemLogMessagesPage';
 import ProfileSection from '../sections/user/ProfileSection';
@@ -24,11 +23,11 @@ import { useDataContextById } from "./dataContext/DataContext";
 export default function ComponentSelector() {
     const action = useDataContextById<IMenuAction & { _hid: string }>("action");
 
-    // Custom identifier takes precedence (e.g. "adminMain", "profile", "logs", "test")
+    // Custom identifier takes precedence (e.g. "profile", "logs", "test"). The admin landing
+    // page is a real dashboard now (the "Admin" menu links to ADMIN_DASHBOARD_HID), handled by
+    // the link branch below — no custom "adminMain" page anymore.
     if (action?.custom) {
         switch (action.custom) {
-            case "adminMain":
-                return <AdminSection />;
             case "logs":
                 return <SystemLogMessagesPage />;
             case "test":

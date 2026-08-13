@@ -4,6 +4,7 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { IFields } from "../fields/fields/index.js";
 import type { IMenu } from "../menu/Menu.js";
 import type { ITranslation } from "herp-types";
+import { ADMIN_DASHBOARD_HID } from "herp-types";
 import type { FieldPosition } from "../schemas/ISchema.js";
 import fields from "../fields/fields/index.js";
 import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "../fields/systemFieldWidgets.js";
@@ -390,7 +391,7 @@ class SystemConfigurationService {
         });
 
         
-        // Admin Menu
+        // Admin Menu — opens the Admin Overview dashboard (was the custom "Welcome" page).
         this._systemConfigurations.push({
             configuration: {
                 _hid: "Menu.611b822edddd2e37591acf25",
@@ -399,7 +400,7 @@ class SystemConfigurationService {
                 label: "Admin",
                 name: "admin",
                 action: {
-                    custom: "adminMain",
+                    link: ADMIN_DASHBOARD_HID,
                 }
             },
             protectedFields: [

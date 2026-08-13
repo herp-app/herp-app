@@ -1,8 +1,16 @@
 import type { ReactNode } from "react";
-import { SYSTEM_DASHBOARD_HID } from "herp-types";
+import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID } from "herp-types";
 import SystemCoreCard from "../../sections/admin/system/SystemCoreCard";
 import SystemActionsCard from "../../sections/admin/system/SystemActionsCard";
 import SystemSearchCard from "../../sections/admin/system/SystemSearchCard";
+import AdminOnboardingCard from "../../sections/admin/dashboard/AdminOnboardingCard";
+import AdminInstallationCard from "../../sections/admin/dashboard/AdminInstallationCard";
+import AdminServicesCard from "../../sections/admin/dashboard/AdminServicesCard";
+import AdminAppUpdatesCard from "../../sections/admin/dashboard/AdminAppUpdatesCard";
+import AdminWorkflowJobsCard from "../../sections/admin/dashboard/AdminWorkflowJobsCard";
+import AdminOpenTasksCard from "../../sections/admin/dashboard/AdminOpenTasksCard";
+import AdminLatestLogsCard from "../../sections/admin/dashboard/AdminLatestLogsCard";
+import AdminBroadcastCard from "../../sections/admin/dashboard/AdminBroadcastCard";
 
 /**
  * Code widgets for configured dashboards, keyed by dashboard hid and slot id.
@@ -21,6 +29,19 @@ const DASHBOARD_SLOT_OVERRIDES: Record<string, Record<string, ReactNode>> = {
         core: <SystemCoreCard />,
         actions: <SystemActionsCard />,
         search: <SystemSearchCard />,
+    },
+    // The Admin Overview's live tiles. The config tiles (onboarding, latest
+    // changes) are placed in the dashboard configuration itself.
+    [ADMIN_DASHBOARD_HID]: {
+        onboarding: <AdminOnboardingCard />,
+        installKpi: <AdminInstallationCard />,
+        systemVersion: <SystemCoreCard />,
+        servicesHealth: <AdminServicesCard />,
+        appUpdates: <AdminAppUpdatesCard />,
+        openTasks: <AdminOpenTasksCard />,
+        workflowJobs: <AdminWorkflowJobsCard />,
+        latestLogs: <AdminLatestLogsCard />,
+        notificationBroadcast: <AdminBroadcastCard />,
     },
 };
 

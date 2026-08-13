@@ -34,6 +34,7 @@ import BlobService from "./system/blobs/BlobService.js";
 import assetSystemConfiguration from "./system/assets/AssetSystemConfigurations.js";
 import assetTypeSystemConfiguration from "./system/assetTypes/AssetTypeSystemConfigurations.js";
 import systemDashboardConfiguration from "./system/coreUpdate/systemDashboardConfiguration.js";
+import adminDashboardConfiguration from "./system/adminDashboard/adminDashboardConfiguration.js";
 import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations.js";
 import PersonaService from "./system/personas/PersonaService.js";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations.js";
@@ -107,6 +108,8 @@ export const bootstrapSystem = async (): Promise<void> => {
     assetTypeSystemConfiguration();
     // The System Manager: dashboard + layout + admin menu, all system configuration.
     systemDashboardConfiguration();
+    // The Admin Overview: the admin landing dashboard (replaces the old "Welcome" page).
+    adminDashboardConfiguration();
 
     SystemConfigurationService.getInstance().init();
     MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter());

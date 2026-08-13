@@ -1,5 +1,6 @@
 import type { IMenuLink } from "herp-types";
-import AdminSection from "./AdminSection";
+import { Box, Typography } from "@mui/material";
+import T from "../../components/translation/Translation";
 import BundlesForm from "./bundles/BundlesForm";
 import BundlesTableView from "./bundles/BundlesTableView";
 import FormCreateForm from "./designer/forms/FormCreateForm";
@@ -116,7 +117,13 @@ export default function AdminRouting (props: Props) {
             return <LayoutDesigner createTemplate />
 
         default:
-            return <AdminSection />
+            // The admin landing page is the Admin Overview dashboard (the "Admin" menu links to
+            // it), so this only hits for an unknown admin link name — a quiet not-found.
+            return (
+                <Box sx={{ p: 3, color: "text.secondary" }}>
+                    <Typography variant="body2"><T>Unknown admin page.</T></Typography>
+                </Box>
+            );
     }
 
 }

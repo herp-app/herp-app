@@ -32,6 +32,16 @@ export const SYSTEM_DASHBOARD_HID = 'Dashboard.6b0000000000000000000201';
 /** The admin "System" menu — a system configuration served over /menus like any other menu. */
 export const SYSTEM_MENU_HID = 'Menu.6b0000000000000000000203';
 
+/**
+ * The Admin Overview dashboard — the admin landing page ("Administration" menu), a real
+ * system-configured dashboard. Config cards (onboarding text, latest-changes view) ship in the
+ * dashboard; the live overview cards (KPIs, services, quick-lists, broadcast) are web code
+ * widgets contributed as slot overrides keyed by this hid.
+ */
+export const ADMIN_DASHBOARD_HID = 'Dashboard.6b0000000000000000000301';
+/** The layout the Admin Overview dashboard mounts (code-registered like the dashboard). */
+export const ADMIN_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000302';
+
 /** What the running core knows about itself. */
 export interface ICoreVersionInfo {
     /**
