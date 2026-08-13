@@ -13,7 +13,7 @@ import SectionContent from "../../ui/section/SectionContent";
 import { useRef } from "react";
 import SaveIcon from '@mui/icons-material/Save';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import { Alert, AlertTitle } from "@mui/material";
+import { Alert, AlertTitle, Tooltip } from "@mui/material";
 import { useT } from "../../components/translation/Translation";
 import { useDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
 import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
@@ -159,13 +159,21 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
         ? resolvedHeader.title
         : t(form.label);
 
+    // A loaded record may forbid update in its CURRENT state — the server sends
+    // per-record `_can` (incl. filter-based denies, e.g. "no edit once done").
+    // Grey out the save + disable the fields instead of only failing on submit.
+    const updateForbidden = !!contentId
+        && (loadedValues?._can as { update?: boolean } | undefined)?.update === false;
+    const readonlyReason = t("You don't have permission to update this record in its current state.");
+
     // Built-in save buttons. They are standard actions but participate in the
     // sortable header-action layout, so they are rendered as named tokens.
     const saveButton = (
+        <Tooltip key="save" title={updateForbidden ? readonlyReason : ""}>
+            <span>
         <LoadingButton
-            key="save"
             startIcon={<SaveIcon />}
-            disabled={isOutOfSync}
+            disabled={isOutOfSync || updateForbidden}
             onClick={() => {
                 if (actionRef.current) {
                     setSaving(true);
@@ -179,13 +187,16 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
         >
             {isOutOfSync ? t("Reload required") : contentId ? t("Update") : t("Save")}
         </LoadingButton>
+            </span>
+        </Tooltip>
     );
     const saveBackButton = (
+        <Tooltip key="saveBack" title={updateForbidden ? readonlyReason : ""}>
+            <span>
         <LoadingButton
-            key="saveBack"
             startIcon={<SaveIcon />}
             endIcon={<ArrowBackIcon />}
-            disabled={isOutOfSync}
+            disabled={isOutOfSync || updateForbidden}
             onClick={() => {
                 if (actionRef.current) {
                     setSaving(true);
@@ -203,6 +214,8 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
         >
             {t("Save & Back")}
         </LoadingButton>
+            </span>
+        </Tooltip>
     );
 
     // Resolve the render order. An explicit `actionLayout` controls order and
@@ -237,6 +250,13 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
 
             {/* DISPLAY FORM */}
             {configuration && ((contentId && loadedValues) || contentId === undefined) && <div>
+                    {updateForbidden && (
+                        <Alert severity="info" sx={{ mb: 2 }}>{readonlyReason}</Alert>
+                    )}
+                    {/* A native disabled fieldset switches off every form control
+                        inside it, so the whole form goes read-only without touching
+                        each widget. */}
+                    <fieldset disabled={updateForbidden} style={{ border: "none", margin: 0, padding: 0, minInlineSize: 0 }}>
                     <Form
                         hid={configuration._hid}
                         name={configuration.name}
@@ -313,6 +333,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                         configuration={{mode: contentId && loadedValues ? FormValidationModes.edit : FormValidationModes.create}}
                         resetSignal={resetSignal}
                     />
+                    </fieldset>
             </div>}
             </SectionContent>
         </Section>

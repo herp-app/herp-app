@@ -11,6 +11,7 @@ import PermissionError from "../system/permissions/PermissionError.js";
 import ContentService from "../system/content/ContentService.js";
 import UserService from "../system/user/UserService.js";
 import type { IContent } from "../system/content/Content.js";
+import type { IValues } from "../system/fields/BaseCollection.js";
 import InMemorySearchAdapter from "../adapters/search/InMemorySearchAdapter.js";
 import { setSearchEngine } from "../system/search/SearchEngineFactory.js";
 
@@ -151,7 +152,7 @@ describe("Test ContentResolver", () => {
         it("should return content by id", async () => {
             const user = test.createUser(ContentGenerator.users.user());
             const result = await ContentResolver.getInstance().getContentById({user, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
-            expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP", on: true, age: 2});
+            expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted", "_can"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP", on: true, age: 2});
             expect(test.mocks.MongoAdapter.findDocumentById).toHaveBeenCalledWith(
                 "foo__foo", "Content.5e46457051e6aab371ec6667",
                 // fieldsToReturn/populate unused; the SCHEMA rides along so
@@ -167,7 +168,7 @@ describe("Test ContentResolver", () => {
                 ContentGenerator.users.permission("Content__foo__foo", ["all"], {type: "disallow", fields: ["on"]}),
             ]));
             const result = await ContentResolver.getInstance().getContentById({user, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
-            expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP"});
+            expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted", "_can"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP"});
             expect(test.mocks.MongoAdapter.findDocumentById).toHaveBeenCalledWith(
                 "foo__foo", "Content.5e46457051e6aab371ec6667",
                 // fieldsToReturn/populate unused; the SCHEMA rides along so
@@ -188,6 +189,24 @@ describe("Test ContentResolver", () => {
             } catch (e) {
                 expect(e).toBeInstanceOf(PermissionError);
             }
+        });
+
+        it("returns per-record _can reflecting a filter-based update disallow", async () => {
+            const canOf = (r: IValues) => r._can as { update: boolean; delete: boolean };
+
+            // Record has on===true; this role denies update while on==true.
+            const denied = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__foo", ["update"], {type: "disallow", filter: JSON.stringify({on: {$eq: true}})}),
+            ]));
+            const deniedResult = await ContentResolver.getInstance().getContentById({user: denied, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
+            expect(canOf(deniedResult).update).toBe(false);
+
+            const allowed = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            const allowedResult = await ContentResolver.getInstance().getContentById({user: allowed, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
+            expect(canOf(allowedResult).update).toBe(true);
         });
 
     });

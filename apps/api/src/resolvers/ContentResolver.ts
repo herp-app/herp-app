@@ -425,7 +425,23 @@ class ContentResolver {
 
 
             // Apply permission on content
-            return permissionReadChecker.applyPermissionOnContent(output, {populate});
+            const result = permissionReadChecker.applyPermissionOnContent(output, {populate}) as IValues;
+
+            // Per-record capabilities for the client (button/field gating).
+            // Evaluated against the record's CURRENT state via hasAccessStrict, so
+            // a filter-based disallow (e.g. no update once done==true) is reflected
+            // before the user even edits — matching the server-side update gate.
+            const can = (action: string): boolean => PermissionService.getInstance().permission(
+                PermissionService.getInstance().createPermission({
+                    label: `Content ${action}`,
+                    type: "allow",
+                    schema: `Content__${bundleName}__${entity}`,
+                    actions: [action],
+                }),
+                roles,
+            ).hasAccessStrict(fetchedContent);
+            result._can = { update: can("update"), delete: can("delete") };
+            return result;
         }
         return undefined;
     }
