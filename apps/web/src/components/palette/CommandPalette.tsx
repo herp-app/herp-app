@@ -246,7 +246,7 @@ export default function CommandPalette() {
                                         selected={index === selected}
                                         onMouseEnter={() => setSelected(index)}
                                         onClick={() => run(item)}
-                                        sx={{ position: "relative", alignItems: "stretch", gap: 1, py: 0.75, pl: isRecord && item.type ? 3.5 : 2 }}
+                                        sx={{ position: "relative", alignItems: "stretch", gap: 1, py: 0.75, pl: isRecord && item.type ? 3.5 : 2, borderBottom: 1, borderColor: "divider", "&:last-of-type": { borderBottom: 0 } }}
                                     >
                                         {isRecord && item.type && <TypeStrip label={typeLabel(item.type)} />}
                                         {!isRecord && item.iconName && (
