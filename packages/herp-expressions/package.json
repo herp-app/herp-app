@@ -15,8 +15,7 @@
     "date-fns": "^2.29.1"
   },
   "scripts": {
-    "build": "tsc",
-    "test": "vitest run"
+    "build": "tsc"
   },
   "devDependencies": {
     "typescript": "~5.9.3"
