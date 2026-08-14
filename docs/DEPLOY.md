@@ -57,8 +57,22 @@ Single-arch local build (for a smoke test before pushing):
 docker build -f apps/api/Dockerfile -t registry.his/herp/herp-app:<version> .
 ```
 
-Prerequisites: `registry.his` reachable and write access for this host; a buildx builder with a
-`docker-container` driver (`docker buildx ls` → e.g. `xbuilder`) for multi-arch.
+Prerequisites:
+- `registry.his` reachable with write access, and it must present its **own** TLS certificate.
+  Verify with `echo | openssl s_client -connect <ip>:443 -servername registry.his | openssl x509
+  -noout -subject` — if it says `CN=TRAEFIK DEFAULT CERT`, the registry's Traefik router/cert is not
+  active and any push fails with a hostname mismatch; fix the routing first.
+- A buildx builder with a `docker-container` driver (`docker buildx ls` → e.g. `xbuilder`).
+- That builder must **trust the internal `*.his` root CA**, or the push fails with `x509:
+  certificate signed by unknown authority`. The BuildKit container has its own trust store, so add
+  the CA to it and restart it once:
+  ```bash
+  bkc=buildx_buildkit_xbuilder0
+  docker exec "$bkc" mkdir -p /usr/local/share/ca-certificates
+  docker cp <his-root-ca>.crt "$bkc:/usr/local/share/ca-certificates/his-root.crt"
+  docker exec "$bkc" sh -c 'cat /usr/local/share/ca-certificates/his-root.crt >> /etc/ssl/certs/ca-certificates.crt'
+  docker restart "$bkc"   # BuildKit caches the cert pool at start — restart to pick it up
+  ```
 
 ### Smoke test a freshly built image
 
