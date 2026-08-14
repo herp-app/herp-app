@@ -22,16 +22,26 @@ vi.mock("../useSharedDocument", () => ({
 vi.mock("../../components/forms/formContext/FormContext", () => ({
     useFormActions: vi.fn(),
     useFormOnChange: vi.fn(),
+    useFormId: vi.fn(() => "Form.test"),
 }));
 
 vi.mock("./useSocketConnection", () => ({
     default: vi.fn(),
 }));
 
+// The flush reads the rendered fields fresh from the store via collectAllFields — mock it so a
+// test can control what the flush ships.
+vi.mock("../../components/forms/formContext/internalHelpers", () => ({
+    collectAllFields: vi.fn(() => ({})),
+}));
 
+
+import { getDefaultStore } from "jotai";
 import useFormCollaboration from "./useFormCollaboration";
 import { useSharedDocument } from "../useSharedDocument";
 import { useFormActions, useFormOnChange } from "../../components/forms/formContext/FormContext";
+import { collectAllFields } from "../../components/forms/formContext/internalHelpers";
+import { collaboratorsAtom } from "../../components/forms/formContext/atoms";
 import useSocketConnection from "./useSocketConnection";
 
 
@@ -376,13 +386,13 @@ describe("useFormCollaboration", () => {
             };
             const updatedCollaborators = [{ user: testUser, lastSeen: new Date() }];
 
-            const formState = {
-                renderedFields: updatedRenderedFields,
-                collaborators: updatedCollaborators,
-            };
+            // The flush pulls rendered fields and collaborators from the store (keyed by the
+            // form id, mocked to "Form.test"), not from the onChange argument.
+            vi.mocked(collectAllFields).mockReturnValue(updatedRenderedFields);
+            getDefaultStore().set(collaboratorsAtom, { "Form.test": updatedCollaborators });
 
             act(() => {
-                mockFormOnChangeCallback!(formState);
+                mockFormOnChangeCallback!({});
             });
 
             // updateDocument receives a mutator function; verify it was called
