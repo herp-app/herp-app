@@ -57,18 +57,21 @@ front of the summary is welcome (see the 0.6.0 entries for the theme→emoji set
 
 ## Cutting a release
 
-1. **Bump + changelog.** From the repo root:
+1. **Assemble the in-product notes** — before the changesets are consumed. From the repo root:
+   ```bash
+   node scripts/buildReleaseNotes.mjs <version>
+   ```
+   It reads the pending changesets, keeps the core (api/web) ones, groups their summaries by the
+   `user:` / `admin:` / `dev:` tag and writes `apps/api/releases/<version>.md`, split into **For
+   users** / **For admins & app-builders** (`dev:` entries stay in the CHANGELOG only). This is what
+   the running core shows in its about/update views and what ships in the image — review it.
+
+2. **Bump + changelog.**
    ```bash
    pnpm changeset version
    ```
    This consumes the pending changesets, bumps `api`/`web` (and any SDK package that had changesets)
    and writes each package's `CHANGELOG.md`. The core's `api` and `web` land on the same number.
-
-2. **Assemble the in-product notes.** The audience-tagged summaries become
-   `apps/api/releases/<version>.md`, split into **For users** / **For admins & app-builders**. This
-   is what the running core shows in its about/update views and what ships in the image.
-   > Until the assembler script lands, write `apps/api/releases/<version>.md` by hand from the
-   > `CHANGELOG.md` entries, grouping by the `user:` / `admin:` tags.
 
 3. **Build.** `apps/api`'s build injects the `package.json` version into `manifest.yml`
    (`scripts/buildManifest.mjs`), bundles the web SPA into the image and copies `releases/` along.
@@ -88,6 +91,7 @@ front of the summary is welcome (see the 0.6.0 entries for the theme→emoji set
 | `apps/api/CHANGELOG.md`, `apps/web/CHANGELOG.md` | generated technical changelog, grouped by bump |
 | `apps/api/manifest.template.yml` | the manifest the build fills with the version (`version:` is a placeholder) |
 | `apps/api/scripts/buildManifest.mjs` | writes `build/manifest.yml` from the template + `package.json` version |
+| `scripts/buildReleaseNotes.mjs` | assembles `apps/api/releases/<version>.md` from the tagged core changesets |
 | `apps/api/releases/<version>.md` | in-product release notes, audience-split, shipped in the image |
 
 ## Why not one tool for everything
