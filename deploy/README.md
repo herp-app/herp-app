@@ -1,0 +1,39 @@
+# Deploying herp
+
+The herp core ships as **one image** (`registry.his/herp/herp-app`) that serves the API and the
+bundled web SPA. This folder holds everything needed to run it on herp-live with docker-compose.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `docker-compose.prod.yml` | the stack: core `app` + `mongodb` + `meilisearch` |
+| `config.production.json` | the full server config, bind-mounted into the core (**must be complete**) |
+| `.env.example` | copy to `.env`; holds the image tag and the Meili key |
+
+## First deploy
+
+1. Copy this folder to the server, then next to it provide:
+   - `.env` — `cp .env.example .env` and fill in `HERP_TAG` and `MEILI_MASTER_KEY`.
+   - `config.production.json` — edit the placeholders:
+     - `server.jwtSecret` → a long random secret,
+     - `search.apiKey` → the **same** value as `MEILI_MASTER_KEY` in `.env`,
+     - `database.main` / `search.host` → leave as the service names unless you changed them.
+   - `configurations/` — your existing his domain configuration (the yml folder).
+2. Bring up the stack:
+   ```bash
+   docker compose -f docker-compose.prod.yml --env-file .env up -d
+   ```
+3. Restore your MongoDB dump into the `mongo-data` volume, e.g.:
+   ```bash
+   docker compose -f docker-compose.prod.yml exec -T mongodb mongorestore --archive < your-dump.archive
+   ```
+4. Reach the core on `:5050` (or front it with Traefik — see the commented labels in the compose).
+
+## Notes
+
+- **`config.production.json` replaces the image's built-in `default.json` wholesale** (nconf loads
+  one file store), so it must contain every key — not just overrides. `server.dev` must be `false`.
+- Persistent state lives in the `herp-data` (blobs + assets), `mongo-data` and `meili-data` volumes;
+  back these up together with `configurations/`.
+- Updating: bump `HERP_TAG` in `.env`, then `docker compose … pull && docker compose … up -d`.

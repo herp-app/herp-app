@@ -1,0 +1,35 @@
+{
+  "database": {
+    "main": "mongodb://mongodb:27017/herp"
+  },
+  "search": {
+    "host": "http://meilisearch:7700",
+    "apiKey": "CHANGE_ME__meili_master_key"
+  },
+  "server": {
+    "port": 5050,
+    "jwtAccessExpiration": 180,
+    "jwtRefreshExpiration": 7776000,
+    "jwtSecret": "CHANGE_ME__generate_a_long_random_secret",
+    "cors": ["*"],
+    "routePrefix": "",
+    "plugins": ["logger", "jwt-auth", "swagger"],
+    "consoleLogging": true,
+    "version": 2,
+    "logDir": "logs",
+    "dev": false
+  },
+  "configurationManagement": {
+    "path": "configurations"
+  },
+  "containerRuntime": {
+    "provider": "none"
+  },
+  "app": {
+    "notifications": { "retentionDays": 7 },
+    "workflows": { "jobRetentionDays": 30 }
+  },
+  "blobs": {
+    "path": "data/blobs"
+  }
+}
