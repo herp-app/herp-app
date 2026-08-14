@@ -331,7 +331,7 @@ export function useSharedDocument<T extends object>(
 
   // Optimistic monotonic version = acknowledged + pending. Incremented per local
   // write, stable on own-echo, reset on init/sync-2. Consumers use it as a
-  // causality token (LayoutEmbedded, services-internal/calculator).
+  // causality token (e.g. LayoutEmbedded).
   const version = ackVersionRef.current + pendingRef.current.length;
 
   // Stable getter for the latest (optimistic) version, readable outside render.

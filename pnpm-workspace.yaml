@@ -4,6 +4,9 @@ packages:
   - apps/*
   - apps/**
   - tools/*
+  # Private, separate repo mounted locally — never a member of this workspace.
+  - "!apps/services-internal"
+  - "!apps/services-internal/**"
 
 ignoreScripts: false
 

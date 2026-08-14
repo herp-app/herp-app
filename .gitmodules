@@ -1,3 +1,0 @@
-[submodule "apps/services-internal"]
-	path = apps/services-internal
-	url = git@github.com:herp-app/services-internal.git

@@ -1,0 +1,99 @@
+# Releasing herp
+
+How versions, changelogs and release notes work in this monorepo — and what you do on every
+PR. Read the first two sections once; the rest is reference for whoever cuts a release.
+
+## Release units
+
+The repo releases two kinds of independently-versioned things. They are versioned differently on
+purpose — don't force one scheme onto both.
+
+| Unit | What | Version source | Notes shown to | Published as |
+| --- | --- | --- | --- | --- |
+| **herp core** | `apps/api` + `apps/web`, bundled into **one** image | Changesets → `package.json` (api & web in lockstep) → build injects into `manifest.yml` | operators / users, in-product | Docker image |
+| **SDK packages** | `packages/herp-connect`, `packages/herp-app` | Changesets, independent semver | integrators | npm / registry |
+
+Installable apps follow the same `manifest.yml` + `releases/` model as the core, but each
+carries its own version and lives in its own repository — outside this release flow.
+
+The internal packages `herp-types`, `herp-context`, `herp-expressions` are **not** released on
+their own — they are `workspace:*` dependencies compiled into the core and the SDKs.
+
+## Day-to-day: add a changeset with every PR
+
+A changeset is a small file describing what your PR changes and how it bumps versions. Adding one
+per PR is what lets the release be assembled without archaeology over the git log later.
+
+```bash
+pnpm changeset
+```
+
+Pick the affected packages, choose the bump, write a one-line summary. Bump rules:
+
+- **minor** — a new feature.
+- **patch** — a bug fix or internal-only change.
+- **major** — reserved; we are pre-1.0 for the core, so avoid it unless intentionally breaking.
+
+### Audience convention in the summary
+
+The core's user-facing release notes are split by audience. Encode that in the **summary body**
+(changeset frontmatter can only hold `package: bump`, so it must go in the text) with a leading
+tag:
+
+```markdown
+---
+"api": minor
+"web": minor
+---
+user: Filters can now be saved and reused from a saved-filter menu.
+```
+
+- `user:` — end-user visible. Lands under **For users**.
+- `admin:` — for admins / app-builders (designers, config, permissions, services). Lands under **For admins & app-builders**.
+- `dev:` — internal only. Kept in `CHANGELOG.md`, **not** shown in the product notes.
+
+Keep one changeset to one audience where you can — narrow PRs make the split accurate. An emoji in
+front of the summary is welcome (see the 0.6.0 entries for the theme→emoji set).
+
+## Cutting a release
+
+1. **Bump + changelog.** From the repo root:
+   ```bash
+   pnpm changeset version
+   ```
+   This consumes the pending changesets, bumps `api`/`web` (and any SDK package that had changesets)
+   and writes each package's `CHANGELOG.md`. The core's `api` and `web` land on the same number.
+
+2. **Assemble the in-product notes.** The audience-tagged summaries become
+   `apps/api/releases/<version>.md`, split into **For users** / **For admins & app-builders**. This
+   is what the running core shows in its about/update views and what ships in the image.
+   > Until the assembler script lands, write `apps/api/releases/<version>.md` by hand from the
+   > `CHANGELOG.md` entries, grouping by the `user:` / `admin:` tags.
+
+3. **Build.** `apps/api`'s build injects the `package.json` version into `manifest.yml`
+   (`scripts/buildManifest.mjs`), bundles the web SPA into the image and copies `releases/` along.
+   The running core reads its version from `manifest.yml`
+   (`apps/api/src/system/coreUpdate/CoreIdentityService.ts`); `package.json` is only the dev fallback.
+
+4. **Ship.** Build the Docker image, tag it and push to `registry.his`, then deploy.
+   See `docs/DEPLOY.md` for the image + compose steps.
+
+## Where the pieces live
+
+| Path | Purpose |
+| --- | --- |
+| `.changeset/*.md` | pending, unreleased changesets (one per PR) |
+| `.changeset/config.json` | changesets config — `ignore` lists units it must **not** version |
+| `apps/api/package.json`, `apps/web/package.json` | the core's version (kept in lockstep) |
+| `apps/api/CHANGELOG.md`, `apps/web/CHANGELOG.md` | generated technical changelog, grouped by bump |
+| `apps/api/manifest.template.yml` | the manifest the build fills with the version (`version:` is a placeholder) |
+| `apps/api/scripts/buildManifest.mjs` | writes `build/manifest.yml` from the template + `package.json` version |
+| `apps/api/releases/<version>.md` | in-product release notes, audience-split, shipped in the image |
+
+## Why not one tool for everything
+
+Changesets is kept for what it is good at: per-PR accumulation and independent semver for the
+publishable SDK packages. It cannot express the audience split or write a single product-facing
+notes file — that rendering is domain-specific and small, so it lives in our own release step. The
+core's version of record is `manifest.yml` (read at runtime); changesets simply drives the
+`package.json` number the build injects into it.

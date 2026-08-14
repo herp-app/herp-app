@@ -30,8 +30,9 @@
 **/reports
 **/.nyc_output
 
-# Doc generation
-**/docs
+# Doc generation (typedoc output — the api `docs` script writes here). The hand-written
+# top-level docs/ folder is tracked, so only ignore the generated location.
+/apps/api/docs
 
 # Compiled binary addons (http://nodejs.org/api/addons.html)
 build/Release
@@ -61,3 +62,9 @@ apps/services/*/.next/*
 
 # Asset module runtime data (blob store + thumbnails)
 apps/api/data/
+
+# Private, separate repo mounted locally — not part of this project.
+apps/services-internal/
+
+# Internal planning notes — scratch, never committed.
+notes/
