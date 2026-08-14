@@ -2,6 +2,7 @@
   "name": "herp-types",
   "version": "0.0.1",
   "type": "module",
+  "files": ["lib"],
   "dependencies": {
     "herp-expressions": "workspace:*",
     "js-yaml": "^4.1.0"

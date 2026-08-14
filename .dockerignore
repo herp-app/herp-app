@@ -1,6 +1,19 @@
+# Build context is the repo root (see apps/api/Dockerfile). Keep it to source only — the builder
+# installs deps and compiles everything fresh, so regenerable and host-only paths stay out.
 **/node_modules
 **/dist
 **/.next
 **/.turbo
 **/build
+**/lib
+**/coverage
+**/reports
+**/.nyc_output
 .git
+.claude
+out
+notes
+apps/services-internal
+apps/api/data
+apps/api/logs
+**/*.log

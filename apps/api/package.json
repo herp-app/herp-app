@@ -3,6 +3,7 @@
   "version": "0.6.0",
   "type": "module",
   "description": "The server component of herp",
+  "files": ["build"],
   "license": "",
   "repository": {
     "url": "https://github.com/herp-app/herp-server/"

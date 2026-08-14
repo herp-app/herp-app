@@ -1,17 +1,57 @@
-FROM node:lts-alpine
+# herp core image — API + bundled web SPA in one container.
+#
+# Build from the REPO ROOT (the whole pnpm workspace is needed):
+#   docker build -f apps/api/Dockerfile -t registry.his/herp-app:<version> .
+#
+# Two stages: the builder installs the workspace, compiles the api, builds the web SPA and prunes
+# to a self-contained production deployment; the runtime carries only node + that deployment.
 
+# ---- Builder ---------------------------------------------------------------
+FROM node:lts-alpine AS builder
+
+# Toolchain for native modules without a musl prebuild (e.g. better-sqlite3 pulled in dev).
+RUN apk add --no-cache python3 make g++ libc6-compat
+
+ENV PNPM_HOME=/pnpm
+ENV PATH=$PNPM_HOME:$PATH
+RUN corepack enable && corepack prepare pnpm@10.14.0 --activate
+
+WORKDIR /repo
+COPY . .
+
+# Install the whole workspace (incl. dev deps — needed to compile). Native modules build here.
+RUN pnpm install --frozen-lockfile
+
+# Build shared packages → web SPA → api (compile, copy configs, write manifest, bundle the UI).
+# build:lint (tslint) is intentionally skipped — linting is a CI gate, not an image concern.
+RUN pnpm --filter herp-expressions --filter herp-context --filter herp-types run build \
+ && pnpm --filter web run build \
+ && pnpm --filter api run build:compile \
+ && pnpm --filter api run build:configs \
+ && pnpm --filter api run build:manifest \
+ && pnpm --filter api run build:ui
+
+# Self-contained production deployment (prod deps + built files) into /app. --legacy copies the
+# workspace deps in (pnpm 10 otherwise refuses non-injected deploys); the `files` fields on each
+# package ensure the built lib/build output travels despite the repo .gitignore.
+RUN pnpm --filter api --legacy deploy --prod /app
+
+# ---- Runtime ---------------------------------------------------------------
+FROM node:lts-alpine AS runtime
 LABEL maintainer="HIS Print & Service"
 
-# Create app directory
-RUN mkdir -p /usr/src/app && mkdir -p /usr/src/configurations
-ADD ./build /usr/src/app
+# musl runtime shim some prebuilt native addons expect.
+RUN apk add --no-cache libc6-compat
+
+ENV NODE_ENV=production
 WORKDIR /usr/src/app
 
-ARG env=production
-ENV NODE_ENV=$env
+COPY --from=builder /app ./
 
-# Plain node, no in-image supervisor: restarts are docker's job (the core updater sets
-# `restart: unless-stopped` on the container it creates; compose files should do the same),
-# and a supervisor in front of the process would swallow the exit codes the update
-# candidate and the updater communicate with.
-CMD [ "node", "./index.js" ]
+# The core reads/writes these under the workdir; the compose bind-mounts host folders here.
+# serverconfig is where the resolved config.<env>.json is expected (config.production.json mount).
+RUN mkdir -p configurations data/blobs logs serverconfig
+
+# Plain node, no in-image supervisor: restarts are docker's job (compose: restart: unless-stopped),
+# and a supervisor would swallow the exit codes the update candidate and updater communicate with.
+CMD [ "node", "build/index.js" ]
