@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldSerial, { type IFieldSerial } from './FieldSerial.js';
-import IndexProvider from '../../utils/indexProvider.js';
+import IndexProvider from '../../utils/indexProvider/index.js';
 
 describe('FieldSerial Tests', () => {
     jest.spyOn(IndexProvider, 'getIndex').mockImplementation((name: string) => ({ name: name, value: 13 }));

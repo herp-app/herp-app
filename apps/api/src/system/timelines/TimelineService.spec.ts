@@ -86,7 +86,7 @@ describe("TimelineService.getTimeline", () => {
             }] as unknown as never,
         });
 
-        const passedFilter = getMock.mock.calls[0][2] as { filter: { fields: { deliveryDate: { $gt: unknown } } } };
+        const passedFilter = getMock.mock.calls[0][2] as unknown as { filter: { fields: { deliveryDate: { $gt: unknown } } } };
         const gt = passedFilter.filter.fields.deliveryDate.$gt;
         // The raw expression must have been resolved (no longer a `{{…}}` template).
         expect(typeof gt === "string" ? gt.includes("{{") : false).toBe(false);

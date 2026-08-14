@@ -1,5 +1,6 @@
-import type { IContext } from "./Context.js";
-import type { IDataContextData, ISchema, IValues } from "herp-types";
+import type { IContext, IContextData } from "./Context.js";
+import type { ISchema } from "../schemas/ISchema.js";
+import type { IValues } from "../fields/BaseCollection.js";
 import SharedDocumentInstance from "../sharedDocument/SharedDocumentInstance.js";
 import ContextSchema from "./ContextSchema.js";
 import { getConfigurationValues } from "../../serverconfig/index.js";
@@ -16,7 +17,7 @@ export default class ContextDocument extends SharedDocumentInstance<IContext> {
      * Builds the system context data keys (_indexes, _config, _date, _generate)
      * to enrich a root context's data.
      */
-    static buildSystemContextData(): IDataContextData {
+    static buildSystemContextData(): IContextData {
         const indexes = IndexProvider.getAllIndexes();
         const config = getConfigurationValues() as Record<string, unknown>;
 

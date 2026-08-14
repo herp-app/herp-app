@@ -27,7 +27,7 @@ describe("User App Tests", () => {
 
         // @ts-ignore
         const userService = new UserService();
-        UserService.getInstance = jest.fn().mockImplementation(() => { return userService; });
+        UserService.getInstance = jest.fn<() => UserService>().mockImplementation(() => { return userService; });
     });
 
     afterEach(async () => {

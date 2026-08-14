@@ -3,7 +3,7 @@ import TestSetup from '../../../test/TestSetup.js';
 import FieldService from '../fields/FieldService.js';
 import FieldWidgetType from './FieldWidgetType.js';
 import FieldWidgetTypeService from "./FieldWidgetTypeService.js";
-import Widgets from "./widgetTypes.js";
+import Widgets from "./widgetTypes/index.js";
 
 describe("FieldWidgetType App Tests", () => {
 

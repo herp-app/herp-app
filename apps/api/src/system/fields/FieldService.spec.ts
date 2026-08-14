@@ -18,7 +18,7 @@ BundleService.getInstance = jest.fn().mockImplementation(() => ({
 
 // @ts-ignore
 MigrationService.getInstance = jest.fn().mockImplementation(() => ({
-    createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
+    createAndApplyMigration: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
 }));
 
 describe("Field App Tests", () => {

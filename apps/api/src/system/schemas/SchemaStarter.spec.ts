@@ -27,7 +27,7 @@ describe("Schema Starter Tests", () => {
         text: Joi.string().required(),
     });
 
-    let schema: SchemaStarter = new SchemaStarter("BaseCollection", validationObject);
+    let schema: InstanceType<typeof SchemaStarter> = new SchemaStarter("BaseCollection", validationObject);
 
     beforeEach(() => {
         schema = new SchemaStarter("BaseCollection", validationObject);

@@ -1,4 +1,5 @@
 import type { IFilter } from "../system/filters/Filter.js";
+import type { IValues } from "../system/fields/BaseCollection.js";
 import type { IListResponse } from "../system/utils/query/IQuery.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import PermissionError from "../system/permissions/PermissionError.js";

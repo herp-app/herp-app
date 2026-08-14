@@ -34,7 +34,7 @@ describe('Tests for ConfigurationDAO', () => {
     const writeFilesInDirectoryMock = jest.spyOn(FileAdapter.getInstance(), 'writeFile');
     writeFilesInDirectoryMock.mockImplementation(async () => {});
 
-    let configurationDAO: ConfigurationDAO;
+    let configurationDAO: Awaited<ReturnType<typeof ConfigurationDAO.getInstance>>;
 
     beforeAll(async () => {
         configurationDAO = await ConfigurationDAO.getInstance();

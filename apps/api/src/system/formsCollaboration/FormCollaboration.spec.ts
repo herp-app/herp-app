@@ -5,7 +5,7 @@ import ContentGenerator from "../../../test/ContentGenerator.js";
 import PermissionService from "../permissions/PermissionService.js";
 import FormCollaboration from "./FormCollaboration.js";
 import type { IFormCollaborationData } from "./FormCollaborationData.js";
-import type { ISchema } from "herp-types";
+import type { ISchema, IPatchServer } from "herp-types";
 import HerpId from "../utils/idProvider/IdProvider.js";
 
 const titleField = ConfigurationGenerator.fields.fieldString();
@@ -649,7 +649,7 @@ describe("FormCollaboration", () => {
             });
 
             expect(callback1).toHaveBeenCalledTimes(1);
-            const patchResult = callback1.mock.calls[0][0];
+            const patchResult = callback1.mock.calls[0][0] as IPatchServer;
             expect(patchResult.fromVersion).toBe(0);
             expect(patchResult.toVersion).toBe(1);
             expect(patchResult.operations).toContainEqual(

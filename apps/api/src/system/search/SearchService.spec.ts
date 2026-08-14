@@ -11,6 +11,7 @@ class FakeEngine implements SearchEngine {
     async dropIndex(): Promise<void> {}
     async upsert(): Promise<void> {}
     async delete(): Promise<void> {}
+    async listIds(): Promise<string[]> { return []; }
     async health(): Promise<boolean> { return true; }
     async search(name: string | string[], query: SearchQuery): Promise<SearchResult> {
         this.calls.push({ name, query });

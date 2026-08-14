@@ -25,7 +25,7 @@ const { default: BundleSchema } = await import("./BundleSchema.js");
 
 describe("BundleSchema Tests", () => {
 
-    let schema: BundleSchema;
+    let schema: InstanceType<typeof BundleSchema>;
 
     beforeAll(async () => {
         contentSystemConfiguration();

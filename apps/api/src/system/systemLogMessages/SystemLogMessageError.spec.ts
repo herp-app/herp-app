@@ -141,9 +141,9 @@ describe("PermissionError", () => {
     it("should extend SystemLogMessageError with category 'permission'", () => {
         const permission = {
             _hid: "Permission.1",
-            type: "permission" as const,
+            type: "allow" as const,
             label: "Create Users",
-            scope: "Content__system__users",
+            schema: "Content__system__users",
             actions: ["create"],
         };
 

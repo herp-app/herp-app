@@ -517,7 +517,7 @@ class MongoAdapter implements StorageAdapter {
 
         // add text index out of all text fields
         mongooseSchema.index({'$**': 'text'});
-        const newModel = await this._connectionFor(store).model<Mongoose.Document<IValues>>(collectionName, mongooseSchema);
+        const newModel = await this._connectionFor(store).model(collectionName, mongooseSchema) as Mongoose.Model<Mongoose.Document<IValues>>;
         this._modelsFor(store).set(collectionName, newModel);
         this._schemasFor(store).set(collectionName, schema);
     }
@@ -729,7 +729,7 @@ class MongoAdapter implements StorageAdapter {
 
         const resultOfCreation = await selectedModel.create(data);
 
-        const resultWithoutId = this._removeMongoId(resultOfCreation.toObject());
+        const resultWithoutId = this._removeMongoId(resultOfCreation.toObject<IValues>());
         return resultWithoutId;
     }
 
@@ -747,7 +747,7 @@ class MongoAdapter implements StorageAdapter {
 
         const resultOfUpdate = await selectedModel.findOneAndReplace({_id: {$eq: this._convertToMongoId(id)}}, dataToUpdate, { overwrite: true, new: true });
         
-        return this._removeMongoId(resultOfUpdate.toObject());
+        return this._removeMongoId(resultOfUpdate.toObject<IValues>());
     }
 
     /**
@@ -761,7 +761,7 @@ class MongoAdapter implements StorageAdapter {
         const dbId = this._convertToMongoId(id);
         const selectedModel = this._models.get(collectionName);
         const deletedDocument = await selectedModel.findByIdAndUpdate({ _id: dbId }, { $set: { deleted: true } });
-        return deletedDocument.toObject();
+        return deletedDocument.toObject<IValues>();
     }
 
 

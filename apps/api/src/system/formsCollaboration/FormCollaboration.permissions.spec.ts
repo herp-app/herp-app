@@ -5,6 +5,7 @@ import ContentGenerator from "../../../test/ContentGenerator.js";
 import PermissionService from "../permissions/PermissionService.js";
 import FormCollaboration from "./FormCollaboration.js";
 import type { IFormCollaborationData } from "./FormCollaborationData.js";
+import type { IPatchServer } from "herp-types";
 import HerpId from "../utils/idProvider/IdProvider.js";
 
 const titleField = ConfigurationGenerator.fields.fieldString();
@@ -282,9 +283,9 @@ describe("FormCollaboration Permissions", () => {
             expect(callback2).toHaveBeenCalledTimes(1);
 
             // user1 receives the full operation
-            expect(callback1.mock.calls[0][0].operations).toHaveLength(1);
+            expect((callback1.mock.calls[0][0] as IPatchServer).operations).toHaveLength(1);
             // user2 receives empty operations (filtered out)
-            expect(callback2.mock.calls[0][0].operations).toHaveLength(0);
+            expect((callback2.mock.calls[0][0] as IPatchServer).operations).toHaveLength(0);
         });
 
 
@@ -407,7 +408,7 @@ describe("FormCollaboration Permissions", () => {
             });
 
             expect(callback2).toHaveBeenCalledTimes(1);
-            expect(callback2.mock.calls[0][0].operations).toHaveLength(1);
+            expect((callback2.mock.calls[0][0] as IPatchServer).operations).toHaveLength(1);
             expect(user2Doc.getDocument().renderedFields.description.value).toBe("Visible Change");
         });
 
@@ -460,7 +461,7 @@ describe("FormCollaboration Permissions", () => {
             expect(callback3).toHaveBeenCalledTimes(1);
 
             // ...but user3 does not see the title value change operations
-            expect(callback3.mock.calls[0][0].operations.some(
+            expect((callback3.mock.calls[0][0] as IPatchServer).operations.some(
                 op => op.path && op.path.startsWith("/renderedFields/title")
             )).toBe(false);
 

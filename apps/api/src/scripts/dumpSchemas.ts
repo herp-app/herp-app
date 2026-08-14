@@ -202,7 +202,7 @@ const SCHEMAS: Array<{ ctor: SchemaCtor; yamlType: string; schemaName: string; s
     { ctor: AppSchema as SchemaCtor, yamlType: "app", schemaName: "App", sourceFile: "apps/api/src/system/apps/AppSchema.ts" },
     { ctor: TimelineSchema as SchemaCtor, yamlType: "timeline", schemaName: "Timeline", sourceFile: "apps/api/src/system/timelines/TimelineSchema.ts" },
     { ctor: WorkflowSchema as SchemaCtor, yamlType: "workflow", schemaName: "Workflow", sourceFile: "apps/api/src/system/workflows/WorkflowSchema.ts" },
-    { ctor: FilterSchema as SchemaCtor, yamlType: "filter", schemaName: "Filter", sourceFile: "apps/api/src/system/filters/FilterSchema.ts" },
+    { ctor: FilterSchema as unknown as SchemaCtor, yamlType: "filter", schemaName: "Filter", sourceFile: "apps/api/src/system/filters/FilterSchema.ts" },
     { ctor: DashboardSchema as SchemaCtor, yamlType: "dashboard", schemaName: "Dashboard", sourceFile: "apps/api/src/system/dashboards/DashboardSchema.ts" },
 ];
 

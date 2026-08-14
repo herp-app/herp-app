@@ -2,6 +2,7 @@ import ContentService from "../content/ContentService.js";
 import EventLogService from "../eventLogs/EventLogService.js";
 import FilterService from "../filters/FilterService.js";
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IFilter } from "../filters/Filter.js";
 import type { IComment as ICommentBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 
@@ -89,7 +90,7 @@ class CommentService {
      * The filter is built by the caller — e.g. `{ parent: { $eq: hid } }` to
      * scope to one content, or `{}` for all comments (activity views).
      */
-    public async list(filterFields: IValues = {}): Promise<IComment[]> {
+    public async list(filterFields: IFilter["fields"] = {}): Promise<IComment[]> {
         const filter = FilterService.getInstance().getFilterSchema(this._schema()).build({ _hid: "", fields: filterFields });
         const result = await ContentService.getInstance().get(COMMENT_BUNDLE, COMMENT_ENTITY, {
             filter,

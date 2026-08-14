@@ -2,6 +2,8 @@ import { jest } from '@jest/globals';
 import Schema from "./Schema.js";
 import SchemaStarter from "./SchemaStarter.js";
 import { eachFieldDeep, eachFieldValueDeep, getFieldByPath, partialSchema } from "./SchemaUtils.js";
+import type { FieldPath } from "./ISchema.js";
+import type { IField } from "../fields/Field.js";
 import Joi from "joi";
 import FieldBlock from "../fields/fields/FieldBlock.js";
 import FieldString from "../fields/fields/FieldString.js";
@@ -219,8 +221,8 @@ describe("Test Schema Utils", () => {
 
             const baseCollection = schema.build(data);
 
-            const adjusterMock = jest.fn();
-    
+            const adjusterMock = jest.fn<(path: FieldPath, fieldName: string, field: IField, value: unknown) => void>();
+
             eachFieldValueDeep(baseCollection, adjusterMock);
 
             expect(adjusterMock.mock.calls[0][0]).toEqual(["_hid"]);
@@ -379,8 +381,8 @@ describe("Test Schema Utils", () => {
 
             const baseCollection = schema.build(data);
 
-            const adjusterMock = jest.fn();
-    
+            const adjusterMock = jest.fn<(path: FieldPath, fieldName: string, field: IField, value: unknown) => void>();
+
             eachFieldValueDeep(baseCollection, adjusterMock);
 
             expect(adjusterMock.mock.calls[0][0]).toEqual(["_hid"]);
@@ -451,8 +453,8 @@ describe("Test Schema Utils", () => {
 
             const baseCollection = schema.build(data);
 
-            const adjusterMock = jest.fn();
-    
+            const adjusterMock = jest.fn<(path: FieldPath, fieldName: string, field: IField, value: unknown) => void>();
+
             eachFieldValueDeep(baseCollection, adjusterMock);
 
             expect(adjusterMock.mock.calls[0][0]).toEqual(["_hid"]);

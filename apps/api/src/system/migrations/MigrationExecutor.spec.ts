@@ -201,7 +201,7 @@ describe('MigrationExecutor', () => {
 
         it('should mark migration as failed and throw on adapter error', async () => {
             const adapter = createMockAdapter('config', ['ensureEntity']);
-            (adapter.ensureEntity as jest.Mock).mockRejectedValue(new Error('DB connection lost'));
+            (adapter.ensureEntity as jest.Mock<() => Promise<void>>).mockRejectedValue(new Error('DB connection lost'));
             executor.registerAdapter(adapter);
 
             const migration = createMigration();
@@ -216,7 +216,7 @@ describe('MigrationExecutor', () => {
 
         it('should stop execution on first failure', async () => {
             const adapter = createMockAdapter('config', ['ensureEntity', 'addField']);
-            (adapter.ensureEntity as jest.Mock).mockRejectedValue(new Error('fail'));
+            (adapter.ensureEntity as jest.Mock<() => Promise<void>>).mockRejectedValue(new Error('fail'));
             executor.registerAdapter(adapter);
 
             const migrations = [

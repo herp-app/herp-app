@@ -3,6 +3,7 @@ import type { IFilter } from "./Filter.js";
 import Schema from "../schemas/Schema.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import Filter from "./Filter.js";
+import type FilterSchema from "./FilterSchema.js";
 import { getFiltersForField } from "./FilterUtils.js";
 
 
@@ -98,7 +99,7 @@ class FilterFormSchema extends Schema {
 
     build(data: IFilter, dataBeforeUpdate?: IFilter): Filter {
         const filterValues = super.build(data, dataBeforeUpdate);
-        return new Filter(filterValues.values as IFilter, this);
+        return new Filter(filterValues.values as IFilter, this as unknown as FilterSchema);
     }
 }
 

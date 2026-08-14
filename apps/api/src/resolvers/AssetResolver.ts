@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
-import type { IAsset, IAssetBlob, IField } from "herp-types";
+import type { IAsset, IAssetBlob } from "herp-types";
+import type { IField } from "../system/fields/Field.js";
 import type { IContent } from "../system/content/Content.js";
 import type { IValues } from "../system/fields/BaseCollection.js";
 import type { IBlobRange, IBlobStat } from "../system/blobs/BlobStorageAdapter.js";

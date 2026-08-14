@@ -1,4 +1,4 @@
-import type { IFieldWidgetType } from "herp-types";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const InputStringMachineName: IFieldWidgetType = {
     _hid: "FieldWidgetType.67ce1a01b3f4e7a1c0d5e005",

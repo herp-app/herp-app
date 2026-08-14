@@ -1,5 +1,4 @@
-import type { ITimelineEntry, ITimelinePage, ITimelineSource } from "herp-types";
-import type { IValues } from "../fields/BaseCollection.js";
+import type { ITimelineEntry, ITimelinePage, ITimelineSource, IValues as IValuesEntry } from "herp-types";
 import type { IFilter } from "../filters/Filter.js";
 import VersionService from "../versions/VersionService.js";
 import CommentService from "../comments/CommentService.js";
@@ -61,14 +60,14 @@ class TimelineService {
         if (fetch.versions) {
             const versions = cap(await VersionService.getInstance().list(builtinFilter as IFilter["fields"]));
             for (const v of versions) {
-                entries.push({ source: "version", hid: String(v._hid ?? ""), ts: toIso(v.createdAt), data: v as IValues });
+                entries.push({ source: "version", hid: String(v._hid ?? ""), ts: toIso(v.createdAt), data: v as IValuesEntry });
             }
         }
 
         if (fetch.comments) {
-            const comments = cap(await CommentService.getInstance().list(builtinFilter as IValues));
+            const comments = cap(await CommentService.getInstance().list(builtinFilter as IFilter["fields"]));
             for (const c of comments) {
-                entries.push({ source: "comment", hid: String(c._hid ?? ""), ts: toIso(c.createdAt), data: c as IValues });
+                entries.push({ source: "comment", hid: String(c._hid ?? ""), ts: toIso(c.createdAt), data: c as IValuesEntry });
             }
         }
 
@@ -114,7 +113,7 @@ class TimelineService {
                     source: String(plugin.entity),
                     hid: String(v._hid ?? ""),
                     ts: toIso(v[plugin.datetimeField]),
-                    data: v,
+                    data: v as IValuesEntry,
                 });
             }
         }

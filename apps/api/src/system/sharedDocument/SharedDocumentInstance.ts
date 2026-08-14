@@ -49,8 +49,8 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
         return this._version;
     }
 
-    get document() {
-        return structuredClone(this._document);
+    get document(): D {
+        return structuredClone(this._document) as D;
     }
 
     get patchHistory() {

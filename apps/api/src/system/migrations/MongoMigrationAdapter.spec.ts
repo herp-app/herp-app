@@ -1,7 +1,9 @@
 import { jest } from '@jest/globals';
 import Mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import type { Db, Document } from 'mongodb';
+import type { mongo } from 'mongoose';
+type Db = mongo.Db;
+type Document = mongo.Document;
 
 jest.unstable_mockModule('../utils/helper.js', () => ({
     consoleLog: jest.fn(),
@@ -32,7 +34,7 @@ async function collectionExists(db: Db, collectionName: string): Promise<boolean
 
 describe('MongoMigrationAdapter', () => {
     let mongoServer: MongoMemoryServer;
-    let adapter: MongoMigrationAdapter;
+    let adapter: InstanceType<typeof MongoMigrationAdapter>;
     let db: Db;
 
     beforeAll(async () => {

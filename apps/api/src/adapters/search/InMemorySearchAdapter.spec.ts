@@ -1,5 +1,6 @@
 import InMemorySearchAdapter from "./InMemorySearchAdapter.js";
 import type { SearchDocument } from "../../system/search/SearchEngine.js";
+import type { IFilterFields, IValuesFilter } from "herp-types";
 
 const docs: SearchDocument[] = [
     { _hid: "Content__order.1", _type: "order", _tenant: "t1", status: "open", total: 100, customer: { name: "Acme GmbH", city: "Berlin" }, tags: ["urgent", "vip"] },
@@ -36,22 +37,22 @@ describe("InMemorySearchAdapter", () => {
 
     it("applies a structured filter via mingo ($eq)", async () => {
         const engine = await seed();
-        const res = await engine.search("content__order", { filter: { fields: { status: { $eq: "open" } } } });
+        const res = await engine.search("content__order", { filter: { _hid: "", fields: { status: { $eq: "open" } } } });
         expect(res.total).toBe(2);
         expect(res.hits.map((h) => h._hid).sort()).toEqual(["Content__order.1", "Content__order.3"]);
     });
 
     it("supports comparison and membership operators", async () => {
         const engine = await seed();
-        const gt = await engine.search("content__order", { filter: { fields: { total: { $gt: 80 } } } });
+        const gt = await engine.search("content__order", { filter: { _hid: "", fields: { total: { $gt: 80 } } } });
         expect(gt.total).toBe(2);
-        const inq = await engine.search("content__order", { filter: { fields: { _tenant: { $in: ["t2"] } } } });
+        const inq = await engine.search("content__order", { filter: { _hid: "", fields: { _tenant: { $in: ["t2"] } } } });
         expect(inq.hits.map((h) => h._hid)).toEqual(["Content__order.3"]);
     });
 
     it("filters on a nested inlined reference path", async () => {
         const engine = await seed();
-        const res = await engine.search("content__order", { filter: { fields: { "customer.city": { $eq: "Berlin" } } } });
+        const res = await engine.search("content__order", { filter: { _hid: "", fields: { "customer.city": { $eq: "Berlin" } } } });
         expect(res.total).toBe(2);
     });
 
@@ -73,14 +74,14 @@ describe("InMemorySearchAdapter", () => {
         const engine = await seed();
         const res = await engine.search("content__order", {
             q: "acme",
-            filter: { fields: { status: { $eq: "open" } } },
+            filter: { _hid: "", fields: { status: { $eq: "open" } } },
         });
         expect(res.total).toBe(2);
     });
 
     it("folds a filter $text operator into the free-text match", async () => {
         const engine = await seed();
-        const res = await engine.search("content__order", { filter: { fields: { $text: { $search: "globex" } } as any } });
+        const res = await engine.search("content__order", { filter: { _hid: "", fields: { $text: { $search: "globex" } } as unknown as IFilterFields<IValuesFilter> } });
         expect(res.hits.map((h) => h._hid)).toEqual(["Content__order.2"]);
     });
 
@@ -121,7 +122,7 @@ describe("InMemorySearchAdapter", () => {
     it("upserts (replaces) and deletes documents", async () => {
         const engine = await seed();
         await engine.upsert("content__order", [{ _hid: "Content__order.1", _type: "order", status: "closed", total: 100, customer: { name: "Acme GmbH" } }]);
-        const afterUpsert = await engine.search("content__order", { filter: { fields: { status: { $eq: "open" } } } });
+        const afterUpsert = await engine.search("content__order", { filter: { _hid: "", fields: { status: { $eq: "open" } } } });
         expect(afterUpsert.total).toBe(1);
 
         await engine.delete("content__order", ["Content__order.2"]);
@@ -144,7 +145,7 @@ describe("InMemorySearchAdapter", () => {
         await engine.upsert("content__customer", [{ _hid: "Content__customer.9", _type: "customer", name: "Acme GmbH" }]);
         const res = await engine.multiSearch(
             [
-                { index: "content__order", filter: { fields: { status: { $eq: "open" } } } as any },
+                { index: "content__order", filter: { _hid: "", fields: { status: { $eq: "open" } } } },
                 { index: "content__customer" },
             ],
             { q: "" },

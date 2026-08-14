@@ -2,6 +2,7 @@ import { Query } from "mingo";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import Schema from "../schemas/Schema.js";
 import FilterSchema from "./FilterSchema.js";
+import type { IFilter } from "./Filter.js";
 
 describe("Testing FilterSchema", () => {
 
@@ -86,8 +87,8 @@ describe("Testing FilterSchema", () => {
             { title: { $eq: "A" } },
             { bol: { $eq: true } },
         ] } };
-        expect(() => filterSchema.build(orFilter)).not.toThrow();
-        expect(filterSchema.build(orFilter).cloneValues()).toEqual(orFilter);
+        expect(() => filterSchema.build(orFilter as IFilter)).not.toThrow();
+        expect(filterSchema.build(orFilter as IFilter).cloneValues()).toEqual(orFilter);
 
         // nested $or → $and
         const nested = { fields: { $or: [
@@ -97,8 +98,8 @@ describe("Testing FilterSchema", () => {
             ] },
             { bol: { $eq: true } },
         ] } };
-        expect(() => filterSchema.build(nested)).not.toThrow();
-        expect(filterSchema.build(nested).cloneValues()).toEqual(nested);
+        expect(() => filterSchema.build(nested as IFilter)).not.toThrow();
+        expect(filterSchema.build(nested as IFilter).cloneValues()).toEqual(nested);
     });
 
     it("preserves the portable $regex + $options pair (case-insensitive search on mingo-backed lists)", async () => {

@@ -4,6 +4,7 @@ import FilterService from "../filters/FilterService.js";
 import CronService from "../cron/CronService.js";
 import { getAppConfigs } from "../../serverconfig/index.js";
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IFilter } from "../filters/Filter.js";
 import type { INotificationRecord as INotificationRecordBase, INotificationInput, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 
@@ -86,7 +87,7 @@ class NotificationService {
      * builds the filter — e.g. `{ recipientRole: { $in: roleHids } }` for the
      * current user's roles.
      */
-    public async list(filterFields: IValues = {}): Promise<INotificationRecord[]> {
+    public async list(filterFields: IFilter["fields"] = {}): Promise<INotificationRecord[]> {
         const filter = FilterService.getInstance().getFilterSchema(this._schema()).build({ _hid: "", fields: filterFields });
         const result = await ContentService.getInstance().get(NOTIFICATION_BUNDLE, NOTIFICATION_ENTITY, {
             filter,

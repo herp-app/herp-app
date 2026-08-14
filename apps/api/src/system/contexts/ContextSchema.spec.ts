@@ -34,14 +34,14 @@ describe("ContextSchema Tests", () => {
         const owner = await test.createUser(ContentGenerator.users.user());
         const values: IContext = {
             _hid: new HerpId("Context").toString(),
-           owner: (owner),
+           owner: (owner as unknown as IContext["owner"]),
            data: {
 
            },
            createdAt: new Date(),
            updatedAt: new Date(),
-           createdBy:  (owner),
-           updatedBy:  (owner),
+           createdBy:  (owner as unknown as IContext["owner"]),
+           updatedBy:  (owner as unknown as IContext["owner"]),
         };
 
         const data = schema.build(values);

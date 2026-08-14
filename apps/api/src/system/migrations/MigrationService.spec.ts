@@ -302,7 +302,7 @@ describe('MigrationService', () => {
             await expect(Fs.promises.readdir(migrationDir)).rejects.toThrow();
 
             // Adapter action should NOT have been called
-            expect((adapter.ensureForm as jest.Mock)).not.toHaveBeenCalled();
+            expect((adapter as unknown as Record<string, jest.Mock>).ensureForm).not.toHaveBeenCalled();
         });
 
 

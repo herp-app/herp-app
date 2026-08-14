@@ -2,7 +2,9 @@ import type { IContext, IContextData } from "../system/contexts/Context.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type ContextDocument from "../system/contexts/ContextDocument.js";
-import type { IPatchClient, ISchema, IValues } from "herp-types";
+import type { IPatchClient } from "herp-types";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IValues } from "../system/fields/BaseCollection.js";
 import ContextService from "../system/contexts/ContextService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
@@ -123,7 +125,7 @@ class ContextResolver {
             ...currentData,
             [key]: { values, schema: schema ?? previousSchema ?? {} },
         } as IContextData;
-        return this.updateContext(contextId, nextData, owner);
+        return this.updateContext(contextId, nextData, owner) as IContext;
     }
 
 

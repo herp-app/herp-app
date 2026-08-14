@@ -23,6 +23,7 @@
     "build:lint": "tslint -c tslint.json 'src/**/*.ts'",
     "build:configs": "cp src/serverconfig/*.json build/serverconfig",
     "build:compile": "tsc",
+    "type-check": "tsc -p tsconfig.check.json",
     "build:manifest": "node scripts/buildManifest.mjs",
     "build": "npm run build:lint && npm run build:compile && npm run build:configs && npm run build:manifest",
     "setup": "npm install",

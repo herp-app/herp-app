@@ -17,7 +17,7 @@ describe("errorHandling", () => {
         // Capture the error handler function
         mockFastify = {
             setErrorHandler: jest.fn((handler) => {
-                errorHandler = handler;
+                errorHandler = handler as typeof errorHandler;
             }),
         };
 
@@ -76,9 +76,9 @@ describe("errorHandling", () => {
         it("should respond with 403", () => {
             const error = new PermissionError({
                 _hid: "Permission.1",
-                type: "permission" as const,
+                type: "allow" as const,
                 label: "Manage Users",
-                scope: "Content__system__users",
+                schema: "Content__system__users",
                 actions: ["create"],
             });
 

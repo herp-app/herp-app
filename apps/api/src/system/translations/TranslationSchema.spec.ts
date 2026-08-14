@@ -22,7 +22,7 @@ const { default: TranslationSchema } = await import("./TranslationSchema.js");
 
 describe("TranslationSchema Tests", () => {
 
-    const schema: TranslationSchema = new TranslationSchema();
+    const schema: InstanceType<typeof TranslationSchema> = new TranslationSchema();
 
     it("should build valid data", async () => {
         const values: ITranslation = {

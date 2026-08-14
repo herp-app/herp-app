@@ -1,11 +1,11 @@
 import {faker as Faker} from "@faker-js/faker";
-import HerpId from "../src/system/utils/idProvider/IdProvider";
-import Resolver from "../src/system/resolver/Resolver";
-import ContentService from "../src/system/content/ContentService";
-import type { IUser } from "../src/system/user/User";
-import type { IRole } from "../src/system/user/Role";
-import type { IContext } from "../src/system/contexts/Context";
-import type { IPermission } from "../src/system/permissions/Permission";
+import HerpId from "../src/system/utils/idProvider/IdProvider.js";
+import Resolver from "../src/system/resolver/Resolver.js";
+import ContentService from "../src/system/content/ContentService.js";
+import type { IUser } from "../src/system/user/User.js";
+import type { IRole } from "../src/system/user/Role.js";
+import type { IContext } from "../src/system/contexts/Context.js";
+import type { IPermission } from "../src/system/permissions/Permission.js";
 const ContentGenerator = {
   users: {
       user(permissions?: Array<IPermission>): IUser {

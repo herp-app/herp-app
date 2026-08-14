@@ -15,12 +15,12 @@ MenuService.getInstance = jest.fn().mockImplementation(() => { return new MenuSe
 // @ts-ignore
 BundleService.getInstance = jest.fn().mockImplementation(() => ({
     getBundleById: jest.fn().mockReturnValue({ name: "myBundle" }),
-    init: jest.fn().mockResolvedValue(undefined),
+    init: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
 }));
 
 // @ts-ignore
 MigrationService.getInstance = jest.fn().mockImplementation(() => ({
-    createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
+    createAndApplyMigration: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
 }));
 
 describe("Menu App Tests", () => {
