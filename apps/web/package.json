@@ -1,7 +1,7 @@
 {
   "name": "web",
   "description": "hERP",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "type": "module",
   "private": true,
   "main": "index.js",
@@ -54,7 +54,7 @@
     "react-select": "^5.4.0",
     "react-use-gesture": "^9.1.3",
     "reactflow": "^11.9.2",
-    "socket.io-client": "^4.5.1",
+    "socket.io-client": "^4.8.0",
     "typescript": "^4.7.4",
     "y-protocols": "^1.0.6",
     "y-websocket": "^2.0.2",

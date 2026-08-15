@@ -1,5 +1,11 @@
 # web
 
+## 0.6.1
+
+### Patch Changes
+
+-   📡 Real-time updates now connect reliably behind HTTP/2 reverse proxies — the client prefers WebSocket, fixing a false "Server is not available" reconnect loop.
+
 ## 0.6.0
 
 ### Minor Changes

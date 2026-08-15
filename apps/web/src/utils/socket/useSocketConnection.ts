@@ -16,6 +16,14 @@ interface SocketConnectionOptions {
 export const manager: Manager = new Manager(Config.wss_uri, {
     reconnectionDelayMax: 10000,
     autoConnect: false,
+    // Prefer WebSocket over XHR long-polling. Behind an HTTP/2 reverse proxy the polling
+    // transport loses its session between requests (the poll after the handshake returns
+    // "Session ID unknown"), which the client experiences as an endless reconnect loop —
+    // surfacing as the "Server is not available" bar even when the server is healthy. WebSocket
+    // works there over an h1.1 upgrade. `tryAllTransports` keeps polling as a fallback for
+    // networks that block WebSocket outright.
+    transports: ["websocket", "polling"],
+    tryAllTransports: true,
 });
 
 
