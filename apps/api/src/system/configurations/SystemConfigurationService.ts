@@ -4,7 +4,7 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { IFields } from "../fields/fields/index.js";
 import type { IMenu } from "../menu/Menu.js";
 import type { ITranslation } from "herp-types";
-import { ADMIN_DASHBOARD_HID } from "herp-types";
+import { ADMIN_DASHBOARD_HID, HOME_DASHBOARD_HID } from "herp-types";
 import type { FieldPosition } from "../schemas/ISchema.js";
 import fields from "../fields/fields/index.js";
 import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "../fields/systemFieldWidgets.js";
@@ -380,7 +380,7 @@ class SystemConfigurationService {
                 name: "Home",
                 label: "Home",
                 action: {
-                    link: "Entity.60225caf44a0b4492923d4f3",
+                    link: HOME_DASHBOARD_HID,
                 }
             },
             protectedFields: [

@@ -42,10 +42,15 @@ export default function TenantSwitcher() {
     // returns the full list regardless of which tenant header is sent.
     const { data: tenants } = useContent<ITenant>("/content/system/tenants");
 
-    // Auto-select the first tenant for fresh users so content fetches succeed immediately.
+    // Select the first tenant when none is selected — OR when the persisted selection no longer
+    // matches an available tenant (e.g. a re-install created a new tenant while localStorage still
+    // held the old hid), which would otherwise leave the picker showing an empty, out-of-range
+    // value and scope content fetches to a tenant that no longer exists.
     useEffect(() => {
-        if (!tenant && tenants?.data && tenants.data.length > 0) {
-            setTenant(getHid(tenants.data[0]));
+        if (!tenants?.data || tenants.data.length === 0) return;
+        const available = tenants.data.map(t => getHid(t));
+        if (!tenant || !available.includes(tenant)) {
+            setTenant(available[0]);
         }
     }, [tenant, tenants, setTenant]);
 

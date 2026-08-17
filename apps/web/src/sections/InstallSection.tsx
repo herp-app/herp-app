@@ -1,11 +1,12 @@
 import type { FormActionRef } from "../components/forms/FormAction";
-import type { ISchema, IValues } from "herp-types";
+import type { ISchema } from "herp-types";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Axios from "axios";
-import { Alert, Box, Button, CircularProgress, Paper, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Paper, Step, StepLabel, Stepper, Typography } from "@mui/material";
 import Config from "../Config";
 import Form from "../components/forms/Form";
 import generateTemporaryHid from "../utils/generateTemporaryHid";
+import logo from "../assets/logo-wt.svg";
 import { FormValidationModes } from "herp-types";
 import { TranslationLoader, TranslationProvider, useT } from "../components/translation/Translation";
 import { DataContextProvider } from "../app/dataContext/DataContext";
@@ -20,7 +21,14 @@ type InstallValues = {
     language: string;
 };
 
-const installFormHid = generateTemporaryHid("Form");
+type TenantValues = {
+    tenantTitle: string;
+    tenantTimezone: string;
+    tenantBaseCurrency: string;
+};
+
+const userFormHid = generateTemporaryHid("Form");
+const tenantFormHid = generateTemporaryHid("Form");
 
 /** Fetch translations for the install flow from the public endpoint. */
 async function loadInstallTranslations(countryCode: string): Promise<{[key: string]: string}> {
@@ -81,9 +89,42 @@ function buildInstallSchema(languages: string[]): ISchema {
     };
 }
 
-function InstallForm({ onLanguageChange, countryCode }: { onLanguageChange: (code: string) => void; countryCode: string; }) {
+function buildTenantSchema(): ISchema {
+    return {
+        tenantTitle: {
+            _hid: generateTemporaryHid("Field__string"),
+            type: "field",
+            fieldType: "string",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "tenantTitle",
+            label: "Organization name",
+        },
+        tenantTimezone: {
+            _hid: generateTemporaryHid("Field__string"),
+            type: "field",
+            fieldType: "string",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "tenantTimezone",
+            label: "Timezone",
+            defaultValue: "Europe/Berlin",
+        } as any,
+        tenantBaseCurrency: {
+            _hid: generateTemporaryHid("Field__string"),
+            type: "field",
+            fieldType: "string",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "tenantBaseCurrency",
+            label: "Base currency",
+            defaultValue: "EUR",
+        } as any,
+    };
+}
+
+function InstallWizard({ onLanguageChange, countryCode }: { onLanguageChange: (code: string) => void; countryCode: string; }) {
     const t = useT();
     const actionRef = useRef<FormActionRef>(null);
+    const [step, setStep] = useState<0 | 1>(0);
+    const [userValues, setUserValues] = useState<InstallValues | null>(null);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState(false);
@@ -95,7 +136,8 @@ function InstallForm({ onLanguageChange, countryCode }: { onLanguageChange: (cod
             .catch(() => setLanguages(["en"]));
     }, []);
 
-    const schema = useMemo(() => buildInstallSchema(languages), [languages]);
+    const userSchema = useMemo(() => buildInstallSchema(languages), [languages]);
+    const tenantSchema = useMemo(() => buildTenantSchema(), []);
 
     if (success) {
         return (
@@ -110,59 +152,99 @@ function InstallForm({ onLanguageChange, countryCode }: { onLanguageChange: (cod
         );
     }
 
+    // Step 2 submit: combine the captured admin account with the tenant and install.
+    async function finish(tenant: TenantValues) {
+        if (!userValues) return;
+        setError(null);
+        try {
+            await Axios.post(`${Config.backend_uri}/install`, {
+                realName: userValues.realName,
+                username: userValues.username,
+                email: userValues.email,
+                password: userValues.password,
+                language: userValues.language,
+                tenantTitle: tenant.tenantTitle,
+                tenantTimezone: tenant.tenantTimezone,
+                tenantBaseCurrency: tenant.tenantBaseCurrency,
+            });
+            setSuccess(true);
+        } catch (e: any) {
+            const msg = e?.response?.data?.message ?? e?.message ?? "Installation failed";
+            setError(msg);
+            throw e;
+        }
+    }
+
     return (
         <>
             <Typography variant="h5" sx={{ mb: 2 }}>{t("Install herp")}</Typography>
-            <Typography variant="body2" sx={{ mb: 3, color: "text.secondary" }}>
-                {t("Create the first administrator account to finish the installation.")}
-            </Typography>
+            <Stepper activeStep={step} sx={{ mb: 3 }}>
+                <Step><StepLabel>{t("Administrator")}</StepLabel></Step>
+                <Step><StepLabel>{t("Organization")}</StepLabel></Step>
+            </Stepper>
 
             {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-            <Form
-                hid={installFormHid}
-                name="installForm"
-                schema={schema}
-                values={{ _hid: "", language: countryCode }}
-                actionRef={actionRef}
-                configuration={{ mode: FormValidationModes.create }}
-                onChange={(values) => {
-                    const lang = (values as unknown as InstallValues).language;
-                    if (lang && lang !== countryCode) onLanguageChange(lang);
-                }}
-                onSubmit={async (values) => {
-                    setError(null);
-                    const v = values as unknown as InstallValues;
-                    try {
-                        await Axios.post(`${Config.backend_uri}/install`, {
-                            realName: v.realName,
-                            username: v.username,
-                            email: v.email,
-                            password: v.password,
-                            language: v.language,
-                        });
-                        setSuccess(true);
-                    } catch (e: any) {
-                        const msg = e?.response?.data?.message ?? e?.message ?? "Installation failed";
-                        setError(msg);
-                        throw e;
-                    }
-                }}
-            />
-
-            <Button
-                variant="contained"
-                fullWidth
-                sx={{ mt: 2 }}
-                disabled={saving}
-                onClick={() => {
-                    if (!actionRef.current) return;
-                    setSaving(true);
-                    actionRef.current.saved(() => setSaving(false));
-                }}
-            >
-                {saving ? <CircularProgress size={20} sx={{ color: "white" }} /> : t("Install")}
-            </Button>
+            {step === 0 ? (
+                <>
+                    <Typography variant="body2" sx={{ mb: 3, color: "text.secondary" }}>
+                        {t("Create the first administrator account.")}
+                    </Typography>
+                    <Form
+                        hid={userFormHid}
+                        name="installUserForm"
+                        schema={userSchema}
+                        values={{ _hid: "", language: countryCode, ...(userValues ?? {}) }}
+                        actionRef={actionRef}
+                        configuration={{ mode: FormValidationModes.create }}
+                        onChange={(values) => {
+                            const lang = (values as unknown as InstallValues).language;
+                            if (lang && lang !== countryCode) onLanguageChange(lang);
+                        }}
+                        onSubmit={async (values) => {
+                            setError(null);
+                            setUserValues(values as unknown as InstallValues);
+                            setStep(1);
+                        }}
+                    />
+                    <Button
+                        variant="contained"
+                        fullWidth
+                        sx={{ mt: 2 }}
+                        onClick={() => actionRef.current?.saved(() => {})}
+                    >
+                        {t("Next")}
+                    </Button>
+                </>
+            ) : (
+                <>
+                    <Typography variant="body2" sx={{ mb: 3, color: "text.secondary" }}>
+                        {t("Set up your organization — this creates the first tenant. You can change it later.")}
+                    </Typography>
+                    <Form
+                        hid={tenantFormHid}
+                        name="installTenantForm"
+                        schema={tenantSchema}
+                        values={{ _hid: "" }}
+                        actionRef={actionRef}
+                        configuration={{ mode: FormValidationModes.create }}
+                        onSubmit={async (values) => { await finish(values as unknown as TenantValues); }}
+                    />
+                    <Box sx={{ display: "flex", gap: 1, mt: 2 }}>
+                        <Button variant="outlined" disabled={saving} onClick={() => { setError(null); setStep(0); }}>
+                            {t("Back")}
+                        </Button>
+                        <Button
+                            variant="contained"
+                            fullWidth
+                            disabled={saving}
+                            onClick={() => { setSaving(true); actionRef.current?.saved(() => setSaving(false)); }}
+                        >
+                            {saving ? <CircularProgress size={20} sx={{ color: "white" }} /> : t("Install")}
+                        </Button>
+                    </Box>
+                </>
+            )}
         </>
     );
 }
@@ -210,10 +292,14 @@ export default function InstallSection() {
             <TranslationProvider enabled={false}>
                 <TranslationLoader countryCode={countryCode} customLoader={loadInstallTranslations}>
                     <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", minHeight: "100vh", p: 2 }}>
-                        <Paper sx={{ p: 4, maxWidth: 520, width: "100%" }}>
-                            {topError && <Alert severity="warning" sx={{ mb: 2 }}>{topError}</Alert>}
-                            <InstallForm onLanguageChange={setCountryCode} countryCode={countryCode} />
-                        </Paper>
+                        <Box sx={{ width: "100%", maxWidth: 520, display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+                            {/* herp logo above the card, outside it, at half the card's width. */}
+                            <Box component="img" src={logo} alt="herp" sx={{ width: "50%", height: "auto" }} />
+                            <Paper sx={{ p: 4, width: "100%" }}>
+                                {topError && <Alert severity="warning" sx={{ mb: 2 }}>{topError}</Alert>}
+                                <InstallWizard onLanguageChange={setCountryCode} countryCode={countryCode} />
+                            </Paper>
+                        </Box>
                     </Box>
                 </TranslationLoader>
             </TranslationProvider>

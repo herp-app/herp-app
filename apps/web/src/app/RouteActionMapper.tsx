@@ -23,6 +23,8 @@ export default function RouteActionMapper() {
 
     const lastNavigationRef = useRef<string>("");
     const lastTabSyncRef = useRef<string>("");
+    // Guards the one-shot default landing (below) so it fires at most once per mount.
+    const didInitialLandRef = useRef(false);
     // Set to true while we're applying an external URL change (browser back/forward,
     // direct entry) into the tab state. The next tab-change effect run must then
     // skip the URL push, otherwise the back-navigation would push the just-popped
@@ -133,6 +135,30 @@ export default function RouteActionMapper() {
             navigate(itemPath);
         }
     }, [tabState, menus, navigate, location.pathname]);
+
+    // Default landing: on the root path with no restored tab (a fresh login without a persisted
+    // tab state), open the persona's primary menu — the Home dashboard — so the user lands there
+    // instead of on a blank screen. Runs at most once per mount; a returning user with a restored
+    // tab is left to the tab→URL effect above.
+    useEffect(() => {
+        if (didInitialLandRef.current) return;
+        if (menus.length === 0 || !personas || personas.length === 0) return;
+        if (location.pathname !== "/") return;
+
+        const panel = tabState.panels.find(p => p.id === tabState.activePanelId);
+        const activeTab = panel?.activeTabId ? tabState.tabs.find(t => t.id === panel.activeTabId) : undefined;
+        if (activeTab) { didInitialLandRef.current = true; return; }
+
+        const primaryMenuHid = getHid(persona?.primaryMenu) || getHid(personas[0]?.primaryMenu);
+        const homeMenu = primaryMenuHid ? menus.find(m => m._hid === primaryMenuHid) : undefined;
+        if (!homeMenu) return;
+
+        const path = "/" + getPathFromMenu(homeMenu, menus).join("/");
+        if (path && path !== "/") {
+            didInitialLandRef.current = true;
+            navigate(path, { replace: true });
+        }
+    }, [menus, personas, persona, location.pathname, tabState, navigate]);
 
     return null;
 }

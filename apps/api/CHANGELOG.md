@@ -1,5 +1,12 @@
 # api
 
+## 0.6.2
+
+### Patch Changes
+
+-   🏠 A built-in Home dashboard greets you by name and shows the latest changes and latest comments side by side.
+-   🏢 Installation now has a second step to set up the first tenant — organization name, timezone and base currency.
+
 ## 0.6.1
 
 ### Patch Changes

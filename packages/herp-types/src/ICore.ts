@@ -2,13 +2,15 @@ import type { IParsedAppRelease } from './IAppRelease.js';
 import type { IAppMigration } from './IMigration.js';
 
 /**
- * @file The core's own update mechanics — the pinned "herp core" card.
+ * @file The herp core's own identity, the system-shipped landing surfaces, and its update mechanics.
  *
  * The core is deliberately NOT an app record: it has no register endpoint, no app
  * user, nothing to uninstall. What it shares with apps is the package contract — a
  * `manifest.yml` carrying its identity and version, `releases/<version>.md` notes, versioned
- * migrations — and the version-not-digest update semantics. These types are the thin surface the
- * `/api/system/*` routes and the web's pinned card talk through.
+ * migrations — and the version-not-digest update semantics. This file collects the core's reserved
+ * hid, the hids of the dashboards/menus the core ships as system configuration (System, Admin,
+ * Home), and the thin type surface the `/api/system/*` routes and the web's pinned card talk
+ * through.
  */
 
 /**
@@ -41,6 +43,16 @@ export const SYSTEM_MENU_HID = 'Menu.6b0000000000000000000203';
 export const ADMIN_DASHBOARD_HID = 'Dashboard.6b0000000000000000000301';
 /** The layout the Admin Overview dashboard mounts (code-registered like the dashboard). */
 export const ADMIN_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000302';
+
+/**
+ * The Home dashboard — the default landing page the "Home" menu points to. A real
+ * system-configured dashboard: a time-of-day greeting on top and the two built-in activity views
+ * (Latest changes, Latest comments) side by side. Shipped as a default; an installation may
+ * override it like any configuration.
+ */
+export const HOME_DASHBOARD_HID = 'Dashboard.6b0000000000000000000401';
+/** The layout the Home dashboard mounts (code-registered like the dashboard). */
+export const HOME_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000402';
 
 /** What the running core knows about itself. */
 export interface ICoreVersionInfo {

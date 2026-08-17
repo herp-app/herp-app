@@ -63,7 +63,7 @@ export function routeInstall(fastify: FastifyInstance) {
         },
     });
 
-    fastify.route<{Body: {email: string; password: string; username: string; realName: string; language?: string; }}>({
+    fastify.route<{Body: {email: string; password: string; username: string; realName: string; language?: string; tenantTitle?: string; tenantTimezone?: string; tenantBaseCurrency?: string; }}>({
         method: 'POST',
         url: '/api/install',
         schema: {
@@ -76,6 +76,11 @@ export function routeInstall(fastify: FastifyInstance) {
                     email: { type: 'string' },
                     password: { type: 'string'},
                     language: { type: 'string'},
+                    // Step 2 — the initial tenant. Optional so older clients still install
+                    // with the defaults below.
+                    tenantTitle: { type: 'string' },
+                    tenantTimezone: { type: 'string' },
+                    tenantBaseCurrency: { type: 'string' },
                 },
                 additionalProperties: false
             },
@@ -103,10 +108,10 @@ export function routeInstall(fastify: FastifyInstance) {
             const newTenant = tenantSchema.build({
                 _hid: tenantId.toString(),
                 name: "default",
-                title: "Default",
-                timezone: "Europe/Berlin",
+                title: body.tenantTitle ?? "Default",
+                timezone: body.tenantTimezone ?? "Europe/Berlin",
                 language: body.language ?? "en",
-                baseCurrency: "EUR",
+                baseCurrency: body.tenantBaseCurrency ?? "EUR",
                 createdBy: userId.toString(),
                 createdAt: now,
                 updatedBy: userId.toString(),
