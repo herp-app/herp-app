@@ -1,5 +1,20 @@
 import type Docker from 'dockerode';
-import { deriveCreateOptions } from './containerClone.js';
+import { deriveCreateOptions, deriveNetworkAttachments } from './containerClone.js';
+
+/** A multi-network inspect answer: the core's real shape — DB net + app-proxy net (herp-api). */
+const multiNetworkInspect = (): Docker.ContainerInspectInfo => ({
+    Id: 'abcdef123456abcdef123456',
+    Name: '/herp-app',
+    Config: { Env: [] },
+    HostConfig: { NetworkMode: 'herp_internal' },
+    NetworkSettings: {
+        Networks: {
+            herp_internal: { Aliases: ['app', 'abcdef123456'] },
+            herp_apps: { Aliases: ['herp-api', 'app', 'abcdef123456'] },
+            bridge: { Aliases: [] },
+        },
+    },
+} as unknown as Docker.ContainerInspectInfo);
 
 /** A minimal inspect answer shaped like docker's — only what deriveCreateOptions reads. */
 const inspectInfo = (overrides?: Record<string, unknown>): Docker.ContainerInspectInfo => ({
@@ -100,5 +115,31 @@ describe('deriveCreateOptions', () => {
         );
         expect(options.NetworkingConfig).toBeUndefined();
         expect(options.HostConfig?.NetworkMode).toBe('bridge');
+    });
+});
+
+describe('deriveNetworkAttachments', () => {
+    it('lists every user network (never bridge/host/none) so the clone reaches DB and report alias', () => {
+        const attachments = deriveNetworkAttachments(multiNetworkInspect(), { image: 'img', name: 'herp-core-next' });
+        expect(attachments.map((a) => a.network)).toEqual(['herp_internal', 'herp_apps']);
+    });
+
+    it('a sibling carries only its own name on each network — never the source aliases like herp-api', () => {
+        const attachments = deriveNetworkAttachments(multiNetworkInspect(), { image: 'img', name: 'herp-core-next' });
+        for (const attachment of attachments) {
+            expect(attachment.aliases).toEqual(['herp-core-next']);
+        }
+    });
+
+    it('an identity-assuming replacement carries the source aliases per network (minus the short id)', () => {
+        const attachments = deriveNetworkAttachments(multiNetworkInspect(), {
+            image: 'img',
+            name: 'herp-app',
+            assumeIdentity: true,
+        });
+        const apps = attachments.find((a) => a.network === 'herp_apps');
+        expect(apps?.aliases).toContain('herp-api');
+        expect(apps?.aliases).toContain('herp-app');
+        expect(apps?.aliases).not.toContain('abcdef123456');
     });
 });

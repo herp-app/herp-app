@@ -1,0 +1,11 @@
+{
+  // Type-check gate: checks src AND test together with a common rootDir, so a spec importing
+  // a test helper no longer trips TS6059. Emits nothing — the build still uses tsconfig.json.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "noEmit": true
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"],
+  "exclude": ["node_modules"]
+}

@@ -14,8 +14,7 @@ Run from the repo root. Nothing below should be skipped for a release build.
 | Task | Command | Expect |
 | --- | --- | --- |
 | Install | `pnpm install --frozen-lockfile` | lockfile unchanged |
-| Type-check (api) | `pnpm --filter api run type-check` | 0 errors |
-| Type-check (web) | `pnpm --filter web exec tsc --noEmit` | 0 errors |
+| Type-check (api, web) | `pnpm --filter api --filter web run type-check` | 0 errors |
 | Type-check (packages) | `pnpm --filter herp-types --filter herp-context --filter herp-expressions exec tsc --noEmit` | 0 errors |
 | Unit tests | `pnpm turbo run test --filter=api --filter=web --filter=herp-app` | all pass |
 
@@ -77,12 +76,12 @@ Prerequisites:
 ### Smoke test a freshly built image
 
 ```bash
-docker network create herp-smoke && docker run -d --name m --network herp-smoke mongo:7
-docker run -d --name c --network herp-smoke -p 5051:5050 \
+docker network create herp-smoke && docker run -d --name mongodb --network herp-smoke mongo:8
+docker run -d --name herp-app --network herp-smoke -p 5051:5050 \
   -v "$PWD/deploy/config.production.json:/usr/src/app/serverconfig/config.production.json:ro" \
   registry.his/herp/herp-app:<version>
 curl -s -o /dev/null -w '%{http_code}\n' http://localhost:5051/    # expect 200, SPA served
-docker rm -f c m && docker network rm herp-smoke
+docker rm -f  mongodb herp-app && docker network rm herp-smoke
 ```
 (For the smoke test point `database.main` at `mongodb://m:27017/herp` and keep `server.dev:false`.)
 
