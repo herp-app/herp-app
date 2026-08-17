@@ -1,4 +1,4 @@
-import type { IField, IUser, IValues, VersionAction } from "herp-types";
+import type { IUser, IValues, VersionAction } from "herp-types";
 import type { ReactNode } from "react";
 import { Avatar, Box, Tooltip, Typography } from "@mui/material";
 import EditOutlined from "@mui/icons-material/EditOutlined";
@@ -9,14 +9,6 @@ import { isValidHid } from "../../utils/helper";
 import { relativeParts, absoluteTimestamp } from "../../utils/relativeTime";
 import { useT } from "../translation/Translation";
 import UserAvatar from "../user/UserAvatar";
-
-/** Field types whose display widget renders a value richer than plain text
- *  (tags/chips, resolved references, booleans, dates) — worth routing through
- *  FieldDisplay. Plain string/number stay as text. */
-export const RICH_FIELD_TYPES = new Set(["enumeration", "multiple", "reference", "referenceMultiple", "boolean", "date", "keyValue"]);
-
-/** Resolves a field path to its definition (from the target entity schema). */
-export type FieldOf = (path: string) => IField | undefined;
 
 /** Relative timestamp ("5 minutes ago") with the exact date/time on hover —
  *  same relative-text template and tooltip as the FieldDateRelative display

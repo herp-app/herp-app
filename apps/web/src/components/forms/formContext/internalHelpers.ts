@@ -42,6 +42,30 @@ export function writeFieldStates(
     }
 }
 
+/** Reconcile the form's path registry with the states an action produced.
+ *  Existing paths keep their registration order (the value rebuild in
+ *  FormAction relies on parents coming before their children), new ones are
+ *  appended, and dropped ones are unregistered including their atomFamily
+ *  entry. No-op when the path set is unchanged. */
+export function syncFieldPaths(
+    get: Getter,
+    set: Setter,
+    formId: FormId,
+    next: Record<string, IFormFieldState>,
+): void {
+    const oldPaths = get(fieldPathsAtom)[formId] ?? [];
+    const nextPaths = new Set(Object.keys(next));
+    const kept = oldPaths.filter((p) => nextPaths.has(p));
+    if (kept.length === oldPaths.length && kept.length === nextPaths.size) return;
+
+    const added = Object.keys(next).filter((p) => !oldPaths.includes(p));
+    set(fieldPathsAtom, { ...get(fieldPathsAtom), [formId]: [...kept, ...added] });
+
+    for (const path of oldPaths) {
+        if (!nextPaths.has(path)) fieldStateAtomFamily.remove(fieldKey(formId, path));
+    }
+}
+
 /** Add the user to collaborators if they're present but not yet listed. Used by
  *  actions that track which user edited a field. No-op if the user isn't in
  *  presence (i.e. not currently connected). */

@@ -1,11 +1,11 @@
-import type { FieldPath, IFieldMultiple, IFormFieldState, IFormState } from 'herp-types';
+import type { FieldPath, FormFieldStates, IFieldMultiple, IFormFieldState, IFormState } from 'herp-types';
 import { atom } from 'jotai';
 import { produce } from 'immer';
 import * as _ from 'lodash';
 import { generateFieldState } from './generateFieldState';
 import { getFieldSettingsBySchemaPath } from './getFieldSettings';
 import { validateField, regExpEscape } from './validation';
-import { collectAllFields, writeFieldStates, presenceToCollaborator } from './internalHelpers';
+import { collectAllFields, writeFieldStates, syncFieldPaths, presenceToCollaborator } from './internalHelpers';
 import {
     type FormId,
     type IFormMeta,
@@ -121,6 +121,52 @@ export const validateAllActionAtom = atom(null, (get, set, p: { formId: FormId }
 
 // ── Value mutations ───────────────────────────────────────────────────
 
+/**
+ * Regenerate the field states below a container field (multiple / document)
+ * from its new value.
+ *
+ * A widget may own a whole sub-tree and write it in one `setValue` on the
+ * container path (the workflow dialog-button editor, filter/condition editors,
+ * …). The states registered for the individual children then still carry the
+ * previous values — and they win when FormAction rebuilds the value object,
+ * because it writes parents first and children after. A toggled sub-value would
+ * silently snap back, and a removed array entry would reappear.
+ *
+ * No-op for leaf fields: nothing is registered below them.
+ */
+function rebuildDescendants(
+    draft: FormFieldStates,
+    meta: IFormMeta,
+    fieldPath: FieldPath,
+    value: unknown,
+): void {
+    const pathStr = fieldPath.join(".");
+    const descendants = Object.keys(draft).filter(fp => fp.startsWith(pathStr + "."));
+    if (descendants.length === 0) return;
+
+    const container = draft[pathStr];
+    const field = getFieldSettingsBySchemaPath(meta.schema, container.schemaPath);
+    if (!field) return;
+
+    // Generated aside so the container's own (already mutated) state survives —
+    // generateFieldState would otherwise reset its changed / touched / edits.
+    const regenerated: FormFieldStates = {};
+    generateFieldState({
+        field,
+        value,
+        path: fieldPath,
+        schemaPath: container.schemaPath,
+        renderedFieldsStates: regenerated,
+        excluded: container.excluded,
+        formConfiguration: meta.formConfiguration,
+    });
+
+    for (const fp of descendants) delete draft[fp];
+    for (const [fp, state] of Object.entries(regenerated)) {
+        if (fp !== pathStr) draft[fp] = state;
+    }
+}
+
 export const setValueActionAtom = atom(null, (get, set, p: FieldActionBase & { value: unknown; userId?: string; silent?: boolean }) => {
     const meta = get(formMetaAtom)[p.formId];
     if (!meta) return;
@@ -137,6 +183,8 @@ export const setValueActionAtom = atom(null, (get, set, p: FieldActionBase & { v
         df.value = p.value;
         df.changed = true;
         df.touched = true;
+        // Before validating, so the validation sees the fresh sub-tree.
+        rebuildDescendants(draft, meta, p.fieldPath, p.value);
         validateField(df, p.value, meta.formConfiguration, draft, meta.schema);
 
         // Cascade: if path contains array indices, update parent array's cumulative value
@@ -158,6 +206,7 @@ export const setValueActionAtom = atom(null, (get, set, p: FieldActionBase & { v
             df.edits.push({ userId: editUser });
         }
     });
+    syncFieldPaths(get, set, p.formId, nextAll);
     writeFieldStates(get, set, p.formId, nextAll);
 
     if (!p.silent) {

@@ -78,4 +78,8 @@ function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
     );
 }
 
+// Renders the document through a Display layout — not a value that fits a
+// single line. See `rendersDocument` in the display-widget registry.
+FieldDocumentDefault.rendersDocument = true;
+
 export default FieldDocumentDefault;

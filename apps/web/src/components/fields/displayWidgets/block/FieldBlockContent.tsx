@@ -75,4 +75,8 @@ function FieldBlockContent(props: IFieldsDisplayWidgetProps<IValues, IFieldBlock
     );
 }
 
+// Renders the selected variant through a Display layout — not a value that
+// fits a single line. See `rendersDocument` in the display-widget registry.
+FieldBlockContent.rendersDocument = true;
+
 export default FieldBlockContent;

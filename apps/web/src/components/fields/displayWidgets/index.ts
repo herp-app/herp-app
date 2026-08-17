@@ -101,4 +101,14 @@ export function getDisplayWidgetById (id: string): any | undefined {
     if (WidgetsById[id]) return WidgetsById[id];
 }
 
+/**
+ * Whether the widget of the given widget-type hid renders a whole document
+ * through a Display layout (`rendersDocument` on the component). Consumers with
+ * room for a single value only — a timeline change line, a table cell — use
+ * this to fall back to the field type's own widget instead.
+ */
+export function rendersDocument (widgetTypeHid: string): boolean {
+    return getDisplayWidgetById(widgetTypeHid)?.rendersDocument === true;
+}
+
 export default Widgets;

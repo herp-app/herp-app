@@ -1,4 +1,4 @@
-import type { IBundle, IEntity, IMenu, ITimeline, ITimelineEntry, IValues } from "herp-types";
+import type { IBundle, IEntity, IMenu, ISchema, ITimeline, ITimelineEntry, IValues } from "herp-types";
 import type { ReactNode } from "react";
 import { useState } from "react";
 import { useAtomValue } from "jotai";
@@ -11,7 +11,7 @@ import { getHid, isValidHid } from "../../utils/helper";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { useT } from "../translation/Translation";
 import { useTimeline, useHostRecordHid } from "./useTimeline";
-import type { FieldOf } from "./timelineShared";
+import { resolveChangeField, type ResolveChangeField } from "./fieldChanges";
 import TimelineEntry from "./TimelineRows";
 import CommentInput from "./CommentInput";
 
@@ -41,10 +41,13 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     const fetchedEntries = fetchedFeed ? fetchedFeed.pages.flatMap((p) => p.data) : [];
     const feedEntries = feedOverride ?? fetchedEntries;
 
-    // Target entity → field definitions for the change lines (labels + display widgets).
+    // Target entity → field definitions for the change lines (labels + display
+    // widgets). Paths may reach into embedded documents and list entries, so
+    // they are walked through the (deeply populated) entity schema.
+    const t = useT();
     const targetHid = getHid(config?.target);
     const { data: entity } = useConfiguration<IEntity>(isValidHid(targetHid) ? `/entities/${targetHid}` : undefined);
-    const fieldOf: FieldOf = (path) => entity?.fields?.[path as keyof typeof entity.fields];
+    const resolveChange: ResolveChangeField = (path) => resolveChangeField(entity?.fields as ISchema | undefined, path, t);
 
     // Refresh when the open document changes (a version is written) or a comment
     // fires the timeline:refresh signal — even while staying in the form.
@@ -116,9 +119,9 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
                                 entries={item.collapsed}
                                 label={sourceLabel(item.collapsed[0]?.source ?? "")}
                                 config={config}
-                                fieldOf={fieldOf}
+                                resolveChange={resolveChange}
                               />
-                            : <TimelineEntry key={`${item.entry.source}:${item.entry.hid}`} entry={item.entry} config={config} fieldOf={fieldOf} />
+                            : <TimelineEntry key={`${item.entry.source}:${item.entry.hid}`} entry={item.entry} config={config} resolveChange={resolveChange} />
                     ))}
                 </TimelineRail>
             )}
@@ -172,7 +175,7 @@ function collapseRuns(
 }
 
 /** A collapsed run rendered as a "N more <label>" toggle; expands in place. */
-function CollapsedGroup({ entries, label, config, fieldOf }: { entries: ITimelineEntry[]; label: string; config?: ITimeline; fieldOf: FieldOf }) {
+function CollapsedGroup({ entries, label, config, resolveChange }: { entries: ITimelineEntry[]; label: string; config?: ITimeline; resolveChange: ResolveChangeField }) {
     const t = useT();
     const [open, setOpen] = useState(false);
     // Plural/singular via the translation `{{d}}` selector on the count; the label
@@ -182,7 +185,7 @@ function CollapsedGroup({ entries, label, config, fieldOf }: { entries: ITimelin
         : t("$count more", { "$count": entries.length });
     if (open) {
         return <>{entries.map((entry) => (
-            <TimelineEntry key={`${entry.source}:${entry.hid}`} entry={entry} config={config} fieldOf={fieldOf} />
+            <TimelineEntry key={`${entry.source}:${entry.hid}`} entry={entry} config={config} resolveChange={resolveChange} />
         ))}</>;
     }
     return (

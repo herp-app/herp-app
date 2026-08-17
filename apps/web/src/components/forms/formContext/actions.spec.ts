@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createStore } from 'jotai';
 import { FormValidationModes } from 'herp-types';
-import type { IFormFieldState, IFormState, ISchema, IUser } from 'herp-types';
+import type { IField, IFieldDocument, IFieldMultiple, IFormFieldState, IFormState, ISchema, IUser } from 'herp-types';
 import {
     formMetaAtom,
     fieldPathsAtom,
@@ -374,6 +374,126 @@ describe('FormContext action atoms', () => {
             expect(readField(store, 'tags.1')).toBeUndefined();
             expect(readField(store, 'tags')?.value).toEqual(['b']);
             expect(store.get(fieldPathsAtom)[FORM_ID]).not.toContain('tags.1');
+        });
+    });
+
+    // A widget may own a whole container and write it in one setValue (the
+    // workflow dialog-button editor, filter/condition editors, …). The states
+    // of the individual entries have to follow, or they win when FormAction
+    // rebuilds the value object -- parents are written first, children after.
+    describe('setValueActionAtom on a container field', () => {
+        const buttonItem: IFieldDocument = {
+            _hid: 'Field.button',
+            type: 'field',
+            fieldType: 'document',
+            bundle: 'Bundle.test',
+            name: 'button',
+            label: 'Button',
+            fields: {
+                key: {
+                    _hid: 'Field.button.key',
+                    type: 'field',
+                    fieldType: 'string',
+                    bundle: 'Bundle.test',
+                    name: 'key',
+                    label: 'Key',
+                } as IField,
+                submit: {
+                    _hid: 'Field.button.submit',
+                    type: 'field',
+                    fieldType: 'boolean',
+                    bundle: 'Bundle.test',
+                    name: 'submit',
+                    label: 'Submits values',
+                    optional: true,
+                } as IField,
+            },
+        };
+        const containerSchema: ISchema = {
+            buttons: {
+                _hid: 'Field.buttons',
+                type: 'field',
+                fieldType: 'multiple',
+                bundle: 'Bundle.test',
+                name: 'buttons',
+                label: 'Buttons',
+                optional: true,
+                items: buttonItem,
+            } as IFieldMultiple<IFieldDocument>,
+        };
+
+        const entryStates = (index: number, key: string, submit: boolean) => ({
+            [`buttons.${index}`]: makeField({ value: { key, submit }, schemaPath: ['buttons', 'items'], excluded: true }),
+            [`buttons.${index}.key`]: makeField({ value: key, schemaPath: ['buttons', 'items', 'fields', 'key'] }),
+            [`buttons.${index}.submit`]: makeField({ value: submit, schemaPath: ['buttons', 'items', 'fields', 'submit'] }),
+        });
+
+        beforeEach(() => {
+            store.set(seedFormActionAtom, {
+                formId: FORM_ID,
+                meta: makeMeta(containerSchema),
+                fields: {
+                    buttons: makeField({
+                        value: [{ key: 'submit', submit: true }, { key: 'btn1', submit: true }],
+                        schemaPath: ['buttons'],
+                    }),
+                    ...entryStates(0, 'submit', true),
+                    ...entryStates(1, 'btn1', true),
+                },
+            });
+        });
+
+        it('rebuilds the entry states from the written value', () => {
+            store.set(setValueActionAtom, {
+                formId: FORM_ID,
+                fieldPath: ['buttons'],
+                value: [{ key: 'submit', submit: true }, { key: 'btn1', submit: false }],
+            });
+
+            expect(readField(store, 'buttons.1.submit')?.value).toBe(false);
+            expect(readField(store, 'buttons.0.submit')?.value).toBe(true);
+        });
+
+        it('drops the states of a removed entry', () => {
+            store.set(setValueActionAtom, {
+                formId: FORM_ID,
+                fieldPath: ['buttons'],
+                value: [{ key: 'submit', submit: true }],
+            });
+
+            expect(readField(store, 'buttons.1')).toBeUndefined();
+            expect(store.get(fieldPathsAtom)[FORM_ID]).not.toContain('buttons.1.submit');
+        });
+
+        it('registers the states of an added entry', () => {
+            store.set(setValueActionAtom, {
+                formId: FORM_ID,
+                fieldPath: ['buttons'],
+                value: [{ key: 'submit', submit: true }, { key: 'btn1', submit: true }, { key: 'btn2', submit: false }],
+            });
+
+            expect(readField(store, 'buttons.2.key')?.value).toBe('btn2');
+            expect(store.get(fieldPathsAtom)[FORM_ID]).toContain('buttons.2.submit');
+        });
+
+        it('keeps the container state, so the change is still reported', () => {
+            store.set(setValueActionAtom, {
+                formId: FORM_ID,
+                fieldPath: ['buttons'],
+                value: [{ key: 'submit', submit: true }, { key: 'btn1', submit: false }],
+            });
+
+            const container = readField(store, 'buttons');
+            expect(container?.changed).toBe(true);
+            expect(container?.touched).toBe(true);
+        });
+
+        it('leaves leaf fields untouched (nothing registered below them)', () => {
+            const paths = store.get(fieldPathsAtom)[FORM_ID];
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['buttons', '1', 'submit'], value: false });
+
+            expect(readField(store, 'buttons.1.submit')?.value).toBe(false);
+            expect(store.get(fieldPathsAtom)[FORM_ID]).toEqual(paths);
         });
     });
 

@@ -1,24 +1,24 @@
 import type { IComment, IDisplay, IField, ISchema, ITimeline, ITimelineEntry, ITimelineSource, IValues, IVersion } from "herp-types";
-import { useRef, useEffect } from "react";
+import { useMemo, useRef, useEffect } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { Box, Card, CardContent, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
 import useConfiguration from "../../utils/useConfiguration";
 import { getHid, isValidHid } from "../../utils/helper";
 import Display from "../displays/Display";
 import FieldDisplay from "../fields/FieldDisplay";
+import { rendersDocument } from "../fields/displayWidgets";
 import { MarkdownRenderer } from "../fields/displayWidgets/string/FieldStringMarkdown";
 import T from "../translation/Translation";
 import { timelineHighlightAtom } from "./timelineHighlight";
-import { parseChanges, changeKind, changeValueToString } from "./fieldChanges";
-import { useT } from "../translation/Translation";
-import { RICH_FIELD_TYPES, RailMarker, RelativeTime, UserAvatarById, UserNameById, actionIcon, actionVerb, type FieldOf } from "./timelineShared";
+import { parseChanges, changeKind, changeValueToString, compactChangeText, isDocumentValue, type ResolveChangeField } from "./fieldChanges";
+import { RailMarker, RelativeTime, UserAvatarById, UserNameById, actionIcon, actionVerb } from "./timelineShared";
 
 /**
  * Renders one timeline entry, dispatched by source (version change / comment /
  * plug-in). When the entry is the deep-link target it scrolls into view and
  * flashes, then clears the highlight so it doesn't re-trigger.
  */
-export default function TimelineEntry({ entry, config, fieldOf }: { entry: ITimelineEntry; config?: ITimeline; fieldOf: FieldOf }) {
+export default function TimelineEntry({ entry, config, resolveChange }: { entry: ITimelineEntry; config?: ITimeline; resolveChange: ResolveChangeField }) {
     const highlight = useAtomValue(timelineHighlightAtom);
     const setHighlight = useSetAtom(timelineHighlightAtom);
     const ref = useRef<HTMLDivElement>(null);
@@ -32,7 +32,7 @@ export default function TimelineEntry({ entry, config, fieldOf }: { entry: ITime
     }, [isHighlight, setHighlight]);
 
     const row = entry.source === "version"
-        ? <ChangeRow version={entry.data as unknown as IVersion} ts={entry.ts} fieldOf={fieldOf} />
+        ? <ChangeRow version={entry.data as unknown as IVersion} ts={entry.ts} resolveChange={resolveChange} />
         : entry.source === "comment"
             ? <CommentRow comment={entry.data as unknown as IComment} ts={entry.ts} />
             : <PluginRow source={(config?.sources?.plugins ?? []).find((p) => getHid(p.entity) === entry.source)} values={entry.data} ts={entry.ts} />;
@@ -54,29 +54,40 @@ export default function TimelineEntry({ entry, config, fieldOf }: { entry: ITime
     );
 }
 
-/** Render a change value through the field's display widget for rich types
- *  (tags, references, booleans, dates); plain text otherwise. */
+/** A change line has room for one value, not for a record: when the field's
+ *  configured display widget renders a whole document — "Display Content" on a
+ *  reference, for instance — it is dropped, so the field type's own widget
+ *  takes over and resolves the reference to its label. */
+function inlineField(field: IField): IField {
+    const widget = field.defaultDisplayWidget;
+    const widgetType = widget && typeof widget === "object" ? getHid(widget.widgetType) : "";
+    return rendersDocument(widgetType) ? { ...field, defaultDisplayWidget: undefined } : field;
+}
+
+/** Render a change value through its field's display widget, so a value reads
+ *  the same as in the form (units, enumeration labels, resolved references). */
 function ChangeValue({ field, value }: { field?: IField; value: unknown }) {
     if (value === undefined || value === null || value === "") return <Box component="em" sx={{ opacity: 0.6 }}>—</Box>;
-    if (field?.fieldType && RICH_FIELD_TYPES.has(field.fieldType)) {
-        return (
-            <Box component="span" sx={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle" }}>
-                <FieldDisplay
-                    field={field}
-                    value={value}
-                    widget={field.defaultDisplayWidget as never}
-                    display={{ displayLabel: "disable" } as never}
-                />
-            </Box>
-        );
-    }
-    return <>{changeValueToString(value)}</>;
+    // A whole embedded document — an added or removed list entry — is summed up
+    // in one line; its display widget would render the document's full layout.
+    if (isDocumentValue(value)) return <>{compactChangeText(value)}</>;
+    if (!field) return <>{changeValueToString(value)}</>;
+    return (
+        <Box component="span" sx={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle" }}>
+            {/* No `widget` prop: FieldDisplay falls back to the field's own
+                defaultDisplayWidget, which inlineField has already vetted. */}
+            <FieldDisplay
+                field={inlineField(field)}
+                value={value}
+                display={{ displayLabel: "disable" } as never}
+            />
+        </Box>
+    );
 }
 
 /** A change (version) entry — inline, no card, action icon on the rail. */
-function ChangeRow({ version, ts, fieldOf }: { version: IVersion; ts: string; fieldOf: FieldOf }) {
-    const t = useT();
-    const changes = parseChanges(version);
+function ChangeRow({ version, ts, resolveChange }: { version: IVersion; ts: string; resolveChange: ResolveChangeField }) {
+    const changes = useMemo(() => parseChanges(version), [version]);
     const actor = getHid(version.createdBy) || String(version.createdBy ?? "");
     return (
         <Stack direction="row" spacing={1} alignItems="flex-start">
@@ -90,8 +101,7 @@ function ChangeRow({ version, ts, fieldOf }: { version: IVersion; ts: string; fi
                 </Stack>
                 {changes.map((change, i) => {
                     const kind = changeKind(change);
-                    const field = fieldOf(change.path);
-                    const label = field?.label ? t(field.label) : change.path;
+                    const { field, label } = resolveChange(change.path);
                     return (
                         <Box key={i} sx={{ ml: 3.5, display: "flex", gap: 0.5, flexWrap: "wrap", alignItems: "center", typography: "body2", color: "text.secondary" }}>
                             <b>{label}</b>:
