@@ -1,13 +1,13 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography, Skeleton } from '@mui/material';
 import { useMemo } from 'react';
-import { hasExpressions } from 'herp-expressions';
-import { getHid, getLabel } from '../../../../utils/helper';
+import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import getFetchPathById from '../../../../utils/getFetchPathById';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
-import { derivePopulatePaths, resolveTemplate, withPopulate } from '../../../../utils/referenceTemplate';
+import { derivePopulatePaths, withPopulate } from '../../../../utils/referenceTemplate';
+import { effectiveLabelTemplate, resolveReferenceLabel, useEntityReferenceLabel } from '../../../../utils/useReferenceLabel';
 import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
@@ -27,9 +27,13 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
-    // Populate the reference chains the template walks (derived from its
-    // `referencedContent:/a/b` expressions) so nested paths resolve.
-    const templatePopulate = derivePopulatePaths(widget?.configuration?.template);
+    // Label template: the widget's own, else the referenced entity's
+    // `defaultReferenceLabel`. Resolved before the fetch, because the reference
+    // chains it walks (`referencedContent:/a/b`) decide what has to be
+    // populated for the nested paths to resolve.
+    const entityTemplate = useEntityReferenceLabel(field.reference.type);
+    const template = effectiveLabelTemplate(widget?.configuration?.template, entityTemplate);
+    const templatePopulate = derivePopulatePaths(template);
 
     let contentUrl: string | undefined;
     if (value) {
@@ -49,17 +53,17 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
 
     const { data: contextData } = useMergedDataContext();
-    const template = widget?.configuration?.template;
-    const templateOutput = useMemo<string | null>(
-        () => (template && hasExpressions(template) && content ? resolveTemplate(template, content, contextData) : null),
-        [template, content, contextData],
-    );
 
-    const referenceLabel = useMemo(() => {
-        if (templateOutput !== null) return templateOutput;
-        if (!content) return '';
-        return getLabel(content, widget?.configuration?.labelField);
-    }, [templateOutput, content, widget?.configuration?.labelField]);
+    const referenceLabel = useMemo(
+        () => resolveReferenceLabel({
+            content,
+            widgetTemplate: widget?.configuration?.template,
+            labelField: widget?.configuration?.labelField,
+            entityTemplate,
+            contextData,
+        }),
+        [content, widget?.configuration?.template, widget?.configuration?.labelField, entityTemplate, contextData],
+    );
 
     const hasValue = !!value && !!referenceLabel;
 

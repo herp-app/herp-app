@@ -6,6 +6,7 @@ import Schema from "../schemas/Schema.js";
 import Entity from "./Entity.js";
 import FieldReference from "../fields/fields/FieldReference.js";
 import FieldDocument from "../fields/fields/FieldDocument.js";
+import FieldString from "../fields/fields/FieldString.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -55,6 +56,22 @@ export default class EntitySchema extends Schema {
             description: "Display used for a document of this entity when no default menu is set",
             optional: true,
             reference: { type: "Display" },
+        }));
+
+        // How a document of this entity is labelled wherever it appears as a
+        // reference. Without it every reference widget falls back to a generic
+        // title/label/name guess, so a type with a meaningful composite label
+        // (number + name) had to be configured per widget.
+        this.setField("defaultReferenceLabel", new FieldString({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "string",
+            name: "defaultReferenceLabel",
+            label: "Default reference label",
+            description: "Label shown for a document of this entity when referenced, e.g. "
+                + "{{context(referencedContent:./number)}} {{context(referencedContent:./name)}}",
+            optional: true,
+            expressions: { mode: "store", allowed: ["context"] },
         }));
 
         // Search indexing configuration for this entity's content. `enabled`

@@ -21,6 +21,13 @@ export interface IEntity extends IValues {
      *  registered for the entity is used. Stored as a hid. */
     defaultMenu?: string;
     defaultDisplay?: string;
+    /** How a document of this entity is labelled wherever it appears as a
+     *  reference. A herp-expressions template over the referenced document, e.g.
+     *  `{{context(referencedContent:./number)}} — {{context(referencedContent:./name)}}`.
+     *  Every reference to this entity falls back to it when the display widget
+     *  carries no `template` / `labelField` of its own; unset keeps the generic
+     *  title/label/name heuristic. */
+    defaultReferenceLabel?: string;
     /** Search indexing for this entity's content. `enabled` opts the whole type
      *  in; absent = not indexed. See {@link ISchemaSearchConfig}. */
     search?: ISchemaSearchConfig;

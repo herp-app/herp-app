@@ -29,7 +29,7 @@ const ENTITY_FORM_OVERRIDES: IFormOverrides = {
 
 const FORM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 /** Left column: the general configuration of the entity. */
-const CONFIG_FIELDS = ["label", "name", "description", "bundle", "defaultMenu", "defaultDisplay", "tenantScoped", "versionSnapshot"];
+const CONFIG_FIELDS = ["label", "name", "description", "bundle", "defaultMenu", "defaultDisplay", "defaultReferenceLabel", "tenantScoped", "versionSnapshot"];
 /** Right column: search indexing settings (the `search` document field). */
 const SEARCH_FIELDS = ["search"];
 

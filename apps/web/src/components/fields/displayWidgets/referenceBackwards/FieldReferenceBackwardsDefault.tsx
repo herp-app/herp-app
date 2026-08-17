@@ -1,10 +1,13 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldWidget, IValues, IFieldReference } from 'herp-types';
 import { Typography, Skeleton } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
-import { getHid, getLabel } from '../../../../utils/helper';
+import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useContentById from '../../../../utils/useContentById';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import { derivePopulatePaths } from '../../../../utils/referenceTemplate';
+import { resolveReferenceLabel, useEntityReferenceLabel } from '../../../../utils/useReferenceLabel';
+import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
 
 interface IFieldReferenceBackwardsDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -18,11 +21,17 @@ function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string 
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
     const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
+    // This widget has no template of its own, so the referenced entity's
+    // `defaultReferenceLabel` is the only one — its reference chains decide
+    // what has to be populated for the nested paths to resolve.
+    const entityTemplate = useEntityReferenceLabel(field.reference.type);
+    const populate = useMemo(() => derivePopulatePaths(entityTemplate), [entityTemplate]);
     const { data: content } = useContentById(
         value && typeof value === 'string' ? getHid(value) : undefined,
-        undefined,
+        populate.length > 0 ? { populate } : undefined,
         { staleTime: 1000 * 60 * 5 },
     );
+    const { data: contextData } = useMergedDataContext();
 
     useEffect(() => {
         if (typeof value !== 'string' && value !== reference) setReference(value);
@@ -32,10 +41,15 @@ function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string 
         if (content && content !== reference) setReference(content);
     }, [content, setReference, reference]);
 
-    const referenceLabel = useMemo(() => {
-        if (!reference) return '';
-        return getLabel(reference, widget?.configuration?.labelField);
-    }, [reference, widget?.configuration?.labelField]);
+    const referenceLabel = useMemo(
+        () => resolveReferenceLabel({
+            content: reference,
+            labelField: widget?.configuration?.labelField,
+            entityTemplate,
+            contextData,
+        }),
+        [reference, widget?.configuration?.labelField, entityTemplate, contextData],
+    );
 
     const hasValue = !!value && !!referenceLabel;
 
