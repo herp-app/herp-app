@@ -2,6 +2,7 @@ import * as Configs from '../../serverconfig/index.js';
 import type { DefaultEventsMap } from "socket.io";
 import { Server } from "socket.io";
 import * as http from 'http';
+import type { Duplex } from 'stream';
 import User from "../../system/user/User.js";
 import DefaultNamespace from "./namespaces/DefaultNamespace.js";
 import EventsNamespace from "./namespaces/EventsNamespace.js";
@@ -21,6 +22,9 @@ declare module 'socket.io' {
       signature?: string;
     }
 }
+
+/** A raw Node HTTP `upgrade` event handler, as stored on the server's listener list. */
+type UpgradeListener = (req: http.IncomingMessage, socket: Duplex, head: Buffer) => void;
 
 interface INamespaces {
     default: DefaultNamespace;
@@ -63,6 +67,21 @@ class SocketService {
      * @memberof SocketService
      */
     public async init (server: http.Server ) {
+        // The app UI proxy (@fastify/http-proxy with websocket:true, one registration per installed
+        // app) installs a single global 'upgrade' listener that dispatches through the Fastify
+        // router. That router has no /socket.io/ route, so it hijacks the core's own WebSocket
+        // upgrade and corrupts it — the client receives a frame with the RSV1 bit set ("RSV1 must be
+        // clear"), drops the socket, and (before this) fell back to the HTTP/2-broken polling
+        // transport, surfacing as an endless "Server is not available" reconnect loop.
+        //
+        // Capture whatever upgrade listeners already exist (the app proxy's, and in dev the UI
+        // proxy's) BEFORE engine.io attaches its own, then replace them all with one path-routing
+        // dispatcher: /socket.io/ goes to engine.io, everything else to the pre-existing listeners so
+        // app UIs (e.g. iframe embedded displays talking to their service) keep their WebSocket.
+        // Reusing the real listeners keeps this independent of registration order and of either
+        // library's internals.
+        const otherUpgradeListeners = server.listeners("upgrade") as unknown as UpgradeListener[];
+
         this._io = new Server(server, {
             cors: {
                 origin: Configs.getServerConfigs().cors,
@@ -72,6 +91,20 @@ class SocketService {
                 maxDisconnectionDuration: 2 * 60 * 1000,
             },
             maxHttpBufferSize: 1e8,
+        });
+
+        const enginePath = this._io.path();
+        const engineUpgradeListeners = (server.listeners("upgrade") as unknown as UpgradeListener[])
+            .filter(listener => !otherUpgradeListeners.includes(listener));
+        server.removeAllListeners("upgrade");
+        server.on("upgrade", (req, socket, head) => {
+            if (req.url && req.url.startsWith(enginePath)) {
+                for (const listener of engineUpgradeListeners) listener.call(server, req, socket, head);
+            } else if (otherUpgradeListeners.length > 0) {
+                for (const listener of otherUpgradeListeners) listener.call(server, req, socket, head);
+            } else {
+                socket.destroy();
+            }
         });
 
         this._namespaces = {

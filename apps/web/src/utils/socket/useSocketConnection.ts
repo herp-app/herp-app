@@ -16,14 +16,14 @@ interface SocketConnectionOptions {
 export const manager: Manager = new Manager(Config.wss_uri, {
     reconnectionDelayMax: 10000,
     autoConnect: false,
-    // Prefer WebSocket over XHR long-polling. Behind an HTTP/2 reverse proxy the polling
+    // WebSocket ONLY — never XHR long-polling. Behind an HTTP/2 reverse proxy the polling
     // transport loses its session between requests (the poll after the handshake returns
-    // "Session ID unknown"), which the client experiences as an endless reconnect loop —
-    // surfacing as the "Server is not available" bar even when the server is healthy. WebSocket
-    // works there over an h1.1 upgrade. `tryAllTransports` keeps polling as a fallback for
-    // networks that block WebSocket outright.
-    transports: ["websocket", "polling"],
-    tryAllTransports: true,
+    // "Session ID unknown"), so a polling fallback only produces an endless reconnect loop —
+    // surfacing as the "Server is not available" bar even when the server is healthy. The
+    // realtime layer therefore commits to WebSocket, which the proxy must pass through (h1.1
+    // upgrade). Operators must expose the socket over a path that carries WebSocket; there is no
+    // polling degradation to lean on.
+    transports: ["websocket"],
 });
 
 
