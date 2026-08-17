@@ -1,5 +1,6 @@
 import Docker from 'dockerode';
 import { deriveCreateOptions } from './system/apps/runtime/containerClone.js';
+import { connectExtraNetworks } from './system/apps/runtime/containerNetworks.js';
 
 /**
  * @file The one-shot core updater — `node updater.js` in its own container.
@@ -68,12 +69,12 @@ async function main(): Promise<number> {
 
     let created: Docker.Container | undefined;
     try {
-        created = await docker.createContainer(deriveCreateOptions(info, {
-            image: IMAGE,
-            name,
-            assumeIdentity: true,
-            restartPolicy: 'unless-stopped',
-        }));
+        const overrides = { image: IMAGE, name, assumeIdentity: true, restartPolicy: 'unless-stopped' } as const;
+        created = await docker.createContainer(deriveCreateOptions(info, overrides));
+        // createContainer wires only the NetworkMode network; connect the core's other networks (DB
+        // net, the app-proxy net carrying `herp-api`) before start, or the replacement comes up on a
+        // single network — unable to reach mongodb and without the herp-api name apps depend on.
+        await connectExtraNetworks(docker, created.id, info, overrides);
         await created.start();
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);

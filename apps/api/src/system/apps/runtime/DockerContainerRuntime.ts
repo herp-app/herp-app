@@ -6,6 +6,7 @@ import AppError from "../AppError.js";
 import { readImageArchive } from "./readImageArchive.js";
 import type { IContainerCloneOverrides } from "./containerClone.js";
 import { deriveCreateOptions } from "./containerClone.js";
+import { connectExtraNetworks } from "./containerNetworks.js";
 
 /** Docker `State.Status` strings that do NOT map 1:1 onto our vocabulary. Any status that already
  *  matches a {@link ContainerState} value is used verbatim; anything unrecognized falls back to Unknown. */
@@ -190,6 +191,9 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         let container: Docker.Container | undefined;
         try {
             container = await this._docker.createContainer(deriveCreateOptions(source, overrides));
+            // createContainer wires only the NetworkMode network; a source on several (core: DB net
+            // + app-proxy net carrying `herp-api` + ingress) needs the rest connected before start.
+            await connectExtraNetworks(this._docker, container.id, source, overrides);
             await container.start();
             return { containerId: container.id, state: ContainerState.Running, address: overrides.name, image: overrides.image };
         } catch (error) {

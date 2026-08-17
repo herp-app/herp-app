@@ -48,6 +48,16 @@ WORKDIR /usr/src/app
 
 COPY --from=builder /app ./
 
+# The core is an SDK package too: its self-update discovery reads the package metadata at the image
+# WORKDIR (manifest.yml, releases/, migrations/) through readManifestFromImage/readFromImage — the
+# same contract every managed app image follows. The build emits them under build/ alongside the
+# compiled code, so surface them at the workdir; otherwise the followed image reads as "no manifest"
+# and the updater always reports "nothing to update". (Task C moves build:manifest to write here
+# directly, making this copy unnecessary.)
+RUN cp build/manifest.yml manifest.yml \
+ && cp -r build/releases releases \
+ && if [ -d build/migrations ]; then cp -r build/migrations migrations; fi
+
 # The core reads/writes these under the workdir; the compose bind-mounts host folders here.
 # serverconfig is where the resolved config.<env>.json is expected (config.production.json mount).
 RUN mkdir -p configurations data/blobs logs serverconfig

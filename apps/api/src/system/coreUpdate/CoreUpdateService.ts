@@ -344,7 +344,10 @@ class CoreUpdateService {
                 env: {
                     HERP_BOOT_MODE: 'update-candidate',
                     HERP_UPDATE_TOKEN: token,
-                    HERP_UPDATE_API: `http://${api.host}:${api.port}`,
+                    // `api.host` already carries the scheme (internalApiAddress returns e.g.
+                    // "http://herp-api"), so no extra "http://" — prepending one made the candidate
+                    // POST to "http://http://…" and fail with "getaddrinfo … http".
+                    HERP_UPDATE_API: `${api.host}:${api.port}`,
                 },
                 // A crashing candidate must crash once, not loop under a restart policy the
                 // source container may carry.

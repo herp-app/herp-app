@@ -57,12 +57,44 @@ function mergeEnv(source: Array<string> | undefined, overrides: Record<string, s
 }
 
 /** The network a container is attached to, when it is a named one aliases can live on. */
-function userNetworkOf(source: Docker.ContainerInspectInfo): string | undefined {
+export function userNetworkOf(source: Docker.ContainerInspectInfo): string | undefined {
     const mode = source.HostConfig?.NetworkMode;
     if (!mode || mode === "default" || mode === "bridge" || mode === "host" || mode === "none" || mode.startsWith("container:")) {
         return undefined;
     }
     return mode;
+}
+
+/**
+ * Every user-defined network the source sits on, with the aliases the clone should carry on each.
+ *
+ * A single container can be attached to several networks — herp's own core is on the internal DB
+ * network (to reach mongodb/meilisearch), the app-proxy network that carries its `herp-api` alias
+ * (how the update candidate reports back), and possibly an ingress network. `createContainer`
+ * attaches only one network, so the runtime connects the rest after create; without this a
+ * candidate lands on a single network and can neither resolve `mongodb` nor `herp-api`. Sibling
+ * clones (candidate, updater before the swap) carry only their own name on each network; an
+ * identity-assuming replacement carries the source's own aliases per network so it truly becomes
+ * the core.
+ */
+export function deriveNetworkAttachments(
+    source: Docker.ContainerInspectInfo,
+    overrides: IContainerCloneOverrides,
+): Array<{ network: string; aliases: Array<string> }> {
+    const assume = overrides.assumeIdentity === true;
+    const shortId = source.Id?.slice(0, 12);
+    const attachments: Array<{ network: string; aliases: Array<string> }> = [];
+    for (const [name, endpoint] of Object.entries(source.NetworkSettings?.Networks ?? {})) {
+        if (name === "bridge" || name === "host" || name === "none") {
+            continue;
+        }
+        const sourceAliases = (endpoint?.Aliases ?? []).filter((alias) => alias !== shortId);
+        attachments.push({
+            network: name,
+            aliases: assume ? [...new Set([...sourceAliases, overrides.name])] : [overrides.name],
+        });
+    }
+    return attachments;
 }
 
 /**
