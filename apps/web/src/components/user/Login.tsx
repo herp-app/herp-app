@@ -1,6 +1,5 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
-import AvatarMui from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
 import CssBaseline from '@mui/material/CssBaseline';
 import FormControl from '@mui/material/FormControl';
@@ -10,9 +9,9 @@ import Input from '@mui/material/Input';
 import InputLabel from '@mui/material/InputLabel';
 import PaperMui from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
-import { CircularProgress} from "@mui/material";
+import { Box, CircularProgress} from "@mui/material";
 //@ts-ignore
-import logo from '../../assets/logo.svg';
+import logo from '../../assets/logo-wt.svg';
 import Config from "../../Config";
 import MessageBox from "../../ui/MessageBox";
 import { useAtomValue, useSetAtom } from "jotai";
@@ -43,13 +42,6 @@ const Paper = styled(PaperMui)(({theme}) => ({
     flexDirection: 'column',
     alignItems: 'center',
     padding: theme.spacing(2, 3, 3),
-}));
-
-const Avatar = styled(AvatarMui)(({theme}) => ({
-    width: 150,
-    height: 150,
-    margin: theme.spacing(1),
-    backgroundColor: "#fff",
 }));
 
 const Form = styled("form")(({theme}) => ({
@@ -208,10 +200,10 @@ function LoginForm() {
     
     return <Main>
         <CssBaseline />
-        <Paper>
-            <Avatar>
-                <img src={logo} style={{margin: 15}} alt="herp logo" />
-            </Avatar>
+        <Box sx={{ width: "100%", maxWidth: 520, display: "flex", flexDirection: "column", alignItems: "center", gap: 2 }}>
+            {/* herp logo above the card, outside it, at half the card's width — matches the installer. */}
+            <Box component="img" src={logo} alt="herp" sx={{ width: "50%", height: "auto" }} />
+            <Paper sx={{ mt: 0, width: "100%" }}>
             <Typography component="h1" variant="h5">
                 Login
             </Typography>
@@ -253,7 +245,8 @@ function LoginForm() {
                 Sign in
             </Button>
             </Form>
-        </Paper>
+            </Paper>
+        </Box>
     </Main>
     
 }
