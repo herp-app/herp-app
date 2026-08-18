@@ -1,5 +1,11 @@
 # web
 
+## 0.6.5
+
+### Patch Changes
+
+-   Fixes core update mechanic
+
 ## 0.6.4
 
 ### Patch Changes
