@@ -10,8 +10,6 @@ fields:
   days: Field__multiple.6440e9b29c82e874bc015ad5
   months: Field__multiple.6440e96e5be2fb1391dc7768
   weekdays: Field__multiple.6440ea28ea48867aff731330
-  month: Field__multiple.6440e96e5be2fb1391dc7768
-  weekday: Field__multiple.6440ea28ea48867aff731330
 options: {}
 _hid: Field__document.6440e2b2aa1695ab2170b8c0
 defaultInputWidget: FieldWidget.6a05628e14d1597de95ecd86

@@ -28,11 +28,3 @@ configuration:
         element:
           field:
             fieldReference: Field__multiple.6440ea28ea48867aff731330
-      - slotId: main
-        element:
-          field:
-            fieldReference: Field__multiple.6440e96e5be2fb1391dc7768
-      - slotId: main
-        element:
-          field:
-            fieldReference: Field__multiple.6440ea28ea48867aff731330
