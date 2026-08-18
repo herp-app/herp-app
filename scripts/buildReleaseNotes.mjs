@@ -6,7 +6,8 @@
  * audience tag in the body (`user:` / `admin:` / `dev:`) and writes
  * `apps/api/releases/<version>.md` — the audience-split notes the running core shows.
  *
- * Audience convention (see docs/RELEASING.md): each changeset summary starts with a tag —
+ * Audience convention (see docs/RELEASING.md): each summary line starts with a tag — one changeset
+ * may carry several lines, each filed on its own —
  *   user:  end-user visible        → "For users"
  *   admin: admins / app-builders    → "For admins & app-builders"
  *   dev:   internal only            → kept in CHANGELOG, hidden from the product notes
@@ -37,6 +38,36 @@ function parseChangeset(text) {
     return { releases, body: m[2].trim() };
 }
 
+/** Opens a new entry: an audience tag, optionally behind a markdown list marker. */
+const ENTRY_TAG = /^[ \t]*(?:[-*+]\s+)?(user|admin|dev)\s*:\s*/i;
+
+/**
+ * Split a changeset body into the entries it carries. A changeset may hold more
+ * than one — a release assembled by hand from many commits ends up in a single
+ * file — so every tagged line becomes its own note under its own heading
+ * instead of collapsing into one run-on sentence.
+ *
+ * A line without a tag continues the entry above it, so wrapped text stays
+ * together; a body with no tag at all stays one entry, which the caller files
+ * under "admin". Nothing is dropped either way.
+ */
+function parseEntries(body) {
+    const entries = [];
+    for (const line of body.split('\n')) {
+        const tag = line.match(ENTRY_TAG);
+        if (tag) {
+            entries.push({ audience: tag[1].toLowerCase(), text: line.slice(tag[0].length) });
+        } else if (entries.length > 0) {
+            entries[entries.length - 1].text += ' ' + line;
+        } else if (line.trim()) {
+            entries.push({ audience: null, text: line });
+        }
+    }
+    return entries
+        .map((entry) => ({ audience: entry.audience, text: entry.text.trim().replace(/\s+/g, ' ') }))
+        .filter((entry) => entry.text);
+}
+
 const files = readdirSync(changesetDir).filter((f) => f.endsWith('.md') && f !== 'README.md');
 const entries = { user: [], admin: [] };
 let maxBump = 0;
@@ -50,12 +81,11 @@ for (const file of files) {
 
     for (const p of corePackages) maxBump = Math.max(maxBump, BUMP_RANK[parsed.releases[p]] ?? 0);
 
-    const tag = parsed.body.match(/^\s*(user|admin|dev)\s*:\s*([\s\S]*)$/i);
-    const audience = tag ? tag[1].toLowerCase() : 'admin';
-    const summary = (tag ? tag[2] : parsed.body).trim().replace(/\s+/g, ' ');
-    if (audience === 'dev') { devHidden++; continue; }
-    if (!tag) console.warn(`changeset ${file} has no user:/admin:/dev: tag — filed under "For admins & app-builders".`);
-    entries[audience].push(summary);
+    for (const entry of parseEntries(parsed.body)) {
+        if (entry.audience === 'dev') { devHidden++; continue; }
+        if (!entry.audience) console.warn(`changeset ${file} has an entry without a user:/admin:/dev: tag — filed under "For admins & app-builders".`);
+        entries[entry.audience ?? 'admin'].push(entry.text);
+    }
 }
 
 let version = process.argv[2];

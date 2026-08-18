@@ -52,8 +52,29 @@ user: Filters can now be saved and reused from a saved-filter menu.
 - `admin:` — for admins / app-builders (designers, config, permissions, services). Lands under **For admins & app-builders**.
 - `dev:` — internal only. Kept in `CHANGELOG.md`, **not** shown in the product notes.
 
-Keep one changeset to one audience where you can — narrow PRs make the split accurate. An emoji in
-front of the summary is welcome (see the 0.6.0 entries for the theme→emoji set).
+One changeset per PR, one audience — narrow PRs make the split accurate. An emoji in front of the
+summary is welcome (see the 0.6.0 entries for the theme→emoji set).
+
+### Several notes in one changeset
+
+A release assembled by hand from many commits does not fit that shape, so a changeset may also
+carry **one note per line**, each with its own tag — they are filed independently:
+
+```markdown
+---
+"api": patch
+"web": patch
+---
+user: 🕒 The timeline shows what actually changed.
+admin: 🔀 Workflow designer saves dialog-button changes.
+dev: 🧹 Split the apps module into per-concern files.
+```
+
+A leading `-` / `*` list marker is allowed. A line **without** a tag continues the note above it,
+so wrapped text stays one entry — which means a line meant as its own note must carry its own tag.
+A body with no tag at all stays one note and is filed under **For admins & app-builders** with a
+warning; nothing is ever dropped. Note that the generated `CHANGELOG.md` still shows the body as
+written — the per-line split only shapes the in-product notes.
 
 ## Cutting a release
 
