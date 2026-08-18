@@ -14,11 +14,35 @@ interface SocketConnectionOptions {
     disconnectOnUnmount?: boolean; // This option is off by default cause some multiple renderings cause lot of disconnection. But is needed in FormCollaboration to track leaving collaborators.
 }
 
+/**
+ * Absolute origin for the Manager.
+ *
+ * `new Manager(uri)` — unlike `io(uri)` — performs NO url normalisation: a relative uri such as "/"
+ * is handed to engine.io unparsed, where `parse("/")` yields an empty protocol and therefore sets
+ * `opts.secure = false` explicitly. Because that is not null, engine.io's own
+ * `location.protocol === "https:"` fallback never runs and the client connects to `ws://` — which
+ * an https page blocks as mixed content ("this endpoint must be available over WSS"), leaving the
+ * Manager to time out after 20s and flap the availability bar. Invisible in dev (http → ws:// is
+ * correct), fatal in production. So resolve the uri against the page before the Manager sees it.
+ */
+function resolveSocketUri(uri: string): string {
+    if (typeof window === "undefined") {
+        return uri;
+    }
+    try {
+        return new URL(uri, window.location.href).href;
+    } catch {
+        return uri;
+    }
+}
+
+const socketUri = resolveSocketUri(Config.wss_uri);
+
 // autoConnect:false — sockets only connect when a component actively uses
 // useSocketConnection (which calls s.connect()). Otherwise import-time module
 // load (e.g. via DataContextProvider in unauthenticated flows like /install)
 // would silently open a socket and trigger refresh-token cascades on the server.
-export const manager: Manager = new Manager(Config.wss_uri, {
+export const manager: Manager = new Manager(socketUri, {
     reconnectionDelayMax: 10000,
     autoConnect: false,
     // WebSocket ONLY — never XHR long-polling. Behind an HTTP/2 reverse proxy the polling
@@ -31,7 +55,7 @@ export const manager: Manager = new Manager(Config.wss_uri, {
     transports: ["websocket"],
 });
 
-installManagerDiagnostics(manager, Config.wss_uri);
+installManagerDiagnostics(manager, socketUri);
 
 
 let defaultSocket: Socket = manager.socket("/");
