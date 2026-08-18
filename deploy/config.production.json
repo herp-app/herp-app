@@ -23,7 +23,10 @@
     "path": "configurations"
   },
   "containerRuntime": {
-    "provider": "none"
+    "provider": "docker",
+    "network": "herp_apps",
+    "appDataPath": "/srv/assets/herp/apps",
+    "apiAddress": "http://herp-api:5050"
   },
   "app": {
     "notifications": { "retentionDays": 7 },
