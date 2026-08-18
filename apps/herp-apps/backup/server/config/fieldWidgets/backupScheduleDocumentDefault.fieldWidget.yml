@@ -1,0 +1,38 @@
+_hid: FieldWidget.6a05628e14d1597de95ecd86
+type: fieldWidget
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupScheduleDocumentDefault
+label: Document Default Input
+widgetType: FieldWidgetType.6274fde3a131b5453395861c
+configuration:
+  layout:
+    layout: Layout.6a05628e14d1597de95ecc88
+    slots:
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6440ea0688297aa496ec2c20
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6440e9e3f13f745d68bf3c5a
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6440e9b29c82e874bc015ad5
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6440e96e5be2fb1391dc7768
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6440ea28ea48867aff731330
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6440e96e5be2fb1391dc7768
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6440ea28ea48867aff731330

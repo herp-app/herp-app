@@ -1,0 +1,31 @@
+_hid: Form.6440102e48ed10c53db3b9e1
+type: form
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupForm
+label: Backup
+description: Defines a Backup
+entity: Entity.6438fc4e9893109d5aaa8237
+layouts:
+  - layout: Layout.70866b7a6a08f4edbfecbd41
+    slots:
+      - slotId: top
+        element:
+          field:
+            fieldReference: Field__string.6440056c48ed10c53db38d06
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__document.6440e2b2aa1695ab2170b8c0
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__reference.6440eed4fb4f4c77f480f8c6
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__reference.6440ef148033cdcdc595d36c
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.64427cad0f814bb7d1199fd6
+actions: []

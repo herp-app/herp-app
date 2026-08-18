@@ -1,0 +1,37 @@
+_hid: Form.6440150e48ed10c53db3e32b
+type: form
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupJobForm
+label: Backup Job
+entity: Entity.644014fb48ed10c53db3d4cf
+layouts:
+  - layout: Layout.69bbb7886e7748fad098bdf1
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.644016efdf3468bc3c720de9
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__reference.64425ffb870be0748f4f76ef
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.644282545103f726a0309010
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671

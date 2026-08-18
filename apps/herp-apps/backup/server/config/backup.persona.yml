@@ -1,0 +1,86 @@
+
+---
+_hid: Persona.643e62267a93312d5ca638f5
+type: persona
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backup-management
+label: Manage Backups
+icon: cloud-sync-icon
+color: teal
+primaryMenu: Menu.643e629f3cfc1db30b68a689
+
+---
+_hid: Menu.643e629f3cfc1db30b68a689
+type: menu
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: manageBackups
+label: Backups
+tooltip: Manage backups
+icon: cloud-sync-icon
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c0fa9424fdcbd4aa8d0779
+  link: Dashboard.6a0f70c723eea9c1297d463a
+
+---
+_hid: Menu.643e6b5b63b9f8ce40529d68
+type: menu
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: manageBackupStuff
+label: Backup
+tooltip: Backup
+parent: Menu.643e629f3cfc1db30b68a689
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c0fa9424fdcbd4aa8d07aa
+  link: View.6440190c74fa78198554eb9b
+
+---
+_hid: Menu.644019812867ad7e000b1e4e
+type: menu
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: manageBackupJobs
+label: Backup Jobs
+tooltip: Manage jobs
+icon: restore
+parent: Menu.643e6b5b63b9f8ce40529d68
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c0fa9424fdcbd4aa8d07db
+  link: View.6440190c74fa78198554eb9b
+
+---
+_hid: Menu.643e66e955116e864968a0f3
+type: menu
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: manageBackupStorages
+label: Storages
+tooltip: Manage storages
+icon: storage
+parent: Menu.643e6b5b63b9f8ce40529d68
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c0fa9424fdcbd4aa8d080c
+  link: View.643e6583bbaa114b71272370
+
+---
+_hid: Menu.6440de384e4580c492ed47e8
+type: menu
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: manageBackupClients
+label: Clients
+tooltip: Manage clients to backup
+icon: monitor
+parent: Menu.643e6b5b63b9f8ce40529d68
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c0fa9424fdcbd4aa8d083d
+  link: View.6440dee5be53edd748e61708
+
+---
+_hid: Menu.64401dafad691136e82f318b
+type: menu
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: manageBackupBackups
+label: Backups
+tooltip: Manage backups
+icon: backup
+parent: Menu.643e6b5b63b9f8ce40529d68
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c0fa9424fdcbd4aa8d086e
+  link: View.644017cf92b863d3deca34fc

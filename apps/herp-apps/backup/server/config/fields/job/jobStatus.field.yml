@@ -1,0 +1,59 @@
+
+---
+_hid: Field__multiple.644016efdf3468bc3c720de9
+type: field
+fieldType: multiple
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobStatus
+label: Status
+optional: true
+items: Field__enumeration.64401711c581e83417105f13
+defaultInputWidget: FieldWidget.644017cf92b863d3deca34fc
+defaultDisplayWidget: FieldWidget.644018baea8f3aecc4f32fc7
+
+---
+_hid: Field__enumeration.64401711c581e83417105f13
+type: field
+fieldType: enumeration
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobStatusTag
+label: Tag
+items:
+  running: Running
+  completed: Completed
+  failed: failed
+  queued: Queued
+  incomplete: incomplete
+
+---
+_hid: FieldWidget.644017cf92b863d3deca34fc
+type: fieldWidget
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupJobStatusInputWidget
+label: Job Status Input Widget
+forField: Field__multiple.644016efdf3468bc3c720de9
+widgetType: FieldWidgetType.61ee701cab7c017edfedf4b3
+configuration:
+  colors:
+    running: '#0276aa'
+    completed: '#4caf50'
+    failed: '#aa2e25'
+    queued: '#35baf6'
+    incomplete: '#ff5722'
+
+---
+_hid: FieldWidget.644018baea8f3aecc4f32fc7
+type: fieldWidget
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupJobStatusDisplayWidget
+label: Job StatusDisplay Widget
+forField: Field__multiple.644016efdf3468bc3c720de9
+widgetType: FieldWidgetType.61ee70a5399d147f6693b1ab
+configuration:
+  displayLabel: disable
+  colors:
+    running: '#0276aa'
+    completed: '#4caf50'
+    failed: '#aa2e25'
+    queued: '#35baf6'
+    incomplete: '#ff5722'

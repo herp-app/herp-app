@@ -1,0 +1,52 @@
+
+---
+_hid: Field__multiple.6440e9e3f13f745d68bf3c5a
+fieldType: multiple
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Hours
+name: hours
+type: field
+optional: false
+options: {}
+items: Field__enumeration.6440e3e6b125ad0f6f5d5de9
+defaultInputWidget: FieldWidget.69bd1c9bac51c699921731c7
+
+---
+_hid: Field__enumeration.6440e3e6b125ad0f6f5d5de9
+fieldType: enumeration
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Hours
+name: scheduleHoursItems
+type: field
+optional: false
+options: {}
+items:
+  '0': Midnight
+  '1': 1 am
+  '2': 2 am
+  '3': 3 am
+  '4': 4 am
+  '5': 5 am
+  '6': 6 am
+  '7': 7 am
+  '8': 8 am
+  '9': 9 am
+  '10': 10 am
+  '11': 11 am
+  '12': Noon
+  '13': 1 pm
+  '14': 2 pm
+  '15': 3 pm
+  '16': 4 pm
+  '17': 5 pm
+  '18': 6 pm
+  '19': 7pm
+  '20': 8 pm
+  '21': 9 pm
+  '22': 10 pm
+  '23': 11 pm
+  '*': Every Hours
+  '*/2': Even Hours
+  1-23/2: Odd Hours
+  '*/6': Every 6 Hours
+  '*/12': Every 12 Hours

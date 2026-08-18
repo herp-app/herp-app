@@ -1,0 +1,7 @@
+_hid: Field__string.69bd1daeac51c699921754e4
+type: field
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: mysqlVersionTag
+label: MySQL Version Tag
+optional: false

@@ -1,0 +1,96 @@
+---
+_hid: View.6a3a51caae37afab7653da54
+type: view
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupJobsRunning
+label: Running & queued jobs
+description: Backup jobs that are currently running or waiting to start
+viewType:
+  table:
+    columns:
+      - sortable: false
+        field: Field__reference.64425ffb870be0748f4f76ef
+      - sortable: false
+        field: Field__multiple.644016efdf3468bc3c720de9
+      - sortable: false
+        field: Field__string.6a3a51ca594330be4974da69
+      - sortable: false
+        field: Field__number.6a3a51ca1e95092cb7409c92
+    rowActions:
+      - Menu.6a3a51ca08201159ecc16428
+    settings:
+      disableFilter: true
+      disableSorting: true
+      disablePagination: true
+entity: Entity.644014fb48ed10c53db3d4cf
+defaultFilter: '{"_hid":"","fields":{"status":{"$in":["running","queued"]}}}'
+defaultSort: '{"updatedAt":-1}'
+defaultLimit: 10
+
+---
+_hid: View.6a3a51ca962b9f573036f46d
+type: view
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupJobsRecent
+label: Recent jobs
+description: The most recent backup runs across all backups
+viewType:
+  table:
+    columns:
+      - sortable: false
+        field: Field__reference.64425ffb870be0748f4f76ef
+      - sortable: false
+        field: Field__multiple.644016efdf3468bc3c720de9
+      - sortable: false
+        field: Field__date.6a3a51cabad5c2f4a7cdd86c
+      - sortable: false
+        field: Field__number.6a3a51cada010e48e39dba09
+    rowActions:
+      - Menu.6a3a51ca08201159ecc16428
+    settings:
+      disableFilter: true
+      disableSorting: true
+      disablePagination: true
+entity: Entity.644014fb48ed10c53db3d4cf
+defaultSort: '{"createdAt":-1}'
+defaultLimit: 10
+
+---
+_hid: View.6a3a51ca5d920943850be2b6
+type: view
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupClientsOverview
+label: Clients
+description: Backup clients with their connectivity status
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6440ddf024e553854e9877b2
+      - sortable: false
+        field: Field__multiple.6a3a51ca8daafbe54f288ec3
+      - sortable: false
+        field: Field__string.6a3a51ca315ca5f9e4fcf6b4
+      - sortable: true
+        field: Field__date.6a3a51ca62a922f18b6405e8
+    rowActions:
+      - Menu.6440defde922a0782439c683
+    settings:
+      disableFilter: true
+      disablePagination: true
+entity: Entity.6438fc979893109d5aaa916f
+defaultSort: '{"status":1}'
+defaultLimit: 15
+
+---
+_hid: Menu.6a3a51ca08201159ecc16428
+type: menu
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: view_backup_job
+label: View
+icon: remove_red_eye
+parent: Menu.644019812867ad7e000b1e4e
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6a3a51ca08201159ecc1642a
+  display: Display.6a3a51ca4e5e95ca4006761e

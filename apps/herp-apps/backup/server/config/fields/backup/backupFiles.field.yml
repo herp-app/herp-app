@@ -1,0 +1,33 @@
+---
+fieldType: document
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Backup Files
+name: backupFiles
+type: field
+optional: false
+description: Backup all files inside directory
+fields:
+  filePathClient: Field__string.64427c481bbd07ff1d5d57da
+  filePathServer: Field__string.64427c7a6e97e72504c35c7c
+options: {}
+_hid: Field__document.64427b1fc01141cc0db33581
+
+---
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: File Path on Client
+name: filePathClient
+type: field
+optional: false
+options: {}
+_hid: Field__string.64427c481bbd07ff1d5d57da
+
+---
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: File Path on Server
+name: filePathServer
+type: field
+optional: false
+options: {}
+_hid: Field__string.64427c7a6e97e72504c35c7c

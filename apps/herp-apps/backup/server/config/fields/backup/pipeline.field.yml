@@ -1,0 +1,26 @@
+
+---
+_hid: Field__multiple.64427cad0f814bb7d1199fd6
+fieldType: multiple
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Backup Pipeline
+name: backupPipeline
+type: field
+optional: false
+options: {}
+items: Field__block.64427aed36f76695fb9d3fbf
+
+---
+fieldType: block
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Backup Pipeline Item
+name: backupPipelineItem
+type: field
+optional: false
+fields:
+  fileBackup: Field__document.64427b1fc01141cc0db33581
+  command: Field__document.644280b9e2503cb7c39efe0d
+  mongoDb: Field__document.644798b260750dfd05dcd00a
+  mysqlDb: Field__document.6453b1f39326f0eca80f2107
+options: {}
+_hid: Field__block.64427aed36f76695fb9d3fbf

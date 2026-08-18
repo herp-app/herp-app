@@ -1,0 +1,9 @@
+_hid: FieldWidget.69bd1c38ac51c69992170c27
+type: fieldWidget
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: minutesTagsInput
+label: Tags
+widgetType: FieldWidgetType.61ee701cab7c017edfedf4b3
+configuration:
+  _hid: FieldWidgetConfiguration.69bd1c38ac51c69992170c2a
+  colors: {}

@@ -1,0 +1,98 @@
+---
+_hid: Field__date.6a3a51ca45d326849f8ac1fd
+type: field
+fieldType: date
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobStartedAt
+label: Started At
+description: Timestamp when the backup run actually started executing
+optional: true
+options: {}
+
+---
+_hid: Field__date.6a3a51cabad5c2f4a7cdd86c
+type: field
+fieldType: date
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobFinishedAt
+label: Finished At
+description: Timestamp when the backup run completed, failed or was interrupted
+optional: true
+options: {}
+
+---
+_hid: Field__number.6a3a51cada010e48e39dba09
+type: field
+fieldType: number
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobDurationMs
+label: Duration (ms)
+description: Total runtime of the job in milliseconds
+optional: true
+options: {}
+
+---
+_hid: Field__string.6a3a51ca594330be4974da69
+type: field
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobCurrentStep
+label: Current Step
+description: Human readable description of the pipeline step currently running
+optional: true
+options: {}
+
+---
+_hid: Field__number.6a3a51ca118086fd40495346
+type: field
+fieldType: number
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobStepIndex
+label: Step Index
+description: Index of the pipeline step currently running (1-based)
+optional: true
+options: {}
+
+---
+_hid: Field__number.6a3a51ca694ccfb9f2db5fa9
+type: field
+fieldType: number
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobStepTotal
+label: Step Total
+description: Total number of pipeline steps in this job
+optional: true
+options: {}
+
+---
+_hid: Field__number.6a3a51ca1e95092cb7409c92
+type: field
+fieldType: number
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobPercentage
+label: Progress (%)
+description: Overall progress of the running job from 0 to 100
+optional: true
+options: {}
+
+---
+_hid: Field__date.6a3a51ca5767199d2b56bea4
+type: field
+fieldType: date
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobLastHeartbeatAt
+label: Last Heartbeat
+description: Last time the client reported liveness for this job; used to detect stale jobs
+optional: true
+options: {}
+
+---
+_hid: Field__string.6a3a51ca6c34d04f89e87e47
+type: field
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobReason
+label: Reason
+description: Failure or interruption reason when the job did not complete successfully
+optional: true
+options: {}

@@ -1,0 +1,13 @@
+fieldType: document
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: S3
+name: s3
+type: field
+optional: false
+fields:
+  accessKeyId: Field__string.643d21c2dffaf1f284256b23
+  secretAccessKey: Field__string.643d21c2dffaf1f2842567de
+  endpoint: Field__string.643d21c2dffaf1f284256640
+options: {}
+description: S3
+_hid: Field__document.643e59a19ed5f7abcb927cb9

@@ -1,0 +1,30 @@
+
+---
+fieldType: document
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Backup MySQL
+name: backupMySqlDb
+type: field
+optional: false
+description: Backup a MySQL or MariaDb Server
+fields:
+  port: Field__number.6453b2ca46679343dacdefa4
+  host: Field__string.69bd1dafac51c699921756f1
+  user: Field__string.69bd1dafac51c69992175688
+  password: Field__string.69bd1dafac51c6999217561f
+  backupName: Field__string.69bd1dafac51c699921755b6
+  path: Field__string.69bd1daeac51c6999217554d
+  tag: Field__string.69bd1daeac51c699921754e4
+options: {}
+_hid: Field__document.6453b1f39326f0eca80f2107
+
+---
+fieldType: number
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Port
+name: backupMySqlDbPort
+defaultValue: 3306
+type: field
+optional: false
+options: {}
+_hid: Field__number.6453b2ca46679343dacdefa4

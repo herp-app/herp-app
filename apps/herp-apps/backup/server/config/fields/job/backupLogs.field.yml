@@ -1,0 +1,22 @@
+
+---
+type: field
+fieldType: string
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: backupLogs
+label: Logs
+description: Output generated from Backup processes
+optional: true
+defaultInputWidget: FieldWidget.64428271942cef8bd3d0d5e8
+_hid: Field__string.644282545103f726a0309010
+
+---
+_hid: FieldWidget.64428271942cef8bd3d0d5e8
+type: fieldWidget
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: backupLogsMultiLineWidget
+label: Backup Logs Multiline
+forField: Field__string.644282545103f726a0309010
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true

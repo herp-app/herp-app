@@ -1,0 +1,13 @@
+fieldType: document
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Smb
+name: smb
+type: field
+optional: false
+fields:
+  host: Field__string.643d21c2dffaf1f2842562fb
+  user: Field__string.643d21c1dffaf1f28425615d
+  pass: Field__string.643d21c1dffaf1f284255f82
+options: {}
+description: Samba Share
+_hid: Field__document.643d21c2dffaf1f2842564a1

@@ -1,0 +1,20 @@
+_hid: Entity.6438fc4e9893109d5aaa8237
+type: entity
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backup
+label: Backup
+description: A Backup to save on a storage
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  name: Field__string.6440056c48ed10c53db38d06
+  client: Field__reference.6440eed4fb4f4c77f480f8c6
+  storage: Field__reference.6440ef148033cdcdc595d36c
+  backupSchedule: Field__document.6440e2b2aa1695ab2170b8c0
+  pipeline: Field__multiple.64427cad0f814bb7d1199fd6
+  lastJob: Field__reference.6a3a51ca9a91c8ee4b68b269
+  lastRunAt: Field__date.6a3a51ca68e56676c09052fc
+  nextRunAt: Field__date.6a3a51ca11577757c81dc72a

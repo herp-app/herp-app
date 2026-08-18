@@ -1,0 +1,8 @@
+fieldType: boolean
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Swappable
+name: swappable
+type: field
+optional: false
+options: {}
+_hid: Field__boolean.6447758c97da199b51e5779f

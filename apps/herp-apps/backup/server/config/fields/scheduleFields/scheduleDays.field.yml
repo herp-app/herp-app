@@ -1,0 +1,57 @@
+---
+_hid: Field__multiple.6440e9b29c82e874bc015ad5
+fieldType: multiple
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Days
+name: days
+type: field
+optional: false
+options: {}
+items: Field__enumeration.6440e63ac20a56f5a115f827
+
+---
+_hid: Field__enumeration.6440e63ac20a56f5a115f827
+fieldType: enumeration
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Days
+name: scheduleDaysItems
+type: field
+optional: false
+options: {}
+items:
+  "*": Every Day
+  "*/2": Even Days
+  "1-31/2": Odd Days
+  "*/5": Every 5 Days
+  "*/10": Every 10 Days
+  "1" : "1 Day"
+  "2" : "2 Day"
+  "3" : "3 Day"
+  "4" : "4 Day"
+  "5" : "5 Day"
+  "6" : "6 Day"
+  "7" : "7 Day"
+  "8" : "8 Day"
+  "9" : "9 Day"
+  "10" : "10 Day"
+  "11" : "11 Day"
+  "12" : "12 Day"
+  "13" : "13 Day"
+  "14" : "14 Day"
+  "15" : "15 Day"
+  "16" : "16 Day"
+  "17" : "17 Day"
+  "18" : "18 Day"
+  "19" : "19 Day"
+  "20" : "20 Day"
+  "21" : "21 Day"
+  "22" : "22 Day"
+  "23" : "23 Day"
+  "24" : "24 Day"
+  "25" : "25 Day"
+  "26" : "26 Day"
+  "27" : "27 Day"
+  "28" : "28 Day"
+  "29" : "29 Day"
+  "30" : "30 Day"
+  "31" : "31 Day"

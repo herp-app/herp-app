@@ -1,0 +1,33 @@
+---
+_hid: Field__reference.6a3a51ca9a91c8ee4b68b269
+type: field
+fieldType: reference
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupLastJob
+label: Last Job
+description: The most recent job that ran for this backup
+optional: true
+reference:
+  type: Content__backup__backupJob
+
+---
+_hid: Field__date.6a3a51ca68e56676c09052fc
+type: field
+fieldType: date
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupLastRunAt
+label: Last Run
+description: Timestamp of the last time this backup executed
+optional: true
+options: {}
+
+---
+_hid: Field__date.6a3a51ca11577757c81dc72a
+type: field
+fieldType: date
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupNextRunAt
+label: Next Run
+description: Next scheduled execution time derived from the backup schedule
+optional: true
+options: {}

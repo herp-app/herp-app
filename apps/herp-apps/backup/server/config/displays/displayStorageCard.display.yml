@@ -1,0 +1,32 @@
+_hid: Display.6a4b9bc1ca306fa442bda171
+type: display
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: displayStorageCard
+label: Storage Card
+description: Card layout for Storages
+defaultFieldDesign: none
+entity: Entity.6438fc179893109d5aaa716d
+layouts:
+  - layout: Layout.70866b7a6a08f4edbfecbd62
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.6a3a51ca18b2c787ce44a023
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__block.643e5915ab0b1e39c8808635
+      - slotId: middle
+        element:
+          field:
+            fieldReference: Field__date.6a3a51ca0148e3e812c24112
+      - slotId: top
+        element:
+          field:
+            fieldReference: Field__string.643d21c3dffaf1f284256cc1
+        widget: FieldWidget.6a4ba2c3844ede384b3d37c1
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__boolean.6447758c97da199b51e5779f

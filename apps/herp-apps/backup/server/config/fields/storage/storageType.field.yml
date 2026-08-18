@@ -1,0 +1,11 @@
+fieldType: block
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Storage Type
+name: storageType
+type: field
+optional: false
+fields:
+  smb: Field__document.643d21c2dffaf1f2842564a1
+  s3: Field__document.643e59a19ed5f7abcb927cb9
+options: {}
+_hid: Field__block.643e5915ab0b1e39c8808635

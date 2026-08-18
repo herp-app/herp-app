@@ -1,0 +1,19 @@
+_hid: Entity.6438fc979893109d5aaa916f
+type: entity
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupClient
+label: Backup Client
+description: A server or file pool where backups should be made
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  name: Field__string.6440ddf024e553854e9877b2
+  hostname: Field__string.6a3a51ca315ca5f9e4fcf6b4
+  identifier: Field__string.6a3a51ca7acf21c75852c604
+  version: Field__string.6a3a51ca83f8261715ea6885
+  status: Field__multiple.6a3a51ca8daafbe54f288ec3
+  lastSeenAt: Field__date.6a3a51ca62a922f18b6405e8
+  enrolledAt: Field__date.6a3a51caed3dd6b86cbc0c69

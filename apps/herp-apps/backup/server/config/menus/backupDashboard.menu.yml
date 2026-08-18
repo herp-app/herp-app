@@ -1,0 +1,12 @@
+_hid: Menu.6a0f736a23eea9c1297dd4f5
+type: menu
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupDashboard
+label: Backup Dashboard
+weight: 0
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6a0f736a23eea9c1297dd4f7
+  link: Dashboard.6a0f70c723eea9c1297d463a
+icon: space_dashboard
+parent: Menu.643e6b5b63b9f8ce40529d68
+deleted: true

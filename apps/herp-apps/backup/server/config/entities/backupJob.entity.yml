@@ -1,0 +1,24 @@
+_hid: Entity.644014fb48ed10c53db3d4cf
+type: entity
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupJob
+label: Backup Job
+description: All infos of a single backup run
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  status: Field__multiple.644016efdf3468bc3c720de9
+  backup: Field__reference.64425ffb870be0748f4f76ef
+  logs: Field__string.644282545103f726a0309010
+  startedAt: Field__date.6a3a51ca45d326849f8ac1fd
+  finishedAt: Field__date.6a3a51cabad5c2f4a7cdd86c
+  durationMs: Field__number.6a3a51cada010e48e39dba09
+  currentStep: Field__string.6a3a51ca594330be4974da69
+  stepIndex: Field__number.6a3a51ca118086fd40495346
+  stepTotal: Field__number.6a3a51ca694ccfb9f2db5fa9
+  percentage: Field__number.6a3a51ca1e95092cb7409c92
+  lastHeartbeatAt: Field__date.6a3a51ca5767199d2b56bea4
+  reason: Field__string.6a3a51ca6c34d04f89e87e47

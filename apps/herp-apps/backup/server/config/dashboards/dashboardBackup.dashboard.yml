@@ -1,0 +1,32 @@
+_hid: Dashboard.6a0f70c723eea9c1297d463a
+type: dashboard
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: dashboardBackup
+label: Backup
+description: Overview of the backup system — running jobs, recent runs and client health
+layouts:
+  - layout: Layout.6a3a51ca7e0d1202191a6ad8
+    slots:
+      - slotId: intro
+        element:
+          text:
+            body: >-
+              ## Backups
+
+              Live overview of the backup system. Manage your
+              {{menuLink(Menu.64401dafad691136e82f318b;Backups;button)}}
+              {{menuLink(Menu.6440de384e4580c492ed47e8;Clients;button)}}
+              {{menuLink(Menu.643e66e955116e864968a0f3;Storages;button)}}
+            wrapper: card
+      - slotId: jobsRunning
+        element:
+          view:
+            viewReference: View.6a3a51caae37afab7653da54
+      - slotId: jobsRecent
+        element:
+          view:
+            viewReference: View.6a3a51ca962b9f573036f46d
+      - slotId: clients
+        element:
+          view:
+            viewReference: View.6a3a51ca5d920943850be2b6

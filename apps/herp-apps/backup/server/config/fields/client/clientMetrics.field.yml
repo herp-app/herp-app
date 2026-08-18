@@ -1,0 +1,110 @@
+---
+_hid: Field__string.6a3a51ca315ca5f9e4fcf6b4
+type: field
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: clientHostname
+label: Hostname
+description: Hostname the client container reported during enrollment / heartbeat
+optional: true
+options: {}
+
+---
+_hid: Field__string.6a3a51ca7acf21c75852c604
+type: field
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: clientIdentifier
+label: Client Identifier
+description: Stable identifier the client uses to authenticate against the backup service
+optional: true
+options: {}
+
+---
+_hid: Field__string.6a3a51ca83f8261715ea6885
+type: field
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: clientVersion
+label: Client Version
+description: Version of the backup client container currently deployed on the machine
+optional: true
+options: {}
+
+---
+_hid: Field__date.6a3a51ca62a922f18b6405e8
+type: field
+fieldType: date
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: clientLastSeenAt
+label: Last Seen
+description: Last time the client contacted the backup service
+optional: true
+options: {}
+
+---
+_hid: Field__date.6a3a51caed3dd6b86cbc0c69
+type: field
+fieldType: date
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: clientEnrolledAt
+label: Enrolled At
+description: Timestamp the client first enrolled with the backup service
+optional: true
+options: {}
+
+---
+_hid: Field__multiple.6a3a51ca8daafbe54f288ec3
+type: field
+fieldType: multiple
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: clientStatus
+label: Status
+optional: true
+options: {}
+items: Field__enumeration.6a3a51ca790cd93d70b54b23
+defaultInputWidget: FieldWidget.6a3a51ca42393426553a2f27
+defaultDisplayWidget: FieldWidget.6a3a51ca7145ba596ec2dffd
+
+---
+_hid: Field__enumeration.6a3a51ca790cd93d70b54b23
+type: field
+fieldType: enumeration
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: clientStatusTag
+label: Status
+optional: true
+options: {}
+items:
+  online: Online
+  offline: Offline
+  enrolling: Enrolling
+
+---
+_hid: FieldWidget.6a3a51ca42393426553a2f27
+type: fieldWidget
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: clientStatusInputWidget
+label: Client Status Input Widget
+forField: Field__multiple.6a3a51ca8daafbe54f288ec3
+widgetType: FieldWidgetType.61ee701cab7c017edfedf4b3
+configuration:
+  colors:
+    online: '#4caf50'
+    offline: '#aa2e25'
+    enrolling: '#0276aa'
+
+---
+_hid: FieldWidget.6a3a51ca7145ba596ec2dffd
+type: fieldWidget
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: clientStatusDisplayWidget
+label: Client Status Display Widget
+forField: Field__multiple.6a3a51ca8daafbe54f288ec3
+widgetType: FieldWidgetType.61ee70a5399d147f6693b1ab
+configuration:
+  displayLabel: disable
+  colors:
+    online: '#4caf50'
+    offline: '#aa2e25'
+    enrolling: '#0276aa'

@@ -1,0 +1,8 @@
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: pass
+name: pass
+type: field
+optional: false
+options: {}
+_hid: Field__string.643d21c1dffaf1f284255f82

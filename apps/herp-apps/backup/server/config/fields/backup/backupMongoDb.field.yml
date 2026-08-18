@@ -1,0 +1,112 @@
+
+---
+fieldType: document
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Backup MongoDb
+name: backupMongoDb
+type: field
+optional: false
+description: Backup a MongoDb Server
+fields:
+  host: Field__string.644799437153135c17140726
+  port: Field__number.6447995ae73d7122e7f0f803
+  user: Field__string.644798edc80183da1945fc24
+  pass: Field__string.644799064699612865711c83
+  backupName: Field__string.64479a908f566c842ef27668
+  path: Field__string.64479d01d9818dd740db092a
+  collection: Field__string.6450c57d15c08ce7c64d26f4
+  tag: Field__string.6450d7833ba76f7bdf68c4d8
+  backuDbName: Field__string.64479a908f566c842ef27668
+  backupDbHost: Field__string.644799437153135c17140726
+  backupMongoDbPort: Field__number.6447995ae73d7122e7f0f803
+  backupDbUser: Field__string.644798edc80183da1945fc24
+  backupDbPass: Field__string.644799064699612865711c83
+  backupDbDumpPath: Field__string.64479d01d9818dd740db092a
+  mongodbDumpCollection: Field__string.6450c57d15c08ce7c64d26f4
+  backupDbTag: Field__string.6450d7833ba76f7bdf68c4d8
+options: {}
+_hid: Field__document.644798b260750dfd05dcd00a
+
+---
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: User
+name: backupDbUser
+type: field
+optional: true
+options: {}
+_hid: Field__string.644798edc80183da1945fc24
+
+---
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Password
+name: backupDbPass
+type: field
+optional: true
+options: {}
+_hid: Field__string.644799064699612865711c83
+
+---
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Version Tag
+name: backupDbTag
+defaultValue: latest
+type: field
+optional: false
+options: {}
+_hid: Field__string.6450d7833ba76f7bdf68c4d8
+
+---
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Host
+name: backupDbHost
+type: field
+optional: false
+options: {}
+_hid: Field__string.644799437153135c17140726
+
+---
+fieldType: number
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Port
+name: backupMongoDbPort
+defaultValue: 27017
+type: field
+optional: false
+options: {}
+_hid: Field__number.6447995ae73d7122e7f0f803
+
+---
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Backup Name
+name: backuDbName
+type: field
+optional: false
+options: {}
+_hid: Field__string.64479a908f566c842ef27668
+
+---
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Path to save Dump
+name: backupDbDumpPath
+type: field
+optional: false
+defaultValue: /tmp/dumps
+options: {}
+_hid: Field__string.64479d01d9818dd740db092a
+
+---
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Collection
+name: mongodbDumpCollection
+type: field
+optional: true
+description: Collection name to backup. Empty backups all collections.
+options: {}
+_hid: Field__string.6450c57d15c08ce7c64d26f4

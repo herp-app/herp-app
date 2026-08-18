@@ -1,0 +1,66 @@
+---
+_hid: Field__multiple.6a3a51ca18b2c787ce44a023
+type: field
+fieldType: multiple
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: storageHealthStatus
+label: Health
+optional: true
+options: {}
+items: Field__enumeration.6a3a51caea4512a2ca36eb86
+defaultInputWidget: FieldWidget.6a3a51ca8e27db9047ed6299
+defaultDisplayWidget: FieldWidget.6a3a51cabf70ed378cf90de0
+
+---
+_hid: Field__enumeration.6a3a51caea4512a2ca36eb86
+type: field
+fieldType: enumeration
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: storageHealthStatusTag
+label: Health
+optional: true
+options: {}
+items:
+  ok: Reachable
+  unreachable: Unreachable
+  unknown: Unknown
+
+---
+_hid: Field__date.6a3a51ca0148e3e812c24112
+type: field
+fieldType: date
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: storageLastCheckedAt
+label: Last Checked
+description: Last time the storage reachability was probed
+optional: true
+options: {}
+
+---
+_hid: FieldWidget.6a3a51ca8e27db9047ed6299
+type: fieldWidget
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: storageHealthInputWidget
+label: Storage Health Input Widget
+forField: Field__multiple.6a3a51ca18b2c787ce44a023
+widgetType: FieldWidgetType.61ee701cab7c017edfedf4b3
+configuration:
+  colors:
+    ok: '#4caf50'
+    unreachable: '#aa2e25'
+    unknown: '#9e9e9e'
+
+---
+_hid: FieldWidget.6a3a51cabf70ed378cf90de0
+type: fieldWidget
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: storageHealthDisplayWidget
+label: Storage Health Display Widget
+forField: Field__multiple.6a3a51ca18b2c787ce44a023
+widgetType: FieldWidgetType.61ee70a5399d147f6693b1ab
+configuration:
+  displayLabel: disable
+  colors:
+    ok: '#4caf50'
+    unreachable: '#aa2e25'
+    unknown: '#9e9e9e'

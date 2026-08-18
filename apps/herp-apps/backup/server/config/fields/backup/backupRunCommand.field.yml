@@ -1,0 +1,23 @@
+
+---
+fieldType: document
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Backup Command
+name: command
+description: Run a custom shell command
+type: field
+optional: false
+fields:
+  command: Field__string.644280de1f2298927aa919c7
+options: {}
+_hid: Field__document.644280b9e2503cb7c39efe0d
+
+---
+fieldType: string
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Command
+name: fileBackupCommand
+type: field
+optional: false
+options: {}
+_hid: Field__string.644280de1f2298927aa919c7

@@ -1,0 +1,53 @@
+_hid: Form.644004f248ed10c53db37cbb
+type: form
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupClientForm
+label: Backup Client
+entity: Entity.6438fc979893109d5aaa916f
+layouts:
+  - layout: Layout.69bbb7886e7748fad098bdf1
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6440ddf024e553854e9877b2
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.6a3a51ca8daafbe54f288ec3
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6a3a51ca315ca5f9e4fcf6b4
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6a3a51ca83f8261715ea6885
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6a3a51ca7acf21c75852c604
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6a3a51ca62a922f18b6405e8
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6a3a51caed3dd6b86cbc0c69
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59

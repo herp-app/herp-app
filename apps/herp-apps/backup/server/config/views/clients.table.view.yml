@@ -1,0 +1,65 @@
+
+---
+_hid: View.6440dee5be53edd748e61708
+type: view
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupClient
+label: Clients
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6440ddf024e553854e9877b2
+      - sortable: false
+        field: Field__multiple.6a3a51ca8daafbe54f288ec3
+      - sortable: false
+        field: Field__string.6a3a51ca315ca5f9e4fcf6b4
+      - sortable: false
+        field: Field__string.6a3a51ca83f8261715ea6885
+      - sortable: true
+        field: Field__date.6a3a51ca62a922f18b6405e8
+    rowActions:
+      - Menu.6440defde922a0782439c683
+      - Menu.6440df0dde71058f60ea959c
+entity: Entity.6438fc979893109d5aaa916f
+actions:
+  - Menu.6440df150a74149986bc0672
+
+---
+_hid: Menu.6440df150a74149986bc0672
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: add_backup_client
+label: Add
+icon: add
+parent: Menu.6440de384e4580c492ed47e8
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.69c0f264ec08e57aebee6731
+  link: Form.644004f248ed10c53db37cbb
+
+---
+_hid: Menu.6440defde922a0782439c683
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: edit_backup_client
+label: Edit
+icon: edit
+parent: Menu.6440de384e4580c492ed47e8
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.69c0f25a91fbe70f8b8d7ee0
+  edit: Form.644004f248ed10c53db37cbb
+
+---
+_hid: Menu.6440df0dde71058f60ea959c
+type: menu
+bundle: Bundle.6124a4aa8788c5b5028d333b
+name: delete_backup_client
+label: Delete
+icon: delete
+parent: Menu.6440de384e4580c492ed47e8
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.69c0f23d8b95c0c00bad25bb
+  delete: Entity.6438fc979893109d5aaa916f

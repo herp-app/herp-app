@@ -1,0 +1,38 @@
+---
+_hid: Field__multiple.6440e96e5be2fb1391dc7768
+fieldType: multiple
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Month
+name: month
+type: field
+optional: false
+options: {}
+items: Field__enumeration.6440e84eaf5eae6ac78d3990
+
+---
+_hid: Field__enumeration.6440e84eaf5eae6ac78d3990
+fieldType: enumeration
+bundle: Bundle.6438f93c9893109d5aaa5aea
+label: Month
+name: scheduleMonthItems
+type: field
+optional: false
+options: {}
+items:
+  "*": Every Month
+  "*/2": Even Month
+  "1-12/2": Odd Month
+  "*/3": Every 4 Month
+  "*/6": Every Half Year
+  "1" : "January"
+  "2" : "February"
+  "3" : "March"
+  "4" : "April"
+  "5" : "May"
+  "6" : "June"
+  "7" : "July"
+  "8" : "August"
+  "9" : "September"
+  "10" : "October"
+  "11" : "November"
+  "12" : "December"

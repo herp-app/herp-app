@@ -1,0 +1,79 @@
+_hid: Layout.6a3a51ca379c77c6f43fdbb6
+type: layout
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: jobDetailLayout
+label: Backup Job Detail Layout
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - region:
+        id: region-top
+        layout: grid
+        columns:
+          - span: 6
+          - span: 6
+        gap: sm
+        elements:
+          - fieldset:
+              id: fieldset-status
+              props:
+                label: Status
+                variant: section
+                labelVariant: h5
+                collapsible: false
+                defaultOpen: true
+                region:
+                  id: region-status
+                  layout: stack
+                  gap: sm
+                  elements:
+                    - slot:
+                        id: status
+                    - slot:
+                        id: progress
+          - fieldset:
+              id: fieldset-timing
+              props:
+                label: Timing
+                variant: section
+                labelVariant: h5
+                collapsible: false
+                defaultOpen: true
+                region:
+                  id: region-timing
+                  layout: stack
+                  gap: sm
+                  elements:
+                    - slot:
+                        id: timing
+    - region:
+        id: region-reason
+        layout: grid
+        columns:
+          - span: 12
+        elements:
+          - slot:
+              id: reason
+    - region:
+        id: region-logs
+        layout: grid
+        columns:
+          - span: 12
+        elements:
+          - fieldset:
+              id: fieldset-logs
+              props:
+                label: Logs
+                variant: section
+                labelVariant: h5
+                collapsible: true
+                defaultOpen: true
+                region:
+                  id: region-logs-inner
+                  layout: stack
+                  gap: sm
+                  elements:
+                    - slot:
+                        id: logs

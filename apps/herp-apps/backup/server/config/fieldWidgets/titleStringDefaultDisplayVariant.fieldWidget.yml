@@ -1,0 +1,10 @@
+_hid: FieldWidget.6a4ba2c3844ede384b3d37c1
+type: fieldWidget
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: titleStringDefaultDisplayVariant
+label: String Default Display
+widgetType: FieldWidgetType.6278f377f8755779ff3fbb85
+configuration:
+  _hid: .6a4ba2c3844ede384b3d37c3
+  displayLabel: disable
+  variant: h4

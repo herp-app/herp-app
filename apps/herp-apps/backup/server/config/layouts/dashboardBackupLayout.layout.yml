@@ -1,0 +1,77 @@
+_hid: Layout.6a3a51ca7e0d1202191a6ad8
+type: layout
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: dashboardBackupLayout
+label: Backup Dashboard Layout
+root:
+  id: root
+  layout: stack
+  gap: md
+  elements:
+    - region:
+        id: region-intro
+        layout: grid
+        columns:
+          - span: 12
+        elements:
+          - slot:
+              id: intro
+    - region:
+        id: region-jobs
+        layout: grid
+        columns:
+          - span: 6
+          - span: 6
+        gap: md
+        elements:
+          - fieldset:
+              id: fieldset-running
+              props:
+                label: Running & queued
+                variant: section
+                labelVariant: h5
+                collapsible: false
+                defaultOpen: true
+                region:
+                  id: region-running
+                  layout: stack
+                  gap: sm
+                  elements:
+                    - slot:
+                        id: jobsRunning
+          - fieldset:
+              id: fieldset-recent
+              props:
+                label: Recent runs
+                variant: section
+                labelVariant: h5
+                collapsible: false
+                defaultOpen: true
+                region:
+                  id: region-recent
+                  layout: stack
+                  gap: sm
+                  elements:
+                    - slot:
+                        id: jobsRecent
+    - region:
+        id: region-clients
+        layout: grid
+        columns:
+          - span: 12
+        elements:
+          - fieldset:
+              id: fieldset-clients
+              props:
+                label: Clients
+                variant: section
+                labelVariant: h5
+                collapsible: false
+                defaultOpen: true
+                region:
+                  id: region-clients-inner
+                  layout: stack
+                  gap: sm
+                  elements:
+                    - slot:
+                        id: clients
