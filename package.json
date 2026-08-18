@@ -4,10 +4,6 @@
   "description": "The software solution to digitalize your company",
   "main": "index.js",
   "packageManager": "pnpm@10.14.0",
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
   "scripts": {
     "test": "turbo run test",
     "test:coverage": "turbo run test:coverage",

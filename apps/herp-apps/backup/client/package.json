@@ -2,6 +2,7 @@
   "name": "herp-backup-client",
   "version": "1.0.0",
   "description": "A client that connects to the herp backup service to perform backups",
+  "private": true,
   "main": "index.js",
   "scripts": {
     "tsc": "tsc",

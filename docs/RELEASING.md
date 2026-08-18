@@ -12,9 +12,11 @@ purpose — don't force one scheme onto both.
 | --- | --- | --- | --- | --- |
 | **herp core** | `apps/api` + `apps/web`, bundled into **one** image | Changesets → `package.json` (api & web in lockstep) → build injects into `manifest.yml` | operators / users, in-product | Docker image |
 | **SDK packages** | `packages/herp-connect`, `packages/herp-app` | Changesets, independent semver | integrators | npm / registry |
+| **Apps** | every folder under `apps/` with a `manifest.yml` (backup, webdav, shipping, …) | Changesets → `package.json` → `syncAppManifests.mjs` writes it into `manifest.yml` | operators, in the install/update review | Docker image per app |
 
-Installable apps follow the same `manifest.yml` + `releases/` model as the core, but each
-carries its own version and lives in its own repository — outside this release flow.
+An app is its own release unit: it carries its own version, its own `releases/<version>.md` and its
+own image, and it is released whenever it changes — independently of the core. What makes a folder
+one is the `manifest.yml` next to its `package.json`; nothing has to be registered anywhere.
 
 The internal packages `herp-types`, `herp-context`, `herp-expressions` are **not** released on
 their own — they are `workspace:*` dependencies compiled into the core and the SDKs.
@@ -82,29 +84,48 @@ written — the per-line split only shapes the in-product notes.
    ```bash
    node scripts/buildReleaseNotes.mjs <version>
    ```
-   It reads the pending changesets, keeps the core (api/web) ones, groups their summaries by the
-   `user:` / `admin:` / `dev:` tag and writes `apps/api/releases/<version>.md`, split into **For
-   users** / **For admins & app-builders** (`dev:` entries stay in the CHANGELOG only). This is what
-   the running core shows in its about/update views and what ships in the image — review it.
+   It reads the pending changesets, sorts their entries by release unit, groups each unit's
+   summaries by the `user:` / `admin:` / `dev:` tag and writes `<unit>/releases/<version>.md`, split
+   into **For users** / **For admins & app-builders** (`dev:` entries stay in the CHANGELOG only).
+   This is what the running core shows in its about/update views and what an operator reads before
+   an app update — review it. The argument sets the **core's** version; each app computes its own
+   from its `package.json` plus the highest bump pending for it, because apps version independently.
+   A unit whose pending changesets are all `dev:` gets no notes file, which is not an error.
 
 2. **Bump + changelog.**
    ```bash
    pnpm changeset version
    ```
-   This consumes the pending changesets, bumps `api`/`web` (and any SDK package that had changesets)
-   and writes each package's `CHANGELOG.md`. The core's `api` and `web` land on the same number —
-   they are a `fixed` group in `.changeset/config.json`, so a changeset naming only one of them
-   still bumps both.
+   This consumes the pending changesets, bumps `api`/`web` (and any SDK or app package that had
+   changesets) and writes each package's `CHANGELOG.md`. The core's `api` and `web` land on the same
+   number — they are a `fixed` group in `.changeset/config.json`, so a changeset naming only one of
+   them still bumps both. Which packages changesets even offers comes from `pnpm-workspace.yaml`;
+   the root `package.json` must carry **no** `workspaces` field, or the tool reads that instead and
+   the apps disappear from the list.
 
-3. **Build.** `apps/api`'s build injects the `package.json` version into `manifest.yml`
+3. **Carry the app versions into their manifests.**
+   ```bash
+   node scripts/syncAppManifests.mjs
+   ```
+   Changesets knows `package.json`; herp knows `manifest.yml` — that is the version an app registers
+   under and the one the core compares against what is installed. This writes the one line and warns
+   about an app version that has no release notes. It refuses to move a manifest **backwards**: a
+   manifest ahead of its `package.json` means the app was versioned by hand before it joined this
+   flow, and the fix is to seed `package.json` from the manifest once — never to downgrade what
+   already shipped. The core is not touched: its manifest is built from a template. Commit the
+   result together with the bump.
+
+4. **Build.** `apps/api`'s build injects the `package.json` version into `manifest.yml`
    (`scripts/buildManifest.mjs`), bundles the web SPA into the image and copies `releases/` along.
    That step also refuses to build when `api` and `web` carry different versions, so a drifted
    state can never reach an image.
    The running core reads its version from `manifest.yml`
    (`apps/api/src/system/coreUpdate/CoreIdentityService.ts`); `package.json` is only the dev fallback.
 
-4. **Ship.** Build the Docker image, tag it and push to `registry.his`, then deploy.
-   See `docs/DEPLOY.md` for the image + compose steps.
+5. **Ship.** Build the Docker image, tag it and push to `registry.his`, then deploy.
+   See [DEPLOY.md](DEPLOY.md) for the core's image + compose steps, and
+   [../apps/herp-apps/backup/DEPLOY.md](../apps/herp-apps/backup/DEPLOY.md) for what shipping an app
+   looks like — build, push, then add or update it through the herp UI.
 
 ## Where the pieces live
 
@@ -117,8 +138,11 @@ written — the per-line split only shapes the in-product notes.
 | `apps/api/CHANGELOG.md`, `apps/web/CHANGELOG.md` | generated technical changelog, grouped by bump |
 | `apps/api/manifest.template.yml` | the manifest the build fills with the version (`version:` is a placeholder) |
 | `apps/api/scripts/buildManifest.mjs` | writes `build/manifest.yml` from the template + `package.json` version; fails on api/web version drift |
-| `scripts/buildReleaseNotes.mjs` | assembles `apps/api/releases/<version>.md` from the tagged core changesets |
+| `scripts/buildReleaseNotes.mjs` | assembles `<unit>/releases/<version>.md` from the tagged changesets, for the core and every app |
+| `scripts/syncAppManifests.mjs` | writes each app's bumped `package.json` version into its `manifest.yml` |
 | `apps/api/releases/<version>.md` | in-product release notes, audience-split, shipped in the image |
+| `apps/herp-apps/<app>/manifest.yml` | an app's version of record — what it registers under and what updates compare |
+| `apps/herp-apps/<app>/releases/<version>.md` | an app's release notes, shown in its install/update review |
 
 ## Why not one tool for everything
 

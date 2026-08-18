@@ -3,7 +3,8 @@
     "version": "1.0.0",
     "type": "module",
     "description": "An App that integrates other systems by database synchronization",
-    "main": "index.js",
+    "private": true,
+  "main": "index.js",
     "scripts": {
         "dev": "tsx watch src/index.ts",
         "build": "tsc -p tsconfig.json",
