@@ -1,5 +1,20 @@
 # api
 
+## 0.6.3
+
+### Patch Changes
+
+-  🕒 **The timeline shows what actually changed.** A change inside an embedded document or a list is now reported down to the single field it touched — `Positions → #1 → Amount: 10 → 11` — rendered with that field's own formatting, instead of printing the whole record into the feed. Entries recorded earlier benefit too.
+- ⚡ **Live updates stay connected when apps are installed.** An installed app's proxy could take over the core's realtime connection, which left clients retrying with "Server is not available"; core realtime and app interfaces now use separate channels.
+- 🔐 **A tidier sign-in.** The login screen now matches the installer, with the herp wordmark above the card.
+- 🔌 **Expose an app to the outside.** App developers declare the ports their app serves in its `manifest.yml`, and admins map each one to a host port from the app's management view — so services such as WebDAV file access can be reached directly instead of only through the core.
+- 🎨 **Label a record once, everywhere it is referenced.** An entity can now carry a default reference label — an expression over its own fields, picked from the pill selector — and every reference to that type follows it, instead of configuring the label on each widget or living with the generic title/name guess.
+- 🧩 **Data input per field.** A form can enable the expression pill picker for individual fields instead of all of them, and it now also reaches widgets that bring their own data input.
+- 🔀 **Workflow designer saves dialog-button changes.** Toggling whether a button of an Ask-user-input node submits the form values no longer went unnoticed by the save gate, and removing a button no longer brought it back.
+- 🔄 **Core self-update reaches the database again.** The update candidate is attached to the same Docker networks as the running core, so an update no longer fails on an isolated container.
+- 🛠️ Fixed the deployment CLI commands and the documented deploy steps; added a type-check gate for the web app.
+- 🧹 Split the apps module into per-concern files (container, install, registration, update) with their specs alongside.
+
 ## 0.6.2
 
 ### Patch Changes
