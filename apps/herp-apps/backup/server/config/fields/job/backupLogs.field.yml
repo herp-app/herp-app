@@ -2,7 +2,7 @@
 ---
 type: field
 fieldType: string
-bundle: Bundle.6124a4aa8788c5b5028d333b
+bundle: Bundle.6438f93c9893109d5aaa5aea
 name: backupLogs
 label: Logs
 description: Output generated from Backup processes
@@ -13,7 +13,7 @@ _hid: Field__string.644282545103f726a0309010
 ---
 _hid: FieldWidget.64428271942cef8bd3d0d5e8
 type: fieldWidget
-bundle: Bundle.6124a4aa8788c5b5028d333b
+bundle: Bundle.6438f93c9893109d5aaa5aea
 name: backupLogsMultiLineWidget
 label: Backup Logs Multiline
 forField: Field__string.644282545103f726a0309010
