@@ -1,17 +1,28 @@
 import type { IApp, IAppManifestIngress, IAppPublishedPort, ISchema, IValues } from "herp-types";
-import { useState } from "react";
+import type { FormActionRef } from "../../../components/forms/FormAction";
+import { useMemo, useRef, useState } from "react";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Alert, Card, CardContent, CardHeader, Typography } from "@mui/material";
+import { Alert, Box, Typography } from "@mui/material";
+import { LoadingButton } from "@mui/lab";
 import Config from "../../../Config";
 import Form from "../../../components/forms/Form";
-import T, { useT } from "../../../components/translation/Translation";
+import { Modal } from "../../../app/modal/Modal";
+import { useT } from "../../../components/translation/Translation";
 import generateTemporaryHid from "../../../utils/generateTemporaryHid";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 const PORTS_FORM_HID = generateTemporaryHid("Form");
 
-type PortsResponse = { ingress: Array<IAppManifestIngress>; published: Array<IAppPublishedPort> };
+export type PortsResponse = { ingress: Array<IAppManifestIngress>; published: Array<IAppPublishedPort> };
+
+/** The react-query key both the lifecycle card's summary and this editor read — one cache entry,
+ *  so a save here updates the line that shows the mapping there. */
+export const portsQueryKey = (appId: string): [string] => [`/apps/${appId}/ports`];
+
+/** How one mapping reads in a list: what the host offers → what the container listens on. */
+export const formatPort = (port: IAppPublishedPort): string =>
+    `${port.bindAddress ? `${port.bindAddress}:` : ""}${port.host} → ${port.container}/${port.protocol ?? "tcp"}`;
 
 const messageOf = (e: unknown, fallback: string): string => {
     if (Axios.isAxiosError(e)) {
@@ -74,32 +85,46 @@ function portFields(entry: IAppManifestIngress): ISchema[string] {
  * under, and on which interface, is the only part that has to fit the machine it runs on, and
  * that is the operator's knowledge, not the author's.
  *
- * Nothing here restarts anything. Docker cannot rebind a running container, so a saved mapping
- * takes effect when the container is next created — which is the redeploy right next to this card.
+ * Rendered as a modal off the lifecycle card, because that is where the mapping is shown and
+ * where the redeploy lives: docker cannot rebind a running container, so a saved mapping takes
+ * effect when the container is next created — which is why saving comes in two flavours, one of
+ * them "and redeploy", and that one leaves.
  */
-export default function AppManagePorts({ app }: { app: IApp }) {
+export default function AppManagePorts({
+    app, open, onClose, onRedeploy,
+}: {
+    app: IApp;
+    open: boolean;
+    onClose: () => void;
+    /** Recreates the container — the lifecycle card's redeploy, so the run shows up in its state. */
+    onRedeploy: () => Promise<void>;
+}) {
     const t = useT();
     const appId = app._hid.toString();
     const [error, setError] = useState<string>();
     const [saved, setSaved] = useState(false);
+    const [busy, setBusy] = useState<"save" | "saveRedeploy">();
+    const actionRef = useRef<FormActionRef>(null);
+    // What the pending submit is for. A ref, not state: the Form's submit callback is invoked
+    // from `saved()` and would otherwise read the value as it was when the form last rendered.
+    const intent = useRef<"save" | "saveRedeploy">("save");
 
     const { data, refetch } = useQuery<PortsResponse>(
-        [`/apps/${appId}/ports`],
-        { enabled: Boolean(app.managed), refetchOnWindowFocus: false, retry: false },
+        portsQueryKey(appId),
+        { enabled: open && Boolean(app.managed), refetchOnWindowFocus: false, retry: false },
     );
 
-    const ingress = data?.ingress ?? [];
-    const published = data?.published ?? [];
+    const ingress = useMemo(() => data?.ingress ?? [], [data]);
+    const published = useMemo(() => data?.published ?? [], [data]);
 
-    // An app that asks for nothing gets no card — an empty "Ports" heading reads as a setting
-    // somebody forgot to fill in.
-    if (!app.managed || !ingress.length) {
-        return null;
-    }
+    // Built once per answer from the server, not per render: the schema carries freshly generated
+    // field hids, so rebuilding it while the operator types would remount the inputs under them.
+    const schema = useMemo(
+        () => Object.fromEntries(ingress.map((entry) => [keyOf(entry), portFields(entry)])) as unknown as ISchema,
+        [ingress],
+    );
 
-    const schema = Object.fromEntries(ingress.map((entry) => [keyOf(entry), portFields(entry)])) as unknown as ISchema;
-
-    const values = {
+    const values = useMemo(() => ({
         _hid: "",
         ...Object.fromEntries(ingress.map((entry) => {
             const current = published.find(
@@ -107,7 +132,11 @@ export default function AppManagePorts({ app }: { app: IApp }) {
             );
             return [keyOf(entry), { host: current?.host, bindAddress: current?.bindAddress ?? "" }];
         })),
-    } as unknown as IValues;
+    } as unknown as IValues), [ingress, published]);
+
+    if (!open || !ingress.length) {
+        return null;
+    }
 
     const submit = async (submitted: IValues) => {
         setError(undefined);
@@ -131,21 +160,38 @@ export default function AppManagePorts({ app }: { app: IApp }) {
 
         try {
             await Axios.put(`${Config.backend_uri}/apps/${appId}/ports`, { ports });
-            setSaved(true);
             await refetch();
+            if (intent.current === "saveRedeploy") {
+                await onRedeploy();
+                onClose();
+                return;
+            }
+            setSaved(true);
         } catch (e) {
             setError(messageOf(e, "Could not save the ports"));
         }
     };
 
+    const save = (mode: "save" | "saveRedeploy") => {
+        intent.current = mode;
+        setBusy(mode);
+        actionRef.current?.saved(() => setBusy(undefined));
+    };
+
     return (
-        <Card>
-            <CardHeader
-                title={<T>Ports</T>}
-                titleTypographyProps={{ variant: "h4", component: "h2" }}
-                subheader={t("What this app asks to have reachable from outside herp. Nothing is open until you map it.")}
-            />
-            <CardContent>
+        <Modal
+            open={open}
+            label={t("Manage ports")}
+            size="md"
+            showApply={false}
+            canClose={() => busy === undefined}
+            onClose={onClose}
+        >
+            <Box sx={{ p: 2 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                    {t("What this app asks to have reachable from outside herp. Nothing is open until you map it.")}
+                </Typography>
+
                 {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
                 {saved && (
                     <Alert severity="info" sx={{ mb: 2 }}>
@@ -159,15 +205,37 @@ export default function AppManagePorts({ app }: { app: IApp }) {
                             {t("This app states it needs a port to be reachable — without one it runs, but nothing outside herp can reach it.")}
                         </Typography>
                     )}
+
                 <Form
                     hid={PORTS_FORM_HID}
                     name="appPublishedPorts"
                     schema={schema}
                     publishContext={false}
                     values={values}
+                    actionRef={actionRef}
+                    showSaveButton={false}
                     onSubmit={submit}
                 />
-            </CardContent>
-        </Card>
+
+                <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 1, mt: 2 }}>
+                    <LoadingButton
+                        variant="outlined"
+                        loading={busy === "save"}
+                        disabled={busy !== undefined}
+                        onClick={() => save("save")}
+                    >
+                        {t("Save")}
+                    </LoadingButton>
+                    <LoadingButton
+                        variant="contained"
+                        loading={busy === "saveRedeploy"}
+                        disabled={busy !== undefined}
+                        onClick={() => save("saveRedeploy")}
+                    >
+                        {t("Save & redeploy")}
+                    </LoadingButton>
+                </Box>
+            </Box>
+        </Modal>
     );
 }

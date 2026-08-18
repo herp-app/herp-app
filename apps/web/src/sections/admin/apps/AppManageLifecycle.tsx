@@ -1,4 +1,5 @@
 import type { IApp } from "herp-types";
+import type { PortsResponse } from "./AppManagePorts";
 import { useState } from "react";
 import Axios from "axios";
 import { useQuery } from "@tanstack/react-query";
@@ -14,10 +15,12 @@ import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import PublishedWithChangesIcon from "@mui/icons-material/PublishedWithChanges";
 import ReplayIcon from "@mui/icons-material/Replay";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import SettingsEthernetIcon from "@mui/icons-material/SettingsEthernet";
 import Config from "../../../Config";
 import T, { useT } from "../../../components/translation/Translation";
 import { Modal } from "../../../app/modal/Modal";
 import AppInstallProgress from "./AppInstallProgress";
+import AppManagePorts, { formatPort, portsQueryKey } from "./AppManagePorts";
 
 type LifecycleAction = "start" | "stop" | "restart" | "redeploy";
 
@@ -60,6 +63,16 @@ export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onCh
         { enabled: Boolean(app.managed), refetchInterval: 5000, refetchOnWindowFocus: false, retry: false },
     );
     const containerState = live?.state ?? app.containerStatus;
+
+    // Ports belong to the container, so they are read and edited where the container is: the
+    // mapping as a line among container and image, the editing behind the button next to redeploy
+    // — which is what a changed mapping needs to take effect.
+    const [portsOpen, setPortsOpen] = useState(false);
+    const { data: ports } = useQuery<PortsResponse>(
+        portsQueryKey(appId),
+        { enabled: Boolean(app.managed), refetchOnWindowFocus: false, retry: false },
+    );
+    const published = ports?.published ?? [];
 
     // Drift repair.
     const [reapplying, setReapplying] = useState(false);
@@ -178,6 +191,23 @@ export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onCh
                                     <Divider />
                                 </>
                             )}
+                            {/* No mapping, no line: an empty "Ports" row reads as a setting
+                                somebody forgot to fill in. */}
+                            {published.length > 0 && (
+                                <>
+                                    <ListItem sx={{ display: "flex", justifyContent: "space-between", py: 0.5, gap: 2 }}>
+                                        <Typography variant="body2" color="text.secondary"><T>Ports</T></Typography>
+                                        <Box sx={{ textAlign: "right" }}>
+                                            {published.map((port) => (
+                                                <Typography key={`${port.container}/${port.protocol ?? "tcp"}`} variant="body2">
+                                                    {formatPort(port)}
+                                                </Typography>
+                                            ))}
+                                        </Box>
+                                    </ListItem>
+                                    <Divider />
+                                </>
+                            )}
                         </List>
 
                         <Box sx={{ display: "flex", gap: 1, mt: 2, flexWrap: "wrap" }}>
@@ -229,7 +259,31 @@ export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onCh
                                     </LoadingButton>
                                 </span>
                             </Tooltip>
+                            {/* Only for an app that asks for a port at all — there is nothing to
+                                manage for one that never wanted to be reachable from outside. */}
+                            {Boolean(ports?.ingress?.length) && (
+                                <Tooltip title={<T>Map the ports this app asks for onto host ports. A changed mapping is bound when the container is next created.</T>}>
+                                    <span>
+                                        <Button
+                                            variant="outlined"
+                                            size="small"
+                                            startIcon={<SettingsEthernetIcon />}
+                                            disabled={containerBusy}
+                                            onClick={() => setPortsOpen(true)}
+                                        >
+                                            {t("Manage ports")}
+                                        </Button>
+                                    </span>
+                                </Tooltip>
+                            )}
                         </Box>
+
+                        <AppManagePorts
+                            app={app}
+                            open={portsOpen}
+                            onClose={() => setPortsOpen(false)}
+                            onRedeploy={() => runContainerAction("redeploy")}
+                        />
 
                         <Divider sx={{ my: 2 }} />
                     </>
