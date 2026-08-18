@@ -1,7 +1,7 @@
 # Backup: build & deploy runbook
 
 The operational steps for both halves of the backup system: the **app** the core runs
-(`registry.his/herp/backup`), and the **client** that runs on every machine being backed up
+(`registry.his/herp-apps/backup`), and the **client** that runs on every machine being backed up
 (`registry.his/backup-client`). For the core's own release flow see
 [../../../docs/DEPLOY.md](../../../docs/DEPLOY.md) — the build-host prerequisites below are the same ones.
 
@@ -11,11 +11,6 @@ is backed up — including, usually, the herp server itself).
 
 ## Prerequisites (build host)
 
-- `registry.his` reachable with write access, presenting its **own** TLS certificate. Verify:
-  ```bash
-  echo | openssl s_client -connect <ip>:443 -servername registry.his | openssl x509 -noout -subject
-  ```
-  `CN=TRAEFIK DEFAULT CERT` means the registry's router is not active and every push will fail.
 - A buildx builder on the `docker-container` driver (`docker buildx ls` → e.g. `xbuilder`) that
   **trusts the internal `*.his` root CA**. The BuildKit container has its own trust store; the steps
   to add the CA are in [../../../docs/DEPLOY.md](../../../docs/DEPLOY.md).
@@ -29,8 +24,8 @@ The build context is the **repo root** — the app depends on the `herp-app` / `
 docker buildx build --builder xbuilder \
   --platform linux/amd64,linux/arm64 \
   -f apps/herp-apps/backup/server/Dockerfile \
-  -t registry.his/herp/backup:1.0.0 \
-  -t registry.his/herp/backup:latest \
+  -t registry.his/herp-apps/backup:<version> \
+  -t registry.his/herp-apps/backup:latest \
   --push .
 ```
 
@@ -55,7 +50,7 @@ Self-contained: its own `package.json`, no workspace packages, so the context is
 docker buildx build --builder xbuilder \
   --platform linux/amd64,linux/arm64 \
   -f apps/herp-apps/backup/client/Dockerfile \
-  -t registry.his/backup-client:2.0.0 \
+  -t registry.his/backup-client:<version> \
   -t registry.his/backup-client:latest \
   --push apps/herp-apps/backup/client
 ```
@@ -68,7 +63,7 @@ tells an old client from a current one.
 
 Nothing of the app runs until the last of these steps.
 
-1. **Apps → Add**, image `registry.his/herp/backup:1.0.0`. The core pulls it and reads the package
+1. **Apps → Add**, image `registry.his/herp-apps/backup`. The core pulls it and reads the package
    out of the image without starting it. The alias it derives (`backup`) becomes the container name,
    its network alias and the name of its folder on the host — keep it.
 2. **Review & install.** The review lists the permissions and the port the app asks for. Installing
@@ -85,7 +80,7 @@ Nothing of the app runs until the last of these steps.
    {
      "app": {
        "connection": { "...": "written by the install" },
-       "app": {
+       "app": { 
          "enrollmentToken": "<a long random secret>",
          "staleJobMinutes": 15
        }
