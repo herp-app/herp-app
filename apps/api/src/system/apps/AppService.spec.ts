@@ -1659,6 +1659,107 @@ describe('AppService Tests', () => {
             });
 
 
+            // Ingress is the app asking; publishing is the operator answering. The tests below are
+            // about who decides what: the app names the listener, never the host port, and nothing
+            // it says opens anything by itself.
+            describe('published ports', () => {
+
+                /** Re-state the image manifest with an ingress declaration. */
+                const withIngress = (ingress: Array<Record<string, unknown>>) => {
+                    runtime.imageFiles.set(IMAGE, new Map([[`${WORKDIR}/manifest.yml`, [{
+                        name: 'manifest.yml',
+                        content: yaml.dump({
+                            name: 'shipping-svc',
+                            label: 'Shipping',
+                            hid: 'App.5e464570b8bb5fe826744444',
+                            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                            version: '1.0.0',
+                            ingress,
+                        }),
+                    }]]]));
+                };
+
+
+                it('publishes nothing for an app whose ports nobody mapped', async () => {
+                    withIngress([{ port: 6100, label: 'WebDAV endpoint' }]);
+                    const { app, id } = await install();
+
+                    const container = runtime.getContainer(String(app.getAppById(id).values.containerId));
+                    expect(container?.spec.ports).toBeUndefined();
+                });
+
+
+                // The mapping is the operator's, and it reaches docker exactly as given — including
+                // the interface, which is what keeps one app off the outward-facing network.
+                it('binds a mapped port on the interface the operator named, at the next container run', async () => {
+                    withIngress([{ port: 6100, label: 'WebDAV endpoint' }]);
+                    const { app, id } = await install();
+
+                    await app.setPublishedPorts(id, [{ container: 6100, host: 8443, bindAddress: '10.0.0.5' }]);
+                    const { containerId } = await app.redeployService(id);
+
+                    expect(runtime.getContainer(containerId)?.spec.ports).toEqual([
+                        { container: 6100, host: 8443, protocol: 'tcp', bindAddress: '10.0.0.5' },
+                    ]);
+                });
+
+
+                it('refuses a port the app does not serve', async () => {
+                    withIngress([{ port: 6100, label: 'WebDAV endpoint' }]);
+                    const { app, id } = await install();
+
+                    await expect(app.setPublishedPorts(id, [{ container: 22, host: 22 }]))
+                        .rejects.toThrow(/does not serve 22\/tcp/);
+                });
+
+
+                it('refuses a host port that is not one', async () => {
+                    withIngress([{ port: 6100, label: 'WebDAV endpoint' }]);
+                    const { app, id } = await install();
+
+                    await expect(app.setPublishedPorts(id, [{ container: 6100, host: 70000 }]))
+                        .rejects.toThrow(/is not a host port/);
+                });
+
+
+                // Docker would refuse this too — when the container is created, with the old one
+                // already gone. Here it is a message in a form instead of a failed deployment.
+                it('refuses a host port another app already publishes, unless they bind different interfaces', async () => {
+                    withIngress([{ port: 6100, label: 'WebDAV endpoint' }]);
+                    const { app, id } = await install();
+                    await app.setPublishedPorts(id, [{ container: 6100, host: 8443, bindAddress: '10.0.0.5' }]);
+
+                    const other = 'ghcr.io/acme/backup:1.0.0';
+                    runtime.workingDirectories.set(other, WORKDIR);
+                    runtime.imageFiles.set(other, new Map([[`${WORKDIR}/manifest.yml`, [{
+                        name: 'manifest.yml',
+                        content: yaml.dump({
+                            name: 'backup-svc',
+                            label: 'Backup',
+                            hid: 'App.5e464570b8bb5fe826745555',
+                            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                            version: '1.0.0',
+                            ingress: [{ port: 6100, label: 'Backup client API' }],
+                        }),
+                    }]]]));
+                    const { provisioningId } = app.addManagedApp({ image: other, name: 'backup-svc' });
+                    await app.awaitProvisioning(provisioningId);
+                    const backupId = app.getApps().data.find((entry) => entry.name === 'backup-svc')!._hid.toString();
+
+                    // Same interface: taken. "All interfaces" overlaps with the bound one, so it is
+                    // taken as well — which is exactly why an unbound default collides most.
+                    await expect(app.setPublishedPorts(backupId, [{ container: 6100, host: 8443, bindAddress: '10.0.0.5' }]))
+                        .rejects.toThrow(/already published by/);
+                    await expect(app.setPublishedPorts(backupId, [{ container: 6100, host: 8443 }]))
+                        .rejects.toThrow(/already published by/);
+
+                    // A different interface is a different binding — docker allows it, so this does.
+                    await expect(app.setPublishedPorts(backupId, [{ container: 6100, host: 8443, bindAddress: '192.168.0.9' }]))
+                        .resolves.toBeDefined();
+                });
+            });
+
+
             // A consent recorded under the old integrity format can never verify — the message must
             // say that, not claim the package changed.
             it('names the legacy consent format instead of claiming the package changed', async () => {

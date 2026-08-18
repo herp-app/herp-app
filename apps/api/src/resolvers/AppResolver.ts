@@ -1,4 +1,5 @@
 import type { IApp } from '../system/apps/App.js';
+import type { IAppPublishedPort } from 'herp-types';
 import type { ISchema } from '../system/schemas/ISchema.js';
 import type { IListResponse, IListSort } from '../system/utils/query/IQuery.js';
 import type { IFilter } from '../system/filters/Filter.js';
@@ -359,6 +360,36 @@ class AppResolver {
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
         return await AppService.getInstance().redeployService(id);
+    }
+
+    /**
+     * What the app asks to have reachable from outside, and what is published for it today.
+     *
+     * Read-level: it says what the image declares and what this host does about it, and opens
+     * nothing — the same permission that lets an operator look at an app at all.
+     */
+    public async getPorts(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const service = AppService.getInstance();
+        return {
+            ingress: await service.getIngress(id),
+            published: service.getAppById(id)?.values.publishedPorts ?? [],
+        };
+    }
+
+    /**
+     * Decide which of an app's ports are published on the docker host, where and on which interface.
+     *
+     * Install-level: opening a port on the host is the same class of decision as installing the
+     * app that asked for it — and the operator is the only one who may make it.
+     */
+    public async setPorts(id: string, ports: Array<IAppPublishedPort>, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return (await AppService.getInstance().setPublishedPorts(id, ports)).cloneValues();
     }
 
     /**

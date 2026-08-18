@@ -215,6 +215,67 @@ export default class AppSchema extends Schema {
             }),
         );
 
+        // The operator's answer to what the manifest asks for under `ingress`. Nothing here comes
+        // from the app: it names the listener, the operator names the host port and interface.
+        this.setField(
+            'publishedPorts',
+            new FieldMultiple({
+                type: 'field',
+                fieldType: 'multiple',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'publishedPorts',
+                label: 'Published Ports',
+                description: 'Ports of this app the operator publishes on the docker host — applied when the container is next created',
+                optional: true,
+                // A document, not a block: a mapping is container port AND host port together,
+                // where a block would be an exclusive choice between them.
+                items: {
+                    type: 'field',
+                    fieldType: 'document',
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    name: 'publishedPort',
+                    label: 'Published Port',
+                    description: 'One host→container port mapping',
+                    fields: {
+                        container: {
+                            type: 'field',
+                            fieldType: 'number',
+                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                            name: 'container',
+                            label: 'Container Port',
+                            description: 'The port inside the container — one the app declares as ingress',
+                        },
+                        host: {
+                            type: 'field',
+                            fieldType: 'number',
+                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                            name: 'host',
+                            label: 'Host Port',
+                            description: 'The port on the docker host it is published as',
+                        },
+                        bindAddress: {
+                            type: 'field',
+                            fieldType: 'string',
+                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                            name: 'bindAddress',
+                            label: 'Bind Address',
+                            description: 'Host interface to bind to — empty means all of them',
+                            optional: true,
+                        },
+                        protocol: {
+                            type: 'field',
+                            fieldType: 'string',
+                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                            name: 'protocol',
+                            label: 'Protocol',
+                            description: 'tcp or udp — follows the app\'s ingress declaration',
+                            optional: true,
+                        },
+                    },
+                },
+            }),
+        );
+
         this.setField(
             'containerId',
             new FieldString({

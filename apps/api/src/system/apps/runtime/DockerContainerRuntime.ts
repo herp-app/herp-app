@@ -145,15 +145,26 @@ export default class DockerContainerRuntime implements IContainerRuntime {
         const network = spec.network ?? this._network;
         const env = spec.env ? Object.entries(spec.env).map(([key, value]) => `${key}=${value}`) : undefined;
 
+        // Docker keys a binding by "<port>/<protocol>", and a HostIp of "" means every interface —
+        // which is what an operator who named no address asked for. Exposed alongside the binding
+        // so `docker ps` and an image without an EXPOSE line still show what is published.
+        const portKey = (p: { container: number; protocol?: 'tcp' | 'udp' }) => `${p.container}/${p.protocol ?? 'tcp'}`;
+
         const createOptions: Docker.ContainerCreateOptions = {
             Image: spec.image,
             name: spec.name,
             Env: env,
+            ExposedPorts: spec.ports?.length
+                ? Object.fromEntries(spec.ports.map((p) => [portKey(p), {}]))
+                : undefined,
             HostConfig: {
                 NetworkMode: network,
                 PortBindings: spec.ports?.length
                     ? Object.fromEntries(
-                          spec.ports.map((p) => [`${p.container}/tcp`, [{ HostPort: String(p.host) }]]),
+                          spec.ports.map((p) => [
+                              portKey(p),
+                              [{ HostIp: p.bindAddress ?? '', HostPort: String(p.host) }],
+                          ]),
                       )
                     : undefined,
                 // Bind-mount the app's persistent config folder (credentials survive recreation).

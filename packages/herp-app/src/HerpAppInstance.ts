@@ -12,12 +12,47 @@ type EventListener = {
 
 export { HerpAppConfiguration };
 
+/**
+ * The port an app serves the outside world on, when it does not say otherwise.
+ *
+ * A different range from the core-facing 6100 on purpose: the two are told apart at a glance, in a
+ * firewall rule as much as in a log line, and no off-by-one turns the internal port into the
+ * published one. An app that serves nobody outside never opens it at all.
+ */
+export const DEFAULT_PUBLIC_PORT = 7100;
+
 
 export default class HerpAppInstance {
 
     private _fastify: FastifyInstance<Server<typeof IncomingMessage, typeof ServerResponse>, IncomingMessage, ServerResponse<IncomingMessage>, FastifyBaseLogger, FastifyTypeProviderDefault>;
     get fastify() {
         return this._fastify;
+    }
+
+    private _publicFastify?: FastifyInstance<Server<typeof IncomingMessage, typeof ServerResponse>, IncomingMessage, ServerResponse<IncomingMessage>, FastifyBaseLogger, FastifyTypeProviderDefault>;
+    /**
+     * The listener for everything that is NOT herp — created the moment an app first asks for it.
+     *
+     * A second server rather than a second prefix, because the two differ in who may reach them.
+     * The listener above is the core's: it carries `/install`, which hands over credentials and is
+     * unauthenticated because only the core's own network can reach it. Publishing that port to
+     * satisfy a backup client would publish the handover with it. So an app that serves the outside
+     * serves it here, on its own port — the one its manifest declares as ingress and an operator
+     * maps — and this server carries nothing but what the author registered on it.
+     */
+    get publicFastify() {
+        if (!this._publicFastify) {
+            this._publicFastify = Fastify({
+                logger: false,
+                pluginTimeout: 60000,
+            });
+        }
+        return this._publicFastify;
+    }
+
+    /** Whether anything was registered on the public listener — nothing is started otherwise. */
+    get hasPublicRoutes(): boolean {
+        return this._publicFastify !== undefined;
     }
 
     private _eventListeners: {
@@ -36,7 +71,12 @@ export default class HerpAppInstance {
 
 
 
-    constructor(private _connector: HerpConnect, private _config: IApp, private _installationData: IAppInstallationData) {
+    constructor(
+        private _connector: HerpConnect,
+        private _config: IApp,
+        private _installationData: IAppInstallationData,
+        private _publicPort?: number,
+    ) {
         this._fastify = Fastify({
             logger: false,
             pluginTimeout: 60000,
@@ -108,6 +148,15 @@ export default class HerpAppInstance {
     public async start() {
         console.log("Fastify Config ", this._config);
         await this._fastify.listen({ port: this._config.port, host: '0.0.0.0'});
+
+        // Only if the app actually serves the outside. An app that registered no public route
+        // opens no second port, so nothing of it can be published by accident.
+        if (this._publicFastify) {
+            const publicPort = this._publicPort ?? DEFAULT_PUBLIC_PORT;
+            await this._publicFastify.listen({ port: publicPort, host: '0.0.0.0' });
+            console.log("Public server listening on port", publicPort);
+        }
+
         await this.register();
         console.log("Server listening on port", this._config.port);
         

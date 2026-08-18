@@ -3,7 +3,7 @@ import type { ConnectionDetails } from "herp-connect";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
 import HerpAppConfiguration from "./HerpAppConfiguration.js";
-import HerpAppInstance from "./HerpAppInstance.js";
+import HerpAppInstance, { DEFAULT_PUBLIC_PORT } from "./HerpAppInstance.js";
 import * as Path from 'path';
 import * as Fs from 'fs';
 import { IncomingMessage, ServerResponse } from "http";
@@ -23,6 +23,13 @@ export interface IAppConfiguration<C = {}> {
       host: string;
       routePrefix?: string;
       ui_base_path?: string;
+      /**
+       * The port public routes are served on — the one an app's manifest declares as ingress.
+       *
+       * Only listened on when the app registers public routes; see {@link HerpApp.publicRoutes}.
+       * Defaults to {@link DEFAULT_PUBLIC_PORT}.
+       */
+      publicPort?: number;
     }
     app: {
         id: string;
@@ -151,6 +158,7 @@ export default class HerpApp<AppConfiguration = {}> {
             server: {
                 port: 6100,
                 host: "localhost",
+                publicPort: DEFAULT_PUBLIC_PORT,
             }
         });
 
@@ -178,7 +186,8 @@ export default class HerpApp<AppConfiguration = {}> {
                 port: this._configuration.get().server.port,
                 ...appInformation,
             },
-        installationData);
+        installationData,
+        this._configuration.get().server.publicPort);
 
         // Handle after installation logic like saving api key and secret to config
         this._app.on("installed", (data) => {
@@ -257,6 +266,30 @@ export default class HerpApp<AppConfiguration = {}> {
 
             done();
         }, { prefix: this._configuration.get().server.routePrefix ?? "" });
+    }
+
+    /**
+     * Routes for everything that is not herp — a client on another machine, a mount in a file
+     * manager, a webhook someone posts to.
+     *
+     * They live on a second listener, on `server.publicPort`, and that separation is the point:
+     * the core-facing port carries `/install`, which hands out and takes credentials without
+     * authenticating, because only the core's network reaches it. Publishing that port to serve an
+     * outside client would publish the handover too. This server carries nothing but what is
+     * registered here — no install, no health, no tasks — so an operator publishing the port
+     * publishes exactly the app's own surface, and nothing of the SDK's.
+     *
+     * Authentication is the app's own business here; nothing about this port is trusted. Declare
+     * the port in the manifest under `ingress` so the operator is asked about it; until they map
+     * it, the listener is reachable from the app network only.
+     */
+    public publicRoutes(register: (instance: FastifyInstance<RawServerDefault, IncomingMessage, ServerResponse<IncomingMessage>, FastifyBaseLogger, FastifyTypeProvider>) => void) {
+        this._app.publicFastify.register(function (instance, opts, done) {
+
+            register(instance);
+
+            done();
+        });
     }
 
     public task<Start, Status = Start, Done = Start, Abort = Start> (taskConfiguration: IAppTask): HerpAppTask<Start, Status, Done, Abort> {

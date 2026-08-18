@@ -255,6 +255,7 @@ export default function AppInstallReview({ data, nodes = [] }: { data: IAppRevie
     const releases = data.releaseNotes ?? [];
     const permissions = data.permissions ?? [];
     const migrations = data.migrations ?? [];
+    const ingress = data.manifest?.ingress ?? [];
     const configurationBundles = groupByBundle(data.configurations ?? []);
     const changes: ChangeMap = new Map((data.changes ?? []).map((change) => [change.hid, change.kind]));
 
@@ -263,6 +264,7 @@ export default function AppInstallReview({ data, nodes = [] }: { data: IAppRevie
     // only content is "nothing changed for you" is a legitimate release.
     const deliversNothing = releases.length === 0
         && permissions.length === 0
+        && ingress.length === 0
         && nodes.length === 0
         && configurationBundles.length === 0
         && migrations.length === 0;
@@ -313,6 +315,48 @@ export default function AppInstallReview({ data, nodes = [] }: { data: IAppRevie
                                         </TableRow>
                                     );
                                 })}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                </Box>
+            )}
+
+            {ingress.length > 0 && (
+                <Box>
+                    <Typography variant="subtitle2" gutterBottom>{t("Following ports it wants reachable")}</Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+                        {t("Asking, not taking: nothing is opened by installing. Decide per port under Ports on this app's page.")}
+                    </Typography>
+                    <TableContainer>
+                        <Table size="small">
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell>{t("Port")}</TableCell>
+                                    <TableCell>{t("Purpose")}</TableCell>
+                                    <TableCell>{t("Needed")}</TableCell>
+                                </TableRow>
+                            </TableHead>
+                            <TableBody>
+                                {ingress.map((entry, index) => (
+                                    <TableRow key={index} hover>
+                                        <TableCell>
+                                            <Chip size="small" variant="outlined" label={`${entry.port}/${entry.protocol ?? "tcp"}`} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Typography variant="body2">{entry.label}</Typography>
+                                            {entry.description && (
+                                                <Typography variant="caption" color="text.secondary">{entry.description}</Typography>
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <Chip
+                                                size="small"
+                                                color={entry.required === false ? "default" : "warning"}
+                                                label={entry.required === false ? t("Optional") : t("Required")}
+                                            />
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
                             </TableBody>
                         </Table>
                     </TableContainer>

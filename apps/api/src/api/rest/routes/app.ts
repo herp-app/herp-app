@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { IApp } from '../../../system/apps/App.js';
+import type { IAppPublishedPort } from 'herp-types';
 import AppResolver from '../../../resolvers/AppResolver.js';
 import { buildQueryParameters } from '../../../system/utils/query/QueryUtils.js';
 import AppError from '../../../system/apps/AppError.js';
@@ -344,6 +345,95 @@ export function routeApps(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             try {
                 const result = await AppResolver.getInstance().uninstallService(request.params.id, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'GET',
+        url: '/api/apps/:id/ports',
+        schema: {
+            description: 'What the app asks to have reachable from outside (its manifest ingress) and what this host publishes for it today',
+            tags: ['apps'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await AppResolver.getInstance().getPorts(request.params.id, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string }; Body: { ports: Array<IAppPublishedPort> } }>({
+        method: 'PUT',
+        url: '/api/apps/:id/ports',
+        schema: {
+            description: 'Publish (or stop publishing) the app\'s ports on the docker host. Takes effect when the container is next created — redeploy to apply.',
+            tags: ['apps'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+            body: {
+                type: 'object',
+                properties: {
+                    ports: {
+                        type: 'array',
+                        items: {
+                            type: 'object',
+                            properties: {
+                                container: { type: 'number' },
+                                host: { type: 'number' },
+                                bindAddress: { type: 'string' },
+                                protocol: { type: 'string', enum: ['tcp', 'udp'] },
+                            },
+                            required: ['container', 'host'],
+                            additionalProperties: false,
+                        },
+                    },
+                },
+                required: ['ports'],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await AppResolver.getInstance().setPorts(request.params.id, request.body.ports, request.User);
                 reply.status(200).send(result);
             } catch (e) {
                 if (e instanceof AppError) {

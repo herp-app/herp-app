@@ -114,6 +114,45 @@ describe("appManifest", () => {
 
             expect(() => readManifest(workdir)).toThrow(/not semantic/);
         });
+
+
+        it("reads the ports the app asks to have reachable", () => {
+            const workdir = appFolder({
+                'manifest.yml': `${MANIFEST}\ningress:\n  - port: 6100\n    label: WebDAV endpoint\n  - port: 6200\n    label: Metrics\n    protocol: udp\n    required: false\n`,
+            });
+
+            expect(readManifest(workdir).ingress).toEqual([
+                { port: 6100, label: 'WebDAV endpoint' },
+                { port: 6200, label: 'Metrics', protocol: 'udp', required: false },
+            ]);
+        });
+
+
+        // The author can still fix this; the operator, staring at a container that refuses to be
+        // created on their host, cannot.
+        it("rejects an ingress port that is not a port", () => {
+            const workdir = appFolder({ 'manifest.yml': `${MANIFEST}\ningress:\n  - port: 70000\n    label: Nope\n` });
+
+            expect(() => readManifest(workdir)).toThrow(/is not a port number/);
+        });
+
+
+        // The label is the whole of what an operator has to decide on — a port number alone says
+        // nothing about whether opening it is a good idea.
+        it("rejects an ingress entry without a label", () => {
+            const workdir = appFolder({ 'manifest.yml': `${MANIFEST}\ningress:\n  - port: 6100\n` });
+
+            expect(() => readManifest(workdir)).toThrow(/needs a label/);
+        });
+
+
+        it("rejects the same port declared twice and an unknown protocol", () => {
+            const twice = appFolder({ 'manifest.yml': `${MANIFEST}\ningress:\n  - port: 6100\n    label: One\n  - port: 6100\n    label: Two\n` });
+            expect(() => readManifest(twice)).toThrow(/declares 6100\/tcp twice/);
+
+            const protocol = appFolder({ 'manifest.yml': `${MANIFEST}\ningress:\n  - port: 6100\n    label: One\n    protocol: sctp\n` });
+            expect(() => readManifest(protocol)).toThrow(/neither "tcp" nor "udp"/);
+        });
     });
 
 

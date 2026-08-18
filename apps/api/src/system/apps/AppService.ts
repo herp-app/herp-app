@@ -1,7 +1,7 @@
 import type { IApp } from './App.js';
 import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
-import type { IAppTaskResponse, IAppHealth, IAppHealthStatus, IAppIcon, IAppMigration, IAppRelease, IAppReleaseImage, IAppManifest } from 'herp-types';
+import type { IAppTaskResponse, IAppHealth, IAppHealthStatus, IAppIcon, IAppManifestIngress, IAppMigration, IAppPublishedPort, IAppRelease, IAppReleaseImage, IAppManifest } from 'herp-types';
 import { Readable } from 'node:stream';
 import AssetService from '../assets/AssetService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
@@ -42,7 +42,7 @@ import { readFromEndpoint, readFromImage, readManifestFromImage } from './instal
 import { hasAppCredentials, internalApiAddress, removeAppCredentials, appConfigDirectory, writeAppCredentials } from './appCredentials.js';
 import { DEFAULT_CONFIGURATION_PATH, MANIFEST_FILE, releaseImageRefsOf, APP_NAME_PATTERN } from 'herp-types/app';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
-import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
+import type { ContainerSpec, IContainerRuntime } from './runtime/ContainerRuntime.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
 import * as Path from 'path';
 import { mkdir } from 'fs/promises';
@@ -1229,11 +1229,37 @@ class AppService {
             name: alias,
             network: runtimeConfig.network,
             env: this._containerEnvironment(alias, hostReachable),
-            ports: hostReachable ? [{ host: port, container: port }] : undefined,
+            ports: this._portsToPublish(app, hostReachable, port),
             configMount: { hostPath: configDir, containerPath: await this._configMountPath(app) },
         });
 
         return info.containerId;
+    }
+
+
+    /**
+     * What this container publishes on the host: what the operator opened, plus dev's own port.
+     *
+     * Two unrelated reasons to publish meet here. The operator's mapping is the app's own ingress —
+     * something outside herp has to reach it, and an operator agreed to exactly these ports on
+     * exactly these interfaces. The dev port is the core's: an api running off the docker network
+     * reaches a managed app only through the host, so its api port is published for that alone. The
+     * mapping wins if it happens to name the same container port, because it carries a bind address
+     * and the dev fallback does not.
+     */
+    private _portsToPublish(app: App, hostReachable: boolean, apiPort: number): ContainerSpec['ports'] {
+        const published = (app.values.publishedPorts ?? []).map((entry) => ({
+            container: Number(entry.container),
+            host: Number(entry.host),
+            ...(entry.bindAddress ? { bindAddress: String(entry.bindAddress) } : {}),
+            ...(entry.protocol ? { protocol: entry.protocol } : {}),
+        }));
+
+        if (hostReachable && !published.some((entry) => entry.container === apiPort)) {
+            published.push({ container: apiPort, host: apiPort });
+        }
+
+        return published.length ? published : undefined;
     }
 
 
@@ -2229,6 +2255,112 @@ class AppService {
                 throw error;
             }
         });
+    }
+
+
+    /**
+     * What an app asks to have reachable from outside — its manifest's ingress, as the image states it.
+     *
+     * Read from the image rather than remembered on the record, for the same reason the version is:
+     * the image is what will run, and a redeploy or an update can change what it asks for. An app
+     * that asks for nothing answers with nothing, and an unreadable image is an error the operator
+     * has to see — not silently "asks for nothing", which would look like consent.
+     */
+    public async getIngress(id: string): Promise<Array<IAppManifestIngress>> {
+        const app = this._getAppById(id);
+        if (!app.values.managed) {
+            return [];
+        }
+        const manifest = await readManifestFromImage(this._runtime, String(app.values.image ?? ''));
+        return manifest.ingress ?? [];
+    }
+
+
+    /**
+     * Publish (or stop publishing) an app's ports on the docker host — the operator's half of ingress.
+     *
+     * The app asked, in its manifest; this is the answer, and everything the app may not decide
+     * lives here: which host port, on which interface, and whether at all. Nothing is opened by
+     * installing — an empty list is the default and always a valid answer.
+     *
+     * Written to the record, applied when the container is next created. Deliberately not a restart:
+     * docker cannot rebind a running container, and quietly recreating one because a settings form
+     * was saved is not something an operator asked for. The redeploy is theirs to trigger.
+     */
+    public async setPublishedPorts(id: string, ports: Array<IAppPublishedPort>): Promise<App> {
+        const app = this._getAppById(id);
+        if (!app.values.managed) {
+            throw new AppError('badData', 'Only an app whose container the core runs can publish ports — an external app listens where its own host lets it.');
+        }
+
+        const declared = await this.getIngress(id);
+        const cleaned: Array<IAppPublishedPort> = [];
+
+        for (const entry of ports) {
+            const container = Number(entry.container);
+            const host = Number(entry.host);
+            const protocol = entry.protocol ?? 'tcp';
+
+            const match = declared.find((ingress) => ingress.port === container && (ingress.protocol ?? 'tcp') === protocol);
+            if (!match) {
+                throw new AppError(
+                    'badData',
+                    `This app does not serve ${container}/${protocol} — it declares ${declared.length ? declared.map((ingress) => `${ingress.port}/${ingress.protocol ?? 'tcp'}`).join(', ') : 'no ingress at all'}.`
+                    + ` Publishing a port nothing listens on would only open the host.`,
+                );
+            }
+            if (!Number.isInteger(host) || host < 1 || host > 65535) {
+                throw new AppError('badData', `"${entry.host}" is not a host port (1-65535).`);
+            }
+            if (cleaned.some((other) => other.container === container && (other.protocol ?? 'tcp') === protocol)) {
+                throw new AppError('badData', `${container}/${protocol} is mapped twice — a container port appears on the host once.`);
+            }
+
+            cleaned.push({
+                container,
+                host,
+                protocol,
+                ...(entry.bindAddress?.trim() ? { bindAddress: entry.bindAddress.trim() } : {}),
+            });
+        }
+
+        this._assertNoPortConflict(app, cleaned);
+
+        return await this._writeService(app, { publishedPorts: cleaned });
+    }
+
+
+    /**
+     * Refuse a mapping another app on this host already holds.
+     *
+     * Docker would refuse it too, but only when the container is created — which is during an
+     * install or a redeploy, with the old container already gone. Caught here it is a message in a
+     * settings form; caught there it is a failed deployment. Two bindings collide when they share
+     * host port and protocol AND their interfaces overlap — and "all interfaces" overlaps with
+     * every address, which is exactly why the default is the one that collides most.
+     */
+    private _assertNoPortConflict(app: App, ports: Array<IAppPublishedPort>): void {
+        const overlaps = (a?: string, b?: string): boolean => !a || !b || a === b;
+
+        for (const port of ports) {
+            for (const other of this._apps) {
+                if (other._hid.toString() === app._hid.toString()) {
+                    continue;
+                }
+                const taken = (other.values.publishedPorts ?? []).find((entry) =>
+                    Number(entry.host) === port.host
+                    && (entry.protocol ?? 'tcp') === (port.protocol ?? 'tcp')
+                    && overlaps(entry.bindAddress, port.bindAddress),
+                );
+                if (taken) {
+                    throw new AppError(
+                        'badData',
+                        `Host port ${port.host}/${port.protocol ?? 'tcp'}${port.bindAddress ? ` on ${port.bindAddress}` : ''} is already published by "${other.values.label || other.values.name}".`
+                        + ` Pick another port, or bind the two to different interfaces.`,
+                    );
+                }
+            }
+        }
     }
 
 

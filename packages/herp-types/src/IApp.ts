@@ -64,6 +64,25 @@ export interface IAppNodeResponse {
     outputs?: Record<string, unknown>;
 }
 
+/**
+ * One published port of a managed app: what the operator decided, not what the app asked for.
+ *
+ * `container` names the listener inside the container — it has to be one the app's manifest
+ * declares under `ingress`. `host` and `bindAddress` are the operator's: which port on the docker
+ * host it appears as, and on which interface. Binding to a single address is what keeps one app
+ * on the internal network and another on the outward-facing one, without either app knowing.
+ */
+export interface IAppPublishedPort {
+    /** The port inside the container — one the manifest declares as ingress. */
+    container: number;
+    /** The port on the docker host it is published as. */
+    host: number;
+    /** Host interface to bind to. Absent means all of them (`0.0.0.0`). */
+    bindAddress?: string;
+    /** `tcp` unless stated — follows the ingress declaration. */
+    protocol?: 'tcp' | 'udp';
+}
+
 export interface IApp extends IValues {
     type: "app";
     bundle: string;
@@ -127,6 +146,15 @@ export interface IApp extends IValues {
      * serves as the app user's avatar, so the app is recognisable wherever users appear.
      */
     icon?: string;
+    /**
+     * The ports of this app the operator decided to publish on the docker host (managed only).
+     *
+     * The operator's answer to what the manifest's `ingress` asks for, and the only place a host
+     * port is ever decided. Empty or absent means nothing is published — the safe default an app
+     * cannot talk its way out of. Applied when the container is created, so a change takes effect
+     * on the next redeploy.
+     */
+    publishedPorts?: Array<IAppPublishedPort>;
     /** Runtime-assigned container id the core steers for start/stop/restart (managed only). */
     containerId?: string;
     /** Last observed container lifecycle state (managed only). */

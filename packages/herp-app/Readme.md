@@ -48,6 +48,33 @@ permissions:                # what the app asks to be allowed to do; the operato
     type: allow
     schema: Content__mybundle
     actions: [all]
+
+ingress:                    # ports that have to be reachable from OUTSIDE herp — a client on
+  - port: 7100              # another machine, a mount in a file manager. Talking to the core
+    label: Client API       # needs none of this; that runs over the internal network.
+    description: What clients connect to. Without it the app runs, but nothing reaches it.
+    required: false         # default true — false means the app degrades instead of breaking
+```
+
+### ingress — ask, never take
+
+An app names the port it listens on and what it is for. It never names a host port: which number
+it appears under on the machine, and on which interface, is the operator's decision — they are the
+only one who knows what else runs there. Declaring opens nothing. The operator sees the list at the
+review and maps each port under **Ports** on the app's page; an unmapped port simply is not
+published, which is where every app starts. A mapping binds when the container is next created, so
+a change takes effect on redeploy.
+
+What listens there is `app.publicRoutes()`, on `server.publicPort` (7100 by default) — a second
+server, deliberately not the one the core talks to. The core-facing port carries `/install`, which
+hands over credentials without authenticating because only the core's network reaches it; a port
+published for an outside client must not carry that too. The public server has nothing on it but
+what you register, and nothing about it is trusted — its authentication is yours to write.
+
+```ts
+app.publicRoutes((instance) => {
+    instance.post("/clients/enroll", enroll);   // your auth, your surface
+});
 ```
 
 The parser validates all of this at your own startup — a broken manifest never leaves your desk.
@@ -161,6 +188,7 @@ Where things are is configuration, not convention — all optional:
 |---|---|---|
 | core address | `http://localhost:5050` | `HERP_API_HOST` / `HERP_API_PORT` env, or `app.connection` in config.json |
 | own port | `6100` | `app.server.port` in config.json |
+| public port | `7100` | `app.server.publicPort` in config.json — only listened on with public routes |
 | registered host | `localhost` | `HERP_APP_HOST` env |
 
 Changes to the *shipped* config folder follow the same rule as everywhere: the version decides.

@@ -14,6 +14,7 @@ import AppUpdateWizard from "./AppUpdateWizard";
 import AppManageTaskRunner from "./AppManageTaskRunner";
 import AppHealthIndicator from "./AppHealthIndicator";
 import AppManageLifecycle from "./AppManageLifecycle";
+import AppManagePorts from "./AppManagePorts";
 
 
 
@@ -100,6 +101,12 @@ const AppManage = () => {
                 {app.installed && <Grid item xs={12} sm={6} md={4}>
                     <AppManageTaskRunner app={app} />
                 </Grid>}
+
+                { /* What the app asks to have reachable from outside — renders itself away
+                     when it asks for nothing. */}
+                <Grid item xs={12} sm={6} md={4}>
+                    <AppManagePorts app={app} />
+                </Grid>
             </Grid>
 
             

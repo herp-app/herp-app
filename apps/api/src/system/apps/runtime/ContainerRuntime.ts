@@ -36,9 +36,12 @@ export interface ContainerSpec {
     /** Environment injected into the container — identity + the reachable address the app
      *  self-registers with, so no manual host entry is needed. */
     env?: Record<string, string>;
-    /** Optional published host→container port mappings (dev/inspection); managed reachability is
-     *  network-internal and does not require publishing. */
-    ports?: Array<{ host: number; container: number }>;
+    /** Published host→container port mappings. Reaching the app *from herp* never needs one — that
+     *  runs over the shared network — so these are the two other cases: dev inspection, and an app
+     *  whose manifest asks to be reachable from outside and whose operator agreed to a mapping.
+     *  `bindAddress` picks the host interface (absent: all of them), which is how one app ends up
+     *  on the internal network and another on the outward-facing one. */
+    ports?: Array<{ host: number; container: number; bindAddress?: string; protocol?: 'tcp' | 'udp' }>;
     /** Bind-mount a host directory holding the app's persistent config (credentials) into the
      *  container, so it survives container recreation and stays editable / backup-able as files. */
     configMount?: { hostPath: string; containerPath: string };

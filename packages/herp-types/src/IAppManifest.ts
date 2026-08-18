@@ -14,6 +14,37 @@ export type IAppManifestPermission = Omit<IPermission, "_hid"> & {
 };
 
 /**
+ * A port the app needs to be reachable on from outside the core's network.
+ *
+ * An app talks to the core over the internal network and needs nothing published for that. This is
+ * for the other direction: something that is not herp — a backup client on another machine, a
+ * WebDAV mount in a file manager — has to reach the app itself. The app states *that* it needs a
+ * listener and what it is for; it never states a host port, because on which port (and on which
+ * interface) it appears is the operator's to decide and the operator's alone to resolve when two
+ * apps want the same number.
+ *
+ * Declaring is asking: nothing is published until an operator maps it, and a mapping can be taken
+ * away again — the app then runs unreachable from outside, which is what `required` warns about.
+ */
+export interface IAppManifestIngress {
+    /** The port inside the container the app listens on. */
+    port: number;
+    /** What this port is for, in the operator's words — shown at the review. */
+    label: string;
+    /** Longer explanation, if the label cannot carry it. */
+    description?: string;
+    /** `tcp` unless stated. */
+    protocol?: 'tcp' | 'udp';
+    /**
+     * Whether the app is usable at all without this port being published. Default true.
+     *
+     * An optional port is a feature the operator can decline — the app keeps working, minus
+     * whatever needed the listener.
+     */
+    required?: boolean;
+}
+
+/**
  * Where an app keeps the things it ships, relative to its working directory.
  *
  * Every entry is optional and every area has a default folder of the same name. Declaring one is
@@ -101,4 +132,10 @@ export interface IAppManifest {
     releases?: IAppInstallationData["releases"];
     /** Declared outbound destinations. Declaration only — not enforced until H2. */
     egress?: Array<string>;
+    /**
+     * Ports the app needs reachable from outside the core's network. Asking, not taking: the
+     * operator sees them at the review and decides which are published, on which host port and
+     * on which interface.
+     */
+    ingress?: Array<IAppManifestIngress>;
 }
