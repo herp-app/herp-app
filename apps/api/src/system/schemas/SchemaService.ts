@@ -13,7 +13,7 @@ import FormSchema from "../forms/FormSchema.js";
 import LayoutEmbeddedSchema from "../layout/embedded/LayoutEmbeddedSchema.js";
 import LayoutSchema from "../layout/LayoutSchema.js";
 import MenuSchema from "../menu/MenuSchema.js";
-import AppSchema from "../apps/AppSchema.js";
+import AppSchema from "../apps/model/AppSchema.js";
 import PermissionSchema from "../permissions/PermissionSchema.js";
 import PersonaSchema from "../personas/PersonaSchema.js";
 import ViewSchema from "../views/ViewSchema.js";

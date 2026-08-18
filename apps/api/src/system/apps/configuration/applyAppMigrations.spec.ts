@@ -5,11 +5,11 @@ import * as yaml from 'js-yaml';
 import Mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { IAppMigration } from 'herp-types';
-import MigrationService from '../migrations/MigrationService.js';
-import ConfigMigrationAdapter from '../migrations/ConfigMigrationAdapter.js';
+import MigrationService from '../../migrations/MigrationService.js';
+import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import { applyAppMigrations, selectMigrations, appMigrationKey, validateAppMigrations } from './applyAppMigrations.js';
 import { applyAppConfigurations } from './applyAppConfigurations.js';
-import AppError from './AppError.js';
+import AppError from '../AppError.js';
 
 const BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
 const ADMIN_FIELD_HID = 'Field__string.adminadminadminadmin000000';

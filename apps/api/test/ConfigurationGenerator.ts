@@ -8,7 +8,7 @@ import type { IFieldMultiple } from "../src/system/fields/fields/FieldMultiple.j
 import type { IFields } from "../src/system/fields/fields/index.js";
 import type { IMenu } from "../src/system/menu/Menu.js";
 import type { IFieldBlock } from "../src/system/fields/fields/FieldBlock.js";
-import type { IApp } from "../src/system/apps/App.js";
+import type { IApp } from "../src/system/apps/model/App.js";
 import type { IForm } from "../src/system/forms/Form.js";
 import SystemConfigurationService from "../src/system/configurations/SystemConfigurationService.js";
 import type { ILayout } from "../src/system/layout/Layout.js";

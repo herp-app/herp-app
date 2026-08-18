@@ -2,9 +2,9 @@ import * as Fs from 'fs';
 import * as Os from 'os';
 import * as Path from 'path';
 import * as yaml from 'js-yaml';
-import ConfigMigrationAdapter from '../migrations/ConfigMigrationAdapter.js';
-import MigrationExecutor from '../migrations/MigrationExecutor.js';
-import MigrationTracker from '../migrations/MigrationTracker.js';
+import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
+import MigrationExecutor from '../../migrations/MigrationExecutor.js';
+import MigrationTracker from '../../migrations/MigrationTracker.js';
 import { appConfigurationChanges } from './appConfigurationChanges.js';
 
 /**

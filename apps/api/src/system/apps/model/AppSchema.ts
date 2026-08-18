@@ -1,15 +1,15 @@
-import type { IValues } from '../fields/BaseCollection.js';
+import type { IValues } from '../../fields/BaseCollection.js';
 import type { IApp } from './App.js';
-import Schema from '../schemas/Schema.js';
-import FieldString from '../fields/fields/FieldString.js';
-import FieldBoolean from '../fields/fields/FieldBoolean.js';
+import Schema from '../../schemas/Schema.js';
+import FieldString from '../../fields/fields/FieldString.js';
+import FieldBoolean from '../../fields/fields/FieldBoolean.js';
 import App from './App.js';
-import FieldService from '../fields/FieldService.js';
-import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
-import FieldMultiple from '../fields/fields/FieldMultiple.js';
-import FieldNumber from '../fields/fields/FieldNumber.js';
-import FieldAsset from '../fields/fields/FieldAsset.js';
-import { IMAGE_ASSET_TYPE } from '../assetTypes/AssetTypeSystemConfigurations.js';
+import FieldService from '../../fields/FieldService.js';
+import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
+import FieldMultiple from '../../fields/fields/FieldMultiple.js';
+import FieldNumber from '../../fields/fields/FieldNumber.js';
+import FieldAsset from '../../fields/fields/FieldAsset.js';
+import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations.js';
 
 /**
  * A Schema that handles App

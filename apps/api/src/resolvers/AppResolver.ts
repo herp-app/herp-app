@@ -1,4 +1,4 @@
-import type { IApp } from '../system/apps/App.js';
+import type { IApp } from '../system/apps/model/App.js';
 import type { IAppPublishedPort } from 'herp-types';
 import type { ISchema } from '../system/schemas/ISchema.js';
 import type { IListResponse, IListSort } from '../system/utils/query/IQuery.js';
@@ -6,14 +6,14 @@ import type { IFilter } from '../system/filters/Filter.js';
 import PermissionService from '../system/permissions/PermissionService.js';
 import User from '../system/user/User.js';
 import _ from 'lodash';
-import AppSchema from '../system/apps/AppSchema.js';
+import AppSchema from '../system/apps/model/AppSchema.js';
 import AppService from '../system/apps/AppService.js';
 import FilterService from '../system/filters/FilterService.js';
 import { populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
 import SchemaService from '../system/schemas/SchemaService.js';
 import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser.js';
-import type { AppInstallDocument } from '../system/apps/AppInstallDocument.js';
-import AppInstallDocumentService from '../system/apps/AppInstallDocument.js';
+import type { AppInstallDocument } from '../system/apps/model/AppInstallDocument.js';
+import AppInstallDocumentService from '../system/apps/model/AppInstallDocument.js';
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: 'List apps',

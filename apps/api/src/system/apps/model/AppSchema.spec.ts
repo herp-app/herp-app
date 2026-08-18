@@ -1,4 +1,4 @@
-import TestSetup from "../../../test/TestSetup.js";
+import TestSetup from "../../../../test/TestSetup.js";
 import App, { type IApp } from "./App.js";
 import AppSchema from "./AppSchema.js";
 

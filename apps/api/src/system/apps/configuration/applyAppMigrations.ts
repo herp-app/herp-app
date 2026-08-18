@@ -1,11 +1,11 @@
 import type { IAppMigration } from 'herp-types';
 import { createHash } from 'node:crypto';
 import Semver from 'semver';
-import MigrationService from '../migrations/MigrationService.js';
-import type { MigrationProgress } from '../migrations/MigrationExecutor.js';
-import AdministrationError from '../systemLogMessages/AdministrationError.js';
-import AppError from './AppError.js';
-import { consoleError, consoleLog, consoleWarn } from '../utils/helper.js';
+import MigrationService from '../../migrations/MigrationService.js';
+import type { MigrationProgress } from '../../migrations/MigrationExecutor.js';
+import AdministrationError from '../../systemLogMessages/AdministrationError.js';
+import AppError from '../AppError.js';
+import { consoleError, consoleLog, consoleWarn } from '../../utils/helper.js';
 
 /**
  * Which of an app's migrations to apply.
@@ -214,7 +214,7 @@ async function knownMigrationTargets(
 
     // Best-effort: without the registries (early boot, isolated tests) the delivery alone decides.
     try {
-        const { default: ConfigurationService } = await import('../configurations/ConfigurationService.js');
+        const { default: ConfigurationService } = await import('../../configurations/ConfigurationService.js');
         const existing = await ConfigurationService.getInstance().getConfigurationsByType('entity');
         for (const configuration of existing) {
             collect(configuration as IDeliveredConfiguration);

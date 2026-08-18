@@ -1,0 +1,303 @@
+import { jest } from '@jest/globals';
+import * as Fs from 'fs';
+import * as Path from 'path';
+import nconf from 'nconf';
+import Axios from 'axios';
+import * as yaml from 'js-yaml';
+import type { IAppFile } from 'herp-types/app';
+import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
+import {
+    APP_HID, IMAGE, WORKDIR, addApp, deployedRecord, installedApp, isolateAppService, packageImage,
+    registerOnCandidate, registration, setupApps, trackerStub, useAppDataPath, useFakeRuntime,
+    stubInstallUsers, writeCredentialsFile,
+} from '../../../../test/appsHarness.js';
+import type { IApp } from '../model/App.js';
+import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import AppService from '../AppService.js';
+import AppError from '../AppError.js';
+import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
+import NoneContainerRuntime from '../runtime/NoneContainerRuntime.js';
+import AssetService from '../../assets/AssetService.js';
+import AssetTypeService from '../../assetTypes/AssetTypeService.js';
+import ContentService from '../../content/ContentService.js';
+import UserService from '../../user/UserService.js';
+import MigrationService from '../../migrations/MigrationService.js';
+import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
+import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+
+/**
+ * An app reporting in, on every start — the one endpoint that takes no authentication.
+ *
+ * So what a registration may say is the whole subject here: the version that came up and the
+ * endpoints the process offers, never what the operator decided or what the core read out of an
+ * image itself.
+ */
+describe('registering an app', () => {
+
+    isolateAppService();
+    const app1: IApp = ConfigurationGenerator.apps.app();
+    const app2: IApp = {
+        ...ConfigurationGenerator.apps.app(),
+        host: '127.0.0.1:9002',
+        version: 'v2.0.2.1.04.14-Pandemic-Edition',
+        installed: true,
+    };
+    const test = setupApps([app1, app2]);
+    const getRuntime = useFakeRuntime();
+
+    let runtime: FakeContainerRuntime;
+    beforeEach(() => {
+        runtime = getRuntime();
+    });
+
+    const packaged = (manifest: Record<string, unknown> = {}, folders: Record<string, Array<IAppFile>> = {}, image = IMAGE) =>
+        packageImage(runtime, manifest, folders, image);
+
+    it('should register a new app', async () => {
+        // Arrange
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        test.mocks.ConfigurationDAO.set.mockClear();
+
+        const mockApp: IApp = {
+            _hid: 'App.5e464570b8bb5fe826741111',
+            label: 'New App',
+            name: 'new App',
+            type: 'app',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:1111',
+            port: 1111,
+            version: 'v1',
+            endpoints: [
+            ]
+        };
+
+        // Act
+        await appService.registerApp(mockApp);
+
+        // Assert
+        expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(1);
+    });
+
+    // An app registers on every start. Answering that with "already exists" — as this did until
+    // the update path was built — meant a restarted or updated container could never write its new
+    // version, endpoints or address anywhere.
+    it('refreshes an existing app instead of refusing the registration', async () => {
+        // Arrange
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const mockApp: IApp = {
+            ...app1,
+            label: 'App Foo',
+            host: '127.0.0.1:9001',
+            port: 9001,
+            version: '1.1.0',
+        };
+
+        // Act
+        const refreshed = await appService.registerApp(mockApp);
+
+        // Assert
+        expect(refreshed.values.version).toBe('1.1.0');
+        expect(refreshed.values.label).toBe('App Foo');
+        expect(refreshed.values.host).toBe('127.0.0.1:9001');
+        expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalled();
+    });
+
+    it('keeps what the operator decided when refreshing', async () => {
+        // Arrange
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const installed = appService.getApps().data
+            .find((entry) => entry.name === app1.name)!;
+        // Simulate an app that has been through an installation.
+        installed.values.installed = true;
+        installed.values.installationChecksum = 'checksum-of-the-approved-manifest';
+
+        // Act — the app registers again and, being an app, may not claim either field.
+        const refreshed = await appService.registerApp({
+            ...app1,
+            version: '1.1.0',
+            installed: false,
+            installationChecksum: 'forged',
+        } as IApp);
+
+        // Assert
+        expect(refreshed.values.installed).toBe(true);
+        expect(refreshed.values.installationChecksum).toBe('checksum-of-the-approved-manifest');
+        expect(refreshed.values.version).toBe('1.1.0');
+    });
+
+    // The register endpoint takes no authentication, so a *first* registration gets to claim even
+    // less than a refresh: everything the core writes after reading an image itself is refused. A
+    // fabricated managed record would otherwise hand the operator's start/stop a foreign container.
+    it('strips the managed identity off a first registration', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const registered = await appService.registerApp({
+            _hid: 'App.5e464570b8bb5fe826745555',
+            label: 'Forged',
+            name: 'forged-managed',
+            type: 'app',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:9005',
+            port: 9005,
+            version: '1.0.0',
+            endpoints: [],
+            managed: true,
+            image: 'attacker.example.com/evil:latest',
+            containerId: 'someone-elses-container',
+            containerStatus: 'running',
+            alias: 'core',
+            updateChecksum: 'armed',
+        } as IApp);
+
+        expect(registered.values.managed).toBeUndefined();
+        expect(registered.values.image).toBeUndefined();
+        expect(registered.values.containerId).toBeUndefined();
+        expect(registered.values.containerStatus).toBeUndefined();
+        expect(registered.values.alias).toBeUndefined();
+        expect(registered.values.updateChecksum).toBeUndefined();
+    });
+
+    // The name becomes a file name under configurations/system/apps, and the endpoint is
+    // unauthenticated — a path must never pass, whatever else a legacy name may look like.
+    it('refuses a registration name that could steer a file path', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        await expect(appService.registerApp({
+            _hid: 'App.5e464570b8bb5fe826746666',
+            label: 'Evil',
+            name: '../../his/evil',
+            type: 'app',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:9006',
+            port: 9006,
+            version: '1.0.0',
+            endpoints: [],
+        })).rejects.toThrow(/cannot be an app name/);
+    });
+
+    // Matching is by name+bundle, so a fresh name under an existing hid would create a second
+    // record claiming one identity — shadowing lists and blocking the legitimate managed add.
+    it('refuses a first registration that claims an existing id', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        await expect(appService.registerApp({
+            _hid: String(app1._hid),
+            label: 'Squatter',
+            name: 'hid-squatter',
+            type: 'app',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:9007',
+            port: 9007,
+            version: '1.0.0',
+            endpoints: [],
+        })).rejects.toThrow(/already exists/);
+    });
+
+    // An app installed before `installedVersion` existed carries none, and its record's version
+    // is the last evidence of what the configuration is at. The re-registration of new code is the
+    // very moment that evidence would be overwritten — it has to be stamped first, or the update is
+    // never offered and its migration range would collapse.
+    it('backfills the installed version when a legacy app re-registers with new code', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const legacy = appService.getApps().data
+            .find((entry) => entry.name === app1.name)!;
+        legacy.values.installed = true;
+        delete legacy.values.installedVersion;
+        legacy.values.version = '1.0.0';
+
+        const refreshed = await appService.registerApp({
+            ...app1,
+            version: '1.1.0',
+        });
+
+        expect(refreshed.values.installedVersion).toBe('1.0.0');
+        expect(refreshed.values.version).toBe('1.1.0');
+        expect(await appService.getPendingUpdate(String(app1._hid)))
+            .toMatchObject({ version: '1.1.0' });
+    });
+
+    // The core assigned the address and pulled the image. A registration claiming otherwise is
+    // either wrong or somebody else's — and the endpoint takes no authentication.
+    it('lets a managed app report only its version and endpoints', async () => {
+        packaged();
+        const app = AppService.getInstance();
+        const { provisioningId } = app.addManagedApp({ image: IMAGE, name: 'shipping-svc' });
+        await app.awaitProvisioning(provisioningId);
+
+        const registered = await app.registerApp({
+            ...registration('attacker.example.com'),
+            port: 9999,
+            label: 'Taken over',
+            version: '1.2.0',
+        });
+
+        expect(registered.values).toMatchObject({
+            host: 'shipping-svc',
+            port: 6100,
+            label: 'Shipping',
+            version: '1.2.0',
+        });
+    });
+
+    it('leaves an external self-registered app unmanaged', async () => {
+        const app = AppService.getInstance();
+        const registered = await app.registerApp(registration('127.0.0.1:6100'));
+
+        expect(registered.managed).toBe(false);
+        expect(registered.containerId).toBeUndefined();
+    });
+
+    // An update is a difference between what the package says and what the configuration is at. For
+    // an app the core does not run, the package is whatever registered.
+    it('reports a pending update when the running version is ahead of the configuration', async () => {
+        // Arrange
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const appHid = String(app1._hid);
+        const installed = appService.getApps().data
+            .find((entry) => entry.name === app1.name)!;
+        installed.values.installedVersion = '1.0.0';
+
+        // Nothing pending while the two agree.
+        installed.values.version = '1.0.0';
+        expect(await appService.getPendingUpdate(appHid)).toBeUndefined();
+
+        // Act — the app came back reporting a newer version.
+        installed.values.version = '1.1.0';
+
+        // Assert
+        expect(await appService.getPendingUpdate(appHid)).toMatchObject({ version: '1.1.0' });
+    });
+
+    // An app installed before `installedVersion` existed carries none. Treating that as "nothing
+    // installed" would make the migration range start nowhere, and every migration up to the new
+    // version would be skipped while the record claims to be at it.
+    it('falls back to the reported version when the configuration never recorded one', async () => {
+        // Arrange
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const appHid = String(app1._hid);
+        const read = () => appService.getApps().data
+            .find((entry) => entry.name === app1.name)!.values;
+        delete read().installedVersion;
+        read().installed = true;
+        read().version = '1.0.0';
+
+        // Act & Assert — same version as the record: without the fallback this would look like an update.
+        expect(await appService.getPendingUpdate(appHid)).toBeUndefined();
+    });
+});

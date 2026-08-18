@@ -1,9 +1,9 @@
 import type { IPatchClient, PatchResult, IMigrationOperationEvent, IAppInstallRun, IAppInstallStep, IAppInstallLogEntry, AppInstallStatus, AppInstallStepStatus } from "herp-types";
-import type User from "../user/User.js";
-import Schema from "../schemas/Schema.js";
-import FieldUnknown from "../fields/fields/FieldUnknown.js";
-import SharedDocumentInstance from "../sharedDocument/SharedDocumentInstance.js";
-import { consoleError } from "../utils/helper.js";
+import type User from "../../user/User.js";
+import Schema from "../../schemas/Schema.js";
+import FieldUnknown from "../../fields/fields/FieldUnknown.js";
+import SharedDocumentInstance from "../../sharedDocument/SharedDocumentInstance.js";
+import { consoleError } from "../../utils/helper.js";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 

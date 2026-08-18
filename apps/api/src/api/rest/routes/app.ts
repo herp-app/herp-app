@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
-import type { IApp } from '../../../system/apps/App.js';
+import type { IApp } from '../../../system/apps/model/App.js';
 import type { IAppPublishedPort } from 'herp-types';
 import AppResolver from '../../../resolvers/AppResolver.js';
 import { buildQueryParameters } from '../../../system/utils/query/QueryUtils.js';

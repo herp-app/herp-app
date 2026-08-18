@@ -1,7 +1,7 @@
-import MigrationService from '../migrations/MigrationService.js';
-import type { MigrationProgress } from '../migrations/MigrationExecutor.js';
-import AdministrationError from '../systemLogMessages/AdministrationError.js';
-import { consoleError } from '../utils/helper.js';
+import MigrationService from '../../migrations/MigrationService.js';
+import type { MigrationProgress } from '../../migrations/MigrationExecutor.js';
+import AdministrationError from '../../systemLogMessages/AdministrationError.js';
+import { consoleError } from '../../utils/helper.js';
 import { appConfigurationGroups, type ServiceConfiguration } from './appConfigurationGroups.js';
 
 /**

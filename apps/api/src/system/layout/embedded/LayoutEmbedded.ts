@@ -1,6 +1,6 @@
 
 import type { ILayoutEmbedded as ILayoutEmbeddedBase, Hid } from "herp-types";
-import type { IApp } from "../../apps/App.js";
+import type { IApp } from "../../apps/model/App.js";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import BaseCollection from "../../fields/BaseCollection.js";
 import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema.js";

@@ -1,10 +1,10 @@
 import type { IAppInstallationData, IValues } from 'herp-types';
-import SchemaService from '../schemas/SchemaService.js';
-import FieldService from '../fields/FieldService.js';
-import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
-import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
-import FieldWidgetTypeService from '../fieldWidgets/FieldWidgetTypeService.js';
-import AppError from './AppError.js';
+import SchemaService from '../../schemas/SchemaService.js';
+import FieldService from '../../fields/FieldService.js';
+import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
+import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
+import AppError from '../AppError.js';
 
 type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
 

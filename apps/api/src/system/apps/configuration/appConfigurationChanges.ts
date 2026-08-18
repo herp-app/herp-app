@@ -1,6 +1,6 @@
 import type { ConfigChangeKind, IConfigChange, IMigrationOperation } from 'herp-types';
-import MigrationService from '../migrations/MigrationService.js';
-import type MigrationExecutor from '../migrations/MigrationExecutor.js';
+import MigrationService from '../../migrations/MigrationService.js';
+import type MigrationExecutor from '../../migrations/MigrationExecutor.js';
 import { appConfigurationGroups, type ServiceConfiguration } from './appConfigurationGroups.js';
 
 /**

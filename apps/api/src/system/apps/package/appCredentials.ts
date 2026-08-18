@@ -1,7 +1,7 @@
 import { chmod, mkdir, readFile, writeFile } from 'fs/promises';
 import * as Os from 'os';
 import * as Path from 'path';
-import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
+import { getContainerRuntimeConfig, getServerConfigs } from '../../../serverconfig/index.js';
 
 /**
  * @file Give a managed app its credentials before it has ever run.

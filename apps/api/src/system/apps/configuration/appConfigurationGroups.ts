@@ -1,6 +1,6 @@
 import type { IMigrationOperation, IAppInstallationData } from 'herp-types';
-import ConfigurationService from '../configurations/ConfigurationService.js';
-import { captureBundle } from '../migrations/captureBundle.js';
+import ConfigurationService from '../../configurations/ConfigurationService.js';
+import { captureBundle } from '../../migrations/captureBundle.js';
 
 export type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
 

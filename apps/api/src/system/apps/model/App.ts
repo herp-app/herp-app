@@ -1,8 +1,8 @@
 
 import type { IApp as IAppBase, IAppNodeEndpoint as IAppNodeEndpointBase, IAppTask, Hid } from "herp-types";
-import type { ISchema } from "../schemas/ISchema.js";
-import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
-import BaseCollection from "../fields/BaseCollection.js";
+import type { ISchema } from "../../schemas/ISchema.js";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import BaseCollection from "../../fields/BaseCollection.js";
 import AppSchema from "./AppSchema.js";
 
 /** The shared `node` endpoint contract, narrowed to the API's local ISchema:

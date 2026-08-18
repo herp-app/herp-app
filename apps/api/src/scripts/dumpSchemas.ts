@@ -48,7 +48,7 @@ import MenuSchema from "../system/menu/MenuSchema.js";
 import LayoutSchema from "../system/layout/LayoutSchema.js";
 import LayoutEmbeddedSchema from "../system/layout/embedded/LayoutEmbeddedSchema.js";
 import PersonaSchema from "../system/personas/PersonaSchema.js";
-import AppSchema from "../system/apps/AppSchema.js";
+import AppSchema from "../system/apps/model/AppSchema.js";
 import TimelineSchema from "../system/timelines/TimelineSchema.js";
 import WorkflowSchema from "../system/workflows/WorkflowSchema.js";
 import FilterSchema from "../system/filters/FilterSchema.js";

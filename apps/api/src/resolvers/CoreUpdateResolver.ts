@@ -3,8 +3,8 @@ import type User from '../system/user/User.js';
 import type { ICoreUpdateReview, ICoreUpdateStatus, ICoreVersionInfo } from 'herp-types';
 import { CORE_APP_HID } from 'herp-types';
 import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser.js';
-import type { AppInstallDocument } from '../system/apps/AppInstallDocument.js';
-import AppInstallDocumentService from '../system/apps/AppInstallDocument.js';
+import type { AppInstallDocument } from '../system/apps/model/AppInstallDocument.js';
+import AppInstallDocumentService from '../system/apps/model/AppInstallDocument.js';
 import CoreIdentityService from '../system/coreUpdate/CoreIdentityService.js';
 import CoreUpdateService from '../system/coreUpdate/CoreUpdateService.js';
 

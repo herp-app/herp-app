@@ -3,11 +3,11 @@ import type { IAppFile } from 'herp-types/app';
 import { configurationPathOf, iconCandidatesOf, installationDataFromManifest, DEFAULT_PATHS, MANIFEST_FILE, MAX_RELEASE_IMAGES, parseManifest, releaseImageRefsOf, validateReleaseImage, validateAppIcon } from 'herp-types/app';
 import Axios from 'axios';
 import * as Path from 'path';
-import type { IAppInstallation } from './AppService.js';
-import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
-import { AppInstallSchema } from './AppInstallSchema.js';
-import AppError from './AppError.js';
-import { consoleWarn } from '../utils/helper.js';
+import type { IAppInstallation } from '../AppService.js';
+import type { IContainerRuntime } from '../runtime/ContainerRuntime.js';
+import { AppInstallSchema } from '../model/AppInstallSchema.js';
+import AppError from '../AppError.js';
+import { consoleWarn } from '../../utils/helper.js';
 
 /**
  * @file Where the core gets an app's installation data from.

@@ -1,6 +1,6 @@
 import type { ISchema } from "../../../schemas/ISchema.js";
 import type { IAppNodeRequest, IAppNodeResponse } from "herp-types";
-import type { IAppNodeEndpoint } from "../../../apps/App.js";
+import type { IAppNodeEndpoint } from "../../../apps/model/App.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { createHmac } from "crypto";
 import Axios from "axios";

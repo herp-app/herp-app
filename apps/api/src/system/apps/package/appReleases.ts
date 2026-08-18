@@ -1,8 +1,8 @@
 import type { IParsedAppRelease, IAppRelease } from 'herp-types';
 import * as yaml from 'js-yaml';
 import Semver from 'semver';
-import type { IMigrationRange } from './applyAppMigrations.js';
-import { consoleWarn } from '../utils/helper.js';
+import type { IMigrationRange } from '../configuration/applyAppMigrations.js';
+import { consoleWarn } from '../../utils/helper.js';
 
 /**
  * The MDX-style frontmatter fence: a `---` line at the very top, the block, a closing `---` line,

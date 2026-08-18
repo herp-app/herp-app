@@ -4,7 +4,7 @@ import type { IMigration, IAppMigration } from 'herp-types';
 import type { IAppFile } from 'herp-types/app';
 import { parseMigrations } from 'herp-types/app';
 import MigrationService from '../migrations/MigrationService.js';
-import { selectMigrations, appMigrationKey } from '../apps/applyAppMigrations.js';
+import { selectMigrations, appMigrationKey } from '../apps/configuration/applyAppMigrations.js';
 import CoreIdentityService from './CoreIdentityService.js';
 import { CORE_APP_ROOTS } from './coreBoot.js';
 import { consoleLog } from '../utils/helper.js';

@@ -1,0 +1,271 @@
+import { jest } from '@jest/globals';
+import * as Fs from 'fs';
+import * as Path from 'path';
+import nconf from 'nconf';
+import Axios from 'axios';
+import * as yaml from 'js-yaml';
+import type { IAppFile } from 'herp-types/app';
+import {
+    APP_HID, IMAGE, WORKDIR, addApp, deployedRecord as makeDeployedRecord, installedApp,
+    isolateAppService, packageImage, registerOnCandidate as candidateReports, registration, setupApps,
+    stubInstallUsers, trackerStub, useAppDataPath, useFakeRuntime, writeCredentialsFile as writeCredentials,
+} from '../../../../test/appsHarness.js';
+import type { IApp } from '../model/App.js';
+import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
+import AppService from '../AppService.js';
+import AppError from '../AppError.js';
+import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
+import NoneContainerRuntime from '../runtime/NoneContainerRuntime.js';
+import AssetService from '../../assets/AssetService.js';
+import AssetTypeService from '../../assetTypes/AssetTypeService.js';
+import ContentService from '../../content/ContentService.js';
+import UserService from '../../user/UserService.js';
+import type User from '../../user/User.js';
+import MigrationService from '../../migrations/MigrationService.js';
+import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
+import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+
+/**
+ * Applying a reviewed update: the candidate proves the new version comes up, then it takes the
+ * app's place. What these hold is the staging — a failure before the swap leaves the running app
+ * untouched, and the version fields are written last.
+ */
+describe('applying an update', () => {
+
+    isolateAppService();
+    const test = setupApps();
+    const getRuntime = useFakeRuntime();
+    const getDataPath = useAppDataPath({ updateConfirmTimeoutMs: 3000 });
+
+    let runtime: FakeContainerRuntime;
+    let dataPath: string;
+    beforeEach(() => {
+        runtime = getRuntime();
+        dataPath = getDataPath();
+    });
+
+    const packaged = (manifest: Record<string, unknown> = {}, folders: Record<string, Array<IAppFile>> = {}, image = IMAGE) =>
+        packageImage(runtime, manifest, folders, image);
+    const installed = () => installedApp(runtime);
+
+    stubInstallUsers(test);
+
+    /** The nested helpers the tests below were written against, bound to this block's runtime. */
+    const deployedRecord = () => makeDeployedRecord(runtime);
+    const registerOnCandidate = (app: AppService, version: string) => candidateReports(runtime, app, version);
+    const writeCredentialsFile = () => writeCredentials(dataPath);
+
+    // An app ships its whole history; the review lists only the stretch this update
+    // will run — the same selection the apply makes. Listing everything made a
+    // one-migration update read like a replay of everything since 1.0.
+    it('reviews only the migrations this update will run', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' }, {
+            migrations: [
+                {
+                    name: '0001__old.migration.yml',
+                    content: 'bundle: shipping\nversion: 1.0.0\nlabel: Already part of the installed state\noperations:\n  - action: ensureField\n    params: { entity: parcel, name: weight, bundle: shipping }\n',
+                },
+                {
+                    name: '0002__new.migration.yml',
+                    content: 'bundle: shipping\nversion: 1.4.0\nlabel: Rename for 1.4.0\noperations:\n  - action: renameField\n    params: { entity: parcel, from: weight, to: grossWeight, bundle: shipping }\n',
+                },
+            ],
+        });
+
+        const info = await app.getUpdateInfo(id);
+
+        expect((info.migrations ?? []).map((migration) => migration.label)).toEqual(['Rename for 1.4.0']);
+    });
+
+    // A note may only show what its package ships: relative references come back as bytes
+    // with the review — only for the notes this step shows — and externals stay what they
+    // are, a link the renderer never fetches.
+    it('delivers the package images the shown notes reference', async () => {
+        const { app, id } = await installed();
+        const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+        packaged({ version: '1.4.0' }, {
+            releases: [
+                { name: '1.4.0.md', content: '# New\n\n![shot](assets/shot.png)\n\n![ext](https://example.com/x.png)' },
+                { name: '1.0.0.md', content: '![old](assets/old.png)' },
+                { name: 'assets/shot.png', content: png.toString('base64'), encoding: 'base64' },
+                { name: 'assets/old.png', content: png.toString('base64'), encoding: 'base64' },
+            ],
+        });
+
+        const info = await app.getUpdateInfo(id);
+
+        const images = info.releaseImages ?? [];
+        expect(images.map((image) => [image.path, image.mimeType])).toEqual([['assets/shot.png', 'image/png']]);
+        expect(Buffer.from(images[0].content, 'base64').equals(png)).toBe(true);
+    });
+
+    // Tolerant on purpose, unlike the SDK's author-side gate: a package's whole history
+    // rides along, and a ref some years-old note cannot serve must not make the package
+    // unreadable — the note renders its alt text instead.
+    it('leaves a reference the package cannot serve to the renderer instead of failing', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' }, {
+            releases: [{ name: '1.4.0.md', content: '![gone](assets/gone.png)' }],
+        });
+
+        const info = await app.getUpdateInfo(id);
+
+        expect(info.releaseImages).toEqual([]);
+        expect((info.releaseNotes ?? []).map((release) => release.version)).toEqual(['1.4.0']);
+    });
+
+    // The whole update path in one walk: consent armed, candidate up, version reported,
+    // old container swapped, and only then the version fields written.
+    it('runs candidate, gate and swap, and persists only at the end', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+
+        await app.getUpdateInfo(id);
+        const armed = String(app.getAppById(id).values.updateChecksum);
+        expect(armed).toBeTruthy();
+
+        // The registration arrives only after the candidate container actually ran,
+        // and a beat later — so the gate genuinely polls and observes a mid-wait
+        // report, the scenario it exists for.
+        const runNames: Array<string> = [];
+        const originalRun = runtime.run.bind(runtime);
+        runtime.run = async (spec) => {
+            runNames.push(spec.name);
+            const info = await originalRun(spec);
+            if (spec.name.endsWith('-next')) {
+                setTimeout(() => {
+                    void app.registerApp({ ...registration('ignored'), version: '1.4.0' });
+                }, 50);
+            }
+            return info;
+        };
+
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        // Candidate first, under its temporary name; the real container after the gate.
+        expect(runNames).toEqual(['shipping-svc-next', 'shipping-svc']);
+
+        const values = app.getAppById(id).values;
+        expect(values).toMatchObject({
+            version: '1.4.0',
+            installedVersion: '1.4.0',
+            // Consent given for the update is consent recorded for the installation.
+            installationChecksum: armed,
+        });
+        expect(values.updateChecksum).toBeUndefined();
+        expect(runtime.getContainer(String(values.containerId))?.spec.name).toBe('shipping-svc');
+    });
+
+    // The gate is what "no rollback" leans on: a new version that starts but never
+    // reports itself fails the update with the old container untouched and everything
+    // still in place for a retry.
+    it('fails and keeps the old container when the new version never reports itself', async () => {
+        const { app, id } = await installed();
+        const old = await runtime.run({ image: IMAGE, name: 'shipping-svc' });
+        app.getAppById(id).values.containerId = old.containerId;
+
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+
+        nconf.set('containerRuntime', { provider: 'docker', appDataPath: dataPath, updateConfirmTimeoutMs: 400 });
+        await expect(app.updateApp(id)).rejects.toThrow(/never reported itself/);
+
+        const values = app.getAppById(id).values;
+        expect(values.installedVersion).toBe('1.0.0');
+        expect(values.containerId).toBe(old.containerId);
+        expect(runtime.calls.filter((call) => call.op === 'remove' && call.arg === old.containerId)).toHaveLength(0);
+        // Still armed and still pending: the operator can simply try again.
+        expect(values.updateChecksum).toBeTruthy();
+        expect(await app.getPendingUpdate(id)).toEqual({ version: '1.4.0' });
+
+        // And the retry goes through once the new version actually comes up — reported
+        // AFTER its candidate started, the only report the gate counts.
+        nconf.set('containerRuntime', { provider: 'docker', appDataPath: dataPath, updateConfirmTimeoutMs: 3000 });
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+    });
+
+    // A changed icon replaces the bytes ON the recorded asset: the hid stays stable, so
+    // the record and the user avatar keep showing the current face — and no orphan
+    // records pile up, because asset records have no garbage collection.
+    it('replaces the icon bytes on the recorded asset instead of minting a second one', async () => {
+        const { app, id } = await installed();
+        const iconHid = 'Content__system__assets.5e46457051e6aab371ec0001';
+        app.getAppById(id).values.icon = iconHid;
+        packaged({ version: '1.4.0' }, {
+            'icon.svg': [{ name: 'icon.svg', content: '<svg xmlns="http://www.w3.org/2000/svg"><circle r="1"/></svg>' }],
+        });
+
+        const storeBlob = test.spy(AssetService.getInstance(), 'storeBlob').mockImplementation(
+            async () => ({ key: 'blob-key-b', size: 42, mimeType: 'image/svg+xml', checksum: 'blob-key-b' }),
+        );
+        const readUser = test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+            async () => ({ _hid: new HerpId('Content__system__users'), values: { userType: ['app'], avatar: iconHid } } as unknown as User),
+        );
+        const readRecorded = test.spy(ContentService.getInstance(), 'getByHerpId').mockImplementation(
+            async () => ({ values: { blob: { key: 'blob-key-a' } } } as unknown as Awaited<ReturnType<ContentService['getByHerpId']>>),
+        );
+        const replaceRecord = test.spy(ContentService.getInstance(), 'update').mockImplementation(
+            async (contentId, content) => content,
+        );
+
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        expect(replaceRecord).toHaveBeenCalledTimes(1);
+        expect(replaceRecord.mock.calls[0][0]).toBe(iconHid);
+        const assetCreates = test.mocks.MongoAdapter.createDocument.mock.calls
+            .filter((call) => String(call[0]).endsWith('__assets'));
+        expect(assetCreates).toHaveLength(0);
+        expect(String(app.getAppById(id).values.icon)).toBe(iconHid);
+
+        storeBlob.mockRestore();
+        readUser.mockRestore();
+        readRecorded.mockRestore();
+        replaceRecord.mockRestore();
+    });
+
+    // A version that ships no icon takes the recorded one with it: reference cleared,
+    // avatar cleared, asset deleted — nothing else would ever collect it.
+    it('clears the icon when the new version ships none', async () => {
+        const { app, id } = await installed();
+        const iconHid = 'Content__system__assets.5e46457051e6aab371ec0002';
+        app.getAppById(id).values.icon = iconHid;
+        packaged({ version: '1.4.0' });
+
+        const readUser = test.spy(UserService.getInstance(), 'getUserByEmail').mockImplementation(
+            async () => ({ _hid: new HerpId('Content__system__users.5e46457051e6aab371ec0044'), values: {
+                email: 'shipping-svc@herp.app',
+                username: 'shipping-svc',
+                realName: 'Shipping',
+                language: 'en',
+                roles: [],
+                userType: ['app'],
+                avatar: iconHid,
+            } } as unknown as User),
+        );
+        const writeUser = test.spy(ContentService.getInstance(), 'update').mockImplementation(
+            async (contentId, content) => content,
+        );
+        const removeAsset = test.spy(ContentService.getInstance(), 'deleteByNameAndId').mockImplementation(
+            async () => ({} as unknown as Awaited<ReturnType<ContentService['deleteByNameAndId']>>),
+        );
+
+        await app.getUpdateInfo(id);
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        expect(app.getAppById(id).values.icon).toBeUndefined();
+        expect(removeAsset).toHaveBeenCalledWith('system', 'assets', iconHid);
+        expect(writeUser).toHaveBeenCalledTimes(1);
+        const rewritten = writeUser.mock.calls[0][1] as { values: { avatar?: string } };
+        expect(rewritten.values.avatar).toBeUndefined();
+
+        readUser.mockRestore();
+        writeUser.mockRestore();
+        removeAsset.mockRestore();
+    });
+});
