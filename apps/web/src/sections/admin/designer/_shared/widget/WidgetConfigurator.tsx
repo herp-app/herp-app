@@ -13,6 +13,7 @@ import WidgetsIcon from '@mui/icons-material/Widgets';
 import CheckIcon from '@mui/icons-material/Check';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
+import { expandReferenceSchema, REFERENCE_EXPAND_DEPTH } from '../../../../../utils/expandReferenceSchema';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
 import Form from '../../../../../components/forms/Form';
@@ -1059,41 +1060,6 @@ export function DisplayWidgetConfigurator(props: Omit<WidgetConfiguratorProps, '
  * No-op for fields that don't carry a `fields` map (only Document/Block
  * hosts have subfields worth offering as pills).
  */
-/** How many reference levels to expand into the pill schema (so chains like
- *  `referencedContent:/products/title` are offered). Bounded + cycle-guarded. */
-const REFERENCE_EXPAND_DEPTH = 2;
-
-/**
- * Expand a schema's reference (and backwards-reference) fields by inlining the
- * target entity's schema under the field's `fields` — `eachFieldDeep` (used by
- * the pill picker) then recurses into it and offers nested paths. Bounded by
- * `depth`, cycle-guarded by referenced content-type.
- */
-async function expandReferenceSchema(
-    schema: ISchema,
-    depth: number,
-    visited: Set<string>,
-    fetchEntity: (bundle: string, entity: string) => Promise<IEntity | undefined>,
-): Promise<ISchema> {
-    if (depth <= 0) return schema;
-    const out: ISchema = {};
-    for (const [name, field] of Object.entries(schema)) {
-        const refType = (field as IFieldReference).reference?.type;
-        const parts = refType ? refType.split('__') : [];
-        if (refType && parts[0] === 'Content' && parts.length === 3 && !visited.has(refType)) {
-            const childEntity = await fetchEntity(parts[1], parts[2]);
-            const childSchema = childEntity?.fields as ISchema | undefined;
-            if (childSchema && Object.keys(childSchema).length > 0) {
-                const expandedChild = await expandReferenceSchema(
-                    childSchema, depth - 1, new Set([...visited, refType]), fetchEntity);
-                out[name] = { ...(field as object), fields: expandedChild } as unknown as ISchema[string];
-                continue;
-            }
-        }
-        out[name] = field;
-    }
-    return out;
-}
 
 function OuterFieldDataContext({ field, previewValue }: { field: IField; previewValue?: unknown }) {
     // For a `multiple` host the pills should describe each ITEM, so resolve the

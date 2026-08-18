@@ -1,13 +1,18 @@
-import type { FieldPath, HerpId, ILayout, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import type { FieldPath, HerpId, IEntity, ILayout, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
 import type { FormActionRef } from "../../../components/forms/FormAction";
+import { referencedContent } from "herp-context";
+import { useQueryClient } from "@tanstack/react-query";
+import { usePublishContext } from "../../../app/dataContext/usePublishContext";
+import { expandReferenceSchema, REFERENCE_EXPAND_DEPTH } from "../../../utils/expandReferenceSchema";
 import { getHid } from "../../../utils/helper";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
 import useConfiguration from "../../../utils/useConfiguration";
 import Form from "../../../components/forms/Form";
-import { useDataContextById } from "../../../app/dataContext/DataContext";
-import { useRef, useState, type ComponentType } from "react";
+import { useDataContextById, DataContextProvider } from "../../../app/dataContext/DataContext";
+import { ConfigContext } from "../../../app/dataContext/ConfigContext";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import { LoadingButton } from "@mui/lab";
 import SaveIcon from '@mui/icons-material/Save';
 import { useNavigate } from "react-router-dom";
@@ -19,13 +24,64 @@ import { addNotificationAtom } from "../../../components/notifications/Notificat
 import type { IFormOverrides } from "../../../components/forms/FormInterfaces";
 import FieldReferenceMenu from "../../../components/fields/inputWidgets/reference/FieldReferenceMenu";
 
-/** Render the entity's `defaultMenu` reference with the menu-tree chooser
- *  instead of the generic reference autocomplete. */
+/** Per-field form overrides: the `defaultMenu` reference gets the menu-tree
+ *  chooser instead of the generic reference autocomplete, and
+ *  `defaultReferenceLabel` gets the DataInput pill picker — it is the only field
+ *  here that holds an expression, so DataInput is enabled for that path alone
+ *  rather than form-wide. */
 const ENTITY_FORM_OVERRIDES: IFormOverrides = {
     // Cast: FieldReferenceMenu is typed for a string Menu-reference value, which
     // is narrower than the override registry's IFieldsInputWidgetProps<any>.
     componentByPath: [[/^defaultMenu$/, FieldReferenceMenu as unknown as ComponentType<any>]],
+    dataInputByPath: [[
+        /^defaultReferenceLabel$/,
+        {
+            allowDataInput: true,
+            // The template is resolved against the referenced document only —
+            // host-scope keys would resolve to nothing wherever the label is
+            // rendered, so the picker offers just `referencedContent`.
+            scope: { contextKeys: [/^referencedContent$/], pillTypes: ['context'] },
+            scopeMerge: 'replace',
+        },
+    ]],
 };
+
+/**
+ * Publishes the edited entity's own fields as `referencedContent`, the key the
+ * reference display widgets resolve `defaultReferenceLabel` against at runtime.
+ * Reference fields are expanded a few levels deep so the picker also offers
+ * chained paths (`/customer/name`), matching what the widget config offers.
+ */
+function EntityFieldsContext({ fields }: { fields?: ISchema }) {
+    // `setContext`, not `setSchema`: the latter only patches a key that already
+    // exists in the instance, so a schema-only publish would silently do
+    // nothing. There is no example document here — the picker offers the paths
+    // from the schema alone.
+    const { setContext } = usePublishContext(referencedContent);
+    const queryClient = useQueryClient();
+
+    useEffect(() => {
+        if (!fields || Object.keys(fields).length === 0) return;
+        let cancelled = false;
+        const fetchEntity = async (bundle: string, entity: string): Promise<IEntity | undefined> => {
+            try {
+                return await queryClient.fetchQuery<IEntity>({
+                    queryKey: [`/entities/${bundle}/${entity}`],
+                    staleTime: 1000 * 60 * 5,
+                });
+            } catch {
+                return undefined;
+            }
+        };
+        (async () => {
+            const expanded = await expandReferenceSchema(fields, REFERENCE_EXPAND_DEPTH, new Set(), fetchEntity);
+            if (!cancelled) setContext({}, expanded);
+        })();
+        return () => { cancelled = true; };
+    }, [fields, queryClient, setContext]);
+
+    return null;
+}
 
 const FORM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 /** Left column: the general configuration of the entity. */
@@ -137,6 +193,13 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
             }
         />
         <SectionContent>
+                {/* The entity's own fields are published as `referencedContent`
+                    so the pill picker on `defaultReferenceLabel` offers exactly
+                    what the reference display widgets resolve the template
+                    against at runtime — same key, same paths. */}
+                <ConfigContext provides={[referencedContent]}>
+                <DataContextProvider contextName="entityForm">
+                <EntityFieldsContext fields={values?.fields as ISchema | undefined} />
                 {schema && ((contentId && values) || contentId === undefined) && <Form
                     hid={"Form.63be9dfb386cd6c650ae61c5"}
                     name="entityForm"
@@ -189,6 +252,8 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
                         }
                     }}
                 />}
+                </DataContextProvider>
+                </ConfigContext>
         </SectionContent>
         
     </Section>;

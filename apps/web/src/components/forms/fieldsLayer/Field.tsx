@@ -156,6 +156,22 @@ type PropsRenderer = {
         addPath(path.join("."));
     });
 
+    // Per-field DataInput resolution. Kept up here with the other hooks — the
+    // defensive early return below would otherwise make these conditional.
+    const dataInput = useMemo(
+        () => resolveDataInputScope(formConfiguration, overrides, path.join(".")),
+        [formConfiguration, overrides, path],
+    );
+    // Widgets that bring their own DataInput (`hasDataInput`, e.g.
+    // FieldStringDefault) read the form configuration directly instead of going
+    // through DataInputWrapper. The per-field resolution therefore has to reach
+    // them through that object, otherwise a `dataInputByPath` override would
+    // only ever apply to wrapper-based widgets.
+    const fieldFormConfiguration = useMemo(
+        () => ({ ...formConfiguration, allowDataInput: dataInput.allowDataInput, dataInputScope: dataInput.scope }),
+        [formConfiguration, dataInput],
+    );
+
 
     // Defensive guard (after all hooks have run): a parent renderer can
     // hand down an incomplete field descriptor — see FieldDisplay's note.
@@ -217,11 +233,7 @@ type PropsRenderer = {
         }
     }
 
-    const { allowDataInput: dataInputEnabled, scope: dataInputScope } = resolveDataInputScope(
-        formConfiguration,
-        overrides,
-        path.join("."),
-    );
+    const { allowDataInput: dataInputEnabled, scope: dataInputScope } = dataInput;
 
     // A `multiple` field rendered by a COMBINED widget (one that aggregates the
     // array itself, e.g. the user multi-select) keeps that widget for STATIC
@@ -263,7 +275,7 @@ type PropsRenderer = {
         focusingUsers={fieldState.focus}
         editedUsers={fieldState.edits}
         widget={effectiveWidget}
-        formConfiguration={formConfiguration}
+        formConfiguration={fieldFormConfiguration}
         overrides={overrides}
     />;
 
@@ -286,7 +298,7 @@ type PropsRenderer = {
                 focusingUsers={fieldState.focus}
                 editedUsers={fieldState.edits}
                 widget={effectiveWidget}
-                formConfiguration={formConfiguration}
+                formConfiguration={fieldFormConfiguration}
                 overrides={overrides}
             />
         </DataInputWrapper>
