@@ -12,6 +12,7 @@
     "declaration": false,
     "sourceMap": true,
 
+    "strict": true,
     "verbatimModuleSyntax": true
   },
   "include": ["src/**/*.ts"],

@@ -9,10 +9,14 @@ hand-written `config.json` — it bootstraps from a single enrollment token.
 The container needs host access to run docker-based backups, hence `--privileged`
 and the host namespaces. Only two values are required:
 
+The app serves this client API on port 7100 inside its container, and nothing reaches it until an
+operator publishes that port under **Ports** on the app's page in herp — `BACKUP_SERVICE_URL` is
+the host and port they chose there.
+
 ```
 sudo docker run --rm --privileged -d --net=host --pid=host --ipc=host \
   --name backup \
-  -e BACKUP_SERVICE_URL=https://your-herp-host:6103 \
+  -e BACKUP_SERVICE_URL=http://your-herp-host:7100 \
   -e BACKUP_ENROLLMENT_TOKEN=your-shared-enrollment-token \
   -v /path/to/state/:/usr/src/app/configuration \
   registry.example.com/his-print-service/herp/backups-microservice/client

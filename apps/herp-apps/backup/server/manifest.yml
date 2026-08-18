@@ -10,6 +10,13 @@ bundle: Bundle.6438f93c9893109d5aaa5aea
 # The version the core compares against what is installed: it decides whether an update is pending.
 version: 1.0.0
 
+# Ports this app needs reachable from outside herp. Asking, not taking: nothing is published until
+# the operator maps it, and they decide the host port and the interface.
+ingress:
+  - port: 7100
+    label: Backup client API
+    description: Backup clients run on the machines being backed up — they enroll here and report job status. Without it the app runs, but no client can reach it.
+
 # What the app asks to be allowed to do; the operator sees this before installing.
 permissions:
   - label: Backup

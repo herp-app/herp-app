@@ -10,11 +10,24 @@ import type { IBackupServiceConfig } from "./types.js";
 // read from the working directory at startup.
 const app = new HerpApp<IBackupServiceConfig>();
 
-const serviceConfig = app.configuration.get().app as unknown as IBackupServiceConfig;
+// A freshly installed container has only what the core wrote — connection and server — so the
+// app's own block may not be there at all. Defaulted instead of dereferenced: the process has to
+// come up either way, and an app that dies before its first log tells the operator nothing.
+const serviceConfig = (app.configuration.get().app ?? {}) as unknown as IBackupServiceConfig;
+if (!serviceConfig.enrollmentToken) {
+    console.warn(
+        "No enrollmentToken configured — enrollment stays closed until app.app.enrollmentToken is set"
+        + " in configuration/config.json (or app__app__enrollmentToken in the environment).",
+    );
+}
 const store = new BackupStore(app.connector);
 const commands = new CommandQueue();
 
-app.routes((instance) => {
+// Every route here is a client's: the clients run on the machines being backed up, not inside the
+// core's network. They therefore live on the app's public listener — the port the manifest declares
+// as ingress — while the core-facing port keeps /install and the tasks out of reach. Nothing here
+// is trusted: enrollment carries the shared token, everything after it the per-client identifier.
+app.publicRoutes((instance) => {
     registerClientRoutes(instance as unknown as RouteApp, store, commands, serviceConfig);
     registerJobRoutes(instance as unknown as RouteApp, store);
 });
