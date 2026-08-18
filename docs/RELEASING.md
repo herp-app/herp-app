@@ -108,6 +108,7 @@ written — the per-line split only shapes the in-product notes.
 | --- | --- |
 | `.changeset/*.md` | pending, unreleased changesets (one per PR) |
 | `.changeset/config.json` | changesets config — `ignore` lists units it must **not** version |
+| `.changeset/changelog-herp.cjs` | changelog formatter — the stock one, with the audience tags stripped out |
 | `apps/api/package.json`, `apps/web/package.json` | the core's version (kept in lockstep) |
 | `apps/api/CHANGELOG.md`, `apps/web/CHANGELOG.md` | generated technical changelog, grouped by bump |
 | `apps/api/manifest.template.yml` | the manifest the build fills with the version (`version:` is a placeholder) |
