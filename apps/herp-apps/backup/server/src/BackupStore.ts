@@ -16,6 +16,18 @@ import {
 export default class BackupStore {
     constructor(private _connector: HerpConnect) {}
 
+    /**
+     * A content filter as the api takes it: the conditions live under `fields`.
+     *
+     * Not decoration — the resolver reads `filter.fields` and ignores everything else, so a bare
+     * `{ hostname: … }` is silently no filter at all and the list comes back unfiltered. With
+     * `limit: 1` on top, every lookup then answered with the first record of the collection: every
+     * client resolved to the same one, whatever it enrolled as.
+     */
+    private static filter(fields: Record<string, unknown>): string {
+        return JSON.stringify({ _hid: "", fields });
+    }
+
     private get content() {
         return this._connector.content;
     }
@@ -24,7 +36,7 @@ export default class BackupStore {
 
     public async findClientByIdentifier(identifier: string): Promise<IBackupClient | undefined> {
         const res = await this.content.listRaw<IBackupClient>(BACKUP_BUNDLE, "backupClient", {
-            filter: JSON.stringify({ identifier: { $eq: identifier } }),
+            filter: BackupStore.filter({ identifier: { $eq: identifier } }),
             limit: 1,
         });
         return res.data[0];
@@ -32,7 +44,7 @@ export default class BackupStore {
 
     public async findClientByHostname(hostname: string): Promise<IBackupClient | undefined> {
         const res = await this.content.listRaw<IBackupClient>(BACKUP_BUNDLE, "backupClient", {
-            filter: JSON.stringify({ hostname: { $eq: hostname } }),
+            filter: BackupStore.filter({ hostname: { $eq: hostname } }),
             limit: 1,
         });
         return res.data[0];
@@ -50,7 +62,7 @@ export default class BackupStore {
 
     public async listBackupsForClient(clientHid: string): Promise<IBackup[]> {
         const res: IListResponse<IBackup> = await this.content.listRaw<IBackup>(BACKUP_BUNDLE, "backup", {
-            filter: JSON.stringify({ client: { $eq: clientHid } }),
+            filter: BackupStore.filter({ client: { $eq: clientHid } }),
             populate: "storage",
         });
         return res.data;
@@ -77,7 +89,7 @@ export default class BackupStore {
     /** Running/queued jobs whose heartbeat is older than the given cutoff. */
     public async listStaleRunningJobs(cutoffIso: string): Promise<IBackupJob[]> {
         const res = await this.content.listRaw<IBackupJob>(BACKUP_BUNDLE, "backupJob", {
-            filter: JSON.stringify({
+            filter: BackupStore.filter({
                 status: { $in: ["running", "queued"] },
                 lastHeartbeatAt: { $lt: cutoffIso },
             }),
