@@ -56,6 +56,38 @@ function mergeEnv(source: Array<string> | undefined, overrides: Record<string, s
     return [...merged.entries()].map(([key, value]) => `${key}=${value}`);
 }
 
+/** The container-side path of a bind (`source:target[:options]`) — the mount point docker keys on. */
+function bindTarget(bind: string): string {
+    const parts = bind.split(":");
+    return parts.length >= 2 ? parts[1] : bind;
+}
+
+/**
+ * The source's binds plus the extra ones, one entry per mount point.
+ *
+ * Docker rejects a create that names the same container path twice ("Duplicate mount point"), and
+ * the extras genuinely collide: the core mounts the docker socket itself, so the updater derived
+ * from it asks for a socket that is already inherited. The later entry wins, which also lets an
+ * override REPLACE an inherited bind. Mount points already covered by the copied `Mounts` are left
+ * to those — same collision, other API.
+ */
+function mergeBinds(
+    source: Array<string> | undefined,
+    extra: Array<string> | undefined,
+    mounts: ReadonlyArray<{ Target?: string }> | undefined,
+): Array<string> {
+    const takenByMounts = new Set((mounts ?? []).map((mount) => mount.Target).filter(Boolean));
+    const byTarget = new Map<string, string>();
+    for (const bind of [...(source ?? []), ...(extra ?? [])]) {
+        const target = bindTarget(bind);
+        if (takenByMounts.has(target)) {
+            continue;
+        }
+        byTarget.set(target, bind);
+    }
+    return [...byTarget.values()];
+}
+
 /** The network a container is attached to, when it is a named one aliases can live on. */
 export function userNetworkOf(source: Docker.ContainerInspectInfo): string | undefined {
     const mode = source.HostConfig?.NetworkMode;
@@ -100,7 +132,8 @@ export function deriveNetworkAttachments(
 /**
  * Build the create options for a container derived from `source`.
  *
- * What always travels: env (merged), binds/mounts, network mode, extra hosts, log config. What
+ * What always travels: env (merged), binds/mounts (one entry per mount point), network mode,
+ * extra hosts, log config. What
  * only travels with `assumeIdentity`: labels, published ports, network aliases. The hostname is
  * never copied — a fresh container gets its short id, which is what the core's self-detection
  * inspects by.
@@ -124,7 +157,7 @@ export function deriveCreateOptions(source: Docker.ContainerInspectInfo, overrid
         ...(assume && source.Config?.ExposedPorts ? { ExposedPorts: source.Config.ExposedPorts } : {}),
         HostConfig: {
             NetworkMode: source.HostConfig?.NetworkMode,
-            Binds: [...(source.HostConfig?.Binds ?? []), ...(overrides.binds ?? [])],
+            Binds: mergeBinds(source.HostConfig?.Binds, overrides.binds, source.HostConfig?.Mounts),
             ...(source.HostConfig?.Mounts?.length ? { Mounts: source.HostConfig.Mounts } : {}),
             ...(assume && source.HostConfig?.PortBindings ? { PortBindings: source.HostConfig.PortBindings } : {}),
             RestartPolicy: overrides.restartPolicy

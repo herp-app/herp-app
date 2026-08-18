@@ -108,6 +108,54 @@ describe('deriveCreateOptions', () => {
         expect(noCommand.Cmd).toBeUndefined();
     });
 
+    it('an extra bind the source already carries is not added twice', () => {
+        // The core mounts the docker socket itself, so the updater derived from it inherits one
+        // and asks for another — docker answers a second spec for the same container path with
+        // "Duplicate mount point" and refuses to create the container at all.
+        const source = inspectInfo({
+            HostConfig: {
+                NetworkMode: 'herp',
+                Binds: ['/srv/herp/configurations:/usr/src/configurations', '/var/run/docker.sock:/var/run/docker.sock'],
+            },
+        });
+
+        const options = deriveCreateOptions(source, {
+            image: 'img',
+            name: 'herp-updater',
+            binds: ['/var/run/docker.sock:/var/run/docker.sock'],
+        });
+
+        expect(options.HostConfig?.Binds).toEqual([
+            '/srv/herp/configurations:/usr/src/configurations',
+            '/var/run/docker.sock:/var/run/docker.sock',
+        ]);
+    });
+
+    it('an extra bind replaces an inherited one for the same mount point', () => {
+        const source = inspectInfo({
+            HostConfig: { NetworkMode: 'herp', Binds: ['/host/old:/data'] },
+        });
+
+        const options = deriveCreateOptions(source, { image: 'img', name: 'clone', binds: ['/host/new:/data'] });
+
+        expect(options.HostConfig?.Binds).toEqual(['/host/new:/data']);
+    });
+
+    it('a bind whose mount point a copied Mount already covers is dropped', () => {
+        const source = inspectInfo({
+            HostConfig: {
+                NetworkMode: 'herp',
+                Binds: ['/host/data:/usr/src/app/data'],
+                Mounts: [{ Type: 'bind', Source: '/host/data', Target: '/usr/src/app/data' }],
+            },
+        });
+
+        const options = deriveCreateOptions(source, { image: 'img', name: 'clone' });
+
+        expect(options.HostConfig?.Binds).toEqual([]);
+        expect(options.HostConfig?.Mounts).toHaveLength(1);
+    });
+
     it('a default-network container gets no aliases — there is no named network to put them on', () => {
         const options = deriveCreateOptions(
             inspectInfo({ HostConfig: { NetworkMode: 'bridge' }, NetworkSettings: { Networks: {} } }),
