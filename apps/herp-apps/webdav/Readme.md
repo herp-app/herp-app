@@ -13,7 +13,7 @@ operation.
 WebDAV client (Finder / Explorer / davfs2)
         │  Basic auth: username + app password
         ▼
-herp-app-webdav  (this service, own endpoint, e.g. :6104)
+herp-app-webdav  (this service, own endpoint, e.g. :7100)
         │  Signature auth per request (END USER's api key)
         ▼
 herp API  →  Provider layer  →  content / assets
@@ -39,14 +39,15 @@ exactly what the key's user may do.
 
 ## Mount configuration
 
-`configuration/config.json` → `service.service.mounts`:
+`configuration/config.json` → `app.app.mounts`. `app` is the root the SDK reads; the inner
+`app` block is this app's own configuration:
 
 ```jsonc
 {
-    "service": {
+    "app": {
         "connection": { "host": "http://localhost", "port": 5050, "routePrefix": "/api" },
-        "server": { "port": 6104, "host": "localhost" },
-        "service": {
+        "server": { "port": 6100, "publicPort": 7100, "host": "localhost" },
+        "app": {
             "id": "webdav",
             "listLimit": 200,
             "mounts": [
@@ -312,7 +313,7 @@ Office-style safe-save workflows.
 
 ## Connecting
 
-- **macOS Finder**: ⌘K → `https://<host>/dav/` (or `http://localhost:6104/dav/` in dev)
+- **macOS Finder**: ⌘K → `https://<host>/dav/` (or `http://localhost:7100/dav/` in dev)
 - **Windows Explorer**: Map network drive → `https://<host>/dav/`
   (HTTPS required; default 50 MB file-size cap — `FileSizeLimitInBytes`)
 - **Linux**: `sudo mount -t davfs https://<host>/dav/ /mnt/herp` or
@@ -321,7 +322,7 @@ Office-style safe-save workflows.
 ## Development
 
 ```bash
-pnpm --filter herp-app-webdav dev    # tsx watch on :6104
+pnpm --filter herp-app-webdav dev    # tsx watch on :7100
 pnpm --filter herp-app-webdav test   # unit + integration (mocked herp API)
 pnpm --filter herp-app-webdav build
 ```
@@ -329,9 +330,9 @@ pnpm --filter herp-app-webdav build
 Quick probe without an OS client:
 
 ```bash
-curl -i -X OPTIONS http://localhost:6104/dav
-curl -i -X PROPFIND -H "Depth: 1" -u "user:<keyId>.<secret>" http://localhost:6104/dav/
-curl -T print.pdf -u "user:<keyId>.<secret>" "http://localhost:6104/dav/Production/Order 9001 [a3f9c2]/Position 1 [b7d001]/Druckdateien/print.pdf"
+curl -i -X OPTIONS http://localhost:7100/dav
+curl -i -X PROPFIND -H "Depth: 1" -u "user:<keyId>.<secret>" http://localhost:7100/dav/
+curl -T print.pdf -u "user:<keyId>.<secret>" "http://localhost:7100/dav/Production/Order 9001 [a3f9c2]/Position 1 [b7d001]/Druckdateien/print.pdf"
 ```
 
 The service registers itself as an app on startup (restart/task

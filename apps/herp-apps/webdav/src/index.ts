@@ -20,7 +20,10 @@ const app = new HerpApp<IWebdavAppConfig>({
     cache: { enabled: false },
 });
 
-const fastify = app.app.fastify;
+// DAV is served to file managers, not to herp — so it lives on the app's public listener, the
+// port the manifest declares as ingress. The core-facing one keeps /install and the tasks, and
+// stays where only herp can reach it.
+const fastify = app.app.publicFastify;
 
 // The DAV verbs are not part of fastify's default method set.
 fastify.addHttpMethod("PROPFIND", { hasBody: true });
@@ -47,9 +50,9 @@ const logger = new FileLogger(Path.join(__dirname, "../logs"));
 // hide the response body.
 const notifier = new Notifier(api, logger, serviceConfig.notifications ?? {});
 
-// Registered through app.routes() so the DAV scope gets its own
+// Registered through app.publicRoutes() so the DAV scope gets its own
 // content-type parsers (raw streams) without touching /install & tasks.
-app.routes((instance) => {
+app.publicRoutes((instance) => {
     registerDavRoutes(instance, { api, resolver, locks, log: logger, notifier, traceRequests: serviceConfig.traceRequests });
 });
 
