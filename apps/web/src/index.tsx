@@ -1,3 +1,8 @@
+// TEMPORARY: first import in the app, so the WebSocket probe is armed before any socket code runs.
+// Remove together with utils/socket/socketDiagnostics.ts.
+import { installWebSocketProbe } from './utils/socket/socketDiagnostics';
+installWebSocketProbe();
+
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import "./index.css";

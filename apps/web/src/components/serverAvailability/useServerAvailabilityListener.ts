@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import axios from 'axios';
 import { manager } from '../../utils/socket/useSocketConnection';
+import { socketLog, describeError } from '../../utils/socket/socketDiagnostics';
 import { useSetAtom } from 'jotai';
 import { serverAvailabilityAtom } from './ServerAvailabilityContext';
 
@@ -19,6 +20,8 @@ export default function useServerAvailabilityListener() {
             (error) => {
                 // No response and not a cancelled request → server unreachable
                 if (!error?.response && error?.code !== 'ERR_CANCELED') {
+                    // TEMPORARY: names the request that flips the availability bar. Remove with socketDiagnostics.ts.
+                    socketLog('SERVER_DOWN from http request', { url: error?.config?.url, method: error?.config?.method, code: error?.code });
                     dispatchRef.current({ type: 'SERVER_DOWN' });
                 }
                 return Promise.reject(error);
@@ -32,11 +35,14 @@ export default function useServerAvailabilityListener() {
 
     // Socket.IO manager-level reconnection listeners
     useEffect(() => {
-        const handleReconnectError = () => {
+        const handleReconnectError = (error: Error) => {
+            // TEMPORARY: distinguishes a socket-driven outage bar from an http-driven one. Remove with socketDiagnostics.ts.
+            socketLog('SERVER_DOWN from socket reconnect_error', describeError(error));
             dispatchRef.current({ type: 'SERVER_DOWN' });
         };
 
         const handleReconnect = () => {
+            socketLog('SERVER_UP from socket reconnect');
             dispatchRef.current({ type: 'SERVER_UP' });
         };
 
