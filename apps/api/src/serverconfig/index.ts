@@ -165,6 +165,13 @@ export interface IContainerRuntimeConfiguration {
      * candidate runs the whole system boot plus every shipped migration of the jump.
      */
     updateConfirmTimeoutMs?: number;
+    /**
+     * How long the core update watches its updater container after starting it (milliseconds,
+     * default 60000). The swap normally stops this process well inside that window; the watch
+     * exists for the updater that exits without swapping, which would otherwise leave the run
+     * hanging forever. Reaching the deadline is not a failure — the watch simply ends.
+     */
+    swapWatchMs?: number;
   };
 }
 

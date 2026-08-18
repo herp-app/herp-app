@@ -3,7 +3,7 @@ import { deriveCreateOptions } from './system/apps/runtime/containerClone.js';
 import { connectExtraNetworks } from './system/apps/runtime/containerNetworks.js';
 
 /**
- * @file The one-shot core updater — `node updater.js` in its own container.
+ * @file The one-shot core updater — `node build/updater.js` in its own container.
  *
  * A process cannot replace its own container, so the running core starts THIS (the new image,
  * command-overridden, docker socket mounted) and lets itself be replaced from outside:

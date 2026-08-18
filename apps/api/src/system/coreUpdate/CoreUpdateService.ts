@@ -390,10 +390,14 @@ class CoreUpdateService {
             const socketPath = getContainerRuntimeConfig().socketPath ?? '/var/run/docker.sock';
             await this._runtime.remove(CORE_UPDATER_CONTAINER).catch(() => undefined);
 
-            await this._runtime.runFrom(ownContainerId, {
+            const updater = await this._runtime.runFrom(ownContainerId, {
                 image,
                 name: CORE_UPDATER_CONTAINER,
-                command: ['node', 'updater.js'],
+                // The image ships only its build output (Dockerfile: `COPY /app ./`, CMD
+                // `node build/index.js`), so the updater's entry is build/updater.js — a bare
+                // 'updater.js' resolves to nothing and the container dies with MODULE_NOT_FOUND
+                // before it can swap anything.
+                command: ['node', 'build/updater.js'],
                 env: {
                     HERP_UPDATER_TARGET: ownContainerId,
                     HERP_UPDATER_IMAGE: image,
@@ -407,8 +411,39 @@ class CoreUpdateService {
             doc.log(CORE_APP_HID, 'Updater started — the core restarts now; the page reconnects on the new version.');
             // Deliberately neither step-done nor finish: the process writing this document is the
             // one being replaced. The journal carries the run across the gap; the new core closes it.
+            // What IS watched is the updater dying before it got that far — see below.
+            await this._watchUpdater(updater.containerId);
         } catch (error) {
             await fail('swap', error);
+        }
+    }
+
+    /**
+     * Watch the updater until it has taken this process down — or fail the run because it did not.
+     *
+     * A started container is not a working one: an updater that exits on its own (a wrong entry
+     * point, a socket it cannot open, a target it cannot inspect) leaves the old core running with
+     * a `swap` step nobody will ever close, which the operator sees as an install dialog spinning
+     * forever. Since this process only lives while the swap has NOT happened, an exited updater
+     * observed from here is always a failure, whatever its exit code.
+     *
+     * Resolving is the normal outcome and means nothing: the swap usually stops us mid-poll.
+     */
+    private async _watchUpdater(containerId: string): Promise<void> {
+        const POLL_MS = 2_000;
+        const deadline = Date.now() + Number(getContainerRuntimeConfig().core?.swapWatchMs ?? 60_000);
+        while (Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, Math.min(POLL_MS, deadline - Date.now())));
+            const state = await this._runtime.inspect(containerId)
+                .then((info) => info.state)
+                .catch(() => undefined);
+            if (state === ContainerState.Exited || state === ContainerState.Dead) {
+                throw new AppError(
+                    'badData',
+                    `The updater stopped without replacing the core — the old version is still running and untouched. `
+                    + `Its container (${CORE_UPDATER_CONTAINER}) is kept: \`docker logs ${CORE_UPDATER_CONTAINER}\` says why.`,
+                );
+            }
         }
     }
 

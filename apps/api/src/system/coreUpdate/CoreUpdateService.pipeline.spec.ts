@@ -68,6 +68,9 @@ describe('CoreUpdateService pipeline', () => {
             timestamp: new Date().toISOString(),
         }));
 
+        // The swap watch polls until this process is stopped — which never happens in a test, so
+        // keep its window short instead of letting it idle for its production minute.
+        nconf.set('containerRuntime', { core: { swapWatchMs: 50 } });
         runtime = new FakeContainerRuntime();
         ContainerRuntimeService.getInstance().setRuntime(runtime);
         const own = await runtime.run({ image: CORE_IMAGE, name: 'herp-app', network: 'herp' });
@@ -169,6 +172,9 @@ describe('CoreUpdateService pipeline', () => {
         await until(async () => (await CoreUpdateJournal.getInstance().getLast())?.state === 'swapping');
 
         const updaterInfo = await runtime.inspect('herp-updater');
+        // The entry point as it lies in the image — a bare 'updater.js' is not there, and a
+        // container that dies on MODULE_NOT_FOUND swaps nothing.
+        expect(runtime.getContainer(updaterInfo.containerId)?.command).toEqual(['node', 'build/updater.js']);
         const updaterEnv = runtime.getContainer(updaterInfo.containerId)?.spec.env ?? {};
         expect(updaterEnv.HERP_UPDATER_TARGET).toBe(ownContainerId);
         expect(updaterEnv.HERP_UPDATER_IMAGE).toBe(CORE_IMAGE);
@@ -200,6 +206,27 @@ describe('CoreUpdateService pipeline', () => {
         await expect(runtime.inspect('herp-core-next')).rejects.toThrow();
         // No updater was ever started.
         expect(runtime.calls.some((call) => call.arg.endsWith('->herp-updater'))).toBe(false);
+    });
+
+    it('an updater that exits without swapping fails the run instead of leaving it hanging', async () => {
+        nconf.set('containerRuntime', { core: { swapWatchMs: 1_000 } });
+        packaged('1.1.0');
+        const app = new CoreUpdateService();
+        await app.getReview();
+        await app.performUpdate();
+        await until(() => runtime.calls.some((call) => call.arg.endsWith('->herp-core-next')));
+        app.handleCandidateReport({ token: await candidateToken(), version: '1.1.0' });
+        await until(() => runtime.calls.some((call) => call.arg.endsWith('->herp-updater')));
+
+        // It started and died — this process still runs, so the swap it was for did not happen.
+        await runtime.stop('herp-updater');
+
+        await until(async () => (await CoreUpdateJournal.getInstance().getLast())?.state === 'failed');
+        const run = await CoreUpdateJournal.getInstance().getLast();
+        expect(run?.error).toContain('stopped without replacing the core');
+        expect(app.isUpdateRunning()).toBe(false);
+        // Kept, not swept: its logs are the only place the reason is written.
+        expect((await runtime.inspect('herp-updater')).state).toBe(ContainerState.Exited);
     });
 
     it('the boot side calls an interrupted swap what it is: failed, the old version answered', async () => {

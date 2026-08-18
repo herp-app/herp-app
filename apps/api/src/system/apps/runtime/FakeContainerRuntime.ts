@@ -8,6 +8,8 @@ interface FakeContainer {
     spec: ContainerSpec;
     state: ContainerState;
     address?: string;
+    /** The command a derived container was started with — what the core-update swap overrides. */
+    command?: Array<string>;
 }
 
 /**
@@ -102,7 +104,7 @@ export default class FakeContainerRuntime implements IContainerRuntime {
             ports: overrides.assumeIdentity ? source.spec.ports : undefined,
             configMount: source.spec.configMount,
         };
-        this._containers.set(containerId, { spec, state: ContainerState.Running, address: overrides.name });
+        this._containers.set(containerId, { spec, state: ContainerState.Running, address: overrides.name, command: overrides.command });
         this.calls.push({ op: "runFrom", arg: `${sourceContainerId}->${overrides.name}` });
         return { containerId, state: ContainerState.Running, address: overrides.name, image: overrides.image };
     }

@@ -92,11 +92,11 @@ describe('deriveCreateOptions', () => {
         const options = deriveCreateOptions(inspectInfo(), {
             image: 'img',
             name: 'herp-updater',
-            command: ['node', 'updater.js'],
+            command: ['node', 'build/updater.js'],
             binds: ['/var/run/docker.sock:/var/run/docker.sock'],
         });
 
-        expect(options.Cmd).toEqual(['node', 'updater.js']);
+        expect(options.Cmd).toEqual(['node', 'build/updater.js']);
         expect(options.HostConfig?.Binds).toEqual([
             '/srv/herp/configurations:/usr/src/configurations',
             '/var/run/docker.sock:/var/run/docker.sock',
