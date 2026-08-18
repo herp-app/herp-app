@@ -92,10 +92,14 @@ written — the per-line split only shapes the in-product notes.
    pnpm changeset version
    ```
    This consumes the pending changesets, bumps `api`/`web` (and any SDK package that had changesets)
-   and writes each package's `CHANGELOG.md`. The core's `api` and `web` land on the same number.
+   and writes each package's `CHANGELOG.md`. The core's `api` and `web` land on the same number —
+   they are a `fixed` group in `.changeset/config.json`, so a changeset naming only one of them
+   still bumps both.
 
 3. **Build.** `apps/api`'s build injects the `package.json` version into `manifest.yml`
    (`scripts/buildManifest.mjs`), bundles the web SPA into the image and copies `releases/` along.
+   That step also refuses to build when `api` and `web` carry different versions, so a drifted
+   state can never reach an image.
    The running core reads its version from `manifest.yml`
    (`apps/api/src/system/coreUpdate/CoreIdentityService.ts`); `package.json` is only the dev fallback.
 
@@ -107,12 +111,12 @@ written — the per-line split only shapes the in-product notes.
 | Path | Purpose |
 | --- | --- |
 | `.changeset/*.md` | pending, unreleased changesets (one per PR) |
-| `.changeset/config.json` | changesets config — `ignore` lists units it must **not** version |
+| `.changeset/config.json` | changesets config — `fixed` holds the api/web lockstep, `ignore` lists units it must **not** version |
 | `.changeset/changelog-herp.cjs` | changelog formatter — the stock one, with the audience tags stripped out |
 | `apps/api/package.json`, `apps/web/package.json` | the core's version (kept in lockstep) |
 | `apps/api/CHANGELOG.md`, `apps/web/CHANGELOG.md` | generated technical changelog, grouped by bump |
 | `apps/api/manifest.template.yml` | the manifest the build fills with the version (`version:` is a placeholder) |
-| `apps/api/scripts/buildManifest.mjs` | writes `build/manifest.yml` from the template + `package.json` version |
+| `apps/api/scripts/buildManifest.mjs` | writes `build/manifest.yml` from the template + `package.json` version; fails on api/web version drift |
 | `scripts/buildReleaseNotes.mjs` | assembles `apps/api/releases/<version>.md` from the tagged core changesets |
 | `apps/api/releases/<version>.md` | in-product release notes, audience-split, shipped in the image |
 

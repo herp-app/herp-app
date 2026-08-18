@@ -14,6 +14,15 @@ if (typeof version !== 'string' || !/^\d+\.\d+\.\d+/.test(version)) {
     process.exit(1);
 }
 
+// api and web ship as one image under one version (see docs/RELEASING.md), and the manifest carries
+// api's number for both. The changesets `fixed` group keeps them in lockstep; this is the gate that
+// stops an image being built from a hand-edited or otherwise drifted state.
+const webVersion = JSON.parse(readFileSync('../web/package.json', 'utf8')).version;
+if (webVersion !== version) {
+    console.error(`core versions drifted: api is ${version}, web is ${webVersion} — they ship as one image and must match. Align both package.json versions (see docs/RELEASING.md).`);
+    process.exit(1);
+}
+
 const template = readFileSync('manifest.template.yml', 'utf8');
 const manifest = template
     // Strip the template-only commentary; the shipped manifest states what it is itself.

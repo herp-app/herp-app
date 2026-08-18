@@ -2,7 +2,7 @@
   "$schema": "https://unpkg.com/@changesets/config@3.0.0/schema.json",
   "changelog": "./changelog-herp.cjs",
   "commit": false,
-  "fixed": [],
+  "fixed": [["api", "web"]],
   "linked": [],
   "access": "restricted",
   "baseBranch": "main",
