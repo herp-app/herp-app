@@ -2,11 +2,6 @@ import { Manager, Socket } from "socket.io-client";
 import Config from "../../Config";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { refreshToken, getAccessToken } from "../tokenManager";
-import { exposeRealtimeDebugHandle, installManagerDiagnostics, installSocketDiagnostics, installWebSocketProbe, socketLog } from "./socketDiagnostics";
-
-// TEMPORARY: must run before the Manager is built, so even a WebSocket that the browser refuses to
-// construct (mixed content / CSP) is visible. Remove with socketDiagnostics.ts.
-installWebSocketProbe();
 
 type EmitArgs = [event: string, ...args: any[]];
 
@@ -55,14 +50,9 @@ export const manager: Manager = new Manager(socketUri, {
     transports: ["websocket"],
 });
 
-installManagerDiagnostics(manager, socketUri);
-
 
 let defaultSocket: Socket = manager.socket("/");
 let socketStates: Map<string, Socket> = new Map();
-
-// TEMPORARY: window.__herpRealtime — inspect/poke the live layer from the console. Remove with socketDiagnostics.ts.
-exposeRealtimeDebugHandle({ manager, defaultSocket, socketStates });
 
 // Overloads: a `null` namespace means "no connection" (hooks must run
 // unconditionally, so conditional consumers pass null instead of skipping
@@ -90,9 +80,7 @@ export default function useSocketConnection(namespace: string | null = "/", opti
             }
         }
         const s = socketStates.get(namespace) ?? defaultSocket;
-        installSocketDiagnostics(s, namespace, manager);
         if (!s.connected) {
-            socketLog("connect() requested", { namespace, active: s.active });
             s.connect();
         }
         return s;
@@ -119,7 +107,6 @@ export default function useSocketConnection(namespace: string | null = "/", opti
         };
 
         const handleUnauthenticated = async (ev: any) => {
-            socketLog("socket unauthenticated", { namespace });
             if (Array.isArray(ev) && ev.length > 0) {
                 messagesToResend.current.push(ev as EmitArgs);
             }
