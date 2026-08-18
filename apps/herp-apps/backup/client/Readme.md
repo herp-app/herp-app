@@ -19,8 +19,14 @@ sudo docker run --rm --privileged -d --net=host --pid=host --ipc=host \
   -e BACKUP_SERVICE_URL=http://your-herp-host:7100 \
   -e BACKUP_ENROLLMENT_TOKEN=your-shared-enrollment-token \
   -v /path/to/state/:/usr/src/app/configuration \
-  registry.example.com/his-print-service/herp/backups-microservice/client
+  registry.his/backup-client:latest
 ```
+
+Or with compose, which is how the machines are set up: copy
+[`docker-compose.yml`](./docker-compose.yml) and [`.env.example`](./.env.example) to the host (e.g.
+`/home/his/docker-composes/herp-backup/`), fill the `.env`, and `docker compose up -d`. The state
+volume is `./config` next to the compose file; the two required values are missing-variable-checked,
+so a half-filled `.env` fails at `up` instead of at the first enrollment.
 
 On first start the client enrolls (using the token + its hostname), receives a
 stable identifier, and persists it to `configuration/state.json` in the mounted

@@ -117,6 +117,9 @@ sudo docker run -d --restart unless-stopped \
 - The mounted folder holds `state.json` with the identifier the client receives on enrollment. Keep
   it: without it a restarted client re-enrolls (it re-attaches by hostname, so it does not duplicate
   its record, but the volume is what makes that reliable).
+- For a machine that is kept as configuration rather than a command line, the same thing as a compose
+  file ships with the client: [client/docker-compose.yml](./client/docker-compose.yml) +
+  [client/.env.example](./client/.env.example), state volume `./config` next to it.
 - `--net=host` means the client's hostname is the machine's, which is what the record is keyed by.
   Override with `BACKUP_HOSTNAME` if a machine needs a different identity. The remaining variables
   (timeouts, display name, state path) are in [client/Readme.md](./client/Readme.md).

@@ -1,0 +1,33 @@
+# The backup client on one machine. Copy this file (and .env.example → .env) to the host, e.g.
+# /home/his/docker-composes/herp-backup/, then: docker compose up -d
+#
+# The client backs up the machine it runs on, which is why it runs with the host's namespaces and
+# privileged: it drives the host's docker to spin up dump/rclone containers. It serves nothing and
+# opens no port — every connection is outbound, to the backup app.
+services:
+  backup:
+    image: registry.his/backup-client:latest
+    container_name: backup
+    restart: always
+
+    environment:
+      # Where the backup app is reachable: the host and port the operator published for it in herp
+      # (container port 7100). Not the herp UI's address.
+      BACKUP_SERVICE_URL: ${BACKUP_SERVICE_URL:?set it in .env}
+      # The shared secret from the app's own configuration — presented once, at enrollment.
+      BACKUP_ENROLLMENT_TOKEN: ${BACKUP_ENROLLMENT_TOKEN:?set it in .env}
+      # The image ships tzdata and defaults to Europe/Berlin; override for a machine elsewhere.
+      TZ: ${TZ:-Europe/Berlin}
+
+    volumes:
+      # The identity this client received on enrollment (state.json). Next to the compose file, so a
+      # recreated container re-attaches to its own record instead of enrolling again.
+      - ./config:/usr/src/app/configuration
+
+    # What lets it back up the machine rather than itself: the host's docker socket namespace, its
+    # processes and its network. `BACKUP_ENV=docker` (the image default) makes it reach the host
+    # through nsenter.
+    privileged: true
+    pid: host
+    ipc: host
+    network_mode: host
