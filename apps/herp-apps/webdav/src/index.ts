@@ -35,7 +35,9 @@ fastify.addHttpMethod("MOVE");
 fastify.addHttpMethod("UNLOCK");
 
 const connection = app.configuration.get().connection;
-const serviceConfig = app.configuration.get().app as unknown as IWebdavAppConfig;
+// Empty until the app is installed and configured: the core starts the container first and
+// applies the configuration afterwards, so every field has to be optional at this point.
+const serviceConfig = (app.configuration.get().app ?? {}) as unknown as IWebdavAppConfig;
 
 const api = new HerpApi({
     host: connection.host,
