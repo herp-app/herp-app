@@ -52,6 +52,7 @@ viewType:
       disableSorting: true
       disablePagination: true
 entity: Entity.644014fb48ed10c53db3d4cf
+defaultFilter: '{"_hid":"","fields":{"status":{"$nin":["running","queued"]}}}'
 defaultSort: '{"createdAt":-1}'
 defaultLimit: 10
 

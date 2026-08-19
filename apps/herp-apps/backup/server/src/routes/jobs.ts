@@ -1,6 +1,7 @@
 import type BackupStore from "../BackupStore.js";
 import { requireClient } from "../auth.js";
 import type { RouteApp } from "../http.js";
+import { pruneJobLogs } from "../jobRetention.js";
 import type { JobStatus } from "../types.js";
 
 interface CreateJobBody {
@@ -116,9 +117,19 @@ export function registerJobRoutes(app: RouteApp, store: BackupStore): void {
 
         // Reflect the outcome on the parent backup for the dashboard.
         if (job.backup) {
-            await store
+            const backup = await store
                 .updateBackup(job.backup.toString(), { lastJob: id, lastRunAt: finishedAt })
-                .catch((e) => console.warn("Failed to update backup last-run state", e));
+                .catch((e) => {
+                    console.warn("Failed to update backup last-run state", e);
+                    return undefined;
+                });
+
+            // A finished run is the moment this backup's history grew by one, so it is also the
+            // moment to bring it back to the number of logs the operator asked to keep. Never
+            // awaited into the answer: the client is done and must not wait for housekeeping.
+            if (backup) {
+                void pruneJobLogs(store, backup);
+            }
         }
 
         return res.send({ ok: true, status: body.status });

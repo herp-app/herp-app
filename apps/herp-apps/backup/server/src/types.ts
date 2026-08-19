@@ -80,6 +80,8 @@ export interface IBackup extends IValues {
         mongoDb?: IBackupMongoDb;
         mysqlDb?: IBackupMySqlDb;
     }>;
+    /** How many finished job logs this backup keeps; the app removes the older ones. */
+    maxJobLogs?: number;
     lastJob?: string;
     lastRunAt?: string;
     nextRunAt?: string;

@@ -3,6 +3,7 @@ import BackupStore from "./BackupStore.js";
 import CommandQueue from "./CommandQueue.js";
 import { registerClientRoutes } from "./routes/clients.js";
 import { registerJobRoutes } from "./routes/jobs.js";
+import { pruneAllJobLogs } from "./jobRetention.js";
 import type { RouteApp } from "./http.js";
 import type { IBackupServiceConfig } from "./types.js";
 
@@ -30,6 +31,25 @@ const commands = new CommandQueue();
 app.publicRoutes((instance) => {
     registerClientRoutes(instance as unknown as RouteApp, store, commands, serviceConfig);
     registerJobRoutes(instance as unknown as RouteApp, store);
+});
+
+/**
+ * Retention on demand: apply every backup's `maxJobLogs` right now.
+ *
+ * The same rules a finished run applies to its own backup, across all of them — for the case the
+ * rules changed, or a backup stopped running before it ever pruned itself. Instant task: it answers
+ * with what it removed.
+ */
+const cleanTask = app.task<{ backups: number; removed: number }>({
+    name: "clean-backup-jobs",
+    title: "Clean Backup Jobs",
+    path: "/tasks/clean-backup-jobs",
+});
+
+cleanTask.onStart(async () => {
+    const result = await pruneAllJobLogs(store);
+    console.log(`Clean Backup Jobs: removed ${result.removed} job log(s) across ${result.backups} backup(s).`);
+    return { data: result, done: true };
 });
 
 /**

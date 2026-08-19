@@ -16,6 +16,10 @@ layouts:
         element:
           field:
             fieldReference: Field__document.6440e2b2aa1695ab2170b8c0
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__number.6a845a2d475b4a9b14c022bf
       - slotId: left
         element:
           field:

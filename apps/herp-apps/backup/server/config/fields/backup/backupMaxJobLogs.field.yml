@@ -1,0 +1,10 @@
+---
+_hid: Field__number.6a845a2d475b4a9b14c022bf
+type: field
+fieldType: number
+bundle: Bundle.6438f93c9893109d5aaa5aea
+name: backupMaxJobLogs
+label: Kept job logs
+description: How many job logs of this backup are kept. The app deletes the older ones for good when a run finishes.
+optional: true
+defaultValue: 100

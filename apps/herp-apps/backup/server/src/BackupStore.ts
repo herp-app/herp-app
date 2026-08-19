@@ -72,6 +72,12 @@ export default class BackupStore {
         return this.content.updateRaw<IBackup>(id, data);
     }
 
+    /** Every backup there is — the retention task walks them, not one client's list. */
+    public async listBackups(): Promise<IBackup[]> {
+        const res: IListResponse<IBackup> = await this.content.listRaw<IBackup>(BACKUP_BUNDLE, "backup", {});
+        return res.data;
+    }
+
     // -- jobs --------------------------------------------------------------
 
     public getJob(id: string): Promise<IBackupJob> {
@@ -84,6 +90,29 @@ export default class BackupStore {
 
     public updateJob(id: string, data: Partial<IBackupJob>): Promise<IBackupJob> {
         return this.content.updateRaw<IBackupJob>(id, data);
+    }
+
+    /**
+     * The job logs of one backup, newest first — what retention counts.
+     *
+     * Sorted here rather than by the caller because "which are the newest" is the whole question a
+     * retention rule asks, and getting the order wrong deletes the wrong end.
+     */
+    public async listJobsForBackup(backupHid: string): Promise<IBackupJob[]> {
+        const res = await this.content.listRaw<IBackupJob>(BACKUP_BUNDLE, "backupJob", {
+            filter: BackupStore.filter({ backup: { $eq: backupHid } }),
+            sort: JSON.stringify({ createdAt: -1 }),
+        });
+        return res.data;
+    }
+
+    /**
+     * Retire a job log — herp's ordinary delete, so the record is flagged and drops out of every
+     * list the operator sees. What it still occupies in the database is deliberately not this
+     * app's business to decide.
+     */
+    public deleteJob(id: string): Promise<IBackupJob> {
+        return this.content.deleteRaw<IBackupJob>(id);
     }
 
     /** Running/queued jobs whose heartbeat is older than the given cutoff. */
