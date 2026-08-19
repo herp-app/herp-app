@@ -1,5 +1,11 @@
 # web
 
+## 0.6.7
+
+### Patch Changes
+
+-   Logout and login with different user now resets app correctly and loads new user defaults
+
 ## 0.6.6
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # api
 
+## 0.6.7
+
+### Patch Changes
+
+-   fix missing asset permission to create new assets for User role on installation
+
 ## 0.6.6
 
 ### Patch Changes
