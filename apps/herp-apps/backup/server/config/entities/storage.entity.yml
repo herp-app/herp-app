@@ -15,4 +15,10 @@ fields:
   swappable: Field__boolean.6447758c97da199b51e5779f
   healthStatus: Field__multiple.6a3a51ca18b2c787ce44a023
   lastCheckedAt: Field__date.6a3a51ca0148e3e812c24112
-
+disableTenantScope: true
+search:
+  populateByPath: []
+  fields: []
+# Holds the storage credentials — a version would keep a copy of them long after they were
+# rotated, and nobody reads the history of a mount point.
+disableVersion: true

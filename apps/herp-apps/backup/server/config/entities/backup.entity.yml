@@ -14,7 +14,15 @@ fields:
   client: Field__reference.6440eed4fb4f4c77f480f8c6
   storage: Field__reference.6440ef148033cdcdc595d36c
   backupSchedule: Field__document.6440e2b2aa1695ab2170b8c0
+  maxJobLogs: Field__number.6a845a2d475b4a9b14c022bf
   pipeline: Field__multiple.64427cad0f814bb7d1199fd6
   lastJob: Field__reference.6a3a51ca9a91c8ee4b68b269
   lastRunAt: Field__date.6a3a51ca68e56676c09052fc
   nextRunAt: Field__date.6a3a51ca11577757c81dc72a
+disableTenantScope: true
+search:
+  populateByPath: []
+  fields: []
+# Touched on every finished run (lastJob/lastRunAt) — what the operator actually edits is the
+# definition, and that is already recorded in the config yml.
+disableVersion: true

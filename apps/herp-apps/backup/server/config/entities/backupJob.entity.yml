@@ -22,3 +22,10 @@ fields:
   percentage: Field__number.6a3a51ca1e95092cb7409c92
   lastHeartbeatAt: Field__date.6a3a51ca5767199d2b56bea4
   reason: Field__string.6a3a51ca6c34d04f89e87e47
+disableTenantScope: true
+# A job IS the record of a run: every heartbeat and every log chunk is a write, and nobody reads
+# the history of a log line. Versioning it would store a copy of the job per heartbeat.
+disableVersion: true
+search:
+  populateByPath: []
+  fields: []

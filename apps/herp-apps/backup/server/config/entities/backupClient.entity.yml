@@ -17,3 +17,10 @@ fields:
   status: Field__multiple.6a3a51ca8daafbe54f288ec3
   lastSeenAt: Field__date.6a3a51ca62a922f18b6405e8
   enrolledAt: Field__date.6a3a51caed3dd6b86cbc0c69
+disableTenantScope: true
+search:
+  populateByPath: []
+  fields: []
+# Touched on EVERY client request: the liveness stamp (lastSeenAt/status) is a heartbeat, not a
+# change worth a history entry.
+disableVersion: true
