@@ -20,7 +20,7 @@ import FieldService from "../system/fields/FieldService.js";
 import { getFieldInstance } from "../system/fields/fields/index.js";
 
 // External system-configuration registrars — these populate fields like `layouts`,
-// `entityTenantScoped`, `versionSnapshot` that downstream
+// `disableTenantScope`, `disableVersionSnapshot` that downstream
 // schemas reference. Keep this list in sync with the ones called inside
 // `apps/api/src/index.ts` (around the bootstrapSystem step).
 import contentSystemConfiguration from "../system/content/ContentSystemConfigurations.js";

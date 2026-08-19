@@ -144,7 +144,7 @@ const ConfigurationGenerator = {
                 // Default to non-tenant-scoped: generated test entities carry
                 // no tenant on their content (mirrors system entities like
                 // users/roles). Tenant-specific tests set this explicitly.
-                tenantScoped: false,
+                disableTenantScope: true,
                 fields: {
                     // add system fields
                     createdAt: ("Field__date.6075958f7f15687dd627c75e"),

@@ -30,8 +30,12 @@ export default class EntitySchema extends Schema {
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
         this.setField("fields", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
-        this.setField("tenantScoped", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "entityTenantScoped")));
-        this.setField("versionSnapshot", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "versionSnapshot")));
+        // The three opt-outs an entity can declare. All disable flags: absent means the ordinary
+        // behaviour, so nothing here needs a default and an unchecked box never lies about what is
+        // stored.
+        this.setField("disableTenantScope", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "disableTenantScope")));
+        this.setField("disableVersionSnapshot", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "disableVersionSnapshot")));
+        this.setField("disableVersion", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "disableVersion")));
 
         // Canonical view for a single document of this entity — used by menu-less
         // deep-links (e.g. opening a notification's source). Optional; when unset

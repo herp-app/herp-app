@@ -59,7 +59,7 @@ export default function userDevicesLoggedInSystemConfiguration() {
             name: "userDevicesLoggedIn",
             label: "User Devices Logged In",
             description: "A list of devices the user is authenticated.",
-            tenantScoped: false,
+            disableTenantScope: true,
             fields: {
                 device: sysConf.getHid("field", "system", "userDeviceName"),
                 refreshToken: sysConf.getHid("field", "system", "userDeviceRefreshToken"),

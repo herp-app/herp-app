@@ -44,9 +44,9 @@ describe("Data nodes e2e (stock booking via manual trigger)", () => {
             ...ConfigurationGenerator.entities.entity(),
             bundle: bundle._hid.toString(),
             name: "shipments",
-            // Tenant-scoped (generator default is false): pins the tenant
-            // forwarding of the data nodes.
-            tenantScoped: true,
+            // Tenant-scoped, against the generator's default: this is what pins the
+            // tenant forwarding of the data nodes.
+            disableTenantScope: false,
             fields: {
                 label: ConfigurationGenerator.fields.fieldString(),
             },

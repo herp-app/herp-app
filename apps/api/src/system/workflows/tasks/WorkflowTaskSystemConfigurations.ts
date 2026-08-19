@@ -240,11 +240,11 @@ export default function workflowTaskSystemConfiguration() {
             name: "workflowTasks",
             label: "Workflow task",
             description: "User tasks created by suspended Ask-user-input workflow nodes.",
-            versionSnapshot: false,
+            disableVersionSnapshot: true,
             // Assignment is per Role, not per tenant — mirrors notifications:
             // no create path carries a tenant, so an injected REQUIRED tenant
             // reference would fail every task create.
-            tenantScoped: false,
+            disableTenantScope: true,
             fields: {
                 title: sysConf.getHid("field", "system", "workflowTaskTitle"),
                 description: sysConf.getHid("field", "system", "workflowTaskDescription"),

@@ -209,7 +209,7 @@ export default function userSystemConfiguration() {
             name: "users",
             label: "User",
             description: "Roles to manage access rights.",
-            tenantScoped: false,
+            disableTenantScope: true,
             fields: {
                 realName: sysConf.getHid("field", "system", "userRealName"),
                 username: sysConf.getHid("field", "system", "username"),

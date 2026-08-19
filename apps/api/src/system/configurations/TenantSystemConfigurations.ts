@@ -110,18 +110,19 @@ export default function tenantSystemConfiguration() {
         protectedFields: [],
     });
 
-    // Boolean toggle on entity definitions that opts an entity OUT of the
-    // automatic `tenant` field injection. Default (unset or true): the entity
-    // is tenant-scoped. Used by EntitySchema.
+    // Opts an entity OUT of the automatic `tenant` field injection. Phrased as a
+    // disable flag on purpose: unset, false and "unchecked in the form" then all
+    // mean the same thing — the ordinary case, a tenant-scoped entity. Used by
+    // EntitySchema / ContentSchema.
     sysConf.setConfiguration({
         configuration: {
             _hid: "Field__boolean.69f0e00100000000000000a7",
             type: "field",
             bundle: SYSTEM_BUNDLE,
-            name: "entityTenantScoped",
+            name: "disableTenantScope",
             fieldType: "boolean",
-            label: "Tenant Scoped",
-            description: "When false, this entity is excluded from automatic tenant scoping.",
+            label: "No tenant scope",
+            description: "Records of this entity belong to the installation, not to a tenant.",
             optional: true,
         },
         protectedFields: [],
@@ -137,7 +138,7 @@ export default function tenantSystemConfiguration() {
             name: "tenants",
             label: "Tenant",
             description: "A tenant scopes content for multi-tenancy.",
-            tenantScoped: false,
+            disableTenantScope: true,
             fields: {
                 name: sysConf.getHid("field", "system", "tenantName"),
                 title: sysConf.getHid("field", "system", "tenantTitle"),

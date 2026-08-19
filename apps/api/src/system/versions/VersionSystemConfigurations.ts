@@ -92,19 +92,38 @@ export default function versionSystemConfiguration() {
         protectedFields: [],
     });
 
-    // Entity opt-out flag: when set to false on an entity definition, the
-    // Versions module skips writing a full snapshot for that entity (the
-    // light-history record is still written). Default (absent/true) = on.
-    // Read by VersionService; registered on EntitySchema like tenantScoped.
+    // Two entity opt-outs, both disable flags: unset and false mean the ordinary
+    // case, so the stored value, the code and the checkbox in the entity form all
+    // agree without a default. Read by VersionService, registered on EntitySchema
+    // next to disableTenantScope.
+
+    // Skips the full snapshot; the light-history record is still written.
     sysConf.setConfiguration({
         configuration: {
             _hid: "Field__boolean.6a0000000000000000000004",
             type: "field",
             bundle: SYSTEM_BUNDLE,
-            name: "versionSnapshot",
+            name: "disableVersionSnapshot",
             fieldType: "boolean",
-            label: "Store version snapshots",
-            description: "Whether full snapshots are stored for this entity's changes.",
+            label: "No version snapshots",
+            description: "Changes to this entity are recorded without storing the full values.",
+            optional: true,
+        },
+        protectedFields: [],
+    });
+
+    // Skips versioning entirely — for entities that ARE a record of something that
+    // happened (a job, a log, a probe result). Versioning those writes a copy per
+    // write, which for a job reporting progress is one per heartbeat.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__boolean.6a0000000000000000000005",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "disableVersion",
+            fieldType: "boolean",
+            label: "No version history",
+            description: "Changes to this entity are not recorded at all.",
             optional: true,
         },
         protectedFields: [],

@@ -33,11 +33,11 @@ export default class ContentSchema extends Schema {
             deleted: FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "deleted")).values
         };
 
-        // Inject the tenant reference unless this entity opts out via tenantScoped:false.
-        // Default (undefined or true) is on. Falls back to "on" when the entity definition
-        // is not yet loaded so we never silently drop the field.
+        // Inject the tenant reference unless this entity opts out via disableTenantScope:true.
+        // Absent means scoped, which is also what an entity definition that is not loaded yet
+        // falls back to — the field is never silently dropped.
         const entityDefinition = EntityService.getInstance().getEntityByName(bundle, entity);
-        const tenantScoped = (entityDefinition?.values as any)?.tenantScoped !== false;
+        const tenantScoped = (entityDefinition?.values as { disableTenantScope?: boolean } | undefined)?.disableTenantScope !== true;
         if (tenantScoped) {
             systemFields.tenant = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "tenant")).values;
         }

@@ -15,7 +15,7 @@ const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
  *   - `mentions` — referenced users (@-mentions); drives notifications later.
  *   - author / timestamp reuse the auto `createdBy` / `createdAt`.
  *
- * Opted out of full version snapshots (versionSnapshot:false): a comment is a
+ * Opted out of full version snapshots (disableVersionSnapshot:true): a comment is a
  * timeline entry itself, not versioned content.
  */
 export default function commentSystemConfiguration() {
@@ -128,7 +128,7 @@ export default function commentSystemConfiguration() {
             name: "comments",
             label: "Comment",
             description: "User comments attached to content documents (timeline source).",
-            versionSnapshot: false,
+            disableVersionSnapshot: true,
             fields: {
                 parent: sysConf.getHid("field", "system", "commentParent"),
                 body: sysConf.getHid("field", "system", "commentBody"),

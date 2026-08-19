@@ -11,9 +11,19 @@ export interface IEntity extends IValues {
     label: string;
     description?: string;
     fields: ISchema;
-    /** When false, the system does not inject the `tenant` reference field into
-     *  this entity's content schema. Default (undefined or true): tenant-scoped. */
-    tenantScoped?: boolean;
+    /**
+     * The opt-outs an entity can declare, all phrased as "disable": absent and `false` mean the
+     * ordinary behaviour, so what is stored, what the code does and what a checkbox shows can
+     * never drift apart.
+     */
+    /** No `tenant` reference field in this entity's content schema — its records belong to the
+     *  installation, not to a tenant. */
+    disableTenantScope?: boolean;
+    /** Changes are recorded as light history only, without storing the full values. */
+    disableVersionSnapshot?: boolean;
+    /** Changes are not recorded at all — for content that IS the record of something that
+     *  happened (a job, a log), where a version per write is a copy nobody reads. */
+    disableVersion?: boolean;
     /** Canonical view for a single document of this entity, used by menu-less
      *  deep-links (e.g. opening a notification's source content). Prefer
      *  `defaultMenu` (full navigation context); fall back to `defaultDisplay`

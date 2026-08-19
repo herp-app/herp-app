@@ -98,8 +98,8 @@ describe("VersionService.record", () => {
         expect(snap.tenant).toBe("Content__system__tenants.T1");
     });
 
-    it("skips the snapshot when the entity opts out (versionSnapshot:false)", async () => {
-        entityMock.mockReturnValue({ values: { versionSnapshot: false } } as any);
+    it("skips the snapshot when the entity opts out (disableVersionSnapshot:true)", async () => {
+        entityMock.mockReturnValue({ values: { disableVersionSnapshot: true } } as any);
 
         await VersionService.getInstance().record({
             action: "update",

@@ -81,10 +81,33 @@ class VersionService {
             if (!input) return;
             // Never version the version store itself.
             if (this._isVersionContent(input.parentHid)) return;
+            // …nor an entity that says its changes are not history (disableVersion:true).
+            if (!this._shouldVersion(input)) return;
             void this.record(input).catch((e) => consoleError("VersionService.record failed", e));
         } catch (e) {
             consoleError("VersionService._onEvent failed", e);
         }
+    }
+
+    /**
+     * Whether this entity's changes are worth keeping at all.
+     *
+     * Some content IS the record of something that happened — a job reporting progress, a probe
+     * result, a log. Versioning those writes a copy of the values on every write, one per
+     * heartbeat, and nobody ever reads the history of a log line. Such an entity declares
+     * `disableVersion: true`; everything else is versioned, including an entity whose definition
+     * cannot be resolved right now.
+     */
+    private _shouldVersion(input: IContentChangeInput): boolean {
+        const entityDefinition = this._entityDefinitionOf(input.parentHid);
+        return (entityDefinition as { disableVersion?: boolean } | undefined)?.disableVersion !== true;
+    }
+
+    /** The entity definition behind a content hid (`Content__<bundle>__<entity>.<id>`), if known. */
+    private _entityDefinitionOf(parentHid: string): IValues | undefined {
+        const [, bundle, entity] = parentHid.split(".")[0].split("__");
+        if (!bundle || !entity) return undefined;
+        return EntityService.getInstance().getEntityByName(bundle, entity)?.values;
     }
 
     private _isVersionContent(hid: string): boolean {
@@ -95,7 +118,7 @@ class VersionService {
 
     /**
      * Persist a light-history version record for a content change, plus a
-     * full snapshot unless the changed entity opts out (versionSnapshot:false).
+     * full snapshot unless the changed entity opts out (disableVersionSnapshot:true).
      * Public so the write path can be exercised directly in tests.
      */
     public async record(input: IContentChangeInput): Promise<void> {
@@ -184,14 +207,12 @@ class VersionService {
 
     /**
      * A full snapshot is written when there's post-change state to capture
-     * and the changed entity hasn't opted out via `versionSnapshot: false`.
+     * and the changed entity hasn't opted out via `disableVersionSnapshot: true`.
      */
     private _shouldSnapshot(input: IContentChangeInput): boolean {
         if (input.after === undefined) return false;
-        const [, bundle, entity] = input.parentHid.split(".")[0].split("__");
-        if (!bundle || !entity) return true;
-        const entityDef = EntityService.getInstance().getEntityByName(bundle, entity);
-        return (entityDef?.values as { versionSnapshot?: boolean } | undefined)?.versionSnapshot !== false;
+        const entityDefinition = this._entityDefinitionOf(input.parentHid);
+        return (entityDefinition as { disableVersionSnapshot?: boolean } | undefined)?.disableVersionSnapshot !== true;
     }
 
     // ── Read side (permission-less; gating lives in VersionResolver) ──

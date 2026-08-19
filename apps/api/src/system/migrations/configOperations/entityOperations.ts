@@ -13,10 +13,10 @@ import { ensureBundleExists, findBundleHid, findEntity, createEntityFile, writeE
  * map is rebuilt additively by `ensureField`/`ensureFieldInEntity`, one dock at a time, so a field
  * added by an operator or by another app survives a delivery that knows nothing about it.
  */
-export const ENTITY_KEYS = ['label', 'description', 'tenantScoped', 'versionSnapshot', 'defaultMenu', 'defaultDisplay', 'defaultReferenceLabel', 'search'];
+export const ENTITY_KEYS = ['label', 'description', 'disableTenantScope', 'disableVersionSnapshot', 'disableVersion', 'defaultMenu', 'defaultDisplay', 'defaultReferenceLabel', 'search'];
 
 /** Flags whose `false` is a value, not a cleared field — writing them keeps the change detection stable. */
-const ENTITY_FLAG_KEYS = new Set(['tenantScoped', 'versionSnapshot']);
+const ENTITY_FLAG_KEYS = new Set(['disableTenantScope', 'disableVersionSnapshot', 'disableVersion']);
 
 
 export async function entityChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {

@@ -146,13 +146,13 @@ describe('ConfigMigrationAdapter', () => {
                 bundle: 'masterdata',
                 label: 'Changed Label',
                 description: 'Now with a description',
-                tenantScoped: true,
+                disableTenantScope: true,
             });
 
             const entity = readYaml<Record<string, unknown>>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity.label).toBe('Changed Label');
             expect(entity.description).toBe('Now with a description');
-            expect(entity.tenantScoped).toBe(true);
+            expect(entity.disableTenantScope).toBe(true);
             expect(entity._hid).toBe(TEST_ENTITY_HID);
             // The fields map belongs to the field operations — an entity upsert never rewrites it,
             // so a locally added field survives a delivery that knows nothing about it.

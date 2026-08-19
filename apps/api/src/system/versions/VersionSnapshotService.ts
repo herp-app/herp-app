@@ -31,7 +31,7 @@ export interface IVersionSnapshotValues extends IValues {
  * A purpose-built collection (not a content entity) persisted on the
  * MongoAdapter "versions" store, so it can be hosted on a separate/slower
  * database. One record per content change, unless the entity opts out via
- * `versionSnapshot: false`. Stores the complete post-change values for
+ * `disableVersionSnapshot: true`. Stores the complete post-change values for
  * point-in-time reconstruction; RFC-6902 patches between snapshots come from
  * snapshotPatch.ts.
  */
