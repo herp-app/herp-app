@@ -39,6 +39,12 @@ export default async function files(props: {
                 "/data",
                 `${accessKey}:${fileBackup.filePathServer}`,
                 "--create-empty-src-dirs",
+                // Filesystem bookkeeping, not data: every mount point has one, it is root-only, and
+                // rclone fails the whole run over it (exit 6) after copying everything else. The
+                // trailing slash makes it a directory pattern, so rclone prunes it instead of
+                // opening it. No quotes — spawn passes each element as one argument, unshelled.
+                "--exclude",
+                "/lost+found/",
             ],
             {
                 signal,
