@@ -321,6 +321,23 @@ export function routeInstall(fastify: FastifyInstance) {
                                 "delete"
                             ]
                         },
+                        // The RECORD side of those same files. AssetResolver gates the
+                        // bytes through the `Asset` permission above and then writes the
+                        // Asset record through ContentResolver, which enforces the content
+                        // permission of system__assets. Both gates have to be open: without
+                        // this one, `Asset` alone is inert for everyone but an admin, and
+                        // uploading, renaming or deleting a file fails at the record.
+                        {
+                            "label" : "Asset records",
+                            "type" : "allow",
+                            "schema" : "Content__system__assets",
+                            "actions" : [
+                                "read",
+                                "create",
+                                "update",
+                                "delete"
+                            ]
+                        },
                         {
                             "label" : "Asset types",
                             "type" : "allow",
