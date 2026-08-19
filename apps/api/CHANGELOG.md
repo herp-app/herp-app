@@ -1,5 +1,11 @@
 # api
 
+## 0.6.6
+
+### Patch Changes
+
+-   -   🗑️ removes websocket logs
+
 ## 0.6.5
 
 ## 0.6.3

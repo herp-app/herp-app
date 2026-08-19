@@ -1,5 +1,11 @@
 # web
 
+## 0.6.6
+
+### Patch Changes
+
+-   BREAKING CHANGE: changed entity key of **tenantScoped** to **disableTenantScope** Change your configuration files manually
+
 ## 0.6.5
 
 ### Patch Changes
