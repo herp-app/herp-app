@@ -7,7 +7,7 @@ const Logout = () => {
     const logout = useSetAtom(logoutAtom);
 
     const onClick = () => {
-        logout();
+        logout("user");
     }
 
     return (

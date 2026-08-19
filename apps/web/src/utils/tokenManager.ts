@@ -54,7 +54,7 @@ export function onTokenRefreshListener(callback: (token: string) => void) {
 export function offTokenRefreshListener(callback: (token: string) => void) {
     const index = listener.tokenRefresh.findIndex(c => c === callback);
     if (index >= 0) {
-        listener.tokenRefresh.splice(index);
+        listener.tokenRefresh.splice(index, 1);
     }
 }
 
@@ -65,7 +65,7 @@ export function onTokenInvalidListener(callback: () => void) {
 export function offTokenInvalidListener(callback: (token: string) => void) {
     const index = listener.tokenInvalid.findIndex(c => c === callback);
     if (index >= 0) {
-        listener.tokenInvalid.splice(index);
+        listener.tokenInvalid.splice(index, 1);
     }
 }
 
@@ -104,6 +104,15 @@ export const initialAuthPromise: Promise<void> = skipInitialRefresh
 
 export function getAccessToken() {
     return accessToken;
+}
+
+/**
+ * Drops the in-memory access token. The request interceptor above injects it
+ * into every request, so without this a signed-out session would keep talking
+ * to the API as the previous user until the token expires.
+ */
+export function clearAccessToken() {
+    accessToken = "";
 }
 
 

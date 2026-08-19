@@ -1,5 +1,3 @@
-import type { QueryFunctionContext } from '@tanstack/react-query';
-import type { AxiosRequestHeaders } from "axios";
 import type { IDataContextData } from 'herp-types';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -7,47 +5,21 @@ import { ThemeProvider } from '@mui/material/styles';
 import { BrowserRouter } from "react-router-dom";
 import { useThemeDetector } from "./utils/useThemeDetector";
 import { DataContextProvider } from './app/dataContext/DataContext';
+import SessionScope from './app/SessionScope';
 import CurrentUserContextPublisher from './app/dataContext/CurrentUserContextPublisher';
 import herpLightTheme from './ui/themes/herpLight';
 import herpDarkTheme from './ui/themes/herpDark';
 import { FormLayoutFormInfoProvider } from './components/layout/LayoutFormInfoContext';
 import { TranslationProvider } from './components/translation/Translation';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import Axios from "axios";
-import Config from './Config';
+import { queryClient } from './utils/queryClient';
 import generateTemporaryHid from './utils/generateTemporaryHid';
 import { getMenuActionSchema } from './components/menus/getMenuActionSchema';
 import { SystemLogMessagesProvider } from './components/systemLogMessages/SystemLogMessagesContext';
 
 
 Axios.defaults.withCredentials = true;
-
-const defaultQueryFn = async ({ queryKey, signal, meta }: QueryFunctionContext) => {
-    if (!queryKey || (queryKey && queryKey.length === 0)) {
-        throw new Error("No path is given");
-    }
-    const queryString = queryKey.slice(1, queryKey.length);
-    const uri = `${queryKey[0]}${queryString.length > 0 ? "?" + queryString.join("&") : ""}`;
-    
-    const data = await Axios.get(
-        `${Config.backend_uri}${uri}`, 
-        {
-            signal,
-            headers: meta?.headers ? meta.headers as AxiosRequestHeaders : undefined,
-        }
-    );
-
-    return data.data;
-  };
-
-const queryClient = new QueryClient({
-    defaultOptions: {
-        queries: {
-            queryFn: defaultQueryFn,
-            refetchOnWindowFocus: false,
-        },
-    },
-});
 
 const initialRootContextData: IDataContextData = {
     action: {
@@ -81,6 +53,9 @@ function Initializer(props: { children: React.ReactNode}) {
 
     return (
         <QueryClientProvider client={queryClient}>
+            {/* Everything below is scoped to the current session: signing out
+                swaps the jotai store and remounts the subtree. */}
+            <SessionScope>
                 <SystemLogMessagesProvider>
                 <DataContextProvider contextName="root" root={!isInstallPath} initialData={initialRootContextData}>
                         {/* Publishes the logged-in user into the root `currentUser`
@@ -99,6 +74,7 @@ function Initializer(props: { children: React.ReactNode}) {
                     </ThemeProvider>
                 </DataContextProvider>
                 </SystemLogMessagesProvider>
+            </SessionScope>
         </QueryClientProvider>
     );
 }

@@ -1,14 +1,15 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { atom, getDefaultStore, useAtomValue, useSetAtom, type Atom } from 'jotai';
+import { atom, useAtomValue, useSetAtom, useStore, type Atom } from 'jotai';
 
 /**
  * Pattern-P scoped reducer store WITHOUT internal history.
  *
  * Used by modules that hand history off to the central `<HistoryProvider>`.
  * State lives in a single global jotai atom keyed by instance id; multiple
- * Providers can coexist, each with their own slice. Synchronous read/write via
- * jotai's default store so the coordinator can capture before/after snapshots
- * inside a wrapped dispatch handler.
+ * Providers can coexist, each with their own slice. Synchronous read/write goes
+ * through the store from context (`useStateAccess`) so the coordinator can
+ * capture before/after snapshots inside a wrapped dispatch handler — reading the
+ * default store instead would miss the session store the app is mounted with.
  *
  * Mirrors `createHistoryAtomStore`'s ergonomics (Provider, useState, useDispatch)
  * minus past/future tracking.
@@ -51,14 +52,22 @@ export function createScopedReducerStore<S, A extends { type: string }>(opts: {
         );
     }
 
-    /** Synchronously read the current state for a given instance, outside React render. */
-    function getCurrentState(instanceId: string): S | undefined {
-        return getDefaultStore().get(instancesAtom)[instanceId];
-    }
-
-    /** Synchronously overwrite the current state for an instance (used by HistoryProvider on undo/redo). */
-    function setCurrentState(instanceId: string, next: S): void {
-        getDefaultStore().set(instancesAtom, (all) => ({ ...all, [instanceId]: next }));
+    /**
+     * Synchronous read/write access to an instance's state, outside React render.
+     * Bound to the store from context, so it follows the session store the app is
+     * mounted with (a store swap on sign-out must not leave stale accessors behind).
+     */
+    function useStateAccess(): {
+        getCurrentState: (instanceId: string) => S | undefined;
+        setCurrentState: (instanceId: string, next: S) => void;
+    } {
+        const store = useStore();
+        return useMemo(() => ({
+            getCurrentState: (instanceId: string) => store.get(instancesAtom)[instanceId],
+            setCurrentState: (instanceId: string, next: S) => {
+                store.set(instancesAtom, (all) => ({ ...all, [instanceId]: next }));
+            },
+        }), [store]);
     }
 
     function Provider({ initialState, children }: { initialState: S; children: React.ReactNode }) {
@@ -90,7 +99,6 @@ export function createScopedReducerStore<S, A extends { type: string }>(opts: {
         instancesAtom,
         useState: useInstanceState,
         useDispatch,
-        getCurrentState,
-        setCurrentState,
+        useStateAccess,
     };
 }

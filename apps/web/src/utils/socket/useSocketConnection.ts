@@ -54,6 +54,21 @@ export const manager: Manager = new Manager(socketUri, {
 let defaultSocket: Socket = manager.socket("/");
 let socketStates: Map<string, Socket> = new Map();
 
+/**
+ * Tears down every open connection and forgets the cached sockets, so the next
+ * consumer opens a fresh one authenticated as the current user. Called on session
+ * reset: sockets live in module state and are authenticated server-side at connect
+ * time, so a signed-out session would otherwise keep receiving the previous user's
+ * pushes (notifications, context sync) on a still-open connection.
+ */
+export function resetSockets(): void {
+    for (const socket of socketStates.values()) {
+        socket.disconnect();
+    }
+    socketStates.clear();
+    defaultSocket.disconnect();
+}
+
 // Overloads: a `null` namespace means "no connection" (hooks must run
 // unconditionally, so conditional consumers pass null instead of skipping
 // the hook) — only then may the returned socket be null.
@@ -81,6 +96,10 @@ export default function useSocketConnection(namespace: string | null = "/", opti
         }
         const s = socketStates.get(namespace) ?? defaultSocket;
         if (!s.connected) {
+            // Re-bind the current token before every connect. The manager caches
+            // sockets per namespace, so a socket created in an earlier session
+            // would otherwise reconnect with the previous user's token.
+            s.auth = { token: getAccessToken() };
             s.connect();
         }
         return s;

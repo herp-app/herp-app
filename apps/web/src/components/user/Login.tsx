@@ -76,7 +76,7 @@ const Login = ({ children }: { children: React.ReactNode }) => {
 
                 userDataLoading.current = false;
             } catch (e: any) {
-                doLogout();
+                doLogout("session-expired");
                 userDataLoading.current = false;
             }  
 
@@ -94,7 +94,9 @@ const Login = ({ children }: { children: React.ReactNode }) => {
             }
         }
         const onInvalid = () => {
-            doLogout();
+            // Not a deliberate sign-out — keep the workspace so the user only has
+            // to sign back in instead of rebuilding their tabs.
+            doLogout("session-expired");
         }
 
         onTokenRefreshListener(onRefresh);
@@ -155,6 +157,9 @@ function LoginForm() {
                 doLogin();
                 setErrorMessage({statusCode: 0, error: "", message: ""});
                 setIsLoading(false);
+                // One-shot: without this every attempt would leave another
+                // listener behind, all firing on later token refreshes.
+                offTokenRefreshListener(onSuccess);
             };
 
             onTokenRefreshListener(onSuccess);

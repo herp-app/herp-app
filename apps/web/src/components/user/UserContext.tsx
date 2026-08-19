@@ -1,8 +1,13 @@
 import type { IUser } from 'herp-types';
 import { atom } from 'jotai';
-import Axios from "axios";
 import axios from "axios";
 import Config from "../../Config";
+import { resetClientState } from "../../utils/resetClientState";
+import { requestSessionReset } from "../../utils/session/sessionResetBus";
+import { clearUserScopedStorage, getLastUserHid, setLastUserHid } from "../../utils/session/userScopedStorage";
+import { queryClient } from "../../utils/queryClient";
+import { resetUiStateAtom } from "../../app/AppContext";
+import { resetTabStateAtom } from "../../app/tabs/TabContext";
 
 const initialUser: IUser = {
     _hid: "",
@@ -32,19 +37,51 @@ export const loginAtom = atom(null, (_get, set) => {
 });
 loginAtom.debugLabel = 'User:login';
 
-/** Logout: clear state + call backend + remove auth header */
-export const logoutAtom = atom(null, (_get, set) => {
-    axios.post(`${Config.backend_uri}/users/logout`, {});
+/** Why the session is ending — an explicit sign-out clears the workspace, an
+ *  expired session keeps it so the returning user finds their tabs again. */
+export type LogoutReason = "user" | "session-expired";
+
+/** Logout: clear state + call backend + drop every trace of the session */
+export const logoutAtom = atom(null, (get, set, reason: LogoutReason = "user") => {
+    const wasSignedIn = get(authenticatedAtom) || !!get(userAtom)._hid;
+
+    // Uses the refresh cookie for authentication, so it does not depend on the
+    // access token we are about to drop.
+    void axios.post(`${Config.backend_uri}/users/logout`, {}).catch(() => undefined);
+
     set(authenticatedAtom, false);
     set(userAtom, initialUser);
-    if (Axios?.defaults?.headers?.common) {
-        Axios.defaults.headers.common['Authorization'] = false;
-    }
+
+    const clearPersistedState = reason === "user";
+    resetClientState({ clearPersistedState });
+
+    // Nobody was signed in — this is a failed token refresh on a cold start, not
+    // the end of a session. Remounting here would reconnect the root context
+    // socket, fail its refresh again and loop; and there is no session state to
+    // drop anyway.
+    if (!wasSignedIn) return;
+
+    // Hands over to SessionScope, which swaps in a fresh jotai store and remounts
+    // the app — that is what actually drops the atoms and component state.
+    requestSessionReset({ clearPersistedState });
 });
 logoutAtom.debugLabel = 'User:logout';
 
 /** Set user info and admin mode */
 export const setUserInfoAtom = atom(null, (_get, set, payload: { user: IUser; adminMode?: boolean }) => {
+    // A session can also end without an explicit sign-out (expired refresh token),
+    // and then someone else signs in. Catch that here: whatever the previous user
+    // left behind — cached configuration, their workspace — must not carry over.
+    const hid = String(payload.user._hid ?? "");
+    const previousHid = getLastUserHid();
+    if (hid && previousHid && previousHid !== hid) {
+        queryClient.clear();
+        clearUserScopedStorage();
+        set(resetUiStateAtom);
+        set(resetTabStateAtom);
+    }
+    if (hid) setLastUserHid(hid);
+
     set(userAtom, payload.user);
     set(adminModeAtom, payload.adminMode ?? false);
 });

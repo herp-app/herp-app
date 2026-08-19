@@ -389,6 +389,16 @@ export const panelSizesAtom = atom<Record<string, number>>(
 );
 panelSizesAtom.debugLabel = 'Tab:panelSizes';
 
+/** Resets the workspace to a single empty panel. The restored state was read from
+ *  localStorage at module load, so clearing the storage alone would not undo it
+ *  within a running session (see `SessionScope`). */
+export const resetTabStateAtom = atom(null, (_get, set) => {
+    const empty = getDefaultTabState();
+    set(tabBaseAtom, { type: "TAB_RESTORE", state: empty });
+    set(panelSizesAtom, Object.fromEntries(empty.panels.map(p => [p.id, p.size])));
+});
+resetTabStateAtom.debugLabel = 'Tab:reset';
+
 /** Write-through atom that persists to localStorage after every dispatch.
  *  PANEL_RESIZE is handled separately via panelSizesAtom to avoid re-rendering tab content. */
 export const tabAtom = atom(

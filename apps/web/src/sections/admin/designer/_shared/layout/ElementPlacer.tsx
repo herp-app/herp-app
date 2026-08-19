@@ -325,6 +325,7 @@ function ElementPlacerInner<T extends IPlacedElement>({
     const rawDispatch = Store.useDispatch() as (action: ElementPlacerAction<T>) => void;
     const instanceId = useContext(Store.InstanceContext);
     const history = useHistory();
+    const { getCurrentState, setCurrentState } = Store.useStateAccess();
     const flags = useHistoryFlags();
 
     // Register the state setter for undo/redo restore. UI-only `editElementId`
@@ -334,14 +335,14 @@ function ElementPlacerInner<T extends IPlacedElement>({
         if (!instanceId) return;
         return history.registerSetter(MODULE_ID, (incoming) => {
             const incomingState = incoming as IElementPlacerState;
-            const current = Store.getCurrentState(instanceId);
+            const current = getCurrentState(instanceId);
             const merged: IElementPlacerState = {
                 ...incomingState,
                 editElementId: current?.editElementId,
             };
-            Store.setCurrentState(instanceId, merged);
+            setCurrentState(instanceId, merged);
         });
-    }, [history, instanceId]);
+    }, [history, instanceId, getCurrentState, setCurrentState]);
 
     // Wrapped dispatch: history-eligible actions get recorded as snapshots.
     // `EDIT_ELEMENT`, `CLOSE_EDIT_ELEMENT` and `REMAP_SLOTS` (synthetic, fired
@@ -352,9 +353,9 @@ function ElementPlacerInner<T extends IPlacedElement>({
                 rawDispatch(action);
                 return;
             }
-            const prev = Store.getCurrentState(instanceId);
+            const prev = getCurrentState(instanceId);
             rawDispatch(action);
-            const next = Store.getCurrentState(instanceId);
+            const next = getCurrentState(instanceId);
             if (!prev || !next || prev === next) return;
             history.push({
                 moduleId: MODULE_ID,
@@ -364,7 +365,7 @@ function ElementPlacerInner<T extends IPlacedElement>({
                 debounceMs: 500,
             });
         };
-    }, [history, instanceId, rawDispatch]);
+    }, [history, instanceId, rawDispatch, getCurrentState]);
 
     const { root: layoutRoot } = useLayoutDesignerState();
 

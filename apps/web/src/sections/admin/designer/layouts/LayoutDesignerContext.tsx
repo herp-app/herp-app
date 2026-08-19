@@ -367,6 +367,7 @@ function LayoutDesignerBridge({ children }: { children: React.ReactNode }) {
     const rawDispatch = Store.useDispatch();
     const instanceId = useContext(Store.InstanceContext);
     const history = useHistory();
+    const { getCurrentState, setCurrentState } = Store.useStateAccess();
 
     // Register the state setter for undo/redo restore. UI-only fields are
     // preserved against the current state at restore time so undoing a value
@@ -375,16 +376,16 @@ function LayoutDesignerBridge({ children }: { children: React.ReactNode }) {
         if (!instanceId) return;
         return history.registerSetter(MODULE_ID, (incoming) => {
             const incomingState = incoming as ILayoutDesignerState;
-            const current = Store.getCurrentState(instanceId);
+            const current = getCurrentState(instanceId);
             const merged: ILayoutDesignerState = {
                 ...incomingState,
                 selectedPath: current?.selectedPath,
                 layoutSchema: current?.layoutSchema ?? incomingState.layoutSchema,
                 advancedMode: current?.advancedMode,
             };
-            Store.setCurrentState(instanceId, merged);
+            setCurrentState(instanceId, merged);
         });
-    }, [history, instanceId]);
+    }, [history, instanceId, getCurrentState, setCurrentState]);
 
     // Wrapped dispatch: history-eligible actions get recorded as snapshots.
     // Non-history actions (selection, schema, advanced toggle, undo/redo) pass
@@ -395,9 +396,9 @@ function LayoutDesignerBridge({ children }: { children: React.ReactNode }) {
                 rawDispatch(action);
                 return;
             }
-            const prev = Store.getCurrentState(instanceId);
+            const prev = getCurrentState(instanceId);
             rawDispatch(action);
-            const next = Store.getCurrentState(instanceId);
+            const next = getCurrentState(instanceId);
             if (!prev || !next || prev === next) return;
             history.push({
                 moduleId: MODULE_ID,
@@ -407,7 +408,7 @@ function LayoutDesignerBridge({ children }: { children: React.ReactNode }) {
                 debounceMs: 500,
             });
         };
-    }, [history, instanceId, rawDispatch]);
+    }, [history, instanceId, rawDispatch, getCurrentState]);
 
     // canUndo/canRedo are legacy fields on this context; the central
     // <DesignerHistoryButtons> reads from `useHistoryFlags()` directly. We keep

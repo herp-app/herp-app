@@ -116,6 +116,21 @@ export const setUiModeAtom = atom(null, (_get, set, mode: IUiState["uiMode"]) =>
 });
 setUiModeAtom.debugLabel = 'Ui:setMode';
 
+/** Resets every persisted UI atom to its default — the persisted values were read
+ *  from localStorage at module load, so clearing the storage alone would not undo
+ *  them within a running session (see `SessionScope`). Keep in sync with the atoms
+ *  above when adding persisted state. */
+export const resetUiStateAtom = atom(null, (_get, set) => {
+    set(uiModeAtom, defaults.uiMode);
+    set(personaAtom, defaults.persona);
+    set(appMenusAtom, [...defaults.menus]);
+    set(menuUiAtom, { menuMode: defaults.ui.menuMode, menuWidth: defaults.ui.menuWidth });
+    set(sidebarRightWidthAtom, { ...defaults.ui.sidebarRightWidth });
+    set(widgetsAtom, { ...defaults.widgets });
+    set(selectedTenantAtom, undefined);
+});
+resetUiStateAtom.debugLabel = 'Ui:reset';
+
 export const setPersonaAtom = atom(null, (_get, set, persona: IUiState["persona"]) => {
     set(personaAtom, persona);
     set(persistAtom);
