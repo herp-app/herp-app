@@ -1,0 +1,185 @@
+import { jest } from '@jest/globals';
+import type { ISchema as ISchemaBase } from "herp-types";
+import type { PreparedFieldValues } from "../../schemas/ISchema.js";
+import type { IPreparedDynamicSchema } from "./FieldDynamicDocumentValues.js";
+
+const getByHerpId = jest.fn<(id: unknown) => Promise<unknown>>();
+
+jest.unstable_mockModule('../../content/ContentService.js', () => ({
+    default: { getInstance: () => ({ getByHerpId }) },
+}));
+
+const { default: FieldDynamicDocumentValues } = await import("./FieldDynamicDocumentValues.js");
+const { ValidationMode } = await import("../../schemas/ISchema.js");
+
+const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+const PRODUCT_HID = "Content__masterdata__product.6124a5058788c5b5028d3391";
+
+function makeField(options?: Record<string, unknown>, optional = true) {
+    return new FieldDynamicDocumentValues({
+        _hid: "Field__dynamicDocumentValues.60225da27a5b7d4bff0bf776",
+        type: "field",
+        bundle: BUNDLE,
+        name: "attributeValues",
+        label: "Attributes",
+        fieldType: "dynamicDocumentValues",
+        optional,
+        schemaSource: { referenceField: "product", schemaField: "attributes" },
+        ...(options ? { options } : {}),
+    });
+}
+
+/** The schema a product would carry — a scalar plus a reference. */
+const PRODUCT_SCHEMA: ISchemaBase = {
+    width: { type: "field", bundle: BUNDLE, name: "width", label: "Width", fieldType: "number" },
+    material: { type: "field", bundle: BUNDLE, name: "material", label: "Material", fieldType: "string", optional: true },
+} as unknown as ISchemaBase;
+
+function preparedFor(field: { path: string[] }, schema: ISchemaBase = PRODUCT_SCHEMA): PreparedFieldValues {
+    const prepared: PreparedFieldValues = new Map();
+    const entry: IPreparedDynamicSchema = { sourceHid: PRODUCT_HID, cacheKey: `${PRODUCT_HID}:rev1`, schema };
+    prepared.set(field.path.join("/"), entry);
+    return prepared;
+}
+
+const CREATE = ValidationMode.create;
+
+describe("FieldDynamicDocumentValues", () => {
+
+    beforeEach(() => getByHerpId.mockReset());
+
+    describe("validate", () => {
+
+        it("validates values against the schema resolved for it", () => {
+            const field = makeField();
+            const output = field.validate(
+                { validationMode: CREATE, prepared: preparedFor(field) },
+                { width: 500, material: "Alu" },
+            ) as Record<string, unknown>;
+
+            expect(output).toEqual({ width: 500, material: "Alu" });
+        });
+
+
+        it("rejects a value the resolved schema does not allow", () => {
+            const field = makeField();
+
+            expect(() => field.validate(
+                { validationMode: CREATE, prepared: preparedFor(field) },
+                { width: "not a number" },
+            )).toThrow();
+        });
+
+
+        it("enforces the schema's required entries", () => {
+            const field = makeField();
+
+            // `width` is required by the product schema
+            expect(() => field.validate(
+                { validationMode: CREATE, prepared: preparedFor(field) },
+                { material: "Alu" },
+            )).toThrow();
+        });
+
+
+        it("accepts a subset when the field is partial", () => {
+            const field = makeField({ partial: true });
+
+            const output = field.validate(
+                { validationMode: CREATE, prepared: preparedFor(field) },
+                { material: "Alu" },
+            ) as Record<string, unknown>;
+
+            expect(output).toEqual({ material: "Alu" });
+        });
+
+
+        it("refuses to author values without a resolved schema", () => {
+            const field = makeField();
+
+            expect(() => field.validate({ validationMode: CREATE }, { width: 500 }))
+                .toThrow(/No schema could be resolved/);
+        });
+
+
+        it("stays tolerant on read — stored values pass through unresolved", () => {
+            const field = makeField();
+            const stored = { width: 500, goneFromSchema: "kept" };
+
+            const output = field.validate({ validationMode: ValidationMode.saveLoad }, stored);
+
+            expect(output).toEqual(stored);
+        });
+
+
+        it("keeps reference values as plain hid strings", () => {
+            const field = makeField();
+            const schema = {
+                printFile: { type: "field", bundle: BUNDLE, name: "printFile", label: "Print file", fieldType: "reference", reference: { type: "Content__system__assets" } },
+            } as unknown as ISchemaBase;
+            const assetHid = "Content__system__assets.6124a5058788c5b5028d3391";
+
+            const output = field.validate(
+                { validationMode: CREATE, prepared: preparedFor(field, schema) },
+                { printFile: assetHid },
+            ) as Record<string, unknown>;
+
+            expect(String(output.printFile)).toBe(assetHid);
+        });
+
+
+        it("treats an empty value as no value", () => {
+            const field = makeField();
+
+            expect(field.validate({ validationMode: CREATE, prepared: preparedFor(field) }, {})).toBeUndefined();
+        });
+
+
+        it("requires a value when the field is not optional", () => {
+            const field = makeField(undefined, false);
+
+            expect(() => field.validate({ validationMode: CREATE, prepared: preparedFor(field) }, undefined))
+                .toThrow(/required/);
+        });
+    });
+
+
+    describe("prepare", () => {
+
+        it("reads the schema from the referenced record", async () => {
+            getByHerpId.mockResolvedValue({ values: { attributes: PRODUCT_SCHEMA, updatedAt: new Date("2026-08-20T10:00:00Z") } });
+            const field = makeField();
+
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID } });
+
+            expect(prepared?.schema).toEqual(PRODUCT_SCHEMA);
+            expect(prepared?.cacheKey).toContain("2026-08-20T10:00:00");
+        });
+
+
+        it("falls back to the value before the update when the payload omits the reference", async () => {
+            getByHerpId.mockResolvedValue({ values: { attributes: PRODUCT_SCHEMA } });
+            const field = makeField();
+
+            const prepared = await field.prepare({ values: { _hid: "", width: 1 }, valuesBefore: { _hid: "", product: PRODUCT_HID } });
+
+            expect(prepared?.sourceHid).toBe(PRODUCT_HID);
+        });
+
+
+        it("resolves nothing without a reference", async () => {
+            const field = makeField();
+
+            expect(await field.prepare({ values: { _hid: "" } })).toBeUndefined();
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+
+        it("resolves nothing when the source carries no schema", async () => {
+            getByHerpId.mockResolvedValue({ values: { title: "no schema here" } });
+            const field = makeField();
+
+            expect(await field.prepare({ values: { _hid: "", product: PRODUCT_HID } })).toBeUndefined();
+        });
+    });
+});

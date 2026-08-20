@@ -223,9 +223,13 @@ class ContentService {
     async update(id: string, content: Content): Promise<Content> {
         const schema = this._getSchema(content.bundle, content.entity);
         if (schema) {
-            const contentToUpdate = schema.build(content.values);
+            // One preparation pass for both validations — fields with a runtime
+            // schema (see Schema.prepare) would otherwise fail this strict
+            // re-validation, and resolving twice would re-read the source.
+            const prepared = await schema.prepare(content.values);
+            const contentToUpdate = schema.build(content.values, undefined, { prepared });
             const contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate);
-            return schema.build(contentUpdated); // No SaveLoad here because the freshly updated content has to be valid strict!
+            return schema.build(contentUpdated, undefined, { prepared }); // No SaveLoad here because the freshly updated content has to be valid strict!
         } else {
             throw new Error("Schema not found");
         }

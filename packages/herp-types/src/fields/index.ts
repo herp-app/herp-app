@@ -14,6 +14,8 @@ import type { IFieldSerial } from "./IFieldSerial.js";
 import type { IFieldString } from "./IFieldString.js";
 import type { IFieldKeyValue } from "./IFieldKeyValue.js";
 import type { IFieldAsset } from "./IFieldAsset.js";
+import type { IFieldDynamicDocumentSchema } from "./IFieldDynamicDocumentSchema.js";
+import type { IFieldDynamicDocumentValues } from "./IFieldDynamicDocumentValues.js";
 
 export type Fields = 
                                     IFieldBoolean
@@ -31,4 +33,6 @@ export type Fields =
                                     | IFieldFilter
                                     | IFieldString
                                     | IFieldKeyValue
-                                    | IFieldAsset;
+                                    | IFieldAsset
+                                    | IFieldDynamicDocumentSchema
+                                    | IFieldDynamicDocumentValues;

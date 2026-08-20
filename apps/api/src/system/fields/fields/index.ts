@@ -18,6 +18,8 @@ import type { IFieldUnknown } from './FieldUnknown.js';
 import type { IFieldReferenceBackwards } from './FieldReferenceBackwards.js';
 import type { IFieldFilter } from './FieldFilter.js';
 import type { IFieldAsset } from './FieldAsset.js';
+import type { IFieldDynamicDocumentSchema } from './FieldDynamicDocumentSchema.js';
+import type { IFieldDynamicDocumentValues } from './FieldDynamicDocumentValues.js';
 import FieldBoolean from './FieldBoolean.js';
 import FieldDate from './FieldDate.js';
 import FieldEnumeration from './FieldEnumeration.js';
@@ -37,6 +39,8 @@ import FieldUnknown from './FieldUnknown.js';
 import FieldReferenceBackwards from './FieldReferenceBackwards.js';
 import FieldFilter from './FieldFilter.js';
 import FieldAsset from './FieldAsset.js';
+import FieldDynamicDocumentSchema from './FieldDynamicDocumentSchema.js';
+import FieldDynamicDocumentValues from './FieldDynamicDocumentValues.js';
 
 export default [
     FieldBoolean,
@@ -58,6 +62,8 @@ export default [
     FieldUnknown,
     FieldFilter,
     FieldAsset,
+    FieldDynamicDocumentSchema,
+    FieldDynamicDocumentValues,
 ];
 
 export type IFields = IFieldDate
@@ -78,6 +84,8 @@ export type IFields = IFieldDate
                                     | IFieldKeyValue
                                     | IFieldFilter
                                     | IFieldAsset
+                                    | IFieldDynamicDocumentSchema
+                                    | IFieldDynamicDocumentValues
                                     | IField;
 
 /**
@@ -131,6 +139,10 @@ export function getFieldInstance(fieldDefinition: IFields) {
             return new FieldFilter(fieldDefinition as IFieldFilter);
         case 'asset':
             return new FieldAsset(fieldDefinition as IFieldAsset);
+        case 'dynamicDocumentSchema':
+            return new FieldDynamicDocumentSchema(fieldDefinition as IFieldDynamicDocumentSchema);
+        case 'dynamicDocumentValues':
+            return new FieldDynamicDocumentValues(fieldDefinition as IFieldDynamicDocumentValues);
         default:
             throw new Error(`field with the fieldType ${fieldDefinition.fieldType} does not exist`);
     }

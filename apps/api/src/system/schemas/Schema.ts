@@ -1,5 +1,5 @@
 import type { IValues } from "../fields/BaseCollection.js";
-import type { FieldPosition, ISchema, ISchemaValidationOptions } from "./ISchema.js";
+import type { FieldPosition, ISchema, ISchemaValidationOptions, IFieldWithPreparation, PreparedFieldValues } from "./ISchema.js";
 import { ValidationMode } from "./ISchema.js";
 import Field from "../fields/Field.js";
 import BaseCollection from "../fields/BaseCollection.js";
@@ -117,6 +117,53 @@ export default class Schema extends SchemaBase {
     }
 
     
+
+    /**
+     * Runs the ASYNCHRONOUS preparation pass over this schema's fields.
+     *
+     * `build` is synchronous everywhere, so a field that needs to load
+     * something first (e.g. the record whose data defines its runtime schema)
+     * cannot do it inside `validate`. Fields implementing `IFieldWithPreparation`
+     * get their chance here, and each result is stored under the field's path
+     * for `validate` to read back via `options.prepared`.
+     *
+     * Write paths (resolvers, which are async anyway) await this and hand the
+     * result to `build`. Read paths skip it — fields stay tolerant when nothing
+     * was prepared, so stored records remain readable.
+     *
+     * Top level only: a field that needs preparation must sit directly on the
+     * schema, mirroring the "sibling reference on the same level" rule its
+     * source declaration follows.
+     */
+    async prepare(data?: IValues, dataBeforeUpdate?: IValues): Promise<PreparedFieldValues> {
+        const prepared: PreparedFieldValues = new Map();
+
+        for (const field of Object.values(this._fields)) {
+            const preparable = field as unknown as Partial<IFieldWithPreparation>;
+            if (typeof preparable.prepare !== "function") continue;
+
+            const result = await preparable.prepare({ values: data, valuesBefore: dataBeforeUpdate });
+            if (result !== undefined) {
+                prepared.set(field.path.join("/"), result);
+            }
+        }
+
+        return prepared;
+    }
+
+
+    /**
+     * `prepare` + `build` in one step — the write-path entry point.
+     *
+     * Any field that needs asynchronous groundwork (see `prepare`) gets it here,
+     * so callers do not have to know which field types those are. Read paths keep
+     * calling `build` directly and stay tolerant.
+     */
+    async buildPrepared(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Promise<BaseCollection> {
+        const prepared = await this.prepare(data, dataBeforeUpdate);
+        return this.build(data, dataBeforeUpdate, { ...options, prepared });
+    }
+
 
     /**
      * Builds a BaseCollection instance containing this schema and the given data

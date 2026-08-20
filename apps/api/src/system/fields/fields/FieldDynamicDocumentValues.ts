@@ -1,0 +1,228 @@
+import type { IValues } from "../BaseCollection.js";
+import type { IFieldPreparation, IFieldWithPreparation, ISchema as ISchemaInternal, IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldDynamicDocumentValues as IFieldDynamicDocumentValuesBase, ISchema as ISchemaBase } from "herp-types";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import type { Hid } from "herp-types";
+import Joi from "joi";
+import Field from "../Field.js";
+import Schema from "../../schemas/Schema.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
+import { getHid } from "../../utils/helper.js";
+
+export interface IFieldDynamicDocumentValues extends OverrideKeys<IFieldDynamicDocumentValuesBase, {
+    bundle: string | Hid<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
+
+/** What the preparation pass hands to `validate`. */
+export interface IPreparedDynamicSchema {
+    /** The record the schema was read from. */
+    sourceHid: string;
+    /** Identity of that schema revision — the sub-schema cache key. */
+    cacheKey: string;
+    /** The schema itself, as authored on the source record. */
+    schema: ISchemaBase;
+}
+
+function isEmptyValue(value: unknown): boolean {
+    if (value === undefined || value === null) return true;
+    return typeof value === "object" && !Array.isArray(value) && Object.keys(value as object).length === 0;
+}
+
+/**
+ * The INSTANCE half of the dynamic-document field pair: stores values against a
+ * schema that is resolved at RUNTIME from a referenced record — e.g. an order
+ * position holding attribute values defined by its product.
+ *
+ * `build` is synchronous, so the schema cannot be loaded inside `validate`.
+ * The field therefore implements `IFieldWithPreparation`: write paths await
+ * `Schema.prepare`, which loads the source record and stores the resolved
+ * schema for `validate` to pick up. Read paths skip the pass and the field
+ * stays tolerant, so stored records remain readable even when the definition
+ * moved on.
+ *
+ * `schemaSource` names a SIBLING reference on the same schema level plus the
+ * schema field on the referenced entity — exactly one indirection.
+ */
+export default class FieldDynamicDocumentValues extends Field implements IFieldWithPreparation {
+
+    static fieldType: IFieldDynamicDocumentValues["fieldType"] = "dynamicDocumentValues";
+    static fieldInformation = { label: "Dynamic Document Values", description: "Values validated against a schema defined on a referenced record" };
+
+    public readonly storageType = StorageTypes.Object;
+
+    public readonly schemaSource: IFieldDynamicDocumentValues["schemaSource"];
+    declare public readonly defaultValue: IFieldDynamicDocumentValues["defaultValue"];
+
+    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__dynamicDocumentValues").toString()),
+        fieldType: Joi.string().valid("dynamicDocumentValues").required(),
+        schemaSource: Joi.object().keys({
+            referenceField: Joi.string().required().label("Reference Field"),
+            schemaField: Joi.string().required().label("Schema Field"),
+        }).required().label("Schema Source"),
+        defaultValue: Joi.object().keys().pattern(/./, Joi.any()).optional(),
+        options: Field.schemaOptions.keys({
+            partial: Joi.boolean().optional().label("Partial"),
+        }),
+    }).id("FieldDynamicDocumentValues");
+
+    static schema = new SchemaStarter("Field__" + FieldDynamicDocumentValues.fieldType, FieldDynamicDocumentValues.schemaRaw);
+
+    constructor(field: IFieldDynamicDocumentValues) {
+        super(field, FieldDynamicDocumentValues.schema);
+        this.schemaSource = field.schemaSource;
+    }
+
+    /** A partial field accepts a subset — required entries may stay empty. */
+    private get _partial(): boolean {
+        return (this.options as { partial?: boolean } | undefined)?.partial === true;
+    }
+
+    /**
+     * Loads the schema of the referenced record. Runs before `validate` on every
+     * write path (see `Schema.prepare`); returns `undefined` when there is no
+     * reference yet or the source carries no schema.
+     */
+    public async prepare({ values, valuesBefore }: IFieldPreparation): Promise<IPreparedDynamicSchema | undefined> {
+        const reference = values?.[this.schemaSource.referenceField] ?? valuesBefore?.[this.schemaSource.referenceField];
+        // getHid covers plain hids and populated records; anything else that
+        // still stringifies to a hid (e.g. a HerpId instance) is taken as-is.
+        const sourceHid = getHid(reference) || (reference ? String(reference) : "");
+        if (!sourceHid.includes(".")) return undefined;
+
+        // Imported lazily: ContentService pulls in the schema/field stack, so a
+        // static import would close a cycle back onto this module.
+        const { default: ContentService } = await import("../../content/ContentService.js");
+
+        let content;
+        try {
+            content = await ContentService.getInstance().getByHerpId(new HerpId(sourceHid));
+        } catch {
+            return undefined; // malformed/unreadable source — validate decides how to react
+        }
+
+        const schema = content?.values?.[this.schemaSource.schemaField];
+        if (!schema || typeof schema !== "object") return undefined;
+
+        const revision = content.values.updatedAt instanceof Date
+            ? content.values.updatedAt.toISOString()
+            : String(content.values.updatedAt ?? "");
+
+        return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: schema as ISchemaBase };
+    }
+
+    /** A partial field validates against the same schema with nothing required. */
+    private _asPartial(schema: ISchemaBase): ISchemaBase {
+        const output: Record<string, unknown> = {};
+        for (const [fieldName, definition] of Object.entries(schema)) {
+            output[fieldName] = { ...(definition as object), optional: true };
+        }
+        return output as ISchemaBase;
+    }
+
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
+        const { validationMode, schemaCache } = validationOptions;
+
+        // its a non changing update - no value should be updated
+        if (validationMode === ValidationMode.update && value === undefined && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is protected
+        if (validationMode === ValidationMode.update && this._protected && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden but on update return the value before
+        if (this._forbidden && validationMode === ValidationMode.update && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden
+        if (this._forbidden) {
+            return undefined;
+        }
+
+        // this field should be reset
+        if (validationMode === ValidationMode.update && value === null) {
+            return undefined;
+        }
+
+        // empty object when keep empty values
+        if (validationOptions.keepEmptyValues && value === null) {
+            return {};
+        }
+
+        const isAuthoring = validationMode === ValidationMode.create || validationMode === ValidationMode.update;
+        const prepared = validationOptions.prepared?.get(this._path.join("/")) as IPreparedDynamicSchema | undefined;
+
+        if (isEmptyValue(value)) {
+            if (isAuthoring && this.optional !== true && !this._partial) {
+                throw new ValidationError({
+                    path: this._path,
+                    message: "This field is required",
+                });
+            }
+            return undefined;
+        }
+
+        if (typeof value !== "object" || Array.isArray(value)) {
+            throw new ValidationError({
+                path: this._path,
+                message: "This field holds a set of values.",
+            });
+        }
+
+        if (!prepared) {
+            // Nothing was resolved. While authoring that is an error — values
+            // without their schema are meaningless — but a read must never fail
+            // on it, so stored values pass through untouched.
+            if (isAuthoring) {
+                throw new ValidationError({
+                    path: this._path,
+                    message: `No schema could be resolved through "${this.schemaSource.referenceField}". Select the referenced record first.`,
+                    schemaName: this.name,
+                });
+            }
+            return value;
+        }
+
+        const definition = this._partial ? this._asPartial(prepared.schema) : prepared.schema;
+        const schemaName = `Field_dynamicDocumentValues_${this._hid}_${prepared.cacheKey}${this._partial ? "_partial" : ""}`
+            .replace(/[^A-Za-z0-9_]/g, "_");
+
+        // The cache is typed on the base class; only Schema instances are ever
+        // stored under these generated names.
+        let subSchema = schemaCache?.getSchema(schemaName) as Schema | undefined;
+        if (!subSchema) {
+            subSchema = new Schema(schemaName, { generateHid: false }).load(definition as unknown as ISchemaInternal);
+            schemaCache?.setSchema(subSchema);
+        }
+
+        const output = subSchema
+            .setPath(this._path)
+            .build(value as IValues, valueBeforeUpdate as IValues, validationOptions)
+            .values;
+
+        if (Object.keys(output).length === 0) {
+            return undefined;
+        }
+
+        return output;
+    }
+
+    public getDefinition(): IFieldDynamicDocumentValues {
+        return {
+            ...super.getDefinition(),
+            fieldType: FieldDynamicDocumentValues.fieldType,
+            schemaSource: this.schemaSource,
+            defaultValue: this.defaultValue,
+        };
+    }
+}

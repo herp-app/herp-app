@@ -3,6 +3,7 @@ import type { ISchema as ISchemaBase } from "herp-types";
 import type { ResolverContext } from "herp-expressions";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import type { IField } from "../fields/Field.js";
+import type { IValues } from "../fields/BaseCollection.js";
 import type Schema from "./Schema.js";
 import SchemaCache from "./SchemaCache.js";
 
@@ -20,6 +21,8 @@ export interface ISchemaValidationOptions {
     keepEmptyValues?: boolean;
     strict?: boolean;
     resolverContext?: ResolverContext;
+    /** Results of `Schema.prepare` — see IFieldWithPreparation. */
+    prepared?: PreparedFieldValues;
 }
 
 export interface IValidationOptions extends ISchemaValidationOptions {
@@ -38,3 +41,26 @@ export type FieldPath = Array<FieldPosition>;
 export interface IFieldWithSubFields {
     getSubSchema: () => Schema;
 }
+
+/** What a field's asynchronous preparation pass gets to look at. */
+export interface IFieldPreparation {
+    /** The values being written at this schema level. */
+    values?: IValues;
+    /** The values before an update, when there are any. */
+    valuesBefore?: IValues;
+}
+
+/**
+ * Fields that need ASYNCHRONOUS work before the synchronous `validate` can run —
+ * e.g. loading a record whose data defines the field's runtime schema.
+ *
+ * `Schema.prepare` runs the pass and collects each result under the field's own
+ * path; `validate` reads it back from `IValidationOptions.prepared`. Write paths
+ * (resolvers) await the pass, read paths skip it and stay tolerant.
+ */
+export interface IFieldWithPreparation {
+    prepare(preparation: IFieldPreparation): Promise<unknown>;
+}
+
+/** Prepared results, keyed by the field's path (`FieldPath.join("/")`). */
+export type PreparedFieldValues = Map<string, unknown>;

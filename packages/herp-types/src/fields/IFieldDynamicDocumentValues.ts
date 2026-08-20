@@ -1,0 +1,38 @@
+import type { IField, IFieldOptions } from "../IFields.js";
+import type { IValues } from "../general.js";
+
+/**
+ * Where the runtime schema for a values field comes from: a sibling reference
+ * field on the same schema level, plus the name of the
+ * `dynamicDocumentSchema` field on the referenced entity.
+ *
+ * Limited to ONE indirection on purpose — no deep paths, no chains.
+ */
+export interface IDynamicSchemaSource {
+    /** Sibling reference field on the same schema level. */
+    referenceField: string;
+    /** Name of the `dynamicDocumentSchema` field on the referenced entity. */
+    schemaField: string;
+}
+
+export interface IFieldDynamicDocumentValuesOptions extends IFieldOptions {
+    /**
+     * `true` accepts a subset of the resolved schema (required entries may stay
+     * empty) — used where a record freezes only part of a definition.
+     */
+    partial?: boolean;
+}
+
+/**
+ * The INSTANCE half of the dynamic-document pair: stores and validates values
+ * against a schema that is resolved at runtime from a referenced record.
+ *
+ * Usable only where `schemaSource` resolves; an empty reference means the value
+ * must be empty. Values stay flat and typed, and reference/asset entries are
+ * stored as plain hid strings so the shape survives any storage adapter.
+ */
+export interface IFieldDynamicDocumentValues extends IField<IFieldDynamicDocumentValuesOptions> {
+    fieldType: "dynamicDocumentValues";
+    schemaSource: IDynamicSchemaSource;
+    defaultValue?: IValues;
+}

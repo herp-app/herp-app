@@ -38,6 +38,8 @@ export * from './IContext.js';
 export * from './IPermission.js';
 export * from './IFields.js';
 export * from './fields/index.js';
+export * from './fields/IFieldDynamicDocumentSchema.js';
+export * from './fields/IFieldDynamicDocumentValues.js';
 export * from './fields/IFieldBlock.js';
 export * from './fields/IFieldBoolean.js';
 export * from './fields/IFieldDate.js';

@@ -512,9 +512,11 @@ class ContentResolver {
             updatedAt: new Date(),
         };
         const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
+        // buildPrepared: fields whose schema is resolved at runtime need their
+        // asynchronous preparation pass before the synchronous validation.
         const contentToCreate = overrideDatePermissionChecker.hasAccessStrict(content)
-            ? schema.build({ ...audit, ...permittedContent }) // payload wins → keeps original author/timestamps
-            : schema.build({ ...permittedContent, ...audit }); // audit wins → acting user + now
+            ? await schema.buildPrepared({ ...audit, ...permittedContent }) // payload wins → keeps original author/timestamps
+            : await schema.buildPrepared({ ...permittedContent, ...audit }); // audit wins → acting user + now
         
         let contentCreated;
 
@@ -622,7 +624,7 @@ class ContentResolver {
 
         // perform the update with a schema
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-        const contentUpdateData = schema.build(contentToUpdate, loadedContent.values);
+        const contentUpdateData = await schema.buildPrepared(contentToUpdate, loadedContent.values);
 
         // perform the update and getting the complete data without handling permission back
         const updatedContent = await ContentService.getInstance().update(id, contentUpdateData);
