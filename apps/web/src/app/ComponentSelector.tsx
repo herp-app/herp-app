@@ -5,7 +5,7 @@ import DisplaySection from '../sections/user/DisplaySection';
 import DashboardSection from '../sections/user/DashboardSection';
 import AdminRouting from '../sections/admin/AdminRouting';
 import ViewSection from '../sections/user/ViewSection';
-import HomeSection from '../sections/user/HomeSection';
+import NotFoundSection from '../sections/user/NotFoundSection';
 import TestSection from '../sections/user/TestSection';
 import SystemLogMessagesPage from '../components/systemLogMessages/SystemLogMessagesPage';
 import ProfileSection from '../sections/user/ProfileSection';
@@ -42,11 +42,6 @@ export default function ComponentSelector() {
         : action?.display ? action.display
         : undefined;
 
-    // Use this entity link to show menu summary till the dashboard feature is available
-    if (link && link._hid === "Entity.60225caf44a0b4492923d4f3") {
-        return <HomeSection />;
-    }
-
     if (link) {
         switch (link.type) {
             case "entity":
@@ -65,5 +60,5 @@ export default function ComponentSelector() {
     }
 
     // Fallback: no recognised action -> home
-    return <HomeSection />;
+    return <NotFoundSection />;
 }

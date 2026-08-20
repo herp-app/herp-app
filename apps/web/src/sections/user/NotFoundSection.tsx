@@ -9,20 +9,21 @@ type Props = {
 
 }
 
-const HomeSection= (props: Props) => {
+const NotFoundSection = (props: Props) => {
     const t = useT();
 
     return (
         <Section>
             <SectionHeader
-                title={t("Dashboard")}
-                subtitle={t("Welcome!")}
+                title={t("Not Found")}
+                subtitle={t("Requested Component is not available")}
             />
             <SectionContent>
+                
                 <Grid container>
                     <Grid item flexGrow={1}>
                         <Typography variant="h5" component="h2" gutterBottom>
-                           <T>This feature will come in the future</T>
+                           <T>This menu link does not have a valid component linked. Nothing to display. Ask your administrator to check the menu configuration.</T>
                         </Typography>
                     </Grid>
                 </Grid>
@@ -32,4 +33,4 @@ const HomeSection= (props: Props) => {
     );
 }
 
-export default HomeSection;
+export default NotFoundSection;
