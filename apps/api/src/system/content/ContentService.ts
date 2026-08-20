@@ -54,7 +54,9 @@ class ContentService {
                 // Send Schema to MongoDB to create MongoDB Schemas
                 MongoAdapter.getInstance().createSchema(this._getCollectionName(bundle.name, entity.name), schema);
             } catch (e) {
-                   consoleLog("This Content is not valid", e);
+                   // Name the entity — otherwise a broken one just goes missing and
+                   // only surfaces later as "Schema ... does not exist".
+                   consoleLog(`This Content is not valid: entity "${entity.name}"`, e);
             }
        }
     }

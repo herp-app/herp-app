@@ -94,7 +94,15 @@ export default class Schema extends SchemaBase {
      */
     load(fields: ISchema): this {
         for (const [fieldName, field] of Object.entries(fields)) {
-            this.setField(fieldName, getFieldInstance(field));
+            try {
+                this.setField(fieldName, getFieldInstance(field));
+            } catch (e) {
+                // Name the culprit: without it a single bad entry fails the whole
+                // schema with no hint which one. An unpopulated reference arrives
+                // as its bare hid string, which is the common cause.
+                const shape = typeof field === "string" ? `unresolved reference "${field}"` : typeof field;
+                throw new Error(`Schema "${this.name}", field "${fieldName}" (${shape}): ${(e as Error).message}`);
+            }
         }
         return this;
     }
