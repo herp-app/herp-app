@@ -1,6 +1,7 @@
 import type { IDataContextState, ISchema, IUser, IValues } from 'herp-types';
 import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { atom, useAtomValue, useSetAtom } from 'jotai';
+import { getContract } from 'herp-context';
+import { atom, useAtomValue, useSetAtom, useStore } from 'jotai';
 import isEqual from 'lodash/isEqual';
 import { userAtom } from '../../components/user/UserContext';
 import { useSharedDocument } from '../../utils/useSharedDocument';
@@ -392,20 +393,44 @@ function DataContextInit(props: DataContextProviderProps & { instanceId: string 
     // Ref to track last server-applied data to prevent echo back to server
     const lastServerDataRef = useRef<IDataContextInstance['data'] | null>(null);
 
-    // Server → Client: apply server document changes to local instance
-    useEffect(() => {
-        if (!shouldSync || !syncedDocument?.data) return;
-        if (syncedDocument.data === lastServerDataRef.current) return;
-        lastServerDataRef.current = syncedDocument.data;
-        setInstanceData({ instanceId: props.instanceId, data: syncedDocument.data });
-    }, [syncedDocument, shouldSync, props.instanceId, setInstanceData]);
-
     // Local → Server: push local data changes to server
     const instanceDataAtom = useMemo(
         () => atom((get) => get(dataContextInstancesAtom)[props.instanceId]?.data),
         [props.instanceId]
     );
     const instanceData = useAtomValue(instanceDataAtom);
+
+    // The live store — the server→client effect must read the CURRENT local data,
+    // not a render mirror: a publisher's write is in the store immediately, while
+    // the provider's re-render happens later. Reading a mirror made a fresh
+    // publish invisible and the arriving document deleted it again.
+    const store = useStore();
+
+    // Server → Client: apply server document changes to local instance.
+    // Keys whose contract says their values do NOT replicate (`synced: false`,
+    // e.g. `currentTenant`) are client-owned — an arriving shared document must
+    // never delete them. Without this, a publisher that just wrote such a key
+    // loses it the moment a document that predates the write lands, and every
+    // expression referencing it resolves to undefined.
+    useEffect(() => {
+        if (!shouldSync || !syncedDocument?.data) return;
+        if (syncedDocument.data === lastServerDataRef.current) return;
+
+        const local = store.get(instanceDataAtom) ?? {};
+        const clientOwned = Object.fromEntries(
+            Object.entries(local).filter(([key]) =>
+                getContract(key)?.synced === false && !(key in syncedDocument.data),
+            ),
+        );
+
+        const nextData = Object.keys(clientOwned).length > 0
+            ? { ...syncedDocument.data, ...clientOwned }
+            : syncedDocument.data;
+
+        // Guard the local→server push against echoing this very apply back.
+        lastServerDataRef.current = nextData;
+        setInstanceData({ instanceId: props.instanceId, data: nextData });
+    }, [syncedDocument, shouldSync, props.instanceId, setInstanceData, store, instanceDataAtom]);
 
     useEffect(() => {
         if (!shouldSync || !updateDocument || !instanceData) return;
