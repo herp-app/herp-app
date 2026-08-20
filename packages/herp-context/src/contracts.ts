@@ -17,6 +17,17 @@ export const currentUser = defineContext({
     description: 'The authenticated user (reference + real name).',
 });
 
+/** The tenant currently selected in the UI, published at the app root. */
+export const currentTenant = defineContext({
+    key: 'currentTenant',
+    availability: 'root',
+    schemaSource: 'static',
+    valueSource: 'session',
+    side: 'fe',
+    synced: false,
+    description: 'The tenant currently selected in the UI (reference).',
+});
+
 /** The content record a Display / Section is showing. */
 export const contentValues = defineContext({
     key: 'contentValues',

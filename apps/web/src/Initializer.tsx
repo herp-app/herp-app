@@ -7,6 +7,7 @@ import { useThemeDetector } from "./utils/useThemeDetector";
 import { DataContextProvider } from './app/dataContext/DataContext';
 import SessionScope from './app/SessionScope';
 import CurrentUserContextPublisher from './app/dataContext/CurrentUserContextPublisher';
+import CurrentTenantContextPublisher from './app/dataContext/CurrentTenantContextPublisher';
 import herpLightTheme from './ui/themes/herpLight';
 import herpDarkTheme from './ui/themes/herpDark';
 import { FormLayoutFormInfoProvider } from './components/layout/LayoutFormInfoContext';
@@ -61,6 +62,9 @@ function Initializer(props: { children: React.ReactNode}) {
                         {/* Publishes the logged-in user into the root `currentUser`
                             context (visible everywhere via merged-chain resolution). */}
                         <CurrentUserContextPublisher />
+                        {/* Publishes the tenant selected in the UI into the root
+                            `currentTenant` context (assortment defaults/filters). */}
+                        <CurrentTenantContextPublisher />
                         <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
                             <LocalizationProvider dateAdapter={AdapterDateFns} >
                                 <BrowserRouter>
