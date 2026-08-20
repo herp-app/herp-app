@@ -36,6 +36,7 @@ import FieldUnknownDefault from "./unknown/FieldUnknownDefault";
 import FieldAssetDefault from "./asset/FieldAssetDefault";
 import FieldMultipleAssetDefault from "./asset/FieldMultipleAssetDefault";
 import FieldDynamicDocumentSchemaDefault from "./dynamicDocument/FieldDynamicDocumentSchemaDefault";
+import FieldDynamicDocumentValuesDefault from "./dynamicDocument/FieldDynamicDocumentValuesDefault";
 
 // {FieldType}{?SubfieldType}{InputWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -62,6 +63,7 @@ const Widgets: {[key: string]: any} = {
     FieldAssetDefault,
     FieldMultipleAssetDefault,
     FieldDynamicDocumentSchemaDefault,
+    FieldDynamicDocumentValuesDefault,
 }
 
 const WidgetsById: {[key: string]: any} = {
@@ -127,6 +129,9 @@ const WidgetsById: {[key: string]: any} = {
     // Field__asset
     // Field__dynamicDocumentSchema
     "FieldWidgetType.6a86b59529d959253aa7fa42": FieldDynamicDocumentSchemaDefault,
+
+    // Field__dynamicDocumentValues
+    "FieldWidgetType.6a86d6ffffe01840825e37ed": FieldDynamicDocumentValuesDefault,
 
     "FieldWidgetType.6b0000000000000000000201": FieldAssetDefault,
     "FieldWidgetType.6b0000000000000000000203": FieldMultipleAssetDefault,
