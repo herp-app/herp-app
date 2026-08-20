@@ -145,6 +145,14 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
     }
 
 
+    // The dynamic-document pair carries objects too: a map of field definitions
+    // (schema side) and a values object that is validated at runtime against the
+    // linked schema, not statically here (values side).
+    if (field.fieldType === "dynamicDocumentSchema" || field.fieldType === "dynamicDocumentValues") {
+        schema = Yup.mixed();
+    }
+
+
     if (!field.optional && options?.forceOptional !== true && field.fieldType !== "block" && !field.protected && !field.options?.disabled) {
         schema = schema.required("This field is required");
     } else {

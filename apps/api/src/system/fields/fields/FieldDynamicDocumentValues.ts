@@ -117,8 +117,13 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: schema as ISchemaBase };
     }
 
-    /** A partial field validates against the same schema with nothing required. */
-    private _asPartial(schema: ISchemaBase): ISchemaBase {
+    /**
+     * Prepares the resolved schema for loading: when the field is partial,
+     * required-enforcement is dropped so a subset validates.
+     */
+    private _loadableSchema(schema: ISchemaBase): ISchemaBase {
+        if (!this._partial) return schema;
+
         const output: Record<string, unknown> = {};
         for (const [fieldName, definition] of Object.entries(schema)) {
             output[fieldName] = { ...(definition as object), optional: true };
@@ -193,7 +198,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             return value;
         }
 
-        const definition = this._partial ? this._asPartial(prepared.schema) : prepared.schema;
+        const definition = this._loadableSchema(prepared.schema);
         const schemaName = `Field_dynamicDocumentValues_${this._hid}_${prepared.cacheKey}${this._partial ? "_partial" : ""}`
             .replace(/[^A-Za-z0-9_]/g, "_");
 

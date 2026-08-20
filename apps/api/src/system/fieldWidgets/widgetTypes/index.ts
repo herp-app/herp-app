@@ -1,4 +1,5 @@
 import type { IFieldWidgetType } from "../FieldWidgetType.js";
+import InputDynamicDocumentSchemaDefault from "./dynamicDocument/InputDynamicDocumentSchemaDefault.js";
 import DisplayAssetDefault from "./asset/DisplayAssetDefault.js";
 import DisplayAssetImage from "./asset/DisplayAssetImage.js";
 import DisplayAssetMultipleDefault from "./asset/DisplayAssetMultipleDefault.js";
@@ -172,6 +173,9 @@ const widgetList: Array<IFieldWidgetType> = [
     InputAssetDefault,
     DisplayAssetMultipleDefault,
     InputAssetMultipleDefault,
+
+    // dynamic document
+    InputDynamicDocumentSchemaDefault,
 ];
 
 export default widgetList;

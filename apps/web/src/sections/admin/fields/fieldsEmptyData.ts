@@ -104,6 +104,29 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string): IFiel
                 // AssetType in FieldEdit right after the drop.
                 assetType: "",
             };
+        case "dynamicDocumentSchema":
+            return {
+                _hid:  generateTemporaryHid("Field_dynamicDocumentSchema"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Field Schema",
+                name: "newFieldSchema",
+                type:  "field",
+                optional: true,
+            };
+        case "dynamicDocumentValues":
+            return {
+                _hid:  generateTemporaryHid("Field_dynamicDocumentValues"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Field Values",
+                name: "newFieldValues",
+                type:  "field",
+                optional: true,
+                // Placeholders — the sibling reference and the schema field on
+                // the referenced entity are picked in FieldEdit after the drop.
+                schemaSource: { referenceField: "", schemaField: "" },
+            };
         case "string":
         case "date":
         case "number":
