@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import _ from "lodash";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFieldBoolean } from "../fields/fields/FieldBoolean.js";
+import type { IFieldString } from "../fields/fields/FieldString.js";
 
 // Register mock BEFORE importing dependent modules
 jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
@@ -92,6 +93,60 @@ describe("Schema Tests", () => {
         expect(() => {
             const data = schema.build(values, undefined, {strict: true});
         }).toThrow();
+    });
+
+
+    describe("unresolved expression defaults", () => {
+
+        it("drops a default that still carries an unresolved expression", async () => {
+            const schema = new Schema("BaseCollection").load({
+                assortment: {
+                    type: "field",
+                    name: "assortment",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "string",
+                    label: "Assortment",
+                    optional: true,
+                    // References a frontend-only context — a server-side create
+                    // cannot resolve it, so the raw template must never be stored.
+                    defaultValue: "{{context(currentTenant:/currentTenant)}}",
+                } as IFieldString,
+            });
+
+            const collection = schema.build({});
+
+            expect(collection.values).not.toHaveProperty("assortment");
+        });
+
+
+        it("keeps a plain default and never drops a value sent by the caller", async () => {
+            const schema = new Schema("BaseCollection").load({
+                plain: {
+                    type: "field",
+                    name: "plain",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "string",
+                    label: "Plain",
+                    optional: true,
+                    defaultValue: "fallback",
+                } as IFieldString,
+                sent: {
+                    type: "field",
+                    name: "sent",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "string",
+                    label: "Sent",
+                    optional: true,
+                } as IFieldString,
+            });
+
+            // An expression sent as an actual value is the caller's business —
+            // only DEFAULTS are guarded.
+            const collection = schema.build({ sent: "{{context(currentTenant:/currentTenant)}}" } as IValues);
+
+            expect(collection.values.plain).toBe("fallback");
+            expect(collection.values.sent).toBe("{{context(currentTenant:/currentTenant)}}");
+        });
     });
 
 });

@@ -20,6 +20,20 @@ import { hasExpressions, resolve as resolveExpression } from "herp-expressions";
  */
 
 
+/**
+ * Deep check for values that still carry an unresolved `{{…}}` template.
+ * Used to reject expression DEFAULTS that nothing could resolve — see the
+ * guard in `Schema.build`.
+ */
+function containsUnresolvedExpression(value: unknown): boolean {
+    if (typeof value === "string") return hasExpressions(value);
+    if (Array.isArray(value)) return value.some(containsUnresolvedExpression);
+    if (value !== null && typeof value === "object") {
+        return Object.values(value as Record<string, unknown>).some(containsUnresolvedExpression);
+    }
+    return false;
+}
+
 export default class Schema extends SchemaBase {
 
     private static _systemResolverContextFn: (() => ResolverContext) | null = null;
@@ -133,9 +147,11 @@ export default class Schema extends SchemaBase {
             let output: IValues = {};
 
             for (const [fieldName, field] of Object.entries(this._fields)) {
+                const hasIncomingValue = !!data && Object.prototype.hasOwnProperty.call(data, fieldName);
+
                 let val =  field.validate(
                     {...options, validationMode},
-                    data && data.hasOwnProperty(fieldName) ? data[fieldName]  : undefined,
+                    hasIncomingValue ? data![fieldName] : undefined,
                     dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined,
                 );
 
@@ -151,6 +167,16 @@ export default class Schema extends SchemaBase {
                         ...options?.resolverContext,
                     };
                     val = resolveExpression(val, resolverContext);
+                }
+
+                // A DEFAULT that still carries unresolved expressions is no default:
+                // the template may reference a frontend-only context (e.g.
+                // `currentTenant`), which a server-side create cannot resolve.
+                // Storing the raw `{{…}}` string would corrupt the value, so the
+                // field simply stays unset. Values actually sent by a caller are
+                // never dropped here.
+                if (val !== undefined && !hasIncomingValue && containsUnresolvedExpression(val)) {
+                    continue;
                 }
 
                 if (val !== undefined) {

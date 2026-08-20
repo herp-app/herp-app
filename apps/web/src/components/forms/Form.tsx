@@ -4,10 +4,12 @@ import type { FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, Layou
 import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
 import React, { useEffect, useMemo } from "react"
 import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext"
+import useDataContextResolver from "../../app/dataContext/useDataContextResolver"
 import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher"
 import useConfiguration from "../../utils/useConfiguration"
 import { getHid } from "../../utils/helper"
 import defaultValuesFromSchema from "../../utils/defaultValuesFromSchema"
+import pruneUnresolvedDefaults from "../../utils/pruneUnresolvedDefaults"
 import { useAtomValue } from "jotai"
 import { userAtom } from "../user/UserContext"
 import FormCollaborationEditors from "./collaboration/FormCollaborationEditors"
@@ -72,10 +74,20 @@ export default function Form(props: Props) {
     const isContentForm = publishContext !== false && formHid.startsWith('Form.');
     const { data: formConfig } = useConfiguration<IForm>(isContentForm ? '/forms/' + formHid : undefined);
 
+    // Schema-derived defaults may carry expressions — e.g. an assortment field
+    // defaulting to `{{context(currentTenant:/currentTenant)}}`. They are
+    // resolved against the data-context chain before they reach the form;
+    // loaded values are never touched (only the defaults branch resolves).
+    const hasValues = values ? Object.keys(values).filter(key => key !== "_hid").length > 0 : false;
+    const schemaDefaults = useMemo(() => defaultValuesFromSchema(schema), [schema]);
+    const { resolved: resolvedDefaults } = useDataContextResolver(hasValues ? undefined : schemaDefaults);
+
     const initialValues = useMemo(() => {
-        const initials = values && Object.keys(values).filter(key => key !== "_hid").length > 0 ? values : defaultValuesFromSchema(schema);
-        return initials;
-    }, [values, schema])
+        if (hasValues && values) return values;
+        // An expression default that nothing could resolve is no default — never
+        // hand the form a phantom entry (see pruneUnresolvedDefaults).
+        return pruneUnresolvedDefaults(resolvedDefaults ?? schemaDefaults);
+    }, [values, hasValues, schemaDefaults, resolvedDefaults])
 
     useEffect(() => {
         if (!publishContext) return;

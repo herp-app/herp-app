@@ -16,6 +16,12 @@ export default function defaultValuesFromSchema(schema: ISchema): IValues {
                 break;
 
             case "multiple":
+                // A configured list default wins over generated min-items — it may
+                // carry expressions (e.g. `["{{context(currentTenant:/currentTenant)}}"]`),
+                // which the form resolves against the data context before use.
+                if (Array.isArray(field.defaultValue) && field.defaultValue.length > 0) {
+                    return field.defaultValue;
+                }
                 if (isOfType<IFieldMultiple>(field, "items") && field?.options?.min && field.options?.min > 0) {
                     let multiOutput: Array<unknown> = [];
                     for (let i = 0; i < field.options.min; i++) {
