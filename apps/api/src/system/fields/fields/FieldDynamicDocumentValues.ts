@@ -108,8 +108,14 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             return undefined; // malformed/unreadable source — validate decides how to react
         }
 
-        const own = content?.values?.[this.schemaSource.schemaField];
-        if (!own || typeof own !== "object") return undefined;
+        // A source that defines NOTHING of its own is not the same as no source:
+        // a product may inherit every attribute from its product type, and the
+        // composition below is what produces its effective schema. Bailing out
+        // here made that record unusable — the values field reported "no schema
+        // could be resolved" for a perfectly configured product, because the
+        // inheritance branch was never reached.
+        const ownValue = content?.values?.[this.schemaSource.schemaField];
+        const own = (ownValue && typeof ownValue === "object" ? ownValue : {}) as ISchemaBase;
 
         const revision = content.values.updatedAt instanceof Date
             ? content.values.updatedAt.toISOString()
@@ -121,12 +127,12 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         // inherited schema reaches every record without touching them.
         const inheritance = (content.schema?.fields?.[this.schemaSource.schemaField] as { inheritFrom?: { referenceField: string; schemaField: string } } | undefined)?.inheritFrom;
         if (!inheritance) {
-            return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: own as ISchemaBase };
+            return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: own };
         }
 
         const parentHid = getHid(content.values[inheritance.referenceField]) || String(content.values[inheritance.referenceField] ?? "");
         if (!parentHid.includes(".")) {
-            return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: own as ISchemaBase };
+            return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: own };
         }
 
         let parentRevision = "";
@@ -144,7 +150,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
 
         // Read stays tolerant: a conflicting own entry is dropped in favour of
         // the inherited one instead of failing (the write path rejects it).
-        const { schema } = composeEffectiveSchema(inherited, own as ISchemaBase);
+        const { schema } = composeEffectiveSchema(inherited, own);
 
         return {
             sourceHid,

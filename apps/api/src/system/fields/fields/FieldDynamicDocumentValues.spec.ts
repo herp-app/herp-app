@@ -175,11 +175,37 @@ describe("FieldDynamicDocumentValues", () => {
         });
 
 
-        it("resolves nothing when the source carries no schema", async () => {
+        it("resolves an empty schema when the source defines nothing — a source with no attributes is not a missing source", async () => {
             getByHerpId.mockResolvedValue({ values: { title: "no schema here" } });
             const field = makeField();
 
-            expect(await field.prepare({ values: { _hid: "", product: PRODUCT_HID } })).toBeUndefined();
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID } });
+
+            // Not `undefined`: that would make validate report "no schema could
+            // be resolved" and block the write on a correctly configured record.
+            expect(prepared?.schema).toEqual({});
+            expect(prepared?.sourceHid).toBe(PRODUCT_HID);
+        });
+
+
+        it("composes the inherited schema when the source defines nothing of its own", async () => {
+            const TYPE_HID = "Content__masterdata__productType.6a87de9e9c7ea2fdc9a2381b";
+            // Exactly the observed case: the product carries the reference and
+            // the inheritance declaration, every attribute comes from its type.
+            getByHerpId.mockImplementation(async (id: unknown) => String(id) === TYPE_HID
+                ? { values: { attributes: PRODUCT_SCHEMA, updatedAt: new Date("2026-08-21T09:00:00Z") } }
+                : {
+                    values: { productType: TYPE_HID, updatedAt: new Date("2026-08-21T08:00:00Z") },
+                    schema: { fields: { attributes: { inheritFrom: { referenceField: "productType", schemaField: "attributes" } } } },
+                });
+            const field = makeField();
+
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID } });
+
+            expect(prepared?.schema).toEqual(PRODUCT_SCHEMA);
+            // Both revisions: the effective schema changes when either side does.
+            expect(prepared?.cacheKey).toContain("2026-08-21T08:00:00");
+            expect(prepared?.cacheKey).toContain("2026-08-21T09:00:00");
         });
     });
 });
