@@ -1,6 +1,8 @@
 import type { FieldPath, IField, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import type { IFieldKeyValue } from 'herp-types';
-import { Button, FormControl, FormGroup, FormHelperText, FormLabel, Grid, IconButton, TextField } from '@mui/material';
+import { Button, FormGroup, FormHelperText, Grid, IconButton, TextField } from '@mui/material';
+import OutlinedFieldset from "../../../forms/fieldsLayer/OutlinedFieldset";
+
 import red from '@mui/material/colors/red';
 import RemoveIcon from '@mui/icons-material/Remove';
 import AddIcon from '@mui/icons-material/Add';
@@ -114,17 +116,14 @@ function FieldKeyValueDefault(
     return (
         <>
             <HtmlComment text="Input Widget: FieldKeyValueDefault" />
-            <FormControl
-                component="fieldset"
+            <OutlinedFieldset
                 id={field._hid?.toString()}
                 error={errorShow && error ? true : false}
-                sx={{ width: '100%', mt: 2, mb: 1 }}
+                required={!field.optional}
+                label={!widget?.configuration?.hideLabel
+                    ? (overrideProps && overrideProps.hasOwnProperty('label') ? overrideProps.label : <T>{field.label}</T>)
+                    : undefined}
             >
-                {!widget?.configuration?.hideLabel && (
-                    <FormLabel component="legend" required={field.optional ? false : true}>
-                        {overrideProps && overrideProps.hasOwnProperty('label') ? overrideProps.label : <T>{field.label}</T>}
-                    </FormLabel>
-                )}
                 <FormGroup aria-label="position">
                     {entries.map((entry, index) => (
                         <Grid
@@ -236,7 +235,7 @@ function FieldKeyValueDefault(
                         </FormHelperText>
                     )}
                 </FormGroup>
-            </FormControl>
+            </OutlinedFieldset>
         </>
     );
 }

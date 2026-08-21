@@ -1,5 +1,7 @@
 import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { InputAdornment, FormControl, FormLabel, FormGroup, FormHelperText, Typography, CircularProgress, Button, Tooltip } from '@mui/material';
+import { InputAdornment, FormGroup, FormHelperText, Typography, CircularProgress, Button, Tooltip } from '@mui/material';
+import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
+
 import { Box } from '@mui/system';
 import React, { useEffect, useMemo } from 'react';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
@@ -84,21 +86,15 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     }
 
     return <>
-        <FormControl 
-            component="fieldset" 
-            id={field._hid.toString()}  
-            error={errorShow && error ? true : false} 
-            sx={{
-                width: "100%",
-                mt: 2,
-                mb: 1,
-            }}
-            
+        <OutlinedFieldset
+            id={field._hid.toString()}
+            error={errorShow && error ? true : false}
+            required={!field.optional}
+            label={!widget.configuration.hideLabel ? <T>{field.label}</T> : undefined}
         >
             <Box sx={{display: "flex", alignItems: "center"}}>
                 <Box sx={{flexGrow: 1 }}>
                     <>
-                    {!widget.configuration.hideLabel && <FormLabel component="legend" required={field.optional ? false : true}><T>{field.label}</T></FormLabel>}
                     { field.defaultInputWidget?.configuration.display &&  fieldValue?.values && <DisplayLoader displayId={ field.defaultInputWidget.configuration.display as string} values={fieldValue.values} />}
                     {!field.defaultInputWidget?.configuration.display && <Typography>{fieldValue?.name}</Typography>}
                     </>
@@ -132,7 +128,7 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
                 {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
                 { errorShow && <FormHelperText>{error ? <T>{error}</T> : ""}</FormHelperText>}
             </FormGroup>
-        </FormControl>
+        </OutlinedFieldset>
         <FieldEditedUsers editors={editedUsers} />
         <ReferenceSelectionModal 
             open={open} 

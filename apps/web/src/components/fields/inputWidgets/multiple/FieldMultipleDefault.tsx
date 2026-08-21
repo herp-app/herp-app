@@ -1,5 +1,7 @@
 import type { FieldPath, IField, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
-import { InputAdornment, Button, Grid, IconButton, FormControl, FormLabel, FormGroup, FormHelperText } from '@mui/material';
+import { InputAdornment, Button, Grid, IconButton, FormGroup, FormHelperText } from '@mui/material';
+import OutlinedFieldset from "../../../forms/fieldsLayer/OutlinedFieldset";
+
 import red from '@mui/material/colors/red';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import { useFormActions } from '../../../forms/formContext/FormContext';
@@ -86,22 +88,14 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
 
     return <>
         <HtmlComment text="Input Widget: FieldMultipleDefault" />
-        <FormControl 
-                component="fieldset" 
-                id={field._hid.toString()}  
-                error={errorShow && error ? true : false} 
-                sx={{
-                    width: "100%",
-                    mt: 2,
-                    mb: 1,
-                }}
-            >
-            {!widget?.configuration?.hideLabel && <FormLabel 
-                component="legend" 
-                required={field.optional ? false : true}
-            >
-                {overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>}
-            </FormLabel>}
+        <OutlinedFieldset
+            id={field._hid.toString()}
+            error={errorShow && error ? true : false}
+            required={!field.optional}
+            label={!widget?.configuration?.hideLabel
+                ? (overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>)
+                : undefined}
+        >
             <FormGroup aria-label="position" row>
                     <FieldsLayer 
                         schema={multipleSchema} 
@@ -161,6 +155,6 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
                     { field?.options?.max && numberOfElements < field.options.max && <T replace={{"$num": numberOfElements, "$max": field.options.max}}>$num of $max entries</T>}
                 </FormHelperText>
             </FormGroup>
-        </FormControl>
+        </OutlinedFieldset>
     </>;
 }

@@ -9,6 +9,7 @@ import { useFormField } from '../../../forms/formContext/FormContext';
 import { getHid } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
+import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
 
 interface IConfiguration extends IValues {
     /** Shown while the reference that carries the schema is still empty. */
@@ -90,26 +91,20 @@ function FieldDynamicDocumentValuesDefault(
 
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-            <Box
-                component="fieldset"
+            <OutlinedFieldset
+                id={field._hid?.toString()}
+                error={showError}
+                required={!field.optional}
                 onFocus={onFocus}
                 onBlur={(event: React.FocusEvent<HTMLElement>) => {
                     if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
                     onBlur(value, path);
                 }}
-                sx={{
-                    width: '100%', m: 0, minWidth: 0,
-                    border: 1, borderColor: showError ? 'error.main' : 'divider', borderRadius: 1,
-                    px: 1.5, pt: 0.5, pb: 1.5,
-                }}
-            >
-                <Box
-                    component="legend"
-                    sx={{ px: 0.5, display: 'flex', alignItems: 'center', gap: 1, color: showError ? 'error.main' : 'text.secondary', fontSize: '0.75rem' }}
-                >
+                label={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
                     {field.label ? t(field.label) : null}
                     <FieldFocusingUsers focusing={focusingUsers} />
-                </Box>
+                </Box>}
+            >
 
                 {!sourceHid && (
                     <Typography variant="body2" sx={{ py: 1, color: 'text.secondary' }}>
@@ -135,8 +130,8 @@ function FieldDynamicDocumentValuesDefault(
                         showSaveButton={false}
                     />
                 )}
-            </Box>
-            {showError && <FormHelperText error sx={{ mx: 1.75 }}>{error}</FormHelperText>}
+                {showError && <FormHelperText>{error}</FormHelperText>}
+            </OutlinedFieldset>
         </FieldEditedUsersDefaultWrapper>
     );
 }

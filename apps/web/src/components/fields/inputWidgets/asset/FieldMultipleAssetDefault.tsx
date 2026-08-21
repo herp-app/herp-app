@@ -1,13 +1,14 @@
 import type { IAssetType, IField, IFieldAsset, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from "herp-types";
 import { useCallback, useRef, useState } from "react";
 import {
-    Box, FormControl, FormHelperText, FormLabel, IconButton, LinearProgress, Tooltip, Typography,
+    Box, FormHelperText, IconButton, LinearProgress, Tooltip, Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import LinkIcon from "@mui/icons-material/Link";
 import { useFormActions } from "../../../forms/formContext/FormContext";
 import FieldEditedUsersDefaultWrapper from "../../../forms/fieldsLayer/FieldEditedUsersDefault";
+import OutlinedFieldset from "../../../forms/fieldsLayer/OutlinedFieldset";
 import T, { useT } from "../../../translation/Translation";
 import useConfiguration from "../../../../utils/useConfiguration";
 import { getHid, isOfType } from "../../../../utils/helper";
@@ -83,10 +84,8 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
     const active = Object.entries(uploads);
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <FormControl id={field._hid.toString()} error={!!(errorShow && (error || uploadError))} margin="normal" fullWidth>
-            <FormLabel required={!field.optional}><T>{field.label}</T></FormLabel>
-
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }} onFocus={onFocus}>
+        <OutlinedFieldset id={field._hid.toString()} error={!!(errorShow && (error || uploadError))} required={!field.optional} label={<T>{field.label}</T>}>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5 }} onFocus={onFocus}>
                 {fieldValue.map((item, index) => (
                     <Box key={`${getHid(item)}-${index}`} sx={{ position: "relative" }}>
                         <AssetThumb asset={item} size={size} onClick={() => setViewer(item)} />
@@ -196,7 +195,7 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
             {viewer && (
                 <AssetViewer asset={viewer} open={!!viewer} onClose={() => setViewer(undefined)} />
             )}
-        </FormControl>
+        </OutlinedFieldset>
     </FieldEditedUsersDefaultWrapper>;
 }
 

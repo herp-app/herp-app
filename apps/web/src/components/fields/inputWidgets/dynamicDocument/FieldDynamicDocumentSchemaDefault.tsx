@@ -14,13 +14,14 @@ import { useFormField } from '../../../forms/formContext/FormContext';
 import { getHid } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
+import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
 
 /** Field-definition keys the settings form may edit. Identity and wiring keys
  *  (`_hid`, `type`, `bundle`, `fieldType`, widgets, …) are managed by the
  *  widget itself, so they never reach the form. */
 const EDITABLE_SETTINGS = [
     'label', 'name', 'description', 'optional', 'defaultValue',
-    'items', 'reference', 'assetType', 'options', 'format',
+    'items', 'reference', 'assetType', 'options', 'format', 'vocabulary',
 ];
 
 /** Container types the manager cannot author yet — see the note below. */
@@ -96,9 +97,6 @@ function FieldDynamicDocumentSchemaDefault(
 ) {
     const t = useT();
     const { field, path, value, widget, onChange, onFocus, onBlur, focusingUsers, editedUsers, error, errorShow } = props;
-
-    // TEMPORARY probe — what does this client hold right now?
-    console.debug('[attrManager] render value:', value && typeof value === 'object' ? Object.keys(value) : value);
 
     const schema = useMemo<ISchema>(() => (value && typeof value === 'object' ? value : {}), [value]);
     const entries = useMemo(() => Object.entries(schema) as Array<[string, SchemaEntry]>, [schema]);
@@ -212,14 +210,9 @@ function FieldDynamicDocumentSchemaDefault(
      * not have is rejected) and NOTHING syncs any more. An empty object keeps
      * the key in place; the backend field treats it as no value anyway.
      */
-    const commit = useCallback((next: ISchema, source: string) => {
-        // TEMPORARY probe
-        console.debug('[attrManager] commit', source, {
-            keys: Object.keys(next),
-            fromValueKeys: value && typeof value === 'object' ? Object.keys(value) : value,
-        });
+    const commit = useCallback((next: ISchema, _source: string) => {
         onChange(next, path);
-    }, [onChange, path, value]);
+    }, [onChange, path]);
 
     const addEntry = useCallback((fieldType: string, label: string) => {
         const key = toKey(label, [...Object.keys(schema), ...inheritedEntries.map(([k]) => k)]);
@@ -286,11 +279,11 @@ function FieldDynamicDocumentSchemaDefault(
 
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-            {/* Outlined like a regular input, so the whole manager reads as ONE
-                field: fieldset + legend gives the same notched frame around the
-                label that MUI's outlined inputs draw. */}
-            <Box
-                component="fieldset"
+            {/* Outlined like a regular input, so the whole manager reads as ONE field. */}
+            <OutlinedFieldset
+                id={field._hid?.toString()}
+                error={showError}
+                required={!field.optional}
                 // Report focus for the WHOLE manager. The form's collaboration
                 // receiver keeps the local value of a field its user is focused
                 // on; without this the manager's value is overwritten by every
@@ -304,19 +297,11 @@ function FieldDynamicDocumentSchemaDefault(
                     if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
                     onBlur(value, path);
                 }}
-                sx={{
-                    width: '100%', m: 0, minWidth: 0,
-                    border: 1, borderColor: showError ? 'error.main' : 'divider', borderRadius: 1,
-                    px: 1.5, pt: 0.5, pb: 1.5,
-                }}
-            >
-                <Box
-                    component="legend"
-                    sx={{ px: 0.5, display: 'flex', alignItems: 'center', gap: 1, color: showError ? 'error.main' : 'text.secondary', fontSize: '0.75rem' }}
-                >
+                label={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
                     {field.label ? t(field.label) : null}
                     <FieldFocusingUsers focusing={focusingUsers} />
-                </Box>
+                </Box>}
+            >
 
             <Box sx={{ display: 'flex', gap: 2, alignItems: 'stretch', flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
                 <Box sx={{ flex: '0 0 260px', minWidth: 220, border: 1, borderColor: 'divider', borderRadius: 1 }}>
@@ -417,8 +402,8 @@ function FieldDynamicDocumentSchemaDefault(
                     </List>
                 </DialogContent>
             </Dialog>
-            </Box>
-            {showError && <FormHelperText error sx={{ mx: 1.75 }}>{error}</FormHelperText>}
+            {showError && <FormHelperText>{error}</FormHelperText>}
+            </OutlinedFieldset>
         </FieldEditedUsersDefaultWrapper>
     );
 }

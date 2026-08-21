@@ -1,5 +1,7 @@
 import type { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { FormControl, FormLabel, FormGroup, FormHelperText, CircularProgress, Button } from '@mui/material';
+import { FormGroup, FormHelperText, CircularProgress, Button } from '@mui/material';
+import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
+
 import { Box } from '@mui/system';
 import axios from 'axios';
 import { useState } from 'react';
@@ -140,22 +142,15 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
 
     return <div>
         <HtmlComment text="Input Widget: FieldReferenceBackwardsViewForm" />
-        <FormControl 
-            component="fieldset" 
-            id={field._hid.toString()}  
-            error={errorShow && error ? true : false} 
-            sx={{
-                width: "100%",
-                mt: 2,
-                mb: 1,
-            }}
-            
+        <OutlinedFieldset
+            id={field._hid.toString()}
+            error={errorShow && error ? true : false}
+            required={!field.optional}
+            label={!(widget && widget.configuration.hideLabel) ? <T>{field.label}</T> : undefined}
         >
             <Box sx={{display: "flex", alignItems: "center"}}>
                 <Box sx={{flexGrow: 1 }}>
                     <>                    
-                        {!(widget && widget.configuration.hideLabel) && <FormLabel component="legend" required={field.optional ? false : true}><T>{field.label}</T></FormLabel>}
-
                         {values?.data.map(item => <ReferenceBackwardsItem
                             key={getHid(item)} 
                             item={{
@@ -183,7 +178,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
                 </Button>}
                 { errorShow && <FormHelperText>{error ? <T>{error}</T> : ""}</FormHelperText>}
             </FormGroup>
-        </FormControl>
+        </OutlinedFieldset>
 
         <ReferenceBackwardsSelectionModal 
             open={open} 

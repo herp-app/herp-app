@@ -1,5 +1,7 @@
 import type { IField, IFieldBlock, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
-import { InputAdornment, FormControl, FormLabel, FormGroup, FormHelperText, Box } from '@mui/material';
+import { InputAdornment, FormGroup, FormHelperText, Box } from '@mui/material';
+import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
+
 import { useFormActions } from '../../../../forms/formContext/FormContext';
 import T,  { useT } from '../../../../translation/Translation';
 import { useMemo } from 'react';
@@ -69,22 +71,14 @@ export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProp
 
     return <>
         <HtmlComment text="Input Widget: FieldMultipleBlockDefault" />
-        <FormControl 
-                component="fieldset" 
-                id={field._hid.toString()}  
-                error={errorShow && error ? true : false} 
-                sx={{
-                    width: "100%",
-                    mt: 2,
-                    mb: 1,
-                }}
-            >
-            {!widget?.configuration?.hideLabel && <FormLabel 
-                component="legend" 
-                required={field.optional ? false : true}
-            >
-                {overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>}
-            </FormLabel>}
+        <OutlinedFieldset
+            id={field._hid.toString()}
+            error={errorShow && error ? true : false}
+            required={!field.optional}
+            label={!widget?.configuration?.hideLabel
+                ? (overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>)
+                : undefined}
+        >
             <FormGroup aria-label="position" row>
 
                     <FieldMultipleBlockDefaultSelector
@@ -130,6 +124,6 @@ export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProp
                 </FormHelperText>
             </FormGroup>
 
-        </FormControl>
+        </OutlinedFieldset>
     </>;
 }

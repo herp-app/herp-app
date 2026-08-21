@@ -1,12 +1,13 @@
 import type { IAssetType, IFieldAsset, IFieldsInputWidgetProps, IFieldWidget, IValues } from "herp-types";
 import { useCallback, useRef, useState } from "react";
 import {
-    Box, FormControl, FormHelperText, FormLabel, IconButton, LinearProgress, Tooltip, Typography,
+    Box, FormHelperText, IconButton, LinearProgress, Tooltip, Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import LinkIcon from "@mui/icons-material/Link";
 import FieldEditedUsersDefaultWrapper from "../../../forms/fieldsLayer/FieldEditedUsersDefault";
+import OutlinedFieldset from "../../../forms/fieldsLayer/OutlinedFieldset";
 import T, { useT } from "../../../translation/Translation";
 import useConfiguration from "../../../../utils/useConfiguration";
 import { getHid } from "../../../../utils/helper";
@@ -66,10 +67,8 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
     }, [assetTypeHid, commit]);
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <FormControl id={field._hid.toString()} error={!!(errorShow && (error || uploadError))} margin="normal" fullWidth>
-            <FormLabel required={!field.optional}><T>{field.label}</T></FormLabel>
-
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
+        <OutlinedFieldset id={field._hid.toString()} error={!!(errorShow && (error || uploadError))} required={!field.optional} label={<T>{field.label}</T>}>
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5 }}>
                 {hid && (
                     <Box sx={{ position: "relative" }}>
                         <AssetThumb asset={typeof value === "object" && value ? value : hid} size={size} onClick={() => setViewerOpen(true)} />
@@ -174,7 +173,7 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
             {viewerOpen && hid && (
                 <AssetViewer asset={typeof value === "object" && value ? value : hid} open={viewerOpen} onClose={() => setViewerOpen(false)} />
             )}
-        </FormControl>
+        </OutlinedFieldset>
     </FieldEditedUsersDefaultWrapper>;
 }
 

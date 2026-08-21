@@ -1,6 +1,8 @@
 import type { IFieldReferenceViewFormConfiguration } from '../FieldReferenceViewForm/FieldReferenceViewForm';
 import type { FieldPath, IField, IFieldMultiple, IFieldReference, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
-import {  InputAdornment, Button, FormControl, FormLabel, FormGroup, FormHelperText, Box } from '@mui/material';
+import {  InputAdornment, Button, FormGroup, FormHelperText, Box } from '@mui/material';
+import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
+
 import { useState } from 'react';
 import { useFormActions } from '../../../../forms/formContext/FormContext';
 import AddIcon from "@mui/icons-material/Add";
@@ -71,22 +73,14 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
 
     return <>
         <HtmlComment text="Input Widget: FieldMultipleDefault" />
-        <FormControl 
-                component="fieldset" 
-                id={field._hid.toString()}  
-                error={errorShow && error ? true : false} 
-                sx={{
-                    width: "100%",
-                    mt: 2,
-                    mb: 1,
-                }}
-            >
-            {!widget?.configuration?.hideLabel && <FormLabel 
-                component="legend" 
-                required={field.optional ? false : true}
-            >
-                {overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>}
-            </FormLabel>}
+        <OutlinedFieldset
+            id={field._hid.toString()}
+            error={errorShow && error ? true : false}
+            required={!field.optional}
+            label={!widget?.configuration?.hideLabel
+                ? (overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>)
+                : undefined}
+        >
             <FormGroup aria-label="position" row>
                     <Box sx={{width: "100%"}}>
                         {value?.map((item, index) => (
@@ -122,7 +116,7 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
                     { field?.options?.max && numberOfElements < field.options.max && <T replace={{"$num": numberOfElements, "$max": field.options.max}}>$num of $max entries</T>}
                 </FormHelperText>
             </FormGroup>
-        </FormControl>
+        </OutlinedFieldset>
         <FieldEditedUsers editors={editedUsers} />
         <ReferenceSelectionModal
             open={open} 

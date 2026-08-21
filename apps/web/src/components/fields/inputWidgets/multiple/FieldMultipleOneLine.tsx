@@ -1,5 +1,7 @@
 import type { FieldPath, IField, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
-import { InputAdornment, Button, Grid, FormControl, FormLabel, FormGroup, FormHelperText, Box, Stack } from '@mui/material';
+import { InputAdornment, Button, Grid, FormGroup, FormHelperText, Box, Stack } from '@mui/material';
+import OutlinedFieldset from "../../../forms/fieldsLayer/OutlinedFieldset";
+
 import React, { useState } from 'react';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import { useFormActions } from '../../../forms/formContext/FormContext';
@@ -98,22 +100,12 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
     }, [numberOfElements, field.items])
 
 
-    return <FormControl 
-            component="fieldset" 
-            id={field._hid.toString()}  
-            error={errorShow && error ? true : false} 
-            sx={{
-                width: "100%",
-                mt: 2,
-                mb: 1,
-            }}
+    return <OutlinedFieldset
+            id={field._hid.toString()}
+            error={errorShow && error ? true : false}
+            required={!field.optional}
+            label={overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>}
         >
-        <FormLabel 
-            component="legend" 
-            required={field.optional ? false : true}
-        >
-            {overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>}
-        </FormLabel>
         <FormGroup aria-label="position" row>
             <FieldsLayer 
                 schema={multipleSchema} 
@@ -167,5 +159,5 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
                 { field?.options?.max && numberOfElements < field.options.max && <T replace={{"$num": numberOfElements, "$max": field.options.max}}>$num of $max entries</T>}
             </FormHelperText>
         </FormGroup>
-    </FormControl>;
+    </OutlinedFieldset>;
 }
