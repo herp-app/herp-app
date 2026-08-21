@@ -532,8 +532,21 @@ class ContentResolver {
         }
 
         
-        // run content again through the permission filter before returning
-        const contentToReturn = schema.build(permissionChecker.applyPermissionOnContent(contentCreated.values), {ValidationMode: ValidationMode.saveLoad});
+        // Run content again through the permission filter before returning.
+        //
+        // The options belong in the THIRD parameter and the key is
+        // `validationMode`. Passed as the second one it landed in
+        // `dataBeforeUpdate`, and a truthy object there made `build` infer
+        // UPDATE — which counts as authoring, so this read-back re-ran the full
+        // write validation instead of the tolerant `saveLoad` the author meant.
+        // Harmless for plain fields; a field resolving its schema at runtime
+        // (dynamicDocumentValues) has no prepared schema here and failed the
+        // create AFTER the record was already written.
+        const contentToReturn = schema.build(
+            permissionChecker.applyPermissionOnContent(contentCreated.values),
+            undefined,
+            { validationMode: ValidationMode.saveLoad },
+        );
 
         // Trigger events. `payload.data` carries the generic content-change
         // meta (before/after/actor/tenant) so EventLog doubles as the
