@@ -104,6 +104,18 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string): IFiel
                 // AssetType in FieldEdit right after the drop.
                 assetType: "",
             };
+        case "vocabulary":
+            return {
+                _hid:  generateTemporaryHid("Field_vocabulary"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Selection List",
+                name: "newFieldSelectionList",
+                type:  "field",
+                optional: true,
+                // Placeholder — the vocabulary is picked in FieldEdit after the drop.
+                vocabulary: "",
+            };
         case "dynamicDocumentSchema":
             return {
                 _hid:  generateTemporaryHid("Field_dynamicDocumentSchema"),

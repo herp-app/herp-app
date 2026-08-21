@@ -29,6 +29,7 @@ import AssetTypeForm from "./assetTypes/AssetTypeForm";
 import WorkflowsSection from "./WorkflowsSection";
 import AppManage from "./apps/AppManage";
 import LogViewer from "./systemLogMessages/LogViewer";
+import VocabulariesSection from "./vocabularies/VocabulariesSection";
 
 type Props = {
     link: IMenuLink;
@@ -94,6 +95,8 @@ export default function AdminRouting (props: Props) {
             return <AssetTypeForm />
         case "assetTypeEdit":
             return <AssetTypeForm />
+        case "vocabularies":
+            return <VocabulariesSection />
         case "apps":
             return <AppsTableView />
         case "appManage":

@@ -28,6 +28,7 @@ import { routeWorkflows } from "./workflows.js";
 import { routeNotifications } from "./notifications.js";
 import { routeAssetTypes } from "./assetTypes.js";
 import { routeAssets } from "./assets.js";
+import { routeVocabularies } from "./vocabularies.js";
 import { routeUsages } from "./usages.js";
 import { routeConfiguration } from "./configuration.js";
 import { routeSystemUpdate } from "./systemUpdate.js";
@@ -54,6 +55,7 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeDashboards(fastify);
     routeAssetTypes(fastify);
     routeAssets(fastify);
+    routeVocabularies(fastify);
     routeUsages(fastify);
     routeViews(fastify);
     routeFormsCollaboration(fastify);

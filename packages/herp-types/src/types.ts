@@ -41,6 +41,7 @@ export * from './fields/index.js';
 export * from './utils/composeEffectiveSchema.js';
 export * from './fields/IFieldDynamicDocumentSchema.js';
 export * from './fields/IFieldDynamicDocumentValues.js';
+export * from './fields/IFieldVocabulary.js';
 export * from './fields/IFieldBlock.js';
 export * from './fields/IFieldBoolean.js';
 export * from './fields/IFieldDate.js';

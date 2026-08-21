@@ -32,6 +32,7 @@ import AssetResolver from "./resolvers/AssetResolver.js";
 import AssetService from "./system/assets/AssetService.js";
 import BlobService from "./system/blobs/BlobService.js";
 import assetSystemConfiguration from "./system/assets/AssetSystemConfigurations.js";
+import vocabularySystemConfiguration from "./system/vocabularies/VocabularySystemConfigurations.js";
 import assetTypeSystemConfiguration from "./system/assetTypes/AssetTypeSystemConfigurations.js";
 import systemDashboardConfiguration from "./system/coreUpdate/systemDashboardConfiguration.js";
 import adminDashboardConfiguration from "./system/adminDashboard/adminDashboardConfiguration.js";
@@ -106,6 +107,7 @@ export const bootstrapSystem = async (): Promise<void> => {
     notificationSystemConfiguration();
     workflowTaskSystemConfiguration();
     assetSystemConfiguration();
+    vocabularySystemConfiguration();
     assetTypeSystemConfiguration();
     // The System Manager: dashboard + layout + admin menu, all system configuration.
     systemDashboardConfiguration();

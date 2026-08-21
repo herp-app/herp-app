@@ -605,6 +605,26 @@ const adminMenuItems: Array<IMenu> = [
             }
         },
 
+    // VOCABULARIES
+    {
+        _hid: "Menu.6a87db542ea76192de792e4f",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Vocabularies",
+        name: "vocabularies",
+        icon: "list_alt",
+        parent: "Menu.639830ae97358f8ef3d26835",
+        action: {
+            _hid: "Field__block__fields.6a87db559fc0d43be4a1a702",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "vocabularies",
+            },
+        }
+    },
+
     // APPS
     {
         _hid: "Menu.61361807e9326b85feae18e2",

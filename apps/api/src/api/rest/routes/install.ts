@@ -338,6 +338,30 @@ export function routeInstall(fastify: FastifyInstance) {
                                 "delete"
                             ]
                         },
+                        // Naming a new colour while entering data is everyday work;
+                        // renaming or retiring terms everybody else already uses is
+                        // not, so `manage` stays with administrators.
+                        {
+                            "label" : "Extend vocabularies",
+                            "type" : "allow",
+                            "schema" : "Vocabulary",
+                            "actions" : [
+                                "extend"
+                            ]
+                        },
+                        // The reference picker in a vocabulary field's configuration
+                        // lists the vocabulary records, so authoring an attribute
+                        // needs READ here. Write access stays with administrators:
+                        // adding a term goes through the `extend` permission above,
+                        // which the resolver checks and then writes system-side.
+                        {
+                            "label" : "Vocabulary records",
+                            "type" : "allow",
+                            "schema" : "Content__system__vocabularies",
+                            "actions" : [
+                                "read"
+                            ]
+                        },
                         {
                             "label" : "Asset types",
                             "type" : "allow",

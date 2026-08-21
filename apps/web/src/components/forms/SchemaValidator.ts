@@ -152,6 +152,11 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         schema = Yup.mixed();
     }
 
+    // A vocabulary value is the term's stable key — a plain string.
+    if (field.fieldType === "vocabulary") {
+        schema = Yup.string();
+    }
+
 
     if (!field.optional && options?.forceOptional !== true && field.fieldType !== "block" && !field.protected && !field.options?.disabled) {
         schema = schema.required("This field is required");

@@ -16,6 +16,7 @@ import type { IFieldKeyValue } from "./IFieldKeyValue.js";
 import type { IFieldAsset } from "./IFieldAsset.js";
 import type { IFieldDynamicDocumentSchema } from "./IFieldDynamicDocumentSchema.js";
 import type { IFieldDynamicDocumentValues } from "./IFieldDynamicDocumentValues.js";
+import type { IFieldVocabulary } from "./IFieldVocabulary.js";
 
 export type Fields = 
                                     IFieldBoolean
@@ -35,4 +36,5 @@ export type Fields =
                                     | IFieldKeyValue
                                     | IFieldAsset
                                     | IFieldDynamicDocumentSchema
-                                    | IFieldDynamicDocumentValues;
+                                    | IFieldDynamicDocumentValues
+                                    | IFieldVocabulary;
