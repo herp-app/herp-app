@@ -1,6 +1,7 @@
 import type { IValues } from "../BaseCollection.js";
 import type { IFieldPreparation, IFieldWithPreparation, ISchema as ISchemaInternal, IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldDynamicDocumentValues as IFieldDynamicDocumentValuesBase, ISchema as ISchemaBase } from "herp-types";
+import { composeEffectiveSchema } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import type { Hid } from "herp-types";
 import Joi from "joi";
@@ -107,14 +108,50 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             return undefined; // malformed/unreadable source — validate decides how to react
         }
 
-        const schema = content?.values?.[this.schemaSource.schemaField];
-        if (!schema || typeof schema !== "object") return undefined;
+        const own = content?.values?.[this.schemaSource.schemaField];
+        if (!own || typeof own !== "object") return undefined;
 
         const revision = content.values.updatedAt instanceof Date
             ? content.values.updatedAt.toISOString()
             : String(content.values.updatedAt ?? "");
 
-        return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: schema as ISchemaBase };
+        // The source's schema field may inherit (e.g. a product extending its
+        // product type). Composition happens HERE rather than in storage, so
+        // each record keeps only what it defines itself and a change to the
+        // inherited schema reaches every record without touching them.
+        const inheritance = (content.schema?.fields?.[this.schemaSource.schemaField] as { inheritFrom?: { referenceField: string; schemaField: string } } | undefined)?.inheritFrom;
+        if (!inheritance) {
+            return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: own as ISchemaBase };
+        }
+
+        const parentHid = getHid(content.values[inheritance.referenceField]) || String(content.values[inheritance.referenceField] ?? "");
+        if (!parentHid.includes(".")) {
+            return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: own as ISchemaBase };
+        }
+
+        let parentRevision = "";
+        let inherited: ISchemaBase | undefined;
+        try {
+            const parent = await ContentService.getInstance().getByHerpId(new HerpId(parentHid));
+            const value = parent?.values?.[inheritance.schemaField];
+            inherited = value && typeof value === "object" ? value as ISchemaBase : undefined;
+            parentRevision = parent?.values?.updatedAt instanceof Date
+                ? parent.values.updatedAt.toISOString()
+                : String(parent?.values?.updatedAt ?? "");
+        } catch {
+            inherited = undefined; // unreadable parent — fall back to own entries
+        }
+
+        // Read stays tolerant: a conflicting own entry is dropped in favour of
+        // the inherited one instead of failing (the write path rejects it).
+        const { schema } = composeEffectiveSchema(inherited, own as ISchemaBase);
+
+        return {
+            sourceHid,
+            // Both revisions: the effective schema changes when either side does.
+            cacheKey: `${sourceHid}:${revision}|${parentHid}:${parentRevision}`,
+            schema,
+        };
     }
 
     /**

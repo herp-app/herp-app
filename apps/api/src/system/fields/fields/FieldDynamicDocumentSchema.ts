@@ -1,7 +1,8 @@
 import type { IValues } from "../BaseCollection.js";
 import type { IField } from "../Field.js";
-import type { FieldPosition, IValidationOptions } from "../../schemas/ISchema.js";
-import type { IFieldDynamicDocumentSchema as IFieldDynamicDocumentSchemaBase } from "herp-types";
+import type { FieldPosition, IFieldPreparation, IFieldWithPreparation, IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldDynamicDocumentSchema as IFieldDynamicDocumentSchemaBase, ISchema as ISchemaBase } from "herp-types";
+import { composeEffectiveSchema } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import type { Hid } from "herp-types";
 import Joi from "joi";
@@ -13,6 +14,7 @@ import _ from "lodash";
 import ValidationError, { ValidationErrorType } from "../../schemas/ValidationError.js";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
+import { getHid } from "../../utils/helper.js";
 
 export interface IFieldDynamicDocumentSchema extends OverrideKeys<IFieldDynamicDocumentSchemaBase, {
     bundle: string | Hid<"Bundle">;
@@ -46,7 +48,7 @@ const FORBIDDEN_GROUP_MEMBER_TYPES = new Set(["block", "document", "multiple", "
  * referenced record; composing the effective schema is a read-side concern, so
  * validation here only checks that the declaration is well formed.
  */
-export default class FieldDynamicDocumentSchema extends Field {
+export default class FieldDynamicDocumentSchema extends Field implements IFieldWithPreparation {
 
     static fieldType: IFieldDynamicDocumentSchema["fieldType"] = "dynamicDocumentSchema";
     static fieldInformation = { label: "Dynamic Document Schema", description: "A schema authored on a record, defining fields for a matching values field" };
@@ -171,6 +173,36 @@ export default class FieldDynamicDocumentSchema extends Field {
         }
     }
 
+    /**
+     * Loads the schema this one inherits from, so `validate` can enforce the
+     * add-only rule. Runs on every write path (see `Schema.prepare`); returns
+     * `undefined` when the field does not inherit or the source is not set yet.
+     *
+     * Composition itself is a READ concern — consumers merge inherited and own
+     * entries where they need the effective schema, so the stored value stays
+     * what this record actually defines.
+     */
+    public async prepare({ values, valuesBefore }: IFieldPreparation): Promise<ISchemaBase | undefined> {
+        if (!this.inheritFrom) return undefined;
+
+        const reference = values?.[this.inheritFrom.referenceField] ?? valuesBefore?.[this.inheritFrom.referenceField];
+        const sourceHid = getHid(reference) || (reference ? String(reference) : "");
+        if (!sourceHid.includes(".")) return undefined;
+
+        // Lazily imported: ContentService pulls in the schema/field stack, so a
+        // static import would close a cycle back onto this module.
+        const { default: ContentService } = await import("../../content/ContentService.js");
+
+        try {
+            const content = await ContentService.getInstance().getByHerpId(new HerpId(sourceHid));
+            const inherited = content?.values?.[this.inheritFrom.schemaField];
+            return inherited && typeof inherited === "object" ? inherited as ISchemaBase : undefined;
+        } catch {
+            return undefined; // unreadable source — validate stays permissive
+        }
+    }
+
+
     public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
 
@@ -247,6 +279,22 @@ export default class FieldDynamicDocumentSchema extends Field {
                     message: `At most ${maxFields} fields are allowed here.`,
                     schemaName: this.name,
                 });
+            }
+
+            // A record may ADD entries and REFINE inherited ones — narrowing only.
+            // Changing what an inherited field IS would break the comparability
+            // the whole category depends on (see composeEffectiveSchema).
+            const inherited = validationOptions.prepared?.get(this._path.join("/")) as ISchemaBase | undefined;
+            if (inherited) {
+                const { conflicts } = composeEffectiveSchema(inherited, output as unknown as ISchemaBase);
+                if (conflicts.length > 0) {
+                    const conflict = conflicts[0];
+                    throw new ValidationError({
+                        path: [...this._path, conflict.key],
+                        message: `"${conflict.key}" ${conflict.reason}.`,
+                        schemaName: this.name,
+                    });
+                }
             }
 
             for (const [fieldName, fieldConfiguration] of Object.entries(output)) {

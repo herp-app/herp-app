@@ -5,6 +5,10 @@ import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { Populate } from "../system/schemas/Population.js";
 import ContentService from "../system/content/ContentService.js";
+import { composeEffectiveSchema } from "herp-types";
+import type { ISchema as ISchemaBase } from "herp-types";
+import HerpId from "../system/utils/idProvider/IdProvider.js";
+import { getHid } from "../system/utils/helper.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import PermissionChecker from "../system/permissions/PermissionChecker.js";
 import User from "../system/user/User.js";
@@ -724,6 +728,49 @@ class ContentResolver {
         const filterFormSchemaDefinition = FilterService.getInstance().getFilterFormSchema(contentSchema).getDefinition();
 
         return populateSchemaWidgets(filterFormSchemaDefinition);
+    }
+
+
+    /**
+     * The EFFECTIVE schema a `dynamicDocumentSchema` field carries on one record:
+     * its own entries composed with whatever it inherits.
+     *
+     * One implementation for every consumer. The field pair resolves inheritance
+     * on the server anyway (see its `prepare`), and the two authoring widgets
+     * would otherwise each rebuild the same chain — record → entity definition →
+     * inheritance declaration → parent record — in the browser.
+     *
+     * Read-only and tolerant: an unreadable parent yields the record's own
+     * entries rather than an error, so a broken reference never blocks editing.
+     */
+    public async getEffectiveSchema(args: { user: User, hid: string, fieldName: string }): Promise<{ own: ISchemaBase, inherited: ISchemaBase, schema: ISchemaBase }> {
+        const { user, hid, fieldName } = args;
+
+        const [, bundle, entity] = new HerpId(hid).getType().split("__");
+
+        const content = await this.getContentById({ user, bundle, entity, id: hid });
+        const own = (content?.[fieldName] ?? {}) as ISchemaBase;
+
+        const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        const field = schema?.fields?.[fieldName] as { inheritFrom?: { referenceField: string; schemaField: string } } | undefined;
+
+        const inheritFrom = field?.inheritFrom;
+        if (!inheritFrom) return { own, inherited: {}, schema: own };
+
+        const parentHid = getHid(content?.[inheritFrom.referenceField]);
+        if (!parentHid) return { own, inherited: {}, schema: own };
+
+        let inherited: ISchemaBase = {};
+        try {
+            const [, parentBundle, parentEntity] = new HerpId(parentHid).getType().split("__");
+            const parent = await this.getContentById({ user, bundle: parentBundle, entity: parentEntity, id: parentHid });
+            const value = parent?.[inheritFrom.schemaField];
+            if (value && typeof value === "object") inherited = value as ISchemaBase;
+        } catch {
+            inherited = {}; // unreadable parent — fall back to the record's own entries
+        }
+
+        return { own, inherited, schema: composeEffectiveSchema(inherited, own).schema };
     }
 
 }

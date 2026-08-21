@@ -80,6 +80,40 @@ export function routeContent(fastify: FastifyInstance) {
     });
 
 
+    fastify.route<{Params: { bundleName: string; entityName: string; id: string; fieldName: string; }}>({
+        method: 'GET',
+        url: '/api/content/:bundleName/:entityName/:id/schema/:fieldName',
+        schema: {
+            description: 'Effective schema of a dynamicDocumentSchema field on one record: its own entries composed with what it inherits',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                    id: { type: "string"},
+                    fieldName: { type: "string"},
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const result = await ContentResolver.getInstance().getEffectiveSchema({
+                user: request.User,
+                hid: request.params.id,
+                fieldName: request.params.fieldName,
+            });
+            reply.status(200).send(result);
+        }
+    });
+
+
     fastify.route<{Params: { bundleName: string; entityName: string; id: string; }, Querystring: {populate: string | string[]; populateLevel: number; }}>({
         method: 'GET',
         url: '/api/content/:bundleName/:entityName/:id',

@@ -4,7 +4,7 @@ import { Box, FormHelperText, Typography } from '@mui/material';
 import React, { useCallback, useMemo, useRef } from 'react';
 import T, { useT } from '../../../translation/Translation';
 import Form from '../../../forms/Form';
-import useContentById from '../../../../utils/useContentById';
+import useConfiguration from '../../../../utils/useConfiguration';
 import { useFormField } from '../../../forms/formContext/FormContext';
 import { getHid } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
@@ -44,14 +44,23 @@ function FieldDynamicDocumentValuesDefault(
     const referenceState = useFormField(referencePath);
     const sourceHid = getHid(referenceState?.value) || (referenceState?.value ? String(referenceState.value) : '');
 
-    const { data: source, isFetching } = useContentById(sourceHid.includes('.') ? sourceHid : undefined);
+    // The EFFECTIVE schema comes from the server: it composes the source record's
+    // own entries with whatever they inherit (e.g. a product extending its
+    // product type). Resolving that chain here would mean three requests and a
+    // second implementation of a rule the backend already applies on save.
+    const [, sourceBundle, sourceEntity] = sourceHid.includes('.')
+        ? sourceHid.split('.')[0].split('__')
+        : [];
+    const schemaUrl = sourceHid.includes('.') && sourceBundle && sourceEntity && schemaField
+        ? `/content/${sourceBundle}/${sourceEntity}/${sourceHid}/schema/${schemaField}`
+        : undefined;
+    const { data: resolved, isFetching } = useConfiguration<{ schema?: ISchema }>(schemaUrl);
 
     const schema = useMemo<ISchema | undefined>(() => {
-        const resolved = source?.[schemaField];
-        if (!resolved || typeof resolved !== 'object') return undefined;
-        const entries = Object.entries(resolved as Record<string, unknown>);
-        return entries.length > 0 ? (resolved as ISchema) : undefined;
-    }, [source, schemaField]);
+        const effective = resolved?.schema;
+        if (!effective || typeof effective !== 'object') return undefined;
+        return Object.keys(effective).length > 0 ? effective : undefined;
+    }, [resolved]);
 
     /**
      * Seed for the embedded form — captured per resolved schema. Feeding our own

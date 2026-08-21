@@ -139,4 +139,105 @@ describe("FieldDynamicDocumentSchema", () => {
     });
 
 
+
+
+    describe("inheritance (add-only)", () => {
+
+        it("rejects an override that changes what the inherited field is", () => {
+            const field = makeField(undefined, { referenceField: "productType", schemaField: "attributes" });
+            const prepared = new Map<string, unknown>([[field.path.join("/"), { material: entry("string") }]]);
+
+            expect(() => field.validate(
+                { validationMode: ValidationMode.create, prepared },
+                { material: entry("number") },
+            )).toThrow(/differs from the inherited/);
+        });
+
+
+        it("accepts a refinement that only narrows the inherited field", () => {
+            const field = makeField(undefined, { referenceField: "productType", schemaField: "attributes" });
+            const inheritedMaterial = entry("reference", { reference: { type: "Content__masterdata__material" } });
+            const prepared = new Map<string, unknown>([[field.path.join("/"), { material: inheritedMaterial }]]);
+
+            // Same type, same target — only the selectable set is narrowed.
+            const narrowed = entry("reference", {
+                reference: { type: "Content__masterdata__material", filter: '{"fields":{"group":{"$eq":"alu"}}}' },
+            });
+
+            expect(() => field.validate(
+                { validationMode: ValidationMode.create, prepared },
+                { material: narrowed },
+            )).not.toThrow();
+        });
+
+
+        it("rejects a refinement that points the reference somewhere else", () => {
+            const field = makeField(undefined, { referenceField: "productType", schemaField: "attributes" });
+            const prepared = new Map<string, unknown>([[field.path.join("/"), {
+                material: entry("reference", { reference: { type: "Content__masterdata__material" } }),
+            }]]);
+
+            expect(() => field.validate(
+                { validationMode: ValidationMode.create, prepared },
+                { material: entry("reference", { reference: { type: "Content__masterdata__customers" } }) },
+            )).toThrow(/points at/);
+        });
+
+
+        it("rejects an enumeration refinement that adds options", () => {
+            const field = makeField(undefined, { referenceField: "productType", schemaField: "attributes" });
+            const prepared = new Map<string, unknown>([[field.path.join("/"), {
+                finish: entry("enumeration", { items: { matt: "Matt", gloss: "Gloss" } }),
+            }]]);
+
+            expect(() => field.validate(
+                { validationMode: ValidationMode.create, prepared },
+                { finish: entry("enumeration", { items: { matt: "Matt", brushed: "Brushed" } }) },
+            )).toThrow(/does not offer/);
+        });
+
+
+        it("accepts an enumeration refinement that drops options", () => {
+            const field = makeField(undefined, { referenceField: "productType", schemaField: "attributes" });
+            const prepared = new Map<string, unknown>([[field.path.join("/"), {
+                finish: entry("enumeration", { items: { matt: "Matt", gloss: "Gloss" } }),
+            }]]);
+
+            expect(() => field.validate(
+                { validationMode: ValidationMode.create, prepared },
+                { finish: entry("enumeration", { items: { matt: "Matt" } }) },
+            )).not.toThrow();
+        });
+
+
+        it("rejects making an inherited required field optional", () => {
+            const field = makeField(undefined, { referenceField: "productType", schemaField: "attributes" });
+            const required = { ...entry("string"), optional: false };
+            const prepared = new Map<string, unknown>([[field.path.join("/"), { width: required }]]);
+
+            expect(() => field.validate(
+                { validationMode: ValidationMode.create, prepared },
+                { width: entry("string") }, // optional: true
+            )).toThrow(/optional/);
+        });
+
+
+        it("accepts entries that only add to what is inherited", () => {
+            const field = makeField(undefined, { referenceField: "productType", schemaField: "attributes" });
+            const prepared = new Map<string, unknown>([[field.path.join("/"), { material: entry("string") }]]);
+
+            expect(() => field.validate(
+                { validationMode: ValidationMode.create, prepared },
+                { width: entry("number") },
+            )).not.toThrow();
+        });
+
+
+        it("resolves nothing to inherit without an inheritFrom declaration", async () => {
+            const field = makeField();
+
+            expect(await field.prepare({ values: { _hid: "", productType: "Content__masterdata__productType.6124a5058788c5b5028d3391" } })).toBeUndefined();
+        });
+    });
+
 });

@@ -10,6 +10,8 @@ import React, { useCallback, useMemo, useRef, useState } from 'react';
 import T, { useT } from '../../../translation/Translation';
 import Form from '../../../forms/Form';
 import useConfiguration from '../../../../utils/useConfiguration';
+import { useFormField } from '../../../forms/formContext/FormContext';
+import { getHid } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 
@@ -105,13 +107,55 @@ function FieldDynamicDocumentSchemaDefault(
         entries[0] ? entryId(entries[0][0], entries[0][1]) : undefined,
     );
 
-    const selectedKey = useMemo(
-        () => entries.find(([key, entry]) => entryId(key, entry) === selectedId)?.[0],
-        [entries, selectedId],
+    // Entries inherited from the referenced record (e.g. a product type). They
+    // can be REFINED here — narrowed, not replaced — so they are listed and
+    // editable, with the narrowing rule enforced on save (composeEffectiveSchema).
+    const inheritFrom = (field as { inheritFrom?: { referenceField: string; schemaField: string } }).inheritFrom;
+    const parentPath = useMemo(
+        () => (inheritFrom ? [...path.slice(0, -1), inheritFrom.referenceField].join('.') : ''),
+        [path, inheritFrom],
     );
+
+    const parentState = useFormField(parentPath);
+    const parentHid = inheritFrom ? (getHid(parentState?.value) || String(parentState?.value ?? '')) : '';
+    const [, parentBundle, parentEntity] = parentHid.includes('.') ? parentHid.split('.')[0].split('__') : [];
+    const { data: parentSchema } = useConfiguration<{ schema?: ISchema }>(
+        inheritFrom && parentHid.includes('.') && parentBundle && parentEntity
+            ? `/content/${parentBundle}/${parentEntity}/${parentHid}/schema/${inheritFrom.schemaField}`
+            : undefined,
+    );
+    const inheritedEntries = useMemo(
+        () => Object.entries((parentSchema?.schema ?? {}) as ISchema) as Array<[string, SchemaEntry]>,
+        [parentSchema],
+    );
+
+    /**
+     * One row per entry: everything inherited first (marked refined once this
+     * record narrowed it), then its own additions. A refinement shares the KEY
+     * with what it refines — that is what ties the two together — so inherited
+     * rows are addressed by key while own additions keep their hid identity.
+     */
+    const inheritedKeys = useMemo(() => new Set(inheritedEntries.map(([key]) => key)), [inheritedEntries]);
+    const rows = useMemo(() => {
+        const inheritedRows = inheritedEntries.map(([key, entry]) => ({
+            id: `inherited:${key}`,
+            key,
+            entry: (schema[key] ?? entry) as SchemaEntry,
+            inherited: true,
+            refined: key in schema,
+        }));
+        const ownRows = entries
+            .filter(([key]) => !inheritedKeys.has(key))
+            .map(([key, entry]) => ({ id: entryId(key, entry), key, entry, inherited: false, refined: false }));
+        return [...inheritedRows, ...ownRows];
+    }, [inheritedEntries, entries, schema, inheritedKeys]);
+
+    const selectedRow = useMemo(() => rows.find(row => row.id === selectedId), [rows, selectedId]);
+    const selectedKey = selectedRow?.key;
     const [pickerOpen, setPickerOpen] = useState(false);
 
     const { data: fieldTypes } = useConfiguration<Array<IFieldTypeInformation>>('/fields/types');
+
 
     const allowedFieldTypes = (field.options as { allowedFieldTypes?: string[] } | undefined)?.allowedFieldTypes;
     const maxFields = (field.options as { maxFields?: number } | undefined)?.maxFields;
@@ -124,7 +168,7 @@ function FieldDynamicDocumentSchemaDefault(
         );
     }, [fieldTypes, allowedFieldTypes]);
 
-    const selected = selectedKey ? (schema[selectedKey] as SchemaEntry | undefined) : undefined;
+    const selected = selectedRow?.entry;
     const selectedType = useMemo(
         () => offeredTypes.find(type => type.fieldType === selected?.fieldType),
         [offeredTypes, selected],
@@ -135,10 +179,14 @@ function FieldDynamicDocumentSchemaDefault(
         if (!selectedType?.schema) return undefined;
         const output: ISchema = {};
         for (const [key, definition] of Object.entries(selectedType.schema)) {
-            if (EDITABLE_SETTINGS.includes(key)) output[key] = definition;
+            if (!EDITABLE_SETTINGS.includes(key)) continue;
+            // A refinement is bound to the inherited entry by its key — renaming
+            // it would silently turn the refinement into a new, unrelated field.
+            if (key === 'name' && selectedRow?.inherited) continue;
+            output[key] = definition;
         }
         return output;
-    }, [selectedType]);
+    }, [selectedType, selectedRow]);
 
     /**
      * Seed for the settings form — captured once per selected entry. The form
@@ -174,7 +222,7 @@ function FieldDynamicDocumentSchemaDefault(
     }, [onChange, path, value]);
 
     const addEntry = useCallback((fieldType: string, label: string) => {
-        const key = toKey(label, Object.keys(schema));
+        const key = toKey(label, [...Object.keys(schema), ...inheritedEntries.map(([k]) => k)]);
         const entry = {
             _hid: generateEntryHid(fieldType),
             type: 'field',
@@ -187,7 +235,7 @@ function FieldDynamicDocumentSchemaDefault(
         commit({ ...schema, [key]: entry as unknown as ISchema[string] }, 'add');
         setSelectedId(entry._hid as unknown as string);
         setPickerOpen(false);
-    }, [schema, field.bundle, commit]);
+    }, [schema, field.bundle, commit, inheritedEntries]);
 
     const removeEntry = useCallback((key: string) => {
         const next = { ...schema };
@@ -215,6 +263,14 @@ function FieldDynamicDocumentSchemaDefault(
 
         const nextEntry = { ...selected, ...definition } as unknown as SchemaEntry;
 
+        // Refining an inherited entry writes an OWN entry under the inherited
+        // key — that shared key is what ties refinement and original together,
+        // so it never rotates here (the name field is hidden for refinements).
+        if (selectedRow?.inherited) {
+            commit({ ...schema, [selectedKey]: nextEntry as unknown as ISchema[string] }, 'refine');
+            return;
+        }
+
         const nextKey = typeof nextEntry.name === 'string' && nextEntry.name ? nextEntry.name : selectedKey;
         const next: ISchema = {};
         for (const [key, entry] of entries) {
@@ -222,7 +278,7 @@ function FieldDynamicDocumentSchemaDefault(
             else next[key] = entry as unknown as ISchema[string];
         }
         commit(next, 'settings');
-    }, [selectedKey, selected, entries, commit]);
+    }, [selectedKey, selected, entries, commit, selectedRow, schema]);
 
     const showError = !!error && errorShow;
     const atLimit = maxFields !== undefined && entries.length >= maxFields;
@@ -265,34 +321,49 @@ function FieldDynamicDocumentSchemaDefault(
             <Box sx={{ display: 'flex', gap: 2, alignItems: 'stretch', flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
                 <Box sx={{ flex: '0 0 260px', minWidth: 220, border: 1, borderColor: 'divider', borderRadius: 1 }}>
                     <List dense disablePadding sx={{ maxHeight: 420, overflow: 'auto' }}>
-                        {entries.map(([key, entry]) => (
+                        {rows.map(row => (
                             <ListItemButton
-                                key={key}
-                                selected={entryId(key, entry) === selectedId}
-                                onClick={() => setSelectedId(entryId(key, entry))}
+                                key={row.id}
+                                selected={row.id === selectedId}
+                                onClick={() => setSelectedId(row.id)}
                             >
                                 <ListItemText
-                                    primary={String(entry.label || key)}
+                                    primary={String(row.entry.label || row.key)}
                                     secondary={
                                         <Stack direction="row" spacing={0.5} component="span" sx={{ mt: 0.25 }}>
-                                            <Chip size="small" variant="outlined" label={String(entry.fieldType)} />
+                                            <Chip size="small" variant="outlined" label={String(row.entry.fieldType)} />
+                                            {row.inherited && (
+                                                <Chip size="small" label={row.refined ? t('refined') : t('inherited')} />
+                                            )}
                                         </Stack>
                                     }
                                     secondaryTypographyProps={{ component: 'span' }}
                                 />
-                                <Tooltip title={t('Remove')}>
-                                    <IconButton
-                                        size="small"
-                                        onClick={(event) => { event.stopPropagation(); removeEntry(key); }}
-                                    >
-                                        <DeleteIcon fontSize="small" />
-                                    </IconButton>
-                                </Tooltip>
+                                {!row.inherited && (
+                                    <Tooltip title={t('Remove')}>
+                                        <IconButton
+                                            size="small"
+                                            onClick={(event) => { event.stopPropagation(); removeEntry(row.key); }}
+                                        >
+                                            <DeleteIcon fontSize="small" />
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
+                                {row.refined && (
+                                    <Tooltip title={t('Reset to inherited')}>
+                                        <IconButton
+                                            size="small"
+                                            onClick={(event) => { event.stopPropagation(); removeEntry(row.key); }}
+                                        >
+                                            <DeleteIcon fontSize="small" />
+                                        </IconButton>
+                                    </Tooltip>
+                                )}
                             </ListItemButton>
                         ))}
                     </List>
 
-                    {entries.length === 0 && (
+                    {rows.length === 0 && (
                         <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>
                             {widget?.configuration?.emptyHint || <T>No fields defined yet.</T>}
                         </Typography>
