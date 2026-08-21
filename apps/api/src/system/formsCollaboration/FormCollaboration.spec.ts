@@ -212,7 +212,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ title: "New Title" });
+            await user1Doc.setValues({ title: "New Title" });
 
             expect(user1Doc.getDocument().renderedFields.title.value).toBe("New Title");
         });
@@ -229,7 +229,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ title: "New Title", description: "New Desc" });
+            await user1Doc.setValues({ title: "New Title", description: "New Desc" });
 
             expect(user1Doc.getDocument().renderedFields.title.value).toBe("New Title");
             expect(user1Doc.getDocument().renderedFields.description.value).toBe("New Desc");
@@ -247,7 +247,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ title: "New Title" });
+            await user1Doc.setValues({ title: "New Title" });
 
             const edits = user1Doc.getDocument().renderedFields.title.edits;
             expect(edits).toHaveLength(1);
@@ -266,8 +266,8 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ title: "Title 1" });
-            user1Doc.setValues({ title: "Title 2" });
+            await user1Doc.setValues({ title: "Title 1" });
+            await user1Doc.setValues({ title: "Title 2" });
 
             const edits = user1Doc.getDocument().renderedFields.title.edits;
             expect(edits).toHaveLength(1);
@@ -285,7 +285,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ title: "New Title" });
+            await user1Doc.setValues({ title: "New Title" });
 
             const collaborators = user1Doc.getDocument().collaborators;
             expect(collaborators).toHaveLength(1);
@@ -308,7 +308,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ newField: "hello" });
+            await user1Doc.setValues({ newField: "hello" });
 
             const rf = user1Doc.getDocument().renderedFields;
             expect(rf.newField).toBeDefined();
@@ -331,7 +331,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ status: "active" });
+            await user1Doc.setValues({ status: "active" });
 
             const rf = user1Doc.getDocument().renderedFields;
             expect(rf.status.path).toEqual(["status"]);
@@ -350,7 +350,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ status: "active" });
+            await user1Doc.setValues({ status: "active" });
 
             const edits = user1Doc.getDocument().renderedFields.status.edits;
             expect(edits).toHaveLength(1);
@@ -369,7 +369,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ address: { city: "Berlin", zip: "10115" } });
+            await user1Doc.setValues({ address: { city: "Berlin", zip: "10115" } });
 
             const rf = user1Doc.getDocument().renderedFields;
             expect(rf["address.city"]).toBeDefined();
@@ -391,7 +391,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ tags: ["alpha", "beta"] });
+            await user1Doc.setValues({ tags: ["alpha", "beta"] });
 
             const rf = user1Doc.getDocument().renderedFields;
             expect(rf["tags.0"]).toBeDefined();
@@ -413,7 +413,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ items: [{ name: "Item A" }, { name: "Item B" }] });
+            await user1Doc.setValues({ items: [{ name: "Item A" }, { name: "Item B" }] });
 
             const rf = user1Doc.getDocument().renderedFields;
             expect(rf["items.0.name"]).toBeDefined();
@@ -435,7 +435,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ title: "Updated Title", newField: 42 });
+            await user1Doc.setValues({ title: "Updated Title", newField: 42 });
 
             const rf = user1Doc.getDocument().renderedFields;
             expect(rf.title.value).toBe("Updated Title");
@@ -460,7 +460,7 @@ describe("FormCollaboration", () => {
             const user1Doc = await collaboration.join(user1);
             const user2Doc = await collaboration.join(user2);
 
-            user1Doc.setValues({ status: "approved" });
+            await user1Doc.setValues({ status: "approved" });
 
             expect(user2Doc.getDocument().renderedFields.status).toBeDefined();
             expect(user2Doc.getDocument().renderedFields.status.value).toBe("approved");
@@ -478,7 +478,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ count: 0, flag: false, text: "" });
+            await user1Doc.setValues({ count: 0, flag: false, text: "" });
 
             const rf = user1Doc.getDocument().renderedFields;
             expect(rf.count.value).toBe(0);
@@ -578,7 +578,7 @@ describe("FormCollaboration", () => {
             user1Doc.onChange(callback1);
             user2Doc.onChange(callback2);
 
-            user1Doc.setValues({ title: "Updated" });
+            await user1Doc.setValues({ title: "Updated" });
 
             expect(callback1).toHaveBeenCalledTimes(1);
             expect(callback2).toHaveBeenCalledTimes(1);
@@ -608,19 +608,19 @@ describe("FormCollaboration", () => {
             user2Doc.onChange(callback2);
 
             // First patch
-            user1Doc.setValues({ title: "Title 1" });
+            await user1Doc.setValues({ title: "Title 1" });
 
             expect(callback1).toHaveBeenCalledTimes(1);
             expect(callback2).toHaveBeenCalledTimes(1);
 
             // Second patch
-            user1Doc.setValues({ title: "Title 2" });
+            await user1Doc.setValues({ title: "Title 2" });
 
             expect(callback1).toHaveBeenCalledTimes(2);
             expect(callback2).toHaveBeenCalledTimes(2);
 
             // Third patch from user2
-            user2Doc.setValues({ description: "New Desc" });
+            await user2Doc.setValues({ description: "New Desc" });
 
             expect(callback1).toHaveBeenCalledTimes(3);
             expect(callback2).toHaveBeenCalledTimes(3);
@@ -672,10 +672,10 @@ describe("FormCollaboration", () => {
 
             expect(user1Doc.version).toBe(0);
 
-            user1Doc.setValues({ title: "Title 1" });
+            await user1Doc.setValues({ title: "Title 1" });
             expect(user1Doc.version).toBe(1);
 
-            user1Doc.setValues({ title: "Title 2" });
+            await user1Doc.setValues({ title: "Title 2" });
             expect(user1Doc.version).toBe(2);
         });
 
@@ -696,7 +696,7 @@ describe("FormCollaboration", () => {
             const user1Doc = await collaboration.join(user1);
             const user2Doc = await collaboration.join(user2);
 
-            user1Doc.setValues({ title: "Synced Title" });
+            await user1Doc.setValues({ title: "Synced Title" });
 
             expect(user2Doc.getDocument().renderedFields.title.value).toBe("Synced Title");
             expect(user2Doc.version).toBe(user1Doc.version);
@@ -751,12 +751,12 @@ describe("FormCollaboration", () => {
             const callback = jest.fn();
             user1Doc.onChange(callback);
 
-            user1Doc.setValues({ title: "First" });
+            await user1Doc.setValues({ title: "First" });
             expect(callback).toHaveBeenCalledTimes(1);
 
             user1Doc.offChange(callback);
 
-            user1Doc.setValues({ title: "Second" });
+            await user1Doc.setValues({ title: "Second" });
             expect(callback).toHaveBeenCalledTimes(1);
         });
 
@@ -847,7 +847,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ title: "Hello", description: "World" });
+            await user1Doc.setValues({ title: "Hello", description: "World" });
 
             const rf = user1Doc.getDocument().renderedFields;
             expect(rf.title).toBeDefined();
@@ -874,7 +874,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ address: { street: "Main St", city: "Berlin" } });
+            await user1Doc.setValues({ address: { street: "Main St", city: "Berlin" } });
 
             const rf = user1Doc.getDocument().renderedFields;
 
@@ -907,7 +907,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ tags: ["alpha", "beta", "gamma"] });
+            await user1Doc.setValues({ tags: ["alpha", "beta", "gamma"] });
 
             const rf = user1Doc.getDocument().renderedFields;
 
@@ -964,7 +964,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ title: "Updated" });
+            await user1Doc.setValues({ title: "Updated" });
 
             const rf = user1Doc.getDocument().renderedFields;
             expect(rf.title.value).toBe("Updated");
@@ -992,7 +992,7 @@ describe("FormCollaboration", () => {
             ]));
 
             const user1Doc = await collaboration.join(user1);
-            user1Doc.setValues({ address: { street: "Main St", city: "Berlin" } });
+            await user1Doc.setValues({ address: { street: "Main St", city: "Berlin" } });
 
             const rf = user1Doc.getDocument().renderedFields;
             // Document parent is excluded — no edits
@@ -1016,7 +1016,7 @@ describe("FormCollaboration", () => {
 
             const user1Doc = await collaboration.join(user1);
             // Only set title, but schema has title, description, address, tags
-            user1Doc.setValues({ title: "Hello" });
+            await user1Doc.setValues({ title: "Hello" });
 
             const rf = user1Doc.getDocument().renderedFields;
             expect(rf.title).toBeDefined();
@@ -1045,7 +1045,7 @@ describe("FormCollaboration", () => {
             const user1Doc = await collaboration.join(user1);
             const user2Doc = await collaboration.join(user2);
 
-            user1Doc.setValues({ address: { street: "Main St", city: "Berlin" } });
+            await user1Doc.setValues({ address: { street: "Main St", city: "Berlin" } });
 
             // User2 should see the schema-generated document structure
             const rf2 = user2Doc.getDocument().renderedFields;
@@ -1080,7 +1080,7 @@ describe("FormCollaboration", () => {
             const callback2 = jest.fn();
             user2Doc.onChange(callback2);
 
-            user1Doc.setValues({ title: "From User1" });
+            await user1Doc.setValues({ title: "From User1" });
 
             expect(callback2).toHaveBeenCalledTimes(1);
             expect(user2Doc.getDocument().renderedFields.title.value).toBe("From User1");
@@ -1103,8 +1103,8 @@ describe("FormCollaboration", () => {
             const user1Doc = await collaboration.join(user1);
             const user2Doc = await collaboration.join(user2);
 
-            user1Doc.setValues({ title: "From User1" });
-            user2Doc.setValues({ title: "From User2" });
+            await user1Doc.setValues({ title: "From User1" });
+            await user2Doc.setValues({ title: "From User2" });
 
             const edits = collaboration.document.renderedFields.title.edits;
             expect(edits).toHaveLength(2);
@@ -1132,7 +1132,7 @@ describe("FormCollaboration", () => {
             const callback2 = jest.fn();
             user2Doc.onChange(callback2);
 
-            user1Doc.setValues({ newServiceField: "from-app" });
+            await user1Doc.setValues({ newServiceField: "from-app" });
 
             expect(callback2).toHaveBeenCalledTimes(1);
             expect(user2Doc.getDocument().renderedFields.newServiceField).toBeDefined();

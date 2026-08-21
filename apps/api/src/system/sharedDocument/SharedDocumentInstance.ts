@@ -33,6 +33,8 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
     private _presence: ISyncDocumentPresent[] = [];
     private _version: number = 0;
     private _patchHistory: IPatchServer[] = [];
+    /** Serialises patch processing, see `patch`. */
+    private _patchQueue: Promise<unknown> = Promise.resolve();
     private readonly _maxHistory = 100;
     private _clearPresenceInterval?: NodeJS.Timeout;
     private _users: Map<string, U> = new Map();
@@ -161,7 +163,23 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
 
 
 
-    public patch(patch: IPatchClient, user: User): PatchResult {
+    /**
+     * Applies a client patch — strictly one at a time.
+     *
+     * Without the queue two patches arriving in quick succession would both
+     * read the document at their own start, both pass the version gate, and the
+     * later one would write back a state missing the earlier one's change.
+     */
+    public patch(patch: IPatchClient, user: User): Promise<PatchResult> {
+        const run = this._patchQueue.then(() => this._patch(patch, user));
+        // The chain must survive a failing patch, or every later one would be
+        // dropped with it.
+        this._patchQueue = run.catch(() => undefined);
+        return run;
+    }
+
+
+    private async _patch(patch: IPatchClient, user: User): Promise<PatchResult> {
 
         if (patch.fromVersion === this._version) {
             // check if patch already applied by matching version range
@@ -184,7 +202,15 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
                 let documentToCheck = this.document;
                 jsonPatch.applyPatch(documentToCheck, patch.operations);
 
-                const doc = this._schema.build(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true});
+                // A field resolving its schema at runtime needs its preparation
+                // pass — update mode counts as authoring for it, so plain build()
+                // would leave it without a schema and reject the patch.
+                // `buildPrepared` sits on Schema, not on the SchemaBase this
+                // class is typed against.
+                const preparable = this._schema as unknown as Partial<Schema>;
+                const doc = typeof preparable.buildPrepared === "function"
+                    ? await preparable.buildPrepared(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true})
+                    : this._schema.build(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true});
 
                 const diff = jsonPatch.compare(this._document, doc.cloneValues());
 

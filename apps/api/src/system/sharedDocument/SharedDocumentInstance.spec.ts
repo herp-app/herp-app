@@ -190,7 +190,7 @@ describe("check", () => {
 
         user1Doc.onChange(callback1);
 
-        user1Doc.patch({
+        await user1Doc.patch({
             fromVersion: 0,
             toVersion: 1,
             operations: [{ "op": "replace", "path": "/password", "value": "security" }],
@@ -245,13 +245,13 @@ describe("check", () => {
     
             user1Doc.onChange(callback1);
     
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ "op": "replace", "path": "/name", "value": "Jane" }],
             });
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ "op": "replace", "path": "/quantity", "value": 42 }],
@@ -306,13 +306,13 @@ describe("check", () => {
     
             user1Doc.onChange(callback1);
     
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ "op": "replace", "path": "/name", "value": "Jane" }],
             });
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ "op": "replace", "path": "/quantity", "value": 42 }],
@@ -355,13 +355,13 @@ describe("check", () => {
     
             user2Doc.onChange(callback1);
     
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ "op": "replace", "path": "/name", "value": "Jane" }],
             });
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ "op": "replace", "path": "/quantity", "value": 42 }],
@@ -431,13 +431,13 @@ describe("check", () => {
     
             const user1Doc = await sharedDocument.join(user1);
     
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ "op": "replace", "path": "/name", "value": "Jane" }],
             });
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ "op": "replace", "path": "/quantity", "value": 42 }],

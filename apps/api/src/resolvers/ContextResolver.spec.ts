@@ -78,7 +78,7 @@ describe("Test ContextResolver", () => {
 
     describe("update contexts", () => {
 
-        it("should update a context", () => {
+        it("should update a context", async () => {
             const user = test.createUser(ContentGenerator.users.user());
             const contextName = `testUpdate:${user._hid.toString()}`;
             const contextDoc = ContextResolver.getInstance().createContext(contextName);
@@ -90,7 +90,7 @@ describe("Test ContextResolver", () => {
                 data: { seed: { values: { _hid: "" }, schema: {} } },
             } as any);
 
-            const updatedContext = ContextResolver.getInstance().updateContext(
+            const updatedContext = await ContextResolver.getInstance().updateContext(
                 contextName,
                 {
                     someKey: {
@@ -109,21 +109,19 @@ describe("Test ContextResolver", () => {
             ContextService.getInstance().clearContext(contextName);
         });
 
-        it("should throw when context does not exist", () => {
+        it("should throw when context does not exist", async () => {
             const user = test.createUser(ContentGenerator.users.user());
 
-            expect(() => {
-                ContextResolver.getInstance().updateContext(
-                    "nonExistentContext",
-                    {
-                        someKey: {
-                            values: { _hid: "", name: "test" },
-                            schema: {},
-                        }
-                    },
-                    user
-                );
-            }).toThrow("Context not found");
+            await expect(ContextResolver.getInstance().updateContext(
+                "nonExistentContext",
+                {
+                    someKey: {
+                        values: { _hid: "", name: "test" },
+                        schema: {},
+                    }
+                },
+                user
+            )).rejects.toThrow("Context not found");
         });
     });
 

@@ -75,7 +75,7 @@ export function routeContexts(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const entity = ContextResolver.getInstance().updateContext(request.params.id, request.body, request.User);
+                const entity = await ContextResolver.getInstance().updateContext(request.params.id, request.body, request.User);
                 reply.status(200).send(entity);
             }
         }

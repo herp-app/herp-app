@@ -116,6 +116,11 @@ async function waitForSocketSetup(socket: MockSocket, timeout = 5000): Promise<v
     throw new Error("Timeout waiting for socket setup (document-init not emitted)");
 }
 
+/** Lets the socket handlers finish before the emitted events are asserted. */
+async function settle(): Promise<void> {
+    await new Promise(resolve => setTimeout(resolve, 0));
+}
+
 async function connectSocket(mockServer: MockServer, user: User, collaborationId: string, socketsMap: Map<string, any>): Promise<MockSocket> {
     const socket = new MockSocket(user, `/formCollaboration/${collaborationId}`, socketsMap);
     const socketId = Math.random().toString(36).substring(7);
@@ -368,6 +373,7 @@ describe("FormCollaborationNamespace", () => {
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/renderedFields/title/value", value: "Updated Title" }],
             });
+            await settle();
 
             const patchEvents = socket.getEmitted("document-patch");
             expect(patchEvents).toHaveLength(1);
@@ -385,6 +391,7 @@ describe("FormCollaborationNamespace", () => {
             socket.emittedEvents = [];
 
             socket.triggerEvent("document-patch", null);
+            await settle();
 
             expect(socket.getEmitted("document-patch")).toHaveLength(0);
         });
@@ -442,6 +449,7 @@ describe("FormCollaborationNamespace", () => {
             socket.emittedEvents = [];
 
             socket.triggerEvent("set-values", { title: "Set via setValues" });
+            await settle();
 
             // setValues generates a patch internally, which triggers onChange
             expect(socket.getEmitted("document-patch")).toHaveLength(1);
@@ -490,6 +498,7 @@ describe("FormCollaborationNamespace", () => {
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/renderedFields/title/value", value: "Patch 1" }],
             });
+            await settle();
 
             expect(socket.getEmitted("document-patch")).toHaveLength(1);
 
@@ -498,6 +507,7 @@ describe("FormCollaborationNamespace", () => {
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/renderedFields/title/value", value: "Patch 2" }],
             });
+            await settle();
 
             expect(socket.getEmitted("document-patch")).toHaveLength(2);
 
@@ -506,6 +516,7 @@ describe("FormCollaborationNamespace", () => {
                 toVersion: 3,
                 operations: [{ op: "replace", path: "/renderedFields/description/value", value: "Patch 3" }],
             });
+            await settle();
 
             expect(socket.getEmitted("document-patch")).toHaveLength(3);
         });
@@ -531,6 +542,7 @@ describe("FormCollaborationNamespace", () => {
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/renderedFields/title/value", value: "From User1" }],
             });
+            await settle();
 
             expect(socket1.getEmitted("document-patch")).toHaveLength(1);
             expect(socket2.getEmitted("document-patch")).toHaveLength(1);
@@ -558,6 +570,7 @@ describe("FormCollaborationNamespace", () => {
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/renderedFields/title/value", value: "User1 Edit" }],
             });
+            await settle();
 
             // User2 sends patch
             socket2.triggerEvent("document-patch", {
@@ -565,6 +578,7 @@ describe("FormCollaborationNamespace", () => {
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/renderedFields/description/value", value: "User2 Edit" }],
             });
+            await settle();
 
             // Each socket should receive exactly 2 document-patch events (one per edit), no more
             expect(socket1.getEmitted("document-patch")).toHaveLength(2);
@@ -588,6 +602,7 @@ describe("FormCollaborationNamespace", () => {
                     toVersion: i + 1,
                     operations: [{ op: "replace", path: "/renderedFields/title/value", value: `Patch ${i}` }],
                 });
+                await settle();
             }
 
             expect(socket.getEmitted("document-patch")).toHaveLength(5);

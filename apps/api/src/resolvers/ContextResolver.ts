@@ -67,7 +67,7 @@ class ContextResolver {
      * Updates a context's data via JSON Patch (like FormCollaboration's set-values).
      * Compares the current document with the incoming data and applies the diff.
      */
-    public updateContext(contextId: string, data: IContextData, user: User) {
+    public async updateContext(contextId: string, data: IContextData, user: User) {
         const contextDoc = ContextService.getInstance().getContextById(contextId);
         if (!contextDoc) {
             throw new Error("Context not found");
@@ -87,7 +87,7 @@ class ContextResolver {
             operations,
         };
 
-        contextDoc.patch(patch, user);
+        await contextDoc.patch(patch, user);
         return contextDoc.document;
     }
 
@@ -103,7 +103,7 @@ class ContextResolver {
      * yet; otherwise reuses `updateContext`'s JSON-Patch path. A context is
      * always bound to a user — `owner` is who created/owns it.
      */
-    public setContextValue(contextId: string, key: string, values: IValues, owner: User, schema?: ISchema): IContext | undefined {
+    public async setContextValue(contextId: string, key: string, values: IValues, owner: User, schema?: ISchema): Promise<IContext | undefined> {
         const app = ContextService.getInstance();
         const existing = app.getContextById(contextId);
 
@@ -125,7 +125,7 @@ class ContextResolver {
             ...currentData,
             [key]: { values, schema: schema ?? previousSchema ?? {} },
         } as IContextData;
-        return this.updateContext(contextId, nextData, owner) as IContext;
+        return await this.updateContext(contextId, nextData, owner) as IContext;
     }
 
 

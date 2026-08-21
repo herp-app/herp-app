@@ -190,7 +190,7 @@ describe("JobDocumentService (lazy live projection)", () => {
         expect(JobDocumentService.getInstance().get(job._id)).toBeUndefined();
     });
 
-    it("rejects client patches — the document is server-authoritative", () => {
+    it("rejects client patches — the document is server-authoritative", async () => {
         const job = jobRecord({ _id: "WorkflowJob.000000000000000000000003" });
         const room = JobDocumentService.getInstance().getOrCreate(job._id);
         room.setInitialDocument(projectJobDocument(job));
@@ -198,7 +198,7 @@ describe("JobDocumentService (lazy live projection)", () => {
         // patch() only dereferences user._hid.toString() — a minimal stand-in
         // avoids booting the full user machinery for this rejection test.
         const patchingUser = { _hid: "Content__system__users.60225da27a5b7d4bff0bf776" } as unknown as User;
-        const result = room.patch({
+        const result = await room.patch({
             fromVersion: 0,
             toVersion: 1,
             operations: [{ op: "replace", path: "/status", value: "done" }],

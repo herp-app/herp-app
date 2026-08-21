@@ -128,7 +128,7 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             const collaboration = await FormCollaborationResolver.getInstance().getCollaboration({collaborationId: request.params.collaborationId, user: request.User});
             const userDoc = await collaboration.join(request.User);
-            userDoc.setValues(request.body as IValues);
+            await userDoc.setValues(request.body as IValues);
 
             reply.status(200).send({ok: true});
         }

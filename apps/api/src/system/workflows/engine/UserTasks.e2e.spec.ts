@@ -542,7 +542,7 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         // readable one (regression: the state schema parsed it as ObjectId,
         // threw, and silently dropped the entry — every fan-out patch then
         // carried EMPTY operations while the version kept climbing).
-        const result = userDoc.patch({
+        const result = await userDoc.patch({
             fromVersion: room.version,
             toVersion: room.version + 1,
             operations: [{

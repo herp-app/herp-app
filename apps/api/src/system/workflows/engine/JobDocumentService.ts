@@ -66,7 +66,7 @@ export class WorkflowJobDocument extends SharedDocumentInstance {
         super(`${WORKFLOW_JOB_DOCUMENT_PREFIX}${jobId}`, new WorkflowJobDocumentSchema());
     }
 
-    public override patch(_patch: IPatchClient, user: User): PatchResult {
+    public override async patch(_patch: IPatchClient, user: User): Promise<PatchResult> {
         this.users.get(user._hid.toString())?.syncDocument();
         return "rejected";
     }

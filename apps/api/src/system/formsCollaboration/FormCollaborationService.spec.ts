@@ -201,7 +201,7 @@ describe("FormCollaborationService", () => {
             ]));
 
             const user1Doc = await collab.join(user1);
-            user1Doc.setValues({ title: "Updated Title" });
+            await user1Doc.setValues({ title: "Updated Title" });
 
             expect(collab.document.renderedFields.title.value).toBe("Updated Title");
         });

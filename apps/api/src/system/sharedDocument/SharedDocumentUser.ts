@@ -114,7 +114,7 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
      * @param patch 
      * @returns 
      */
-    public patch(patch: IPatchClient): PatchResult {
+    public async patch(patch: IPatchClient): Promise<PatchResult> {
         if (!this._main) return "rejected";
         // Check sync with main
         if (this._version !== this._main.version) {

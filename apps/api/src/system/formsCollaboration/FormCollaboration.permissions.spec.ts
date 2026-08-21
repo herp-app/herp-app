@@ -237,7 +237,7 @@ describe("FormCollaboration Permissions", () => {
             const callbackReadOnly = jest.fn();
             userReadOnlyDoc.onChange(callbackReadOnly);
 
-            userFullDoc.setValues({ title: "Full User Update" });
+            await userFullDoc.setValues({ title: "Full User Update" });
 
             // Read-only user should still receive the change via onChange
             expect(callbackReadOnly).toHaveBeenCalledTimes(1);
@@ -453,7 +453,7 @@ describe("FormCollaboration Permissions", () => {
             user3Doc.onChange(callback3);
 
             // user1 changes title - should be applied
-            user1Doc.setValues({ title: "User1 Title" });
+            await user1Doc.setValues({ title: "User1 Title" });
 
             // All users receive the onChange...
             expect(callback1).toHaveBeenCalledTimes(1);
@@ -507,9 +507,9 @@ describe("FormCollaboration Permissions", () => {
             noReadTitleDoc.onChange(callbackNoRead);
 
             // 3 patches from full user
-            fullDoc.setValues({ title: "A" });
-            fullDoc.setValues({ description: "B" });
-            fullDoc.setValues({ title: "C" });
+            await fullDoc.setValues({ title: "A" });
+            await fullDoc.setValues({ description: "B" });
+            await fullDoc.setValues({ title: "C" });
 
             // Each onChange fires once per patch for all users
             expect(callbackFull).toHaveBeenCalledTimes(3);
@@ -537,7 +537,7 @@ describe("FormCollaboration Permissions", () => {
             const user2Doc = await collaboration.join(user2);
 
             // user1 updates title
-            user1Doc.setValues({ title: "User1 Title" });
+            await user1Doc.setValues({ title: "User1 Title" });
             // user2 tries to update title (should be blocked)
             await user2Doc.patch({
                 fromVersion: 1,
@@ -545,7 +545,7 @@ describe("FormCollaboration Permissions", () => {
                 operations: [{ "op": "replace", "path": "/renderedFields/title/value", "value": "User2 Title" }],
             });
             // user2 updates description (allowed)
-            user2Doc.setValues({ description: "User2 Description" });
+            await user2Doc.setValues({ description: "User2 Description" });
 
             // main document should have user1's title and user2's description
             expect(collaboration.document.renderedFields.title.value).toBe("User1 Title");

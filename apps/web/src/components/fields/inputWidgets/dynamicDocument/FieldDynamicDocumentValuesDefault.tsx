@@ -2,6 +2,7 @@ import type { IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'he
 import type { IFieldDynamicDocumentValues } from 'herp-types';
 import { Box, FormHelperText, Typography } from '@mui/material';
 import React, { useCallback, useMemo, useRef } from 'react';
+import { isEqual } from 'lodash';
 import T, { useT } from '../../../translation/Translation';
 import Form from '../../../forms/Form';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -64,13 +65,29 @@ function FieldDynamicDocumentValuesDefault(
     }, [resolved]);
 
     /**
-     * Seed for the embedded form — captured per resolved schema. Feeding our own
-     * updates back in would re-seed it on every keystroke and fight the caret.
+     * What the embedded form currently reflects — set when we seed it and again
+     * when it hands values up. An incoming value equal to this is our own echo
+     * travelling back through the outer form; anything else came from another
+     * collaborator.
      */
-    const seedRef = useRef<{ key?: string; values?: IValues }>({});
+    const appliedRef = useRef<IValues>({} as IValues);
+
+    /**
+     * Seed for the embedded form, replaced only when the resolved schema changes
+     * or when a value arrives that we did not send. Following the value prop
+     * outright would re-seed on every keystroke and fight the caret.
+     *
+     * Re-seeding remounts the form, which must not happen while this user is
+     * typing — and cannot: the outer form's focus guard withholds remote values
+     * for a field focused here (the collaboration `setRenderedFields` action).
+     */
+    const seedRef = useRef<{ key?: string; values: IValues; revision: number }>({ values: {} as IValues, revision: 0 });
     const seedKey = `${sourceHid}:${schema ? Object.keys(schema).join(',') : ''}`;
-    if (seedRef.current.key !== seedKey) {
-        seedRef.current = { key: seedKey, values: (value && typeof value === 'object' ? { ...value } : {}) as IValues };
+    const incoming = (value && typeof value === 'object' ? value : {}) as IValues;
+
+    if (seedRef.current.key !== seedKey || !isEqual(incoming, appliedRef.current)) {
+        seedRef.current = { key: seedKey, values: { ...incoming }, revision: seedRef.current.revision + 1 };
+        appliedRef.current = incoming;
     }
 
     const handleChange = useCallback((values: IValues) => {
@@ -81,6 +98,9 @@ function FieldDynamicDocumentValuesDefault(
         for (const key of Object.keys(schema)) {
             if (key in values) next[key] = (values as Record<string, unknown>)[key];
         }
+        // Recorded before it goes up, so the value coming back is recognised as
+        // our own and does not re-seed the form mid-edit.
+        appliedRef.current = next as IValues;
         // Always a map, never null: a null value is read as "reset" when the
         // collaboration document re-validates, which drops the key and
         // desynchronises every client from then on.
@@ -120,7 +140,7 @@ function FieldDynamicDocumentValuesDefault(
 
                 {schema && (
                     <Form
-                        key={seedKey}
+                        key={`${seedKey}#${seedRef.current.revision}`}
                         name={`dynamicValues_${path.join('_')}`}
                         hid={`Field__dynamicDocumentValues.values.${path.join('_')}`}
                         schema={schema}

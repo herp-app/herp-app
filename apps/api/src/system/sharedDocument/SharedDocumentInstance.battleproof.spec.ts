@@ -71,7 +71,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.onChange(callback2);
             user3Doc.onChange(callback3);
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
@@ -102,7 +102,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             // 5 sequentielle patches
             for (let i = 0; i < 5; i++) {
-                user1Doc.patch({
+                await user1Doc.patch({
                     fromVersion: i,
                     toVersion: i + 1,
                     operations: [{ op: "replace", path: "/quantity", value: i + 100 }],
@@ -128,14 +128,14 @@ describe("SharedDocument Battle Proof Tests", () => {
             user1Doc.onChange(onChangeCallback);
 
             // Erster Patch um Version auf 1 zu bringen
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
 
             // Patch mit falscher Version -> Sync wird ausgelöst
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 99,
                 toVersion: 100,
                 operations: [{ op: "replace", path: "/name", value: "Wrong" }],
@@ -165,7 +165,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.onSync(syncCallback);
 
             // Erster Patch -> callback wird aufgerufen
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
@@ -178,7 +178,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.offSync(syncCallback);
 
             // Zweiter Patch -> callback soll NICHT aufgerufen werden
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/quantity", value: 99 }],
@@ -206,7 +206,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.leave();
 
             // User 1 patcht
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
@@ -231,7 +231,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user1Doc.onChange(cb2);
             user1Doc.onChange(cb3);
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
@@ -275,7 +275,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.onSync(onSync2);
 
             // User 1 patcht zuerst - version geht auf 1
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/name", value: "Alice" }],
@@ -284,7 +284,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             // User 2 hat noch fromVersion 0, aber main ist schon bei 1
             // Da user2Doc._version nach applyLatestPatches schon 1 ist,
             // muss der Patch mit fromVersion 0 abgefangen werden
-            user2Doc.patch({
+            await user2Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/name", value: "Bob" }],
@@ -315,7 +315,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             // 10 schnelle patches hintereinander
             for (let i = 0; i < 10; i++) {
-                user1Doc.patch({
+                await user1Doc.patch({
                     fromVersion: i,
                     toVersion: i + 1,
                     operations: [{ op: "replace", path: "/quantity", value: i }],
@@ -345,21 +345,21 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.onChange(onChange2);
 
             // User 1 patcht name
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/name", value: "Alice" }],
             });
 
             // User 2 patcht quantity (hat jetzt version 1 nach applyLatestPatches)
-            user2Doc.patch({
+            await user2Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/quantity", value: 99 }],
             });
 
             // User 1 patcht description (hat jetzt version 2 nach applyLatestPatches)
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 2,
                 toVersion: 3,
                 operations: [{ op: "replace", path: "/description", value: "updated" }],
@@ -404,7 +404,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             });
 
             for (let i = 0; i < 5; i++) {
-                user1Doc.patch({
+                await user1Doc.patch({
                     fromVersion: i,
                     toVersion: i + 1,
                     operations: [{ op: "replace", path: "/quantity", value: i }],
@@ -426,7 +426,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1Doc = await sharedDocument.join(user1);
             const user2Doc = await sharedDocument.join(user2);
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
@@ -445,17 +445,17 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1Doc = await sharedDocument.join(user1);
 
             // 3 patches bevor user2 joint
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/name", value: "Updated" }],
             });
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/quantity", value: 99 }],
             });
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 2,
                 toVersion: 3,
                 operations: [{ op: "replace", path: "/description", value: "new" }],
@@ -489,14 +489,14 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.onSync(onSync2);
 
             // User 1 patcht
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
 
             // User 2 sendet falschen Patch -> Sync
-            user2Doc.patch({
+            await user2Doc.patch({
                 fromVersion: 99,
                 toVersion: 100,
                 operations: [{ op: "replace", path: "/name", value: "Wrong" }],
@@ -517,7 +517,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             // 110 patches senden (mehr als maxHistory=100)
             for (let i = 0; i < 110; i++) {
-                user1Doc.patch({
+                await user1Doc.patch({
                     fromVersion: i,
                     toVersion: i + 1,
                     operations: [{ op: "replace", path: "/quantity", value: i }],
@@ -552,12 +552,12 @@ describe("SharedDocument Battle Proof Tests", () => {
                 hashes.push(patch.integrityCheck);
             });
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/quantity", value: 43 }],
@@ -582,7 +582,7 @@ describe("SharedDocument Battle Proof Tests", () => {
                 lastPatch = patch;
             });
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
@@ -602,7 +602,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1Doc = await sharedDocument.join(user1);
             const user2Doc = await sharedDocument.join(user2);
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
@@ -635,14 +635,14 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             const docBefore = sharedDocument.document;
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [],
             });
 
             // Leere operations sollten nicht zu einem Versionssprung führen
-            // da patch.operations.length > 0 in SharedDocumentUser.patch() gecheckt wird
+            // da patch.operations.length > 0 in await SharedDocumentUser.patch() gecheckt wird
             expect(onChange).toHaveBeenCalledTimes(0);
             expect(sharedDocument.document).toEqual(docBefore);
         });
@@ -658,7 +658,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const onChange = jest.fn();
             user1Doc.onChange(onChange);
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "add", path: "/unknownField", value: "hack" }],
@@ -680,7 +680,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const onChange = jest.fn();
             user1Doc.onChange(onChange);
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/_hid", value: "manipulated" }],
@@ -706,7 +706,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user1Doc.onChange(onChange1);
             user2Doc.onChange(onChange2);
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [
@@ -774,7 +774,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user2Doc = await sharedDocument.join(user2);
 
             // User 1 patcht und verlässt
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
@@ -804,7 +804,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             // Patch nach leave - der User ist nicht mehr Teil des Dokuments,
             // daher wird der Patch abgelehnt ("rejected") statt zu crashen.
-            expect(user1Doc.patch({
+            expect(await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 99 }],
@@ -1056,7 +1056,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1Doc = await sharedDocument.join(user1);
 
             for (let i = 0; i < 5; i++) {
-                user1Doc.patch({
+                await user1Doc.patch({
                     fromVersion: i,
                     toVersion: i + 1,
                     operations: [{ op: "replace", path: "/quantity", value: i }],
@@ -1078,12 +1078,12 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1 = test.createUser(ContentGenerator.users.user());
             const user1Doc = await sharedDocument.join(user1);
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/name", value: "Updated" }],
@@ -1108,12 +1108,12 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1 = test.createUser(ContentGenerator.users.user());
             const user1Doc = await sharedDocument.join(user1);
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/name", value: "Updated" }],
@@ -1212,7 +1212,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user1Doc.onChange(onChange);
 
             // Patch mit forbidden field ZUERST und allowed field DANACH
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [
@@ -1265,7 +1265,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.onChange(onChange2);
             user3Doc.onChange(onChange3);
 
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/name", value: "Alice" }],
@@ -1302,10 +1302,10 @@ describe("SharedDocument Battle Proof Tests", () => {
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             };
 
-            user1Doc.patch({ ...patchData });
+            await user1Doc.patch({ ...patchData });
             // Zweiter Patch mit fromVersion 0, aber main ist jetzt bei version 1
             // -> version mismatch -> sync (nicht der duplicate check)
-            user1Doc.patch({ ...patchData });
+            await user1Doc.patch({ ...patchData });
 
             // REGRESSION: Duplicate-Check und Version-Check zusammen verhindern doppeltes Anwenden
             expect(onChange).toHaveBeenCalledTimes(1);
@@ -1338,7 +1338,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const fullDoc = await sharedDocument.join(userFull);
             const noNameDoc = await sharedDocument.join(userNoName);
 
-            fullDoc.patch({
+            await fullDoc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/name", value: "Secret" }],
@@ -1381,7 +1381,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             // Jeder User sendet 1 Patch nacheinander
             for (let i = 0; i < 10; i++) {
-                userDocs[i].patch({
+                await userDocs[i].patch({
                     fromVersion: i,
                     toVersion: i + 1,
                     operations: [{ op: "replace", path: "/quantity", value: i * 10 }],
@@ -1413,7 +1413,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.onChange(onChange2);
 
             // User 1 patcht
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 10 }],
@@ -1423,7 +1423,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.leave();
 
             // User 1 patcht nochmal (soll nicht crashen obwohl user2 weg ist)
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/quantity", value: 20 }],
@@ -1459,13 +1459,13 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1Doc = await sharedDocument.join(user1);
             const user2Doc = await sharedDocument.join(user2);
 
-            const result1 = user1Doc.patch({
+            const result1 = await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/name", value: "Alice" }],
             });
 
-            const result2 = user2Doc.patch({
+            const result2 = await user2Doc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/name", value: "Bob" }],
@@ -1485,7 +1485,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1 = test.createUser(ContentGenerator.users.user());
             const user1Doc = await sharedDocument.join(user1);
 
-            const result = user1Doc.patch({
+            const result = await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
@@ -1503,14 +1503,14 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1Doc = await sharedDocument.join(user1);
 
             // Erster Patch hebt Version auf 1
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
 
             // Patch mit falscher Version -> synced
-            const result = user1Doc.patch({
+            const result = await user1Doc.patch({
                 fromVersion: 99,
                 toVersion: 100,
                 operations: [{ op: "replace", path: "/name", value: "Wrong" }],
@@ -1527,7 +1527,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1 = test.createUser(ContentGenerator.users.user());
             const user1Doc = await sharedDocument.join(user1);
 
-            const result = user1Doc.patch({
+            const result = await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "add", path: "/unknownField", value: "hack" }],
@@ -1544,7 +1544,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const user1 = test.createUser(ContentGenerator.users.user());
             const user1Doc = await sharedDocument.join(user1);
 
-            const result = user1Doc.patch({
+            const result = await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [],
@@ -1566,7 +1566,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             const readDoc = await sharedDocument.join(readOnlyUser);
 
-            const result = readDoc.patch({
+            const result = await readDoc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 99 }],
@@ -1586,7 +1586,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             const docBefore = sharedDocument.document;
 
             // Patch mit einer Operation auf nicht-existenten Pfad
-            const result = user1Doc.patch({
+            const result = await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [
@@ -1623,7 +1623,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             // 110 patches - mehr als maxHistory (100)
             for (let i = 0; i < 110; i++) {
-                fastDoc.patch({
+                await fastDoc.patch({
                     fromVersion: i,
                     toVersion: i + 1,
                     operations: [{ op: "replace", path: "/quantity", value: i }],
@@ -1673,7 +1673,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             user2Doc.onChange(onChange2);
 
             // User 1 ändert name UND quantity
-            user1Doc.patch({
+            await user1Doc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [
@@ -1730,14 +1730,14 @@ describe("SharedDocument Battle Proof Tests", () => {
             readDoc.onSync(onSyncRead);
 
             // Full user patcht
-            fullDoc.patch({
+            await fullDoc.patch({
                 fromVersion: 0,
                 toVersion: 1,
                 operations: [{ op: "replace", path: "/quantity", value: 42 }],
             });
 
             // ReadOnly user versucht zu patchen -> wird abgelehnt
-            readDoc.patch({
+            await readDoc.patch({
                 fromVersion: 1,
                 toVersion: 2,
                 operations: [{ op: "replace", path: "/quantity", value: 99 }],

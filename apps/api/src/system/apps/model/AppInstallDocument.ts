@@ -116,7 +116,7 @@ export class AppInstallDocument extends SharedDocumentInstance {
         super(`${APP_INSTALL_DOCUMENT_PREFIX}${appHid}`, new AppInstallDocumentSchema());
     }
 
-    public override patch(_patch: IPatchClient, user: User): PatchResult {
+    public override async patch(_patch: IPatchClient, user: User): Promise<PatchResult> {
         this.users.get(user._hid.toString())?.syncDocument();
         return "rejected";
     }

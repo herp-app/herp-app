@@ -2,6 +2,7 @@ import type { FormCollaborationEventsClient, FormCollaborationEventsServer, IPat
 import NamespaceSocket from "../NamespaceSocket.js";
 import { Socket } from "socket.io";
 import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver.js";
+import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
 
 
 /**
@@ -68,7 +69,11 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
                     }
         
                     if (userDoc.getDocument()) {
-                        userDoc.patch(patch);
+                        // Patches are serialised inside the document; the
+                        // client resyncs on its own when one produces no echo.
+                        userDoc.patch(patch).catch((error: unknown) => {
+                            SystemLogMessageService.getInstance().logFromUnknownError(error);
+                        });
                     }
                 });
         
@@ -85,7 +90,9 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
                 });
     
                 socket.on("set-values", (values) => {
-                    userDoc.setValues(values);
+                    userDoc.setValues(values).catch((error: unknown) => {
+                        SystemLogMessageService.getInstance().logFromUnknownError(error);
+                    });
                 });
         
                 // Disconnecting

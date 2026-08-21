@@ -21,7 +21,7 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
         return this._main as unknown as FormCollaboration;
     }
 
-    public setValues(values: IValues) {
+    public async setValues(values: IValues) {
         let newDocument = this.getDocument() as IFormCollaborationData;
 
         if (!newDocument.renderedFields) {
@@ -101,7 +101,7 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
 
         var operations = jsonPatch.compare(this.getDocument(), newDocument);
 
-        this.patch({
+        await this.patch({
             fromVersion: this.version,
             toVersion: this.version + 1,
             operations,
