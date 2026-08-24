@@ -1,19 +1,13 @@
 import type { IField, IFieldOptions } from "../IFields.js";
 import type { ISchema } from "../ISchema.js";
+import type { IDynamicSchemaSource } from "./IFieldDynamicDocumentValues.js";
 
 /**
- * Where a schema field takes its inherited base entries from: a sibling
- * reference field on the same schema level, plus the name of the
- * `dynamicDocumentSchema` field on the referenced entity.
- *
- * Deliberately ONE indirection — the source must not itself inherit.
+ * Where a schema field takes its inherited base entries from — the shared
+ * `IDynamicSchemaSource` pointer in its inheritance role. Deliberately ONE
+ * indirection: the source must not itself inherit.
  */
-export interface IDynamicSchemaInheritance {
-    /** Sibling reference field on the same schema level. */
-    referenceField: string;
-    /** Name of the `dynamicDocumentSchema` field on the referenced entity. */
-    schemaField: string;
-}
+export type IDynamicSchemaInheritance = IDynamicSchemaSource;
 
 export interface IFieldDynamicDocumentSchemaOptions extends IFieldOptions {
     /** Field types an author may pick for entries. Empty/absent = no restriction. */

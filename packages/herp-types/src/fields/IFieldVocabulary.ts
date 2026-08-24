@@ -1,3 +1,4 @@
+import type { Hid } from "../Hid.js";
 import type { IField, IFieldOptions } from "../IFields.js";
 
 export interface IFieldVocabularyOptions extends IFieldOptions {
@@ -26,6 +27,10 @@ export interface IFieldVocabularyOptions extends IFieldOptions {
  */
 export interface IFieldVocabulary extends IField<IFieldVocabularyOptions> {
     fieldType: "vocabulary";
-    /** Name of the vocabulary; fields sharing it share the terms. */
-    vocabulary: string;
+    /**
+     * The vocabulary record's hid (picked via reference). The brand is soft, so
+     * a plain legacy NAME from configs written before the switch still assigns
+     * and resolves. Fields sharing the vocabulary share the terms.
+     */
+    vocabulary: Hid<"Content__system__vocabularies">;
 }

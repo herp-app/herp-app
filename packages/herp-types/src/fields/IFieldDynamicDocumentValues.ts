@@ -2,9 +2,11 @@ import type { IField, IFieldOptions } from "../IFields.js";
 import type { IValues } from "../general.js";
 
 /**
- * Where the runtime schema for a values field comes from: a sibling reference
- * field on the same schema level, plus the name of the
- * `dynamicDocumentSchema` field on the referenced entity.
+ * Where a dynamic schema comes from: a sibling reference field on the same
+ * schema level, plus the name of the `dynamicDocumentSchema` field on the
+ * referenced entity. The one addressing shape for BOTH halves of the pair —
+ * `schemaSource` here and `inheritFrom` on the schema field are the same
+ * pointer with different roles.
  *
  * Limited to ONE indirection on purpose — no deep paths, no chains.
  */
