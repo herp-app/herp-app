@@ -54,8 +54,8 @@ export default class ContentSchema extends Schema {
      * `prepare` + `build`, narrowed to Content — see `Schema.buildPrepared`.
      */
     async buildPrepared(data: IContent, dataBeforeUpdate?: IContent, options?: ISchemaValidationOptions): Promise<Content> {
-        const prepared = await this.prepare(data, dataBeforeUpdate);
-        return this.build(data, dataBeforeUpdate, { ...options, prepared });
+        // The overridden `build` already returns Content — only the typing narrows.
+        return super.buildPrepared(data, dataBeforeUpdate, options) as Promise<Content>;
     }
 
 

@@ -228,9 +228,16 @@ export default class Schema extends SchemaBase {
                 // the template may reference a frontend-only context (e.g.
                 // `currentTenant`), which a server-side create cannot resolve.
                 // Storing the raw `{{…}}` string would corrupt the value, so the
-                // field simply stays unset. Values actually sent by a caller are
-                // never dropped here.
-                if (val !== undefined && !hasIncomingValue && containsUnresolvedExpression(val)) {
+                // field simply stays unset. The one exception is `mode: 'store'` —
+                // there the template IS the value (e.g. a message template
+                // entity), so such a default must survive. Values actually sent
+                // by a caller are never dropped here.
+                if (
+                    val !== undefined
+                    && !hasIncomingValue
+                    && field.expressions?.mode !== 'store'
+                    && containsUnresolvedExpression(val)
+                ) {
                     continue;
                 }
 

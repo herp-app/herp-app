@@ -114,12 +114,20 @@ export default abstract class SchemaBase {
     /**
      * if this schema is a sub schema inside a schema it also needs the path of its position before building or loading the schemas structure.
      *
+     * Fields already added are re-stamped: their paths were fixed at
+     * `setField` time, so re-positioning a loaded schema (a CACHED sub-schema
+     * in particular) would otherwise leave every validation error pointing at
+     * the old location.
+     *
      * @param {FieldPath} path
      * @return {*}  {Schema}
      * @memberof Field
      */
     public setPath(path: FieldPath): this {
         this.path = path;
+        for (const [fieldName, field] of Object.entries(this._fields)) {
+            field.setPath([...path, fieldName]);
+        }
         return this;
     }
 

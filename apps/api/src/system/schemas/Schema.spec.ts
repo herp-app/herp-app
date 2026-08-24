@@ -119,6 +119,26 @@ describe("Schema Tests", () => {
         });
 
 
+        it("keeps a template default on a store-mode field — there the template IS the value", async () => {
+            const schema = new Schema("BaseCollection").load({
+                template: {
+                    type: "field",
+                    name: "template",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "string",
+                    label: "Template",
+                    optional: true,
+                    expressions: { mode: "store", allowed: [] },
+                    defaultValue: "Hello {{context(recipient:/name)}}",
+                } as IFieldString,
+            });
+
+            const collection = schema.build({});
+
+            expect(collection.values.template).toBe("Hello {{context(recipient:/name)}}");
+        });
+
+
         it("keeps a plain default and never drops a value sent by the caller", async () => {
             const schema = new Schema("BaseCollection").load({
                 plain: {
