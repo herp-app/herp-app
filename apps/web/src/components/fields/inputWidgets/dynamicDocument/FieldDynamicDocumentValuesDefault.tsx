@@ -35,7 +35,7 @@ function FieldDynamicDocumentValuesDefault(
     props: IFieldsInputWidgetProps<IValues, IFieldDynamicDocumentValues, IFieldWidget<IConfiguration>>,
 ) {
     const t = useT();
-    const { field, path, value, widget, onChange, onFocus, onBlur, focusingUsers, editedUsers, error, errorShow } = props;
+    const { field, path, value, widget, onChange, onFocus, onBlur, focusingUsers, editedUsers, error, errorShow, formConfiguration } = props;
 
     const { referenceField, schemaField } = field.schemaSource ?? { referenceField: '', schemaField: '' };
 
@@ -56,7 +56,17 @@ function FieldDynamicDocumentValuesDefault(
     const schemaUrl = sourceHid.includes('.') && sourceBundle && sourceEntity && schemaField
         ? `/content/${sourceBundle}/${sourceEntity}/${sourceHid}/schema/${schemaField}`
         : undefined;
-    const { data: resolved, isFetching } = useConfiguration<{ schema?: ISchema }>(schemaUrl);
+    const { data: resolved, isFetching, isError } = useConfiguration<{ schema?: ISchema }>(
+        schemaUrl,
+        // Attribute definitions edited in this same session (e.g. on the
+        // product) must reach this widget: the configuration cache never
+        // invalidates on its own (staleTime Infinity), so this query opts out
+        // and refetches on every widget mount; a changed reference refetches
+        // via the changed query key. Without this, `handleChange` would filter
+        // the stored values through an outdated schema and silently drop the
+        // values of newly added attributes.
+        { staleTime: 0, refetchOnMount: 'always' },
+    );
 
     const schema = useMemo<ISchema | undefined>(() => {
         const effective = resolved?.schema;
@@ -132,10 +142,26 @@ function FieldDynamicDocumentValuesDefault(
                     </Typography>
                 )}
 
-                {sourceHid && !schema && (
-                    <Typography variant="body2" sx={{ py: 1, color: 'text.secondary' }}>
-                        {isFetching ? <T>Loading…</T> : <T>The referenced record defines no fields yet.</T>}
+                {/* A reference value that yields no resolvable hid is a
+                    configuration or data problem, not an empty definition. */}
+                {sourceHid && !schemaUrl && (
+                    <Typography variant="body2" color="error" sx={{ py: 1 }}>
+                        <T>The reference value could not be read, so no fields can be resolved.</T>
                     </Typography>
+                )}
+
+                {schemaUrl && !schema && (
+                    isError && !resolved
+                        ? (
+                            <Typography variant="body2" color="error" sx={{ py: 1 }}>
+                                <T>The field definitions could not be loaded.</T>
+                            </Typography>
+                        )
+                        : (
+                            <Typography variant="body2" sx={{ py: 1, color: 'text.secondary' }}>
+                                {isFetching ? <T>Loading…</T> : <T>The referenced record defines no fields yet.</T>}
+                            </Typography>
+                        )
                 )}
 
                 {schema && (
@@ -148,9 +174,30 @@ function FieldDynamicDocumentValuesDefault(
                         onChange={handleChange}
                         publishContext={false}
                         showSaveButton={false}
+                        // The embedded form has REPLACE semantics: handleChange
+                        // rebuilds the whole map from the payload. Without
+                        // emitInvalidValues a transiently invalid field (e.g.
+                        // "abc" typed into a number) would be omitted and its
+                        // stored value silently deleted; the invalid value is
+                        // still rejected by the save-time validation, which
+                        // resolves the same schema server-side.
+                        configuration={{
+                            emitInvalidValues: true,
+                            ...(formConfiguration?.mode !== undefined ? { mode: formConfiguration.mode } : {}),
+                        }}
+                        // The embedded form is this widget's own input surface,
+                        // so the host form's data-input scope applies to it
+                        // (see the dataInputScope forwarding rule).
+                        allowDataInput={formConfiguration?.allowDataInput}
+                        dataInputScope={formConfiguration?.dataInputScope}
                     />
                 )}
-                {showError && <FormHelperText>{error}</FormHelperText>}
+                {field.description && (
+                    <FormHelperText>
+                        <T>{field.description}</T>
+                    </FormHelperText>
+                )}
+                {showError && <FormHelperText error>{error}</FormHelperText>}
             </OutlinedFieldset>
         </FieldEditedUsersDefaultWrapper>
     );
