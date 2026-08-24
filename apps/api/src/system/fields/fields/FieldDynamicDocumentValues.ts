@@ -225,7 +225,14 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         if (isEmptyValue(value)) {
             // CREATE only, like every other field type: a record written before
             // this field became required must stay updatable (and deletable).
-            if (validationMode === ValidationMode.create && this.optional !== true && !this._partial) {
+            // And only when the resolved schema actually REQUIRES something —
+            // a source without attributes (or with only optional ones) leaves
+            // nothing to demand, and without a resolved source the reference
+            // field's own required-ness is the gate ("empty reference ⇒ no
+            // schema ⇒ no value").
+            const requiresInput = prepared !== undefined
+                && Object.values(prepared.schema).some(entry => (entry as { optional?: boolean } | undefined)?.optional !== true);
+            if (validationMode === ValidationMode.create && this.optional !== true && !this._partial && requiresInput) {
                 throw new ValidationError({
                     path: this._path,
                     message: "This field is required",

@@ -234,7 +234,9 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
 
                 // both has the index so we have to check for protections by using a schema with a single field.
                 const tmpSchema = this._itemsSchema;
-                tmpSchema.setPath([...this._path, String(index)]);
+                // Stamp the ITEM FIELD like the create loop does — stamping the
+                // schema would give every nested path a bogus "items" segment.
+                tmpSchema.fields.items.setPath([...this._path, String(index)]);
 
                 // apply all field related protections
                 if (this._protectedIndexes.hasOwnProperty(index)) {

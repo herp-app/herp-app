@@ -50,10 +50,11 @@ export function isVocabularyHid(value: string): boolean {
  * we want for free: only WRITES check the term, so deactivating one keeps every
  * existing record readable while stopping new input from using it.
  *
- * Preparation covers TOP-LEVEL fields of an entity schema only — `Schema.prepare`
- * walks the entity's own fields by design. A vocabulary field nested inside a
- * document field therefore gets no prepared terms and validates tolerantly,
- * exactly as if its vocabulary did not resolve.
+ * Preparation reaches NESTED instances too — `Schema.prepare` recurses into
+ * container fields (document/block/multiple/keyValue), so a vocabulary field
+ * inside an embedded structure gets its terms checked on writes like a
+ * top-level one. Only a subtree without any values is skipped, which cannot
+ * carry a term to check anyway.
  */
 export default class FieldVocabulary extends Field implements IFieldWithPreparation {
 

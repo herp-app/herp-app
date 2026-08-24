@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import type { ISchema as ISchemaBase, IValues as IValuesBase } from "herp-types";
-import type { PreparedFieldValues } from "../../schemas/ISchema.js";
+import type { ISchema as ISchemaApi, PreparedFieldValues } from "../../schemas/ISchema.js";
+import type { IValues } from "../BaseCollection.js";
 import type { IPreparedDynamicSchema } from "./FieldDynamicDocumentValues.js";
 
 const getByHerpId = jest.fn<(id: unknown) => Promise<unknown>>();
@@ -143,6 +144,29 @@ describe("FieldDynamicDocumentValues", () => {
         });
 
 
+        it("demands nothing when the resolved schema requires nothing", () => {
+            // A source without attributes (or with only optional ones) leaves a
+            // required values field with nothing to ask for — an empty value is
+            // then complete, not missing.
+            const field = makeField(undefined, false);
+            const allOptional = {
+                material: { type: "field", bundle: BUNDLE, name: "material", label: "Material", fieldType: "string", optional: true },
+            } as unknown as ISchemaBase;
+
+            expect(field.validate({ validationMode: CREATE, prepared: preparedFor(field, {}) }, undefined)).toBeUndefined();
+            expect(field.validate({ validationMode: CREATE, prepared: preparedFor(field, allOptional) }, undefined)).toBeUndefined();
+        });
+
+
+        it("leaves the empty-reference case to the reference field's own required-ness", () => {
+            // No prepared schema means no source: the value CANNOT exist, so the
+            // reference field (not this one) is the right place to complain.
+            const field = makeField(undefined, false);
+
+            expect(field.validate({ validationMode: CREATE }, undefined)).toBeUndefined();
+        });
+
+
         it("enforces required on CREATE only — a legacy record stays updatable", () => {
             // A record written before the field became required carries no value;
             // an update (or the soft delete built on it) must not fail on that.
@@ -274,6 +298,169 @@ describe("FieldDynamicDocumentValues", () => {
             // Both revisions: the effective schema changes when either side does.
             expect(prepared?.cacheKey).toContain("2026-08-21T08:00:00");
             expect(prepared?.cacheKey).toContain("2026-08-21T09:00:00");
+        });
+    });
+
+
+    describe("nested in containers", () => {
+
+        const productReference = {
+            _hid: "Field__reference.60225da27a5b7d4bff0bf001",
+            type: "field", bundle: BUNDLE, name: "product", label: "Product",
+            fieldType: "reference", optional: true,
+            reference: { type: "Content__masterdata__product" },
+        };
+        const valuesField = {
+            _hid: "Field__dynamicDocumentValues.60225da27a5b7d4bff0bf776",
+            type: "field", bundle: BUNDLE, name: "attributeValues", label: "Attributes",
+            fieldType: "dynamicDocumentValues", optional: true,
+            options: { partial: true },
+            schemaSource: { referenceField: "product", schemaField: "attributes" },
+        };
+
+        function mockSourceRecord() {
+            getByHerpId.mockResolvedValue({
+                values: { attributes: PRODUCT_SCHEMA, updatedAt: new Date("2026-08-24T10:00:00Z") },
+            });
+        }
+
+        async function makeSchema(definition: Record<string, unknown>) {
+            const { default: Schema } = await import("../../schemas/Schema.js");
+            return new Schema("NestedPreparation", { generateHid: false }).load(definition as unknown as ISchemaApi);
+        }
+
+        it("prepares and validates a values field inside a repeatable container", async () => {
+            mockSourceRecord();
+            const schema = await makeSchema({
+                positions: {
+                    _hid: "Field__multiple.60225da27a5b7d4bff0bf100", type: "field", bundle: BUNDLE,
+                    name: "positions", label: "Positions", fieldType: "multiple", optional: true,
+                    items: {
+                        _hid: "Field__document.60225da27a5b7d4bff0bf101", type: "field", bundle: BUNDLE,
+                        name: "position", label: "Position", fieldType: "document",
+                        fields: { product: productReference, attributeValues: valuesField },
+                    },
+                },
+            });
+
+            const data = { _hid: "", positions: [
+                { product: PRODUCT_HID, attributeValues: { width: 11 } },
+                { product: PRODUCT_HID, attributeValues: { material: "Alu" } },
+            ] } as unknown as IValues;
+
+            const prepared = await schema.prepare(data);
+            expect(prepared.has("positions/0/attributeValues")).toBe(true);
+            expect(prepared.has("positions/1/attributeValues")).toBe(true);
+
+            const built = schema.build(data, undefined, { validationMode: ValidationMode.create, prepared });
+            const positions = built.values.positions as Array<{ attributeValues: Record<string, unknown> }>;
+            expect(positions[0].attributeValues).toEqual({ width: 11 });
+            expect(positions[1].attributeValues).toEqual({ material: "Alu" });
+        });
+
+        it("stamps a nested validation error with the full entry path", async () => {
+            mockSourceRecord();
+            const schema = await makeSchema({
+                positions: {
+                    _hid: "Field__multiple.60225da27a5b7d4bff0bf100", type: "field", bundle: BUNDLE,
+                    name: "positions", label: "Positions", fieldType: "multiple", optional: true,
+                    items: {
+                        _hid: "Field__document.60225da27a5b7d4bff0bf101", type: "field", bundle: BUNDLE,
+                        name: "position", label: "Position", fieldType: "document",
+                        fields: { product: productReference, attributeValues: valuesField },
+                    },
+                },
+            });
+            const data = { _hid: "", positions: [{ product: PRODUCT_HID, attributeValues: { width: "not a number" } }] } as unknown as IValues;
+            const prepared = await schema.prepare(data);
+
+            try {
+                schema.build(data, undefined, { validationMode: ValidationMode.create, prepared });
+                throw new Error("expected a ValidationError");
+            } catch (error) {
+                expect((error as { path: Array<string> }).path).toEqual(["positions", "0", "attributeValues", "width"]);
+            }
+        });
+
+        it("prepares through the block chain an inquiry position uses", async () => {
+            // multiple → document → block → document → values: the exact shape of
+            // embedded inquiry positions.
+            mockSourceRecord();
+            const schema = await makeSchema({
+                positions: {
+                    _hid: "Field__multiple.60225da27a5b7d4bff0bf200", type: "field", bundle: BUNDLE,
+                    name: "positions", label: "Positions", fieldType: "multiple", optional: true,
+                    items: {
+                        _hid: "Field__document.60225da27a5b7d4bff0bf201", type: "field", bundle: BUNDLE,
+                        name: "position", label: "Position", fieldType: "document",
+                        fields: {
+                            product: {
+                                _hid: "Field__block.60225da27a5b7d4bff0bf202", type: "field", bundle: BUNDLE,
+                                name: "productBlock", label: "Product", fieldType: "block", optional: true,
+                                fields: {
+                                    existingProduct: {
+                                        _hid: "Field__document.60225da27a5b7d4bff0bf203", type: "field", bundle: BUNDLE,
+                                        name: "existingProduct", label: "Existing Product", fieldType: "document",
+                                        fields: { product: productReference, attributeValues: valuesField },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            });
+
+            const data = { _hid: "", positions: [
+                { product: { existingProduct: { product: PRODUCT_HID, attributeValues: { width: 7 } } } },
+            ] } as unknown as IValues;
+
+            const prepared = await schema.prepare(data);
+            expect(prepared.has("positions/0/product/existingProduct/attributeValues")).toBe(true);
+
+            const built = schema.build(data, undefined, { validationMode: ValidationMode.create, prepared });
+            const positions = built.values.positions as Array<{ product: { existingProduct: { attributeValues: Record<string, unknown> } } }>;
+            expect(positions[0].product.existingProduct.attributeValues).toEqual({ width: 7 });
+        });
+
+        it("skips subtrees without values on either side", async () => {
+            const schema = await makeSchema({
+                positions: {
+                    _hid: "Field__multiple.60225da27a5b7d4bff0bf100", type: "field", bundle: BUNDLE,
+                    name: "positions", label: "Positions", fieldType: "multiple", optional: true,
+                    items: {
+                        _hid: "Field__document.60225da27a5b7d4bff0bf101", type: "field", bundle: BUNDLE,
+                        name: "position", label: "Position", fieldType: "document",
+                        fields: { product: productReference, attributeValues: valuesField },
+                    },
+                },
+            });
+
+            const prepared = await schema.prepare({ _hid: "" } as unknown as IValues);
+
+            expect(prepared.size).toBe(0);
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+        it("falls back to the before-values of an entry on update", async () => {
+            mockSourceRecord();
+            const schema = await makeSchema({
+                positions: {
+                    _hid: "Field__multiple.60225da27a5b7d4bff0bf100", type: "field", bundle: BUNDLE,
+                    name: "positions", label: "Positions", fieldType: "multiple", optional: true,
+                    items: {
+                        _hid: "Field__document.60225da27a5b7d4bff0bf101", type: "field", bundle: BUNDLE,
+                        name: "position", label: "Position", fieldType: "document",
+                        fields: { product: productReference, attributeValues: valuesField },
+                    },
+                },
+            });
+
+            const prepared = await schema.prepare(
+                { _hid: "", positions: [{ attributeValues: { width: 12 } }] } as unknown as IValues,
+                { _hid: "", positions: [{ product: PRODUCT_HID }] } as unknown as IValues,
+            );
+
+            expect(prepared.has("positions/0/attributeValues")).toBe(true);
         });
     });
 });

@@ -1,5 +1,5 @@
 import type { IValues } from "../fields/BaseCollection.js";
-import type { FieldPosition, ISchema, ISchemaValidationOptions, IFieldWithPreparation, PreparedFieldValues } from "./ISchema.js";
+import type { FieldPosition, ISchema, ISchemaValidationOptions, IFieldWithPreparation, IFieldWithSubFields, PreparedFieldValues } from "./ISchema.js";
 import { ValidationMode } from "./ISchema.js";
 import Field from "../fields/Field.js";
 import BaseCollection from "../fields/BaseCollection.js";
@@ -132,31 +132,86 @@ export default class Schema extends SchemaBase {
      * `build` is synchronous everywhere, so a field that needs to load
      * something first (e.g. the record whose data defines its runtime schema)
      * cannot do it inside `validate`. Fields implementing `IFieldWithPreparation`
-     * get their chance here, and each result is stored under the field's path
-     * for `validate` to read back via `options.prepared`.
+     * get their chance here, and each result is stored under the field's
+     * VALIDATE-TIME path for `validate` to read back via `options.prepared`.
      *
      * Write paths (resolvers, which are async anyway) await this and hand the
      * result to `build`. Read paths skip it — fields stay tolerant when nothing
      * was prepared, so stored records remain readable.
      *
-     * Top level only: a field that needs preparation must sit directly on the
-     * schema, mirroring the "sibling reference on the same level" rule its
-     * source declaration follows.
+     * The walk RECURSES into container fields (document/block keyed, multiple
+     * indexed, keyValue keyed — values-guided, so entry paths carry the same
+     * index/key segment the container's validate stamps), and each preparable
+     * field receives the value map of ITS OWN level — the "sibling reference on
+     * the same level" rule holds at any depth. Subtrees without any values on
+     * either side are skipped, so schemas without nested preparable data pay
+     * nothing. Array/key entries pair data and before by position, matching the
+     * containers' own update semantics.
      */
     async prepare(data?: IValues, dataBeforeUpdate?: IValues): Promise<PreparedFieldValues> {
         const prepared: PreparedFieldValues = new Map();
-
-        for (const field of Object.values(this._fields)) {
-            const preparable = field as unknown as Partial<IFieldWithPreparation>;
-            if (typeof preparable.prepare !== "function") continue;
-
-            const result = await preparable.prepare({ values: data, valuesBefore: dataBeforeUpdate });
-            if (result !== undefined) {
-                prepared.set(field.path.join("/"), result);
-            }
-        }
-
+        await this._collectPreparations(this._fields, [], data, dataBeforeUpdate, prepared);
         return prepared;
+    }
+
+
+    private async _collectPreparations(
+        fields: { [fieldName: string]: Field },
+        basePath: Array<string>,
+        values: IValues | undefined,
+        valuesBefore: IValues | undefined,
+        prepared: PreparedFieldValues,
+    ): Promise<void> {
+        for (const [fieldName, field] of Object.entries(fields)) {
+            const path = [...basePath, fieldName];
+
+            const preparable = field as unknown as Partial<IFieldWithPreparation>;
+            if (typeof preparable.prepare === "function") {
+                const result = await preparable.prepare({ values, valuesBefore });
+                if (result !== undefined) {
+                    prepared.set(path.join("/"), result);
+                }
+            }
+
+            const container = field as unknown as Partial<IFieldWithSubFields>;
+            if (typeof container.getSubSchema !== "function") continue;
+
+            const childValues = this._asValueMap(values?.[fieldName]);
+            const childBefore = this._asValueMap(valuesBefore?.[fieldName]);
+            if (!childValues && !childBefore) continue; // nothing to resolve below
+
+            const subFields = container.getSubSchema().fields;
+
+            // Entry containers hold ONE synthetic `items` field and stamp each
+            // entry's path with its index/key at validate time — mirror that.
+            // `fieldType` lives on the class, instances only serialize it.
+            const fieldType = (field.constructor as { fieldType?: string }).fieldType;
+            if (fieldType === "multiple" || fieldType === "keyValue") {
+                const item = subFields.items;
+                if (!item) continue;
+                const keys = new Set([...Object.keys(childValues ?? {}), ...Object.keys(childBefore ?? {})]);
+                for (const key of keys) {
+                    await this._collectPreparations(
+                        { [key]: item },
+                        path,
+                        childValues,
+                        childBefore,
+                        prepared,
+                    );
+                }
+                continue;
+            }
+
+            // Keyed containers (document, block): sub-fields sit under their own
+            // names, one level down.
+            await this._collectPreparations(subFields, path, childValues, childBefore, prepared);
+        }
+    }
+
+
+    /** Arrays included: entry containers read their entries by index key. */
+    private _asValueMap(value: unknown): IValues | undefined {
+        return value !== null && typeof value === "object" ? value as IValues : undefined;
     }
 
 

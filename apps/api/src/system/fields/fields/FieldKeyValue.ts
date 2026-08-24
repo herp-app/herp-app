@@ -200,7 +200,9 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
             for (let [index, valueToUpdate] of Object.entries(updated)) {                
                 // both has the index so we have to check for protections by using a schema with a single field.
                 const tmpSchema = this._itemsSchema;
-                tmpSchema.setPath([...this._path, index]);
+                // Stamp the ITEM FIELD like the create loop does — stamping the
+                // schema would give every nested path a bogus "items" segment.
+                tmpSchema.fields.items.setPath([...this._path, index]);
 
                 // apply all field related protections
                 if (this._protectedIndexes.hasOwnProperty(index)) {

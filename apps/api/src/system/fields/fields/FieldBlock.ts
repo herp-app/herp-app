@@ -1,4 +1,4 @@
-import type { IFieldWithSubFields, ISchema, IValidationOptions } from '../../schemas/ISchema.js';
+import type { FieldPath, IFieldWithSubFields, ISchema, IValidationOptions } from '../../schemas/ISchema.js';
 import type { IValues } from '../BaseCollection.js';
 import type { IFieldBlock as IFieldBlockBase } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
@@ -304,5 +304,17 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
     public getSubSchema(): Schema {
         return this.fields;
+    }
+
+    /**
+     * The block validates its branch FIELDS directly against the internal
+     * branch schema (not only through the per-branch schema copies built in
+     * `validate`), so that schema has to move along with the block's own
+     * position — otherwise nested branch fields keep root-relative paths and
+     * report errors (and read `prepared` results) at the wrong place.
+     */
+    public setPath(path: FieldPath): void {
+        super.setPath(path);
+        this._fields.setPath(path);
     }
 }
