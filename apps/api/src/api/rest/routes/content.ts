@@ -104,6 +104,13 @@ export function routeContent(fastify: FastifyInstance) {
             },
         },
         handler: async function (request, reply) {
+            // The id carries its own type — a URL whose segments do not match it
+            // would otherwise silently serve whatever record the hid names.
+            const { bundleName, entityName, id } = request.params;
+            if (!id.startsWith(`Content__${bundleName}__${entityName}.`)) {
+                reply.status(404).send({ message: `The id does not belong to "${bundleName}/${entityName}".` });
+                return;
+            }
             const result = await ContentResolver.getInstance().getEffectiveSchema({
                 user: request.User,
                 hid: request.params.id,

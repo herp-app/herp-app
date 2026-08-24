@@ -6,7 +6,8 @@ import type { IFilter } from "../system/filters/Filter.js";
 import type { Populate } from "../system/schemas/Population.js";
 import ContentService from "../system/content/ContentService.js";
 import { composeEffectiveSchema } from "herp-types";
-import type { ISchema as ISchemaBase } from "herp-types";
+import type { IDynamicSchemaSource, ISchema as ISchemaBase } from "herp-types";
+import SchemaCache from "../system/schemas/SchemaCache.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import { getHid } from "../system/utils/helper.js";
 import PermissionService from "../system/permissions/PermissionService.js";
@@ -639,12 +640,16 @@ class ContentResolver {
             contentToUpdate = {updatedBy: user.values, updatedAt: new Date(), ...contentToUpdateWithPermission};
         }
 
-        // perform the update with a schema
+        // perform the update with a schema. Preparation and the sub-schema cache
+        // are shared with ContentService.update below, so the whole REST update
+        // resolves each runtime schema source once and builds each sub-schema once.
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-        const contentUpdateData = await schema.buildPrepared(contentToUpdate, loadedContent.values);
+        const prepared = await schema.prepare(contentToUpdate, loadedContent.values);
+        const schemaCache = new SchemaCache();
+        const contentUpdateData = schema.build(contentToUpdate, loadedContent.values, { prepared, schemaCache });
 
         // perform the update and getting the complete data without handling permission back
-        const updatedContent = await ContentService.getInstance().update(id, contentUpdateData);
+        const updatedContent = await ContentService.getInstance().update(id, contentUpdateData, { prepared, schemaCache });
         const contentToReturnWithPermission = PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(updatedContent);
 
         // Trigger events over Socket. `payload.data` carries before/after so
@@ -765,7 +770,7 @@ class ContentResolver {
         const own = (content?.[fieldName] ?? {}) as ISchemaBase;
 
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-        const field = schema?.fields?.[fieldName] as { inheritFrom?: { referenceField: string; schemaField: string } } | undefined;
+        const field = schema?.fields?.[fieldName] as { inheritFrom?: IDynamicSchemaSource } | undefined;
 
         const inheritFrom = field?.inheritFrom;
         if (!inheritFrom) return { own, inherited: {}, schema: own };

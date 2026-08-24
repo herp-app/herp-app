@@ -1,6 +1,6 @@
 import type { IBundle } from "../bundles/Bundle.js";
 import type { IEntityPopulated } from "../entities/Entity.js";
-import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
+import type { ISchemaValidationOptions, PreparedFieldValues } from "../schemas/ISchema.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { Populate } from "../schemas/Population.js";
 import type { Hid } from "herp-types";
@@ -222,16 +222,21 @@ class ContentService {
      * @return {*}  {Content}
      * @memberof ContentService
      */
-    async update(id: string, content: Content): Promise<Content> {
+    async update(id: string, content: Content, options?: { prepared?: PreparedFieldValues; schemaCache?: SchemaCache }): Promise<Content> {
         const schema = this._getSchema(content.bundle, content.entity);
         if (schema) {
             // One preparation pass for both validations — fields with a runtime
             // schema (see Schema.prepare) would otherwise fail this strict
-            // re-validation, and resolving twice would re-read the source.
-            const prepared = await schema.prepare(content.values);
-            const contentToUpdate = schema.build(content.values, undefined, { prepared });
+            // re-validation, and resolving twice would re-read the source. A
+            // caller that already prepared (ContentResolver.updateContent) hands
+            // its pass down, so one REST update resolves each source only once.
+            const prepared = options?.prepared ?? await schema.prepare(content.values);
+            // Shared across both builds: runtime sub-schemas are constructed once
+            // per operation instead of once per build (see the fields' cacheKey).
+            const schemaCache = options?.schemaCache ?? new SchemaCache();
+            const contentToUpdate = schema.build(content.values, undefined, { prepared, schemaCache });
             const contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate);
-            return schema.build(contentUpdated, undefined, { prepared }); // No SaveLoad here because the freshly updated content has to be valid strict!
+            return schema.build(contentUpdated, undefined, { prepared, schemaCache }); // No SaveLoad here because the freshly updated content has to be valid strict!
         } else {
             throw new Error("Schema not found");
         }
