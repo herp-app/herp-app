@@ -2,6 +2,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import Schema from '../system/schemas/Schema.js';
 import mongoose from 'mongoose';
 import BaseCollection from '../system/fields/BaseCollection.js';
+import Filter from '../system/filters/Filter.js';
+import FilterSchema from '../system/filters/FilterSchema.js';
 import MongoAdapter from './MongoAdapter.js';
 
 let mongoServer: MongoMemoryServer;
@@ -314,6 +316,75 @@ describe('Mongo Adapter Tests', () => {
             await expect(
                 MongoAdapter.getInstance().findDocuments(versionsCollection, simpleSchema),
             ).rejects.toBeTruthy();
+        });
+    });
+
+
+    describe('built-filter guard', () => {
+        // The bug shape: a hand-written object cast into the Filter position.
+        // It carries no `values`, so the adapter used to walk an EMPTY filter —
+        // findDocuments silently returned everything, countDocuments crashed.
+        const fakeFilter = { _hid: "", fields: { name: { $eq: "Hans" } } } as unknown as Filter;
+
+        it('findDocuments refuses a hand-written filter object', async () => {
+            await expect(
+                MongoAdapter.getInstance().findDocuments(collectionName, simpleSchema, { filter: fakeFilter }),
+            ).rejects.toThrow(/without built values/);
+        });
+
+        it('countDocuments refuses a hand-written filter object', async () => {
+            await expect(
+                MongoAdapter.getInstance().countDocuments(collectionName, simpleSchema, fakeFilter),
+            ).rejects.toThrow(/without built values/);
+        });
+
+        it('deleteDocumentHard refuses a hand-written filter object', async () => {
+            await expect(
+                MongoAdapter.getInstance().deleteDocumentHard(collectionName, fakeFilter),
+            ).rejects.toThrow(/without built values/);
+        });
+
+        it('a schema-built filter narrows find/count, and soft-deleted records stay out', async () => {
+            await MongoAdapter.getInstance().createDocument(collectionName, newData);
+            await MongoAdapter.getInstance().createDocument(collectionName, newData2);
+
+            const filter = new FilterSchema(simpleSchema).build({ fields: { name: { $eq: "Hans" } } });
+            const found = await MongoAdapter.getInstance().findDocuments(collectionName, simpleSchema, { filter });
+            expect(found).toHaveLength(1);
+            expect(found[0].name).toBe("Hans");
+            expect(await MongoAdapter.getInstance().countDocuments(collectionName, simpleSchema, filter)).toBe(1);
+
+            // Soft-delete the match — the same filter must stop finding it.
+            await MongoAdapter.getInstance().deleteDocumentById(collectionName, newData._hid.toString());
+            expect(await MongoAdapter.getInstance().findDocuments(collectionName, simpleSchema, { filter })).toHaveLength(0);
+            expect(await MongoAdapter.getInstance().countDocuments(collectionName, simpleSchema, filter)).toBe(0);
+        });
+
+        it('a built filter with empty fields is a legal match-all on find/count — but never on a hard delete', async () => {
+            await MongoAdapter.getInstance().createDocument(collectionName, newData);
+            await MongoAdapter.getInstance().createDocument(collectionName, newData2);
+
+            const empty = new FilterSchema(simpleSchema).build({ fields: {} });
+            expect(await MongoAdapter.getInstance().findDocuments(collectionName, simpleSchema, { filter: empty })).toHaveLength(2);
+            // countDocuments used to crash on this ("Cannot convert undefined
+            // or null to object"); an explicit empty filter counts everything.
+            expect(await MongoAdapter.getInstance().countDocuments(collectionName, simpleSchema, empty)).toBe(2);
+            // A hard delete over an empty filter would wipe the collection.
+            await expect(
+                MongoAdapter.getInstance().deleteDocumentHard(collectionName, empty),
+            ).rejects.toThrow(/empty filter/);
+        });
+
+        it('deleteDocumentHard with a built filter removes exactly the matches', async () => {
+            await MongoAdapter.getInstance().createDocument(collectionName, newData);
+            await MongoAdapter.getInstance().createDocument(collectionName, newData2);
+
+            const filter = new FilterSchema(simpleSchema).build({ fields: { name: { $eq: "Hans" } } });
+            await MongoAdapter.getInstance().deleteDocumentHard(collectionName, filter);
+
+            const remaining = await MongoAdapter.getInstance().findDocuments(collectionName, simpleSchema);
+            expect(remaining).toHaveLength(1);
+            expect(remaining[0].name).toBe("Tobias");
         });
     });
 });

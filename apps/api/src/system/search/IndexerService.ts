@@ -4,6 +4,7 @@ import type { SearchEngine } from "./SearchEngine.js";
 import EventLogService from "../eventLogs/EventLogService.js";
 import EntityService from "../entities/EntityService.js";
 import ContentService from "../content/ContentService.js";
+import FilterService from "../filters/FilterService.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { consoleError, consoleLog } from "../utils/helper.js";
 import { getSearchEngine } from "./SearchEngineFactory.js";
@@ -142,10 +143,17 @@ export default class IndexerService {
             if (!search?.enabled) {
                 continue;
             }
+            // Built from the entity's filter schema — a hand-written object
+            // carries no `values` and the adapter refuses it (it used to
+            // silently query UNFILTERED here, reindexing every record of the
+            // referrer type instead of the actual referrers).
+            const filter = FilterService.getInstance()
+                .getFilterSchema(ContentService.getInstance().getContentSchemaByName(referrer.bundle, referrer.entity))
+                .build({ fields: { [referrer.fieldPath]: { $eq: hid } } });
             let skip = 0;
             for (;;) {
                 const page = await ContentService.getInstance().get(referrer.bundle, referrer.entity, {
-                    filter: { fields: { [referrer.fieldPath]: { $eq: hid } } } as any,
+                    filter,
                     limit: 500,
                     skip,
                 });

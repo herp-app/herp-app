@@ -9,6 +9,7 @@ import { eachFieldDeep, eachFieldValueDeep } from '../system/schemas/SchemaUtils
 import _ from 'lodash';
 import HerpId from '../system/utils/idProvider/IdProvider.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
+import DataError from '../system/systemLogMessages/DataError.js';
 import type { IFieldWithSubFields } from '../system/schemas/ISchema.js';
 import FieldReference from '../system/fields/fields/FieldReference.js';
 import FieldAsset from '../system/fields/fields/FieldAsset.js';
@@ -307,6 +308,27 @@ class MongoAdapter implements StorageAdapter {
             const idParts = asString.split('.');
             const id = idParts.length === 2 ? idParts[1] : idParts[0];
             return new Mongoose.Types.ObjectId(id);
+    }
+
+    /**
+     * Refuses a filter that is not a schema-BUILT {@link Filter}: hand-written
+     * objects cast into the parameter carry no `values`, the value walk in
+     * {@link _addMongoId} then produces an EMPTY mongo query, and the call
+     * silently matches EVERYTHING (or crashed on the count) — the dangerous
+     * half of the fake-filter bug. Passing no filter at all stays legal and
+     * unfiltered, and a REAL built filter with empty `fields` is a legal
+     * explicit match-all (build may even strip the empty `fields` document
+     * from its values, so instance identity — not value shape — is the
+     * reliable signal). Build filters with
+     * `FilterService.getFilterSchema(schema).build(...)`.
+     */
+    private _assertBuiltFilter(filter: Filter, method: string): void {
+        if (!(filter instanceof Filter)) {
+            throw new DataError({
+                message: `MongoAdapter.${method} received a filter without built values — create it with FilterService.getFilterSchema(schema).build(...) instead of casting a plain object.`,
+                source: "MongoAdapter",
+            });
+        }
     }
 
     private _addMongoId(baseCollection: BaseCollection): IValues {
@@ -626,6 +648,7 @@ class MongoAdapter implements StorageAdapter {
 
         let filter: FilterQuery = {};
         if (args?.filter) {
+            this._assertBuiltFilter(args.filter, "findDocuments");
             const filterValuesChanged: IValues = this._addMongoId(args.filter);
             let filterValues: IValues = {};
             if (filterValuesChanged.fields) {
@@ -682,16 +705,21 @@ class MongoAdapter implements StorageAdapter {
 
         let filter: FilterQuery = {};
         if (filterQuery) {
+            this._assertBuiltFilter(filterQuery, "countDocuments");
             const filterValuesChanged: IValues = this._addMongoId(filterQuery);
             let filterValues: IValues = {};
-            for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
-                
-                const omittedValue = typeof value === "object" ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
-                if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
-                    continue;
-                }
+            // A built filter with EMPTY fields walks to no values at all —
+            // legal match-all, like on findDocuments (used to crash here).
+            if (filterValuesChanged.fields) {
+                for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
 
-                filterValues[key] = omittedValue;
+                    const omittedValue = typeof value === "object" ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
+                    if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
+                        continue;
+                    }
+
+                    filterValues[key] = omittedValue;
+                }
             }
             filter = filterValues;
         }
@@ -789,9 +817,10 @@ class MongoAdapter implements StorageAdapter {
 
         let filter: FilterQuery = {};
         if (filterSet) {
+            this._assertBuiltFilter(filterSet, "deleteDocumentHard");
             const filterValuesChanged: IValues = this._addMongoId(filterSet);
             let filterValues: IValues = {};
-            for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
+            for (const [key, value] of Object.entries(filterValuesChanged.fields ?? {})) {
                 const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
                 if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
                     continue;
@@ -800,6 +829,16 @@ class MongoAdapter implements StorageAdapter {
                 filterValues[key] = omittedValue;
             }
             filter = filterValues;
+        }
+
+        // A hard delete over an EMPTY filter would wipe the whole collection.
+        // No caller legitimately wants that through this method (they build
+        // narrowing filters) — refuse loudly instead of matching all.
+        if (Object.keys(filter).length === 0) {
+            throw new DataError({
+                message: `MongoAdapter.deleteDocumentHard on "${collectionName}" received an empty filter — refusing to hard-delete the whole collection.`,
+                source: "MongoAdapter",
+            });
         }
 
         const selectedModel = this._modelsFor(store).get(collectionName);
