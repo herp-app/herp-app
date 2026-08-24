@@ -171,6 +171,13 @@ export default class FieldSchema extends Field {
         // validate each subfield
         if (validationMode !== ValidationMode.update && output) {
             for (const [fieldName, fieldConfiguration]of Object.entries(output)) {
+                if (!fieldConfiguration || typeof fieldConfiguration !== "object" || Array.isArray(fieldConfiguration)) {
+                    throw new ValidationError({
+                        path: [...this._path, fieldName],
+                        message: "is not a field definition.",
+                        schemaName: this.name,
+                    });
+                }
                 const fieldSchema = FieldIndex.find(field => field.fieldType === fieldConfiguration.fieldType);
                 if (fieldSchema) {
                     const joiFieldValidation = fieldSchema.schemaRaw.validate(fieldConfiguration);
@@ -190,7 +197,6 @@ export default class FieldSchema extends Field {
                         message: "has a wrong type.",
                     });
                 }
-                FieldIndex.map(classes => classes.schema);
             }
         }
 
@@ -202,7 +208,11 @@ export default class FieldSchema extends Field {
             }
         }
 
-        output = _.merge(valueBeforeUpdate, output, protectedValues);
+        // Merge INTO A FRESH object: `valueBeforeUpdate` is the caller's loaded
+        // record and must not be mutated. The merge-with-before semantics stay —
+        // config schemas are written whole through MigrationService, deletion
+        // happens by rewriting the yml, never through this update path.
+        output = _.merge({}, valueBeforeUpdate, output, protectedValues);
 
         if (Object.keys(output).length === 0) {
             return undefined;

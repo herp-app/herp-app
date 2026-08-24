@@ -240,4 +240,51 @@ describe("FieldDynamicDocumentSchema", () => {
         });
     });
 
+
+    describe("update", () => {
+
+        const UPDATE = { validationMode: ValidationMode.update };
+
+        it("persists a deleted entry — the payload replaces the stored map", () => {
+            // The widget always sends the FULL remaining map; merging the stored
+            // value back in would resurrect exactly what the author deleted.
+            const field = makeField();
+            const before = { width: entry("number"), material: entry("string") };
+
+            const output = field.validate(UPDATE, { width: entry("number") }, before) as Record<string, IField>;
+
+            expect(Object.keys(output)).toEqual(["width"]);
+        });
+
+
+        it("persists a removed sub-key of an entry", () => {
+            const field = makeField();
+            const before = { width: entry("number", { options: { min: 0, max: 100 } }) };
+
+            const output = field.validate(UPDATE, { width: entry("number", { options: { min: 0 } }) }, before) as Record<string, IField>;
+
+            expect((output.width as { options?: { max?: number } }).options?.max).toBeUndefined();
+        });
+
+
+        it("never mutates the stored value it was given", () => {
+            // `valueBeforeUpdate` is the caller's loaded record — the update
+            // event builds its before-snapshot from it AFTER the build.
+            const field = makeField();
+            const before = { width: entry("number"), material: entry("string") };
+            const beforeSnapshot = JSON.parse(JSON.stringify(before));
+
+            field.validate(UPDATE, { width: entry("number") }, before);
+
+            expect(before).toEqual(beforeSnapshot);
+        });
+    });
+
+
+    it("rejects a null entry as a validation error, not a crash", () => {
+        const field = makeField();
+
+        expect(() => field.validate(CREATE, { broken: null })).toThrow(/not a field definition/);
+    });
+
 });

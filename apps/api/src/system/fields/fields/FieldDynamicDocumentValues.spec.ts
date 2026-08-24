@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import type { ISchema as ISchemaBase } from "herp-types";
+import type { ISchema as ISchemaBase, IValues as IValuesBase } from "herp-types";
 import type { PreparedFieldValues } from "../../schemas/ISchema.js";
 import type { IPreparedDynamicSchema } from "./FieldDynamicDocumentValues.js";
 
@@ -140,6 +140,74 @@ describe("FieldDynamicDocumentValues", () => {
 
             expect(() => field.validate({ validationMode: CREATE, prepared: preparedFor(field) }, undefined))
                 .toThrow(/required/);
+        });
+
+
+        it("enforces required on CREATE only — a legacy record stays updatable", () => {
+            // A record written before the field became required carries no value;
+            // an update (or the soft delete built on it) must not fail on that.
+            const field = makeField(undefined, false);
+
+            expect(field.validate(
+                { validationMode: ValidationMode.update, prepared: preparedFor(field) },
+                undefined,
+                undefined,
+            )).toBeUndefined();
+        });
+
+
+        it("stamps sub-schema errors with the field's own path", () => {
+            const field = makeField();
+            field.setPath(["attributeValues"]);
+
+            try {
+                field.validate({ validationMode: CREATE, prepared: preparedFor(field) }, { width: "not a number" });
+                throw new Error("expected a ValidationError");
+            } catch (error) {
+                expect((error as { path: Array<string> }).path).toEqual(["attributeValues", "width"]);
+            }
+        });
+
+
+        it("applies a configured default on create and validates it like a value", () => {
+            const field = new FieldDynamicDocumentValues({
+                _hid: "Field__dynamicDocumentValues.60225da27a5b7d4bff0bf776",
+                type: "field",
+                bundle: BUNDLE,
+                name: "attributeValues",
+                label: "Attributes",
+                fieldType: "dynamicDocumentValues",
+                optional: true,
+                schemaSource: { referenceField: "product", schemaField: "attributes" },
+                // As a yml default arrives: a plain value map, no _hid.
+                defaultValue: { width: 500 } as unknown as IValuesBase,
+            });
+
+            const output = field.validate(
+                { validationMode: CREATE, prepared: preparedFor(field) },
+                undefined,
+            ) as Record<string, unknown>;
+
+            expect(output).toEqual({ width: 500 });
+        });
+
+
+        it("builds the runtime sub-schema once per cache and again when the revision changes", async () => {
+            const { default: SchemaCache } = await import("../../schemas/SchemaCache.js");
+            const field = makeField();
+            const schemaCache = new SchemaCache();
+            const setSchema = jest.spyOn(schemaCache, "setSchema");
+
+            field.validate({ validationMode: CREATE, prepared: preparedFor(field), schemaCache }, { width: 1 });
+            field.validate({ validationMode: CREATE, prepared: preparedFor(field), schemaCache }, { width: 2 });
+            expect(setSchema).toHaveBeenCalledTimes(1);
+
+            // A new source revision means a new cache key — the schema rebuilds.
+            const nextRevision: PreparedFieldValues = new Map([[field.path.join("/"), {
+                sourceHid: PRODUCT_HID, cacheKey: `${PRODUCT_HID}:rev2`, schema: PRODUCT_SCHEMA,
+            }]]);
+            field.validate({ validationMode: CREATE, prepared: nextRevision, schemaCache }, { width: 3 });
+            expect(setSchema).toHaveBeenCalledTimes(2);
         });
     });
 

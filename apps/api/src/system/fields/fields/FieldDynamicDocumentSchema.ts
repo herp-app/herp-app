@@ -298,6 +298,14 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
             }
 
             for (const [fieldName, fieldConfiguration] of Object.entries(output)) {
+                if (!fieldConfiguration || typeof fieldConfiguration !== "object" || Array.isArray(fieldConfiguration)) {
+                    throw new ValidationError({
+                        path: [...this._path, fieldName],
+                        message: "is not a field definition.",
+                        schemaName: this.name,
+                    });
+                }
+
                 const fieldSchema = FieldIndex.find(field => field.fieldType === fieldConfiguration.fieldType);
                 if (!fieldSchema) {
                     throw new ValidationError({
@@ -330,7 +338,13 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
             }
         }
 
-        output = _.merge(valueBeforeUpdate, output, protectedValues);
+        // REPLACE semantics, deliberately: the authoring widget always sends the
+        // full remaining map, so merging the stored value back in would
+        // resurrect every deleted entry (and every removed sub-key). Only
+        // protected paths are carried over — and into a FRESH object, because
+        // `valueBeforeUpdate` is the caller's loaded record: mutating it would
+        // corrupt the before-snapshot the update event is built from.
+        output = _.merge({}, output, protectedValues);
 
         if (Object.keys(output).length === 0) {
             return undefined;

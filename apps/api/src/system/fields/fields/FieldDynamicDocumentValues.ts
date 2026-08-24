@@ -1,6 +1,6 @@
 import type { IValues } from "../BaseCollection.js";
 import type { IFieldPreparation, IFieldWithPreparation, ISchema as ISchemaInternal, IValidationOptions } from "../../schemas/ISchema.js";
-import type { IFieldDynamicDocumentValues as IFieldDynamicDocumentValuesBase, ISchema as ISchemaBase } from "herp-types";
+import type { IDynamicSchemaSource, IFieldDynamicDocumentValues as IFieldDynamicDocumentValuesBase, ISchema as ISchemaBase } from "herp-types";
 import { composeEffectiveSchema } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import type { Hid } from "herp-types";
@@ -107,6 +107,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         } catch {
             return undefined; // malformed/unreadable source — validate decides how to react
         }
+        if (!content) return undefined;
 
         // A source that defines NOTHING of its own is not the same as no source:
         // a product may inherit every attribute from its product type, and the
@@ -114,7 +115,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         // here made that record unusable — the values field reported "no schema
         // could be resolved" for a perfectly configured product, because the
         // inheritance branch was never reached.
-        const ownValue = content?.values?.[this.schemaSource.schemaField];
+        const ownValue = content.values?.[this.schemaSource.schemaField];
         const own = (ownValue && typeof ownValue === "object" ? ownValue : {}) as ISchemaBase;
 
         const revision = content.values.updatedAt instanceof Date
@@ -125,7 +126,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         // product type). Composition happens HERE rather than in storage, so
         // each record keeps only what it defines itself and a change to the
         // inherited schema reaches every record without touching them.
-        const inheritance = (content.schema?.fields?.[this.schemaSource.schemaField] as { inheritFrom?: { referenceField: string; schemaField: string } } | undefined)?.inheritFrom;
+        const inheritance = (content.schema?.fields?.[this.schemaSource.schemaField] as { inheritFrom?: IDynamicSchemaSource } | undefined)?.inheritFrom;
         if (!inheritance) {
             return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: own };
         }
@@ -210,8 +211,21 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         const isAuthoring = validationMode === ValidationMode.create || validationMode === ValidationMode.update;
         const prepared = validationOptions.prepared?.get(this._path.join("/")) as IPreparedDynamicSchema | undefined;
 
+        // A configured default behaves like on every other field type — and then
+        // runs through the resolved schema below instead of bypassing it.
+        if (
+            validationMode !== ValidationMode.update
+            && this.defaultValue !== undefined
+            && value === undefined
+            && valueBeforeUpdate === undefined
+        ) {
+            value = this.defaultValue;
+        }
+
         if (isEmptyValue(value)) {
-            if (isAuthoring && this.optional !== true && !this._partial) {
+            // CREATE only, like every other field type: a record written before
+            // this field became required must stay updatable (and deletable).
+            if (validationMode === ValidationMode.create && this.optional !== true && !this._partial) {
                 throw new ValidationError({
                     path: this._path,
                     message: "This field is required",
