@@ -54,8 +54,13 @@ function FieldVocabularyDefault(
     } = props;
 
     const [creating, setCreating] = useState(false);
+    /** Failure of the last "add" attempt, shown inline under the input. */
+    const [createError, setCreateError] = useState<string>();
     const { data, refetch } = useConfiguration<IVocabularyResponse>(
         field.vocabulary ? `/vocabularies/${field.vocabulary}` : undefined,
+        // Terms are data, not configuration: another user may have added or
+        // retired one since the app-wide Infinity staleTime last fetched.
+        { staleTime: 0, refetchOnMount: "always" },
     );
 
     const mayExtend = !!data?.abilities?.extend && field.options?.allowExtend !== false;
@@ -92,6 +97,7 @@ function FieldVocabularyDefault(
 
     const createTerm = useCallback(async (label: string) => {
         setCreating(true);
+        setCreateError(undefined);
         try {
             const response = await Axios.post<{ key: string }>(
                 `${Config.backend_uri}/vocabularies/${field.vocabulary}/terms`,
@@ -99,10 +105,15 @@ function FieldVocabularyDefault(
             );
             await refetch();
             onChange(response.data.key, path);
+        } catch (caught) {
+            // Surfaced inline: the server's message (a retired term, a missing
+            // permission) belongs to this input, not to a notification.
+            const response = (caught as { response?: { data?: { errorText?: string; message?: string } } })?.response?.data;
+            setCreateError(response?.errorText ?? response?.message ?? t("The value could not be added."));
         } finally {
             setCreating(false);
         }
-    }, [field.vocabulary, refetch, onChange, path]);
+    }, [field.vocabulary, refetch, onChange, path, t]);
 
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
@@ -117,8 +128,9 @@ function FieldVocabularyDefault(
                 getOptionLabel={(option) => option.label}
                 isOptionEqualToValue={(option, chosen) => option.key === chosen.key}
                 onChange={(_event, chosen) => {
+                    if (chosen?.create) return void createTerm(chosen.label);
+                    setCreateError(undefined);
                     if (!chosen) return onChange(null, path);
-                    if (chosen.create) return void createTerm(chosen.label);
                     onChange(chosen.key, path);
                 }}
                 filterOptions={(available, params) => {
@@ -147,8 +159,8 @@ function FieldVocabularyDefault(
                         label={t(field.label)}
                         size="small"
                         required={!field.optional}
-                        error={errorShow && !!error}
-                        helperText={errorShow && error ? error : undefined}
+                        error={!!createError || (errorShow && !!error)}
+                        helperText={createError ?? (errorShow && error ? error : undefined)}
                         InputProps={{
                             ...params.InputProps,
                             endAdornment: (

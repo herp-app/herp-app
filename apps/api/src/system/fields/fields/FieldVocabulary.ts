@@ -29,6 +29,19 @@ export interface IPreparedVocabulary {
 }
 
 /**
+ * Whether a vocabulary setting addresses its record by hid rather than by name.
+ *
+ * "Contains a dot" is not enough: a name is rejected with a dot on creation
+ * nowadays, but older records and hand-written yml configs are not — and
+ * mistaking such a name for a hid would silently resolve to nothing, so its
+ * fields would never have their terms checked. Only the real hid shape (type
+ * prefix plus a 24-hex object id) counts as one.
+ */
+export function isVocabularyHid(value: string): boolean {
+    return /^[A-Za-z][A-Za-z0-9_]*\.[0-9a-fA-F]{24}$/.test(value);
+}
+
+/**
  * A value from a SHARED, named list whose terms are data (see
  * `system__vocabularies`). Stores the term's stable key.
  *
@@ -36,6 +49,11 @@ export interface IPreparedVocabulary {
  * is synchronous and the list lives in a record. That also gives the semantics
  * we want for free: only WRITES check the term, so deactivating one keeps every
  * existing record readable while stopping new input from using it.
+ *
+ * Preparation covers TOP-LEVEL fields of an entity schema only — `Schema.prepare`
+ * walks the entity's own fields by design. A vocabulary field nested inside a
+ * document field therefore gets no prepared terms and validates tolerantly,
+ * exactly as if its vocabulary did not resolve.
  */
 export default class FieldVocabulary extends Field implements IFieldWithPreparation {
 
@@ -63,7 +81,7 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
             .description("Key of the value preselected on a new record. Note that this is the stored key, not the label."),
         options: Field.schemaOptions.keys({
             allowExtend: Joi.boolean().optional().label("Allow adding values")
-                .description("Lets users add a value to the list from within this field instead of only choosing an existing one. They still need the permission to extend vocabularies; this only decides whether the option is offered here at all."),
+                .description("Enabled unless switched off: users with the permission to extend vocabularies can add a value to the list from within this field. Disable to restrict this field to choosing an existing value."),
         }),
     }).id("FieldVocabulary");
 
@@ -94,8 +112,10 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
             // The setting is a REFERENCE, so it normally holds the record's hid.
             // A plain name is still accepted: fields configured before the
             // setting became a reference carry one, and a name is what a yml
-            // config is most likely to be written with by hand.
-            const isHid = this.vocabulary.includes(".");
+            // config is most likely to be written with by hand. Only the real
+            // hid shape counts as one — a merely dotted name has to fall
+            // through to the name lookup instead of resolving to nothing.
+            const isHid = isVocabularyHid(this.vocabulary);
             const record = isHid
                 ? await contentService.getByHerpId(new HerpId(this.vocabulary))
                 : (await contentService.get("system", "vocabularies", {
@@ -134,15 +154,19 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
         if (validationMode === ValidationMode.update && value === null) {
             return undefined;
         }
+        let valueToValidate = value;
         if (
             validationMode !== ValidationMode.update
             && this.defaultValue !== undefined
             && value === undefined
             && valueBeforeUpdate === undefined
         ) {
-            return this.defaultValue;
+            // Not returned as-is: the default is a configured key like any other
+            // input and passes the same term check below — a typo in the
+            // configuration must not slip into every new record.
+            valueToValidate = this.defaultValue;
         }
-        if (validationOptions.keepEmptyValues && value === null) {
+        if (validationOptions.keepEmptyValues && valueToValidate === null) {
             return null;
         }
 
@@ -156,7 +180,7 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
             joi = joi.allow("", null);
         }
 
-        const joiValidation = joi.validate(value);
+        const joiValidation = joi.validate(valueToValidate);
         if (joiValidation.error) {
             throw new ValidationError({
                 path: this._path,
@@ -174,14 +198,17 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
 
         if (isAuthoring && prepared) {
             const term = prepared.terms[key];
-            if (!term) {
+            // What the record ALREADY stores stays writable even when its term
+            // is unknown or retired — swapping the vocabulary or curating it
+            // must never lock existing records out of unrelated updates.
+            if (!term && key !== valueBeforeUpdate) {
                 throw new ValidationError({
                     path: this._path,
                     message: `"${key}" is not a value of the vocabulary "${this.vocabulary}".`,
                     schemaName: this.name,
                 });
             }
-            if (term.active === false && key !== valueBeforeUpdate) {
+            if (term && term.active === false && key !== valueBeforeUpdate) {
                 throw new ValidationError({
                     path: this._path,
                     message: `"${term.label ?? key}" is no longer offered and cannot be selected.`,

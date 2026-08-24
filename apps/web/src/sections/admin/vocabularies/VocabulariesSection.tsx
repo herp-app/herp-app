@@ -79,8 +79,15 @@ export default function VocabulariesSection() {
     const [adding, setAdding] = useState(false);
     const [error, setError] = useState<string>();
 
-    const { data, isLoading, refetch } = useConfiguration<{ data: Array<IVocabularySummary>; length: number }>("/vocabularies");
+    const { data, isLoading, refetch } = useConfiguration<{ data: Array<IVocabularySummary>; length: number }>(
+        "/vocabularies",
+        // Vocabularies are data, not configuration: terms added by users while
+        // entering data must show up on the next visit, not after a reload.
+        { staleTime: 0, refetchOnMount: "always" },
+    );
     const vocabularies = useMemo(() => data?.data ?? [], [data]);
+    /** The resolver caps the listing; anything beyond the cap is not shown. */
+    const truncated = !!data && vocabularies.length < data.length;
     const current = vocabularies.find(vocabulary => vocabulary.name === selected);
 
     const create = useCallback(async (submitted: IValues) => {
@@ -137,6 +144,12 @@ export default function VocabulariesSection() {
                                 </ListItemButton>
                             ))}
                         </List>}
+                    {truncated && <Typography variant="caption" color="text.secondary" sx={{ display: "block", p: 1.5 }}>
+                        {t("Showing the first $shown of $total vocabularies.", {
+                            "$shown": vocabularies.length,
+                            "$total": data?.length ?? 0,
+                        })}
+                    </Typography>}
                 </Paper>
 
                 <Box sx={{ flex: 1, minWidth: 0 }}>

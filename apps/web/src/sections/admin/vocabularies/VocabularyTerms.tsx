@@ -8,6 +8,7 @@ import Config from "../../../Config";
 import T, { useT } from "../../../components/translation/Translation";
 import { useSystemLogMessage } from "../../../components/systemLogMessages/SystemLogMessagesContext";
 import { clientMessage } from "../../../components/systemLogMessages/utils";
+import { localFieldHid } from "../../../utils/localFieldHid";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 const TERMS_FORM_HID = "Form.6a87db54d2fd536127cdb13a";
@@ -17,26 +18,14 @@ interface ITerm {
     active?: boolean;
 }
 
-/**
- * A field hid has to be stable across renders — the form binds its atoms to it
- * — but a term's key is the only stable thing we have. Deriving the hid from
- * the key keeps the binding put while the label is being typed.
- */
-function fieldHid(prefix: string, key: string): string {
-    let hash = 0;
-    for (let index = 0; index < key.length; index++) {
-        hash = (hash * 31 + key.charCodeAt(index)) >>> 0;
-    }
-    const tail = `${prefix}${hash.toString(16)}`.padEnd(24, "0").slice(0, 24);
-    return tail;
-}
-
 /** One `label` + `active` pair per term, keyed by the term's stable key. */
 function buildTermsSchema(terms: Record<string, ITerm>): ISchema {
     const schema: ISchema = {};
     for (const key of Object.keys(terms)) {
+        // Seeded hids: the form binds its atoms to the field hid, so it has to
+        // come out identical on every render for the same term.
         schema[key] = {
-            _hid: `Field__document.${fieldHid("d", key)}`,
+            _hid: localFieldHid("document", `vocabularyTerm:${key}`),
             type: "field",
             fieldType: "document",
             bundle: BUNDLE,
@@ -44,7 +33,7 @@ function buildTermsSchema(terms: Record<string, ITerm>): ISchema {
             label: key,
             fields: {
                 label: {
-                    _hid: `Field__string.${fieldHid("s", key)}`,
+                    _hid: localFieldHid("string", `vocabularyTerm:${key}:label`),
                     type: "field",
                     fieldType: "string",
                     bundle: BUNDLE,
@@ -52,7 +41,7 @@ function buildTermsSchema(terms: Record<string, ITerm>): ISchema {
                     label: "Label",
                 },
                 active: {
-                    _hid: `Field__boolean.${fieldHid("b", key)}`,
+                    _hid: localFieldHid("boolean", `vocabularyTerm:${key}:active`),
                     type: "field",
                     fieldType: "boolean",
                     bundle: BUNDLE,

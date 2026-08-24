@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
-import type { IValidationOptions, PreparedFieldValues } from "../../schemas/ISchema.js";
-import type { IPreparedVocabulary } from "./FieldVocabulary.js";
+import type { IValidationOptions, PreparedFieldValues, ValidationMode as TValidationMode } from "../../schemas/ISchema.js";
+import type { IFieldVocabulary, IPreparedVocabulary } from "./FieldVocabulary.js";
 
 const get = jest.fn<(bundle: string, entity: string, options: unknown) => Promise<unknown>>();
 const getContentSchemaByName = jest.fn(() => ({ name: "Content__system__vocabularies" }));
@@ -16,13 +16,13 @@ jest.unstable_mockModule('../../filters/FilterService.js', () => ({
     default: { getInstance: () => ({ getFilterSchema: () => ({ build }) }) },
 }));
 
-const { default: FieldVocabulary } = await import("./FieldVocabulary.js");
+const { default: FieldVocabulary, isVocabularyHid } = await import("./FieldVocabulary.js");
 const { ValidationMode } = await import("../../schemas/ISchema.js");
 const { StorageTypes } = await import("../../../adapters/MongoAdapter.js");
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
-function makeField(options?: Record<string, unknown>, optional = true, vocabulary = "colours") {
+function makeField(options?: Record<string, unknown>, optional = true, vocabulary = "colours", extra?: Partial<IFieldVocabulary>) {
     return new FieldVocabulary({
         _hid: "Field__vocabulary.6a87d8c19bc876ae4968eaac",
         type: "field",
@@ -33,6 +33,7 @@ function makeField(options?: Record<string, unknown>, optional = true, vocabular
         vocabulary,
         optional,
         ...(options ? { options } : {}),
+        ...(extra ?? {}),
     });
 }
 
@@ -47,7 +48,7 @@ function preparedFor(field: { path: Array<string> }, terms: IPreparedVocabulary[
     return prepared;
 }
 
-function optionsFor(validationMode: number, prepared?: PreparedFieldValues): IValidationOptions {
+function optionsFor(validationMode: TValidationMode, prepared?: PreparedFieldValues): IValidationOptions {
     return { validationMode, prepared } as unknown as IValidationOptions;
 }
 
@@ -106,6 +107,27 @@ describe("FieldVocabulary", () => {
 
             expect(await makeField().prepare({} as never)).toBeUndefined();
         });
+
+        it("resolves a dotted NAME by name — only the real hid shape addresses by hid", async () => {
+            get.mockResolvedValue({ data: [{ values: { terms: TERMS } }] });
+
+            const prepared = await makeField(undefined, true, "colours.v2").prepare({} as never);
+
+            expect(prepared).toEqual({ terms: TERMS });
+            expect(getByHerpId).not.toHaveBeenCalled();
+            expect(build).toHaveBeenCalledWith({ fields: { name: { $eq: "colours.v2" } } });
+        });
+    });
+
+    describe("isVocabularyHid", () => {
+
+        it("matches only the real hid shape: type prefix plus 24-hex id", () => {
+            expect(isVocabularyHid("Content__system__vocabularies.6a87d7cc524043544ee0521a")).toBe(true);
+            expect(isVocabularyHid("colours")).toBe(false);
+            expect(isVocabularyHid("colours.v2")).toBe(false);
+            expect(isVocabularyHid("colours.6a87d7cc524043544ee0521")).toBe(false); // 23 hex
+            expect(isVocabularyHid(".6a87d7cc524043544ee0521a")).toBe(false); // no type
+        });
     });
 
     describe("validate", () => {
@@ -138,6 +160,44 @@ describe("FieldVocabulary", () => {
             const result = field.validate(optionsFor(ValidationMode.update, preparedFor(field)), "mossGreen", "mossGreen");
 
             expect(result).toBe("mossGreen");
+        });
+
+        it("keeps a stored key the vocabulary no longer knows, so swapping the list does not block every update", () => {
+            const field = makeField();
+
+            const result = field.validate(optionsFor(ValidationMode.update, preparedFor(field)), "chartreuse", "chartreuse");
+
+            expect(result).toBe("chartreuse");
+        });
+
+        it("still rejects an unknown key when it is NEW input, not the stored value", () => {
+            const field = makeField();
+
+            expect(() => field.validate(optionsFor(ValidationMode.update, preparedFor(field)), "chartreuse", "signalRed"))
+                .toThrow(/not a value of the vocabulary "colours"/);
+        });
+
+        it("checks a configured defaultValue like typed input on create", () => {
+            const field = makeField(undefined, true, "colours", { defaultValue: "chartreuse" });
+
+            expect(() => field.validate(optionsFor(ValidationMode.create, preparedFor(field)), undefined))
+                .toThrow(/not a value of the vocabulary "colours"/);
+        });
+
+        it("applies a defaultValue the vocabulary knows", () => {
+            const field = makeField(undefined, true, "colours", { defaultValue: "signalRed" });
+
+            const result = field.validate(optionsFor(ValidationMode.create, preparedFor(field)), undefined);
+
+            expect(result).toBe("signalRed");
+        });
+
+        it("applies a defaultValue tolerantly when the vocabulary did not resolve", () => {
+            const field = makeField(undefined, true, "colours", { defaultValue: "chartreuse" });
+
+            const result = field.validate(optionsFor(ValidationMode.create), undefined);
+
+            expect(result).toBe("chartreuse");
         });
 
         it("reads a stored value back even when its term is gone entirely", () => {

@@ -11,7 +11,9 @@ const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
  * type — a new colour or finish appears during daily work, and requiring a
  * configuration change (which an `enumeration` would) for each of them is
  * absurd. Being content also means permissions, versions and the timeline
- * apply to term changes without any extra machinery.
+ * apply to term changes; the VocabularyResolver writes through ContentService
+ * (so `extend` needs no record update rights) and emits the content-change
+ * events itself.
  *
  *   - `name`  — machine name; fields reference a vocabulary by it, so several
  *               fields can share one list.

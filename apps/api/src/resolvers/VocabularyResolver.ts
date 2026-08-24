@@ -2,10 +2,12 @@ import type User from "../system/user/User.js";
 import type { IListResponse } from "herp-types";
 import PermissionService from "../system/permissions/PermissionService.js";
 import ContentService from "../system/content/ContentService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 import FilterService from "../system/filters/FilterService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import { ValidationMode } from "../system/schemas/ISchema.js";
+import { isVocabularyHid } from "../system/fields/fields/FieldVocabulary.js";
 
 const VOCABULARY_BUNDLE = "system";
 const VOCABULARY_ENTITY = "vocabularies";
@@ -97,11 +99,14 @@ class VocabularyResolver {
     private async _find(identifier: string) {
         const contentService = ContentService.getInstance();
 
-        if (identifier.includes(".")) {
+        // Only the real hid shape addresses by hid — a merely dotted string is
+        // a legacy or hand-written NAME and has to take the name lookup, or it
+        // would silently resolve to nothing.
+        if (isVocabularyHid(identifier)) {
             try {
                 return await contentService.getByHerpId(new HerpId(identifier));
             } catch {
-                return undefined; // malformed or gone — treated as "no such vocabulary"
+                return undefined; // gone — treated as "no such vocabulary"
             }
         }
 
@@ -120,24 +125,76 @@ class VocabularyResolver {
         return found?.data?.[0];
     }
 
-    /** Persists a new term map onto the vocabulary record. */
-    private async _writeTerms(user: User, id: string, terms: Record<string, IVocabularyTerm>): Promise<void> {
-        const contentService = ContentService.getInstance();
-        const loaded = await contentService.getByNameAndId({
-            bundle: VOCABULARY_BUNDLE,
-            entity: VOCABULARY_ENTITY,
-            id,
-            validationOptions: { validationMode: ValidationMode.saveLoad },
+    /** Tail of the in-flight term-write chain, per vocabulary hid. */
+    private readonly _termWrites = new Map<string, Promise<unknown>>();
+
+    /**
+     * Runs one read-modify-write of a vocabulary's terms — strictly one at a
+     * time per record (the SharedDocumentInstance patch-queue pattern).
+     *
+     * The terms live in ONE map on the record, so two writes racing each other
+     * would both read the same state and the later one would silently drop the
+     * earlier one's term. Chaining makes every write re-read the record after
+     * the previous one persisted: `change` receives the CURRENT terms, not the
+     * ones the caller looked at before entering the queue. It may return
+     * without a `terms` map to skip the write (the term existed already), and
+     * whatever it throws reaches the caller unchanged.
+     */
+    private _changeTerms<T>(
+        user: User,
+        id: string,
+        change: (current: Record<string, IVocabularyTerm>) => { terms?: Record<string, IVocabularyTerm>, result: T },
+    ): Promise<T> {
+        const run = (this._termWrites.get(id) ?? Promise.resolve()).then(async () => {
+            const contentService = ContentService.getInstance();
+            const loaded = await contentService.getByNameAndId({
+                bundle: VOCABULARY_BUNDLE,
+                entity: VOCABULARY_ENTITY,
+                id,
+                validationOptions: { validationMode: ValidationMode.saveLoad },
+            });
+
+            const outcome = change((loaded.values.terms ?? {}) as Record<string, IVocabularyTerm>);
+            if (!outcome.terms) return outcome.result;
+
+            // Snapshot BEFORE anything of the write pipeline runs — `before`
+            // must be the persisted state, not a view onto mutated values.
+            const before = loaded.cloneValues();
+
+            const schema = contentService.getContentSchemaByName(VOCABULARY_BUNDLE, VOCABULARY_ENTITY);
+            const contentToUpdate = await schema.buildPrepared({
+                terms: outcome.terms,
+                updatedBy: user.values,
+                updatedAt: new Date(),
+            } as never, loaded.values);
+
+            const updated = await contentService.update(id, contentToUpdate);
+
+            // The write goes through ContentService (see addTerm on why), so
+            // the content-change event ContentResolver would have emitted has
+            // to be emitted here — Versions and the timeline consume it, and
+            // `system__vocabularies` promises both apply to term changes.
+            EventLogService.getInstance().emit({
+                source: ["content", VOCABULARY_BUNDLE, VOCABULARY_ENTITY, updated._hid.toString()],
+                action: "update",
+                name: "content:update",
+                payload: {
+                    content: updated._hid.toString(),
+                    data: {
+                        before,
+                        after: updated.cloneValues(),
+                        actor: user._hid.toString(),
+                    },
+                },
+            });
+
+            return outcome.result;
         });
 
-        const schema = contentService.getContentSchemaByName(VOCABULARY_BUNDLE, VOCABULARY_ENTITY);
-        const contentToUpdate = await schema.buildPrepared({
-            terms,
-            updatedBy: user.values,
-            updatedAt: new Date(),
-        } as never, loaded.values);
-
-        await contentService.update(id, contentToUpdate);
+        // The stored link must survive a failing write — the caller still sees
+        // the rejection — or every later write would be dropped with it.
+        this._termWrites.set(id, run.catch(() => undefined));
+        return run;
     }
 
     /**
@@ -164,16 +221,6 @@ class VocabularyResolver {
             throw new ValidationError({ path: ["vocabulary"], message: `The vocabulary "${vocabulary}" does not exist.` });
         }
 
-        const terms = (record.values.terms ?? {}) as Record<string, IVocabularyTerm>;
-
-        const existing = Object.entries(terms).find(([, term]) =>
-            String(term?.label ?? "").trim().toLowerCase() === trimmed.toLowerCase());
-        if (existing) {
-            return { key: existing[0], label: String(existing[1]?.label ?? trimmed) };
-        }
-
-        const key = toTermKey(trimmed, Object.keys(terms));
-
         // Written through the SYSTEM layer, not through ContentResolver: the
         // permission that governs this write is `Vocabulary:extend`, checked
         // above. Going through the content resolver would additionally demand
@@ -181,9 +228,31 @@ class VocabularyResolver {
         // everyone who may add a colour would hand them the curating half
         // (renaming and retiring terms) as well, which is exactly the split
         // `extend` versus `manage` exists to prevent.
-        await this._writeTerms(user, record._hid.toString(), { ...terms, [key]: { label: trimmed, active: true } });
+        //
+        // The duplicate check runs INSIDE the serialized write: two concurrent
+        // adds must see each other's term, both for the idempotency and for
+        // the map they write back.
+        return this._changeTerms(user, record._hid.toString(), (terms) => {
+            const existing = Object.entries(terms).find(([, term]) =>
+                String(term?.label ?? "").trim().toLowerCase() === trimmed.toLowerCase());
+            if (existing) {
+                // Returning the retired key would be a dead end: the field
+                // rejects it on save, with no hint at what happened.
+                if (existing[1]?.active === false) {
+                    throw new ValidationError({
+                        path: ["label"],
+                        message: `"${String(existing[1]?.label ?? trimmed)}" was retired by a curator and is no longer offered. A vocabulary manager can reactivate it under Administration > Vocabularies.`,
+                    });
+                }
+                return { result: { key: existing[0], label: String(existing[1]?.label ?? trimmed) } };
+            }
 
-        return { key, label: trimmed };
+            const key = toTermKey(trimmed, Object.keys(terms));
+            return {
+                terms: { ...terms, [key]: { label: trimmed, active: true } },
+                result: { key, label: trimmed },
+            };
+        });
     }
 
     /**
@@ -225,6 +294,11 @@ class VocabularyResolver {
         if (!trimmedName) {
             throw new ValidationError({ path: ["name"], message: "A vocabulary needs a name." });
         }
+        // A dot is what separates a hid's type from its id, so a dotted name
+        // could never be told apart from one — it would resolve to nothing.
+        if (trimmedName.includes(".")) {
+            throw new ValidationError({ path: ["name"], message: `A vocabulary name must not contain a dot ("${trimmedName}").` });
+        }
         if (await this._find(trimmedName)) {
             throw new ValidationError({ path: ["name"], message: `A vocabulary named "${trimmedName}" already exists.` });
         }
@@ -243,6 +317,22 @@ class VocabularyResolver {
         } as never);
 
         const created = await contentService.create(content);
+
+        // Created through ContentService (gated on `manage` above), so the
+        // content-change event ContentResolver would have emitted has to be
+        // emitted here — Versions and the timeline consume it.
+        EventLogService.getInstance().emit({
+            source: ["content", VOCABULARY_BUNDLE, VOCABULARY_ENTITY, created._hid.toString()],
+            action: "create",
+            name: "content:create",
+            payload: {
+                content: created._hid.toString(),
+                data: {
+                    after: created.cloneValues(),
+                    actor: user._hid.toString(),
+                },
+            },
+        });
 
         return {
             hid: created._hid.toString(),
@@ -270,25 +360,29 @@ class VocabularyResolver {
             throw new ValidationError({ path: ["vocabulary"], message: `The vocabulary "${vocabulary}" does not exist.` });
         }
 
-        const terms = (record.values.terms ?? {}) as Record<string, IVocabularyTerm>;
-        const term = terms[key];
-        if (!term) {
-            throw new ValidationError({ path: ["key"], message: `"${key}" is not a term of "${vocabulary}".` });
-        }
-
         const trimmed = label === undefined ? undefined : String(label).trim();
         if (trimmed === "") {
             throw new ValidationError({ path: ["label"], message: "A term needs a label." });
         }
 
-        const updated: IVocabularyTerm = {
-            label: trimmed ?? term.label,
-            active: active === undefined ? term.active !== false : active,
-        };
+        // Existence is checked INSIDE the serialized write, against the state
+        // the previous write left behind — see _changeTerms.
+        return this._changeTerms(user, record._hid.toString(), (terms) => {
+            const term = terms[key];
+            if (!term) {
+                throw new ValidationError({ path: ["key"], message: `"${key}" is not a term of "${vocabulary}".` });
+            }
 
-        await this._writeTerms(user, record._hid.toString(), { ...terms, [key]: updated });
+            const updated: IVocabularyTerm = {
+                label: trimmed ?? term.label,
+                active: active === undefined ? term.active !== false : active,
+            };
 
-        return { key, label: String(updated.label ?? key), active: updated.active !== false };
+            return {
+                terms: { ...terms, [key]: updated },
+                result: { key, label: String(updated.label ?? key), active: updated.active !== false },
+            };
+        });
     }
 
     /** Terms of one vocabulary, for pickers and the manager. */

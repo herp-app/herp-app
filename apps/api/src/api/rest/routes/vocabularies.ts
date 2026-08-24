@@ -29,7 +29,9 @@ export function routeVocabularies(fastify: FastifyInstance) {
             body: {
                 type: 'object',
                 properties: {
-                    name: { type: "string" },
+                    // No dot: a dotted name would be indistinguishable from a
+                    // hid and could never be resolved again (see the resolver).
+                    name: { type: "string", pattern: "^[^.]+$" },
                     label: { type: "string" },
                 },
                 required: ["name"],
