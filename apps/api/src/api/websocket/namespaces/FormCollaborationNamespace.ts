@@ -31,7 +31,7 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
             collaborationId: roomName,
             user: socket.User,
         }).then((room) => {
-            room.join(socket.User).then(userDoc => {
+            return room.join(socket.User).then(userDoc => {
                 const initialDocument = userDoc.getDocument();
                 socket.emit("document-init", {version: userDoc.version, document: initialDocument ?? {}});
         
@@ -58,7 +58,13 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
                 // first Room opener can send default document state. Server will use this as the starting point of single source of truth
                 // you can still set document before on server side and then document-default will be ignored.
                 socket.on("document-default", (document) => {
-                    room.setInitialDocument(document);
+                    try {
+                        // Client-supplied values — a schema reject must not
+                        // escape the socket handler.
+                        room.setInitialDocument(document);
+                    } catch (error: unknown) {
+                        SystemLogMessageService.getInstance().logFromUnknownError(error);
+                    }
                 });
         
         
@@ -106,9 +112,15 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
                         // remove room data from memory
                         room.delete();
                     }
-                    
+
                 });
             });
+        }).catch((error: unknown) => {
+            // Permission denied or an unresolvable room id — the socket can
+            // never turn functional without its room, so log and drop it
+            // instead of leaving an unhandled rejection.
+            SystemLogMessageService.getInstance().logFromUnknownError(error);
+            socket.disconnect(true);
         });
 
 

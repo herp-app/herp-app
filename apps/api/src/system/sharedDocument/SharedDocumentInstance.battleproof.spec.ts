@@ -1,10 +1,16 @@
 import { jest } from '@jest/globals';
+import type { IPatchClient } from "herp-types";
+import type { ISchemaValidationOptions } from "../../system/schemas/ISchema.js";
+import type BaseCollection from "../../system/fields/BaseCollection.js";
+import type { IValues } from "../../system/fields/BaseCollection.js";
 import TestSetup from "../../../test/TestSetup.js";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import SharedDocumentInstance from "./SharedDocumentInstance.js";
 import Schema from "../../system/schemas/Schema.js";
 import ContentGenerator from "../../../test/ContentGenerator.js";
 import PermissionService from "../../system/permissions/PermissionService.js";
+import FieldDynamicDocumentValues from "../../system/fields/fields/FieldDynamicDocumentValues.js";
+import ContentService from "../../system/content/ContentService.js";
 
 const documentSchema = new Schema("Test").load({
     name: ConfigurationGenerator.fields.fieldString(),
@@ -18,6 +24,27 @@ const initialValues = {
     description: "rides on horses",
     quantity: 11,
 };
+
+/**
+ * Forces `_patch` to genuinely suspend at its schema build, so a concurrent
+ * caller gets a real window to slip into. The plain test schemas resolve
+ * their build within a single microtask, which would never expose an
+ * unserialised mutation.
+ */
+class DelayedBuildSchema extends Schema {
+    async buildPrepared(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Promise<BaseCollection> {
+        await new Promise<void>((resolve) => setTimeout(resolve, 25));
+        return super.buildPrepared(data, dataBeforeUpdate, options);
+    }
+}
+
+function delayedDocumentSchema(): Schema {
+    return new DelayedBuildSchema("Test").load({
+        name: ConfigurationGenerator.fields.fieldString(),
+        description: ConfigurationGenerator.fields.fieldString(),
+        quantity: ConfigurationGenerator.fields.fieldNumber(),
+    });
+}
 
 
 describe("SharedDocument Battle Proof Tests", () => {
@@ -1963,6 +1990,155 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             // Presence getter auch aktuell
             expect(sharedDocument.presence).toHaveLength(1);
+        });
+    });
+
+
+    // ===============================================================
+    // 16. PATCH QUEUE - serialisation under real concurrency
+    // ===============================================================
+    // WHY: `_patch` suspends at its asynchronous schema build. Every
+    // other _document/_version mutation must wait in the patch queue,
+    // or it slips into that window and the resumed build overwrites
+    // it. Every other test in this file awaits each patch before the
+    // next one, which proves nothing about that.
+    // ===============================================================
+
+    describe("Patch Queue Serialisation", () => {
+
+        it("two un-awaited overlapping patches serialise - the second sees the first's result", async () => {
+            const sharedDocument = new SharedDocumentInstance("test", delayedDocumentSchema());
+            sharedDocument.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            await sharedDocument.join(user1);
+
+            // Both fired before either resolves: the first suspends at its
+            // build, the second must wait in the queue instead of passing the
+            // version gate against the pre-patch state.
+            const first = sharedDocument.patch({
+                fromVersion: 0,
+                toVersion: 1,
+                operations: [{ op: "replace", path: "/name", value: "First" }],
+            }, user1);
+            const second = sharedDocument.patch({
+                fromVersion: 1,
+                toVersion: 2,
+                operations: [{ op: "replace", path: "/quantity", value: 42 }],
+            }, user1);
+
+            expect(await first).toBe("applied");
+            expect(await second).toBe("applied");
+
+            // No lost update: both changes survive, versions ran sequentially.
+            expect(sharedDocument.version).toBe(2);
+            expect(sharedDocument.document).toEqual({
+                ...initialValues,
+                name: "First",
+                quantity: 42,
+            });
+            expect(sharedDocument.patchHistory.map(p => [p.fromVersion, p.toVersion])).toEqual([[0, 1], [1, 2]]);
+        });
+
+
+        it("a rejected patch does not break the chain - a later patch still runs", async () => {
+            const sharedDocument = new SharedDocumentInstance("test", documentSchema);
+            sharedDocument.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            await sharedDocument.join(user1);
+
+            // No operations array: `_patch` throws outside its internal catch
+            // and the returned promise rejects - the queue itself must survive.
+            const broken = sharedDocument.patch({ fromVersion: 0, toVersion: 1 } as IPatchClient, user1);
+            const follower = sharedDocument.patch({
+                fromVersion: 0,
+                toVersion: 1,
+                operations: [{ op: "replace", path: "/quantity", value: 77 }],
+            }, user1);
+
+            await expect(broken).rejects.toBeInstanceOf(Error);
+            expect(await follower).toBe("applied");
+            expect(sharedDocument.document.quantity).toBe(77);
+        });
+
+
+        it("a schema with a preparable field accepts a patch end-to-end", async () => {
+            const bundle = "Bundle.60225c7f7b6d3248e45a5f00";
+            const productHid = "Content__masterdata__product.6124a5058788c5b5028d3391";
+
+            // The record the field's preparation pass resolves its runtime
+            // schema from - stubbed at the service seam the field loads through.
+            const productContent = {
+                values: {
+                    _hid: productHid,
+                    attributes: {
+                        width: { type: "field", bundle, name: "width", label: "Width", fieldType: "number" },
+                    },
+                    updatedAt: "rev1",
+                },
+            } as unknown;
+            test.spy(ContentService.getInstance(), "getByHerpId");
+            test.mocks.ContentService.getByHerpId.mockImplementation(async () => productContent);
+
+            const preparableSchema = new Schema("Test").load({
+                product: ConfigurationGenerator.fields.fieldString(),
+            });
+            preparableSchema.setField("attributeValues", new FieldDynamicDocumentValues({
+                _hid: "Field__dynamicDocumentValues.60225da27a5b7d4bff0bf776",
+                type: "field",
+                bundle,
+                name: "attributeValues",
+                label: "Attributes",
+                fieldType: "dynamicDocumentValues",
+                optional: true,
+                schemaSource: { referenceField: "product", schemaField: "attributes" },
+            }));
+
+            const sharedDocument = new SharedDocumentInstance("test", preparableSchema);
+            sharedDocument.setInitialDocument({ _hid: "test.6836de879d7c8de072947781", product: productHid });
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            await sharedDocument.join(user1);
+
+            // Without the preparation pass inside `_patch` this is rejected:
+            // authoring a dynamic value needs its resolved schema.
+            const result = await sharedDocument.patch({
+                fromVersion: 0,
+                toVersion: 1,
+                operations: [{ op: "add", path: "/attributeValues", value: { width: 500 } }],
+            }, user1);
+
+            expect(result).toBe("applied");
+            expect(sharedDocument.document.attributeValues).toEqual({ width: 500 });
+        });
+
+
+        it("an applyServerUpdate racing a patch does not interleave", async () => {
+            const sharedDocument = new SharedDocumentInstance("test", delayedDocumentSchema());
+            sharedDocument.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            await sharedDocument.join(user1);
+
+            // The patch suspends at its build; the server update fired into
+            // that window must wait its turn instead of mutating the state the
+            // suspended build resumes onto (which would then revert it).
+            const patched = sharedDocument.patch({
+                fromVersion: 0,
+                toVersion: 1,
+                operations: [{ op: "replace", path: "/name", value: "Patched" }],
+            }, user1);
+            const updated = sharedDocument.applyServerUpdate({ ...initialValues, quantity: 77 });
+
+            expect(await patched).toBe("applied");
+            expect(await updated).toBe(true);
+
+            // Serialised: patch first (0->1), full-replace server update
+            // second (1->2) - its state is what survives.
+            expect(sharedDocument.version).toBe(2);
+            expect(sharedDocument.document).toEqual({ ...initialValues, quantity: 77 });
+            expect(sharedDocument.patchHistory.map(p => [p.fromVersion, p.toVersion])).toEqual([[0, 1], [1, 2]]);
         });
     });
 });

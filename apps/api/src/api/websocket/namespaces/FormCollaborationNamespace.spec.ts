@@ -728,4 +728,46 @@ describe("FormCollaborationNamespace", () => {
 
     });
 
+
+    describe("error handling", () => {
+
+        it("should survive a document-default that fails the schema build", async () => {
+            const user = createUser();
+            const collaborationId = getCollaborationId();
+            const socketsMap = new Map();
+
+            const socket = await connectSocket(mockServer, user, collaborationId, socketsMap);
+
+            // renderedFields as non-object throws a ValidationError inside
+            // FormCollaborationDataSchema.build - the handler must catch it.
+            await socket.triggerEvent("document-default", { _hid: "Test.1", renderedFields: "garbage" });
+
+            const collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
+            expect(collaboration.document.renderedFields).toBeUndefined();
+
+            // The socket stays functional - a valid default still initialises.
+            await socket.triggerEvent("document-default", testDocument);
+            const renderedFields = collaboration.document.renderedFields as Record<string, { value?: unknown }>;
+            expect(renderedFields.title.value).toBe("Hello World");
+        });
+
+
+        it("should not emit document-init when the collaboration cannot be resolved", async () => {
+            const user = createUser();
+            const socketsMap = new Map();
+
+            // No form behind this id: getCollaboration rejects, which must be
+            // caught instead of surfacing as an unhandled rejection.
+            const socket = new MockSocket(user, "/formCollaboration/unresolvable", socketsMap);
+            socketsMap.set("s1", socket);
+
+            await mockServer.namespace.triggerConnection(socket);
+            await new Promise(resolve => setTimeout(resolve, 50));
+
+            expect(socket.getEmitted("document-init")).toHaveLength(0);
+            expect(socket.getEmitted("presence-update")).toHaveLength(0);
+        });
+
+    });
+
 });

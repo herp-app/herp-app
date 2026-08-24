@@ -12,6 +12,8 @@ import { stableStringify } from "herp-types/utils";
 import SharedDocumentUser from "./SharedDocumentUser.js";
 import { ValidationMode } from "../../system/schemas/ISchema.js";
 import Permission from "../../system/permissions/Permission.js";
+import ValidationError from "../../system/schemas/ValidationError.js";
+import SystemLogMessageService from "../../system/systemLogMessages/SystemLogMessageService.js";
 
 
 export interface ISyncDocumentPresent extends OverrideKeys<ISyncDocumentPresentBase, {
@@ -33,8 +35,10 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
     private _presence: ISyncDocumentPresent[] = [];
     private _version: number = 0;
     private _patchHistory: IPatchServer[] = [];
-    /** Serialises patch processing, see `patch`. */
+    /** Serialises every `_document`/`_version` mutation, see `_enqueue`. */
     private _patchQueue: Promise<unknown> = Promise.resolve();
+    /** Tasks enqueued and not yet settled — 0 means nothing can be suspended mid-mutation. */
+    private _queueDepth: number = 0;
     private readonly _maxHistory = 100;
     private _clearPresenceInterval?: NodeJS.Timeout;
     private _users: Map<string, U> = new Map();
@@ -113,12 +117,50 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
     }
 
 
+    /**
+     * Runs a `_document`/`_version` mutation strictly after everything already
+     * queued. `_patch` suspends at its schema build, so a mutator running
+     * outside the queue could slip into that window and be overwritten when
+     * the build resumes on the pre-mutation state.
+     */
+    private _enqueue<T>(task: () => T | Promise<T>): Promise<T> {
+        this._queueDepth++;
+        const run = this._patchQueue.then(task);
+        // The chain must survive a failing task, or every later one would be
+        // dropped with it.
+        this._patchQueue = run.then(
+            () => { this._queueDepth--; },
+            () => { this._queueDepth--; },
+        );
+        return run;
+    }
+
+
+    /**
+     * Sets the starting document — once, later calls no-op.
+     *
+     * Synchronous while nothing is queued (callers read `document` right after
+     * the call, and `ContextDocument` overrides this signature); with a patch
+     * in flight the write must instead wait its turn in the queue, where a
+     * failure can only be logged — no caller is left to receive it.
+     */
     public setInitialDocument(values: IValues) {
+        if (this._queueDepth === 0) {
+            this._applyInitialDocument(values);
+            return;
+        }
+
+        this._enqueue(() => this._applyInitialDocument(values)).catch((error: unknown) => {
+            SystemLogMessageService.getInstance().logFromUnknownError(error);
+        });
+    }
+
+    private _applyInitialDocument(values: IValues) {
         if (Object.keys(this._document).length <= 1) { // 1 because of _hid
             this._document = this._schema.build(values).cloneValues();
             this._version = 0;
 
-            for (const [userId, doc] of this._users.entries()) {
+            for (const [, doc] of this._users.entries()) {
                 doc.syncDocument();
             }
         }
@@ -171,11 +213,7 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
      * later one would write back a state missing the earlier one's change.
      */
     public patch(patch: IPatchClient, user: User): Promise<PatchResult> {
-        const run = this._patchQueue.then(() => this._patch(patch, user));
-        // The chain must survive a failing patch, or every later one would be
-        // dropped with it.
-        this._patchQueue = run.catch(() => undefined);
-        return run;
+        return this._enqueue(() => this._patch(patch, user));
     }
 
 
@@ -240,6 +278,12 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
             } catch (e) {
                 // patch application or validation errors reject the patch —
                 // resync the sender so its pending head does not stall.
+                // Only those two classes are expected client garbage; anything
+                // else is a schema/platform bug and must not vanish into the
+                // same silent reject.
+                if (!(e instanceof ValidationError) && !(e instanceof jsonPatch.JsonPatchError)) {
+                    SystemLogMessageService.getInstance().logFromUnknownError(e);
+                }
                 this._users.get(user._hid.toString())?.syncDocument();
                 return "rejected";
             }
@@ -254,11 +298,23 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
      * Server-authoritative document update (no client patch, no acting user):
      * live projections (e.g. workflow job traces) replace the whole document
      * here. Runs through the same schema-build + patch-history pipeline as
-     * patch(), so every joined user receives a regular document-patch (or a
-     * full sync when their history ran over). Returns false when nothing
-     * changed or the values do not build against the schema.
+     * patch() — and never inside one: with a patch suspended at its schema
+     * build the update waits its turn in the queue. While the queue is idle it
+     * runs synchronously, so publishers can observe version/document right
+     * after the call. Every joined user receives a regular document-patch (or
+     * a full sync when their history ran over). Resolves false when nothing
+     * changed or the values do not build against the schema; never rejects,
+     * so publishers may fire and forget.
      */
-    public applyServerUpdate(values: IValues): boolean {
+    public applyServerUpdate(values: IValues): Promise<boolean> {
+        if (this._queueDepth === 0) {
+            return Promise.resolve(this._applyServerUpdate(values));
+        }
+
+        return this._enqueue(() => this._applyServerUpdate(values));
+    }
+
+    private _applyServerUpdate(values: IValues): boolean {
         try {
             // No defensive input clone: build() reads the values and the
             // built document is only consumed through cloneValues() below —
@@ -295,7 +351,13 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
             // A server update that does not build against the schema is a
             // BUG in the publishing code path (clients never reach this) —
             // it must never be swallowed into a silent "nothing changed".
-            console.error(`SharedDocumentInstance "${this._name}": applyServerUpdate failed`, e);
+            SystemLogMessageService.getInstance().log({
+                message: `SharedDocumentInstance "${this._name}": applyServerUpdate failed`,
+                variant: "error",
+                source: "server",
+                readableOnUi: false,
+                details: e instanceof Error ? e.stack : String(e),
+            });
             return false;
         }
     }

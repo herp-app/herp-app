@@ -2,6 +2,7 @@ import type { IPatchClient } from "herp-types";
 import NamespaceSocket from "../NamespaceSocket.js";
 import { Socket } from "socket.io";
 import ContextResolver from "../../../resolvers/ContextResolver.js";
+import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
 
 
 /**
@@ -33,7 +34,13 @@ export default class ContextsNamespace extends NamespaceSocket {
                 : `${contextName}:${socket.User._hid.toString()}:${socket.id}`;
 
             room = ContextResolver.getInstance().createContext(contextId);
-            room.setInitialDocument({ ...document, owner: socket.User });
+            try {
+                // Client-supplied values — a schema reject must not escape the
+                // socket handler.
+                room.setInitialDocument({ ...document, owner: socket.User });
+            } catch (error: unknown) {
+                SystemLogMessageService.getInstance().logFromUnknownError(error);
+            }
 
             room.join(socket.User).then(userDoc => {
                 const initialDocument = userDoc.getDocument();
@@ -60,7 +67,11 @@ export default class ContextsNamespace extends NamespaceSocket {
                     }
 
                     if (userDoc.getDocument()) {
-                        userDoc.patch(patch);
+                        // Patches are serialised inside the document; the
+                        // client resyncs on its own when one produces no echo.
+                        userDoc.patch(patch).catch((error: unknown) => {
+                            SystemLogMessageService.getInstance().logFromUnknownError(error);
+                        });
                     }
                 });
 
@@ -85,8 +96,10 @@ export default class ContextsNamespace extends NamespaceSocket {
                         room.delete();
                     }
                 });
-            }).catch((e) => {
-                console.error("[ContextNamespace] join failed:", e);
+            }).catch((error: unknown) => {
+                // The socket can never turn functional without its room — log
+                // and drop it instead of leaving an unhandled rejection.
+                SystemLogMessageService.getInstance().logFromUnknownError(error);
                 socket.disconnect(true);
             });
         });
