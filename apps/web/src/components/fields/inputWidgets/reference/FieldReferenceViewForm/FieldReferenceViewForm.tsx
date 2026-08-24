@@ -15,6 +15,7 @@ import { getHid, getLabel } from '../../../../../utils/helper';
 import useContentById from '../../../../../utils/useContentById';
 import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
+import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
 
 export interface ReferenceOption {
     name: string;
@@ -32,8 +33,19 @@ export interface IFieldReferenceViewFormConfiguration extends IValues {
 
 function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceViewFormConfiguration>>) {
     const t = useT();
-    const {value, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, widget } = props;
+    const {value, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, widget, path } = props;
     const [open, setOpen] = React.useState(false);
+
+    // The reference filter resolves HERE, not in the modal: the modal opens its
+    // own data-context scope, and a relative path (e.g. `../product` on an
+    // embedded position) needs this field's own position. The resolved filter
+    // goes into the select view as an always-appended base filter; while it
+    // cannot resolve (the pill's `error:` case, e.g. no product picked yet) the
+    // list is BLOCKED instead of silently unfiltered.
+    const {resolved: resolvedReferenceFilter, error: referenceFilterError} = useDataContextResolver(
+        field.reference?.filter ? JSON.parse(field.reference.filter) : undefined,
+        { currentPosition: path },
+    );
     const [populate, setPopulate] = React.useState<string[]>([]);
     const {data: loadedOption, refetch: reloadOption, isLoading} = useContentById(value ? value : undefined, {populate});
     const fieldValue: ReferenceOption | null = useMemo(() => loadedOption ? {
@@ -130,8 +142,8 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
             </FormGroup>
         </OutlinedFieldset>
         <FieldEditedUsers editors={editedUsers} />
-        <ReferenceSelectionModal 
-            open={open} 
+        <ReferenceSelectionModal
+            open={open}
             title={t(`Select a {{t(${field.label})}}`)}
             handleClose={() => {
                 setOpen(false);
@@ -144,6 +156,8 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
                 onChange(val);
             }}
             value={value ? value : undefined}
+            referenceFilter={field.reference?.filter && !referenceFilterError ? resolvedReferenceFilter : undefined}
+            referenceFilterError={referenceFilterError}
         />
     </>
 }

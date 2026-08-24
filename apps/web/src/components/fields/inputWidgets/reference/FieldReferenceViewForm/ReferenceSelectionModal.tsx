@@ -1,4 +1,5 @@
 import type { TabPanelProps } from "@mui/lab";
+import type { IValues } from "herp-types";
 import type { IFieldReferenceViewFormConfiguration } from "./FieldReferenceViewForm";
 import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseHandler";
 import { TabContext, TabPanel } from "@mui/lab";
@@ -21,6 +22,10 @@ type Props = {
     configuration: IFieldReferenceViewFormConfiguration;
     onChange: (value: string) => void;
     value?: string;
+    /** Pre-resolved reference filter — appended to the select view's query. */
+    referenceFilter?: IValues;
+    /** The filter's unresolved-pill error — blocks the select list. */
+    referenceFilterError?: string;
 }
 
 const TabPanelDialog = styled(TabPanel)<TabPanelProps>(({ theme }) => ({
@@ -50,7 +55,7 @@ const ActionCard = styled(Card)(({theme}) => ({
 
 export default function ReferenceSelectionModal (props: Props) {
     const t = useT();
-    const { open, handleClose, title, configuration, onChange, value } = props;
+    const { open, handleClose, title, configuration, onChange, value, referenceFilter, referenceFilterError } = props;
     const availableKeys = Object.keys(configuration).filter(key => [...value ? ["editForm"] : [], "createForm", "selectView"].includes(key)); // add editForm field only when values for editing are available
     const defaultAction = availableKeys.length > 1 ? "setAction" : availableKeys[0];
     const [activeTab, setActiveTab] = useState(defaultAction);
@@ -142,11 +147,13 @@ export default function ReferenceSelectionModal (props: Props) {
 
 
             <TabPanelDialog value="selectView">
-                {configuration.selectView && <ReferenceSelectionView 
-                    viewId={configuration.selectView} 
-                    handleClose={close} 
+                {configuration.selectView && <ReferenceSelectionView
+                    viewId={configuration.selectView}
+                    handleClose={close}
                     onChange={handleValueChange}
                     value={value}
+                    referenceFilter={referenceFilter}
+                    referenceFilterError={referenceFilterError}
                 />}
             </TabPanelDialog>
 
