@@ -436,8 +436,18 @@ function DataContextInit(props: DataContextProviderProps & { instanceId: string 
         if (!shouldSync || !updateDocument || !instanceData) return;
         // Skip if this change originated from server
         if (instanceData === lastServerDataRef.current) return;
+        // Client-owned keys (contract `synced: false`, e.g. `currentTenant`)
+        // must never reach the shared document: their contract says the backend
+        // never receives them, and once uploaded they exist in the server copy
+        // — so the preservation guard above (`!(key in syncedDocument.data)`)
+        // stops firing and a stale arriving document rewinds a fresh publish
+        // (e.g. a just-switched tenant). Filtering keeps them local-only, which
+        // keeps the guard protecting them forever.
+        const syncableData = Object.fromEntries(
+            Object.entries(instanceData).filter(([key]) => getContract(key)?.synced !== false),
+        );
         updateDocument((doc) => {
-            doc.data = instanceData;
+            doc.data = syncableData;
         });
     }, [instanceData, shouldSync, updateDocument]);
 

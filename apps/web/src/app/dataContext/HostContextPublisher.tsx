@@ -29,10 +29,19 @@ export function HostContextPublisher({ contextSchema }: { contextSchema?: ISchem
         return out;
     }, [contextSchema]);
 
+    // Publish and clear live in SEPARATE effects: a cleanup on the publish
+    // effect would run on every schema switch and race the re-publish (a
+    // queued clear fires after the new setup and deletes what it just set).
+    // Publishing overwrites in place, so a switch needs no clear at all —
+    // only losing the schema or unmounting does.
     useEffect(() => {
-        if (!hasSchema) return;
+        if (!hasSchema) {
+            clear();
+            return;
+        }
         setContext(values, contextSchema as ISchema);
-        return () => { queueMicrotask(clear); };
-    }, [hasSchema, values, contextSchema]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [hasSchema, values, contextSchema, setContext, clear]);
+
+    useEffect(() => clear, [clear]);
     return null;
 }

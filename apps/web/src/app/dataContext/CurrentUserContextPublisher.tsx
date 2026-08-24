@@ -50,8 +50,14 @@ export default function CurrentUserContextPublisher() {
             currentUser: userHid,
             realName,
         } as unknown as IValues, schema);
-        return () => { queueMicrotask(clearContext); };
-    }, [userHid, realName, schema]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [userHid, realName, schema, setContext]);
+
+    // Clear ONLY on unmount, in a separate effect: a cleanup on the publish
+    // effect would also run when the user/realName CHANGES, where React flushes
+    // cleanup + setup in one pass — a deferred clear (queueMicrotask) then
+    // fired AFTER the fresh publish and deleted it (same latent race as the
+    // tenant publisher). A change now only overwrites the key idempotently.
+    useEffect(() => clearContext, [clearContext]);
 
     return null;
 }

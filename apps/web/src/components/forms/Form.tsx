@@ -85,9 +85,10 @@ export default function Form(props: Props) {
     const initialValues = useMemo(() => {
         if (hasValues && values) return values;
         // An expression default that nothing could resolve is no default — never
-        // hand the form a phantom entry (see pruneUnresolvedDefaults).
-        return pruneUnresolvedDefaults(resolvedDefaults ?? schemaDefaults);
-    }, [values, hasValues, schemaDefaults, resolvedDefaults])
+        // hand the form a phantom entry (see pruneUnresolvedDefaults). The
+        // schema exempts store-mode fields, whose raw template IS the value.
+        return pruneUnresolvedDefaults(resolvedDefaults ?? schemaDefaults, schema);
+    }, [values, hasValues, schemaDefaults, resolvedDefaults, schema])
 
     useEffect(() => {
         if (!publishContext) return;

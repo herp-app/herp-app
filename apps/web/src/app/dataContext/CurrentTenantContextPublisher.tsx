@@ -42,8 +42,17 @@ export default function CurrentTenantContextPublisher() {
             _hid: tenantHid,
             currentTenant: tenantHid,
         } as unknown as IValues, schema);
-        return () => { queueMicrotask(clearContext); };
-    }, [tenantHid, schema]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [tenantHid, schema, setContext]);
+
+    // Clear ONLY on unmount, in a separate effect: a cleanup on the publish
+    // effect would also run on a tenant SWITCH, where React flushes cleanup +
+    // setup in one pass — the previous deferred clear (queueMicrotask) then
+    // fired AFTER the fresh publish and deleted it, leaving every
+    // `{{context(currentTenant:...)}}` unresolved until remount. A switch now
+    // only overwrites the key idempotently; nothing ever clears mid-life.
+    // (Synchronous clear is safe: cleanups run in the commit phase, never
+    // during render. clearContext is stable per scope/store.)
+    useEffect(() => clearContext, [clearContext]);
 
     return null;
 }
