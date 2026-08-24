@@ -1,8 +1,8 @@
 import type { IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { IFieldDynamicDocumentValues } from 'herp-types';
 import { Box, FormHelperText, Typography } from '@mui/material';
-import React, { useCallback, useMemo, useRef } from 'react';
-import { isEqual } from 'lodash';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
+import { cloneDeep, isEqual } from 'lodash';
 import T, { useT } from '../../../translation/Translation';
 import Form from '../../../forms/Form';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -15,6 +15,27 @@ import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
 interface IConfiguration extends IValues {
     /** Shown while the reference that carries the schema is still empty. */
     emptyHint?: string;
+    /**
+     * Copy a referenced record's values as editable defaults while this
+     * field is still empty — e.g. an order position starting from the values
+     * of the record it references. Both entries must be set for the prefill
+     * to apply; without them the widget behaves exactly as before.
+     */
+    defaultsFrom?: {
+        /** Sibling reference field (same schema level) naming the source record. */
+        referenceField?: string;
+        /** Field on the source record whose values map is copied. */
+        valuesField?: string;
+    };
+}
+
+/**
+ * The stored map without the `_hid` the outer document machinery may attach —
+ * only the remaining keys count as content, e.g. for the "still empty" test.
+ */
+function withoutHid(values: IValues): Record<string, unknown> {
+    const { _hid: _ignored, ...rest } = values as Record<string, unknown>;
+    return rest;
 }
 
 /**
@@ -116,6 +137,89 @@ function FieldDynamicDocumentValuesDefault(
         // desynchronises every client from then on.
         onChange(next, path);
     }, [schema, onChange, path]);
+
+    // ------------------------------------------------------------------
+    // Prefill: while this field is still empty, a second sibling reference
+    // can provide editable defaults — the referenced record's own values
+    // map is copied through the resolved schema and committed like any
+    // other change. Without the configuration none of this runs.
+    // ------------------------------------------------------------------
+    const defaultsFrom = widget?.configuration?.defaultsFrom;
+    const prefillReferenceField = typeof defaultsFrom?.referenceField === 'string' ? defaultsFrom.referenceField : '';
+    const prefillValuesField = typeof defaultsFrom?.valuesField === 'string' ? defaultsFrom.valuesField : '';
+
+    // Read like the schemaSource sibling above: same level, last path
+    // segment swapped for the configured reference field.
+    const prefillReferencePath = useMemo(
+        () => [...path.slice(0, -1), prefillReferenceField].join('.'),
+        [path, prefillReferenceField],
+    );
+    const prefillReferenceState = useFormField(prefillReferencePath);
+    const prefillSourceValue = prefillReferenceField && prefillValuesField ? prefillReferenceState?.value : undefined;
+    const prefillSourceHid = getHid(prefillSourceValue) || (prefillSourceValue ? String(prefillSourceValue) : '');
+
+    const [, prefillBundle, prefillEntity] = prefillSourceHid.includes('.')
+        ? prefillSourceHid.split('.')[0].split('__')
+        : [];
+    const prefillUrl = prefillSourceHid.includes('.') && prefillBundle && prefillEntity
+        ? `/content/${prefillBundle}/${prefillEntity}/${prefillSourceHid}`
+        : undefined;
+    const { data: prefillRecord, isFetching: prefillFetching, isError: prefillError } = useConfiguration<IValues>(
+        prefillUrl,
+        // Defaults must mirror the record as it is NOW — the configuration
+        // cache never invalidates on its own (see the schema query above).
+        { staleTime: 0, refetchOnMount: 'always' },
+    );
+
+    /**
+     * The last defaults THIS widget committed, and from which record. The
+     * dividing line between "still the untouched prefill" — replaced when the
+     * prefill reference points at a different record — and "the user's data",
+     * which is never touched again for the rest of this mount.
+     */
+    const lastPrefillRef = useRef<{ sourceHid: string; values: Record<string, unknown> } | undefined>(undefined);
+
+    useEffect(() => {
+        if (!prefillUrl || !prefillValuesField || !schema) return;
+        // Only settled, fresh data: a failed fetch simply skips the prefill
+        // (never degrades the widget), an in-flight one may still serve a
+        // stale cache entry.
+        if (isFetching || prefillFetching || prefillError || !prefillRecord) return;
+        // Guards read the refs, not a render closure — `appliedRef` is
+        // updated synchronously by `handleChange`, so a value the user typed
+        // while the fetch was in flight is always visible here.
+        const own = withoutHid(appliedRef.current);
+        const last = lastPrefillRef.current;
+        // The user diverged from what we committed (even by clearing
+        // fields): their values are never touched again.
+        if (last && !isEqual(own, last.values)) return;
+        // Eligible: nothing entered yet, or still exactly the previous
+        // record's prefill while the reference now names a different record.
+        if (Object.keys(own).length > 0 && !(last && last.sourceHid !== prefillSourceHid)) return;
+        const source = prefillRecord[prefillValuesField];
+        if (!source || typeof source !== 'object' || Array.isArray(source)) return;
+        // Only keys the resolved schema declares (the same filter
+        // `handleChange` applies), never null/undefined entries. Cloned so
+        // the form never shares objects with the query cache.
+        const defaults: Record<string, unknown> = {};
+        for (const key of Object.keys(schema)) {
+            const entry = (source as Record<string, unknown>)[key];
+            if (entry !== null && entry !== undefined) defaults[key] = cloneDeep(entry);
+        }
+        if (Object.keys(defaults).length === 0) return;
+        lastPrefillRef.current = { sourceHid: prefillSourceHid, values: defaults };
+        if (isEqual(defaults, own)) return; // the new record carries identical values
+        // Committed like a foreign change, deliberately NOT via
+        // `handleChange`: the value travels up through the outer form and
+        // comes back unequal to `appliedRef`, which re-seeds the embedded
+        // form (see the seed block above) — one mechanism both shows and
+        // stores the defaults, and the echo of this commit is then
+        // recognised as our own.
+        onChange(defaults, path);
+        // `value` re-runs the guards when the outer value changes (the commit
+        // echo, a collaborator's edit); the effect reads the fresher
+        // `appliedRef` instead of the prop itself.
+    }, [prefillUrl, prefillValuesField, prefillSourceHid, prefillRecord, prefillFetching, prefillError, schema, isFetching, onChange, path, value]);
 
     const showError = !!error && errorShow;
 

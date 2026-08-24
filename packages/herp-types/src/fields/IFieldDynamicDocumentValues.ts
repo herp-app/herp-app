@@ -11,9 +11,13 @@ import type { IValues } from "../general.js";
  * Limited to ONE indirection on purpose — no deep paths, no chains.
  */
 export interface IDynamicSchemaSource {
-    /** Sibling reference field on the same schema level. */
+    /**
+     * Schema-level KEY of the sibling reference on the same level — the key
+     * the entity maps the field under, NOT the field config's `name` (the
+     * same config may hang under different keys per entity).
+     */
     referenceField: string;
-    /** Name of the `dynamicDocumentSchema` field on the referenced entity. */
+    /** Schema-level KEY of the `dynamicDocumentSchema` field on the referenced entity. */
     schemaField: string;
 }
 
