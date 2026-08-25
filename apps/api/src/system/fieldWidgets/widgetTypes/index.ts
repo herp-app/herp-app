@@ -5,6 +5,7 @@ import DisplayDynamicDocumentValuesDefault from "./dynamicDocument/DisplayDynami
 import DisplayVocabularyDefault from "./vocabulary/DisplayVocabularyDefault.js";
 import InputDynamicDocumentValuesDefault from "./dynamicDocument/InputDynamicDocumentValuesDefault.js";
 import InputVocabularyDefault from "./vocabulary/InputVocabularyDefault.js";
+import InputVocabularyMultipleTags from "./vocabulary/InputVocabularyMultipleTags.js";
 import DisplayAssetDefault from "./asset/DisplayAssetDefault.js";
 import DisplayAssetImage from "./asset/DisplayAssetImage.js";
 import DisplayAssetMultipleDefault from "./asset/DisplayAssetMultipleDefault.js";
@@ -187,6 +188,7 @@ const widgetList: Array<IFieldWidgetType> = [
 
     // vocabulary
     InputVocabularyDefault,
+    InputVocabularyMultipleTags,
     DisplayVocabularyDefault,
 ];
 
