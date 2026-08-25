@@ -1,5 +1,5 @@
 import type { IValues } from "../BaseCollection.js";
-import type { IFieldPreparation, IFieldWithPreparation, ISchema as ISchemaInternal, IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldPreparation, IFieldWithPreparation, ISchema as ISchemaInternal, IValidationOptions, PreparedFieldValues } from "../../schemas/ISchema.js";
 import type { IDynamicSchemaSource, IFieldDynamicDocumentValues as IFieldDynamicDocumentValuesBase, ISchema as ISchemaBase } from "herp-types";
 import { composeEffectiveSchema } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
@@ -28,6 +28,12 @@ export interface IPreparedDynamicSchema {
     cacheKey: string;
     /** The schema itself, as authored on the source record. */
     schema: ISchemaBase;
+    /**
+     * Preparations of the RUNTIME schema's own fields (e.g. a vocabulary
+     * attribute's terms), keyed by their full validate-time paths — merged
+     * into the options the sub-schema build receives.
+     */
+    prepared?: PreparedFieldValues;
 }
 
 function isEmptyValue(value: unknown): boolean {
@@ -128,7 +134,12 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         // inherited schema reaches every record without touching them.
         const inheritance = (content.schema?.fields?.[this.schemaSource.schemaField] as { inheritFrom?: IDynamicSchemaSource } | undefined)?.inheritFrom;
         if (!inheritance) {
-            return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: own };
+            return {
+                sourceHid,
+                cacheKey: `${sourceHid}:${revision}`,
+                schema: own,
+                prepared: await this._prepareRuntimeFields(own, values, valuesBefore),
+            };
         }
 
         const parentHid = getHid(content.values[inheritance.referenceField]) || String(content.values[inheritance.referenceField] ?? "");
@@ -158,7 +169,39 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             // Both revisions: the effective schema changes when either side does.
             cacheKey: `${sourceHid}:${revision}|${parentHid}:${parentRevision}`,
             schema,
+            prepared: await this._prepareRuntimeFields(schema, values, valuesBefore),
         };
+    }
+
+    /**
+     * Runs the preparation pass over the RESOLVED runtime schema itself, so its
+     * preparable entries (e.g. a vocabulary attribute) get their groundwork on
+     * writes exactly like statically configured fields — `validate` merges the
+     * result into the options of the sub-schema build. The runtime schema
+     * cannot nest this field type again (forbidden entry types), so this does
+     * not recurse further.
+     */
+    private async _prepareRuntimeFields(schema: ISchemaBase, values?: IValues, valuesBefore?: IValues): Promise<PreparedFieldValues | undefined> {
+        if (Object.keys(schema).length === 0) return undefined;
+
+        const ownKey = this._path[this._path.length - 1] ?? "";
+        const ownValue = values?.[ownKey];
+        const ownBefore = valuesBefore?.[ownKey];
+        const asMap = (candidate: unknown): IValues | undefined =>
+            candidate !== null && typeof candidate === "object" && !Array.isArray(candidate) ? candidate as IValues : undefined;
+        const valueMap = asMap(ownValue);
+        const beforeMap = asMap(ownBefore);
+        if (!valueMap && !beforeMap) return undefined; // nothing to check — writes without a value skip the cost
+
+        try {
+            const subSchema = new Schema(`Field_dynamicDocumentValues_${this._hid}_prepare`, { generateHid: false })
+                .setPath(this._path)
+                .load(schema as unknown as ISchemaInternal);
+            const prepared = await subSchema.prepare(valueMap, beforeMap);
+            return prepared.size > 0 ? prepared : undefined;
+        } catch {
+            return undefined; // an unloadable runtime schema fails at validation, not here
+        }
     }
 
     /**
@@ -274,9 +317,16 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             schemaCache?.setSchema(subSchema);
         }
 
+        // The runtime schema's own preparations (see `_prepareRuntimeFields`)
+        // join the pass-through options — keyed by the same full paths the
+        // sub-schema's fields carry after `setPath`.
+        const subOptions = prepared.prepared
+            ? { ...validationOptions, prepared: new Map([...(validationOptions.prepared ?? []), ...prepared.prepared]) }
+            : validationOptions;
+
         const output = subSchema
             .setPath(this._path)
-            .build(value as IValues, valueBeforeUpdate as IValues, validationOptions)
+            .build(value as IValues, valueBeforeUpdate as IValues, subOptions)
             .values;
 
         if (Object.keys(output).length === 0) {

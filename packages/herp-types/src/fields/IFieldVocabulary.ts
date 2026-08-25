@@ -8,6 +8,15 @@ export interface IFieldVocabularyOptions extends IFieldOptions {
      * shown for this field.
      */
     allowExtend?: boolean;
+    /**
+     * Term KEYS this field accepts — a curated subset of the vocabulary.
+     * Absent or EMPTY = every term (an untouched settings picker emits an
+     * empty list, which must not lock the field). The keys stay the SHARED
+     * vocabulary keys, so values remain comparable across records; an
+     * inheriting schema entry may only NARROW a set restriction further
+     * (subset), never widen or drop it.
+     */
+    allowedTerms?: Array<string>;
 }
 
 /**

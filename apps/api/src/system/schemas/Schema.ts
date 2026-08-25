@@ -150,7 +150,10 @@ export default class Schema extends SchemaBase {
      */
     async prepare(data?: IValues, dataBeforeUpdate?: IValues): Promise<PreparedFieldValues> {
         const prepared: PreparedFieldValues = new Map();
-        await this._collectPreparations(this._fields, [], data, dataBeforeUpdate, prepared);
+        // Rooted at the schema's own position: a POSITIONED sub-schema (e.g. a
+        // runtime schema prepared by a values field) keys its results with the
+        // same full paths its fields carry at validate time.
+        await this._collectPreparations(this._fields, this.path, data, dataBeforeUpdate, prepared);
         return prepared;
     }
 

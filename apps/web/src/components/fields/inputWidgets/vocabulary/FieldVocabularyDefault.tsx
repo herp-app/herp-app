@@ -8,6 +8,7 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import HtmlComment from '../../../../utils/HtmlComment';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
+import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 
 interface IConfiguration extends IValues {
     /** Wording of the entry that creates a new value. */
@@ -63,7 +64,25 @@ function FieldVocabularyDefault(
         { staleTime: 0, refetchOnMount: "always" },
     );
 
-    const mayExtend = !!data?.abilities?.extend && field.options?.allowExtend !== false;
+    // Term changes now emit content events (curation, another user's add) —
+    // refresh the list live instead of waiting for the next mount. Matches by
+    // hid; a legacy name-configured field simply never matches, harmlessly.
+    useSystemEvents(["content"], ["update"], (event) => {
+        if (field.vocabulary && event.payload?.content === field.vocabulary) {
+            void refetch();
+        }
+    });
+
+    // A curated subset (options.allowedTerms) pins this field to specific
+    // keys — and a curated field never offers "add new": a fresh term would
+    // land in the vocabulary but outside the subset, unusable right here.
+    // EMPTY means unset: the settings form emits an empty list for an
+    // untouched picker, which must not lock the field.
+    const configuredTerms = field.options?.allowedTerms;
+    const allowedTerms = Array.isArray(configuredTerms) && configuredTerms.length > 0
+        ? configuredTerms as Array<string>
+        : undefined;
+    const mayExtend = !!data?.abilities?.extend && field.options?.allowExtend !== false && !allowedTerms;
 
     const options = useMemo<Array<IOption>>(() => {
         const terms = data?.terms ?? {};
@@ -71,8 +90,11 @@ function FieldVocabularyDefault(
             // A deactivated term stays selectable only where it is already the
             // value — retiring one must not silently change existing records.
             .filter(([key, term]) => term?.active !== false || key === value)
+            // The curated subset narrows the offer; the stored value stays
+            // visible even outside it (same rule as deactivated terms).
+            .filter(([key]) => !allowedTerms || allowedTerms.includes(key) || key === value)
             .map(([key, term]) => ({ key, label: String(term?.label ?? key) }));
-    }, [data, value]);
+    }, [data, value, allowedTerms]);
 
     /**
      * A key we hold but do not know is most likely a term another user just

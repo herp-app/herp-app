@@ -159,6 +159,56 @@ describe("composeEffectiveSchema", () => {
         assert.deepEqual(result.conflicts.map(c => c.property).sort(), ["options.max", "options.min"]);
     });
 
+    it("accepts narrowing a vocabulary's allowed terms and rejects widening them", () => {
+        const inherited: ISchema = {
+            size: makeField({ fieldType: "vocabulary", name: "size", vocabulary: "sizes", options: { allowedTerms: ["s", "m", "l"] } } as Partial<IField> & { fieldType: string }),
+        };
+
+        const narrowed = composeEffectiveSchema(inherited, {
+            size: makeField({ fieldType: "vocabulary", name: "size", vocabulary: "sizes", options: { allowedTerms: ["s", "m"] } } as Partial<IField> & { fieldType: string }),
+        });
+        assert.equal(narrowed.conflicts.length, 0);
+        assert.deepEqual((narrowed.schema.size as IField).options?.allowedTerms, ["s", "m"]);
+
+        const widened = composeEffectiveSchema(inherited, {
+            size: makeField({ fieldType: "vocabulary", name: "size", vocabulary: "sizes", options: { allowedTerms: ["s", "xl"] } } as Partial<IField> & { fieldType: string }),
+        });
+        assert.equal(widened.conflicts.length, 1);
+        assert.equal(widened.conflicts[0].property, "options.allowedTerms");
+    });
+
+    it("rejects emptying an inherited allowed-terms restriction — empty means unrestricted", () => {
+        const inherited: ISchema = {
+            size: makeField({ fieldType: "vocabulary", name: "size", vocabulary: "sizes", options: { allowedTerms: ["s", "m"] } } as Partial<IField> & { fieldType: string }),
+        };
+        const result = composeEffectiveSchema(inherited, {
+            size: makeField({ fieldType: "vocabulary", name: "size", vocabulary: "sizes", options: { allowedTerms: [] } } as Partial<IField> & { fieldType: string }),
+        });
+        assert.equal(result.conflicts.length, 1);
+        assert.equal(result.conflicts[0].property, "options.allowedTerms");
+    });
+
+    it("treats an absent allowed-terms set as the whole vocabulary", () => {
+        // Inherited without a subset: any own subset is a narrowing. Own
+        // without a subset: the inherited one survives through the merge.
+        const unrestricted: ISchema = {
+            size: makeField({ fieldType: "vocabulary", name: "size", vocabulary: "sizes", options: {} } as Partial<IField> & { fieldType: string }),
+        };
+        const restricting = composeEffectiveSchema(unrestricted, {
+            size: makeField({ fieldType: "vocabulary", name: "size", vocabulary: "sizes", options: { allowedTerms: ["s"] } } as Partial<IField> & { fieldType: string }),
+        });
+        assert.equal(restricting.conflicts.length, 0);
+
+        const restricted: ISchema = {
+            size: makeField({ fieldType: "vocabulary", name: "size", vocabulary: "sizes", options: { allowedTerms: ["s", "m"] } } as Partial<IField> & { fieldType: string }),
+        };
+        const silent = composeEffectiveSchema(restricted, {
+            size: makeField({ fieldType: "vocabulary", name: "size", vocabulary: "sizes", options: { min: 0 } } as Partial<IField> & { fieldType: string }),
+        });
+        assert.equal(silent.conflicts.length, 0);
+        assert.deepEqual((silent.schema.size as IField).options?.allowedTerms, ["s", "m"]);
+    });
+
     it("rejects dropping an inherited unique constraint", () => {
         const inherited: ISchema = { sku: makeField({ fieldType: "string", name: "sku", unique: true }) };
         const result = composeEffectiveSchema(inherited, { sku: makeField({ fieldType: "string", name: "sku", unique: false }) });

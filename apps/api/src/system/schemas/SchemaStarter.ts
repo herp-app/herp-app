@@ -216,6 +216,14 @@ export default class SchemaStarter extends SchemaBase {
                     if (meta.expressions) {
                         field.expressions = meta.expressions;
                     }
+                    if (meta.bindSetting) {
+                        // Settings-form dependency: the consumer (the attribute
+                        // manager) copies the CURRENT value of the sibling
+                        // setting `from` into this definition at `into` before
+                        // rendering — e.g. an allowed-terms picker bound to the
+                        // vocabulary the entry itself selects.
+                        field.bindSetting = meta.bindSetting;
+                    }
                 }
             }
 

@@ -141,6 +141,29 @@ export function narrowingViolations(inherited: IField, own: IField): Array<Omit<
             && effectiveOptions.max > inheritedOptions.max) {
             out.push({ property: "options.max", reason: `allows more than the inherited maximum of ${inheritedOptions.max}` });
         }
+
+        // A vocabulary's allowed-terms subset may only shrink: the inherited
+        // set (absent or EMPTY = the whole list) bounds every refinement,
+        // which keeps a category's values comparable across records.
+        const inheritedAllowed = inheritedOptions.allowedTerms;
+        const effectiveAllowed = effectiveOptions.allowedTerms;
+        if (Array.isArray(inheritedAllowed) && inheritedAllowed.length > 0 && Array.isArray(effectiveAllowed)) {
+            if (effectiveAllowed.length === 0) {
+                // Empty means unset means "every term" — that is the maximal
+                // widening, not the maximal narrowing.
+                out.push({
+                    property: "options.allowedTerms",
+                    reason: "drops the inherited restriction of the allowed values",
+                });
+            }
+            const extra = effectiveAllowed.filter(term => !inheritedAllowed.includes(term));
+            if (extra.length > 0) {
+                out.push({
+                    property: "options.allowedTerms",
+                    reason: `allows the term${extra.length > 1 ? "s" : ""} ${extra.map(term => `"${String(term)}"`).join(", ")}, which the inherited field does not offer`,
+                });
+            }
+        }
     }
 
     return out;

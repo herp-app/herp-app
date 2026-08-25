@@ -226,5 +226,44 @@ describe("FieldVocabulary", () => {
         it("stores a string, so a report can group by it without resolving anything", () => {
             expect(makeField().storageType).toBe(StorageTypes.String);
         });
+
+
+        describe("allowedTerms", () => {
+
+            it("accepts a key from the curated subset and rejects one outside it", () => {
+                const field = makeField({ allowedTerms: ["signalRed"] });
+
+                expect(field.validate(optionsFor(ValidationMode.create, preparedFor(field)), "signalRed")).toBe("signalRed");
+                expect(() => field.validate(optionsFor(ValidationMode.create, preparedFor(field)), "chartreuse"))
+                    .toThrow(/not offered/);
+            });
+
+            it("enforces the subset even without loaded terms — it is config, not data", () => {
+                // Inside a runtime schema the terms may not be resolvable; the
+                // curated subset still holds because it needs no lookup.
+                const field = makeField({ allowedTerms: ["signalRed"] });
+
+                expect(() => field.validate(optionsFor(ValidationMode.create), "chartreuse"))
+                    .toThrow(/not offered/);
+            });
+
+            it("keeps a stored key outside the subset writable", () => {
+                const field = makeField({ allowedTerms: ["signalRed"] });
+
+                expect(field.validate(optionsFor(ValidationMode.update), "legacy", "legacy")).toBe("legacy");
+            });
+
+            it("checks a configured default against the subset", () => {
+                const field = makeField({ allowedTerms: ["signalRed"] }, true, "colours", { defaultValue: "mossGreen" });
+
+                expect(() => field.validate(optionsFor(ValidationMode.create))).toThrow(/not offered/);
+            });
+
+            it("treats an empty subset as unset — an untouched picker must not lock the field", () => {
+                const field = makeField({ allowedTerms: [] });
+
+                expect(field.validate(optionsFor(ValidationMode.create, preparedFor(field)), "signalRed")).toBe("signalRed");
+            });
+        });
     });
 });

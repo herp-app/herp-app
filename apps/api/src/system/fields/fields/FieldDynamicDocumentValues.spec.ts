@@ -5,9 +5,17 @@ import type { IValues } from "../BaseCollection.js";
 import type { IPreparedDynamicSchema } from "./FieldDynamicDocumentValues.js";
 
 const getByHerpId = jest.fn<(id: unknown) => Promise<unknown>>();
+// Used by preparable RUNTIME-schema entries (FieldVocabulary loads its terms
+// by name through a filtered list read).
+const get = jest.fn<(bundle: string, entity: string, options: unknown) => Promise<unknown>>();
+const getContentSchemaByName = jest.fn(() => ({ name: "Content__system__vocabularies" }));
 
 jest.unstable_mockModule('../../content/ContentService.js', () => ({
-    default: { getInstance: () => ({ getByHerpId }) },
+    default: { getInstance: () => ({ getByHerpId, get, getContentSchemaByName }) },
+}));
+
+jest.unstable_mockModule('../../filters/FilterService.js', () => ({
+    default: { getInstance: () => ({ getFilterSchema: () => ({ build: (mask: unknown) => ({ values: mask }) }) }) },
 }));
 
 const { default: FieldDynamicDocumentValues } = await import("./FieldDynamicDocumentValues.js");
@@ -47,7 +55,10 @@ const CREATE = ValidationMode.create;
 
 describe("FieldDynamicDocumentValues", () => {
 
-    beforeEach(() => getByHerpId.mockReset());
+    beforeEach(() => {
+        getByHerpId.mockReset();
+        get.mockReset();
+    });
 
     describe("validate", () => {
 
@@ -440,6 +451,81 @@ describe("FieldDynamicDocumentValues", () => {
             expect(prepared.size).toBe(0);
             expect(getByHerpId).not.toHaveBeenCalled();
         });
+
+        it("enforces a vocabulary attribute's allowed subset inside the runtime schema", () => {
+            // The subset is config-level — it holds with no terms resolved at all.
+            const field = makeField({ partial: true });
+            const schema = {
+                colour: {
+                    type: "field", bundle: BUNDLE, name: "colour", label: "Colour",
+                    fieldType: "vocabulary", vocabulary: "colours", optional: true,
+                    options: { allowedTerms: ["signalRed"] },
+                },
+            } as unknown as ISchemaBase;
+
+            expect(field.validate(
+                { validationMode: CREATE, prepared: preparedFor(field, schema) },
+                { colour: "signalRed" },
+            )).toEqual({ colour: "signalRed" });
+            expect(() => field.validate(
+                { validationMode: CREATE, prepared: preparedFor(field, schema) },
+                { colour: "neonPink" },
+            )).toThrow(/not offered/);
+        });
+
+
+        it("prepares the runtime schema's own fields — a vocabulary attribute gets its terms checked", async () => {
+            const VOCAB_SCHEMA = {
+                colour: {
+                    type: "field", bundle: BUNDLE, name: "colour", label: "Colour",
+                    fieldType: "vocabulary", vocabulary: "colours", optional: true,
+                },
+            } as unknown as ISchemaBase;
+            getByHerpId.mockResolvedValue({
+                values: { attributes: VOCAB_SCHEMA, updatedAt: new Date("2026-08-24T12:00:00Z") },
+            });
+            get.mockResolvedValue({ data: [{ values: { terms: { signalRed: { label: "Signal red", active: true } } } }] });
+
+            const field = makeField();
+            field.setPath(["attributeValues"]);
+
+            const prepared = await field.prepare({
+                values: { _hid: "", product: PRODUCT_HID, attributeValues: { colour: "neonPink" } },
+            });
+
+            expect(prepared?.prepared?.has("attributeValues/colour")).toBe(true);
+
+            const outerPrepared: PreparedFieldValues = new Map([[field.path.join("/"), prepared]]);
+            expect(() => field.validate(
+                { validationMode: CREATE, prepared: outerPrepared },
+                { colour: "neonPink" },
+            )).toThrow(/not a value of the vocabulary/);
+            expect(field.validate(
+                { validationMode: CREATE, prepared: outerPrepared },
+                { colour: "signalRed" },
+            )).toEqual({ colour: "signalRed" });
+        });
+
+
+        it("skips the runtime preparation when the field carries no value", async () => {
+            getByHerpId.mockResolvedValue({
+                values: {
+                    attributes: {
+                        colour: { type: "field", bundle: BUNDLE, name: "colour", label: "Colour", fieldType: "vocabulary", vocabulary: "colours", optional: true },
+                    },
+                    updatedAt: new Date("2026-08-24T12:00:00Z"),
+                },
+            });
+
+            const field = makeField();
+            field.setPath(["attributeValues"]);
+
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID } });
+
+            expect(prepared?.prepared).toBeUndefined();
+            expect(get).not.toHaveBeenCalled();
+        });
+
 
         it("falls back to the before-values of an entry on update", async () => {
             mockSourceRecord();

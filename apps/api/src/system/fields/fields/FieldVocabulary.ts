@@ -83,6 +83,9 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
         options: Field.schemaOptions.keys({
             allowExtend: Joi.boolean().optional().label("Allow adding values")
                 .description("Enabled unless switched off: users with the permission to extend vocabularies can add a value to the list from within this field. Disable to restrict this field to choosing an existing value."),
+            allowedTerms: Joi.array().items(Joi.string().meta({ fieldType: "vocabulary" })).optional().label("Allowed values")
+                .description("A curated subset of the vocabulary this field accepts - leave empty for every value. The stored keys stay the shared vocabulary keys, so records remain comparable; an inheriting entry may only narrow a set restriction further.")
+                .meta({ bindSetting: { from: "vocabulary", into: "items.vocabulary" } }),
         }),
     }).id("FieldVocabulary");
 
@@ -195,6 +198,21 @@ export default class FieldVocabulary extends Field implements IFieldWithPreparat
         // Only AUTHORING checks the term: a stored value must stay readable even
         // after its term was deactivated or the vocabulary was renamed.
         const isAuthoring = validationMode === ValidationMode.create || validationMode === ValidationMode.update;
+
+        // The curated subset is CONFIG-level and needs no loaded terms, so it
+        // holds even where the vocabulary itself could not be resolved (e.g.
+        // inside a runtime schema). What the record already stores stays
+        // writable, as with retired terms. An EMPTY subset means unset — the
+        // settings form emits an empty list for an untouched picker.
+        const allowedTerms = (this.options as { allowedTerms?: Array<string> } | undefined)?.allowedTerms;
+        if (isAuthoring && Array.isArray(allowedTerms) && allowedTerms.length > 0 && !allowedTerms.includes(key) && key !== valueBeforeUpdate) {
+            throw new ValidationError({
+                path: this._path,
+                message: `"${key}" is not offered for this field.`,
+                schemaName: this.name,
+            });
+        }
+
         const prepared = validationOptions.prepared?.get(this._path.join("/")) as IPreparedVocabulary | undefined;
 
         if (isAuthoring && prepared) {

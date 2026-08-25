@@ -15,7 +15,8 @@ import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
 import EntryRow from './EntryRow';
 import SettingsPane from './SettingsPane';
 import TypePickerDialog from './TypePickerDialog';
-import { EDITABLE_SETTINGS, entrySessionId, toKey, UNSUPPORTED_TYPES } from './entryModel';
+import { bindDependentSettings, EDITABLE_SETTINGS, entrySessionId, toKey, UNSUPPORTED_TYPES } from './entryModel';
+import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 
 interface IConfiguration extends IValues {
     /** Wording of the add button, e.g. "Add attribute". */
@@ -64,7 +65,7 @@ function FieldDynamicDocumentSchemaDefault(
     const parentState = useFormField(parentPath);
     const parentHid = inheritFrom ? (getHid(parentState?.value) || String(parentState?.value ?? '')) : '';
     const [, parentBundle, parentEntity] = parentHid.includes('.') ? parentHid.split('.')[0].split('__') : [];
-    const { data: parentSchema } = useConfiguration<{ schema?: ISchema }>(
+    const { data: parentSchema, refetch: refetchParentSchema } = useConfiguration<{ schema?: ISchema, inheritedFrom?: string }>(
         inheritFrom && parentHid.includes('.') && parentBundle && parentEntity
             ? `/content/${parentBundle}/${parentEntity}/${parentHid}/schema/${inheritFrom.schemaField}`
             : undefined,
@@ -74,6 +75,17 @@ function FieldDynamicDocumentSchemaDefault(
         // mount; a changed reference refetches via the changed query key.
         { staleTime: 0, refetchOnMount: 'always' },
     );
+
+    // Definition edits arriving from the SERVER while this manager is open —
+    // on the parent record or on whatever the parent itself inherits from —
+    // must refresh the refinable rows without a reload.
+    useSystemEvents(["content"], ["update"], (event) => {
+        const updated = event.payload?.content;
+        if (!updated || !parentHid) return;
+        if (updated === parentHid || updated === parentSchema?.inheritedFrom) {
+            void refetchParentSchema();
+        }
+    });
     const inheritedEntries = useMemo(
         () => Object.entries((parentSchema?.schema ?? {}) as ISchema),
         [parentSchema],
@@ -128,7 +140,9 @@ function FieldDynamicDocumentSchemaDefault(
         [allTypes, selected?.fieldType],
     );
 
-    /** The chosen type's own settings schema, reduced to the editable keys. */
+    /** The chosen type's own settings schema, reduced to the editable keys.
+     *  Definitions declaring a `bindSetting` dependency get the entry's
+     *  current value injected (or hide until it is set) — see entryModel. */
     const settingsSchema = useMemo<ISchema | undefined>(() => {
         if (!selectedTypeInfo?.schema) return undefined;
         const output: ISchema = {};
@@ -139,8 +153,8 @@ function FieldDynamicDocumentSchemaDefault(
             if (key === 'name' && selectedRow?.inherited) continue;
             output[key] = definition;
         }
-        return output;
-    }, [selectedTypeInfo, selectedRow?.inherited]);
+        return selected ? bindDependentSettings(output, selected) : output;
+    }, [selectedTypeInfo, selectedRow?.inherited, selected]);
 
     /**
      * Always writes a map — an empty one when the last entry goes, never `null`.
