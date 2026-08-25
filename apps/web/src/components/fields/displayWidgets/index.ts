@@ -25,6 +25,9 @@ import FieldBooleanDefault from "./boolean/FieldBooleanDefault";
 import FieldAssetDefault from "./asset/FieldAssetDefault";
 import FieldAssetImage from "./asset/FieldAssetImage";
 import FieldMultipleAssetDefault from "./asset/FieldMultipleAssetDefault";
+import FieldDynamicDocumentValuesDefault from "./dynamicDocument/FieldDynamicDocumentValuesDefault";
+import FieldDynamicDocumentSchemaDefault from "./dynamicDocument/FieldDynamicDocumentSchemaDefault";
+import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
 
 // {FieldType}{?SubfieldType}{ViewWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -41,6 +44,9 @@ const Widgets: {[key: string]: any} = {
     FieldBooleanDefault: FieldBooleanDefault,
     FieldAssetDefault: FieldAssetDefault,
     FieldMultipleAssetDefault: FieldMultipleAssetDefault,
+    FieldDynamicDocumentValuesDefault: FieldDynamicDocumentValuesDefault,
+    FieldDynamicDocumentSchemaDefault: FieldDynamicDocumentSchemaDefault,
+    FieldVocabularyDefault: FieldVocabularyDefault,
 }
 
 const WidgetsById: {[key: string]: any} = {
@@ -95,6 +101,13 @@ const WidgetsById: {[key: string]: any} = {
     // Multiple
     "FieldWidgetType.6283a677b7f8f87363a48597": FieldMultipleDefault,
     "FieldWidgetType.6a0000000000000000000085": FieldMultipleTextDisplay,
+
+    // Dynamic document
+    "FieldWidgetType.6a8c5e114f7a8d1e079e89d0": FieldDynamicDocumentValuesDefault,
+    "FieldWidgetType.6a8c5e1278c497f8d502b73f": FieldDynamicDocumentSchemaDefault,
+
+    // Vocabulary
+    "FieldWidgetType.6a8c5e12957ed61ad61a5739": FieldVocabularyDefault,
 }
 
 export function getDisplayWidgetById (id: string): any | undefined {

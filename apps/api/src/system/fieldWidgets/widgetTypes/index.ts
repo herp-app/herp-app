@@ -1,5 +1,8 @@
 import type { IFieldWidgetType } from "../FieldWidgetType.js";
 import InputDynamicDocumentSchemaDefault from "./dynamicDocument/InputDynamicDocumentSchemaDefault.js";
+import DisplayDynamicDocumentSchemaDefault from "./dynamicDocument/DisplayDynamicDocumentSchemaDefault.js";
+import DisplayDynamicDocumentValuesDefault from "./dynamicDocument/DisplayDynamicDocumentValuesDefault.js";
+import DisplayVocabularyDefault from "./vocabulary/DisplayVocabularyDefault.js";
 import InputDynamicDocumentValuesDefault from "./dynamicDocument/InputDynamicDocumentValuesDefault.js";
 import InputVocabularyDefault from "./vocabulary/InputVocabularyDefault.js";
 import DisplayAssetDefault from "./asset/DisplayAssetDefault.js";
@@ -179,9 +182,12 @@ const widgetList: Array<IFieldWidgetType> = [
     // dynamic document
     InputDynamicDocumentSchemaDefault,
     InputDynamicDocumentValuesDefault,
+    DisplayDynamicDocumentSchemaDefault,
+    DisplayDynamicDocumentValuesDefault,
 
     // vocabulary
     InputVocabularyDefault,
+    DisplayVocabularyDefault,
 ];
 
 export default widgetList;
