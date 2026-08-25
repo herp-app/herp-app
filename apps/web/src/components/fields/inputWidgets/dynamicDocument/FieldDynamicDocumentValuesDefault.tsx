@@ -1,6 +1,8 @@
-import type { IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import type { FieldPath, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { IFieldDynamicDocumentValues } from 'herp-types';
-import { Box, FormHelperText, Typography } from '@mui/material';
+import { Box, FormHelperText, IconButton, Tooltip, Typography } from '@mui/material';
+import LinkIcon from '@mui/icons-material/Link';
+import LinkOffIcon from '@mui/icons-material/LinkOff';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { cloneDeep, isEqual } from 'lodash';
 import T, { useT } from '../../../translation/Translation';
@@ -11,6 +13,7 @@ import { getHid } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
+import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 
 interface IConfiguration extends IValues {
     /** Shown while the reference that carries the schema is still empty. */
@@ -77,7 +80,7 @@ function FieldDynamicDocumentValuesDefault(
     const schemaUrl = sourceHid.includes('.') && sourceBundle && sourceEntity && schemaField
         ? `/content/${sourceBundle}/${sourceEntity}/${sourceHid}/schema/${schemaField}`
         : undefined;
-    const { data: resolved, isFetching, isError } = useConfiguration<{ schema?: ISchema }>(
+    const { data: resolved, isFetching, isError, refetch: refetchSchema } = useConfiguration<{ schema?: ISchema, inheritedFrom?: string }>(
         schemaUrl,
         // Attribute definitions edited in this same session (e.g. on the
         // product) must reach this widget: the configuration cache never
@@ -88,6 +91,17 @@ function FieldDynamicDocumentValuesDefault(
         // values of newly added attributes.
         { staleTime: 0, refetchOnMount: 'always' },
     );
+
+    // A mounted form must also see definition edits that happen WHILE it is
+    // open: refetch when the source record — or the parent it inherits from —
+    // updates on the server. Without this, only a remount (reload) caught up.
+    useSystemEvents(["content"], ["update"], (event) => {
+        const updated = event.payload?.content;
+        if (!updated || !sourceHid) return;
+        if (updated === sourceHid || updated === resolved?.inheritedFrom) {
+            void refetchSchema();
+        }
+    });
 
     const schema = useMemo<ISchema | undefined>(() => {
         const effective = resolved?.schema;
@@ -164,12 +178,20 @@ function FieldDynamicDocumentValuesDefault(
     const prefillUrl = prefillSourceHid.includes('.') && prefillBundle && prefillEntity
         ? `/content/${prefillBundle}/${prefillEntity}/${prefillSourceHid}`
         : undefined;
-    const { data: prefillRecord, isFetching: prefillFetching, isError: prefillError } = useConfiguration<IValues>(
+    const { data: prefillRecord, isFetching: prefillFetching, isError: prefillError, refetch: refetchPrefill } = useConfiguration<IValues>(
         prefillUrl,
         // Defaults must mirror the record as it is NOW — the configuration
         // cache never invalidates on its own (see the schema query above).
         { staleTime: 0, refetchOnMount: 'always' },
     );
+
+    // Server-side edits of the prefill source must reach the chain indicator
+    // (and a still-untouched prefill) without a remount.
+    useSystemEvents(["content"], ["update"], (event) => {
+        if (prefillSourceHid && event.payload?.content === prefillSourceHid) {
+            void refetchPrefill();
+        }
+    });
 
     /**
      * The last defaults THIS widget committed, and from which record. The
@@ -179,12 +201,89 @@ function FieldDynamicDocumentValuesDefault(
      */
     const lastPrefillRef = useRef<{ sourceHid: string; values: Record<string, unknown> } | undefined>(undefined);
 
+    /**
+     * The values the prefill SOURCE currently carries for this schema — only
+     * declared keys, no null/undefined entries. Feeds the prefill effect AND
+     * the chain indicator; NOT cloned here, cloning happens at commit time.
+     */
+    const sourceDefaults = useMemo<Record<string, unknown> | undefined>(() => {
+        if (!prefillUrl || !prefillValuesField || !schema) return undefined;
+        if (prefillFetching || prefillError || !prefillRecord) return undefined;
+        const source = prefillRecord[prefillValuesField];
+        if (!source || typeof source !== 'object' || Array.isArray(source)) return undefined;
+        const defaults: Record<string, unknown> = {};
+        for (const key of Object.keys(schema)) {
+            const entry = (source as Record<string, unknown>)[key];
+            if (entry !== null && entry !== undefined) defaults[key] = entry;
+        }
+        return Object.keys(defaults).length > 0 ? defaults : undefined;
+    }, [prefillUrl, prefillValuesField, schema, prefillFetching, prefillError, prefillRecord]);
+
+    /**
+     * Chain state: `true` while every value the source carries matches this
+     * record (a SUBSET match — the source may freeze only part of the schema,
+     * additional own values are no deviation), `false` when deviating,
+     * `undefined` when there is nothing to compare against (no source, no
+     * carried values). Compared against the CURRENT source record, so it also
+     * holds after a reload.
+     */
+    const linkedToSource = useMemo<boolean | undefined>(() => {
+        if (!sourceDefaults) return undefined;
+        const own = withoutHid(value ?? ({ _hid: '' } as IValues));
+        return Object.entries(sourceDefaults).every(([key, entry]) => isEqual(own[key], entry));
+    }, [sourceDefaults, value]);
+
+    /** Re-applies the source's values — ONLY its keys, own extras stay.
+     *  Without a key: all of them (the fieldset chain); with one: just that
+     *  attribute (the per-row chain). */
+    const restoreFromSource = useCallback((key?: string) => {
+        if (!sourceDefaults) return;
+        const next = { ...withoutHid(value ?? ({ _hid: '' } as IValues)) };
+        for (const [entryKey, entry] of Object.entries(sourceDefaults)) {
+            if (key !== undefined && entryKey !== key) continue;
+            next[entryKey] = cloneDeep(entry);
+        }
+        // Committed like the prefill: up through the outer form, echoed back,
+        // re-seeding the embedded form (see the seed block above).
+        onChange(next, path);
+    }, [sourceDefaults, value, onChange, path]);
+
+    /**
+     * Wraps each embedded form row with ITS chain state, so a deviation is
+     * visible at the attribute that carries it — the fieldset chain only
+     * aggregates. Rows for attributes the source does not freeze stay bare.
+     */
+    const attributeChainWrapper = useCallback(({ children, path: rowPath }: { children: React.ReactElement, path: FieldPath }) => {
+        const key = rowPath[rowPath.length - 1];
+        const sourceEntry = sourceDefaults?.[key];
+        if (sourceEntry === undefined) return children;
+        const own = withoutHid(value ?? ({ _hid: '' } as IValues))[key];
+        const matches = isEqual(own, sourceEntry);
+        return (
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                {matches ? (
+                    <Tooltip title={t('Matches the referenced record.')}>
+                        <Box component="span" sx={{ display: 'inline-flex' }}>
+                            <LinkIcon fontSize="small" sx={{ color: 'success.main' }} />
+                        </Box>
+                    </Tooltip>
+                ) : (
+                    <Tooltip title={t('Deviates from the referenced record — click to restore this value.')}>
+                        <IconButton size="small" sx={{ p: 0.25 }} onClick={() => restoreFromSource(key)}>
+                            <LinkOffIcon fontSize="small" sx={{ color: 'action.active' }} />
+                        </IconButton>
+                    </Tooltip>
+                )}
+                <Box sx={{ flexGrow: 1, minWidth: 0 }}>{children}</Box>
+            </Box>
+        );
+    }, [sourceDefaults, value, restoreFromSource, t]);
+
     useEffect(() => {
-        if (!prefillUrl || !prefillValuesField || !schema) return;
         // Only settled, fresh data: a failed fetch simply skips the prefill
         // (never degrades the widget), an in-flight one may still serve a
-        // stale cache entry.
-        if (isFetching || prefillFetching || prefillError || !prefillRecord) return;
+        // stale cache entry — both leave `sourceDefaults` undefined.
+        if (isFetching || !sourceDefaults) return;
         // Guards read the refs, not a render closure — `appliedRef` is
         // updated synchronously by `handleChange`, so a value the user typed
         // while the fetch was in flight is always visible here.
@@ -196,17 +295,11 @@ function FieldDynamicDocumentValuesDefault(
         // Eligible: nothing entered yet, or still exactly the previous
         // record's prefill while the reference now names a different record.
         if (Object.keys(own).length > 0 && !(last && last.sourceHid !== prefillSourceHid)) return;
-        const source = prefillRecord[prefillValuesField];
-        if (!source || typeof source !== 'object' || Array.isArray(source)) return;
-        // Only keys the resolved schema declares (the same filter
-        // `handleChange` applies), never null/undefined entries. Cloned so
-        // the form never shares objects with the query cache.
+        // Cloned so the form never shares objects with the query cache.
         const defaults: Record<string, unknown> = {};
-        for (const key of Object.keys(schema)) {
-            const entry = (source as Record<string, unknown>)[key];
-            if (entry !== null && entry !== undefined) defaults[key] = cloneDeep(entry);
+        for (const [key, entry] of Object.entries(sourceDefaults)) {
+            defaults[key] = cloneDeep(entry);
         }
-        if (Object.keys(defaults).length === 0) return;
         lastPrefillRef.current = { sourceHid: prefillSourceHid, values: defaults };
         if (isEqual(defaults, own)) return; // the new record carries identical values
         // Committed like a foreign change, deliberately NOT via
@@ -219,7 +312,7 @@ function FieldDynamicDocumentValuesDefault(
         // `value` re-runs the guards when the outer value changes (the commit
         // echo, a collaborator's edit); the effect reads the fresher
         // `appliedRef` instead of the prop itself.
-    }, [prefillUrl, prefillValuesField, prefillSourceHid, prefillRecord, prefillFetching, prefillError, schema, isFetching, onChange, path, value]);
+    }, [sourceDefaults, prefillSourceHid, isFetching, onChange, path, value]);
 
     const showError = !!error && errorShow;
 
@@ -236,6 +329,20 @@ function FieldDynamicDocumentValuesDefault(
                 }}
                 label={<Box component="span" sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}>
                     {field.label ? t(field.label) : null}
+                    {linkedToSource === true && (
+                        <Tooltip title={t('Values match the referenced record.')}>
+                            <Box component="span" sx={{ display: 'inline-flex', alignItems: 'center' }}>
+                                <LinkIcon fontSize="small" sx={{ color: 'success.main' }} />
+                            </Box>
+                        </Tooltip>
+                    )}
+                    {linkedToSource === false && (
+                        <Tooltip title={t('Deviating from the referenced record — click to restore its values.')}>
+                            <IconButton size="small" sx={{ p: 0.25 }} onClick={() => restoreFromSource()}>
+                                <LinkOffIcon fontSize="small" sx={{ color: 'action.active' }} />
+                            </IconButton>
+                        </Tooltip>
+                    )}
                     <FieldFocusingUsers focusing={focusingUsers} />
                 </Box>}
             >
@@ -294,6 +401,7 @@ function FieldDynamicDocumentValuesDefault(
                         // (see the dataInputScope forwarding rule).
                         allowDataInput={formConfiguration?.allowDataInput}
                         dataInputScope={formConfiguration?.dataInputScope}
+                        fieldWrapper={attributeChainWrapper}
                     />
                 )}
                 {field.description && (

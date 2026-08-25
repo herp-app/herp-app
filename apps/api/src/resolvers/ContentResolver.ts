@@ -761,7 +761,7 @@ class ContentResolver {
      * Read-only and tolerant: an unreadable parent yields the record's own
      * entries rather than an error, so a broken reference never blocks editing.
      */
-    public async getEffectiveSchema(args: { user: User, hid: string, fieldName: string }): Promise<{ own: ISchemaBase, inherited: ISchemaBase, schema: ISchemaBase }> {
+    public async getEffectiveSchema(args: { user: User, hid: string, fieldName: string }): Promise<{ own: ISchemaBase, inherited: ISchemaBase, schema: ISchemaBase, inheritedFrom?: string }> {
         const { user, hid, fieldName } = args;
 
         const [, bundle, entity] = new HerpId(hid).getType().split("__");
@@ -788,7 +788,9 @@ class ContentResolver {
             inherited = {}; // unreadable parent — fall back to the record's own entries
         }
 
-        return { own, inherited, schema: composeEffectiveSchema(inherited, own).schema };
+        // The parent's hid rides along so a consumer can INVALIDATE on its
+        // update events — the resolved schema changes when either side does.
+        return { own, inherited, schema: composeEffectiveSchema(inherited, own).schema, inheritedFrom: parentHid };
     }
 
 }
