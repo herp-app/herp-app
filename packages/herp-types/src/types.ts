@@ -18,6 +18,7 @@ export * from './IConfigChange.js';
 export * from './namespaceEvents.js';
 export * from './ISchema.js';
 export * from './ISearch.js';
+export * from './IList.js';
 export * from './IBundle.js';
 export * from './IEntity.js';
 export * from './IEventLog.js';

@@ -4,10 +4,11 @@ import  { useState, useMemo } from 'react';
 import { useFormActions } from '../../../forms/formContext/FormContext';
 import Autocomplete from '@mui/material/Autocomplete';
 import Chip from '@mui/material/Chip';
-import T, { useT } from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import { enumerationItemText } from '../../enumerationItemText';
 
 type Option = {
     key: string;
@@ -63,8 +64,11 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
     
 
     const getChipBg = (option: Option): string => {
-        const found: [string, string] | undefined = widget?.configuration?.colors ? Object.entries(widget.configuration.colors).find(([optionKey, color]) => optionKey === option.key) : ["", ""];
-        return found ? found[1] : "";
+        const configured = widget?.configuration?.colors?.[option.key];
+        if (configured) return configured;
+        // Fallback: a color carried on the list item (options.itemsSource).
+        const metaColor = itemField.itemsMeta?.[option.key]?.color;
+        return typeof metaColor === "string" ? metaColor : "";
     }
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
@@ -72,13 +76,13 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
             multiple
             id={field._hid.toString()}
             options={options}
-            getOptionLabel={(option) => option.label}
+            getOptionLabel={(option) => enumerationItemText(itemField, option.key, t)}
             value={values}
             disableCloseOnSelect
             renderOption={(props, option, { selected }) => (
                 <li {...props}>
                   <Chip 
-                    label={<T>{option.label}</T>}
+                    label={enumerationItemText(itemField, option.key, t)}
                     variant={selected ? "filled" : "outlined"}
                     sx={{
                         backgroundColor: selected ? getChipBg(option) : "",
@@ -90,7 +94,7 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
               )}
             renderTags={(value, getTagProps) =>  value.map((option: Option, index: number) => {
                 return <Chip 
-                    label={<T>{option.label}</T>} 
+                    label={enumerationItemText(itemField, option.key, t)} 
                     {...getTagProps({ index })}
                     onDelete={() => { removeElement(index)}}
                     color="default"

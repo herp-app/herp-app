@@ -2,12 +2,14 @@ import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldEnumeration as IFieldEnumerationBase, Hid } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
+import _ from 'lodash';
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import Field from '../Field.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import { getListServiceInstance } from '../../lists/listServiceAccessor.js';
 
 
 export interface IFieldEnumeration extends OverrideKeys<MakeHidOptional<IFieldEnumerationBase>, {
@@ -30,7 +32,12 @@ export default class FieldEnumeration extends Field {
     static fieldInformation = { label: "Enumeration", description: "A selection from predefined key-value pairs" };
 
     declare public readonly defaultValue: string;
+    declare public readonly options: IFieldEnumeration["options"];
     public readonly items: { [key: string]: string };
+    /** Extra per-item data when items come from a list (symbol, active, itemFields like color). */
+    public readonly itemsMeta?: IFieldEnumeration["itemsMeta"];
+    /** Keys that stay VALID for stored values but are rejected on authoring. */
+    private readonly _inactiveKeys = new Set<string>();
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
@@ -38,6 +45,12 @@ export default class FieldEnumeration extends Field {
             fieldType: Joi.string().valid('enumeration').required().label("Field Type"),
             defaultValue: Joi.string().optional().label("Default Value"),
             items: Joi.object().pattern(Joi.string(), [Joi.string()]).label("Items").meta({fieldType: "keyValue"}),
+            options: Field.schemaOptions.keys({
+                itemsSource: Joi.string().optional().label("Items Source")
+                    .description("Name of a list configuration to take the items from"),
+                itemsFilter: Joi.object().pattern(/./, Joi.any()).optional().label("Items Filter")
+                    .description("Subset match on list item fields, e.g. dimension: area"),
+            }),
         })
         .id('FieldEnumeration');
 
@@ -50,7 +63,45 @@ export default class FieldEnumeration extends Field {
      */
     constructor(field: IFieldEnumeration) {
         super(field, FieldEnumeration.schema);
-        this.items = field.items;
+
+        const itemsSource = field.options?.itemsSource;
+        if (!itemsSource) {
+            this.items = field.items;
+            return;
+        }
+
+        // Items come from a list configuration, resolved ONCE at construction
+        // (config load). ALL list items become valid keys so stored values
+        // survive a deactivation; authoring rejects inactive keys in validate.
+        // Throws while ListService is not ready — FieldService's retry loop
+        // handles ordering, a truly missing list stays a config-load error.
+        const listItems = getListServiceInstance().getItems(itemsSource, field.options?.itemsFilter) as Array<{ key: string; label: string; active?: boolean }>;
+
+        const items: { [key: string]: string } = {};
+        const itemsMeta: NonNullable<IFieldEnumeration["itemsMeta"]> = {};
+        for (const item of listItems) {
+            items[item.key] = item.label;
+            const meta = _.omit(item, ["key", "label"]);
+            if (Object.keys(meta).length > 0) {
+                itemsMeta[item.key] = meta;
+            }
+            if (item.active === false) {
+                this._inactiveKeys.add(item.key);
+            }
+        }
+
+        this.items = items;
+        this.itemsMeta = Object.keys(itemsMeta).length > 0 ? itemsMeta : undefined;
+
+        // The raw config carries no items when they come from a list — but
+        // several serving paths (e.g. populateByLevel resolving entity fields
+        // for the form endpoints) read `values`, not getDefinition(). Write the
+        // resolved items into the values so every consumer sees them; on a
+        // rebuild `itemsSource` wins over these materialized items anyway.
+        (this._values as IFieldEnumeration).items = items;
+        if (this.itemsMeta) {
+            (this._values as IFieldEnumeration).itemsMeta = this.itemsMeta;
+        }
     }
 
     /**
@@ -140,6 +191,16 @@ export default class FieldEnumeration extends Field {
         }
         output = output.value;
 
+        // A deactivated list item stays readable but is rejected on authoring
+        // (same semantics as vocabulary terms) — unless the value is unchanged.
+        const isAuthoring = validationMode === ValidationMode.create || validationMode === ValidationMode.update;
+        if (isAuthoring && typeof output === "string" && this._inactiveKeys.has(output) && output !== valueBeforeUpdate) {
+            throw new ValidationError({
+                path: this._path,
+                message: `"${this.items[output]}" is no longer offered and cannot be selected.`,
+            });
+        }
+
         return output;
     }
 
@@ -149,6 +210,7 @@ export default class FieldEnumeration extends Field {
             fieldType: FieldEnumeration.fieldType,
             defaultValue: this.defaultValue,
             items: this.items,
+            ...(this.itemsMeta ? { itemsMeta: this.itemsMeta } : {}),
         };
     }
 }

@@ -3,7 +3,8 @@ import { Chip, useTheme } from '@mui/material';
 import { Box } from '@mui/system';
 import { isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
+import { enumerationItemText } from '../../enumerationItemText';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldEnumerationTagsWidgetConfiguration extends IValues {
@@ -18,6 +19,7 @@ type Option = {
 
 function FieldMultipleEnumerationTags(props: IFieldsDisplayWidgetProps<Array<string>, IFieldMultiple, IFieldWidget<IFieldEnumerationTagsWidgetConfiguration>>) {
     const { value, field, display, widget: configuration } = props;
+    const t = useT();
     const itemField = field.items as IFieldEnumeration;
     const theme = useTheme();
     const labelMode = resolveDisplayLabel(configuration, display);
@@ -32,10 +34,11 @@ function FieldMultipleEnumerationTags(props: IFieldsDisplayWidgetProps<Array<str
     const hasValue = items.length > 0;
 
     const getChipBg = (option: Option): string => {
-        const found: [string, string] | undefined = configuration?.configuration?.colors
-            ? Object.entries(configuration.configuration.colors).find(([optionKey]) => optionKey === option.key)
-            : undefined;
-        return found ? found[1] : '';
+        const configured = configuration?.configuration?.colors?.[option.key];
+        if (configured) return configured;
+        // Fallback: a color carried on the list item (options.itemsSource).
+        const metaColor = itemField.itemsMeta?.[option.key]?.color;
+        return typeof metaColor === 'string' ? metaColor : '';
     };
 
     return (
@@ -50,7 +53,7 @@ function FieldMultipleEnumerationTags(props: IFieldsDisplayWidgetProps<Array<str
                         return (
                             <Chip
                                 key={option.key}
-                                label={<T>{option.label}</T>}
+                                label={enumerationItemText(itemField, option.key, t)}
                                 sx={{
                                     backgroundColor: bgColor,
                                     color: bgColor ? theme.palette.getContrastText(bgColor) : undefined,

@@ -34,42 +34,45 @@ export default function tenantSystemConfiguration() {
 
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__string.69f0e00100000000000000a3",
+            _hid: "Field__enumeration.69f0e00100000000000000a3",
             type: "field",
             bundle: SYSTEM_BUNDLE,
             name: "tenantTimezone",
-            fieldType: "string",
+            fieldType: "enumeration",
             label: "Timezone",
             description: "IANA timezone identifier (e.g. Europe/Berlin).",
             optional: true,
+            options: { itemsSource: "timezones" },
         },
         protectedFields: [],
     });
 
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__string.69f0e00100000000000000a4",
+            _hid: "Field__enumeration.69f0e00100000000000000a4",
             type: "field",
             bundle: SYSTEM_BUNDLE,
             name: "tenantLanguage",
-            fieldType: "string",
+            fieldType: "enumeration",
             label: "Language",
             description: "ISO 639-1 language code (e.g. en, de).",
             optional: true,
+            options: { itemsSource: "languages" },
         },
         protectedFields: [],
     });
 
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__string.69f0e00100000000000000a5",
+            _hid: "Field__enumeration.69f0e00100000000000000a5",
             type: "field",
             bundle: SYSTEM_BUNDLE,
             name: "tenantBaseCurrency",
-            fieldType: "string",
+            fieldType: "enumeration",
             label: "Base Currency",
             description: "ISO 4217 currency code (e.g. EUR, USD).",
             optional: true,
+            options: { itemsSource: "currencies" },
         },
         protectedFields: [],
     });
@@ -170,9 +173,9 @@ export default function tenantSystemConfiguration() {
                     columns: [
                         { field: "Field__string.69f0e00100000000000000a1", sortable: true },
                         { field: "Field__string.69f0e00100000000000000a2", sortable: true },
-                        { field: "Field__string.69f0e00100000000000000a3", sortable: true },
-                        { field: "Field__string.69f0e00100000000000000a4", sortable: true },
-                        { field: "Field__string.69f0e00100000000000000a5", sortable: true },
+                        { field: "Field__enumeration.69f0e00100000000000000a3", sortable: true },
+                        { field: "Field__enumeration.69f0e00100000000000000a4", sortable: true },
+                        { field: "Field__enumeration.69f0e00100000000000000a5", sortable: true },
                     ],
                     rowActions: [
                         "Menu.69f0e00100000000000000e2",
@@ -209,9 +212,9 @@ export default function tenantSystemConfiguration() {
                         },
                         { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a1" } }, slotId: "middle" },
                         { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a2" } }, slotId: "middle" },
-                        { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a3" } }, slotId: "middle" },
-                        { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a4" } }, slotId: "middle" },
-                        { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a5" } }, slotId: "middle" },
+                        { element: { field: { fieldReference: "Field__enumeration.69f0e00100000000000000a3" } }, slotId: "middle" },
+                        { element: { field: { fieldReference: "Field__enumeration.69f0e00100000000000000a4" } }, slotId: "middle" },
+                        { element: { field: { fieldReference: "Field__enumeration.69f0e00100000000000000a5" } }, slotId: "middle" },
                         { element: { field: { fieldReference: "Field__asset.69f0e00100000000000000a8" } }, slotId: "middle" },
                     ],
                 },

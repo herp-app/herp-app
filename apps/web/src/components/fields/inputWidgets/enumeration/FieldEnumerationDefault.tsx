@@ -1,9 +1,10 @@
 import type { IFieldEnumeration, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { InputAdornment, FormControl, InputLabel, Select, MenuItem, FormHelperText } from '@mui/material';
+import { InputAdornment, FormControl, InputLabel, Select, MenuItem, FormHelperText, Autocomplete, TextField } from '@mui/material';
 import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import T, { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
+import { enumerationItemText } from '../../enumerationItemText';
 export interface IFieldEnumerationDefaultConfiguration extends IValues {
 
 }
@@ -26,6 +27,35 @@ function FieldEnumerationDefault(props: IFieldsInputWidgetProps<string, IFieldEn
     }
 
     const label = overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>;
+
+    const itemKeys = Object.keys(field.items ?? {});
+    const textOverrideProps = getOverrides("TextField", overrides, path);
+
+    // Long lists (countries, timezones, units, …) are unusable as a plain
+    // select — switch to a searchable autocomplete from this size on.
+    if (itemKeys.length > 15) {
+        return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
+            <Autocomplete
+                id={`${field.name}-autocomplete`}
+                options={itemKeys}
+                value={fieldValue === "" ? null : fieldValue}
+                getOptionLabel={(key) => enumerationItemText(field, key, t)}
+                onChange={(_, newValue) => { onChange(newValue ?? null, path); }}
+                onBlur={() => { props.onBlur(fieldValue); }}
+                renderInput={(params) => (
+                    <TextField
+                        {...params}
+                        label={typeof label === "string" ? label : t(field.label)}
+                        required={field.optional ? false : true}
+                        error={errorShow && error ? true : false}
+                        helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
+                        margin="normal"
+                        {...textOverrideProps ? textOverrideProps : {}}
+                    />
+                )}
+            />
+        </FieldEditedUsersDefaultWrapper>;
+    }
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <FormControl 
@@ -54,7 +84,7 @@ function FieldEnumerationDefault(props: IFieldsInputWidgetProps<string, IFieldEn
                 {field.optional &&<MenuItem value="">
                     <em>None</em>
                 </MenuItem>}
-                {Object.entries(field.items).map(([key, value]) => <MenuItem key={key} value={key}>{t(value)}</MenuItem>)}
+                {Object.keys(field.items ?? {}).map((key) => <MenuItem key={key} value={key}>{enumerationItemText(field, key, t)}</MenuItem>)}
             </Select>
             {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
             <FormHelperText

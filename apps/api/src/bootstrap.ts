@@ -12,6 +12,7 @@ import TranslationService from "./system/translations/TranslationService.js";
 import ContentResolver from "./resolvers/ContentResolver.js";
 import MenuService from "./system/menu/MenuService.js";
 import FieldService from "./system/fields/FieldService.js";
+import ListService from "./system/lists/ListService.js";
 import FormService from "./system/forms/FormService.js";
 import LayoutService from "./system/layout/LayoutService.js";
 import ViewService from "./system/views/ViewService.js";
@@ -130,6 +131,9 @@ export const bootstrapSystem = async (): Promise<void> => {
         await CoreIdentityService.getInstance().stampVersion();
     }
     await ConfigurationService.getInstance().loadConfigurations();
+    // Lists must precede the field registry: enumeration fields with
+    // options.itemsSource resolve their items from ListService at construction.
+    await ListService.getInstance().init();
     await FieldService.getInstance().init();
     await FieldWidgetTypeService.getInstance().init();
     await FieldWidgetService.getInstance().init();
