@@ -92,6 +92,7 @@ function FieldVocabularyDefault(
                         {...params}
                         label={t(field.label)}
                         size="small"
+                        margin="normal"
                         required={!field.optional}
                         error={!!createError || (errorShow && !!error)}
                         helperText={createError ?? (errorShow && error ? error : undefined)}
