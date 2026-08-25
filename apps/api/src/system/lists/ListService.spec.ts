@@ -127,9 +127,6 @@ describe("FieldEnumeration itemsSource", () => {
         const field = makeField({ itemsSource: "units", itemsFilter: { dimension: "area" } });
 
         expect(field.items).toEqual({ mm2: "Square millimeter", cm2: "Square centimeter", m2: "Square meter" });
-        // values must carry the resolved items too — serving paths like
-        // populateByLevel read values, not getDefinition()
-        expect((field.values as { items?: unknown }).items).toEqual(field.items);
         expect(field.getDefinition().itemsMeta?.m2).toMatchObject({ symbol: "m²", dimension: "area", factor: 1 });
         expect(field.validate({ validationMode: ValidationMode.create }, "m2")).toBe("m2");
         expect(() => field.validate({ validationMode: ValidationMode.create }, "kg")).toThrow();

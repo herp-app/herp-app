@@ -37,6 +37,7 @@ import FieldAssetDefault from "./asset/FieldAssetDefault";
 import FieldMultipleAssetDefault from "./asset/FieldMultipleAssetDefault";
 import FieldDynamicDocumentSchemaDefault from "./dynamicDocument/FieldDynamicDocumentSchemaDefault";
 import FieldDynamicDocumentValuesDefault from "./dynamicDocument/FieldDynamicDocumentValuesDefault";
+import FieldMeasureDefault from "./measure/FieldMeasureDefault";
 import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
 import FieldVocabularyMultipleTags from "./vocabulary/FieldVocabularyMultipleTags";
 
@@ -66,6 +67,7 @@ const Widgets: {[key: string]: any} = {
     FieldMultipleAssetDefault,
     FieldDynamicDocumentSchemaDefault,
     FieldDynamicDocumentValuesDefault,
+    FieldMeasureDefault,
     FieldVocabularyDefault,
     FieldMultipleVocabularyDefault: FieldVocabularyMultipleTags,
 }
@@ -136,6 +138,9 @@ const WidgetsById: {[key: string]: any} = {
 
     // Field__dynamicDocumentValues
     "FieldWidgetType.6a86d6ffffe01840825e37ed": FieldDynamicDocumentValuesDefault,
+
+    // Field__measure
+    "FieldWidgetType.6a8d84ca7818a0e809781b25": FieldMeasureDefault,
 
     // Field__vocabulary
     "FieldWidgetType.6a87d8c19bc876ae4968eaab": FieldVocabularyDefault,

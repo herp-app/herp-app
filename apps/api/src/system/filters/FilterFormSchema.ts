@@ -33,6 +33,13 @@ class FilterFormSchema extends Schema {
                 return;
             }
 
+            // Composite parents (measure, …): the filter form offers their
+            // COMPONENTS (amount/unit — visited by eachFieldDeep via `fields`),
+            // never the object itself.
+            if (field.fieldType === "measure") {
+                return;
+            }
+
             // keyValue filtering is not supported (FilterSchema skips these
             // fields the same way) — offering them in the form would only
             // produce conditions the validation rejects. Also avoids

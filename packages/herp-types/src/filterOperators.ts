@@ -91,6 +91,9 @@ export const FILTER_OPERATOR_KEYS_PER_FIELD_TYPE: Record<string, readonly Filter
     "number": ["$eq", "$gt", "$gte", "$lt", "$lte", "$exists"],
     "date": ["$gt", "$lt", "$exists"],
     "multiple": ["$in"],
+    // Composite parent — filter forms offer its COMPONENTS (amount/unit),
+    // never the object itself; see FilterFormSchema's composite handling.
+    "measure": [],
 };
 
 /** "form"-mode fallback for field types without an entry above. */

@@ -28,6 +28,7 @@ import FieldMultipleAssetDefault from "./asset/FieldMultipleAssetDefault";
 import FieldDynamicDocumentValuesDefault from "./dynamicDocument/FieldDynamicDocumentValuesDefault";
 import FieldDynamicDocumentSchemaDefault from "./dynamicDocument/FieldDynamicDocumentSchemaDefault";
 import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
+import FieldMeasureDefault from "./measure/FieldMeasureDefault";
 
 // {FieldType}{?SubfieldType}{ViewWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -44,6 +45,7 @@ const Widgets: {[key: string]: any} = {
     FieldBooleanDefault: FieldBooleanDefault,
     FieldAssetDefault: FieldAssetDefault,
     FieldMultipleAssetDefault: FieldMultipleAssetDefault,
+    FieldMeasureDefault,
     FieldDynamicDocumentValuesDefault: FieldDynamicDocumentValuesDefault,
     FieldDynamicDocumentSchemaDefault: FieldDynamicDocumentSchemaDefault,
     FieldVocabularyDefault: FieldVocabularyDefault,
@@ -57,6 +59,9 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e002": FieldStringIcon,
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e004": FieldStringColor,
     "FieldWidgetType.6a0000000000000000000070": FieldStringContentLink,
+
+    // Measure
+    "FieldWidgetType.6a8d84cb89b110e042f9f9d7": FieldMeasureDefault,
 
     // Boolean
     "FieldWidgetType.6283ac55c90b46975df3c679": FieldBooleanDefault,

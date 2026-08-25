@@ -211,6 +211,20 @@ function getChildField(parent: Field | undefined, key: string | number): Field |
     return undefined;
 }
 
+/**
+ * The values a POPULATED reference contributes to the output. Config fields
+ * resolve to their DEFINITION, not their raw values: definitions carry what
+ * the field derives at construction (list-resolved enumeration items,
+ * composite component schemas) — raw values deliberately do not, so they
+ * round-trip to yml unchanged.
+ */
+function populatedValuesOf(populated: BaseCollection): IValues {
+    if (populated instanceof Field) {
+        return populated.getDefinition() as unknown as IValues;
+    }
+    return populated.cloneValues();
+}
+
 async function resolveReference(hid: string): Promise<BaseCollection | undefined> {
     if (!isHidString(hid)) return undefined;
     const refType = hid.split(".")[0];
@@ -239,7 +253,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                             populationJobs.push(
                                 resolveReference(referenceValue).then(async (populatedData) => {
                                     if (!populatedData) return;
-                                    let output2 = populatedData.cloneValues();
+                                    let output2 = populatedValuesOf(populatedData);
 
                                     // extract all paths that contains this path. This paths are siblings of the current path and need to run a separate population
                                     const subPopulationPath = populate.filter(pathItem => pathItem.startsWith(pathToPopulate) && pathItem !== pathToPopulate);
@@ -316,7 +330,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
             if (isHidString(hid)) {
                 const populated = await resolveReference(hid);
                 if (populated) {
-                    _.set(output, path, populated.cloneValues());
+                    _.set(output, path, populatedValuesOf(populated));
                     if (!visited.has(hid) && ((maxLevel && level + 1 < maxLevel) || !maxLevel)) {
                         visited.add(hid);
                         await runValuesObject(populated.values, populated.schema, path, level + 1);
@@ -341,7 +355,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                     if (!isHidString(hid)) continue;
                     const populated = await resolveReference(hid);
                     if (populated) {
-                        _.set(output, [...path, String(i)], populated.cloneValues());
+                        _.set(output, [...path, String(i)], populatedValuesOf(populated));
                         if (!visited.has(hid) && ((maxLevel && level + 1 < maxLevel) || !maxLevel)) {
                             visited.add(hid);
                             await runValuesObject(populated.values, populated.schema, [...path, String(i)], level + 1);
@@ -443,7 +457,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
             if (typeof items === "string" && isHidString(items)) {
                 const populated = await resolveReference(items);
                 if (populated) {
-                    _.set(output, [...path, "items"], populated.cloneValues());
+                    _.set(output, [...path, "items"], populatedValuesOf(populated));
                     if (!visited.has(items) && canRecurse) {
                         visited.add(items);
                         await runValuesObject(populated.values, populated.schema, [...path, "items"], level + 1);
@@ -459,7 +473,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                     if (typeof val !== "string" || !isHidString(val)) continue;
                     const populated = await resolveReference(val);
                     if (!populated) continue;
-                    _.set(output, [...path, "fields", key], populated.cloneValues());
+                    _.set(output, [...path, "fields", key], populatedValuesOf(populated));
                     if (!visited.has(val) && canRecurse) {
                         visited.add(val);
                         await runValuesObject(populated.values, populated.schema, [...path, "fields", key], level + 1);

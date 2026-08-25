@@ -8,6 +8,8 @@ export interface IFieldEnumerationOptions extends IFieldOptions {
     itemsSource?: string;
     /** Subset match on list item fields, e.g. `{ dimension: "area" }`. */
     itemsFilter?: { [itemField: string]: unknown };
+    /** Restriction to explicit item keys, applied after source resolution. */
+    itemsSubset?: Array<string>;
 }
 
 

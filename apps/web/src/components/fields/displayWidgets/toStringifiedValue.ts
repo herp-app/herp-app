@@ -12,7 +12,13 @@ export type toStringConversion = (
 
 // Register all default functions for each field type
 const conversionByFieldType: {[key: string]: toStringConversion} = {
-
+    measure: (value, field) => {
+        const measure = value as { amount?: number; unit?: string } | null | undefined;
+        if (!measure || measure.amount === undefined || measure.amount === null) return "";
+        const unitField = (field as { fields?: { unit?: { itemsMeta?: { [key: string]: { symbol?: unknown } } } } }).fields?.unit;
+        const symbol = measure.unit ? unitField?.itemsMeta?.[measure.unit]?.symbol : undefined;
+        return `${measure.amount} ${typeof symbol === "string" ? symbol : measure.unit ?? ""}`.trim();
+    },
 }
 
 // Register all toStringConversion functions for each widgetType
@@ -40,8 +46,8 @@ const conversionByWidgetId: {[key: string]: toStringConversion} = {
     }
 
     // Then global conversion functions of a field type
-    if (conversionByFieldType.hasOwnProperty(field.type)) {
-        return conversionByFieldType[field.type](value, field, dependencies);
+    if (conversionByFieldType.hasOwnProperty(field.fieldType)) {
+        return conversionByFieldType[field.fieldType](value, field, dependencies);
     }
 
     // In case of no match => just give back the given value

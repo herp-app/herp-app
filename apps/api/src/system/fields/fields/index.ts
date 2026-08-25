@@ -21,6 +21,7 @@ import type { IFieldAsset } from './FieldAsset.js';
 import type { IFieldDynamicDocumentSchema } from './FieldDynamicDocumentSchema.js';
 import type { IFieldDynamicDocumentValues } from './FieldDynamicDocumentValues.js';
 import type { IFieldVocabulary } from './FieldVocabulary.js';
+import type { IFieldMeasure } from './FieldMeasure.js';
 import FieldBoolean from './FieldBoolean.js';
 import FieldDate from './FieldDate.js';
 import FieldEnumeration from './FieldEnumeration.js';
@@ -43,6 +44,7 @@ import FieldAsset from './FieldAsset.js';
 import FieldDynamicDocumentSchema from './FieldDynamicDocumentSchema.js';
 import FieldDynamicDocumentValues from './FieldDynamicDocumentValues.js';
 import FieldVocabulary from './FieldVocabulary.js';
+import FieldMeasure from './FieldMeasure.js';
 
 export default [
     FieldBoolean,
@@ -67,6 +69,7 @@ export default [
     FieldDynamicDocumentSchema,
     FieldDynamicDocumentValues,
     FieldVocabulary,
+    FieldMeasure,
 ];
 
 export type IFields = IFieldDate
@@ -90,6 +93,7 @@ export type IFields = IFieldDate
                                     | IFieldDynamicDocumentSchema
                                     | IFieldDynamicDocumentValues
                                     | IFieldVocabulary
+                                    | IFieldMeasure
                                     | IField;
 
 /**
@@ -149,6 +153,8 @@ export function getFieldInstance(fieldDefinition: IFields) {
             return new FieldDynamicDocumentValues(fieldDefinition as IFieldDynamicDocumentValues);
         case 'vocabulary':
             return new FieldVocabulary(fieldDefinition as IFieldVocabulary);
+        case 'measure':
+            return new FieldMeasure(fieldDefinition as IFieldMeasure);
         default:
             throw new Error(`field with the fieldType ${fieldDefinition.fieldType} does not exist`);
     }

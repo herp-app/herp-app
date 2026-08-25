@@ -50,6 +50,8 @@ export default class FieldEnumeration extends Field {
                     .description("Name of a list configuration to take the items from"),
                 itemsFilter: Joi.object().pattern(/./, Joi.any()).optional().label("Items Filter")
                     .description("Subset match on list item fields, e.g. dimension: area"),
+                itemsSubset: Joi.array().items(Joi.string()).optional().label("Items Subset")
+                    .description("Restriction to explicit item keys, applied after source resolution"),
             }),
         })
         .id('FieldEnumeration');
@@ -77,9 +79,13 @@ export default class FieldEnumeration extends Field {
         // handles ordering, a truly missing list stays a config-load error.
         const listItems = getListServiceInstance().getItems(itemsSource, field.options?.itemsFilter) as Array<{ key: string; label: string; active?: boolean }>;
 
+        const subset = field.options?.itemsSubset;
         const items: { [key: string]: string } = {};
         const itemsMeta: NonNullable<IFieldEnumeration["itemsMeta"]> = {};
         for (const item of listItems) {
+            if (subset && subset.length > 0 && !subset.includes(item.key)) {
+                continue;
+            }
             items[item.key] = item.label;
             const meta = _.omit(item, ["key", "label"]);
             if (Object.keys(meta).length > 0) {
@@ -92,16 +98,9 @@ export default class FieldEnumeration extends Field {
 
         this.items = items;
         this.itemsMeta = Object.keys(itemsMeta).length > 0 ? itemsMeta : undefined;
-
-        // The raw config carries no items when they come from a list — but
-        // several serving paths (e.g. populateByLevel resolving entity fields
-        // for the form endpoints) read `values`, not getDefinition(). Write the
-        // resolved items into the values so every consumer sees them; on a
-        // rebuild `itemsSource` wins over these materialized items anyway.
-        (this._values as IFieldEnumeration).items = items;
-        if (this.itemsMeta) {
-            (this._values as IFieldEnumeration).itemsMeta = this.itemsMeta;
-        }
+        // Deliberately NOT written into _values: raw config values round-trip
+        // to yml (config saveBack), so derived data lives only on the instance
+        // and in getDefinition() — which the populate paths serve.
     }
 
     /**

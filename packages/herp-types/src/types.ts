@@ -48,6 +48,7 @@ export * from './fields/IFieldBoolean.js';
 export * from './fields/IFieldDate.js';
 export * from './fields/IFieldDocuments.js';
 export * from './fields/IFieldEnumeration.js';
+export * from './fields/IFieldMeasure.js';
 export * from './fields/IFieldHid.js';
 export * from './fields/IFieldMultiple.js';
 export * from './fields/IFieldNumber.js';

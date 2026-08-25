@@ -116,6 +116,20 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string): IFiel
                 // Placeholder — the vocabulary is picked in FieldEdit after the drop.
                 vocabulary: "",
             };
+        case "measure":
+            return {
+                _hid:  generateTemporaryHid("Field_measure"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Measure",
+                name: "newFieldMeasure",
+                type:  "field",
+                optional: true,
+                options: {
+                    // Placeholder — the dimension is picked in FieldEdit after the drop.
+                    dimension: "count",
+                },
+            };
         case "dynamicDocumentSchema":
             return {
                 _hid:  generateTemporaryHid("Field_dynamicDocumentSchema"),

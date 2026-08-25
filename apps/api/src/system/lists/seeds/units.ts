@@ -31,6 +31,7 @@ export default function units(): IList {
             { key: "cm", label: "Centimeter", symbol: "cm", dimension: "length", factor: 0.01 },
             { key: "m", label: "Meter", symbol: "m", dimension: "length", factor: 1 },
             { key: "km", label: "Kilometer", symbol: "km", dimension: "length", factor: 1000 },
+            { key: "in", label: "Inch", symbol: "in", dimension: "length", factor: 0.0254 },
             // area — base: m2
             { key: "mm2", label: "Square millimeter", symbol: "mm²", dimension: "area", factor: 0.000001 },
             { key: "cm2", label: "Square centimeter", symbol: "cm²", dimension: "area", factor: 0.0001 },

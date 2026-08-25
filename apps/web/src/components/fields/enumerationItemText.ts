@@ -2,9 +2,9 @@ import type { IFieldEnumeration } from 'herp-types';
 
 /**
  * Label text for one enumeration item, including its list symbol when present
- * (itemsMeta comes from `options.itemsSource` lists). Short symbols — emoji
- * flags, unit signs like m² — read as a prefix ("🇩🇪 Germany"); long ones
- * (e.g. a language's endonym "Deutsch") as a suffix ("German (Deutsch)").
+ * (itemsMeta comes from `options.itemsSource` lists). Emoji symbols (flags)
+ * read as a prefix ("🇩🇪 Germany"); everything else as a parenthesized suffix
+ * ("Minute (min)", "Euro (€)", "German (Deutsch)").
  */
 export function enumerationItemText(field: IFieldEnumeration, key: string, translate: (text: string) => string): string {
     const label = translate(field.items?.[key] ?? key);
@@ -12,5 +12,6 @@ export function enumerationItemText(field: IFieldEnumeration, key: string, trans
     if (typeof symbol !== 'string' || symbol.length === 0 || symbol === label) {
         return label;
     }
-    return [...symbol].length <= 3 ? `${symbol} ${label}` : `${label} (${symbol})`;
+    const isEmoji = /\p{Extended_Pictographic}|\p{Regional_Indicator}/u.test(symbol);
+    return isEmoji ? `${symbol} ${label}` : `${label} (${symbol})`;
 }

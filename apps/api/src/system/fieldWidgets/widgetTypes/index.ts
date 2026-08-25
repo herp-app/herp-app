@@ -4,6 +4,8 @@ import DisplayDynamicDocumentSchemaDefault from "./dynamicDocument/DisplayDynami
 import DisplayDynamicDocumentValuesDefault from "./dynamicDocument/DisplayDynamicDocumentValuesDefault.js";
 import DisplayVocabularyDefault from "./vocabulary/DisplayVocabularyDefault.js";
 import InputDynamicDocumentValuesDefault from "./dynamicDocument/InputDynamicDocumentValuesDefault.js";
+import InputMeasureDefault from "./measure/InputMeasureDefault.js";
+import DisplayMeasureDefault from "./measure/DisplayMeasureDefault.js";
 import InputVocabularyDefault from "./vocabulary/InputVocabularyDefault.js";
 import InputVocabularyMultipleTags from "./vocabulary/InputVocabularyMultipleTags.js";
 import DisplayAssetDefault from "./asset/DisplayAssetDefault.js";
@@ -185,6 +187,10 @@ const widgetList: Array<IFieldWidgetType> = [
     InputDynamicDocumentValuesDefault,
     DisplayDynamicDocumentSchemaDefault,
     DisplayDynamicDocumentValuesDefault,
+
+    // measure
+    InputMeasureDefault,
+    DisplayMeasureDefault,
 
     // vocabulary
     InputVocabularyDefault,

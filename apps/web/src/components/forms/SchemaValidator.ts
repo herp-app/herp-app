@@ -157,6 +157,17 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         schema = Yup.string();
     }
 
+    // A measure is a fixed { amount, unit } object; the pair rule and unit
+    // validation are enforced by the api — here only the shape and the
+    // number-ness of the amount.
+    if (field.fieldType === "measure") {
+        schema = Yup.object({
+            amount: Yup.number().typeError('This value should be a number!').nullable(),
+            unit: Yup.string().nullable(),
+            baseAmount: Yup.number().nullable(),
+        });
+    }
+
 
     if (!field.optional && options?.forceOptional !== true && field.fieldType !== "block" && !field.protected && !field.options?.disabled) {
         schema = schema.required("This field is required");

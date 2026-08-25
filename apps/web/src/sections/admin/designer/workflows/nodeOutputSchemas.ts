@@ -74,7 +74,7 @@ function expandReferences(fields: ISchema, helpers: IOutputResolverHelpers, refe
     for (const [key, field] of Object.entries(fields)) {
         if (!field || typeof field !== 'object') continue;
         const sub = (field as IField & { fields?: ISchema }).fields;
-        if ((field.fieldType === 'document' || field.fieldType === 'block') && sub && typeof sub === 'object') {
+        if ((field.fieldType === 'document' || field.fieldType === 'block' || field.fieldType === 'measure') && sub && typeof sub === 'object') {
             out[key] = { ...field, fields: expandReferences(sub, helpers, referenceDepth) } as IField;
             continue;
         }
@@ -238,7 +238,7 @@ export function flattenOutputSchema(schema: ISchema, maxDepth = 6): PublishedOut
             const sub = (field as IField & { fields?: ISchema }).fields;
             const expandable = field.fieldType !== 'multiple' && depth > 1
                 && !!sub && typeof sub === 'object'
-                && ['document', 'block', 'reference'].includes(field.fieldType);
+                && ['document', 'block', 'reference', 'measure'].includes(field.fieldType);
             // A resolved TOP-LEVEL container (content/values) is replaced by
             // its children — a condition/pill on the whole record is noise;
             // deeper parents stay pickable alongside their children.
