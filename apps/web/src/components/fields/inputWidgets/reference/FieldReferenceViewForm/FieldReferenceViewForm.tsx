@@ -1,5 +1,5 @@
-import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { InputAdornment, FormGroup, FormHelperText, Typography, CircularProgress, Button, Tooltip } from '@mui/material';
+import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { InputAdornment, FormGroup, FormHelperText, Typography, CircularProgress, Button } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
 import { Box } from '@mui/system';
@@ -7,11 +7,13 @@ import React, { useEffect, useMemo } from 'react';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import T, { useT } from '../../../../translation/Translation';
 import EditIcon from '@mui/icons-material/Edit';
-import AddIcon from '@mui/icons-material/Add';
+import NoteAddIcon from '@mui/icons-material/NoteAdd';
+import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 import ReferenceSelectionModal from './ReferenceSelectionModal';
 import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
 import DisplayLoader from '../../../../displays/DisplayLoader';
 import { getHid, getLabel } from '../../../../../utils/helper';
+import useConfiguration from '../../../../../utils/useConfiguration';
 import useContentById from '../../../../../utils/useContentById';
 import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
@@ -34,7 +36,20 @@ export interface IFieldReferenceViewFormConfiguration extends IValues {
 function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceViewFormConfiguration>>) {
     const t = useT();
     const {value, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, widget, path } = props;
-    const [open, setOpen] = React.useState(false);
+    // Which configured action the modal opens on; undefined keeps it closed.
+    // Set directly by the per-action buttons so the modal's chooser step is skipped.
+    const [openAction, setOpenAction] = React.useState<"selectView" | "createForm" | "editForm" | undefined>(undefined);
+
+    // The action buttons name the referenced entity ("Select a Product from the
+    // list"), not this field's label — resolve it from `reference.type`. Only
+    // `Content__<bundle>__<entity>` types have an entity endpoint; anything else
+    // falls back to the field label.
+    const referenceParts = field.reference?.type?.split("__") ?? [];
+    const entityUrl = referenceParts[0] === "Content" && referenceParts.length === 3
+        ? `/entities/${referenceParts[1]}/${referenceParts[2]}`
+        : undefined;
+    const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl);
+    const entityLabel = referencedEntity?.label ?? field.label;
 
     // The reference filter resolves HERE, not in the modal: the modal opens its
     // own data-context scope, and a relative path (e.g. `../product` on an
@@ -113,29 +128,36 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
                 </Box>
                 {isLoading && value ? <CircularProgress color="inherit" size={20} /> : null}
                 <FieldFocusingUsers focusing={focusingUsers} />
-
-                {value && <Box>
-                    <Tooltip title={t("Change Selection of %title%", {"%title%": t(field.label)})}>
-                        <Button 
-                            variant="outlined" 
-                            size="small"
-                            onClick={() => {setOpen(true); onFocus();}}
-                        >
-                            <EditIcon />
-                        </Button>
-                    </Tooltip>    
-                </Box>}
             </Box>
 
-            {!value && <Box>    
-                <Button 
-                    variant="outlined" 
+            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
+                {widget.configuration.selectView && <Button
+                    variant="outlined"
                     size="small"
-                    onClick={() => {setOpen(true); onFocus();}}
+                    startIcon={<PlaylistAddCheckIcon />}
+                    onClick={() => {setOpenAction("selectView"); onFocus();}}
                 >
-                    <AddIcon /><T replace={{"%title%": t(field.label)}}>Select %title%</T>    
-                </Button>
-            </Box>}
+                    {value
+                        ? <T replace={{"%title%": t(entityLabel)}}>Select another %title% from the list</T>
+                        : <T replace={{"%title%": t(entityLabel)}}>Select %title% from the list</T>}
+                </Button>}
+                {value && widget.configuration.editForm && <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<EditIcon />}
+                    onClick={() => {setOpenAction("editForm"); onFocus();}}
+                >
+                    <T replace={{"%title%": t(entityLabel)}}>Edit %title%</T>
+                </Button>}
+                {widget.configuration.createForm && <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<NoteAddIcon />}
+                    onClick={() => {setOpenAction("createForm"); onFocus();}}
+                >
+                    <T replace={{"%title%": t(entityLabel)}}>Create new %title%</T>
+                </Button>}
+            </Box>
             <FormGroup aria-label="position" row>
                 {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
                 { errorShow && <FormHelperText>{error ? <T>{error}</T> : ""}</FormHelperText>}
@@ -143,15 +165,16 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
         </OutlinedFieldset>
         <FieldEditedUsers editors={editedUsers} />
         <ReferenceSelectionModal
-            open={open}
+            open={openAction !== undefined}
+            initialAction={openAction}
             title={t(`Select a {{t(${field.label})}}`)}
             handleClose={() => {
-                setOpen(false);
+                setOpenAction(undefined);
                 onBlur(value);
             }}
             configuration={widget.configuration}
             onChange={(val) => {
-                setOpen(false);
+                setOpenAction(undefined);
                 onBlur(val ? val : null);
                 onChange(val);
             }}

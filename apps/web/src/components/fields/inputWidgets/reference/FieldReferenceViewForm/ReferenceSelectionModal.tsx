@@ -4,7 +4,7 @@ import type { IFieldReferenceViewFormConfiguration } from "./FieldReferenceViewF
 import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseHandler";
 import { TabContext, TabPanel } from "@mui/lab";
 import { Tab, Tabs, Box, Card, CardContent, CardHeader } from "@mui/material";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import T, {useT} from "../../../../translation/Translation";
 import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceSelectionView from "./ReferenceSelectionView";
@@ -22,6 +22,12 @@ type Props = {
     configuration: IFieldReferenceViewFormConfiguration;
     onChange: (value: string) => void;
     value?: string;
+    /**
+     * Open directly on this configured action ("selectView" | "createForm" |
+     * "editForm") and skip the "how to set the reference?" chooser step.
+     * Callers not passing it keep the chooser behavior.
+     */
+    initialAction?: "selectView" | "createForm" | "editForm";
     /** Pre-resolved reference filter — appended to the select view's query. */
     referenceFilter?: IValues;
     /** The filter's unresolved-pill error — blocks the select list. */
@@ -55,10 +61,20 @@ const ActionCard = styled(Card)(({theme}) => ({
 
 export default function ReferenceSelectionModal (props: Props) {
     const t = useT();
-    const { open, handleClose, title, configuration, onChange, value, referenceFilter, referenceFilterError } = props;
+    const { open, handleClose, title, configuration, onChange, value, referenceFilter, referenceFilterError, initialAction } = props;
     const availableKeys = Object.keys(configuration).filter(key => [...value ? ["editForm"] : [], "createForm", "selectView"].includes(key)); // add editForm field only when values for editing are available
-    const defaultAction = availableKeys.length > 1 ? "setAction" : availableKeys[0];
+    const defaultAction = initialAction && availableKeys.includes(initialAction)
+        ? initialAction
+        : availableKeys.length > 1 ? "setAction" : availableKeys[0];
     const [activeTab, setActiveTab] = useState(defaultAction);
+
+    // Re-sync on every open so the caller's initialAction wins over a tab left
+    // behind by the previous open (and over the stale initial state).
+    useEffect(() => {
+        if (open) {
+            setActiveTab(defaultAction);
+        }
+    }, [open, defaultAction]);
 
     const handleTabChange = (event: React.SyntheticEvent, newValue: string) => {
         setActiveTab(newValue);
