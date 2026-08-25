@@ -1,7 +1,7 @@
 import type { IFieldReferenceBackwardsViewFormConfiguration, IReferenceBackwardsItem } from "./FieldReferenceBackwardsViewForm"
 import type { IFieldReferenceBackwards, IFieldWidget } from "herp-types";
 import { Box, IconButton, Typography } from "@mui/material";
-import RemoveIcon from '@mui/icons-material/Remove';
+import DeleteIcon from '@mui/icons-material/Delete';
 import DisplayLoader from "../../../../displays/DisplayLoader";
 import red from '@mui/material/colors/red';
 
@@ -51,7 +51,7 @@ export default function ReferenceBackwardsItem(props: Props) {
                 flexGrow: 0,
             }}
         >
-            <RemoveIcon />
+            <DeleteIcon />
         </IconButton>
     </Box>
 }

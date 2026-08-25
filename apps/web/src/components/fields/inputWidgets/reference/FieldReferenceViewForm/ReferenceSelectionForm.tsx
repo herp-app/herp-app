@@ -5,9 +5,9 @@ import { FormValidationModes } from "herp-types";
 import { forwardRef, useRef  } from "react";
 import axios from "axios";
 import Config from "../../../../../Config";
-import { Button, DialogActions, DialogContent, Grid, Skeleton } from "@mui/material";
+import { DialogContent, Grid, Skeleton } from "@mui/material";
 import Form from "../../../../forms/Form";
-import T, { useT } from "../../../../translation/Translation";
+import { useT } from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { getBundleName, getHid } from "../../../../../utils/helper";
 import useContentById from "../../../../../utils/useContentById";
@@ -16,17 +16,20 @@ import { randomId } from "../../../../systemLogMessages/utils";
 
 type Props = {
     formId: string;
-    handleClose: () => void;
     onChange: (value: string) => void;
     contentId?: string;
+    /** Submit trigger for the modal's top-right Apply button — the form's own
+     *  save button is hidden here so the action isn't offered twice. */
+    actionRef?: React.RefObject<FormActionRef>;
 }
 
 
 const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormCloseRef>) => {
-    const { formId , handleClose, onChange, contentId} = props;
+    const { formId, onChange, contentId} = props;
     const { addMessage } = useSystemLogMessage();
     const t = useT();
-    const actionRef = useRef<FormActionRef>(null);
+    const localActionRef = useRef<FormActionRef>(null);
+    const actionRef = props.actionRef ?? localActionRef;
     const {data: configuration} = useConfiguration<IForm>('/forms/' + formId);
     const {data: entity} = useConfiguration<IEntity>(configuration ? '/entities/' + getHid(configuration.entity) : undefined);
     const {data: loadedValues} = useContentById(contentId);
@@ -123,15 +126,9 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                         }}
                         collaborationId={collaborationId}
                         configuration={{mode: contentId && loadedValues ? FormValidationModes.edit : FormValidationModes.create}}
+                        showSaveButton={false}
                     />
             </DialogContent>
-            <DialogActions>
-                <Button onClick={handleClose}><T>Cancel</T></Button>
-                <Button onClick={() => { if (actionRef.current)  actionRef.current.saved()}}>
-                    {contentId && <T>Update</T>}
-                    {!contentId && <T>Create</T>}
-                </Button>
-            </DialogActions>
             </>}
 
     </>

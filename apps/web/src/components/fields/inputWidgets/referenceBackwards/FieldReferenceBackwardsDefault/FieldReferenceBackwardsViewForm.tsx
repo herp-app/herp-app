@@ -1,4 +1,4 @@
-import type { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { IEntity, IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { FormGroup, FormHelperText, CircularProgress, Button } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
@@ -6,9 +6,11 @@ import { Box } from '@mui/system';
 import axios from 'axios';
 import { useState } from 'react';
 import T, { useT } from '../../../../translation/Translation';
-import AddIcon from "@mui/icons-material/Add";
+import NoteAddIcon from "@mui/icons-material/NoteAdd";
+import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
 import ReferenceBackwardsSelectionModal from './ReferenceBackwardsSelectionModal';
 import { getHid, getLabel, isOfType } from '../../../../../utils/helper';
+import useConfiguration from '../../../../../utils/useConfiguration';
 import { useFormInitialValues, useFormConfiguration } from '../../../../forms/formContext/FormContext';
 import useContent from '../../../../../utils/useContent';
 import ReferenceBackwardsItem from './ReferenceBackwardsItem';
@@ -37,7 +39,8 @@ export interface IFieldReferenceBackwardsViewFormConfiguration extends IValues {
 function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string | Array<string>, IFieldReferenceBackwards | IFieldMultiple<IFieldReferenceBackwards>, IFieldWidget<IFieldReferenceBackwardsViewFormConfiguration>>) {
     const t = useT();
     const {field, error, errorShow, widget } = props;
-    const [open, setOpen] = useState(false);
+    // Which modal tab the per-action buttons open; undefined keeps it closed.
+    const [openAction, setOpenAction] = useState<"select" | "create" | undefined>(undefined);
     const { addMessage } = useSystemLogMessage();
     const initialValues = useFormInitialValues();
     const formConfiguration = useFormConfiguration();
@@ -46,6 +49,10 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     const referenceField = isOfType<IFieldMultiple>(field, "items") ? field.items : field;
     
     const [, bundle, entity] = referenceField.reference.type.split("__");
+    // The action buttons name the referenced entity, not this field's label —
+    // resolve it from the entity config, falling back to the field label.
+    const { data: referencedEntity } = useConfiguration<IEntity>(bundle && entity ? `/entities/${bundle}/${entity}` : undefined);
+    const entityLabel = referencedEntity?.label ?? field.label;
     const {data: values, refetch: reloadValues, isLoading} = useContent(
         hid ? `/content/${bundle}/${entity}` : undefined,
         {
@@ -169,27 +176,41 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
                 {isLoading ? <CircularProgress color="inherit" size={20} /> : null}
             </Box>
             <FormGroup aria-label="position" row>
-                {isAddable() && <Button
-                    variant="outlined" 
-                    startIcon={<AddIcon />}
-                    onClick={()=> setOpen(true)}
-                >
-                    <T replace={{"$item$": t(field.label)}}>Add a $item$</T>
-                </Button>}
+                {isAddable() && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+                    <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<PlaylistAddCheckIcon />}
+                        onClick={() => setOpenAction("select")}
+                    >
+                        {values?.data.length
+                            ? <T replace={{"%title%": t(entityLabel)}}>Select another %title% from the list</T>
+                            : <T replace={{"%title%": t(entityLabel)}}>Select %title% from the list</T>}
+                    </Button>
+                    {widget?.configuration.createForm && <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<NoteAddIcon />}
+                        onClick={() => setOpenAction("create")}
+                    >
+                        <T replace={{"%title%": t(entityLabel)}}>Create new %title%</T>
+                    </Button>}
+                </Box>}
                 { errorShow && <FormHelperText>{error ? <T>{error}</T> : ""}</FormHelperText>}
             </FormGroup>
         </OutlinedFieldset>
 
-        <ReferenceBackwardsSelectionModal 
-            open={open} 
+        <ReferenceBackwardsSelectionModal
+            open={openAction !== undefined}
+            initialAction={openAction}
             title={`Select a ${field.label}`}
             handleClose={() => {
-                setOpen(false);
+                setOpenAction(undefined);
             }}
             configuration={widget ? widget.configuration : {_hid: ""}}
             onSelect={async (val) => {
                 await saveContent(val);
-                setOpen(false);
+                setOpenAction(undefined);
                 reloadValues();
             }}
             referenceBackwardsField={referenceField}

@@ -7,7 +7,7 @@ import useContentById from "../../../../../utils/useContentById";
 import DisplayLoader from "../../../../displays/DisplayLoader";
 import { useT } from "../../../../translation/Translation";
 import EditIcon from '@mui/icons-material/Edit';
-import RemoveIcon from '@mui/icons-material/Remove';
+import DeleteIcon from '@mui/icons-material/Delete';
 
 
 const EditRow = styled(Box)(({theme}) => ({
@@ -49,9 +49,10 @@ export default function FieldMultipleReferenceViewFormItem(props: Props) {
         </Box>
         {isLoading ? <CircularProgress color="inherit" size={20} /> : null}
 
-        <Box>
+        <Box sx={{ display: "flex", gap: 1 }}>
             <Tooltip title={t("Change Selection of %title%", {"%title%": t(field.label)})}>
-                <Button 
+                <Button
+                    variant="outlined"
                     size="small"
                     onClick={() => {
                         if (onEdit) {
@@ -61,17 +62,19 @@ export default function FieldMultipleReferenceViewFormItem(props: Props) {
                 >
                     <EditIcon />
                 </Button>
-            </Tooltip>    
+            </Tooltip>
             {isRemovable && <Tooltip title={t("Remove %title% from the list", {"%title%": t(field.label)})}>
-                <Button 
+                <Button
+                    variant="outlined"
                     size="small"
+                    color="error"
                     onClick={() => {
                         if (onRemove) {
                             onRemove(hid);
                         }
                     }}
                 >
-                    <RemoveIcon />
+                    <DeleteIcon />
                 </Button>
             </Tooltip>}
         </Box>

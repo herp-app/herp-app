@@ -1,12 +1,14 @@
 import type { IFieldReferenceViewFormConfiguration } from '../FieldReferenceViewForm/FieldReferenceViewForm';
-import type { FieldPath, IField, IFieldMultiple, IFieldReference, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
+import type { FieldPath, IEntity, IField, IFieldMultiple, IFieldReference, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
 import {  InputAdornment, Button, FormGroup, FormHelperText, Box } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
 import { useState } from 'react';
 import { useFormActions } from '../../../../forms/formContext/FormContext';
-import AddIcon from "@mui/icons-material/Add";
+import NoteAddIcon from "@mui/icons-material/NoteAdd";
+import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
 import T,  { useT } from '../../../../translation/Translation';
+import useConfiguration from '../../../../../utils/useConfiguration';
 import { useCallback } from 'react';
 import { useMemo } from 'react';
 import { getOverrides } from '../../../FieldUtils';
@@ -23,8 +25,20 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);
     const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
-    const [open, setOpen] = useState(false);
+    // Which configured action the modal opens on; undefined keeps it closed.
+    // Set directly by the per-action buttons so the modal's chooser step is skipped.
+    const [openAction, setOpenAction] = useState<"selectView" | "createForm" | "editForm" | undefined>(undefined);
     const [editHid, setEditHid] = useState<string | undefined>(undefined);
+
+    // The action buttons name the referenced entity, not this field's label —
+    // resolve it from the item field's `reference.type`, falling back to the
+    // item label for non-Content reference types.
+    const referenceParts = (items as IFieldReference).reference?.type?.split("__") ?? [];
+    const entityUrl = referenceParts[0] === "Content" && referenceParts.length === 3
+        ? `/entities/${referenceParts[1]}/${referenceParts[2]}`
+        : undefined;
+    const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl);
+    const entityLabel = referencedEntity?.label ?? items.label;
 
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
 
@@ -92,7 +106,9 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
                                 isRemovable={isItemRemovable(index)}
                                 onEdit={(hid) => {
                                     setEditHid(hid);
-                                    setOpen(true);
+                                    // Editing an entry means changing it in place — open the
+                                    // edit form when configured, otherwise pick a replacement.
+                                    setOpenAction(widget.configuration.editForm ? "editForm" : "selectView");
                                 }}
                                 onRemove={(hid) => {
                                     removeElement([...path, index.toString()]);
@@ -101,13 +117,26 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
                         ))}
                     </Box>
 
-                {isAddable() && <Button 
-                    startIcon={<AddIcon />} 
-                    onClick={() => setOpen(true)}
-                    variant="outlined" 
-                >
-                    <T replace={{"$item$": t(items.label)}}>Add a $item$</T>
-                </Button>}
+                {isAddable() && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+                    {widget.configuration.selectView && <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<PlaylistAddCheckIcon />}
+                        onClick={() => setOpenAction("selectView")}
+                    >
+                        {numberOfElements > 0
+                            ? <T replace={{"%title%": t(entityLabel)}}>Select another %title% from the list</T>
+                            : <T replace={{"%title%": t(entityLabel)}}>Select %title% from the list</T>}
+                    </Button>}
+                    {widget.configuration.createForm && <Button
+                        variant="outlined"
+                        size="small"
+                        startIcon={<NoteAddIcon />}
+                        onClick={() => setOpenAction("createForm")}
+                    >
+                        <T replace={{"%title%": t(entityLabel)}}>Create new %title%</T>
+                    </Button>}
+                </Box>}
                 
                 {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
                 { errorShow && <FormHelperText>{error ? t(error, {"$min": field?.options?.min ? field.options.min : field.optional ? 0 : 1, "$max": field?.options?.max ? field.options.max : 9999999999}) : ""}</FormHelperText>}
@@ -119,10 +148,11 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
         </OutlinedFieldset>
         <FieldEditedUsers editors={editedUsers} />
         <ReferenceSelectionModal
-            open={open} 
+            open={openAction !== undefined}
+            initialAction={openAction}
             title={t(`Select a {{t(${field.label})}}`)}
             handleClose={() => {
-                setOpen(false);
+                setOpenAction(undefined);
                 setEditHid(undefined);
             }}
             configuration={widget.configuration}
@@ -135,7 +165,7 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
                 if (editHid) {
                     editElement(val);
                 }
-                setOpen(false);
+                setOpenAction(undefined);
             }}
             value={editHid}
         />

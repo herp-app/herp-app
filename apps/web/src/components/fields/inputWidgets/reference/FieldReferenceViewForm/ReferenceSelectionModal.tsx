@@ -1,6 +1,7 @@
 import type { TabPanelProps } from "@mui/lab";
 import type { IValues } from "herp-types";
 import type { IFieldReferenceViewFormConfiguration } from "./FieldReferenceViewForm";
+import type { FormActionRef } from "../../../../forms/FormAction";
 import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseHandler";
 import { TabContext, TabPanel } from "@mui/lab";
 import { Tab, Tabs, Box, Card, CardContent, CardHeader } from "@mui/material";
@@ -68,11 +69,17 @@ export default function ReferenceSelectionModal (props: Props) {
         : availableKeys.length > 1 ? "setAction" : availableKeys[0];
     const [activeTab, setActiveTab] = useState(defaultAction);
 
+    // The select view only reports its selection; committing happens through
+    // the modal's top-right Apply so the action isn't offered twice.
+    const [selected, setSelected] = useState<string | undefined>(undefined);
+    const submitRef = useRef<FormActionRef>(null);
+
     // Re-sync on every open so the caller's initialAction wins over a tab left
     // behind by the previous open (and over the stale initial state).
     useEffect(() => {
         if (open) {
             setActiveTab(defaultAction);
+            setSelected(undefined);
         }
     }, [open, defaultAction]);
 
@@ -93,16 +100,35 @@ export default function ReferenceSelectionModal (props: Props) {
         if (closeRef.current) {
             closeRef.current.onClose(handleClose);
             return;
-        } 
+        }
         handleClose();
+    }
+
+    // Apply commits the active tab's action: the pending selection on the
+    // select tab, a form submit on create/edit (their own save buttons are
+    // hidden). On the chooser tab there is nothing to apply — hide the button.
+    const apply = () => {
+        if (activeTab === "selectView") {
+            if (selected) {
+                handleValueChange(selected);
+            }
+            return;
+        }
+        if (activeTab === "createForm" || activeTab === "editForm") {
+            submitRef.current?.saved();
+            return;
+        }
+        close();
     }
 
     return <Modal
         open={open ? open : false}
         label={title}
         size="xl"
-        onApply={close}
+        onApply={apply}
         onClose={close}
+        showApply={activeTab !== "setAction"}
+        applyLabel={activeTab === "createForm" ? t("Create") : activeTab === "editForm" ? t("Update") : undefined}
     >
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
     <TabContext value={activeTab}>
@@ -143,19 +169,19 @@ export default function ReferenceSelectionModal (props: Props) {
             
             <TabPanelDialog value="createForm">
                 {configuration.createForm && <ReferenceSelectionForm
-                        formId={configuration.createForm} 
-                        handleClose={close} 
+                        formId={configuration.createForm}
                         onChange={handleValueChange}
+                        actionRef={submitRef}
                         ref={closeRef}
                     />}
             </TabPanelDialog>
 
             <TabPanelDialog value="editForm">
                 {configuration.editForm && value && <ReferenceSelectionForm
-                    formId={configuration.editForm} 
-                    handleClose={close} 
+                    formId={configuration.editForm}
                     onChange={handleValueChange}
                     contentId={value}
+                    actionRef={submitRef}
                     ref={closeRef}
                 />}
             </TabPanelDialog>
@@ -165,8 +191,7 @@ export default function ReferenceSelectionModal (props: Props) {
             <TabPanelDialog value="selectView">
                 {configuration.selectView && <ReferenceSelectionView
                     viewId={configuration.selectView}
-                    handleClose={close}
-                    onChange={handleValueChange}
+                    onSelectionChange={setSelected}
                     value={value}
                     referenceFilter={referenceFilter}
                     referenceFilterError={referenceFilterError}

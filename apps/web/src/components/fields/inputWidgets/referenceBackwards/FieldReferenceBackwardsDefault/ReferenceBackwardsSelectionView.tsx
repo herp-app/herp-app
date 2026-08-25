@@ -1,24 +1,22 @@
 import type { IEntity, IFieldReferenceBackwards, IValues, IView } from "herp-types";
-import { useState } from "react";
-import { Button, DialogActions, DialogContent, Grid, Skeleton } from "@mui/material";
+import { DialogContent, Grid, Skeleton } from "@mui/material";
 import { ViewProvider } from "../../../../views/ViewContext";
 import View from "../../../../views/View";
-import T from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { getTableViewConfigFromSchema } from "../../../../views/ViewUtils";
 import { getLabelKey } from "../../../../../utils/helper";
 
 type Props = {
     viewId?: string;
-    handleClose: () => void;
-    onChange: (value: string) => void;
+    /** Selection is applied from the modal's top-right Apply button, not here —
+     *  this only reports the currently selected row up to the modal. */
+    onSelectionChange: (id: string | undefined) => void;
     value?: string;
     referenceBackwardsField: IFieldReferenceBackwards;
 }
 
 export default function ReferenceBackwardsSelectionView (props: Props) {
-    const { viewId , handleClose, onChange, value, referenceBackwardsField} = props;
-    const [selected, setSelected] = useState<string>();
+    const { viewId, onSelectionChange, value, referenceBackwardsField} = props;
     const {data: view} = useConfiguration<IView>(viewId ? '/views/' + viewId : undefined);
     const [, entityBundle, entityName] = referenceBackwardsField.reference.type.split("__");
     const {data: entity} = useConfiguration<IEntity>(!viewId ? `/entities/${entityBundle}/${entityName}` : undefined);
@@ -54,26 +52,15 @@ export default function ReferenceBackwardsSelectionView (props: Props) {
                     selected={value ? [value]: []}
                     requestPath={`content/${configuration.entity.bundle}/${configuration.entity.name}`}
                 >
-                    <View 
-                        view={configuration} 
-                        disableActions={true} 
+                    <View
+                        view={configuration}
+                        disableActions={true}
                         onSelect={(id) => {
-                            setSelected(id && id.length === 1 ? id[0] : undefined);
+                            onSelectionChange(id && id.length === 1 ? id[0] : undefined);
                         }}
                      />
                 </ViewProvider>
             </DialogContent>
-            <DialogActions>
-                <Button onClick={handleClose}><T>Cancel</T></Button>
-                <Button 
-                    disabled={selected ? false : true}
-                    onClick={() => { 
-                        if (selected) { 
-                            onChange(selected); 
-                        }
-                    }}
-                ><T>Apply</T></Button>
-            </DialogActions>
             </>}
 
     </>
