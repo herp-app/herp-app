@@ -38,6 +38,9 @@ import FieldMultipleAssetDefault from "./asset/FieldMultipleAssetDefault";
 import FieldDynamicDocumentSchemaDefault from "./dynamicDocument/FieldDynamicDocumentSchemaDefault";
 import FieldDynamicDocumentValuesDefault from "./dynamicDocument/FieldDynamicDocumentValuesDefault";
 import FieldMeasureDefault from "./measure/FieldMeasureDefault";
+import FieldPercentageDefault from "./percentage/FieldPercentageDefault";
+import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
+import FieldPhoneDefault from "./phone/FieldPhoneDefault";
 import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
 import FieldVocabularyMultipleTags from "./vocabulary/FieldVocabularyMultipleTags";
 
@@ -68,6 +71,9 @@ const Widgets: {[key: string]: any} = {
     FieldDynamicDocumentSchemaDefault,
     FieldDynamicDocumentValuesDefault,
     FieldMeasureDefault,
+    FieldPercentageDefault,
+    FieldDateOnlyDefault,
+    FieldPhoneDefault,
     FieldVocabularyDefault,
     FieldMultipleVocabularyDefault: FieldVocabularyMultipleTags,
 }
@@ -141,6 +147,15 @@ const WidgetsById: {[key: string]: any} = {
 
     // Field__measure
     "FieldWidgetType.6a8d84ca7818a0e809781b25": FieldMeasureDefault,
+
+    // Field__percentage
+    "FieldWidgetType.6a8dfe2b95f86ef2632e99ca": FieldPercentageDefault,
+
+    // Field__dateOnly
+    "FieldWidgetType.6a8dff148e504814cdaf8cd3": FieldDateOnlyDefault,
+
+    // Field__phone
+    "FieldWidgetType.6a8dfff4932cf39a6be115f1": FieldPhoneDefault,
 
     // Field__vocabulary
     "FieldWidgetType.6a87d8c19bc876ae4968eaab": FieldVocabularyDefault,

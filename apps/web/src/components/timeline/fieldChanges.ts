@@ -65,7 +65,9 @@ export function splitFieldChange(change: IFieldChange): IFieldChange[] {
 function isSubDocument(value: unknown): value is Record<string, unknown> {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
     const hid = (value as { _hid?: unknown })._hid;
-    return hid === undefined || hid === null || hid === "";
+    // Embedded block/document values carry INSTANCE hids (`Field_block_…`);
+    // any other hid marks a populated reference.
+    return hid === undefined || hid === null || hid === "" || String(hid).startsWith("Field_");
 }
 
 /** True when the value is an embedded document or a list of them. */

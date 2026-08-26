@@ -6,7 +6,7 @@ import ContentService from "../content/ContentService.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { consoleLog } from "../utils/helper.js";
 import { getSearchEngine } from "./SearchEngineFactory.js";
-import { buildIndexSchema, buildSearchDocument, indexNameFor, parseContentHid, searchTypeFor } from "./searchDocument.js";
+import { buildIndexSchema, buildSearchDocument, dateFieldPaths, indexNameFor, parseContentHid, searchTypeFor } from "./searchDocument.js";
 
 const BATCH = 500;
 
@@ -84,6 +84,15 @@ export default class ReindexService {
         return results;
     }
 
+    /** Date-typed paths of an entity — for the numeric range companions. */
+    private _datePathsFor(bundle: string, entity: string): Array<string> {
+        try {
+            return dateFieldPaths(ContentService.getInstance().getContentSchemaByName(bundle, entity));
+        } catch {
+            return [];
+        }
+    }
+
     /** Reindex one content type (all its documents). */
     public async reindexType(bundle: string, entity: string): Promise<number> {
         const search = this._searchConfig(bundle, entity);
@@ -91,7 +100,7 @@ export default class ReindexService {
             return 0;
         }
         const indexName = indexNameFor(bundle, entity);
-        await this._engine.defineIndex(indexName, buildIndexSchema(search));
+        await this._engine.defineIndex(indexName, buildIndexSchema(search, this._datePathsFor(bundle, entity)));
         const live = await this._upsertLive(bundle, entity, search, indexName);
         return live.size;
     }
@@ -109,7 +118,7 @@ export default class ReindexService {
             return { type, indexed: 0, removed: 0 };
         }
         const indexName = indexNameFor(bundle, entity);
-        await this._engine.defineIndex(indexName, buildIndexSchema(search));
+        await this._engine.defineIndex(indexName, buildIndexSchema(search, this._datePathsFor(bundle, entity)));
 
         const live = await this._upsertLive(bundle, entity, search, indexName);
         const indexed = await this._engine.listIds(indexName);
@@ -189,7 +198,7 @@ export default class ReindexService {
             return;
         }
         const indexName = indexNameFor(bundle, entity);
-        await this._engine.defineIndex(indexName, buildIndexSchema(search));
+        await this._engine.defineIndex(indexName, buildIndexSchema(search, this._datePathsFor(bundle, entity)));
         const content = await ContentService.getInstance().getByHerpId(new HerpId(hid));
         const doc = await buildSearchDocument(content, search, searchTypeFor(bundle, entity));
         await this._engine.upsert(indexName, [doc]);

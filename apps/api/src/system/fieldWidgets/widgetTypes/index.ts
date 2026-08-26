@@ -5,6 +5,12 @@ import DisplayDynamicDocumentValuesDefault from "./dynamicDocument/DisplayDynami
 import DisplayVocabularyDefault from "./vocabulary/DisplayVocabularyDefault.js";
 import InputDynamicDocumentValuesDefault from "./dynamicDocument/InputDynamicDocumentValuesDefault.js";
 import InputMeasureDefault from "./measure/InputMeasureDefault.js";
+import InputPercentageDefault from "./percentage/InputPercentageDefault.js";
+import InputDateOnlyDefault from "./dateOnly/InputDateOnlyDefault.js";
+import InputPhoneDefault from "./phone/InputPhoneDefault.js";
+import DisplayPhoneDefault from "./phone/DisplayPhoneDefault.js";
+import DisplayDateOnlyDefault from "./dateOnly/DisplayDateOnlyDefault.js";
+import DisplayPercentageDefault from "./percentage/DisplayPercentageDefault.js";
 import DisplayMeasureDefault from "./measure/DisplayMeasureDefault.js";
 import InputVocabularyDefault from "./vocabulary/InputVocabularyDefault.js";
 import InputVocabularyMultipleTags from "./vocabulary/InputVocabularyMultipleTags.js";
@@ -191,6 +197,18 @@ const widgetList: Array<IFieldWidgetType> = [
     // measure
     InputMeasureDefault,
     DisplayMeasureDefault,
+
+    // percentage
+    InputPercentageDefault,
+    DisplayPercentageDefault,
+
+    // dateOnly
+    InputDateOnlyDefault,
+    DisplayDateOnlyDefault,
+
+    // phone
+    InputPhoneDefault,
+    DisplayPhoneDefault,
 
     // vocabulary
     InputVocabularyDefault,

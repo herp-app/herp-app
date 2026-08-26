@@ -21,7 +21,7 @@ const FIELD_TYPES = [
     "block", "enumeration", "password", "serial", "hid", "reference",
     "referenceBackwards", "referenceMultiple", "keyValue", "unknown", "filter",
     "asset", "dynamicDocumentSchema", "dynamicDocumentValues", "vocabulary",
-    "measure",
+    "measure", "percentage", "dateOnly", "phone",
 ] as const;
 
 /**

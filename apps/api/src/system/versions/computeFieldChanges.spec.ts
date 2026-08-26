@@ -73,6 +73,36 @@ describe("computeFieldChanges", () => {
         expect(changes).toEqual([{ path: "a", before: 1, after: 2 }]);
     });
 
+    describe("embedded containers with instance hids", () => {
+        it("recurses into block/document values instead of comparing their instance hid", () => {
+            // Real shape of an inquiry's customer block: stable Field_… instance
+            // hids on the container while a leaf inside changes.
+            const before = {
+                customer: {
+                    _hid: "Field_block_61f7fce3db983375bd8a4a68_customerDetails.6a3ba0acf72531c8b7a5bc3e",
+                    customerDetails: {
+                        _hid: "Field_document_61f7fe04345449a4467773fb_fields.6a3ba0acf72531c8b7a5bc40",
+                        name: "Seitz Thomas",
+                        phone: "+49151198273",
+                    },
+                },
+            };
+            const after = {
+                customer: {
+                    _hid: "Field_block_61f7fce3db983375bd8a4a68_customerDetails.6a3ba0acf72531c8b7a5bc3e",
+                    customerDetails: {
+                        _hid: "Field_document_61f7fe04345449a4467773fb_fields.6a3ba0acf72531c8b7a5bc40",
+                        name: "Seitz Thomas",
+                        phone: "+49151198999",
+                    },
+                },
+            };
+            expect(computeFieldChanges(before, after)).toEqual([
+                { path: "customer.customerDetails.phone", before: "+49151198273", after: "+49151198999" },
+            ]);
+        });
+    });
+
     describe("references", () => {
         it("treats equal hid strings as unchanged", () => {
             const changes = computeFieldChanges(

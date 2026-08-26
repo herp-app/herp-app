@@ -1,5 +1,7 @@
 import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { TextField, InputAdornment } from '@mui/material';
+import { TextField, InputAdornment, IconButton, Tooltip } from '@mui/material';
+import LanguageIcon from '@mui/icons-material/Language';
+import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import React from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
@@ -31,6 +33,32 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
         : field.description ? t(field.description) : "";
 
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
+
+    // format: url / email — an action button in the prefix so the value can be
+    // opened right from the input (globe → website, envelope → mail draft).
+    const format = (field.options as { format?: string } | undefined)?.format;
+    if (format === "url" || format === "email") {
+        const href = fieldValue
+            ? (format === "email" ? `mailto:${fieldValue}` : (/^https?:\/\//i.test(fieldValue) ? fieldValue : `https://${fieldValue}`))
+            : undefined;
+        adornments.startAdornment = <InputAdornment position="start">
+            <Tooltip title={format === "email" ? t("Write e-mail") : t("Open website")}>
+                <span>
+                    <IconButton
+                        size="small"
+                        edge="start"
+                        tabIndex={-1}
+                        disabled={!href}
+                        component="a"
+                        href={href ?? "#"}
+                        {...(format === "url" ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                    >
+                        {format === "email" ? <MailOutlineIcon fontSize="small" /> : <LanguageIcon fontSize="small" />}
+                    </IconButton>
+                </span>
+            </Tooltip>
+        </InputAdornment>;
+    }
 
     if (field.options && field.options.prefix) {
         adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;

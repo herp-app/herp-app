@@ -29,6 +29,9 @@ import FieldDynamicDocumentValuesDefault from "./dynamicDocument/FieldDynamicDoc
 import FieldDynamicDocumentSchemaDefault from "./dynamicDocument/FieldDynamicDocumentSchemaDefault";
 import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
 import FieldMeasureDefault from "./measure/FieldMeasureDefault";
+import FieldPercentageDefault from "./percentage/FieldPercentageDefault";
+import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
+import FieldPhoneDefault from "./phone/FieldPhoneDefault";
 
 // {FieldType}{?SubfieldType}{ViewWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -62,6 +65,15 @@ const WidgetsById: {[key: string]: any} = {
 
     // Measure
     "FieldWidgetType.6a8d84cb89b110e042f9f9d7": FieldMeasureDefault,
+
+    // Percentage
+    "FieldWidgetType.6a8dfe2bfce09eb04ab2e56a": FieldPercentageDefault,
+
+    // DateOnly
+    "FieldWidgetType.6a8dff144bdd94eaaec29aea": FieldDateOnlyDefault,
+
+    // Phone
+    "FieldWidgetType.6a8dfff42bbf5617f861dd99": FieldPhoneDefault,
 
     // Boolean
     "FieldWidgetType.6283ac55c90b46975df3c679": FieldBooleanDefault,

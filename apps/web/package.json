@@ -39,6 +39,7 @@
     "jotai-immer": "^0.4.3",
     "jotai-scope": "^0.10.0",
     "lexical": "^0.42.0",
+    "libphonenumber-js": "^1.13.11",
     "lodash": "^4.17.21",
     "markdown-to-jsx": "^7.1.7",
     "mathjs": "^11.0.1",

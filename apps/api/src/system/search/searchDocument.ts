@@ -1,8 +1,9 @@
 import _ from "lodash";
-import type { ISchemaSearchConfig } from "herp-types";
+import type { IFilter, ISchemaSearchConfig } from "herp-types";
 import type BaseCollection from "../fields/BaseCollection.js";
+import type SchemaBase from "../schemas/SchemaBase.js";
 import type { SearchDocument, SearchIndexSchema } from "./SearchEngine.js";
-import { populateByLevel, populateByPath } from "../schemas/SchemaUtils.js";
+import { eachFieldDeep, populateByLevel, populateByPath } from "../schemas/SchemaUtils.js";
 
 /**
  * Reference fields excluded from population by default. The audit fields point
@@ -52,18 +53,92 @@ export function parseContentHid(hid: string): { bundle: string; entity: string }
  * so they come from the per-path `fields` entries; the identity/tenant meta
  * attributes are always filterable so ACL/tenant filters work.
  */
-export function buildIndexSchema(search: ISchemaSearchConfig | undefined): SearchIndexSchema {
+export function buildIndexSchema(search: ISchemaSearchConfig | undefined, datePaths: Array<string> = []): SearchIndexSchema {
     const fields = search?.fields ?? [];
     const searchableOptIn = fields.filter((f) => f.searchable === true).map((f) => f.path);
     const filterable = fields.filter((f) => f.indexed !== false && f.filterable !== false).map((f) => f.path);
     const sortable = fields.filter((f) => f.indexed !== false && f.sortable === true).map((f) => f.path);
     const exact = fields.filter((f) => f.indexed !== false && f.as === "exact").map((f) => f.path);
+    // Numeric companions for date-typed paths (see DATE_TS_SUFFIX): Meilisearch
+    // compares ranges numerically only, so range filters run on `<path>__ts`.
+    const dateCompanions = datePaths.map((path) => path + DATE_TS_SUFFIX);
     return {
         searchableAttributes: searchableOptIn.length > 0 ? searchableOptIn : ["*"],
-        filterableAttributes: _.uniq(["_hid", "_type", "_tenant", "tenant", ...filterable]),
-        sortableAttributes: _.uniq(sortable),
+        filterableAttributes: _.uniq(["_hid", "_type", "_tenant", "tenant", ...filterable, ...dateCompanions]),
+        sortableAttributes: _.uniq([...sortable, ...sortable.filter((path) => datePaths.includes(path)).map((path) => path + DATE_TS_SUFFIX)]),
         exactAttributes: _.uniq(exact),
     };
+}
+
+/** Suffix of the numeric epoch companion attribute indexed for date paths. */
+export const DATE_TS_SUFFIX = "__ts";
+
+/** Dotted paths of date-typed fields (`date` / `dateOnly`) in an entity schema. */
+export function dateFieldPaths(schema: SchemaBase | undefined): Array<string> {
+    if (!schema) return [];
+    const paths: Array<string> = [];
+    eachFieldDeep(schema, (path, _fieldName, field) => {
+        const fieldType = (field as { fieldType?: string } | undefined)?.fieldType;
+        if (fieldType === "date" || fieldType === "dateOnly") {
+            paths.push(path.join("."));
+        }
+    });
+    return paths;
+}
+
+/** Epoch millis of a date value in either storage form; undefined when unparseable. */
+function epochOf(value: unknown): number | undefined {
+    if (value instanceof Date) {
+        return isNaN(value.getTime()) ? undefined : value.getTime();
+    }
+    if (typeof value === "string" && value) {
+        // "YYYY-MM-DD" counts as UTC midnight — consistent for comparisons.
+        const parsed = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(value) ? value + "T00:00:00Z" : value);
+        return isNaN(parsed) ? undefined : parsed;
+    }
+    return undefined;
+}
+
+/**
+ * Rewrite range operators on date-typed paths onto their numeric `__ts`
+ * companion (with epoch values); equality stays on the original attribute.
+ * Recurses through `$and`/`$or`/`$nor`. Non-date keys pass through untouched.
+ */
+export function rewriteDateRangeFilters(filter: IFilter | undefined, datePaths: Array<string>): IFilter | undefined {
+    if (!filter?.fields || datePaths.length === 0) return filter;
+
+    const RANGE_OPS = new Set(["$gt", "$gte", "$lt", "$lte"]);
+
+    const rewriteFields = (fields: Record<string, unknown>): Record<string, unknown> => {
+        const output: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(fields)) {
+            if ((key === "$and" || key === "$or" || key === "$nor") && Array.isArray(value)) {
+                output[key] = value.map((branch) => rewriteFields(branch as Record<string, unknown>));
+                continue;
+            }
+            if (!datePaths.includes(key) || !value || typeof value !== "object" || Array.isArray(value)) {
+                output[key] = value;
+                continue;
+            }
+            const kept: Record<string, unknown> = {};
+            const ranged: Record<string, unknown> = {};
+            for (const [op, opValue] of Object.entries(value as Record<string, unknown>)) {
+                if (RANGE_OPS.has(op)) {
+                    const epoch = epochOf(opValue);
+                    if (epoch !== undefined) {
+                        ranged[op] = epoch;
+                        continue;
+                    }
+                }
+                kept[op] = opValue;
+            }
+            if (Object.keys(kept).length > 0) output[key] = kept;
+            if (Object.keys(ranged).length > 0) output[key + DATE_TS_SUFFIX] = ranged;
+        }
+        return output;
+    };
+
+    return { ...filter, fields: rewriteFields(filter.fields as Record<string, unknown>) as IFilter["fields"] };
 }
 
 /**
@@ -102,6 +177,18 @@ export async function buildSearchDocument(
         _hid: String(values._hid),
         _type: type,
     };
+
+    // Numeric epoch companions for date-typed paths, so range filters work
+    // (Meilisearch compares `>`/`<` numerically only).
+    for (const path of dateFieldPaths(content.schema)) {
+        const value = _.get(values, path);
+        const epoch = epochOf(value);
+        if (epoch !== undefined) {
+            const segments = path.split(".");
+            segments[segments.length - 1] = segments[segments.length - 1] + DATE_TS_SUFFIX;
+            _.set(doc, segments, epoch);
+        }
+    }
 
     // Tenant is a scoping reference, not search content. Collapse it to its hid
     // (it would otherwise be inlined as a full object — bloating the doc and

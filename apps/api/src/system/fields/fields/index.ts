@@ -22,6 +22,9 @@ import type { IFieldDynamicDocumentSchema } from './FieldDynamicDocumentSchema.j
 import type { IFieldDynamicDocumentValues } from './FieldDynamicDocumentValues.js';
 import type { IFieldVocabulary } from './FieldVocabulary.js';
 import type { IFieldMeasure } from './FieldMeasure.js';
+import type { IFieldPercentage } from './FieldPercentage.js';
+import type { IFieldDateOnly } from './FieldDateOnly.js';
+import type { IFieldPhone } from './FieldPhone.js';
 import FieldBoolean from './FieldBoolean.js';
 import FieldDate from './FieldDate.js';
 import FieldEnumeration from './FieldEnumeration.js';
@@ -45,6 +48,9 @@ import FieldDynamicDocumentSchema from './FieldDynamicDocumentSchema.js';
 import FieldDynamicDocumentValues from './FieldDynamicDocumentValues.js';
 import FieldVocabulary from './FieldVocabulary.js';
 import FieldMeasure from './FieldMeasure.js';
+import FieldPercentage from './FieldPercentage.js';
+import FieldDateOnly from './FieldDateOnly.js';
+import FieldPhone from './FieldPhone.js';
 
 export default [
     FieldBoolean,
@@ -70,6 +76,9 @@ export default [
     FieldDynamicDocumentValues,
     FieldVocabulary,
     FieldMeasure,
+    FieldPercentage,
+    FieldDateOnly,
+    FieldPhone,
 ];
 
 export type IFields = IFieldDate
@@ -94,6 +103,9 @@ export type IFields = IFieldDate
                                     | IFieldDynamicDocumentValues
                                     | IFieldVocabulary
                                     | IFieldMeasure
+                                    | IFieldPercentage
+                                    | IFieldDateOnly
+                                    | IFieldPhone
                                     | IField;
 
 /**
@@ -155,6 +167,12 @@ export function getFieldInstance(fieldDefinition: IFields) {
             return new FieldVocabulary(fieldDefinition as IFieldVocabulary);
         case 'measure':
             return new FieldMeasure(fieldDefinition as IFieldMeasure);
+        case 'percentage':
+            return new FieldPercentage(fieldDefinition as IFieldPercentage);
+        case 'dateOnly':
+            return new FieldDateOnly(fieldDefinition as IFieldDateOnly);
+        case 'phone':
+            return new FieldPhone(fieldDefinition as IFieldPhone);
         default:
             throw new Error(`field with the fieldType ${fieldDefinition.fieldType} does not exist`);
     }

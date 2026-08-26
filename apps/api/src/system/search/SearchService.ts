@@ -1,9 +1,10 @@
 import type { IFilter } from "herp-types";
 import type { SearchResult, SearchSort } from "./SearchEngine.js";
 import { getSearchEngine } from "./SearchEngineFactory.js";
-import { indexNameFor } from "./searchDocument.js";
+import { dateFieldPaths, indexNameFor, rewriteDateRangeFilters } from "./searchDocument.js";
 import { UnsupportedSearchFilterError } from "../../adapters/search/MeilisearchAdapter.js";
 import { consoleError } from "../utils/helper.js";
+import ContentService from "../content/ContentService.js";
 
 /** One content type to search, with its already-resolved (permission) filter. */
 export interface SearchTypeQuery {
@@ -51,7 +52,7 @@ export default class SearchService {
         // Multiple types: federated multi-search merges them into one
         // relevance-ranked list (each type keeps its own permission filter).
         const engine = getSearchEngine();
-        const targets = types.map((type) => ({ index: indexNameFor(type.bundle, type.entity), filter: type.filter }));
+        const targets = types.map((type) => ({ index: indexNameFor(type.bundle, type.entity), filter: this._rewriteFilter(type) }));
         try {
             return await engine.multiSearch(targets, { q: common.q, sort: common.sort, page, limit: common.limit, highlight: common.highlight, facets: common.facets });
         } catch (error) {
@@ -69,7 +70,7 @@ export default class SearchService {
     private async _searchType(type: SearchTypeQuery, common: SearchCommonQuery): Promise<SearchResult> {
         const engine = getSearchEngine();
         try {
-            return await engine.search(indexNameFor(type.bundle, type.entity), { ...common, filter: type.filter });
+            return await engine.search(indexNameFor(type.bundle, type.entity), { ...common, filter: this._rewriteFilter(type) });
         } catch (error) {
             // A filter the engine can't express is a client error — surface it.
             if (error instanceof UnsupportedSearchFilterError) {
@@ -79,6 +80,19 @@ export default class SearchService {
             // log; that type just contributes no hits.
             consoleError(`Search: query failed for ${type.bundle}/${type.entity}`, error);
             return { hits: [], total: 0, page: common.page ?? 1 };
+        }
+    }
+
+    /**
+     * Range operators on date-typed paths run against the numeric `__ts`
+     * companion the index carries (Meilisearch compares numerically only).
+     */
+    private _rewriteFilter(type: SearchTypeQuery): IFilter | undefined {
+        try {
+            const datePaths = dateFieldPaths(ContentService.getInstance().getContentSchemaByName(type.bundle, type.entity));
+            return rewriteDateRangeFilters(type.filter, datePaths);
+        } catch {
+            return type.filter;
         }
     }
 

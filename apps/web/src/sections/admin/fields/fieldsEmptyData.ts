@@ -116,6 +116,36 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string): IFiel
                 // Placeholder — the vocabulary is picked in FieldEdit after the drop.
                 vocabulary: "",
             };
+        case "phone":
+            return {
+                _hid:  generateTemporaryHid("Field_phone"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Phone",
+                name: "newFieldPhone",
+                type:  "field",
+                optional: true,
+            };
+        case "dateOnly":
+            return {
+                _hid:  generateTemporaryHid("Field_dateOnly"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Date",
+                name: "newFieldDateOnly",
+                type:  "field",
+                optional: true,
+            };
+        case "percentage":
+            return {
+                _hid:  generateTemporaryHid("Field_percentage"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Percentage",
+                name: "newFieldPercentage",
+                type:  "field",
+                optional: true,
+            };
         case "measure":
             return {
                 _hid:  generateTemporaryHid("Field_measure"),

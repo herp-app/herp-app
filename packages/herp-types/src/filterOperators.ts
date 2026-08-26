@@ -89,7 +89,10 @@ export const FILTER_OPERATOR_KEYS_PER_FIELD_TYPE: Record<string, readonly Filter
     // `createdBy $eq {{context(currentUser:/currentUser)}}`.
     "reference": ["$eq", "$in", "$exists"],
     "number": ["$eq", "$gt", "$gte", "$lt", "$lte", "$exists"],
+    "percentage": ["$eq", "$gt", "$gte", "$lt", "$lte", "$exists"],
     "date": ["$gt", "$lt", "$exists"],
+    "dateOnly": ["$eq", "$gt", "$lt", "$exists"],
+    "phone": ["$eq", "$regex", "$exists"],
     "multiple": ["$in"],
     // Composite parent — filter forms offer its COMPONENTS (amount/unit),
     // never the object itself; see FilterFormSchema's composite handling.

@@ -9,7 +9,7 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 import { consoleError, consoleLog } from "../utils/helper.js";
 import { getSearchEngine } from "./SearchEngineFactory.js";
 import { eventToContentChange } from "../versions/eventToContentChange.js";
-import { buildIndexSchema, buildSearchDocument, indexNameFor, parseContentHid, searchTypeFor } from "./searchDocument.js";
+import { buildIndexSchema, buildSearchDocument, dateFieldPaths, indexNameFor, parseContentHid, searchTypeFor } from "./searchDocument.js";
 import ReferenceGraphService from "./ReferenceGraphService.js";
 
 interface ContentChange {
@@ -185,8 +185,18 @@ export default class IndexerService {
         if (this._definedIndexes.has(indexName)) {
             return;
         }
-        await this._engine.defineIndex(indexName, buildIndexSchema(search));
+        await this._engine.defineIndex(indexName, buildIndexSchema(search, this._datePathsFor(indexName)));
         this._definedIndexes.add(indexName);
+    }
+
+    /** Date-typed paths of the index's entity (index name: content__<bundle>__<entity>). */
+    private _datePathsFor(indexName: string): Array<string> {
+        const [, bundle, entity] = indexName.split("__");
+        try {
+            return dateFieldPaths(ContentService.getInstance().getContentSchemaByName(bundle, entity));
+        } catch {
+            return [];
+        }
     }
 
     /** Test/maintenance helper: wait until the queue is fully processed. */

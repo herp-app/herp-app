@@ -121,6 +121,13 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         if(field.defaultInputWidget?.configuration?.maxLength) {
             schema = Yup.string().max(Number(field.defaultInputWidget.configuration.maxLength), "This field can not have more than $max characters");
         }
+        const format = (field.options as { format?: string } | undefined)?.format;
+        if (format === "email") {
+            schema = (schema as Yup.StringSchema).email("This value should be a valid e-mail address!");
+        }
+        if (format === "url") {
+            schema = (schema as Yup.StringSchema).url("This value should be a valid URL!");
+        }
     }
 
     // `unknown` fields carry arbitrary values (objects, arrays, primitives) —
@@ -155,6 +162,20 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
     // A vocabulary value is the term's stable key — a plain string.
     if (field.fieldType === "vocabulary") {
         schema = Yup.string();
+    }
+
+    // A dateOnly is a "YYYY-MM-DD" string; the widget always produces the
+    // exact shape, the api validates the real calendar date.
+    if (field.fieldType === "dateOnly") {
+        schema = Yup.string().matches(/^\d{4}-\d{2}-\d{2}$/, 'This value should be a valid date!');
+    }
+
+    // A percentage is a plain number (the FRACTION, 0.19 = 19%).
+    if (field.fieldType === "percentage") {
+        let fraction = Yup.number().typeError('This value should be a number!');
+        if (field?.options?.min !== undefined) fraction = fraction.min(Number(field.options.min));
+        if (field?.options?.max !== undefined) fraction = fraction.max(Number(field.options.max));
+        schema = fraction;
     }
 
     // A measure is a fixed { amount, unit } object; the pair rule and unit

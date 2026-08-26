@@ -12,6 +12,16 @@ export type toStringConversion = (
 
 // Register all default functions for each field type
 const conversionByFieldType: {[key: string]: toStringConversion} = {
+    dateOnly: (value) => {
+        if (typeof value !== "string" || !value) return "";
+        const [year, month, day] = value.split("-").map(Number);
+        if (!year || !month || !day) return value;
+        return new Intl.DateTimeFormat(navigator.language, { dateStyle: "medium" }).format(new Date(year, month - 1, day));
+    },
+    percentage: (value) => {
+        if (value === null || value === undefined) return "";
+        return new Intl.NumberFormat(navigator.language, { style: "percent", maximumFractionDigits: 4 }).format(value as number);
+    },
     measure: (value, field) => {
         const measure = value as { amount?: number; unit?: string } | null | undefined;
         if (!measure || measure.amount === undefined || measure.amount === null) return "";

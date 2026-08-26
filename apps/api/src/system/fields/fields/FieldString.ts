@@ -38,6 +38,10 @@ export default class FieldString extends Field {
         _hid: Joi.string().default(() => new HerpId("Field__string").toString()),
         fieldType: Joi.string().valid('string').required().label("Field Type"),
         defaultValue: Joi.string().optional().label("Default Value"),
+        options: Field.schemaOptions.keys({
+            format: Joi.string().valid("email", "url").optional().label("Format")
+                .description("Normal-form validation: email (lowercased on write) or url"),
+        }),
     }).id('FieldString');
 
     static schema = new SchemaStarter("Field__" + FieldString.fieldType, FieldString.schemaRaw);
@@ -125,6 +129,19 @@ export default class FieldString extends Field {
 
         // validate data
         let joi = Joi.string();
+
+        // Format is a NORMAL-FORM rule and applies on AUTHORING only — stored
+        // legacy values ("www.firma.de", mixed-case mails) must stay readable
+        // and get normalized on their next edit.
+        const isAuthoring = validationMode === ValidationMode.create || validationMode === ValidationMode.update;
+        const format = (this.options as { format?: string } | undefined)?.format;
+        if (isAuthoring && format === "email") {
+            // tlds:false — no TLD allow-list dependency; shape check only.
+            joi = joi.email({ tlds: false }).lowercase();
+        }
+        if (isAuthoring && format === "url") {
+            joi = joi.uri({ scheme: ["http", "https"] });
+        }
 
         // this field is required
         if (

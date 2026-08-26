@@ -69,7 +69,11 @@ module.exports = {
 
   // A map from regular expressions to module names that allow to stub out resources with a single module
   moduleNameMapper: {
-    "^(\\.{1,2}/.*)\\.js$": "$1"
+    "^(\\.{1,2}/.*)\\.js$": "$1",
+    // jest's ESM JSON imports wrap the metadata in a namespace object, which
+    // libphonenumber-js rejects — use its CJS builds under jest.
+    "^libphonenumber-js/min$": "<rootDir>/node_modules/libphonenumber-js/min/index.cjs",
+    "^libphonenumber-js$": "<rootDir>/node_modules/libphonenumber-js/index.cjs"
   },
 
   // An array of regexp pattern strings, matched against all module paths before considered 'visible' to the module loader

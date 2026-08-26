@@ -41,13 +41,20 @@ export interface IComputeFieldChangesOptions {
  * normalised to the hid string before comparison.
  */
 function isReferenceLike(value: unknown): value is { _hid: unknown } {
-    return (
-        typeof value === "object" &&
-        value !== null &&
-        !Array.isArray(value) &&
-        !(value instanceof Date) &&
-        "_hid" in value
-    );
+    if (
+        typeof value !== "object" ||
+        value === null ||
+        Array.isArray(value) ||
+        value instanceof Date ||
+        !("_hid" in value)
+    ) {
+        return false;
+    }
+    // Embedded block/document VALUES carry instance hids too
+    // (`Field_block_…`, `Field_document_…`) — those are containers to recurse
+    // into, not references; their instance hid stays stable while the fields
+    // inside change, so comparing by hid would swallow every inner edit.
+    return !String((value as { _hid: unknown })._hid).startsWith("Field_");
 }
 
 /** Normalise a reference (string hid or populated `{_hid}` object) to its hid string. */
