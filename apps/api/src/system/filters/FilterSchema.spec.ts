@@ -128,4 +128,84 @@ describe("Testing FilterSchema", () => {
     });
 
 
+    describe("dynamic values paths", () => {
+
+        const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+
+        const schemaWithValues = () => new Schema("Test").load({
+            title: ConfigurationGenerator.fields.fieldString(),
+            product: {
+                _hid: "Field__reference.60225da27a5b7d4bff0bf301",
+                type: "field", bundle: BUNDLE, name: "product", label: "Product",
+                fieldType: "reference", optional: true,
+                reference: { type: "Content__masterdata__product" },
+            },
+            variationValues: {
+                _hid: "Field__dynamicDocumentValues.60225da27a5b7d4bff0bf302",
+                type: "field", bundle: BUNDLE, name: "variationValues", label: "Variation",
+                fieldType: "dynamicDocumentValues", optional: true,
+                schemaSource: { referenceField: "product", schemaField: "variationAttributes" },
+            },
+        } as unknown as Parameters<Schema["load"]>[0]);
+
+        it("accepts conditions on runtime-schema sub-paths and passes values through untouched", () => {
+            const filterSchema = new FilterSchema(schemaWithValues());
+            const assetHid = "Content__system__assets.60225da27a5b7d4bff0bf400";
+
+            const built = filterSchema.build({ fields: {
+                "variationValues.color": { $eq: "lila" },
+                // Hids inside dynamic values are stored as PLAIN STRINGS — the
+                // condition value must stay one (no ObjectId conversion).
+                "variationValues.printFile": { $eq: assetHid },
+            } as unknown as IFilter["fields"] }).cloneValues();
+
+            expect(built.fields["variationValues.color"]).toEqual({ $eq: "lila" });
+            expect(built.fields["variationValues.printFile"]).toEqual({ $eq: assetHid });
+            expect(typeof (built.fields["variationValues.printFile"] as { $eq: unknown }).$eq).toBe("string");
+
+            // Query semantics on the flat stored shape, group arrays included.
+            expect(new Query(built.fields).test({ variationValues: { color: "lila", printFile: assetHid } })).toBe(true);
+            expect(new Query(built.fields).test({ variationValues: { color: "navy", printFile: assetHid } })).toBe(false);
+        });
+
+        it("matches repeatable-group members through the array", () => {
+            const filterSchema = new FilterSchema(schemaWithValues());
+            const built = filterSchema.build({ fields: {
+                "variationValues.printJobs.placement": { $eq: "front" },
+            } as unknown as IFilter["fields"] }).cloneValues();
+
+            expect(new Query(built.fields).test({
+                variationValues: { printJobs: [{ placement: "back" }, { placement: "front" }] },
+            })).toBe(true);
+            expect(new Query(built.fields).test({
+                variationValues: { printJobs: [{ placement: "back" }] },
+            })).toBe(false);
+        });
+
+        it("accepts dynamic paths inside logical branches", () => {
+            const filterSchema = new FilterSchema(schemaWithValues());
+
+            expect(() => filterSchema.build({ fields: {
+                $or: [
+                    { "variationValues.color": { $eq: "lila" } },
+                    { title: { $eq: "Sign" } },
+                ],
+            } as unknown as IFilter["fields"] })).not.toThrow();
+        });
+
+        it("keeps stripping unknown paths outside a values prefix", () => {
+            // Non-strict build semantics: unknown fields are dropped, never
+            // built into the query — only paths BELOW a values field register.
+            const filterSchema = new FilterSchema(schemaWithValues());
+
+            const built = filterSchema.build({ fields: {
+                "somethingElse.color": { $eq: "lila" },
+                "variationValues.color": { $eq: "lila" },
+            } as unknown as IFilter["fields"] }).cloneValues();
+
+            expect(built.fields).not.toHaveProperty(["somethingElse.color"]);
+            expect(built.fields).toHaveProperty(["variationValues.color"]);
+        });
+    });
+
 });

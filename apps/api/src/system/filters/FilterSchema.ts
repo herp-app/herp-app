@@ -52,6 +52,9 @@ class FilterSchema extends Schema {
      *  `responsible` → `{ $eq, $in, $exists }`). Reused both at the top level and
      *  inside every `$or`/`$and` branch document. */
     private readonly _fieldFilters: ISchema = {};
+    /** Dotted paths of `dynamicDocumentValues` fields — conditions BELOW them
+     *  address runtime-schema entries and are accepted dynamically. */
+    private readonly _dynamicValuePrefixes: Array<string> = [];
     /** Logical-operator nesting depth the loaded schema currently supports.
      *  Grows additively as deeper filters are seen (a deeper schema is a
      *  superset, so it never needs to shrink). */
@@ -95,6 +98,13 @@ class FilterSchema extends Schema {
             // entries instead of trying to build filters for them.
             if (typeof field === "string" || !field || typeof (field as IField).fieldType !== "string") {
                 return;
+            }
+
+            // A values field's ENTRIES only exist at runtime — conditions on
+            // its dotted sub-paths are registered lazily in `build` (see
+            // `_registerDynamicPaths`). Collect the prefix here.
+            if (field.fieldType === "dynamicDocumentValues") {
+                this._dynamicValuePrefixes.push(path.join("."));
             }
 
             this._fieldFilters[path.join(".")] = {
@@ -169,6 +179,55 @@ class FilterSchema extends Schema {
     }
 
 
+    /**
+     * Registers filter entries for condition keys BELOW a values field —
+     * `variationValues.color`, incl. group members like
+     * `variationValues.printJobs.placement`. The entries only exist in the
+     * runtime schema of whatever record the row references, so they cannot be
+     * derived here: the path is accepted structurally, its VALUES are typed
+     * `unknown` (full operator set, passed through untouched — the storage
+     * contract keeps hids as plain strings, so nothing must convert). Keys
+     * outside a values prefix stay strictly rejected. Returns true when a new
+     * path was added and the loaded schema must be rebuilt.
+     */
+    private _registerDynamicPaths(fields: unknown): boolean {
+        if (!fields || typeof fields !== "object") {
+            return false;
+        }
+        let added = false;
+        for (const [key, value] of Object.entries(fields as Record<string, unknown>)) {
+            if (key === "$or" || key === "$and") {
+                if (Array.isArray(value)) {
+                    for (const branch of value) {
+                        added = this._registerDynamicPaths(branch) || added;
+                    }
+                }
+                continue;
+            }
+            if (this._fieldFilters[key]) continue;
+            if (!this._dynamicValuePrefixes.some(prefix => key.startsWith(`${prefix}.`))) continue;
+
+            this._fieldFilters[key] = {
+                type: "field",
+                fieldType: "document",
+                name: key,
+                label: key,
+                bundle: BUNDLE,
+                optional: true,
+                fields: getFiltersForField({
+                    type: "field",
+                    bundle: BUNDLE,
+                    fieldType: "unknown",
+                    name: key,
+                    label: key,
+                    optional: true,
+                } as unknown as IField),
+            };
+            added = true;
+        }
+        return added;
+    }
+
     build(data: IFilter, dataBeforeUpdate?: IFilter): Filter {
         // Grow the schema to whatever `$or`/`$and` nesting the payload needs.
         // Cached per content type by FilterService, so this is additive across
@@ -177,8 +236,12 @@ class FilterSchema extends Schema {
             logicalDepth(data?.fields),
             logicalDepth(dataBeforeUpdate?.fields),
         );
-        if (depth > this._loadedDepth) {
-            this._loadFields(depth);
+        // Both walks must always run — a short-circuit would skip registering
+        // the before-filter's paths whenever the data-filter added one.
+        const addedFromData = this._registerDynamicPaths(data?.fields);
+        const addedFromBefore = this._registerDynamicPaths(dataBeforeUpdate?.fields);
+        if (depth > this._loadedDepth || addedFromData || addedFromBefore) {
+            this._loadFields(Math.max(depth, this._loadedDepth));
         }
 
         const filterValues = super.build(data, dataBeforeUpdate);

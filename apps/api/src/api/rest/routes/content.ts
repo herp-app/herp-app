@@ -255,11 +255,11 @@ export function routeContent(fastify: FastifyInstance) {
         }
     });
 
-    fastify.route<{Params: { bundleName: string; entityName: string; }}>({
+    fastify.route<{Params: { bundleName: string; entityName: string; }, Querystring: { source?: string }}>({
         method: 'GET',
         url: '/api/content/:bundleName/:entityName/filter-schema',
         schema: {
-            description: 'Get the filter schema for a content type',
+            description: 'Get the filter schema for a content type. `source` scopes the runtime-schema attribute filters to ONE source record instead of the type-level aggregate.',
             tags: ['content'],
             response: 200,
             security: [
@@ -275,9 +275,21 @@ export function routeContent(fastify: FastifyInstance) {
                 },
                 additionalProperties: false
             },
+            querystring: {
+                type: 'object',
+                properties: {
+                    source: { type: "string", pattern: "^Content__[A-Za-z0-9_-]+__[A-Za-z0-9_-]+\\.[0-9a-f]{24}$" },
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
-            const filterSchema = await ContentResolver.getInstance().getFilterSchema({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName});
+            const filterSchema = await ContentResolver.getInstance().getFilterSchema({
+                user: request.User,
+                bundle: request.params.bundleName,
+                entity: request.params.entityName,
+                source: request.query.source,
+            });
             reply.status(200).send(filterSchema);
         }
     });

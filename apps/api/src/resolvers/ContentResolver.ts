@@ -8,6 +8,7 @@ import ContentService from "../system/content/ContentService.js";
 import { composeEffectiveSchema } from "herp-types";
 import type { IDynamicSchemaSource, ISchema as ISchemaBase } from "herp-types";
 import SchemaCache from "../system/schemas/SchemaCache.js";
+import DynamicFilterSchemaService from "../system/filters/DynamicFilterSchemaService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import { getHid } from "../system/utils/helper.js";
 import PermissionService from "../system/permissions/PermissionService.js";
@@ -730,8 +731,8 @@ class ContentResolver {
         return contentToReturnWithPermission;
     }
 
-    public async getFilterSchema(args: {user: User, bundle: string, entity: string}) {
-        const {user, bundle, entity} = args;
+    public async getFilterSchema(args: {user: User, bundle: string, entity: string, source?: string}) {
+        const {user, bundle, entity, source} = args;
         const roles = await user.getRoles();
 
         const permissionRead = PermissionService.getInstance().createPermission({
@@ -744,6 +745,15 @@ class ContentResolver {
 
         const contentSchema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const filterFormSchemaDefinition = FilterService.getInstance().getFilterFormSchema(contentSchema).getDefinition();
+
+        // Runtime-schema attributes join the offer: SCOPED to one source
+        // record when the caller names it (a view pinned to one product),
+        // else the cached type-level aggregate. Merged before widget
+        // population so attribute value inputs resolve their widgets too.
+        const dynamicEntries = source
+            ? await DynamicFilterSchemaService.getInstance().getScopedEntries(user, bundle, entity, source)
+            : await DynamicFilterSchemaService.getInstance().getAggregateEntries(bundle, entity);
+        DynamicFilterSchemaService.getInstance().mergeIntoFilterFormDefinition(filterFormSchemaDefinition, dynamicEntries);
 
         return populateSchemaWidgets(filterFormSchemaDefinition);
     }

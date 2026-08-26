@@ -14,6 +14,7 @@ import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import ViewSchema from "../system/views/ViewSchema.js";
 import FilterService from "../system/filters/FilterService.js";
+import DynamicFilterSchemaService from "../system/filters/DynamicFilterSchemaService.js";
 import { consoleLog, isOfType } from "../system/utils/helper.js";
 import ContentService from "../system/content/ContentService.js";
 import Resolver from "../system/resolver/Resolver.js";
@@ -206,6 +207,13 @@ class ViewResolver {
             if (isOfType<IEntity>(populatedView.entity, "fields")) {
                 try {
                     const filterSchemaStructure = FilterService.getInstance().getFilterFormSchema(ContentService.getInstance().getContentSchemaByName(populatedView.entity.bundle, populatedView.entity.name)).getDefinition();
+                    // Runtime-schema attributes join the view's filter offer as
+                    // the cached type-level aggregate; a view pinned to one
+                    // source record swaps in the scoped set client-side.
+                    DynamicFilterSchemaService.getInstance().mergeIntoFilterFormDefinition(
+                        filterSchemaStructure,
+                        await DynamicFilterSchemaService.getInstance().getAggregateEntries(String(populatedView.entity.bundle), populatedView.entity.name),
+                    );
                     populatedView.filterSchema = await populateSchemaWidgets(filterSchemaStructure);
                 } catch (e) {
                     // Missing content schema — skip filterSchema population
