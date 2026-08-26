@@ -10,7 +10,10 @@ import { useAtomValue, useSetAtom } from "jotai";
 import {
     viewQueryAtom, setViewQueryAtom, viewConfigAtom, viewUserFiltersAtom,
     activeFilterLabelAtom, setActiveFilterLabelAtom, addViewUserFilterAtom, removeViewUserFilterAtom,
+    viewResolvedBaseFilterAtom,
 } from "../ViewContext";
+import useConfiguration from "../../../utils/useConfiguration";
+import { getHid } from "../../../utils/helper";
 
 type Props = {
     filterSchema: IFilter;
@@ -40,6 +43,37 @@ export default function ViewFilter(props: Props) {
     const setQuery = useSetAtom(setViewQueryAtom);
     const query = useAtomValue(viewQueryAtom);
     const config = useAtomValue(viewConfigAtom);
+    const resolvedBase = useAtomValue(viewResolvedBaseFilterAtom);
+
+    // A base filter pinning THE source record a values field reads its schema
+    // from (e.g. a variant view scoped to one product) switches the
+    // runtime-attribute filter offer from the type-level aggregate (embedded
+    // in the served view) to the record's OWN effective schema — including
+    // its product-specific extras. Detected generically: an $eq on the
+    // sibling reference any dynamicDocumentValues field declares.
+    const scopeSource = useMemo<string | undefined>(() => {
+        const entityFields = config?.entity?.fields as Record<string, { fieldType?: string; schemaSource?: { referenceField?: string } }> | undefined;
+        const conditions = resolvedBase?.fields as Record<string, unknown> | undefined;
+        if (!entityFields || !conditions) return undefined;
+        for (const field of Object.values(entityFields)) {
+            const referenceField = field?.fieldType === "dynamicDocumentValues" ? field.schemaSource?.referenceField : undefined;
+            if (!referenceField) continue;
+            const condition = conditions[referenceField];
+            const value = condition && typeof condition === "object" ? (condition as { $eq?: unknown }).$eq : condition;
+            const hid = getHid(value) || (typeof value === "string" ? value : "");
+            if (hid.startsWith("Content__") && hid.includes(".")) return hid;
+        }
+        return undefined;
+    }, [config, resolvedBase]);
+
+    const { data: scopedFilterSchema } = useConfiguration<IFilter>(
+        scopeSource && config?.entity
+            ? `/content/${config.entity.bundle}/${config.entity.name}/filter-schema?source=${scopeSource}`
+            : undefined,
+        // The scoped offer must mirror the record as it is NOW.
+        { staleTime: 0, refetchOnMount: "always" },
+    );
+    const effectiveFilterSchema = scopedFilterSchema ?? filterSchema;
     const userFilters = useAtomValue(viewUserFiltersAtom);
     const activeLabel = useAtomValue(activeFilterLabelAtom);
     const setActiveLabel = useSetAtom(setActiveFilterLabelAtom);
@@ -233,7 +267,7 @@ export default function ViewFilter(props: Props) {
                 marginBottom: 2,
             }}
         >
-            <FilterWidgetComponent key={appliedVersion} filterSchema={filterSchema} onChange={onFilterChange} value={{_hid: "", fields: loadedFilters.fields as IFilterFields<IValuesFilter>}} />
+            <FilterWidgetComponent key={appliedVersion} filterSchema={effectiveFilterSchema} onChange={onFilterChange} value={{_hid: "", fields: loadedFilters.fields as IFilterFields<IValuesFilter>}} />
         </Collapse>
 
     </Box>

@@ -254,6 +254,13 @@ export const removeViewUserFilterAtom = atom(null, (get, set, label: string) => 
 });
 removeViewUserFilterAtom.debugLabel = 'View:removeUserFilter';
 
+/** The RESOLVED always-appended base filter (view default + placement, pills
+ *  resolved, empty values dropped) — what actually scopes the list. Read by
+ *  the filter bar to detect a pinned source record and swap in the scoped
+ *  runtime-attribute filter schema. */
+export const viewResolvedBaseFilterAtom = atom<IFilter | undefined>(undefined);
+viewResolvedBaseFilterAtom.debugLabel = 'View:resolvedBaseFilter';
+
 // --- All atoms that must be scoped per ViewProvider instance ---
 
 const scopedAtoms = [
@@ -262,6 +269,7 @@ const scopedAtoms = [
     setViewDataAtom, setViewDataItemAtom, kanbanSetIndexAtom,
     setViewQueryAtom, selectViewItemAtom, clearViewSelectionAtom, setViewSettingsAtom,
     addViewUserFilterAtom, removeViewUserFilterAtom, setActiveFilterLabelAtom,
+    viewResolvedBaseFilterAtom,
 ];
 
 // --- Provider (scoped via jotai-scope -- global atoms like tabAtom remain accessible) ---
@@ -439,6 +447,13 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
             resolvedBase.placement as IFilter | undefined,
         ));
     }, [resolvedBase]);
+
+    // Published for the filter bar: a base filter pinning a source record
+    // switches the runtime-attribute filter offer from aggregate to scoped.
+    const setResolvedBaseFilter = useSetAtom(viewResolvedBaseFilterAtom);
+    useEffect(() => {
+        setResolvedBaseFilter(baseFilter);
+    }, [baseFilter, setResolvedBaseFilter]);
 
     // The live filter, with any expressions resolved (pass-through when it
     // has none). ALWAYS drop empty values — a half-built condition in the
