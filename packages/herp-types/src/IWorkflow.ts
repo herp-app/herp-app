@@ -120,6 +120,7 @@ export const WORKFLOW_NODE_TYPES = {
     debug: 'workflow/utility/debug',
     delay: 'workflow/utility/delay',
     value: 'workflow/utility/value',
+    convert: 'workflow/utility/convert',
     variables: 'workflow/utility/variables',
     logMessage: 'workflow/utility/logMessage',
     navigate: 'workflow/utility/navigate',

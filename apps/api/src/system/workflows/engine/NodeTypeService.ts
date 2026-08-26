@@ -6,6 +6,7 @@ import { consoleError, consoleLog } from "../../utils/helper.js";
 import { DebugNode } from "./nodes/DebugNode.js";
 import { DelayNode } from "./nodes/DelayNode.js";
 import { ValueNode } from "./nodes/ValueNode.js";
+import { ConvertNode } from "./nodes/ConvertNode.js";
 import { VariablesNode } from "./nodes/VariablesNode.js";
 import { LogMessageNode } from "./nodes/LogMessageNode.js";
 import { FetchNode } from "./nodes/FetchNode.js";
@@ -59,6 +60,7 @@ class NodeTypeService {
             new DebugNode(),
             new DelayNode(),
             new ValueNode(),
+            new ConvertNode(),
             new VariablesNode(),
             new LogMessageNode(),
             new FetchNode(),
