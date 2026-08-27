@@ -1,15 +1,20 @@
-import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldPreparation, IFieldWithPreparation, IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldSerial as IFieldSerialBase, Hid } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import type { IValues } from '../BaseCollection.js';
 import Joi from "joi";
 import Field from '../Field.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
+import NotFoundError from '../../systemLogMessages/NotFoundError.js';
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 
-import { parse, resolveExpressions } from 'herp-expressions';
+import { parse, resolveExpressions, resolveExpressionDetailed, type ContextExpression, type Expression } from 'herp-expressions';
+import { normalizeContextPath } from 'herp-context';
+import { isHid } from 'herp-types';
 import ContextService from '../../contexts/ContextService.js';
+import { getHid } from '../../utils/helper.js';
 
 export interface IFieldSerial extends OverrideKeys<IFieldSerialBase, {
     bundle: string | Hid<"Bundle">;
@@ -18,15 +23,41 @@ export interface IFieldSerial extends OverrideKeys<IFieldSerialBase, {
 }> {}
 import HerpId from '../../utils/idProvider/IdProvider.js';
 
+/** The context key a serial format uses to read the record being created. */
+const RECORD_CONTEXT_KEY = 'record';
+
+/** What the preparation pass hands to `validate` — see `prepare`. */
+export interface IPreparedSerialContext {
+    /**
+     * Resolved `{{context(record:…)}}` values, keyed by `contextKey:path`
+     * exactly as authored in the format. A key that could not be resolved
+     * (empty reference, missing field) is simply absent — `validate` turns
+     * that into a create-time error, because a serial must be complete.
+     */
+    values: Record<string, unknown>;
+}
 
 /**
  * A field handling serial number. This is mainly for human identification and is customizable
+ *
+ * Formats may read the record being created via `{{context(record:/path)}}`
+ * (e.g. `{{context(record:/product.productType.code)}}-{{index(productSku;5)}}`).
+ * The path walks the record's own values and follows reference fields by
+ * loading the referenced record with system context — at most
+ * `MAX_REFERENCE_LOADS` records per path, which covers the record's own
+ * values, fields of directly referenced records, and one level beyond
+ * (record → reference → reference → field). `build` is synchronous, so those
+ * loads run in the asynchronous preparation pass (`IFieldWithPreparation`,
+ * awaited by every write path via `Schema.prepare`); `validate` reads the
+ * resolved values back and fails the CREATE when a context path stayed
+ * unresolved — a serial number must be complete. Formats without context
+ * expressions skip the pass entirely and behave exactly as before.
  *
  * @export
  * @class FieldSerial
  * @extends {Field}
  */
-export default class FieldSerial extends Field {
+export default class FieldSerial extends Field implements IFieldWithPreparation {
     public readonly storageType = StorageTypes.String;
 
     static fieldType: IFieldSerial["fieldType"] = 'serial';
@@ -35,11 +66,13 @@ export default class FieldSerial extends Field {
         description: "An auto-generated serial number field",
         expressions: {
             mode: "store",
-            allowed: ['index', 'date', 'generate', 'parentIndex', 'text'],
+            allowed: ['index', 'date', 'generate', 'parentIndex', 'text', 'context'],
         },
     };
 
     private _format: string;
+    /** Lazily parsed `_format` — the format is immutable, so parse runs once per instance. */
+    private _parsedFormat?: Expression[];
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
@@ -47,7 +80,7 @@ export default class FieldSerial extends Field {
             fieldType: Joi.string().valid('serial').required(),
             defaultValue: Joi.string().optional(),
             format: Joi.string().required().label("Format").meta({
-                expressions: { mode: 'store', allowed: ['index', 'date', 'generate', 'parentIndex', 'text'] },
+                expressions: { mode: 'store', allowed: ['index', 'date', 'generate', 'parentIndex', 'text', 'context'] },
             }),
         })
         .id('FieldSerial');
@@ -64,14 +97,186 @@ export default class FieldSerial extends Field {
             ...field,
             expressions: {
                 mode: 'resolve',
-                allowed: ['index', 'date', 'generate', 'parentIndex', 'text'],
+                allowed: ['index', 'date', 'generate', 'parentIndex', 'text', 'context'],
             },
         }, FieldSerial.schema);
         this._format = field.format;
     }
 
-    private _generateSerialNumber(format: string) {
-        const expressions = parse(format);
+    /** How many records one context path may load while following references. */
+    private static readonly MAX_REFERENCE_LOADS = 3;
+
+    /** The parsed format — parsed once, the format never changes. */
+    private _expressions(): Expression[] {
+        return this._parsedFormat ??= parse(this._format);
+    }
+
+    /**
+     * Resolves the format's `{{context(record:…)}}` expressions against the
+     * incoming record BEFORE the synchronous `validate` runs (see
+     * `IFieldWithPreparation`) — following references means loading records,
+     * which `validate` cannot await. Returns `undefined` whenever generation
+     * cannot happen anyway (value supplied, optional field, no context
+     * expressions), so legacy formats pay nothing.
+     */
+    public async prepare({ values, valuesBefore, path }: IFieldPreparation): Promise<IPreparedSerialContext | undefined> {
+        if (this._format === undefined || this.optional === true) return undefined;
+
+        // Generation only happens when no value exists on either side — the
+        // same gate `validate` applies (and updates never regenerate). The
+        // entry key comes from the preparation's OWN path: inside a multiple/
+        // keyValue container one field instance serves every entry, so the
+        // instance-stamped `_path` may still point at another entry (or another
+        // record entirely) from an earlier validate run.
+        const fieldPath = path ?? this._path;
+        const ownKey = fieldPath[fieldPath.length - 1] ?? this.name;
+        if (values?.[ownKey] !== undefined || valuesBefore?.[ownKey] !== undefined) return undefined;
+
+        const contextExpressions = this._expressions()
+            .filter((expression): expression is ContextExpression => expression.type === 'context');
+        if (contextExpressions.length === 0) return undefined;
+
+        // Other context keys are not the record's business — they resolve at
+        // validate time through an explicitly passed resolverContext (e.g. a
+        // workflow-bound context) or fail the create.
+        const recordPaths = new Map<string, string>(); // resolved-values key → expression path
+        for (const expression of contextExpressions) {
+            if (expression.contextKey !== RECORD_CONTEXT_KEY) continue;
+            const key = `${expression.contextKey}:${expression.path}`;
+            if (!recordPaths.has(key)) recordPaths.set(key, expression.path);
+        }
+
+        // Paths are independent of each other — resolve them concurrently. The
+        // per-pass cache holds the load PROMISES, so paths sharing a referenced
+        // record share one load even while it is still in flight.
+        const loaded = new Map<string, Promise<IValues | undefined>>();
+        const resolved: Record<string, unknown> = {};
+        await Promise.all([...recordPaths].map(async ([key, expressionPath]) => {
+            const value = await this._resolveRecordPath(values, expressionPath, loaded);
+            if (value !== undefined) resolved[key] = value;
+        }));
+        return { values: resolved };
+    }
+
+    /**
+     * Walks a context path over the record's values (same slash/dot notation
+     * as herp-context's `resolveContextValue`). A segment that is not present
+     * on the current level but sits behind a reference value (hid string or
+     * populated record) continues INSIDE the referenced record, loaded with
+     * system context — capped at `MAX_REFERENCE_LOADS` per path.
+     */
+    private async _resolveRecordPath(
+        values: IValues | undefined,
+        path: string,
+        loaded: Map<string, Promise<IValues | undefined>>,
+    ): Promise<unknown> {
+        // The ONE context-path normalization (herp-context) — record paths use
+        // the same slash/dot grammar as every other context expression.
+        const normalized = normalizeContextPath(path);
+        if (!normalized) return undefined; // the whole record is no serial segment
+
+        let current: unknown = values;
+        let loads = 0;
+
+        for (const segment of normalized.split('.')) {
+            if (current === null || current === undefined) return undefined;
+
+            // The level already carries the segment (own values, populated
+            // references, loaded records alike) — step straight in.
+            if (typeof current === 'object' && Object.prototype.hasOwnProperty.call(current, segment)) {
+                current = (current as Record<string, unknown>)[segment];
+                continue;
+            }
+
+            // Otherwise the level must be a reference — continue inside the
+            // record behind it. getHid covers plain hids and populated records;
+            // anything else that still stringifies to a hid (e.g. a HerpId
+            // instance) is taken as-is. `isHid` checks the real hid shape, so a
+            // dotted plain value ("1.2.3") is unresolvable, not a reference.
+            const hid = getHid(current) || String(current);
+            if (!isHid(hid) || loads >= FieldSerial.MAX_REFERENCE_LOADS) return undefined;
+            loads += 1;
+            current = (await this._loadRecordValues(hid, loaded))?.[segment];
+        }
+        return current;
+    }
+
+    /**
+     * Loads a referenced record's values with system context, cached per pass.
+     * The cache holds the load promise, so concurrent paths share one load. A
+     * record that does not exist resolves to `undefined` (the create then fails
+     * in validate, naming the path); any other failure is an infrastructure
+     * fault — it surfaces to the caller and is never cached.
+     */
+    private _loadRecordValues(hid: string, loaded: Map<string, Promise<IValues | undefined>>): Promise<IValues | undefined> {
+        const inFlight = loaded.get(hid);
+        if (inFlight) return inFlight;
+
+        const load = (async (): Promise<IValues | undefined> => {
+            // Imported lazily: ContentService pulls in the schema/field stack, so
+            // a static import would close a cycle back onto this module.
+            const { default: ContentService } = await import('../../content/ContentService.js');
+            try {
+                return (await ContentService.getInstance().getByHerpId(new HerpId(hid)))?.values;
+            } catch (error) {
+                if (error instanceof NotFoundError) return undefined; // dangling reference — genuinely unresolvable
+                loaded.delete(hid); // transient fault: never memoise the failure
+                throw error;
+            }
+        })();
+        loaded.set(hid, load);
+        return load;
+    }
+
+    private _generateSerialNumber(validationOptions: IValidationOptions) {
+        const expressions = this._expressions();
+
+        const prepared = validationOptions.prepared?.get(this._path.join("/")) as IPreparedSerialContext | undefined;
+        const external = validationOptions.resolverContext; // e.g. a workflow-bound context
+
+        // Record values resolved by the preparation pass come first; every
+        // other context key falls through to an explicitly passed resolver.
+        // Memoised, so the create-time completeness check and the final format
+        // resolution below resolve every context path exactly once.
+        const resolvedPaths = new Map<string, unknown>();
+        const resolvePath = (contextKey: string, path: string): unknown => {
+            const key = `${contextKey}:${path}`;
+            if (resolvedPaths.has(key)) return resolvedPaths.get(key);
+            const value = prepared && key in prepared.values
+                ? prepared.values[key]
+                : external?.resolvePath?.(contextKey, path);
+            resolvedPaths.set(key, value);
+            return value;
+        };
+
+        // A serial must be complete: on CREATE every context expression has to
+        // resolve to a value — through the ONE expression grammar the package
+        // implements, so transforms and authored fallbacks count exactly as
+        // they will in the final resolution (a `count` over an absent list is
+        // an honest 0, an authored `error:` fallback carries its own message).
+        // Checked BEFORE the full format resolves, so a failed create burns no
+        // index number. Other modes stay tolerant, like every read path.
+        if (validationOptions.validationMode === ValidationMode.create) {
+            for (const expression of expressions) {
+                if (expression.type !== 'context') continue;
+                let resolvedValue: unknown;
+                try {
+                    resolvedValue = resolveExpressionDetailed(expression, { resolvePath }).value;
+                } catch (error) {
+                    // the expression's authored `error:` fallback
+                    throw new ValidationError({
+                        path: this._path,
+                        message: (error as Error).message,
+                    });
+                }
+                if (resolvedValue === undefined || resolvedValue === null) {
+                    throw new ValidationError({
+                        path: this._path,
+                        message: `The serial format could not resolve "${expression.contextKey}:${expression.path}" — the reference is empty or the field has no value.`,
+                    });
+                }
+            }
+        }
 
         const resolverContext = {
             ...ContextService.getInstance().getSystemResolverContext(),
@@ -80,6 +285,7 @@ export default class FieldSerial extends Field {
                     ? Number(this._path[this._path.length - 2]) + 1
                     : 1,
             },
+            resolvePath,
         };
 
         return String(resolveExpressions(expressions, resolverContext));
@@ -125,7 +331,7 @@ export default class FieldSerial extends Field {
             if (this.optional === true) {
                 return this.defaultValue;
             } else {
-                return this._generateSerialNumber(this._format);
+                return this._generateSerialNumber(validationOptions);
             }
         }
 

@@ -1,7 +1,24 @@
 import { jest } from '@jest/globals';
-import { ValidationMode } from '../../schemas/ISchema.js';
-import FieldSerial, { type IFieldSerial } from './FieldSerial.js';
+import type { PreparedFieldValues } from '../../schemas/ISchema.js';
+import type { IValues } from '../BaseCollection.js';
+import type { IFieldSerial, IPreparedSerialContext } from './FieldSerial.js';
 import IndexProvider from '../../utils/indexProvider/index.js';
+
+// FieldSerial loads referenced records lazily through ContentService when a
+// format reads the record via {{context(record:…)}} — mocked so the reference
+// tests stay unit tests (same pattern as FieldDynamicDocumentValues.spec).
+const getByHerpId = jest.fn<(id: unknown) => Promise<unknown>>();
+
+jest.unstable_mockModule('../../content/ContentService.js', () => ({
+    default: { getInstance: () => ({ getByHerpId }) },
+}));
+
+const { default: FieldSerial } = await import('./FieldSerial.js');
+const { ValidationMode } = await import('../../schemas/ISchema.js');
+const { default: NotFoundError } = await import('../../systemLogMessages/NotFoundError.js');
+// Schema pulls the whole field registry — imported AFTER the mock so container
+// tests (multiple/keyValue around a serial) run against the mocked loads.
+const { default: Schema } = await import('../../schemas/Schema.js');
 
 describe('FieldSerial Tests', () => {
     jest.spyOn(IndexProvider, 'getIndex').mockImplementation((name: string) => ({ name: name, value: 13 }));
@@ -11,15 +28,19 @@ describe('FieldSerial Tests', () => {
     jest.useFakeTimers({now: new Date('2020-02-14T14:10:00Z')});
 
     const fieldConfiguration: IFieldSerial = {
-        type: "field", 
+        type: "field",
         name: "test",
-        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         fieldType: 'serial',
         label: 'Test Field',
         description: 'My custom description of this field',
         optional: false,
         format: '100-{{date(MM)}}-{{index(articleNumber)}}',
     };
+
+    beforeEach(() => {
+        getByHerpId.mockReset();
+    });
 
     it('should validate data', async () => {
         const field = new FieldSerial(fieldConfiguration);
@@ -113,9 +134,9 @@ describe('FieldSerial Tests', () => {
     it("should validate forbidden field as undefined", async () => {
         const field = new FieldSerial({ ...fieldConfiguration, format: '{{parentIndex(3)}}' });
         field.forbid();
-        
+
         const valid = field.validate({validationMode: ValidationMode.create}, '100-02-22');
-        
+
         expect(valid).toBeUndefined();
     });
 
@@ -126,5 +147,237 @@ describe('FieldSerial Tests', () => {
         const valid = field.validate({validationMode: ValidationMode.update}, '100-03-22', '100-02-22');
 
         expect(valid.toString()).toBe('100-02-22');
+    });
+
+
+    describe('context expressions in the format', () => {
+        const PRODUCT_HID = 'Content__masterdata__product.6124a5058788c5b5028d3391';
+        const PRODUCT_TYPE_HID = 'Content__masterdata__productType.6124a5058788c5b5028d3392';
+
+        /** Runs the field like a write path does: `prepare` first, then `validate`. */
+        async function generate(field: InstanceType<typeof FieldSerial>, values: IValues) {
+            const result = await field.prepare({ values }) as IPreparedSerialContext | undefined;
+            const prepared: PreparedFieldValues = new Map();
+            if (result !== undefined) prepared.set(field.path.join('/'), result);
+            return field.validate({ validationMode: ValidationMode.create, prepared });
+        }
+
+        function makeField(format: string) {
+            const field = new FieldSerial({ ...fieldConfiguration, name: 'sku', format });
+            field.setPath(['sku']);
+            return field;
+        }
+
+
+        it('resolves context from the record\'s own values', async () => {
+            const field = makeField('{{context(record:/code)}}-{{index(productSku)}}');
+
+            const value = await generate(field, { code: 'TSH' });
+
+            expect(value).toBe('TSH-13');
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+
+        it('resolves context through references by loading the referenced records', async () => {
+            getByHerpId.mockImplementation(async (id: unknown) => {
+                const hid = String(id);
+                if (hid === PRODUCT_HID) return { values: { productType: PRODUCT_TYPE_HID } };
+                if (hid === PRODUCT_TYPE_HID) return { values: { code: 'TSH' } };
+                return undefined;
+            });
+            const field = makeField('{{context(record:/product.productType.code)}}-{{index(productSku)}}');
+
+            const value = await generate(field, { product: PRODUCT_HID });
+
+            expect(value).toBe('TSH-13');
+            expect(getByHerpId).toHaveBeenCalledTimes(2);
+        });
+
+
+        it('fails the create when the context path cannot be resolved, naming the path', async () => {
+            const field = makeField('{{context(record:/product.productType.code)}}-{{index(productSku)}}');
+
+            // the reference is empty — nothing to resolve through
+            await expect(generate(field, {})).rejects.toThrow(/record:\/product\.productType\.code/);
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+
+        it('fails the create when the referenced record misses the field', async () => {
+            getByHerpId.mockResolvedValue({ values: { name: 'no code here' } });
+            const field = makeField('{{context(record:/product.code)}}-{{index(productSku)}}');
+
+            await expect(generate(field, { product: PRODUCT_HID })).rejects.toThrow(/record:\/product\.code/);
+        });
+
+
+        it('honors an authored fallback value instead of failing', async () => {
+            const field = makeField('{{context(record:/code;defaultValue:XX)}}-{{index(productSku)}}');
+
+            const value = await generate(field, {});
+
+            expect(value).toBe('XX-13');
+        });
+
+
+        it('never regenerates on update even with a resolvable context', async () => {
+            const field = makeField('{{context(record:/code)}}-{{index(productSku)}}');
+
+            const value = field.validate(
+                { validationMode: ValidationMode.update },
+                undefined,
+                'TSH-13',
+            );
+
+            expect(value).toBe('TSH-13');
+        });
+
+
+        it('skips the preparation pass when a value is supplied', async () => {
+            const field = makeField('{{context(record:/product.code)}}-{{index(productSku)}}');
+
+            expect(await field.prepare({ values: { sku: 'TSH-13', product: PRODUCT_HID } })).toBeUndefined();
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+
+        it('skips the preparation pass for formats without context expressions', async () => {
+            const field = makeField('100-{{date(MM)}}-{{index(articleNumber)}}');
+
+            expect(await field.prepare({ values: { code: 'TSH' } })).toBeUndefined();
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+
+        it('rethrows infrastructure failures from reference loads instead of masking them as empty', async () => {
+            getByHerpId.mockRejectedValue(new Error('database unreachable'));
+            const field = makeField('{{context(record:/product.code)}}-{{index(productSku)}}');
+
+            await expect(field.prepare({ values: { product: PRODUCT_HID } })).rejects.toThrow('database unreachable');
+        });
+
+
+        it('treats a genuinely missing record as an empty reference, failing the create with the path', async () => {
+            getByHerpId.mockRejectedValue(new NotFoundError({ message: 'no content found' }));
+            const field = makeField('{{context(record:/product.code)}}-{{index(productSku)}}');
+
+            await expect(generate(field, { product: PRODUCT_HID })).rejects.toThrow(/record:\/product\.code/);
+        });
+
+
+        it('loads a record shared by several context paths only once', async () => {
+            getByHerpId.mockResolvedValue({ values: { code: 'TSH', name: 'Shirt' } });
+            const field = makeField('{{context(record:/product.code)}}-{{context(record:/product.name)}}-{{index(productSku)}}');
+
+            const value = await generate(field, { product: PRODUCT_HID });
+
+            expect(value).toBe('TSH-Shirt-13');
+            expect(getByHerpId).toHaveBeenCalledTimes(1);
+        });
+
+
+        it('does not mistake a dotted plain value for a reference', async () => {
+            const field = makeField('{{context(record:/version.major)}}-{{index(productSku)}}');
+
+            await expect(generate(field, { version: '1.2.3' })).rejects.toThrow(/record:\/version\.major/);
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+
+        it('honors a count transform over an absent value as an honest 0', async () => {
+            const field = makeField('{{context(record:/tags;;count)}}-{{index(productSku)}}');
+
+            const value = await generate(field, {});
+
+            expect(value).toBe('0-13');
+        });
+
+
+        it('accepts an empty string that resolved from a real value', async () => {
+            const field = makeField('A{{context(record:/code)}}-{{index(productSku)}}');
+
+            const value = await generate(field, { code: '' });
+
+            expect(value).toBe('A-13');
+        });
+
+
+        it('surfaces an authored error: fallback with its own message', async () => {
+            const field = makeField('{{context(record:/code;error:Code is required for the serial)}}-{{index(productSku)}}');
+
+            await expect(generate(field, {})).rejects.toThrow('Code is required for the serial');
+        });
+
+
+        it('resolves each context path exactly once per generation', () => {
+            const resolvePath = jest.fn<(contextKey: string, path: string) => unknown>().mockReturnValue('WF');
+            const field = makeField('{{context(flow:/step)}}-{{context(flow:/step)}}-{{index(productSku)}}');
+
+            const value = field.validate({ validationMode: ValidationMode.create, resolverContext: { resolvePath } });
+
+            expect(value).toBe('WF-WF-13');
+            expect(resolvePath).toHaveBeenCalledTimes(1);
+        });
+    });
+
+
+    describe('serial fields inside containers', () => {
+        const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
+        const PRODUCT_HID = 'Content__masterdata__product.6124a5058788c5b5028d3391';
+        const PRODUCT_TYPE_HID = 'Content__masterdata__productType.6124a5058788c5b5028d3392';
+
+
+        it('resolves a record: context path per entry inside a multiple of documents', async () => {
+            getByHerpId.mockImplementation(async (id: unknown) => {
+                const hid = String(id);
+                if (hid === PRODUCT_HID) return { values: { code: 'TSH' } };
+                if (hid === PRODUCT_TYPE_HID) return { values: { code: 'MUG' } };
+                throw new Error(`unexpected load: ${hid}`);
+            });
+
+            const schema = new Schema('SerialContainerTest', { generateHid: false }).load({
+                positions: {
+                    type: 'field', name: 'positions', bundle: BUNDLE, fieldType: 'multiple', label: 'Positions',
+                    items: {
+                        type: 'field', name: 'position', bundle: BUNDLE, fieldType: 'document', label: 'Position',
+                        fields: {
+                            ref: { type: 'field', name: 'ref', bundle: BUNDLE, fieldType: 'string', label: 'Ref' },
+                            sku: { ...fieldConfiguration, name: 'sku', format: '{{context(record:/ref.code)}}-{{index(productSku)}}' },
+                        },
+                    },
+                },
+            } as unknown as Parameters<InstanceType<typeof Schema>['load']>[0]);
+
+            const values: IValues = { positions: [{ ref: PRODUCT_HID }, { ref: PRODUCT_TYPE_HID }] };
+            const prepared = await schema.prepare(values);
+            const built = schema.build(values, undefined, { validationMode: ValidationMode.create, prepared });
+
+            expect(built.values.positions).toEqual([
+                { ref: PRODUCT_HID, sku: 'TSH-13' },
+                { ref: PRODUCT_TYPE_HID, sku: 'MUG-13' },
+            ]);
+        });
+
+
+        it('gates each keyValue entry on its own value, not the path stamped by a previous run', async () => {
+            const schema = new Schema('SerialKeyValueTest', { generateHid: false }).load({
+                tags: {
+                    type: 'field', name: 'tags', bundle: BUNDLE, fieldType: 'keyValue', label: 'Tags',
+                    items: { ...fieldConfiguration, name: 'tag', format: '{{context(record:/a)}}-{{index(productSku)}}' },
+                },
+            } as unknown as Parameters<InstanceType<typeof Schema>['load']>[0]);
+
+            // A previous write stamps the SHARED items instance with ITS entry key…
+            schema.build({ tags: { a: 'A-1' } }, undefined, { validationMode: ValidationMode.create });
+
+            // …the next record still has to gate entry "b" on entry "b" (which is
+            // empty and generates), not on the stamped key "a" (which has a value).
+            const values: IValues = { tags: { a: 'EXISTING', b: undefined } };
+            const prepared = await schema.prepare(values);
+            const built = schema.build(values, undefined, { validationMode: ValidationMode.create, prepared });
+
+            expect(built.values.tags).toEqual({ a: 'EXISTING', b: 'EXISTING-13' });
+        });
     });
 });

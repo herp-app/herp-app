@@ -34,6 +34,24 @@ export function asHid<T extends string>(s: string): Hid<T> {
 
 
 /**
+ * Shape of every hid string: a type prefix (`Entity`, `Field__string`,
+ * `Content__bundle__entity`, …) and a 24-hex-char ObjectId, joined by a dot.
+ */
+const HID_SHAPE = /^[A-Za-z][A-Za-z0-9_]*\.[0-9a-f]{24}$/;
+
+
+/**
+ * Type guard: does `value` have the shape of a hid string
+ * (`<TypePrefix>.<24-hex ObjectId>`)? Use wherever "is this string a
+ * reference?" must be decided from the value alone — a dotted plain string
+ * like `"1.2.3"` is NOT a hid.
+ */
+export function isHid(value: unknown): value is Hid {
+    return typeof value === "string" && HID_SHAPE.test(value);
+}
+
+
+/**
  * Extract the type prefix from a hid string. `"Entity.661e..."` → `"Entity"`,
  * `"Field__string.abc..."` → `"Field__string"`, `"Content__bundle__entity.abc..."`
  * → `"Content__bundle__entity"`. Returns `""` for inputs without a dot.

@@ -170,7 +170,9 @@ export default class Schema extends SchemaBase {
 
             const preparable = field as unknown as Partial<IFieldWithPreparation>;
             if (typeof preparable.prepare === "function") {
-                const result = await preparable.prepare({ values, valuesBefore });
+                // `path` handed along because container entries share ONE field
+                // instance — its stamped `_path` cannot name the entry, this can.
+                const result = await preparable.prepare({ values, valuesBefore, path });
                 if (result !== undefined) {
                     prepared.set(path.join("/"), result);
                 }

@@ -9,6 +9,23 @@ export interface ContextEntry {
 export type ContextData = Record<string, ContextEntry>;
 
 /**
+ * Normalize a context expression path to plain dot notation. Paths accept
+ * slash or dot notation; a leading `/` or `./` is stripped (the path is
+ * relative to the context's values root) and stray leading/trailing dots are
+ * trimmed. Returns `''` for a path addressing the root itself.
+ *
+ * Exported on its own so every consumer that walks context paths over other
+ * value roots (e.g. the record being written) shares the ONE normalization
+ * `resolveContextValue` uses.
+ */
+export function normalizeContextPath(path: string): string {
+    return path
+        .replace(/^\.?\//, '')   // drop a leading "/" or "./"
+        .replace(/\//g, '.')     // slash → dot notation
+        .replace(/^\.+|\.+$/g, ''); // trim stray leading/trailing dots
+}
+
+/**
  * Resolve `{{context(contextKey:path)}}` against a context data map:
  * `data[contextKey].values` walked by `path`. Path accepts slash or dot
  * notation; a leading `/` or `./` is stripped (the path is relative to the
@@ -27,10 +44,7 @@ export function resolveContextValue(
     const entry = data?.[contextKey];
     if (!entry || !entry.values) return undefined;
 
-    const normalized = path
-        .replace(/^\.?\//, '')   // drop a leading "/" or "./"
-        .replace(/\//g, '.')     // slash → dot notation
-        .replace(/^\.+|\.+$/g, ''); // trim stray leading/trailing dots
+    const normalized = normalizeContextPath(path);
     if (!normalized) return entry.values;
 
     let acc: unknown = entry.values;

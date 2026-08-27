@@ -48,6 +48,15 @@ export interface IFieldPreparation {
     values?: IValues;
     /** The values before an update, when there are any. */
     valuesBefore?: IValues;
+    /**
+     * The field's VALIDATE-TIME path for this preparation call — the same path
+     * the result is stored under. Inside multiple/keyValue containers one field
+     * instance serves every entry, so the instance-stamped `_path` may still
+     * point at another entry (or another record entirely); `path` names the
+     * entry this call is about. Absent only for direct calls outside
+     * `Schema.prepare` (tests) — fall back to the stamped path then.
+     */
+    path?: FieldPath;
 }
 
 /**
