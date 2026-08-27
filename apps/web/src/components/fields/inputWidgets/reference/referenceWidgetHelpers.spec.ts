@@ -4,6 +4,7 @@ import { Query } from "mingo";
 import {
     autoSearchLabelFields,
     buildReferenceSearchFilter,
+    deriveTypeSearchLabelFields,
     escapeRegexTerm,
     referenceOptionValue,
     searchableLabelFields,
@@ -108,6 +109,65 @@ describe("autoSearchLabelFields", () => {
             { _hid: "X.000000000000000000000001", type: "x", deleted: false },
         ];
         expect(autoSearchLabelFields(items)).toBeUndefined();
+    });
+});
+
+// ── deriveTypeSearchLabelFields (per-type derivation, referenceMultiple) ───
+
+describe("deriveTypeSearchLabelFields", () => {
+    const orderItems: IValues[] = [
+        { _hid: "Content__his__orders.000000000000000000000001", title: "Order A" },
+    ];
+    const customerItems: IValues[] = [
+        { _hid: "Content__masterdata__customers.000000000000000000000001", name: "ACME GmbH" },
+    ];
+
+    it("derives each target type's search field from ITS OWN loaded items", () => {
+        const derived = deriveTypeSearchLabelFields({}, [
+            { type: "Entity.orders", data: orderItems },
+            { type: "Entity.customers", data: customerItems },
+        ]);
+        expect(derived).toEqual({ "Entity.orders": "title", "Entity.customers": "name" });
+    });
+
+    it("returns the SAME reference when nothing changed (setState latch, no re-render loop)", () => {
+        const current = { "Entity.orders": "title" };
+        expect(deriveTypeSearchLabelFields(current, [
+            { type: "Entity.orders", data: orderItems },
+        ])).toBe(current);
+        expect(deriveTypeSearchLabelFields(current, [])).toBe(current);
+    });
+
+    it("latches: a type with no loaded/derivable items keeps its previous derivation (zero-hit search cannot un-derive)", () => {
+        const current = { "Entity.orders": "title" };
+        const derived = deriveTypeSearchLabelFields(current, [
+            { type: "Entity.orders", data: [] },
+            { type: "Entity.customers", data: undefined },
+        ]);
+        expect(derived).toBe(current);
+    });
+
+    it("adds newly derivable types without touching latched ones", () => {
+        const current = { "Entity.orders": "title" };
+        const derived = deriveTypeSearchLabelFields(current, [
+            { type: "Entity.orders", data: [] },
+            { type: "Entity.customers", data: customerItems },
+        ]);
+        expect(derived).toEqual({ "Entity.orders": "title", "Entity.customers": "name" });
+        // input map is never mutated
+        expect(current).toEqual({ "Entity.orders": "title" });
+    });
+
+    it("feeds buildReferenceSearchFilter PER TYPE: the term reaches each type's request on that type's field(s)", () => {
+        const derived = deriveTypeSearchLabelFields({}, [
+            { type: "Entity.orders", data: orderItems },
+            { type: "Entity.customers", data: customerItems },
+        ]);
+        const term = "acme";
+        expect(buildReferenceSearchFilter({ term, labelField: derived["Entity.orders"] })?.fields)
+            .toEqual({ $or: [{ title: { $regex: "acme", $options: "i" } }] });
+        expect(buildReferenceSearchFilter({ term, labelField: derived["Entity.customers"] })?.fields)
+            .toEqual({ $or: [{ name: { $regex: "acme", $options: "i" } }] });
     });
 });
 

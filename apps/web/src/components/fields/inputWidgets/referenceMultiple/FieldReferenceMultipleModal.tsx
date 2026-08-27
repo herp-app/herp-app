@@ -1,4 +1,4 @@
-import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from 'herp-types';
 import {
     Box,
     Button,
@@ -15,8 +15,10 @@ import { Modal } from '../../../../app/modal/Modal';
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
+import useDebouncedValue from '../../../../utils/useDebouncedValue';
 import { useT } from '../../../translation/Translation';
 import getFetchPathById from '../../../../utils/getFetchPathById';
+import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
 
 interface IFieldReferenceMultipleModalConfiguration extends IValues {
     labelField?: string;
@@ -68,8 +70,40 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
     }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const listPath = activeType ? getFetchPathById(activeType) : undefined;
-    const { data: list, isFetching } = useContent<IValues>(open ? listPath : undefined);
 
+    // Server-side search: each type's list is fetched capped (default limit),
+    // so items beyond the cap are unreachable by the client-side filter below.
+    // The debounced term goes to the server as a `$regex` on the label
+    // field(s) — resolved PER TARGET TYPE: the widget's configured labelField
+    // wins; without one the field(s) are auto-derived from that type's loaded
+    // items (the same auto label keys getLabel displays), latched per type
+    // against zero-hit oscillation. The term changes the query key, so
+    // react-query refetches the active type's list.
+    const debouncedSearch = useDebouncedValue(search.trim(), 300);
+    const [autoLabelFields, setAutoLabelFields] = useState<Record<string, string>>({});
+    const requestFilter = useMemo<IFilter | undefined>(() => activeType
+        ? buildReferenceSearchFilter({
+            term: debouncedSearch,
+            labelField: labelField ?? autoLabelFields[activeType],
+        })
+        : undefined, [activeType, debouncedSearch, labelField, autoLabelFields]);
+
+    const { data: list, isFetching } = useContent<IValues>(open ? listPath : undefined, requestFilter ? { filter: requestFilter } : undefined);
+
+    // Derive/refresh the active type's auto search field from its unsearched
+    // page — latched (never un-derived) so a zero-hit search cannot oscillate
+    // the fetches; the helper returns the previous map unchanged when nothing
+    // new is derivable, so the state settles without re-render loops.
+    useEffect(() => {
+        if (!activeType || labelField || debouncedSearch) {
+            return;
+        }
+        setAutoLabelFields(prev => deriveTypeSearchLabelFields(prev, [{ type: activeType, data: list?.data }]));
+    }, [activeType, labelField, debouncedSearch, list]);
+
+    // Client-side filtering stays as a complement: it gives instant feedback
+    // while the debounce is pending and covers nested/populated label paths
+    // the server-side `$regex` cannot match.
     const visibleItems = useMemo<IValues[]>(() => {
         const arr = list?.data ?? [];
         if (!search) return arr;

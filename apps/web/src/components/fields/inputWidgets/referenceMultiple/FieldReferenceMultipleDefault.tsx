@@ -1,4 +1,4 @@
-import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from 'herp-types';
 import { TextField, InputAdornment, CircularProgress, Typography } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
@@ -6,11 +6,13 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
+import useDebouncedValue from '../../../../utils/useDebouncedValue';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 import getFetchPathById from '../../../../utils/getFetchPathById';
+import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
 
 interface IFieldReferenceMultipleDefaultConfiguration extends IValues {
     labelField?: string;
@@ -24,9 +26,9 @@ interface ReferenceOption {
 }
 
 // TODO: this should use entityAggregation feature in future
-function useReferenceTypeContent(type: string | undefined) {
+function useReferenceTypeContent(type: string | undefined, filter?: IFilter) {
     const contentUrl = type ? getFetchPathById(type) : undefined;
-    return useContent(contentUrl);
+    return useContent(contentUrl, filter ? { filter } : undefined);
 }
 
 function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IFieldReferenceMultiple, IFieldWidget<IFieldReferenceMultipleDefaultConfiguration>>) {
@@ -37,6 +39,25 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
     const normalizedRef = useRef(false);
 
     const references = (field as IFieldReferenceMultiple).references ?? [];
+
+    // Search-as-you-type term. Each per-type option list is fetched capped
+    // (default limit), so items beyond the cap are unreachable by client-side
+    // filtering alone. The debounced term goes to the server as a `$regex` on
+    // the label field(s) — resolved PER TARGET TYPE: the widget's configured
+    // labelField wins; without one the field(s) are auto-derived from that
+    // type's loaded items (the same auto label keys getLabel displays),
+    // latched per type against zero-hit oscillation. The term changes the
+    // query key, so react-query refetches each type's list.
+    const [searchTerm, setSearchTerm] = React.useState("");
+    const debouncedSearchTerm = useDebouncedValue(searchTerm.trim(), 300);
+    const configuredLabelField = widget?.configuration?.labelField;
+    const [autoLabelFields, setAutoLabelFields] = React.useState<Record<string, string>>({});
+    const searchFilterFor = (type?: string): IFilter | undefined => type
+        ? buildReferenceSearchFilter({
+            term: debouncedSearchTerm,
+            labelField: configuredLabelField ?? autoLabelFields[type],
+        })
+        : undefined;
 
     // Normalize value to HID string (value can be a populated object or a string)
     const valueHid = value ? getHid(value) : undefined;
@@ -54,11 +75,12 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
     const { data: content, isFetching } = useContentById(initialValueHid);
 
     // TODO: this should use entityAggregation feature in future
-    // Fetch options from each configured reference type separately
-    const ref0 = useReferenceTypeContent(references[0]?.type);
-    const ref1 = useReferenceTypeContent(references[1]?.type);
-    const ref2 = useReferenceTypeContent(references[2]?.type);
-    const ref3 = useReferenceTypeContent(references[3]?.type);
+    // Fetch options from each configured reference type separately, each with
+    // its own per-type search filter
+    const ref0 = useReferenceTypeContent(references[0]?.type, searchFilterFor(references[0]?.type));
+    const ref1 = useReferenceTypeContent(references[1]?.type, searchFilterFor(references[1]?.type));
+    const ref2 = useReferenceTypeContent(references[2]?.type, searchFilterFor(references[2]?.type));
+    const ref3 = useReferenceTypeContent(references[3]?.type, searchFilterFor(references[3]?.type));
 
     const refResults = useMemo(() => {
         const results: Array<{ type: string; data: IValues[] | undefined }> = [];
@@ -71,6 +93,18 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
 
     const allOptionsLoaded = refResults.every(ref => ref.data !== undefined);
     const loading = isFetching || !allOptionsLoaded;
+
+    // Derive/refresh each type's auto search field from its unsearched option
+    // page. Only while NO term is active, so a zero-hit search (empty page →
+    // nothing derivable) cannot un-derive a type and oscillate its fetches;
+    // deriveTypeSearchLabelFields returns the previous map unchanged when
+    // nothing new is derivable, so the state latches without re-render loops.
+    useEffect(() => {
+        if (configuredLabelField || debouncedSearchTerm) {
+            return;
+        }
+        setAutoLabelFields(prev => deriveTypeSearchLabelFields(prev, refResults));
+    }, [configuredLabelField, debouncedSearchTerm, refResults]);
 
     // Build merged options from all reference types
     const [fieldValue, options] = useMemo(() => {
@@ -89,8 +123,11 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
             }
         }
 
-        // Add current content as fallback while options are still loading
-        if (!touched && content && valueHid && getHid(content) === valueHid && allOptions.length <= 0) {
+        // Keep the currently selected value present & displayable even when it
+        // falls outside the fetched pages (still loading, capped by the default
+        // limit or narrowed by an active search term). Its content is loaded by
+        // id above, independently of the lists.
+        if (!touched && content && valueHid && getHid(content) === valueHid && !allOptions.some(option => option.value === valueHid)) {
             const name = getLabel(content, widget?.configuration?.labelField);
             allOptions.push({
                 name: content.deleted ? `${t("deleted")}: ${name}` : name,
@@ -132,7 +169,22 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
                 id={field._hid.toString()}
                 open={open}
                 onOpen={() => setOpen(true)}
-                onClose={() => setOpen(false)}
+                onClose={() => {
+                    setOpen(false);
+                    // Drop the search term so the next open shows the full
+                    // (capped) lists again; the selection stays via `value`.
+                    setSearchTerm("");
+                }}
+                onInputChange={(_event, newInputValue, reason) => {
+                    // Only actual typing drives the server-side search. 'reset'
+                    // fires when a selection sets the input to its label,
+                    // 'clear' on clear.
+                    if (reason === "input") {
+                        setSearchTerm(newInputValue);
+                    } else if (reason === "clear") {
+                        setSearchTerm("");
+                    }
+                }}
                 value={fieldValue}
                 isOptionEqualToValue={(option, val) => option.value === val.value}
                 getOptionLabel={(option) => option.name}

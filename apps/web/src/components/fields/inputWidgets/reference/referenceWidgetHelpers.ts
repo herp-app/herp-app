@@ -60,6 +60,33 @@ export function autoSearchLabelFields(items?: IValues[]): string | undefined {
     return keys.length > 0 ? keys.join(",") : undefined;
 }
 
+/**
+ * Per-type variant of {@link autoSearchLabelFields} for the referenceMultiple
+ * widgets: those target MULTIPLE entity types (field config
+ * `references: [{type, path}]`, fetched one request per type), and each type
+ * derives its own search field(s) from ITS loaded items, latched in a
+ * type-keyed map. A type whose page yields nothing derivable keeps its
+ * previous derivation (never un-derives), so a zero-hit search cannot
+ * oscillate a type between searched and unsearched fetches. Returns `current`
+ * (same reference) when nothing changed, so components can latch via
+ * `setState(prev => deriveTypeSearchLabelFields(prev, results))` without
+ * re-render loops.
+ */
+export function deriveTypeSearchLabelFields(
+    current: Record<string, string>,
+    results: ReadonlyArray<{ type: string; data?: IValues[] }>,
+): Record<string, string> {
+    let next: Record<string, string> | undefined;
+    for (const result of results) {
+        const derived = autoSearchLabelFields(result.data);
+        if (derived && derived !== (next ?? current)[result.type]) {
+            next = next ?? { ...current };
+            next[result.type] = derived;
+        }
+    }
+    return next ?? current;
+}
+
 /** Direct (non-nested) label fields eligible for the server-side search —
  *  nested/populated label paths cannot be matched by a `$regex` on the
  *  stored record and stay on client-side filtering of the capped list. */
