@@ -132,6 +132,24 @@ Node kinds (discriminated by which key is set):
 - **asset level** — `asset: <field>` below a record: folder of files.
   Declares `assetType` (hid, enforced on upload) and `multiple`
   (`false` = single FieldAsset, the folder holds at most one file).
+- **dynamic asset level** — `dynamicAssets: <valuesField>` below a record,
+  for a `dynamicDocumentValues` field (runtime attributes defined on a
+  referenced record, e.g. an order position's specifications defined by its
+  product). `schemaSource: { referenceField, schemaField }` names the
+  sibling reference and the schema field on the referenced record — the
+  same pair the values field's own configuration carries. Every ASSET entry
+  of the record's EFFECTIVE schema (inheritance composed by the API, e.g.
+  product ← product type) becomes a folder: `fieldType: asset` holds one
+  file, a `multiple` of asset items holds many. The upload AssetType gate
+  comes from the entry definition — no per-folder config. No reference set
+  yet ⇒ no folders. Writes rewrite the values map (sibling values kept).
+
+  ```jsonc
+  {
+    "dynamicAssets": "specificationValues",
+    "schemaSource": { "referenceField": "product", "schemaField": "productAttributes" }
+  }
+  ```
 
 Static folders and entity lists live at the mount root / inside static
 folders; reference and asset levels live below records. A mount with

@@ -121,13 +121,21 @@ type AssetFolderCursor = {
     multiple: boolean;
     name: string;
     tenant?: string;
+    /**
+     * Set for a folder over an entry of a `dynamicDocumentValues` map
+     * (`dynamicAssets` node): the asset hids live one level down, at
+     * `record[valuesField][fieldName]` — reads and the field-link write go
+     * through the map instead of a top-level field.
+     */
+    valuesField?: string;
 };
 type FileCursor = { kind: "file"; folder: AssetFolderCursor; asset: ApiRecord; name: string; tenant?: string };
 type Cursor = RootCursor | StaticCursor | EntityListCursor | RecordCursor | AssetFolderCursor | FileCursor;
 
 /** Which node kind a configured child describes (see IMountChild). */
-function nodeKindOf(child: IMountChild): "asset" | "reference" | "items" | "entity" | "static" {
+function nodeKindOf(child: IMountChild): "asset" | "dynamicAssets" | "reference" | "items" | "entity" | "static" {
     if (child.asset) return "asset";
+    if (child.dynamicAssets) return "dynamicAssets";
     if (child.reference) return "reference";
     if (child.items) return "items";
     if (child.entity) return "entity";
@@ -167,10 +175,14 @@ export default class WebdavResolver {
     /** Coalesces the burst of identical entity-list queries a single folder
      *  browse produces; keyed per principal (results are permission-filtered). */
     private readonly _listCache: TtlCache<IListResult>;
+    /** Same burst semantics for the effective-schema lookups a `dynamicAssets`
+     *  folder browse produces (one per PROPFIND + one per descent). */
+    private readonly _schemaCache: TtlCache<Record<string, unknown>>;
 
     constructor(api: HerpApi, config: IWebdavAppConfig) {
         this._api = api;
         this._listCache = new TtlCache<IListResult>(config.listCacheTtlMs ?? DEFAULT_LIST_CACHE_TTL_MS);
+        this._schemaCache = new TtlCache<Record<string, unknown>>(config.listCacheTtlMs ?? DEFAULT_LIST_CACHE_TTL_MS);
         // A mount either lists an entity directly (flat form) or is a
         // static folder over children — `name` is required either way.
         // Loop nodes (`list`) are expanded into plain nodes once, here.
@@ -420,6 +432,12 @@ export default class WebdavResolver {
                         if (folder.name === segment) return folder;
                         continue;
                     }
+                    if (child.dynamicAssets) {
+                        const folders = await this._dynamicAssetFolders(credentials, cursor, child);
+                        const match = folders.find((folder) => folder.name === segment);
+                        if (match) return match;
+                        continue;
+                    }
                     if (child.items) {
                         const match = this._embeddedItems(cursor, child).find(
                             (item) => item.name === segment || folderNameMatchesRecord(segment, item.stableId ?? "", item.name),
@@ -491,6 +509,12 @@ export default class WebdavResolver {
                     }
                     if (child.asset) {
                         entries.push(this._folderEntry(this._assetFolderCursor(cursor, child).name, cursor.record));
+                        continue;
+                    }
+                    if (child.dynamicAssets) {
+                        for (const folder of await this._dynamicAssetFolders(credentials, cursor, child)) {
+                            entries.push(this._folderEntry(folder.name, cursor.record));
+                        }
                         continue;
                     }
                     if (child.items) {
@@ -802,6 +826,95 @@ export default class WebdavResolver {
 
     // ── Asset-folder level ───────────────────────────────────────────────
 
+    /**
+     * Asset folders of a `dynamicAssets` node: the record's EFFECTIVE runtime
+     * schema (fetched from the referenced record — inheritance composed by
+     * the API) yields one folder per asset entry. A `fieldType: asset` entry
+     * holds one file, a `multiple` of asset items holds many; the AssetType
+     * gate comes straight from the entry definition. No reference set yet —
+     * or a source the principal must not read — simply shows no folders.
+     */
+    private async _dynamicAssetFolders(
+        credentials: IPrincipalCredentials,
+        parent: RecordCursor,
+        child: IMountChild,
+    ): Promise<Array<AssetFolderCursor>> {
+        const valuesField = child.dynamicAssets as string;
+        const source = child.schemaSource;
+        if (!source?.referenceField || !source.schemaField) {
+            throw new ApiError(500, `Node "${child.label ?? valuesField}": dynamicAssets needs schemaSource { referenceField, schemaField }`);
+        }
+
+        const sourceHid = referencedHids(parent.record[source.referenceField])[0];
+        const parsed = sourceHid ? parseContentHid(sourceHid) : undefined;
+        if (!parsed) return [];
+
+        let schema: Record<string, unknown>;
+        const key = `${credentials.keyId} ${parent.tenant ?? ""} schema ${parsed.hid}/${source.schemaField}`;
+        try {
+            schema = await this._schemaCache.get(key, () =>
+                this._api.getEffectiveSchema(credentials, parsed.bundle, parsed.entity, parsed.hid, source.schemaField, parent.tenant),
+            );
+        } catch (error) {
+            if (!(error instanceof ApiError) || error.status >= 500) throw error;
+            return [];
+        }
+
+        const assetEntries: Array<{ key: string; label: string; assetTypeHid?: string; multiple: boolean }> = [];
+        for (const [entryKey, definition] of Object.entries(schema)) {
+            if (!definition || typeof definition !== "object") continue;
+            const entry = definition as Record<string, unknown>;
+            if (entry.fieldType === "asset") {
+                assetEntries.push({
+                    key: entryKey,
+                    label: String(entry.label ?? entryKey),
+                    assetTypeHid: referencedHids(entry.assetType)[0],
+                    multiple: false,
+                });
+                continue;
+            }
+            if (entry.fieldType === "multiple") {
+                const items = entry.items;
+                if (items && typeof items === "object" && (items as Record<string, unknown>).fieldType === "asset") {
+                    assetEntries.push({
+                        key: entryKey,
+                        label: String(entry.label ?? entryKey),
+                        assetTypeHid: referencedHids((items as Record<string, unknown>).assetType)[0],
+                        multiple: true,
+                    });
+                }
+            }
+        }
+
+        const names = dedupeNames(
+            assetEntries.map((entry, index) => ({
+                key: index,
+                base: sanitizeSegment(entry.label) || entry.key,
+                suffix: entry.key,
+            })),
+        );
+        return assetEntries.map((entry, index) => ({
+            kind: "assetFolder",
+            parent,
+            fieldName: entry.key,
+            valuesField,
+            assetTypeHid: entry.assetTypeHid,
+            multiple: entry.multiple,
+            name: names.get(index) as string,
+            tenant: parent.tenant,
+        }));
+    }
+
+    /** Raw value behind an asset folder — a top-level field, or one level
+     *  inside the dynamic values map (`dynamicAssets`). */
+    private _assetFieldValue(record: ApiRecord, folder: AssetFolderCursor): unknown {
+        if (!folder.valuesField) return record[folder.fieldName];
+        const map = record[folder.valuesField];
+        return map && typeof map === "object" && !Array.isArray(map)
+            ? (map as Record<string, unknown>)[folder.fieldName]
+            : undefined;
+    }
+
     private _assetFolderCursor(parent: RecordCursor, child: IMountChild): AssetFolderCursor {
         const fieldName = child.asset as string;
         return {
@@ -826,7 +939,7 @@ export default class WebdavResolver {
     /** The folder's Assets with their de-duplicated display names.
      *  Assets the principal must not read are silently hidden. */
     private async _assetsOf(credentials: IPrincipalCredentials, folder: AssetFolderCursor): Promise<Array<{ asset: ApiRecord; name: string }>> {
-        const hids = referencedHids(folder.parent.record[folder.fieldName]);
+        const hids = referencedHids(this._assetFieldValue(folder.parent.record, folder));
         const assets: Array<ApiRecord> = [];
         for (const hid of hids) {
             try {
@@ -856,6 +969,33 @@ export default class WebdavResolver {
         update: (current: Array<string>) => Array<string> | string | null,
     ): Promise<void> {
         const parent = folder.parent;
+
+        if (folder.valuesField) {
+            if (parent.embedded) {
+                throw new ApiError(403, "Writing dynamic asset fields below embedded items is not supported");
+            }
+            const { address } = parent;
+            const recordHid = String(parent.record._hid);
+            const valuesField = folder.valuesField;
+
+            // The whole values map is rewritten — serialise on the MAP field,
+            // so concurrent uploads into different attributes don't clobber.
+            // A cleared single-asset entry stays as an explicit `null` (not a
+            // missing key): update semantics keep the before value for keys
+            // the payload omits, so only a null actually unlinks.
+            await this._fieldMutex.runExclusive(`${recordHid}:${valuesField}`, async () => {
+                const fresh = await this._api.getContent(credentials, address.bundle, address.entity, recordHid, folder.tenant);
+                const raw = fresh[valuesField];
+                const map = raw && typeof raw === "object" && !Array.isArray(raw)
+                    ? { ...(raw as Record<string, unknown>) }
+                    : {};
+                map[folder.fieldName] = update(referencedHids(map[folder.fieldName]));
+                await this._api.updateContent(credentials, address.bundle, address.entity, recordHid, {
+                    [valuesField]: map,
+                }, folder.tenant);
+            });
+            return;
+        }
 
         if (parent.embedded) {
             if (parent.embedded.host.embedded) {

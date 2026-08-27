@@ -97,6 +97,24 @@ export interface IMountChild {
      *  (one file) ⇒ false. */
     multiple?: boolean;
 
+    // — dynamic asset level —
+    /**
+     * Field name of a `dynamicDocumentValues` on the current record: every
+     * ASSET entry of the record's EFFECTIVE runtime schema (resolved from
+     * the referenced record, inheritance included) becomes an asset folder —
+     * `fieldType: asset` holds one file, a `multiple` of asset items holds
+     * many. The AssetType gate for uploads comes from the entry definition,
+     * so no per-folder config is needed.
+     */
+    dynamicAssets?: string;
+    /**
+     * Where the runtime schema lives: the sibling REFERENCE field on the
+     * current record and the schema field on the record it references — the
+     * same pair the values field's own configuration (`schemaSource`)
+     * carries. Required alongside `dynamicAssets`.
+     */
+    schemaSource?: { referenceField: string; schemaField: string };
+
     children?: Array<IMountChild>;
 }
 

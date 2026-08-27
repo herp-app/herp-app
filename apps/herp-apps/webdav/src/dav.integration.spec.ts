@@ -1077,6 +1077,229 @@ describe("embedded items levels (multiple + document)", () => {
     });
 });
 
+// ── Dynamic asset folders (dynamicDocumentValues) ─────────────────────────
+
+const OPOS_1 = "Content__his__orderPosition.00000000000000000000d001";
+const OPOS_2 = "Content__his__orderPosition.00000000000000000000d002";
+const PRODUCT_1 = "Content__masterdata__product.00000000000000000000d101";
+const SPEC_FILE = "Content__system__assets.00000000000000000000f0d1";
+const SPEC_FILE_NEW = "Content__system__assets.00000000000000000000f0d2";
+
+interface IDynamicState {
+    positions: Array<Record<string, unknown>>;
+    /** The product's EFFECTIVE runtime schema, as the api would compose it. */
+    schema: Record<string, unknown>;
+    updates: Array<Record<string, unknown>>;
+    deleted: Array<string>;
+}
+
+function buildDynamicApi(state: IDynamicState): FastifyInstance {
+    const app = Fastify({ logger: false });
+
+    app.get("/api/content/his/orderPosition", (_request, reply) => {
+        reply.send({ data: state.positions, length: state.positions.length });
+    });
+    app.get<{ Params: { id: string } }>("/api/content/his/orderPosition/:id", (request, reply) => {
+        const record = state.positions.find((position) => position._hid === request.params.id);
+        record ? reply.send(record) : reply.status(404).send({ message: "not found" });
+    });
+    app.put<{ Params: { id: string } }>("/api/content/his/orderPosition/:id", (request, reply) => {
+        const record = state.positions.find((position) => position._hid === request.params.id);
+        if (!record) return reply.status(404).send({ message: "not found" });
+        const body = request.body as Record<string, unknown>;
+        Object.assign(record, body);
+        state.updates.push(body);
+        return reply.send(record);
+    });
+    app.get<{ Params: { id: string; field: string } }>("/api/content/masterdata/product/:id/schema/:field", (request, reply) => {
+        request.params.id === PRODUCT_1 && request.params.field === "productAttributes"
+            ? reply.send({ own: {}, inherited: {}, schema: state.schema })
+            : reply.status(404).send({ message: "not found" });
+    });
+    app.get<{ Params: { hid: string } }>("/api/assets/:hid", (request, reply) => {
+        if (request.params.hid === SPEC_FILE) {
+            reply.send({ _hid: SPEC_FILE, filename: "druck.pdf", blob: { size: 5, mimeType: "application/pdf", checksum: "d1aa" } });
+            return;
+        }
+        request.params.hid === SPEC_FILE_NEW
+            ? reply.send({ _hid: SPEC_FILE_NEW, filename: "neu.pdf", blob: { size: 3, mimeType: "application/pdf", checksum: "d2bb" } })
+            : reply.status(404).send({ message: "not found" });
+    });
+    app.post("/api/assets", async (request, reply) => {
+        for await (const _chunk of request.raw) { /* drain */ }
+        reply.send({ _hid: SPEC_FILE_NEW, filename: "neu.pdf", blob: { size: 3, mimeType: "application/pdf", checksum: "d2bb" } });
+    });
+    app.delete<{ Params: { hid: string } }>("/api/assets/:hid", (request, reply) => {
+        state.deleted.push(request.params.hid);
+        reply.send({});
+    });
+    app.get("/api/asset-types/AssetType.6b0000000000000000000121", (_request, reply) => {
+        reply.send({ allowed: { extensions: ["pdf", "eps"] } });
+    });
+
+    app.removeAllContentTypeParsers();
+    app.addContentTypeParser("*", (_request, payload, done) => done(null, payload));
+    app.addContentTypeParser("application/json", { parseAs: "string" }, (_request, body, done) => {
+        try {
+            done(null, JSON.parse(body as string));
+        } catch (error) {
+            done(error as Error);
+        }
+    });
+    return app;
+}
+
+describe("dynamic asset folders (dynamicDocumentValues)", () => {
+    let mockApi: FastifyInstance;
+    let dav: FastifyInstance;
+    let state: IDynamicState;
+
+    beforeEach(async () => {
+        state = {
+            positions: [
+                {
+                    _hid: OPOS_1,
+                    posNo: "P-1",
+                    product: PRODUCT_1,
+                    specificationValues: { material: "Alu", printFiles: [SPEC_FILE] },
+                },
+                // No product reference yet — the record must simply show no
+                // dynamic folders instead of failing.
+                { _hid: OPOS_2, posNo: "P-2" },
+            ],
+            schema: {
+                material: { fieldType: "string", label: "Material" },
+                printFiles: {
+                    fieldType: "multiple",
+                    label: "Druckdaten",
+                    items: { fieldType: "asset", label: "Druckdatei", assetType: "AssetType.6b0000000000000000000121" },
+                },
+                datasheet: { fieldType: "asset", label: "Datenblatt", assetType: "AssetType.6b0000000000000000000121" },
+            },
+            updates: [],
+            deleted: [],
+        };
+        mockApi = buildDynamicApi(state);
+        await mockApi.listen({ port: 0, host: "127.0.0.1" });
+        const address = mockApi.server.address();
+        const port = typeof address === "object" && address ? address.port : 0;
+
+        dav = Fastify({ logger: false });
+        for (const method of ["PROPFIND", "PROPPATCH", "MKCOL", "LOCK"]) dav.addHttpMethod(method, { hasBody: true });
+        for (const method of ["COPY", "MOVE", "UNLOCK"]) dav.addHttpMethod(method);
+
+        const api = new HerpApi({ host: "http://127.0.0.1", port, routePrefix: "/api" });
+        const resolver = new WebdavResolver(api, {
+            id: "webdav",
+            // No burst cache: the single-file test PUTs twice into the same
+            // folder and the second walk must see the first PUT's link.
+            listCacheTtlMs: 1,
+            mounts: [
+                {
+                    name: "positions",
+                    label: "Positions",
+                    entity: "his__orderPosition",
+                    recordLabel: "Position {{context(record:/posNo)}}",
+                    children: [
+                        {
+                            dynamicAssets: "specificationValues",
+                            schemaSource: { referenceField: "product", schemaField: "productAttributes" },
+                        },
+                    ],
+                },
+            ],
+        });
+        const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
+        await dav.register(async (scope) => {
+            registerDavRoutes(scope, { api, resolver, locks: new LockManager(), log });
+        });
+        await dav.ready();
+    });
+
+    afterEach(async () => {
+        await dav.close();
+        await mockApi.close();
+    });
+
+    it("lists one folder per ASSET entry of the effective schema", async () => {
+        const response = await dav.inject({
+            method: "PROPFIND",
+            url: encodeURI("/dav/Positions/Position P-1"),
+            headers: { authorization: AUTH, depth: "1" },
+        });
+        expect(response.statusCode).toBe(207);
+        expect(response.body).toContain("<D:displayname>Druckdaten</D:displayname>");
+        expect(response.body).toContain("<D:displayname>Datenblatt</D:displayname>");
+        expect(response.body).not.toContain("Material");
+    });
+
+    it("shows no dynamic folders while the schema reference is unset", async () => {
+        const response = await dav.inject({
+            method: "PROPFIND",
+            url: encodeURI("/dav/Positions/Position P-2"),
+            headers: { authorization: AUTH, depth: "1" },
+        });
+        expect(response.statusCode).toBe(207);
+        expect(response.body).not.toContain("Druckdaten");
+    });
+
+    it("lists the files linked in the values map", async () => {
+        const response = await dav.inject({
+            method: "PROPFIND",
+            url: encodeURI("/dav/Positions/Position P-1/Druckdaten"),
+            headers: { authorization: AUTH, depth: "1" },
+        });
+        expect(response.statusCode).toBe(207);
+        expect(response.body).toContain("<D:displayname>druck.pdf</D:displayname>");
+    });
+
+    it("uploads into a multi-asset entry — the nested write keeps sibling values", async () => {
+        const response = await dav.inject({
+            method: "PUT",
+            url: encodeURI("/dav/Positions/Position P-1/Druckdaten/neu.pdf"),
+            headers: { authorization: AUTH, "content-type": "application/pdf" },
+            payload: "PDF",
+        });
+        expect(response.statusCode).toBe(201);
+        const written = state.updates[0]?.specificationValues as Record<string, unknown>;
+        expect(written.material).toBe("Alu");
+        expect(written.printFiles).toEqual([SPEC_FILE, SPEC_FILE_NEW]);
+    });
+
+    it("a single-asset entry holds ONE file", async () => {
+        const first = await dav.inject({
+            method: "PUT",
+            url: encodeURI("/dav/Positions/Position P-1/Datenblatt/blatt.pdf"),
+            headers: { authorization: AUTH, "content-type": "application/pdf" },
+            payload: "PDF",
+        });
+        expect(first.statusCode).toBe(201);
+        expect((state.updates[0]?.specificationValues as Record<string, unknown>).datasheet).toBe(SPEC_FILE_NEW);
+
+        const second = await dav.inject({
+            method: "PUT",
+            url: encodeURI("/dav/Positions/Position P-1/Datenblatt/zweites.pdf"),
+            headers: { authorization: AUTH, "content-type": "application/pdf" },
+            payload: "PDF",
+        });
+        expect(second.statusCode).toBe(403);
+        expect(second.body).toContain("single file");
+    });
+
+    it("deletes a file — unlinked inside the values map, asset removed", async () => {
+        const response = await dav.inject({
+            method: "DELETE",
+            url: encodeURI("/dav/Positions/Position P-1/Druckdaten/druck.pdf"),
+            headers: { authorization: AUTH },
+        });
+        expect(response.statusCode).toBe(204);
+        const written = state.updates[0]?.specificationValues as Record<string, unknown>;
+        expect(written.printFiles).toEqual([]);
+        expect(written.material).toBe("Alu");
+        expect(state.deleted).toEqual([SPEC_FILE]);
+    });
+});
+
 // ── currentUser expressions inside filters ────────────────────────────────
 
 const CURRENT_USER_HID = "Content__system__user.00000000000000000000ee01";

@@ -84,6 +84,24 @@ export default class HerpApi {
         return this._json<ApiRecord>(credentials, "get", path, undefined, tenant);
     }
 
+    /**
+     * Effective runtime schema of a `dynamicDocumentSchema` field on one
+     * record — its own entries composed with whatever it inherits (the API
+     * resolves the chain, e.g. product ← product type).
+     */
+    public async getEffectiveSchema(
+        credentials: IPrincipalCredentials,
+        bundle: string,
+        entity: string,
+        id: string,
+        fieldName: string,
+        tenant?: string,
+    ): Promise<Record<string, unknown>> {
+        const path = `/content/${encodeURIComponent(bundle)}/${encodeURIComponent(entity)}/${encodeURIComponent(id)}/schema/${encodeURIComponent(fieldName)}`;
+        const response = await this._json<{ schema?: Record<string, unknown> }>(credentials, "get", path, undefined, tenant);
+        return response.schema && typeof response.schema === "object" ? response.schema : {};
+    }
+
     public async updateContent(
         credentials: IPrincipalCredentials,
         bundle: string,
