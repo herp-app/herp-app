@@ -15,8 +15,10 @@ const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
  *   - `mentions` — referenced users (@-mentions); drives notifications later.
  *   - author / timestamp reuse the auto `createdBy` / `createdAt`.
  *
- * Opted out of full version snapshots (disableVersionSnapshot:true): a comment is a
- * timeline entry itself, not versioned content.
+ * Opted out of versioning entirely (disableVersion + disableVersionSnapshot):
+ * a comment is a timeline entry itself, not versioned content. CommentService
+ * emits content:* events for its writes (workflow triggers / websocket), so
+ * without the opt-out every comment would also grow a version history.
  */
 export default function commentSystemConfiguration() {
 
@@ -128,6 +130,7 @@ export default function commentSystemConfiguration() {
             name: "comments",
             label: "Comment",
             description: "User comments attached to content documents (timeline source).",
+            disableVersion: true,
             disableVersionSnapshot: true,
             fields: {
                 parent: sysConf.getHid("field", "system", "commentParent"),

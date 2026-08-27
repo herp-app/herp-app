@@ -22,7 +22,7 @@ import UserService from "../system/user/UserService.js";
 import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
-import EventLogService from "../system/eventLogs/EventLogService.js";
+import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
 import EntityService from "../system/entities/EntityService.js";
 import SearchService from "../system/search/SearchService.js";
 import { getSearchEngine } from "../system/search/SearchEngineFactory.js";
@@ -554,18 +554,14 @@ class ContentResolver {
         // meta (before/after/actor/tenant) so EventLog doubles as the
         // content-change bus consumed by the Versions module (and, later,
         // the search indexer).
-        EventLogService.getInstance().emit({
-            source: ["content", bundleName, entity, contentToReturn._hid.toString()],
+        emitContentEvent({
             action: "create",
-            name: "content:create",
-            payload: {
-                content: contentToReturn._hid.toString(),
-                data: {
-                    after: contentToReturn.cloneValues(),
-                    actor: user._hid.toString(),
-                    tenant,
-                },
-            },
+            bundle: bundleName,
+            entity,
+            hid: contentToReturn._hid.toString(),
+            after: contentToReturn.cloneValues(),
+            actor: user._hid.toString(),
+            tenant,
         });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(contentToReturn);
@@ -655,19 +651,15 @@ class ContentResolver {
 
         // Trigger events over Socket. `payload.data` carries before/after so
         // the Versions module can compute the field-level diff.
-        EventLogService.getInstance().emit({
-            source: ["content", bundleName, entity, updatedContent._hid.toString()],
+        emitContentEvent({
             action: "update",
-            name: "content:update",
-            payload: {
-                content: updatedContent._hid.toString(),
-                data: {
-                    before: loadedContent.cloneValues(),
-                    after: updatedContent.cloneValues(),
-                    actor: user._hid.toString(),
-                    tenant,
-                },
-            },
+            bundle: bundleName,
+            entity,
+            hid: updatedContent._hid.toString(),
+            before: loadedContent.cloneValues(),
+            after: updatedContent.cloneValues(),
+            actor: user._hid.toString(),
+            tenant,
         });
         return contentToReturnWithPermission;
     }
@@ -714,19 +706,15 @@ class ContentResolver {
 
         // Trigger events over Socket. `payload.data` carries before/after so
         // the Versions module records the delete with the prior values.
-        EventLogService.getInstance().emit({
-            source: ["content", bundleName, entity, updatedContent._hid.toString()],
+        emitContentEvent({
             action: "delete",
-            name: "content:delete",
-            payload: {
-                content: updatedContent._hid.toString(),
-                data: {
-                    before: loadedContent.cloneValues(),
-                    after: updatedContent.cloneValues(),
-                    actor: user._hid.toString(),
-                    tenant,
-                },
-            },
+            bundle: bundleName,
+            entity,
+            hid: updatedContent._hid.toString(),
+            before: loadedContent.cloneValues(),
+            after: updatedContent.cloneValues(),
+            actor: user._hid.toString(),
+            tenant,
         });
         return contentToReturnWithPermission;
     }

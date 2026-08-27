@@ -1,5 +1,6 @@
 import ContentService from "../content/ContentService.js";
 import EventLogService from "../eventLogs/EventLogService.js";
+import { emitContentEvent } from "../eventLogs/emitContentEvent.js";
 import FilterService from "../filters/FilterService.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFilter } from "../filters/Filter.js";
@@ -50,6 +51,34 @@ class CommentService {
     }
 
     /**
+     * Emit the generic content-change event for a comment write. Comments are
+     * persisted through the system-layer ContentService (which emits nothing),
+     * so the shared `emitContentEvent` helper produces the exact payload shape
+     * ContentResolver emits for resolver-side writes — ContentEventTrigger
+     * workflows and the /events websocket namespace see comment writes like
+     * any other content write.
+     */
+    private _emitContentEvent(args: {
+        action: "create" | "update" | "delete";
+        hid: string;
+        before?: IValues;
+        after: IValues;
+        actor?: string;
+        tenant?: string;
+    }) {
+        emitContentEvent({
+            ...args,
+            bundle: COMMENT_BUNDLE,
+            entity: COMMENT_ENTITY,
+        });
+    }
+
+    /** Tenant of a persisted comment, stringified for the event payload. */
+    private _tenantOf(values: IValues): string | undefined {
+        return values.tenant ? String(values.tenant) : undefined;
+    }
+
+    /**
      * Signal that a parent's timeline should refresh. Keyed to the parent (not
      * the comment) so the parent's timeline feed can re-fetch; versions already
      * emit content:* events for their parent.
@@ -81,6 +110,13 @@ class CommentService {
             ...(input.tenant ? { tenant: input.tenant } : {}),
         };
         const created = await ContentService.getInstance().create(this._schema().build(values));
+        this._emitContentEvent({
+            action: "create",
+            hid: created._hid.toString(),
+            after: created.cloneValues(),
+            actor: input.author,
+            tenant: input.tenant,
+        });
         this._emitRefresh(input.parentHid);
         return created.values as IComment;
     }
@@ -116,6 +152,14 @@ class CommentService {
             updatedAt: new Date(),
         };
         const updated = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
+        this._emitContentEvent({
+            action: "update",
+            hid: updated._hid.toString(),
+            before: existing.cloneValues(),
+            after: updated.cloneValues(),
+            actor: patch.updatedBy,
+            tenant: this._tenantOf(existing.values),
+        });
         if (existing.values.parent) this._emitRefresh(String(existing.values.parent));
         return updated.values as IComment;
     }
@@ -130,6 +174,16 @@ class CommentService {
             updatedAt: new Date(),
         };
         const removed = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
+        // Soft-delete is a "delete" on the content bus (mirrors
+        // ContentResolver.deleteContent, which also persists via update).
+        this._emitContentEvent({
+            action: "delete",
+            hid: removed._hid.toString(),
+            before: existing.cloneValues(),
+            after: removed.cloneValues(),
+            actor: updatedBy,
+            tenant: this._tenantOf(existing.values),
+        });
         if (existing.values.parent) this._emitRefresh(String(existing.values.parent));
         return removed.values as IComment;
     }

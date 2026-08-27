@@ -2,7 +2,7 @@ import type User from "../system/user/User.js";
 import type { IListResponse } from "herp-types";
 import PermissionService from "../system/permissions/PermissionService.js";
 import ContentService from "../system/content/ContentService.js";
-import EventLogService from "../system/eventLogs/EventLogService.js";
+import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
 import FilterService from "../system/filters/FilterService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import ValidationError from "../system/schemas/ValidationError.js";
@@ -174,18 +174,14 @@ class VocabularyResolver {
             // the content-change event ContentResolver would have emitted has
             // to be emitted here — Versions and the timeline consume it, and
             // `system__vocabularies` promises both apply to term changes.
-            EventLogService.getInstance().emit({
-                source: ["content", VOCABULARY_BUNDLE, VOCABULARY_ENTITY, updated._hid.toString()],
+            emitContentEvent({
                 action: "update",
-                name: "content:update",
-                payload: {
-                    content: updated._hid.toString(),
-                    data: {
-                        before,
-                        after: updated.cloneValues(),
-                        actor: user._hid.toString(),
-                    },
-                },
+                bundle: VOCABULARY_BUNDLE,
+                entity: VOCABULARY_ENTITY,
+                hid: updated._hid.toString(),
+                before,
+                after: updated.cloneValues(),
+                actor: user._hid.toString(),
             });
 
             return outcome.result;
@@ -321,17 +317,13 @@ class VocabularyResolver {
         // Created through ContentService (gated on `manage` above), so the
         // content-change event ContentResolver would have emitted has to be
         // emitted here — Versions and the timeline consume it.
-        EventLogService.getInstance().emit({
-            source: ["content", VOCABULARY_BUNDLE, VOCABULARY_ENTITY, created._hid.toString()],
+        emitContentEvent({
             action: "create",
-            name: "content:create",
-            payload: {
-                content: created._hid.toString(),
-                data: {
-                    after: created.cloneValues(),
-                    actor: user._hid.toString(),
-                },
-            },
+            bundle: VOCABULARY_BUNDLE,
+            entity: VOCABULARY_ENTITY,
+            hid: created._hid.toString(),
+            after: created.cloneValues(),
+            actor: user._hid.toString(),
         });
 
         return {
