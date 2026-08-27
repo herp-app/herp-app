@@ -11,7 +11,9 @@ export default async function customFunction(
     if (!side) return valueToHandle;
 
     if (side.valueFnc && (await ctx.valueFns.has(side.valueFnc))) {
-        const result = await ctx.valueFns.apply(side.valueFnc, valueToHandle, row);
+        // Third argument: the per-row run-report sink (may be undefined) so
+        // custom code can add its own report rows.
+        const result = await ctx.valueFns.apply(side.valueFnc, valueToHandle, row, ctx.report);
         if (result !== undefined && result !== null && result !== "") return result;
         return side.fallBackValue ?? result;
     }

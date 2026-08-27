@@ -1,4 +1,4 @@
-import type { HerpContent, HerpValues, IHerpClient } from "./HerpClient.js";
+import type { HerpContent, HerpValues, IHerpClient, IHerpRest } from "./HerpClient.js";
 
 interface StoredEntity {
     bundle: string;
@@ -98,6 +98,42 @@ export class InMemoryHerpClient implements IHerpClient {
         }
         throw new Error(`update: ${hid} not found`);
     }
+
+    async delete(hid: string): Promise<void> {
+        for (const collection of this.store.values()) {
+            if (collection.delete(hid)) return;
+        }
+        throw new Error(`delete: ${hid} not found`);
+    }
+
+    /** Every generic REST call made through {@link rest}, for assertions. */
+    public readonly restCalls: Array<{
+        method: "get" | "post" | "put" | "delete";
+        path: string;
+        body?: unknown;
+    }> = [];
+
+    /** Pluggable response producer for generic REST calls. Default: empty object. */
+    public restHandler: (method: string, path: string, body?: unknown) => unknown = () => ({});
+
+    public readonly rest: IHerpRest = {
+        get: async <T>(path: string) => {
+            this.restCalls.push({ method: "get", path });
+            return { data: this.restHandler("get", path) as T };
+        },
+        post: async <T>(path: string, content: unknown) => {
+            this.restCalls.push({ method: "post", path, body: content });
+            return { data: this.restHandler("post", path, content) as T };
+        },
+        put: async <T>(path: string, content: unknown) => {
+            this.restCalls.push({ method: "put", path, body: content });
+            return { data: this.restHandler("put", path, content) as T };
+        },
+        delete: async <T>(path: string) => {
+            this.restCalls.push({ method: "delete", path });
+            return { data: this.restHandler("delete", path) as T };
+        },
+    };
 
     /** Test helper: count documents in a collection. */
     size(bundle: string, entity: string): number {

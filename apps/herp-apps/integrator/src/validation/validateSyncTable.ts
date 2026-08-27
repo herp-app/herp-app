@@ -16,6 +16,7 @@ export class ValidationError extends Error {
 const TRANSFORMER_TYPES = new Set([
     "addStrings",
     "customFunction",
+    "measure",
     "resolve",
     "resolveMultiple",
     "toDataType",
@@ -72,6 +73,42 @@ function validateTransformer(t: unknown, path: string, issues: ValidationIssue[]
                 });
             break;
         }
+        case "measure": {
+            const hasFixedUnit = t.unit !== undefined;
+            const hasUnitMap = t.unitMap !== undefined;
+            if (hasFixedUnit && !isString(t.unit))
+                issues.push({ path: `${path}.unit`, message: "must be string" });
+            if (hasFixedUnit && hasUnitMap)
+                issues.push({ path, message: "unit and unitMap are mutually exclusive" });
+            if (!hasFixedUnit && !hasUnitMap)
+                issues.push({ path, message: "requires either unit or unitMap" });
+            if (hasUnitMap) {
+                if (!isObject(t.unitMap) || !Object.values(t.unitMap).every(isString))
+                    issues.push({
+                        path: `${path}.unitMap`,
+                        message: "must be an object of external-key → herp-unit strings",
+                    });
+                // toHerp needs to know which source column carries the external key.
+                if (wantsToHerp && !isString(t.unitColumn))
+                    issues.push({
+                        path: `${path}.unitColumn`,
+                        message: "required when unitMap is used with direction toHerp/both",
+                    });
+            }
+            if (t.toHerp !== undefined) {
+                if (!isObject(t.toHerp))
+                    issues.push({ path: `${path}.toHerp`, message: "must be object when set" });
+                else if (t.toHerp.fallBackUnit !== undefined && !isString(t.toHerp.fallBackUnit))
+                    issues.push({ path: `${path}.toHerp.fallBackUnit`, message: "must be string" });
+            }
+            if (t.toTable !== undefined) {
+                if (!isObject(t.toTable))
+                    issues.push({ path: `${path}.toTable`, message: "must be object when set" });
+                else if (t.toTable.unitColumn !== undefined && !isString(t.toTable.unitColumn))
+                    issues.push({ path: `${path}.toTable.unitColumn`, message: "must be string" });
+            }
+            break;
+        }
         case "customFunction": {
             // No required structural fields; valueFnc lookup happens at runtime.
             if (wantsToHerp && t.toHerp !== undefined && !isObject(t.toHerp))
@@ -118,7 +155,7 @@ function validateTransformer(t: unknown, path: string, issues: ValidationIssue[]
                 if (!isObject(t.toHerp))
                     issues.push({ path: `${path}.toHerp`, message: "required when direction includes toHerp" });
                 else {
-                    const th = t.toHerp as any;
+                    const th = t.toHerp as Record<string, unknown>;
                     if (!isString(th.entity))
                         issues.push({ path: `${path}.toHerp.entity`, message: "must be string" });
                     if (!isString(th.fieldName))
@@ -128,6 +165,31 @@ function validateTransformer(t: unknown, path: string, issues: ValidationIssue[]
                     if (!isString(th.columnName))
                         issues.push({ path: `${path}.toHerp.columnName`, message: "must be string" });
                 }
+            }
+            if (t.direction === "toTable" && !isObject(t.toTable)) {
+                issues.push({ path: `${path}.toTable`, message: "required for direction toTable" });
+            }
+            if (isObject(t.toTable)) {
+                const tt = t.toTable as Record<string, unknown>;
+                if ("table" in tt && tt.lookupQuery === undefined) {
+                    // Old configs used a { table, columnName } shape that was
+                    // never implemented — one clear migration message beats a
+                    // pile of generic "must be string" errors.
+                    issues.push({
+                        path: `${path}.toTable`,
+                        message:
+                            'legacy shape { table, columnName } detected (it was never implemented) — migrate to { lookupQuery: "SELECT ... WHERE <column> = %value%", columnName, herpField }',
+                    });
+                    break;
+                }
+                if (!isString(tt.lookupQuery))
+                    issues.push({ path: `${path}.toTable.lookupQuery`, message: "must be string" });
+                if (!isString(tt.columnName))
+                    issues.push({ path: `${path}.toTable.columnName`, message: "must be string" });
+                if (!isString(tt.herpField))
+                    issues.push({ path: `${path}.toTable.herpField`, message: "must be string" });
+                if (tt.join !== undefined && !isString(tt.join))
+                    issues.push({ path: `${path}.toTable.join`, message: "must be string when set" });
             }
             break;
         }
@@ -175,6 +237,31 @@ function validateMapping(m: unknown, path: string, issues: ValidationIssue[]): v
                 );
             }
         }
+    });
+}
+
+/**
+ * Statically detectable emitColumn collisions: a measure's `toTable.unitColumn`
+ * naming a column that an explicit mapping entry already claims would render
+ * `UPDATE ... SET X=?, ..., X=?`. At runtime the mapping entry wins and the
+ * emitted extra is dropped with a warning — flag it here so the config is
+ * fixed instead.
+ */
+function checkEmitColumnCollisions(m: unknown, path: string, issues: ValidationIssue[]): void {
+    if (!Array.isArray(m)) return;
+    const entries = m.filter(isObject);
+    const columns = new Set(entries.map((e) => e.column).filter(isString));
+    entries.forEach((entry, idx) => {
+        if (!Array.isArray(entry.transform)) return;
+        entry.transform.forEach((t: unknown, ti: number) => {
+            if (!isObject(t) || t.type !== "measure" || !isObject(t.toTable)) return;
+            const unitColumn = (t.toTable as Record<string, unknown>).unitColumn;
+            if (isString(unitColumn) && columns.has(unitColumn))
+                issues.push({
+                    path: `${path}[${idx}].transform[${ti}].toTable.unitColumn`,
+                    message: `emitted column "${unitColumn}" collides with a mapping entry's column — the mapping entry wins and the emitted unit is dropped`,
+                });
+        });
     });
 }
 
@@ -228,10 +315,63 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
                     if (!isString(main[k]))
                         issues.push({ path: `sync.toHerp.sources.main.${k}`, message: "must be string" });
                 }
+                if (main.byGroup !== undefined && !isString(main.byGroup))
+                    issues.push({
+                        path: "sync.toHerp.sources.main.byGroup",
+                        message: "must be string when set",
+                    });
+                if (main.byKey !== undefined && !isString(main.byKey))
+                    issues.push({
+                        path: "sync.toHerp.sources.main.byKey",
+                        message: "must be string when set",
+                    });
             }
             if (!isObject(th.keys) || !isString(th.keys?.herp) || !isString(th.keys?.column))
                 issues.push({ path: "sync.toHerp.keys", message: "must have herp and column" });
-            validateMapping(th.mapping, "sync.toHerp.mapping", issues);
+
+            // Child-table aggregation: rows GROUP into an array field on a
+            // parent herp record; the row-level `mapping` may then be omitted.
+            if (th.aggregate !== undefined) {
+                if (!isObject(th.aggregate)) {
+                    issues.push({ path: "sync.toHerp.aggregate", message: "must be object" });
+                } else {
+                    const agg = th.aggregate;
+                    if (!isString(agg.groupBy))
+                        issues.push({ path: "sync.toHerp.aggregate.groupBy", message: "must be string" });
+                    else if (isString(th.keys?.column) && agg.groupBy !== th.keys.column)
+                        issues.push({
+                            path: "sync.toHerp.aggregate.groupBy",
+                            message: "must equal keys.column (the parent grouping column)",
+                        });
+                    if (agg.sort !== undefined && !isString(agg.sort))
+                        issues.push({ path: "sync.toHerp.aggregate.sort", message: "must be string when set" });
+                    if (agg.keyFnc !== undefined && !isString(agg.keyFnc))
+                        issues.push({ path: "sync.toHerp.aggregate.keyFnc", message: "must be string when set" });
+                    // The engine fetches each group through byGroup — the old
+                    // full-table-scan fallback is gone, so the query is now
+                    // mandatory for aggregated tables.
+                    if (!isString(th.sources?.main?.byGroup))
+                        issues.push({
+                            path: "sync.toHerp.sources.main.byGroup",
+                            message: "required when aggregate is set (per-group fetch, %value% = group key)",
+                        });
+                    if (!Array.isArray(agg.item) || agg.item.length === 0)
+                        issues.push({
+                            path: "sync.toHerp.aggregate.item",
+                            message: "must be a non-empty array of mapping entries",
+                        });
+                    else validateMapping(agg.item, "sync.toHerp.aggregate.item", issues);
+                    if (!isString(th.keys?.herpField))
+                        issues.push({
+                            path: "sync.toHerp.keys.herpField",
+                            message: "required when aggregate is set (parent array field to replace)",
+                        });
+                }
+            }
+
+            if (th.mapping !== undefined || th.aggregate === undefined) {
+                validateMapping(th.mapping, "sync.toHerp.mapping", issues);
+            }
         }
     }
 
@@ -254,6 +394,7 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
             if (!isObject(fh.keys) || !isString(fh.keys?.herp) || !isString(fh.keys?.column))
                 issues.push({ path: "sync.fromHerp.keys", message: "must have herp and column" });
             validateMapping(fh.mapping, "sync.fromHerp.mapping", issues);
+            checkEmitColumnCollisions(fh.mapping, "sync.fromHerp.mapping", issues);
         }
     }
 

@@ -31,7 +31,6 @@
         "better-sqlite3": "^12.4.1",
         "herp-app": "workspace:*",
         "herp-types": "workspace:*",
-        "inegrator": "link:apps/herp-apps/inegrator",
         "js-yaml": "^4.1.0",
         "lodash": "^4.17.21",
         "node-firebird": "^1.1.9",

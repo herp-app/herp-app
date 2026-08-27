@@ -1,0 +1,48 @@
+# Example: price tiers (child-table aggregation)
+#
+# Source rows GROUP into an array field on a parent hERP record: every
+# BARTPH-style tier row belongs to the product whose `sku` equals its
+# ARTICLE_KEY. Demonstrates:
+#   - `keys.column` doubling as the grouping column (must equal
+#     `aggregate.groupBy`), `keys.herp` matching the PARENT record and
+#     `keys.herpField` naming the parent array field that is REPLACED with
+#     the aggregated items on every sync
+#   - `aggregate.sort` ordering the items within a group (ascending)
+#   - `aggregate.item` mapping each child row to one array element
+#   - the REQUIRED `sources.main.byGroup` query fetching every row of one
+#     group (%value% = group key). Bulk syncs fetch each group through it and
+#     a single child-row change re-aggregates its whole parent group with it.
+#   - optionally `aggregate.keyFnc` (a sync.cjs value function) normalises the
+#     raw group key before the parent lookup; without it the engine applies
+#     `String(key).trim()` (Firebird CHAR keys are space-padded).
+#
+# Parents are matched only — a group whose parent does not exist is recorded
+# as a `parentMiss` in the run report, never created.
+
+name: priceTiers
+serviceName: extDb
+table: BARTPH
+entity: masterdata__products
+syncOrder: 3
+sync:
+  toHerp:
+    sources:
+      main:
+        all:     SELECT ID, ARTICLE_KEY, MIN_QTY, PRICE FROM BARTPH
+        count:   SELECT COUNT(*) FROM BARTPH
+        id:      SELECT ID, ARTICLE_KEY, MIN_QTY, PRICE FROM BARTPH WHERE id = %id%
+        byGroup: SELECT ID, ARTICLE_KEY, MIN_QTY, PRICE FROM BARTPH WHERE ARTICLE_KEY = %value%
+    keys:
+      column:    ARTICLE_KEY   # groups the child rows
+      herp:      sku           # parent lookup field
+      herpField: fixedPrices   # parent array field replaced by the aggregation
+    aggregate:
+      groupBy: ARTICLE_KEY
+      sort:    MIN_QTY
+      item:
+        - herp: minQty
+          column: MIN_QTY
+          mandatory: true
+        - herp: price
+          column: PRICE
+          mandatory: true

@@ -1,5 +1,6 @@
 import type { ITransformerResolveMultiple } from "../interfaces/interfaces.js";
 import type { TransformContext } from "./index.js";
+import { lookupToTable } from "./lookupToTable.js";
 
 export default async function resolveMultiple(
     transformer: ITransformerResolveMultiple,
@@ -37,6 +38,31 @@ export default async function resolveMultiple(
         }
     }
 
-    // toTable direction is not supported yet — return fallback if defined.
-    return transformer.toTable?.fallBackValue;
+    // toTable — resolve's toTable lookup applied per array element (shared
+    // via lookupToTable): dereference herp hids, run the lookupQuery for each
+    // element, collect the configured column. Elements are resolved in
+    // parallel; repeated hids hit `herp.get` only once per call.
+    const cfg = transformer.toTable;
+    if (!cfg) return undefined;
+
+    const elements = Array.isArray(valueToHandle) ? valueToHandle : [valueToHandle];
+    const derefCache: Map<string, ReturnType<TransformContext["herp"]["get"]>> = new Map();
+    const results = await Promise.all(
+        elements.map((element) => lookupToTable(cfg, ctx, element, derefCache)),
+    );
+    const resolved = results.flatMap((r) => (r.resolved ? [r.value] : []));
+
+    if (resolved.length === 0) {
+        ctx.report?.add({
+            kind: "resolveFallback",
+            field: cfg.columnName,
+            value: valueToHandle,
+            message: "no element resolved, fallback used",
+        });
+        return cfg.fallBackValue;
+    }
+    // The toTable target is a scalar SQL bind / CSV cell — a JS array must
+    // never flow into it, so the values are ALWAYS joined into one string;
+    // `join` only overrides the default "," separator.
+    return resolved.join(cfg.join ?? ",");
 }

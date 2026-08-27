@@ -1,3 +1,4 @@
+import type { IReportSink } from "../sync/RunReport.js";
 import type { TransformContext } from "./index.js";
 import transform from "./index.js";
 import addStrings from "./addStrings.js";
@@ -41,6 +42,44 @@ describe("addStrings", () => {
             ),
         ).toBe("abc-rest");
     });
+
+    it("coerces a numeric middle column and keeps the chain", () => {
+        // phone assembled from three columns where the middle one is a
+        // Firebird NUMERIC — the chain must not collapse to the bare number
+        const prefix = addStrings({ type: "addStrings", direction: "toHerp", suffix: "/" }, "0521");
+        const withLocal = addStrings({ type: "addStrings", direction: "toHerp" }, 12345, prefix);
+        expect(withLocal).toBe("0521/12345");
+        const withExtension = addStrings(
+            { type: "addStrings", direction: "toHerp", prefix: " - " },
+            7,
+            withLocal,
+        );
+        expect(withExtension).toBe("0521/12345 - 7");
+    });
+
+    it("transform() dispatches non-string scalars to addStrings (regression: string-only guard)", async () => {
+        const result = await transform(
+            { type: "addStrings", direction: "toHerp" },
+            makeCtx(),
+            12345,
+            "0521/",
+        );
+        expect(result).toBe("0521/12345");
+    });
+
+    it("skips null/undefined so the caller keeps the accumulated value", () => {
+        expect(
+            addStrings({ type: "addStrings", direction: "toHerp", prefix: "/" }, null, "0521"),
+        ).toBeNull();
+        expect(
+            addStrings({ type: "addStrings", direction: "toHerp", prefix: "/" }, undefined, "0521"),
+        ).toBeUndefined();
+    });
+
+    it("passes non-scalar values through unchanged", () => {
+        const obj = { some: "object" };
+        expect(addStrings({ type: "addStrings", direction: "toHerp" }, obj, "before")).toBe(obj);
+    });
 });
 
 describe("toDataType", () => {
@@ -75,7 +114,7 @@ describe("toDataType", () => {
 describe("customFunction", () => {
     it("invokes the registered fn and returns its value", async () => {
         const vf = ValueFunctions.fromObject({
-            shout: (v: any) => String(v).toUpperCase(),
+            shout: (v: unknown) => String(v).toUpperCase(),
         });
         const result = await transform(
             {
@@ -143,7 +182,7 @@ describe("resolve", () => {
         expect(result).toBe("Content__masterdata__taxes.fallback");
     });
 
-    it("looks up a source-table id by herp _hid (toTable direction)", async () => {
+    it("resolves toTable: looks up a source-table id by herp _hid", async () => {
         const herp = new InMemoryHerpClient([
             { bundle: "masterdata", entity: "taxes", values: { value: 0.19 } },
         ]);
@@ -170,5 +209,249 @@ describe("resolve", () => {
             doc._hid,
         );
         expect(result).toBe(5);
+    });
+});
+
+describe("resolveMultiple (toTable)", () => {
+    function buildAddressFixture() {
+        const herp = new InMemoryHerpClient([
+            { bundle: "masterdata", entity: "addresses", values: { externalId: 10 } },
+            { bundle: "masterdata", entity: "addresses", values: { externalId: 20 } },
+        ]);
+        const [a, b] = herp.all("masterdata", "addresses");
+        const adapter = new InMemoryAdapter();
+        adapter.lookupImpl = (_q, params) => {
+            if (params.value === 10) return [{ ID: 100 }];
+            if (params.value === 20) return [{ ID: 200 }];
+            return [];
+        };
+        return { herp, adapter, hids: [a._hid, b._hid] };
+    }
+
+    it("dereferences each hid and joins with the default ',' (never a JS array)", async () => {
+        const { herp, adapter, hids } = buildAddressFixture();
+        const result = await transform(
+            {
+                type: "resolveMultiple",
+                direction: "toTable",
+                toTable: {
+                    lookupQuery: "SELECT ID FROM ADDR WHERE EXT = %value%",
+                    columnName: "ID",
+                    herpField: "externalId",
+                },
+            },
+            makeCtx({ direction: "toTable", adapter, herp }),
+            hids,
+        );
+        // The result flows into a scalar SQL bind / CSV cell — without an
+        // explicit `join` it must still be one string, not an array.
+        expect(result).toBe("100,200");
+    });
+
+    it("joins with the configured separator when join is set", async () => {
+        const { herp, adapter, hids } = buildAddressFixture();
+        const result = await transform(
+            {
+                type: "resolveMultiple",
+                direction: "toTable",
+                toTable: {
+                    lookupQuery: "SELECT ID FROM ADDR WHERE EXT = %value%",
+                    columnName: "ID",
+                    herpField: "externalId",
+                    join: ";",
+                },
+            },
+            makeCtx({ direction: "toTable", adapter, herp }),
+            hids,
+        );
+        expect(result).toBe("100;200");
+    });
+
+    it("dereferences repeated hids only once per call", async () => {
+        const { herp, adapter, hids } = buildAddressFixture();
+        let getCalls = 0;
+        const origGet = herp.get.bind(herp);
+        herp.get = async (hid: string) => {
+            getCalls++;
+            return origGet(hid);
+        };
+        const result = await transform(
+            {
+                type: "resolveMultiple",
+                direction: "toTable",
+                toTable: {
+                    lookupQuery: "SELECT ID FROM ADDR WHERE EXT = %value%",
+                    columnName: "ID",
+                    herpField: "externalId",
+                },
+            },
+            makeCtx({ direction: "toTable", adapter, herp }),
+            [hids[0], hids[0], hids[1]],
+        );
+        expect(result).toBe("100,100,200");
+        expect(getCalls).toBe(2);
+    });
+
+    it("falls back when nothing resolves", async () => {
+        const { herp, hids } = buildAddressFixture();
+        const adapter = new InMemoryAdapter(); // default lookupImpl → []
+        const result = await transform(
+            {
+                type: "resolveMultiple",
+                direction: "toTable",
+                toTable: {
+                    lookupQuery: "SELECT ID FROM ADDR WHERE EXT = %value%",
+                    columnName: "ID",
+                    herpField: "externalId",
+                    fallBackValue: -1,
+                },
+            },
+            makeCtx({ direction: "toTable", adapter, herp }),
+            hids,
+        );
+        expect(result).toBe(-1);
+    });
+});
+
+describe("measure", () => {
+    interface ReportRow {
+        kind: string;
+        field?: string;
+        value?: unknown;
+        message: string;
+    }
+
+    function makeSink(): { entries: ReportRow[]; sink: IReportSink } {
+        const entries: ReportRow[] = [];
+        return { entries, sink: { add: (e) => entries.push(e) } };
+    }
+
+    it("toHerp with a fixed unit builds {amount, unit} (no baseAmount)", async () => {
+        const result = await transform(
+            { type: "measure", direction: "both", unit: "piece" },
+            makeCtx(),
+            "5",
+        );
+        expect(result).toEqual({ amount: 5, unit: "piece" });
+    });
+
+    it("toHerp maps the external unit key from the unitColumn through unitMap", async () => {
+        const result = await transform(
+            {
+                type: "measure",
+                direction: "both",
+                unitColumn: "UNIT_KEY",
+                unitMap: { Stk: "piece", KG: "kilogram" },
+            },
+            makeCtx(),
+            2.5,
+            undefined,
+            { QTY: 2.5, UNIT_KEY: "KG" },
+        );
+        expect(result).toEqual({ amount: 2.5, unit: "kilogram" });
+    });
+
+    it("toHerp falls back to toHerp.fallBackUnit for unmappable units and reports it", async () => {
+        const { entries, sink } = makeSink();
+        const result = await transform(
+            {
+                type: "measure",
+                direction: "both",
+                unitColumn: "UNIT_KEY",
+                unitMap: { Stk: "piece" },
+                toHerp: { fallBackUnit: "piece" },
+            },
+            makeCtx({ report: sink }),
+            3,
+            undefined,
+            { UNIT_KEY: "PAL" },
+        );
+        expect(result).toEqual({ amount: 3, unit: "piece" });
+        expect(entries).toEqual([
+            expect.objectContaining({ kind: "unmappableUnit", value: "PAL" }),
+        ]);
+    });
+
+    it("toHerp without a fallback drops the value on unmappable units (mandatory semantics)", async () => {
+        const { entries, sink } = makeSink();
+        const result = await transform(
+            {
+                type: "measure",
+                direction: "both",
+                unitColumn: "UNIT_KEY",
+                unitMap: { Stk: "piece" },
+            },
+            makeCtx({ report: sink }),
+            3,
+            undefined,
+            { UNIT_KEY: "PAL" },
+        );
+        expect(result).toBeUndefined();
+        expect(entries).toHaveLength(1);
+    });
+
+    it("toTable extracts the amount and emits the reverse-mapped external unit key", async () => {
+        const emitted: Array<{ column: string; value: unknown }> = [];
+        const result = await transform(
+            {
+                type: "measure",
+                direction: "both",
+                unitColumn: "UNIT_KEY",
+                unitMap: { Stk: "piece" },
+                toTable: { unitColumn: "UNIT_KEY" },
+            },
+            makeCtx({
+                direction: "toTable",
+                emitColumn: (column, value) => emitted.push({ column, value }),
+            }),
+            { amount: 7, unit: "piece", baseAmount: 7 },
+        );
+        expect(result).toBe(7);
+        expect(emitted).toEqual([{ column: "UNIT_KEY", value: "Stk" }]);
+    });
+
+    it("toTable reverse-maps to the FIRST external key when two map to the same herp unit", async () => {
+        const emitted: Array<{ column: string; value: unknown }> = [];
+        const result = await transform(
+            {
+                type: "measure",
+                direction: "both",
+                unitColumn: "UNIT_KEY",
+                unitMap: { Stk: "piece", Piece: "piece" },
+                toTable: { unitColumn: "UNIT_KEY" },
+            },
+            makeCtx({
+                direction: "toTable",
+                emitColumn: (column, value) => emitted.push({ column, value }),
+            }),
+            { amount: 2, unit: "piece" },
+        );
+        expect(result).toBe(2);
+        expect(emitted).toEqual([{ column: "UNIT_KEY", value: "Stk" }]);
+    });
+
+    it("toTable writes toTable.fallBackUnit for unmappable herp units and reports it", async () => {
+        const emitted: Array<{ column: string; value: unknown }> = [];
+        const { entries, sink } = makeSink();
+        const result = await transform(
+            {
+                type: "measure",
+                direction: "both",
+                unitColumn: "UNIT_KEY",
+                unitMap: { Stk: "piece" },
+                toTable: { unitColumn: "UNIT_KEY", fallBackUnit: "Stk" },
+            },
+            makeCtx({
+                direction: "toTable",
+                report: sink,
+                emitColumn: (column, value) => emitted.push({ column, value }),
+            }),
+            { amount: 1, unit: "pallet", baseAmount: 1 },
+        );
+        expect(result).toBe(1);
+        expect(emitted).toEqual([{ column: "UNIT_KEY", value: "Stk" }]);
+        expect(entries).toEqual([
+            expect.objectContaining({ kind: "unmappableUnit", value: "pallet" }),
+        ]);
     });
 });

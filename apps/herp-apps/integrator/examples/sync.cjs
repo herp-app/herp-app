@@ -1,6 +1,8 @@
 // Example custom value functions referenced from YAML transformers via
-// `valueFnc:`. Each function is called as `fn(value, secondArg)` where the
-// second argument depends on the calling transformer (see the main Readme).
+// `valueFnc:`. Each function is called as `fn(value, secondArg, report)` where
+// the second argument depends on the calling transformer (see the main Readme)
+// and `report` — only provided by `customFunction` — is the per-row run-report
+// sink (may be undefined; the current table/row are already bound).
 //
 // Unknown function names produce a single console warning at first use; the
 // value is then passed through unchanged.
@@ -27,5 +29,19 @@ module.exports = {
         if (row?.HAS_DELIVERY_NOTE) return "in-delivery";
         if (row?.IN_PRODUCTION)     return "in-production";
         return "created";
+    },
+
+    // Add a custom row to the per-run report CSV for suspicious values.
+    // Used by examples/report-demo.yml via `customFunction`.
+    auditCountry: (value, _row, report) => {
+        if (value && value !== "DE" && value !== "AT" && value !== "CH") {
+            report?.add({
+                kind: "custom",
+                field: "country",
+                value,
+                message: "unexpected country code",
+            });
+        }
+        return value;
     },
 };

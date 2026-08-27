@@ -1,0 +1,57 @@
+# Example: run reports (and dry runs)
+#
+# Every run (`syncAll` / `syncByTable`) collects unresolved events into a
+# per-run report and writes `configuration/reports/<syncName>-<runId>.csv`
+# at run end (only when there are rows). Recorded automatically:
+#   - `resolveFallback`  — resolve / resolveMultiple fell back (like the tax
+#                          lookup below when no masterdata__taxes match exists)
+#   - `mandatoryMiss`    — a row was skipped because a mandatory field is missing
+#   - `unmappableUnit`   — a measure transformer could not map a unit key
+#   - `parentMiss`       — an aggregation group found no parent record
+#   - anything custom `valueFnc` code adds: each function receives the per-row
+#     report sink as its THIRD argument (see `auditCountry` in sync.cjs).
+#
+# The written path and row count appear in the table's status (task output).
+# A dry run — `sync.syncAll({ dryRun: true })` — produces the same report and
+# the would-be creates/updates/skips/conflicts counts without writing to herp,
+# the source table or the hash table.
+
+name: reportDemo
+serviceName: extDb
+table: V_SUPPLIERS
+entity: masterdata__suppliers
+syncOrder: 1
+sync:
+  toHerp:
+    sources:
+      main:
+        all:   SELECT ID, NAME, COUNTRY, TAX_RATE FROM V_SUPPLIERS
+        count: SELECT COUNT(*) FROM V_SUPPLIERS
+        id:    SELECT ID, NAME, COUNTRY, TAX_RATE FROM V_SUPPLIERS WHERE id = %id%
+    keys:
+      column: ID
+      herp:   externalId
+    mapping:
+      - herp: externalId
+        column: ID
+        mandatory: true
+      - herp: name
+        column: NAME
+        mandatory: true            # missing NAME -> mandatoryMiss report row
+      - herp: country
+        column: COUNTRY
+        transform:
+          - type: customFunction
+            direction: toHerp
+            toHerp:
+              valueFnc: auditCountry   # adds a custom report row for odd codes
+      - herp: tax
+        column: TAX_RATE
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: masterdata__taxes
+              fieldName: value
+              fallBackValue: Content__masterdata__taxes.<defaultTaxHid>
+              # every fallback hit -> resolveFallback report row

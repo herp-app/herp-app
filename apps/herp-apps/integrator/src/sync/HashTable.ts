@@ -3,7 +3,7 @@ import { DataTypes, Model, Sequelize } from "sequelize";
 import type { HerpValues } from "./HerpClient.js";
 import { stableHash } from "./stableHash.js";
 
-interface IHashRow {
+export interface IHashRow {
     id: number;
     syncId: string;
     /** hash of the herp-side document, last seen */
@@ -144,10 +144,16 @@ export default class HashTable {
     public async inspect(
         db: ModelStatic<HashModel>,
         syncId: string,
-        opts: { source?: unknown; herp?: HerpValues },
+        opts: { source?: unknown; herp?: HerpValues; previous?: IHashRow | null },
     ): Promise<ChangeCheck> {
-        const row = await db.findOne({ where: { syncId } });
-        const previous = row?.dataValues;
+        // `previous` short-circuits the row fetch when the caller already
+        // loaded the baseline (`null` = known absent, `undefined` = unknown →
+        // fetch). Callers evaluating a row twice (change check first, conflict
+        // check once the herp doc is loaded) reuse the first fetch this way.
+        const previous =
+            opts.previous !== undefined
+                ? (opts.previous ?? undefined)
+                : (await db.findOne({ where: { syncId } }))?.dataValues;
 
         const newSourceHash = opts.source !== undefined ? this._hashSource(opts.source) : undefined;
         const newHerpHash = opts.herp !== undefined ? this._hashHerp(opts.herp) : undefined;

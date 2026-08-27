@@ -4,6 +4,7 @@ import Os from "node:os";
 import yaml from "js-yaml";
 import { jest, describe, it, expect } from "@jest/globals";
 import Sync from "./Sync.js";
+import InMemoryAdapter from "../adapter/InMemoryAdapter.js";
 import { InMemoryHerpClient } from "./InMemoryHerpClient.js";
 import { ValueFunctions } from "../transformers/valueFnc.js";
 
@@ -465,6 +466,87 @@ describe("Sync orchestrator", () => {
         await cleanup();
     });
 
+    it("pushFromHerp retries, dead-letters the final failure, and requeue succeeds", async () => {
+        const { path, cleanup } = await withTempConfigDir({
+            "things.yml": {
+                name: "things",
+                serviceName: "mem",
+                table: "THINGS",
+                entity: "masterdata__things",
+                sync: {
+                    fromHerp: {
+                        destination: {
+                            update: "UPDATE THINGS SET %fields% WHERE id = %id%",
+                            insert: "INSERT INTO THINGS (%fields%) VALUES (%fieldValues%)",
+                            exists: "SELECT * FROM THINGS WHERE id = %id%",
+                        },
+                        sources: { main: { entity: "masterdata__things" } },
+                        keys: { herp: "externalId", column: "ID" },
+                        mapping: [
+                            { herp: "externalId", column: "ID", mandatory: true },
+                            { herp: "name", column: "NAME" },
+                        ],
+                    },
+                },
+            },
+        });
+
+        const sync = new Sync(
+            {
+                services: [{ name: "mem", adapter: "inMemory" }],
+                hashTable: { dialect: "sqlite", storage: ":memory:" },
+            },
+            {
+                configurationPath: path,
+                herp: new InMemoryHerpClient(),
+                valueFns: ValueFunctions.fromObject({}),
+                retry: { attempts: 2, baseDelayMs: 1 },
+            },
+        );
+        await sync.init();
+
+        const mem = sync.adapter("mem") as InMemoryAdapter;
+        mem.seed("THINGS", []);
+        const realExists = mem.exists.bind(mem);
+        let attempts = 0;
+        let failing = true;
+        mem.exists = async (q: string, id: string | number) => {
+            attempts++;
+            if (failing) throw new Error("db down");
+            return realExists(q, id);
+        };
+
+        const err = jest.spyOn(console, "error").mockImplementation(() => {});
+        await sync.pushFromHerp("masterdata__things", { externalId: 7, name: "Zora" });
+        err.mockRestore();
+
+        // Bounded retry: 2 attempts, then dead-lettered — nothing written.
+        expect(attempts).toBe(2);
+        expect(mem.rows("THINGS")).toEqual([]);
+        const letters = await sync.deadLetters();
+        expect(letters).toHaveLength(1);
+        expect(letters[0]).toEqual(
+            expect.objectContaining({
+                syncName: "things",
+                direction: "toTable",
+                key: "7",
+                attempts: 2,
+                error: expect.stringContaining("db down"),
+            }),
+        );
+        expect(letters[0].payload).toEqual({ externalId: 7, name: "Zora" });
+        expect(letters[0].failedAt).toBeTruthy();
+
+        // Source recovers → requeue replays the push and clears the entry.
+        failing = false;
+        await sync.requeueDeadLetter(letters[0].id);
+        expect(mem.rows("THINGS")).toEqual([{ ID: 7, NAME: "Zora" }]);
+        expect(await sync.deadLetters()).toHaveLength(0);
+
+        await sync.dispose();
+        await cleanup();
+    });
+
     it("rejects fromHerp against a remote CSV at construction time", async () => {
         const { path, cleanup } = await withTempConfigDir({
             "things.yml": {
@@ -513,6 +595,273 @@ describe("Sync orchestrator", () => {
         expect(errs.some((e) => /read-only/.test(e))).toBe(true);
         expect(sync.tables).toHaveLength(0);
         err.mockRestore();
+        await sync.dispose();
+        await cleanup();
+    });
+});
+
+describe("Sync run reports & dry runs", () => {
+    const peopleYml = (extraMapping: unknown[] = []) => ({
+        name: "people",
+        serviceName: "csvsrc",
+        table: "PEOPLE",
+        entity: "masterdata__people",
+        sync: {
+            toHerp: {
+                sources: {
+                    main: {
+                        all: "SELECT * FROM PEOPLE",
+                        count: "SELECT COUNT(*) FROM PEOPLE",
+                        id: "SELECT * FROM PEOPLE WHERE id = %id%",
+                    },
+                },
+                keys: { herp: "externalId", column: "ID" },
+                mapping: [
+                    { herp: "externalId", column: "ID", mandatory: true },
+                    { herp: "name", column: "NAME", mandatory: true },
+                    ...extraMapping,
+                ],
+            },
+        },
+    });
+
+    it("a run with fallback hits writes configuration/reports/<syncName>-<runId>.csv", async () => {
+        const { path, cleanup } = await withTempConfigDir({
+            "people.yml": peopleYml([
+                {
+                    herp: "tax",
+                    column: "TAX",
+                    transform: [
+                        {
+                            type: "resolve",
+                            direction: "toHerp",
+                            toHerp: {
+                                entity: "masterdata__taxes",
+                                fieldName: "value",
+                                fallBackValue: "Content__masterdata__taxes.fb",
+                            },
+                        },
+                    ],
+                },
+            ]),
+        });
+        const dir = Path.dirname(path);
+        // No masterdata__taxes documents exist → every TAX resolve falls back.
+        await Fs.writeFile(Path.join(dir, "PEOPLE.csv"), "ID,NAME,TAX\n1,foo,19\n2,bar,7\n");
+
+        const sync = new Sync(
+            {
+                services: [{ name: "csvsrc", adapter: "csv", location: dir, header: true }],
+                hashTable: { dialect: "sqlite", storage: ":memory:" },
+            },
+            {
+                configurationPath: path,
+                herp: new InMemoryHerpClient(),
+                valueFns: ValueFunctions.fromObject({}),
+            },
+        );
+        await sync.init();
+
+        const log = jest.spyOn(console, "log").mockImplementation(() => {});
+        const results = await sync.syncAll();
+        log.mockRestore();
+
+        // The status mentions the report path and row count …
+        expect(results[0].reportRows).toBe(2);
+        expect(results[0].reportPath).toMatch(/reports[/\\]people-.*\.csv$/);
+
+        // … and the CSV holds one resolveFallback row per source row.
+        const csv = await Fs.readFile(results[0].reportPath!, "utf8");
+        const lines = csv.trim().split("\n");
+        expect(lines[0]).toBe("timestamp,table,direction,rowId,kind,field,value,message");
+        expect(lines).toHaveLength(3);
+        expect(lines[1]).toContain("resolveFallback");
+        expect(lines[1]).toContain("people,toHerp,1");
+        expect(lines[2]).toContain("people,toHerp,2");
+
+        await sync.dispose();
+        await cleanup();
+    });
+
+    it("dry run leaves targets and hashes untouched while reporting correct counts", async () => {
+        const { path, cleanup } = await withTempConfigDir({ "people.yml": peopleYml() });
+        const dir = Path.dirname(path);
+        await Fs.writeFile(Path.join(dir, "PEOPLE.csv"), "ID,NAME\n1,foo\n2,bar\n");
+
+        const herp = new InMemoryHerpClient();
+        const sync = new Sync(
+            {
+                services: [{ name: "csvsrc", adapter: "csv", location: dir, header: true }],
+                hashTable: { dialect: "sqlite", storage: ":memory:" },
+            },
+            {
+                configurationPath: path,
+                herp,
+                valueFns: ValueFunctions.fromObject({}),
+            },
+        );
+        await sync.init();
+
+        const dry = await sync.syncAll({ dryRun: true });
+        expect(dry[0].status).toBe("done");
+        expect(dry[0].creates).toBe(2);
+        expect(dry[0].updates).toBe(0);
+        expect(dry[0].skips).toBe(0);
+        // No herp writes.
+        expect(herp.size("masterdata", "people")).toBe(0);
+
+        // Hashes untouched: the real run still performs both creates …
+        const real = await sync.syncAll();
+        expect(real[0].creates).toBe(2);
+        expect(herp.size("masterdata", "people")).toBe(2);
+
+        // … and only now does everything skip.
+        const after = await sync.syncAll();
+        expect(after[0].skips).toBe(2);
+        expect(after[0].creates).toBe(0);
+
+        await sync.dispose();
+        await cleanup();
+    });
+});
+
+describe("Sync run lifecycle & failure surfacing", () => {
+    const bidiThingsYml = {
+        name: "things",
+        serviceName: "mem",
+        table: "THINGS",
+        entity: "masterdata__things",
+        sync: {
+            toHerp: {
+                sources: {
+                    main: {
+                        all: "SELECT * FROM THINGS",
+                        count: "SELECT COUNT(*) FROM THINGS",
+                        id: "SELECT * FROM THINGS WHERE id = %id%",
+                    },
+                },
+                keys: { herp: "externalId", column: "ID" },
+                mapping: [
+                    { herp: "externalId", column: "ID", mandatory: true },
+                    { herp: "name", column: "NAME", mandatory: true },
+                ],
+            },
+            fromHerp: {
+                destination: {
+                    update: "UPDATE THINGS SET %fields% WHERE id = %id%",
+                    insert: "INSERT INTO THINGS (%fields%) VALUES (%fieldValues%)",
+                    exists: "SELECT * FROM THINGS WHERE id = %id%",
+                },
+                sources: { main: { entity: "masterdata__things" } },
+                keys: { herp: "externalId", column: "ID" },
+                mapping: [
+                    { herp: "externalId", column: "ID", mandatory: true },
+                    { herp: "name", column: "NAME" },
+                ],
+            },
+        },
+    };
+
+    async function buildSync(herp = new InMemoryHerpClient()) {
+        const { path, cleanup } = await withTempConfigDir({ "things.yml": bidiThingsYml });
+        const sync = new Sync(
+            {
+                services: [{ name: "mem", adapter: "inMemory" }],
+                hashTable: { dialect: "sqlite", storage: ":memory:" },
+            },
+            {
+                configurationPath: path,
+                herp,
+                valueFns: ValueFunctions.fromObject({}),
+                retry: { attempts: 2, baseDelayMs: 1 },
+            },
+        );
+        return { sync, cleanup };
+    }
+
+    it("syncByTable returns an errored status instead of throwing when the source is down", async () => {
+        const { sync, cleanup } = await buildSync();
+        await sync.init();
+        const mem = sync.adapter("mem") as InMemoryAdapter;
+        mem.seed("THINGS", [{ ID: 1, NAME: "a" }]);
+        mem.count = async () => {
+            throw new Error("ECONNREFUSED source-db");
+        };
+
+        const status = await sync.syncByTable("things");
+        expect(status?.status).toBe("error");
+        expect(status?.error).toContain("ECONNREFUSED");
+
+        // syncAll shows the same error state instead of hiding it at "idle".
+        const all = await sync.syncAll();
+        expect(all[0].status).toBe("error");
+        expect(all[0].error).toContain("ECONNREFUSED");
+
+        await sync.dispose();
+        await cleanup();
+    });
+
+    it("surfaces a failed adapter install on every table of that service and keeps booting", async () => {
+        const installSpy = jest
+            .spyOn(InMemoryAdapter.prototype, "install")
+            .mockRejectedValue(new Error("no connection to source"));
+        const err = jest.spyOn(console, "error").mockImplementation(() => {});
+        const herp = new InMemoryHerpClient();
+        const { sync, cleanup } = await buildSync(herp);
+        await sync.init(); // must not throw
+        installSpy.mockRestore();
+        err.mockRestore();
+
+        const status = await sync.status();
+        expect(status[0].status).toBe("error");
+        expect(status[0].error).toContain("install failed");
+        expect(status[0].error).toContain("no connection to source");
+
+        // The change feed of the broken adapter is NOT subscribed: a change
+        // event must not trigger a sync.
+        const mem = sync.adapter("mem") as InMemoryAdapter;
+        mem.seed("THINGS", [{ ID: 1, NAME: "a" }]);
+        mem.emit("THINGS", "1");
+        await sync.tables[0].drainPendingChanges();
+        expect(herp.size("masterdata", "things")).toBe(0);
+
+        await sync.dispose();
+        await cleanup();
+    });
+
+    it("requeue keeps the dead letter when the replay does not write (conflict skip)", async () => {
+        const herp = new InMemoryHerpClient();
+        const { sync, cleanup } = await buildSync(herp);
+        await sync.init();
+        const mem = sync.adapter("mem") as InMemoryAdapter;
+        mem.seed("THINGS", [{ ID: 1, NAME: "v1" }]);
+        await sync.syncByTable("things"); // toHerp baseline
+
+        // Drift BOTH sides so the replay hits a two-sided conflict.
+        mem.rows("THINGS")[0].NAME = "table-v2";
+        const doc = herp.all("masterdata", "things")[0];
+        await herp.update(doc._hid, { name: "herp-v2" });
+
+        // Park a dead letter: the conflict check's source read fails hard.
+        const realGetById = mem.getById.bind(mem);
+        mem.getById = async () => {
+            throw new Error("db down");
+        };
+        const err = jest.spyOn(console, "error").mockImplementation(() => {});
+        await sync.pushFromHerp("masterdata__things", { externalId: 1, name: "herp-v2" });
+        err.mockRestore();
+        mem.getById = realGetById;
+        const letters = await sync.deadLetters();
+        expect(letters).toHaveLength(1);
+
+        // The source is back, but the replay hits the conflict-skip path:
+        // nothing is written, so the letter MUST stay parked.
+        const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
+        await expect(sync.requeueDeadLetter(letters[0].id)).rejects.toThrow(/did not write/);
+        warn.mockRestore();
+        expect(await sync.deadLetters()).toHaveLength(1);
+        expect(mem.rows("THINGS")[0].NAME).toBe("table-v2");
+
         await sync.dispose();
         await cleanup();
     });

@@ -42,25 +42,40 @@ export default class FirebirdAdapter extends Adapter {
 
         if (tables?.find((t) => t["RDB$RELATION_NAME"].trim() === "HERPSYNC")) return;
 
-        await this._query(
-            `CREATE TABLE HERPSYNC (
-                id int not null primary key,
-                ftable varchar(250) not null,
-                fid int not null,
-                done int
-            )`,
-            [],
-            { silent: true },
+        // The existence check above guards the normal path; a concurrent
+        // install can still race into "already exists" errors, which must not
+        // break idempotency now that _query propagates every failure.
+        const ignoreExisting = async (fn: () => Promise<unknown>) => {
+            try {
+                await fn();
+            } catch (e) {
+                console.warn(`FirebirdAdapter.install (${this.name}):`, (e as Error).message);
+            }
+        };
+
+        await ignoreExisting(() =>
+            this._query(
+                `CREATE TABLE HERPSYNC (
+                    id int not null primary key,
+                    ftable varchar(250) not null,
+                    fid int not null,
+                    done int
+                )`,
+                [],
+                { silent: true },
+            ),
         );
-        await this._query(`CREATE GENERATOR GEN_HERPSYNC`, [], { silent: true });
-        await this._query(
-            `CREATE TRIGGER HERPSYNC_ID FOR HERPSYNC BEFORE INSERT
-             AS
-             BEGIN
-                 IF ((NEW.ID IS NULL) OR (NEW.ID = 0)) THEN NEW.ID = GEN_ID(GEN_HERPSYNC,1);
-             END`,
-            [],
-            { silent: true },
+        await ignoreExisting(() => this._query(`CREATE GENERATOR GEN_HERPSYNC`, [], { silent: true }));
+        await ignoreExisting(() =>
+            this._query(
+                `CREATE TRIGGER HERPSYNC_ID FOR HERPSYNC BEFORE INSERT
+                 AS
+                 BEGIN
+                     IF ((NEW.ID IS NULL) OR (NEW.ID = 0)) THEN NEW.ID = GEN_ID(GEN_HERPSYNC,1);
+                 END`,
+                [],
+                { silent: true },
+            ),
         );
     }
 
@@ -88,7 +103,7 @@ export default class FirebirdAdapter extends Adapter {
         if (this._poll) clearInterval(this._poll);
         await new Promise<void>((resolve) => {
             try {
-                (this._pool as any).destroy?.();
+                (this._pool as unknown as { destroy?: () => void }).destroy?.();
             } catch {
                 /* ignore */
             }
@@ -202,7 +217,15 @@ export default class FirebirdAdapter extends Adapter {
         };
     }
 
-    private async _query<T>(q: string, params: any[] = [], opts?: { silent?: boolean }): Promise<T | undefined> {
+    /**
+     * Run one query against the pool.
+     *
+     * Errors always PROPAGATE. The previous version swallowed them and
+     * returned `undefined`, which made a broken connection indistinguishable
+     * from "no rows" — an exists-check would then report "row absent" and the
+     * engine attempted a wrong INSERT. `silent` only controls logging.
+     */
+    private async _query<T>(q: string, params: unknown[] = [], opts?: { silent?: boolean }): Promise<T | undefined> {
         try {
             return await new Promise<T | undefined>((resolve, reject) => {
                 this._pool.get((err, db) => {
@@ -216,7 +239,7 @@ export default class FirebirdAdapter extends Adapter {
             });
         } catch (e) {
             if (!opts?.silent) console.error("Firebird query error", q, params, e);
-            return undefined;
+            throw e;
         }
     }
 }

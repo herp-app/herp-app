@@ -1,0 +1,83 @@
+# Example: measure
+#
+# Converts scalar external columns into hERP measure values `{amount, unit}`
+# and back. Demonstrates:
+#   - a fixed unit (`unit: kilogram`) for a column that is always the same unit
+#   - `unitColumn` + `unitMap` (external unit key -> herp unit key) for columns
+#     whose unit varies per row
+#   - `toHerp.fallBackUnit` for external units missing in the map (without it
+#     the value is dropped, so a `mandatory: true` mapping skips the row —
+#     resolve semantics); every unmappable unit lands in the run report CSV
+#   - `toTable.unitColumn` writing the reverse-mapped external unit key into a
+#     second column on the way back.
+#
+# `baseAmount` is never written by the sync — the hERP server recomputes it.
+
+name: stock
+serviceName: extDb
+table: V_STOCK
+entity: masterdata__stockLevels
+syncOrder: 2
+sync:
+  toHerp:
+    sources:
+      main:
+        all:   SELECT ID, ARTICLE_KEY, QTY, UNIT_KEY, WEIGHT_KG FROM V_STOCK
+        count: SELECT COUNT(*) FROM V_STOCK
+        id:    SELECT ID, ARTICLE_KEY, QTY, UNIT_KEY, WEIGHT_KG FROM V_STOCK WHERE id = %id%
+    keys:
+      column: ARTICLE_KEY
+      herp:   sku
+    mapping:
+      - herp: sku
+        column: ARTICLE_KEY
+        mandatory: true
+      - herp: quantity
+        column: QTY
+        mandatory: true
+        transform:
+          - type: measure
+            direction: both
+            unitColumn: UNIT_KEY
+            unitMap:
+              Stk: piece
+              KG:  kilogram
+              M:   meter
+            toHerp:
+              fallBackUnit: piece
+            toTable:
+              unitColumn: UNIT_KEY
+      - herp: weight
+        column: WEIGHT_KG
+        transform:
+          - type: measure
+            direction: toHerp
+            unit: kilogram
+
+  fromHerp:
+    destination:
+      update: "UPDATE STOCK SET %fields% WHERE ARTICLE_KEY LIKE '%id%'"
+      insert: "INSERT INTO STOCK (%fields%) VALUES (%fieldValues%)"
+      exists: "SELECT ID FROM V_STOCK WHERE ARTICLE_KEY LIKE '%id%'"
+    sources:
+      main:
+        entity: masterdata__stockLevels
+    keys:
+      herp:   sku
+      column: ARTICLE_KEY
+    mapping:
+      - herp: sku
+        column: ARTICLE_KEY
+        mandatory: true
+      - herp: quantity
+        column: QTY
+        transform:
+          - type: measure
+            direction: toTable
+            unitMap:
+              Stk: piece
+              KG:  kilogram
+              M:   meter
+            toTable:
+              unitColumn: UNIT_KEY
+              fallBackUnit: Stk

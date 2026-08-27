@@ -36,6 +36,8 @@ sync:
 
       # Phone number assembled from three columns. Each addStrings reads the
       # value at `herp: phone` written by the previous entry and appends to it.
+      # Numeric/boolean source columns (Firebird NUMERIC etc.) are coerced to
+      # string, so a numeric PHONE_LOCAL keeps the chain intact.
       - herp: phone
         column: PHONE_PREFIX
         transform:
@@ -80,6 +82,9 @@ sync:
               fieldName: externalId
 
       # 1:n addresses through a join table.
+      # (In the toTable direction resolveMultiple ALWAYS writes one joined
+      # string — the target is a scalar column; `join` only overrides the
+      # default "," separator.)
       - herp: addresses
         column: ID
         transform:
