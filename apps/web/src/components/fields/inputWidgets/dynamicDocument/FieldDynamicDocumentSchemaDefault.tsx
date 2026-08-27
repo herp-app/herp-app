@@ -1,8 +1,9 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { IFieldDynamicDocumentSchema } from 'herp-types';
 import type { IEntryRow } from './entryModel';
-import { Box, Button, Divider, FormHelperText, List, Typography } from '@mui/material';
+import { Box, Button, Divider, FormHelperText, IconButton, List, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import React, { useCallback, useMemo, useState } from 'react';
 import T, { useT } from '../../../translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -13,10 +14,14 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
 import EntryRow from './EntryRow';
-import SettingsPane from './SettingsPane';
+import EntryDesignerPane from './EntryDesignerPane';
 import TypePickerDialog from './TypePickerDialog';
-import { bindDependentSettings, EDITABLE_SETTINGS, entrySessionId, toKey, UNSUPPORTED_TYPES } from './entryModel';
+import { SortableList } from '../../../../sections/admin/designer/_shared/SortableList';
+import { entrySessionId, regenerateEntryHids, sanitizePastedEntries, SCHEMA_CLIPBOARD_KIND, toKey, UNSUPPORTED_TYPES } from './entryModel';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
+import { copyHerpClipboard, payloadFromPasteEvent } from '../../../../utils/herpClipboard';
+import { useSystemLogMessage } from '../../../systemLogMessages/SystemLogMessagesContext';
+import { clientMessage } from '../../../systemLogMessages/utils';
 
 interface IConfiguration extends IValues {
     /** Wording of the add button, e.g. "Add attribute". */
@@ -31,14 +36,11 @@ interface IConfiguration extends IValues {
  *
  * Unlike the designer's structure editor this writes no configuration: entries
  * are plain field definitions inside the field's value, saved with the record
- * through the normal form. The settings form is built from the chosen type's
- * own definition schema (`/fields/types`), so every field type brings its own
- * settings and widgets without this component knowing them.
- *
- * Not yet authorable here: repeatable groups (`multiple` of a flat document).
- * The field type accepts them, so they can be defined in configuration — the
- * manager needs a nested editor for them, which is a follow-up (a selected
- * entry of such a type gets an explicit cannot-edit state below).
+ * through the normal form. A selected entry is edited with the REAL admin
+ * `<FieldEdit>` in a local, never-persisting designer scope (see
+ * `EntryDesignerPane`) — which brings the items chooser for `multiple`
+ * entries, the structure modal for repeatable groups, and the widget choosers
+ * (widget instances embed into the entry).
  */
 function FieldDynamicDocumentSchemaDefault(
     props: IFieldsInputWidgetProps<ISchema, IFieldDynamicDocumentSchema, IFieldWidget<IConfiguration>>,
@@ -132,29 +134,12 @@ function FieldDynamicDocumentSchemaDefault(
         );
     }, [allTypes, allowedFieldTypes]);
 
-    const selected = selectedRow?.entry;
     // Editing looks the type up in the FULL list: an existing entry stays
     // editable even when its type is no longer offered for adding.
-    const selectedTypeInfo = useMemo(
-        () => allTypes.find(type => type.fieldType === selected?.fieldType),
-        [allTypes, selected?.fieldType],
+    const selectedTypeKnown = useMemo(
+        () => allTypes.some(type => type.fieldType === selectedRow?.entry.fieldType),
+        [allTypes, selectedRow?.entry.fieldType],
     );
-
-    /** The chosen type's own settings schema, reduced to the editable keys.
-     *  Definitions declaring a `bindSetting` dependency get the entry's
-     *  current value injected (or hide until it is set) — see entryModel. */
-    const settingsSchema = useMemo<ISchema | undefined>(() => {
-        if (!selectedTypeInfo?.schema) return undefined;
-        const output: ISchema = {};
-        for (const [key, definition] of Object.entries(selectedTypeInfo.schema)) {
-            if (!EDITABLE_SETTINGS.includes(key)) continue;
-            // A refinement is bound to the inherited entry by its key — renaming
-            // it would silently turn the refinement into a new, unrelated field.
-            if (key === 'name' && selectedRow?.inherited) continue;
-            output[key] = definition;
-        }
-        return selected ? bindDependentSettings(output, selected) : output;
-    }, [selectedTypeInfo, selectedRow?.inherited, selected]);
 
     /**
      * Always writes a map — an empty one when the last entry goes, never `null`.
@@ -183,6 +168,19 @@ function FieldDynamicDocumentSchemaDefault(
             label,
             optional: true,
         };
+        // A list needs an item definition from the start (the backend rejects
+        // one without), and the items chooser only offers a TYPE SWITCH — it
+        // needs an existing items field to switch.
+        if (fieldType === 'multiple') {
+            (entry as IField & { items?: IField }).items = {
+                _hid: localFieldHid('string'),
+                type: 'field',
+                bundle: field.bundle,
+                fieldType: 'string',
+                name: 'item',
+                label: 'Item',
+            } as IField;
+        }
         commit({ ...schema, [key]: entry });
         setSelectedKey(key);
         setPickerOpen(false);
@@ -206,6 +204,91 @@ function FieldDynamicDocumentSchemaDefault(
         // pane stays attached to the entry it is editing.
         if (followKey) setSelectedKey(followKey);
     }, [commit]);
+
+    /**
+     * Reorder of the OWN rows — the map's key order IS the stored order (it
+     * survives validation and storage, and the values form renders it).
+     * Inherited rows are not sortable here: their order belongs to the parent
+     * record, and a refinement keeps the position of what it refines
+     * (composeEffectiveSchema replaces in place), so refined entries simply
+     * keep their current map slot.
+     */
+    const reorderOwnRows = useCallback((next: Array<IEntryRow>) => {
+        const nextSchema: ISchema = {};
+        for (const [key, entry] of Object.entries(schema)) {
+            if (inheritedKeys.has(key)) nextSchema[key] = entry;
+        }
+        for (const row of next) {
+            const entry = schema[row.key];
+            if (entry) nextSchema[row.key] = entry;
+        }
+        commit(nextSchema);
+    }, [schema, inheritedKeys, commit]);
+
+    const inheritedRowsList = useMemo(() => rows.filter(row => row.inherited), [rows]);
+    const ownRowsList = useMemo(() => rows.filter(row => !row.inherited), [rows]);
+
+    // ── Copy & paste: the OWN entries travel as one envelope through the
+    // system clipboard (see utils/herpClipboard) — shareable as plain text.
+    const { addMessage } = useSystemLogMessage();
+
+    const copyEntries = useCallback(async () => {
+        const ok = await copyHerpClipboard(SCHEMA_CLIPBOARD_KIND, schema);
+        addMessage(clientMessage(ok
+            ? { title: t('Fields'), message: t('Fields copied to the clipboard.'), variant: 'success' }
+            : { title: t('Fields'), message: t('The clipboard could not be written.'), variant: 'error' }));
+    }, [schema, addMessage, t]);
+
+    /**
+     * Ctrl+V anywhere on the manager (except inside a text input): a matching
+     * envelope MERGES its entries as own entries — keys collide into suffixed
+     * ones, every identity is regenerated (the copy came from another
+     * record), and what the gate refuses is reported, not silently dropped.
+     */
+    const handlePaste = useCallback((event: React.ClipboardEvent) => {
+        const payload = payloadFromPasteEvent(SCHEMA_CLIPBOARD_KIND, event);
+        if (payload === undefined) return;
+        event.preventDefault();
+
+        const { accepted, dropped } = sanitizePastedEntries(payload, allowedFieldTypes);
+        const next: ISchema = { ...schema };
+        const taken = new Set([...Object.keys(schema), ...inheritedEntries.map(([k]) => k)]);
+        const skippedForLimit: Array<string> = [];
+        let firstKey: string | undefined;
+
+        for (const [key, entry] of Object.entries(accepted)) {
+            if (maxFields !== undefined && Object.keys(next).length >= maxFields) {
+                skippedForLimit.push(key);
+                continue;
+            }
+            const base = (typeof entry.name === 'string' && entry.name) ? entry.name : key;
+            let uniqueKey = base;
+            let suffix = 2;
+            while (taken.has(uniqueKey)) uniqueKey = `${base}${suffix++}`;
+            taken.add(uniqueKey);
+            next[uniqueKey] = { ...regenerateEntryHids(entry), name: uniqueKey, bundle: field.bundle };
+            firstKey = firstKey ?? uniqueKey;
+        }
+
+        if (firstKey) {
+            commit(next);
+            setSelectedKey(firstKey);
+        }
+        const refused = [...dropped, ...skippedForLimit];
+        if (refused.length > 0) {
+            addMessage(clientMessage({
+                title: t('Fields'),
+                message: t('Some pasted fields were skipped (not allowed here or over the limit): $keys', { $keys: refused.join(', ') }),
+                variant: 'warning',
+            }));
+        } else if (!firstKey) {
+            addMessage(clientMessage({
+                title: t('Fields'),
+                message: t('The pasted content contains no fields.'),
+                variant: 'warning',
+            }));
+        }
+    }, [schema, allowedFieldTypes, maxFields, inheritedEntries, field.bundle, commit, addMessage, t]);
 
     const showError = !!error && errorShow;
     const atLimit = maxFields !== undefined && entries.length >= maxFields;
@@ -233,28 +316,20 @@ function FieldDynamicDocumentSchemaDefault(
                 </Typography>
             );
         }
-        if (UNSUPPORTED_TYPES.includes(String(selectedRow.entry.fieldType)) || !selectedTypeInfo || !settingsSchema) {
+        if (UNSUPPORTED_TYPES.includes(String(selectedRow.entry.fieldType)) || !selectedTypeKnown) {
             return (
                 <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>
                     <T>This entry cannot be edited here yet — its type has no settings editor in this manager.</T>
                 </Typography>
             );
         }
-        if (Object.keys(settingsSchema).length === 0) {
-            return (
-                <Typography variant="body2" sx={{ p: 2, color: 'text.secondary' }}>
-                    <T>This field type has no editable settings.</T>
-                </Typography>
-            );
-        }
         return (
-            <SettingsPane
+            <EntryDesignerPane
                 key={entrySessionId(selectedRow)}
                 row={selectedRow}
                 schema={schema}
                 inheritedKeys={inheritedKeys}
-                settingsSchema={settingsSchema}
-                formConfiguration={formConfiguration}
+                allowedFieldTypes={allowedFieldTypes}
                 onCommit={commitFromSettings}
             />
         );
@@ -286,10 +361,12 @@ function FieldDynamicDocumentSchemaDefault(
                 </Box>}
             >
 
-            <Box sx={{ display: 'flex', gap: 2, alignItems: 'stretch', flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
+            {/* Paste lands here via bubbling from whatever row/pane element is
+                focused — a paste into a text input is exempted in the handler. */}
+            <Box onPaste={handlePaste} sx={{ display: 'flex', gap: 2, alignItems: 'stretch', flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
                 <Box sx={{ flex: '0 0 260px', minWidth: 220, border: 1, borderColor: 'divider', borderRadius: 1 }}>
                     <List dense disablePadding sx={{ maxHeight: 420, overflow: 'auto' }}>
-                        {rows.map(row => (
+                        {inheritedRowsList.map(row => (
                             <EntryRow
                                 key={row.key}
                                 row={row}
@@ -298,6 +375,23 @@ function FieldDynamicDocumentSchemaDefault(
                                 onRemove={removeEntry}
                             />
                         ))}
+                        <SortableList
+                            items={ownRowsList}
+                            getId={(row) => row.key}
+                            onReorder={reorderOwnRows}
+                            renderItem={(row, _index, dragHandleProps, rowProps) => (
+                                <EntryRow
+                                    key={row.key}
+                                    row={row}
+                                    selected={row.key === selectedKey}
+                                    onSelect={setSelectedKey}
+                                    onRemove={removeEntry}
+                                    dragHandleProps={dragHandleProps}
+                                    rowRef={rowProps.ref}
+                                    rowStyle={rowProps.style}
+                                />
+                            )}
+                        />
                     </List>
 
                     {rows.length === 0 && (
@@ -307,9 +401,9 @@ function FieldDynamicDocumentSchemaDefault(
                     )}
 
                     <Divider />
-                    <Box sx={{ p: 1 }}>
+                    <Box sx={{ p: 1, display: 'flex', alignItems: 'center', gap: 0.5 }}>
                         <Button
-                            fullWidth
+                            sx={{ flexGrow: 1 }}
                             size="small"
                             startIcon={<AddIcon />}
                             onClick={() => setPickerOpen(true)}
@@ -317,6 +411,17 @@ function FieldDynamicDocumentSchemaDefault(
                         >
                             {addLabel}
                         </Button>
+                        <Tooltip title={t('Copy fields — paste them into another record with Ctrl+V.')}>
+                            <span>
+                                <IconButton
+                                    size="small"
+                                    onClick={() => { void copyEntries(); }}
+                                    disabled={entries.length === 0}
+                                >
+                                    <ContentCopyIcon fontSize="small" />
+                                </IconButton>
+                            </span>
+                        </Tooltip>
                     </Box>
                 </Box>
 

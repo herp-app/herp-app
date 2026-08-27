@@ -6,7 +6,7 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import CategoryIcon from '@mui/icons-material/Category';
 import DeleteIcon from '@mui/icons-material/Delete';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
 import useConfiguration from '../../../../../utils/useConfiguration';
@@ -17,6 +17,7 @@ import { useDesignerSave } from '../save/DesignerSave';
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from '../field/useResolved';
 import FieldEdit from '../field/FieldEdit';
 import FieldPreview from '../field/FieldPreview';
+import { FieldEditContext } from '../widget/WidgetChooser';
 import { useDesignerMode } from '../state/designerMode.atom';
 
 /**
@@ -260,7 +261,11 @@ function FieldTypePickerDialog({
 }) {
     const t = useT();
     const fieldTypesQuery = useConfiguration<IFieldTypeInformation[]>('/fields/types');
-    const fieldTypes = fieldTypesQuery.data ?? [];
+    // The host's type gate (FieldEditContext, flows through the modal portal)
+    // narrows what a member may be — e.g. a dynamic document schema's
+    // `allowedFieldTypes` gating its repeatable-group members.
+    const typeFilter = useContext(FieldEditContext)?.fieldTypeFilter;
+    const fieldTypes = (fieldTypesQuery.data ?? []).filter((ft) => !typeFilter || typeFilter(ft, 'structure'));
     const { pushChange } = useDesignerSave();
 
     const handlePick = useCallback((ft: string) => {

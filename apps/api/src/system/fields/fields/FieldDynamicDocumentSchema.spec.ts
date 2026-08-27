@@ -287,4 +287,71 @@ describe("FieldDynamicDocumentSchema", () => {
         expect(() => field.validate(CREATE, { broken: null })).toThrow(/not a field definition/);
     });
 
+
+    describe("embedded widgets", () => {
+
+        const inputWidget = (configuration?: Record<string, unknown>) => ({
+            _hid: "FieldWidget.60225c7f7b6d3248e45a5f01",
+            type: "fieldWidget",
+            name: "notesInput",
+            label: "Notes Input",
+            widgetType: "FieldWidgetType.61b9e2a62bc24cb4aa9440e7",
+            ...(configuration ? { configuration } : {}),
+        });
+
+        it("accepts an embedded widget instance and stores it on the entry", () => {
+            const field = makeField();
+            const widget = inputWidget({ rows: 4 });
+
+            const output = field.validate(
+                CREATE,
+                { notes: entry("string", { defaultInputWidget: widget }) },
+            ) as Record<string, IField>;
+
+            expect((output.notes as { defaultInputWidget?: unknown }).defaultInputWidget).toEqual(widget);
+        });
+
+
+        it("carries embedded widgets on list items and group members", () => {
+            const field = makeField();
+            const widget = inputWidget();
+
+            const output = field.validate(CREATE, {
+                sizes: entry("multiple", { items: entry("number", { defaultInputWidget: widget }) }),
+                jobs: entry("multiple", {
+                    items: entry("document", {
+                        fields: { amount: entry("number", { defaultInputWidget: widget }) },
+                    }),
+                }),
+            }) as Record<string, IField>;
+
+            expect(((output.sizes as { items?: { defaultInputWidget?: unknown } }).items)?.defaultInputWidget).toEqual(widget);
+            const jobFields = ((output.jobs as { items?: { fields?: Record<string, { defaultInputWidget?: unknown }> } }).items)?.fields;
+            expect(jobFields?.amount?.defaultInputWidget).toEqual(widget);
+        });
+
+
+        it("rejects an embedded widget without a widgetType", () => {
+            const field = makeField();
+            const broken = { configuration: { rows: 4 } };
+
+            expect(() => field.validate(
+                CREATE,
+                { notes: entry("string", { defaultInputWidget: broken }) },
+            )).toThrow(/Widget Type/);
+        });
+
+
+        it("keeps accepting a plain FieldWidget hid string", () => {
+            const field = makeField();
+
+            const output = field.validate(
+                CREATE,
+                { notes: entry("string", { defaultInputWidget: "FieldWidget.60225c7f7b6d3248e45a5f02" }) },
+            ) as Record<string, IField>;
+
+            expect((output.notes as { defaultInputWidget?: unknown }).defaultInputWidget).toBe("FieldWidget.60225c7f7b6d3248e45a5f02");
+        });
+    });
+
 });

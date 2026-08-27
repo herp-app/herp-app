@@ -28,7 +28,21 @@ function ItemsChooserButton() {
     const [open, setOpen] = useState(false);
 
     const fieldTypesQuery = useConfiguration<IFieldTypeInformation[]>('/fields/types');
-    const fieldTypes = fieldTypesQuery.data ?? [];
+    const allFieldTypes = fieldTypesQuery.data ?? [];
+    // The host's type gate (inherited through FieldEditContext) narrows what
+    // an items field may become — e.g. a dynamic document schema's
+    // `allowedFieldTypes`. The CURRENT type stays visible even when the gate
+    // would exclude it, so an existing choice never turns unreadable.
+    const typeFilter = ctx?.fieldTypeFilter;
+    const currentItemsType = ctx?.field?.fieldType === 'multiple'
+        ? String(((ctx.field as IFieldMultiple).items as IField | undefined)?.fieldType ?? '')
+        : '';
+    const fieldTypes = useMemo(
+        () => (typeFilter
+            ? allFieldTypes.filter((ft) => ft.fieldType === currentItemsType || typeFilter(ft, 'items'))
+            : allFieldTypes),
+        [allFieldTypes, typeFilter, currentItemsType],
+    );
 
     // Source items always from the live parent field in context; that field
     // already reflects pending DesignerSave changes (parent FieldEdit merges

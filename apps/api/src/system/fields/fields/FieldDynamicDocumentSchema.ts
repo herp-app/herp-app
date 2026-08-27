@@ -12,6 +12,7 @@ import SchemaStarter from "../../schemas/SchemaStarter.js";
 import FieldIndex from "./index.js";
 import _ from "lodash";
 import ValidationError, { ValidationErrorType } from "../../schemas/ValidationError.js";
+import { extractEmbeddedWidgets, reattachEmbeddedWidgets, validateEmbeddedWidget } from "./dynamicDocumentEmbeddedWidgets.js";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 import { getHid } from "../../utils/helper.js";
@@ -43,6 +44,9 @@ const FORBIDDEN_GROUP_MEMBER_TYPES = new Set(["block", "document", "multiple", "
  *     items are a `document` of non-container sub-fields
  *   - `options.allowedFieldTypes` narrows what an author may pick at all
  *   - `options.maxFields` caps the number of own entries
+ *   - `defaultInputWidget` / `defaultDisplayWidget` may hold an EMBEDDED
+ *     widget instance (record-authored entries have no FieldWidget configs) —
+ *     see `dynamicDocumentEmbeddedWidgets`
  *
  * `inheritFrom` names a sibling reference plus the schema field on the
  * referenced record; composing the effective schema is a read-side concern, so
@@ -314,7 +318,23 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
                     });
                 }
 
-                const joiFieldValidation = fieldSchema.schemaRaw.validate(fieldConfiguration);
+                // Embedded widget instances (record-authored entries have no
+                // FieldWidget configs) would fail the hid-string pattern of
+                // the type's schemaRaw — extract them first, validate their
+                // own shape, and reattach after the entry passed.
+                const { stripped, widgets } = extractEmbeddedWidgets(fieldConfiguration as unknown as Record<string, unknown>);
+                for (const embedded of widgets) {
+                    const widgetError = validateEmbeddedWidget(embedded.widget);
+                    if (widgetError) {
+                        throw new ValidationError({
+                            path: [...this._path, fieldName, ...embedded.path],
+                            message: widgetError,
+                            schemaName: this.name,
+                        });
+                    }
+                }
+
+                const joiFieldValidation = fieldSchema.schemaRaw.validate(stripped);
                 if (joiFieldValidation.error) {
                     const errorDetails = joiFieldValidation.error.details[0];
                     throw new ValidationError({
@@ -325,8 +345,8 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
                     });
                 }
 
-                output[fieldName] = joiFieldValidation.value;
-                this._assertStorableEntry(fieldName, joiFieldValidation.value);
+                output[fieldName] = reattachEmbeddedWidgets(joiFieldValidation.value as Record<string, unknown>, widgets) as unknown as IField;
+                this._assertStorableEntry(fieldName, output[fieldName]);
             }
         }
 

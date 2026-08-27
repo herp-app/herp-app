@@ -73,6 +73,34 @@ describe("FieldDynamicDocumentValues", () => {
         });
 
 
+        it("validates against a schema whose entries embed widget instances", () => {
+            // Record-authored entries may carry their widget embedded (see
+            // dynamicDocumentEmbeddedWidgets) — the runtime schema build must
+            // strip them, not choke on the object shape.
+            const field = makeField();
+            const widget = {
+                _hid: "FieldWidget.60225c7f7b6d3248e45a5f01",
+                type: "fieldWidget",
+                widgetType: "FieldWidgetType.61b9e2a62bc24cb4aa9440e7",
+                configuration: { rows: 4 },
+            };
+            const schema = {
+                notes: { type: "field", bundle: BUNDLE, name: "notes", label: "Notes", fieldType: "string", optional: true, defaultInputWidget: widget },
+                sizes: {
+                    type: "field", bundle: BUNDLE, name: "sizes", label: "Sizes", fieldType: "multiple", optional: true,
+                    items: { type: "field", bundle: BUNDLE, name: "size", label: "Size", fieldType: "number", defaultInputWidget: widget },
+                },
+            } as unknown as ISchemaBase;
+
+            const output = field.validate(
+                { validationMode: CREATE, prepared: preparedFor(field, schema) },
+                { notes: "matt", sizes: [500, 750] },
+            ) as Record<string, unknown>;
+
+            expect(output).toEqual({ notes: "matt", sizes: [500, 750] });
+        });
+
+
         it("rejects a value the resolved schema does not allow", () => {
             const field = makeField();
 

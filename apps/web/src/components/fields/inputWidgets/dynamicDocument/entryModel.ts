@@ -1,19 +1,19 @@
-import type { IField, ISchema, IValues } from 'herp-types';
-import { cloneDeep, get as getPath, set as setPath } from 'lodash';
+import type { IField, IFieldWidget } from 'herp-types';
 import { getHid } from '../../../../utils/helper';
+import { localFieldHid, localWidgetHid } from '../../../../utils/localFieldHid';
 
-/** Field-definition keys the settings form may edit. Identity and wiring keys
- *  (`_hid`, `type`, `bundle`, `fieldType`, widgets, …) are managed by the
- *  widget itself, so they never reach the form. */
-export const EDITABLE_SETTINGS = [
-    'label', 'name', 'description', 'optional', 'defaultValue',
-    'items', 'reference', 'assetType', 'options', 'format', 'vocabulary',
-];
+/** Container types the manager cannot author — the storage contract forbids
+ *  them as entries anyway (`multiple` is the sanctioned exception and is
+ *  authored through the designer-based entry editor). */
+export const UNSUPPORTED_TYPES = ['document', 'block', 'dynamicDocumentSchema', 'dynamicDocumentValues', 'schema', 'keyValue', 'hid', 'unknown'];
 
-/** Container types the manager cannot author yet — the field type accepts them
- *  (they can be defined in configuration), but editing needs a nested editor,
- *  which is a follow-up. */
-export const UNSUPPORTED_TYPES = ['multiple', 'document', 'block', 'dynamicDocumentSchema', 'dynamicDocumentValues', 'schema', 'keyValue', 'hid', 'unknown'];
+/** Types that may not sit INSIDE an entry (list items, group members) —
+ *  mirrors the API's `FORBIDDEN_GROUP_MEMBER_TYPES`. `document` is legal as
+ *  a multiple's items only (that IS the repeatable group). */
+export const FORBIDDEN_NESTED_TYPES = new Set(['block', 'document', 'multiple', 'dynamicDocumentSchema', 'dynamicDocumentValues']);
+
+/** Envelope kind of a copied schema map — see utils/herpClipboard. */
+export const SCHEMA_CLIPBOARD_KIND = 'dynamicDocumentSchema';
 
 /**
  * One list row of the manager. The KEY is the row's identity: it is what ties
@@ -39,64 +39,80 @@ export function entrySessionId(row: IEntryRow): string {
     return getHid(row.entry) || `key:${row.key}`;
 }
 
-/** Entry as the settings form sees it: only the editable settings. Identity
- *  and wiring keys stay out — the form echoes every seeded key back (`_hid`
- *  as an empty string), which would strip the entry's identity on commit. */
-export function buildSeed(entry: IField): IValues {
-    const seed: Record<string, unknown> = {};
-    for (const key of EDITABLE_SETTINGS) {
-        if (key in entry) seed[key] = (entry as Record<string, unknown>)[key];
-    }
-    return seed as IValues;
-}
-
-interface IBindSetting { from: string; into: string }
-
-function applyBindings(definition: IField, entry: IField): IField | undefined {
-    const clone = cloneDeep(definition) as IField & { bindSetting?: IBindSetting; fields?: Record<string, IField>; items?: IField };
-
-    const bind = clone.bindSetting;
-    if (bind) {
-        delete clone.bindSetting;
-        const source = getPath(entry, bind.from) as unknown;
-        // No source value, nothing the editor could offer — the setting hides
-        // until its dependency is set (e.g. allowed terms without a vocabulary).
-        if (source === undefined || source === null || source === '') return undefined;
-        setPath(clone as object, bind.into, source);
-    }
-
-    if (clone.fields) {
-        const nextFields: Record<string, IField> = {};
-        for (const [key, sub] of Object.entries(clone.fields)) {
-            const bound = applyBindings(sub, entry);
-            if (bound) nextFields[key] = bound;
-        }
-        clone.fields = nextFields;
-    }
-    if (clone.items) {
-        const boundItems = applyBindings(clone.items, entry);
-        if (!boundItems) return undefined;
-        clone.items = boundItems;
-    }
-
-    return clone;
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
 /**
- * Resolves settings whose DEFINITION depends on another setting's current
- * value: a definition carrying `bindSetting: { from, into }` (declared in the
- * field type's settings meta, e.g. the allowed-terms picker bound to the
- * entry's own vocabulary) gets the entry's `from` value copied to its `into`
- * path before rendering. Without a source value the setting is dropped.
- * Generic — the manager knows the mechanism, never the field type.
+ * A pasted entry with EVERY identity regenerated: entry, items, group members
+ * and embedded widgets get fresh local hids — the copy came from another
+ * record (possibly another installation), and sharing hids across records
+ * would alias two unrelated definitions. Pure and non-mutating.
  */
-export function bindDependentSettings(settingsSchema: ISchema, entry: IField): ISchema {
-    const output: ISchema = {};
-    for (const [key, definition] of Object.entries(settingsSchema)) {
-        const bound = applyBindings(definition as IField, entry);
-        if (bound) output[key] = bound as ISchema[string];
+export function regenerateEntryHids(entry: IField): IField {
+    const out: Record<string, unknown> = { ...entry };
+    out._hid = localFieldHid(String(out.fieldType ?? 'unknown'));
+
+    for (const key of ['defaultInputWidget', 'defaultDisplayWidget'] as const) {
+        const widget = out[key];
+        if (isPlainObject(widget)) {
+            out[key] = { ...widget, _hid: localWidgetHid() } as IFieldWidget;
+        }
     }
-    return output;
+    if (isPlainObject(out.items)) {
+        out.items = regenerateEntryHids(out.items as IField);
+    }
+    if (isPlainObject(out.fields)) {
+        const nextFields: Record<string, unknown> = {};
+        for (const [key, member] of Object.entries(out.fields as Record<string, unknown>)) {
+            nextFields[key] = isPlainObject(member) ? regenerateEntryHids(member as IField) : member;
+        }
+        out.fields = nextFields;
+    }
+    return out as unknown as IField;
+}
+
+/**
+ * Filters a pasted payload down to the entries THIS manager may author:
+ * a plain map of field definitions, gated by `allowedFieldTypes` and the
+ * storage contract (no containers except a `multiple`, whose items/members
+ * follow the nested rules). Anything else lands in `dropped` so the paste
+ * can say what it skipped instead of failing at save time.
+ */
+export function sanitizePastedEntries(payload: unknown, allowedFieldTypes?: Array<string>): {
+    accepted: Record<string, IField>;
+    dropped: Array<string>;
+} {
+    const accepted: Record<string, IField> = {};
+    const dropped: Array<string> = [];
+    if (!isPlainObject(payload)) return { accepted, dropped };
+
+    const allowed = allowedFieldTypes && allowedFieldTypes.length > 0 ? new Set(allowedFieldTypes) : undefined;
+    const nestedAllowed = (fieldType: string): boolean =>
+        !FORBIDDEN_NESTED_TYPES.has(fieldType) && (!allowed || allowed.has(fieldType));
+
+    const entryAllowed = (entry: Record<string, unknown>): boolean => {
+        const fieldType = String(entry.fieldType ?? '');
+        if (!fieldType || UNSUPPORTED_TYPES.includes(fieldType)) return false;
+        if (allowed && !allowed.has(fieldType)) return false;
+        if (fieldType !== 'multiple') return true;
+
+        const items = entry.items;
+        if (!isPlainObject(items)) return false;
+        const itemType = String(items.fieldType ?? '');
+        if (itemType !== 'document') return nestedAllowed(itemType);
+        const members = isPlainObject(items.fields) ? Object.values(items.fields as Record<string, unknown>) : [];
+        return members.every(member => isPlainObject(member) && nestedAllowed(String(member.fieldType ?? '')));
+    };
+
+    for (const [key, entry] of Object.entries(payload)) {
+        if (isPlainObject(entry) && entryAllowed(entry)) {
+            accepted[key] = entry as unknown as IField;
+        } else {
+            dropped.push(key);
+        }
+    }
+    return { accepted, dropped };
 }
 
 /** Machine name derived from a label, used as the schema key of a new entry. */

@@ -16,6 +16,12 @@ export function localFieldHid(fieldType: string, seed?: string): string {
     return `Field__${fieldType}.${seed === undefined ? randomHash() : derivedHash(seed)}`;
 }
 
+/** Same contract for a widget INSTANCE embedded in a record value (dynamic
+ *  document schema entries) — never a config resource. */
+export function localWidgetHid(): string {
+    return `FieldWidget.${randomHash()}`;
+}
+
 function randomHash(): string {
     const bytes = new Uint8Array(12);
     crypto.getRandomValues(bytes);

@@ -1,7 +1,7 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation, IFieldWidget, IListResponse, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
-import { useMemo, useRef } from 'react';
+import { useContext, useMemo, useRef } from 'react';
 import { Box, Typography } from '@mui/material';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
@@ -13,6 +13,7 @@ import { PlacementFieldDesignSection } from '../layout/PlacementFieldDesignSecti
 import { useFieldUpdater } from './useFieldUpdater';
 import { LayoutFieldsetRaw } from '../../../../../components/layout/components/LayoutFieldset';
 import { FieldEditContext, InputWidgetChooser, DisplayWidgetChooser } from '../widget/WidgetChooser';
+import { bindDependentSettings } from './bindDependentSettings';
 import ItemsChooserButton from '../structure/ItemsChooserButton';
 import ManageStructureButton from '../structure/ManageStructureButton';
 import ReferenceChooserButton from '../structure/ReferenceChooserButton';
@@ -65,6 +66,17 @@ export interface FieldEditProps {
     /** Same as `lockInputWidgets` but for the DISPLAY chooser, so input and
      *  display can lock independently in `'all'` mode. */
     lockDisplayWidgets?: boolean;
+    /** Settings keys the form must NOT surface — e.g. `name` when the editor
+     *  hosts a dynamic-document REFINEMENT, whose key binds it to the
+     *  inherited entry. */
+    omitSettings?: readonly string[];
+    /** Gate for every nested field-type picker. `role` names the asking
+     *  picker — `'items'` (a multiple's items chooser) may follow different
+     *  rules than `'structure'` (group members). Not given → inherited from
+     *  an outer FieldEditContext, so a host's gate (e.g. `allowedFieldTypes`
+     *  of a dynamic document schema) reaches arbitrarily deep nesting;
+     *  absent everywhere → all types. */
+    fieldTypeFilter?: (type: IFieldTypeInformation, role: 'items' | 'structure') => boolean;
 }
 
 // Subset of field-settings that the form surfaces. Mirrors the legacy
@@ -78,7 +90,7 @@ const ALLOWED_FIELDS_INPUT = [
     'label', 'description', 'reference', 'format',
     'defaultInputWidget',
     'name', 'bundle', 'defaultValue', 'optional', 'options', 'unique',
-    'assetType',
+    'assetType', 'vocabulary',
 ] as const;
 
 // Display mode (DisplayDesigner sidebar): basic identity + display widget.
@@ -95,6 +107,8 @@ const REFERENCE_FIELDS = ['reference'];
 // FieldAsset settings — which AssetType the slot accepts. Many files =
 // FieldMultiple with items: asset, so there is no multiple toggle here.
 const ASSET_FIELDS = ['assetType'];
+// FieldVocabulary — which vocabulary record supplies the terms.
+const VOCABULARY_FIELDS = ['vocabulary'];
 // Disabled in display mode — read-only inspection.
 const DISPLAY_DISABLED_FIELDS = new Set<string>(['label', 'description']);
 
@@ -129,8 +143,14 @@ export default function FieldEdit({
     placementId,
     lockInputWidgets,
     lockDisplayWidgets,
+    omitSettings,
+    fieldTypeFilter,
 }: FieldEditProps) {
     const designerMode = useDesignerMode();
+    // A nested editor (items dialog, structure modal) inherits the host's
+    // type gate through the outer context — see `FieldEditProps.fieldTypeFilter`.
+    const parentCtx = useContext(FieldEditContext);
+    const effectiveTypeFilter = fieldTypeFilter ?? parentCtx?.fieldTypeFilter;
     // Bumps after every successful save. Folded into the Form key below so
     // the inner `<Form>` remounts and re-seeds its atoms from the post-save
     // (rotated) field state. Without this remount, chooser-button atoms
@@ -182,6 +202,7 @@ export default function FieldEdit({
     const schemaForForm = useMemo<ISchema>(() => {
         if (!fieldTypeInfo?.schema) return {};
         const allow = new Set<string>(getAllowedFields(designerMode));
+        for (const key of omitSettings ?? []) allow.delete(key);
         const out: ISchema = {};
         for (const [k, sub] of Object.entries(fieldTypeInfo.schema)) {
             if (!allow.has(k)) continue;
@@ -193,8 +214,11 @@ export default function FieldEdit({
                 out[k] = sub;
             }
         }
-        return out;
-    }, [fieldTypeInfo, designerMode]);
+        // Settings meta may declare `bindSetting` dependencies (e.g. the
+        // allowed-terms picker bound to the field's own vocabulary) — inject
+        // the field's current values, or hide the setting until they exist.
+        return field ? bindDependentSettings(out, field) : out;
+    }, [fieldTypeInfo, designerMode, omitSettings, field]);
 
     const layouts = useMemo<LayoutField>(
         () => buildFieldEditLayout(schemaForForm, designerMode),
@@ -298,6 +322,8 @@ export default function FieldEdit({
             // override seed, and `DefaultValueOverride` (input only).
             resolvedInputWidget: showsInput ? resolvedInputWidget : undefined,
             resolvedDisplayWidget: showsDisplay ? resolvedDisplayWidget : undefined,
+            // Gate for the nested type pickers, own prop or inherited.
+            fieldTypeFilter: effectiveTypeFilter,
         };
     }, [
         hid, field, previewValue, placementId,
@@ -305,6 +331,7 @@ export default function FieldEdit({
         lockItemsInput, lockItemsDisplay,
         showsInput, resolvedInputWidget,
         showsDisplay, resolvedDisplayWidget,
+        effectiveTypeFilter,
     ]);
 
     if (!field || !fieldTypeInfo || !ctxValue) {
@@ -470,10 +497,11 @@ function buildFieldEditLayout(schema: ISchema, designerMode: DesignerMode): Layo
         pushFieldset('identity', 'Identity', identityFields);
         pushFieldset('reference', 'Reference', REFERENCE_FIELDS);
         pushFieldset('asset', 'Asset', ASSET_FIELDS);
+        pushFieldset('vocabulary', 'Vocabulary', VOCABULARY_FIELDS);
         pushFieldset('widgets', widgetLabel, widgetFields);
 
         const explicit = new Set<string>([
-            ...identityFields, ...REFERENCE_FIELDS, ...ASSET_FIELDS, ...widgetFields,
+            ...identityFields, ...REFERENCE_FIELDS, ...ASSET_FIELDS, ...VOCABULARY_FIELDS, ...widgetFields,
         ]);
         const advancedNames = Object.keys(schema).filter((n) => !explicit.has(n) && hidByName[n]);
         pushCollapse('advanced', 'Advanced', advancedNames);

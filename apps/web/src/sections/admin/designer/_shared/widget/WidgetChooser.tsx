@@ -1,4 +1,4 @@
-import type { IField, IFieldsInputWidgetProps, IFieldWidget, IListResponse } from 'herp-types';
+import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, IListResponse } from 'herp-types';
 import {
     Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
     IconButton, Tooltip, Typography,
@@ -60,6 +60,11 @@ interface FieldEditCtx {
      *  when duplicating the default into a placement override. */
     resolvedInputWidget?: IFieldWidget;
     resolvedDisplayWidget?: IFieldWidget;
+    /** Gate for the nested field-type pickers (items chooser, structure
+     *  editor — `role` names the asking picker). Set by hosts that constrain
+     *  authorable types (e.g. a dynamic document schema's
+     *  `allowedFieldTypes`); absent → all types offered. */
+    fieldTypeFilter?: (type: IFieldTypeInformation, role: 'items' | 'structure') => boolean;
 }
 
 export const FieldEditContext = createContext<FieldEditCtx | null>(null);

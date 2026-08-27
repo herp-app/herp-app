@@ -10,6 +10,7 @@ import Schema from "../../schemas/Schema.js";
 import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
+import { stripEmbeddedWidgets } from "./dynamicDocumentEmbeddedWidgets.js";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 import { getHid } from "../../utils/helper.js";
@@ -194,9 +195,11 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         if (!valueMap && !beforeMap) return undefined; // nothing to check — writes without a value skip the cost
 
         try {
+            // Embedded widgets are a rendering concern — the Field
+            // constructors would reject their object shape.
             const subSchema = new Schema(`Field_dynamicDocumentValues_${this._hid}_prepare`, { generateHid: false })
                 .setPath(this._path)
-                .load(schema as unknown as ISchemaInternal);
+                .load(stripEmbeddedWidgets(schema as Record<string, unknown>) as unknown as ISchemaInternal);
             const prepared = await subSchema.prepare(valueMap, beforeMap);
             return prepared.size > 0 ? prepared : undefined;
         } catch {
@@ -305,7 +308,10 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             return value;
         }
 
-        const definition = this._loadableSchema(prepared.schema);
+        // Widgets embedded in the entries never reach the runtime schema —
+        // they are a rendering concern, and the Field constructors would
+        // reject their object shape on the widget keys.
+        const definition = stripEmbeddedWidgets(this._loadableSchema(prepared.schema) as Record<string, unknown>) as ISchemaBase;
         const schemaName = `Field_dynamicDocumentValues_${this._hid}_${prepared.cacheKey}${this._partial ? "_partial" : ""}`
             .replace(/[^A-Za-z0-9_]/g, "_");
 

@@ -1,6 +1,8 @@
 import type { IEntryRow } from './entryModel';
-import { Chip, IconButton, ListItemButton, ListItemText, Stack, Tooltip } from '@mui/material';
+import type { CSSProperties, HTMLAttributes } from 'react';
+import { Box, Chip, IconButton, ListItemButton, ListItemText, Stack, Tooltip } from '@mui/material';
 import DeleteIcon from '@mui/icons-material/Delete';
+import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import { useT } from '../../../translation/Translation';
 
 interface Props {
@@ -10,17 +12,32 @@ interface Props {
     /** Deletes an own entry — for a refined row that MEANS reset to inherited
      *  (the own entry under the shared key goes, the inherited one shows again). */
     onRemove: (key: string) => void;
+    /** Set for SORTABLE rows (own entries): spread onto the drag handle so
+     *  the rest of the row stays freely clickable. */
+    dragHandleProps?: HTMLAttributes<HTMLElement>;
+    /** Row ref + transform style from the sortable wrapper. */
+    rowRef?: (el: HTMLElement | null) => void;
+    rowStyle?: CSSProperties;
 }
 
 /** One entry of the manager's list, with the delete affordance where deleting
  *  is meaningful: own rows and refined rows (an untouched inherited row has
  *  nothing of its own to delete). */
-function EntryRow({ row, selected, onSelect, onRemove }: Props) {
+function EntryRow({ row, selected, onSelect, onRemove, dragHandleProps, rowRef, rowStyle }: Props) {
     const t = useT();
     const removable = !row.inherited || row.refined;
 
     return (
-        <ListItemButton selected={selected} onClick={() => onSelect(row.key)}>
+        <ListItemButton ref={rowRef} style={rowStyle} selected={selected} onClick={() => onSelect(row.key)}>
+            {dragHandleProps && (
+                <Box
+                    component="span"
+                    {...dragHandleProps}
+                    sx={{ display: 'inline-flex', alignItems: 'center', mr: 0.5, color: 'action.disabled', cursor: 'grab', touchAction: 'none', outline: 'none' }}
+                >
+                    <DragIndicatorIcon fontSize="small" />
+                </Box>
+            )}
             <ListItemText
                 primary={String(row.entry.label || row.key)}
                 secondary={
