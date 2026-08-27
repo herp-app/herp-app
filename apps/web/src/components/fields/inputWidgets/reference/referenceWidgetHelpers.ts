@@ -1,5 +1,5 @@
 import type { IFilter, IFilterFields, IValues } from 'herp-types';
-import { getHid } from '../../../../utils/helper';
+import { getHid, getLabelKey } from '../../../../utils/helper';
 
 /**
  * Pure helpers of the default reference input widget (FieldReferenceDefault)
@@ -34,6 +34,30 @@ export function referenceOptionValue(item: IValues, valueKey?: string): string {
 /** Escape regex metacharacters so the raw input matches literally. */
 export function escapeRegexTerm(term: string): string {
     return term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Derive the server-side searchable label field(s) when the widget has NO
+ * `labelField` configured — the common case for plain reference fields (e.g.
+ * a `multiple` of references) that never declare a fieldWidget. Uses the same
+ * auto-detection `getLabel` renders with (title → label → name → email →
+ * number → first display-worthy string), taken from the loaded items, so the
+ * search matches exactly what the user reads in the option list. Distinct
+ * keys across items join comma-separated (buildReferenceSearchFilter
+ * $or-splits them). Returns undefined while nothing is loaded / derivable.
+ */
+export function autoSearchLabelFields(items?: IValues[]): string | undefined {
+    if (!items || items.length === 0) {
+        return undefined;
+    }
+    const keys: string[] = [];
+    for (const item of items) {
+        const key = getLabelKey(item, undefined, true);
+        if (key && !key.includes(".") && !keys.includes(key)) {
+            keys.push(key);
+        }
+    }
+    return keys.length > 0 ? keys.join(",") : undefined;
 }
 
 /** Direct (non-nested) label fields eligible for the server-side search —

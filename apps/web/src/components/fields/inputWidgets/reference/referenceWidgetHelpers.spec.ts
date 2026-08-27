@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import type { IFilter, IValues } from "herp-types";
 import { Query } from "mingo";
 import {
+    autoSearchLabelFields,
     buildReferenceSearchFilter,
     escapeRegexTerm,
     referenceOptionValue,
@@ -66,6 +67,47 @@ describe("withRawValueOption", () => {
             ...options,
             { name: "legacyname", value: "legacyname", key: "legacyname", visible: true },
         ]);
+    });
+});
+
+// ── autoSearchLabelFields (derived search field without a labelField) ──────
+
+describe("autoSearchLabelFields", () => {
+    it("returns undefined while nothing is loaded", () => {
+        expect(autoSearchLabelFields(undefined)).toBeUndefined();
+        expect(autoSearchLabelFields([])).toBeUndefined();
+    });
+
+    it("derives the same auto label key getLabel displays (name here)", () => {
+        const customer: IValues = {
+            _hid: "Content__masterdata__customers.000000000000000000000001",
+            type: "customers",
+            customerNumber: 1017,
+            name: "ACME GmbH",
+        };
+        expect(autoSearchLabelFields([customer])).toBe("name");
+    });
+
+    it("unions distinct keys across items, comma-joined for buildReferenceSearchFilter", () => {
+        const items: IValues[] = [
+            { _hid: "X.000000000000000000000001", title: "A" },
+            { _hid: "X.000000000000000000000002", name: "B" },
+            { _hid: "X.000000000000000000000003", name: "C" },
+        ];
+        const derived = autoSearchLabelFields(items);
+        expect(derived).toBe("title,name");
+        const filter = buildReferenceSearchFilter({ term: "a", labelField: derived });
+        expect(filter?.fields).toEqual({ $or: [
+            { title: { $regex: "a", $options: "i" } },
+            { name: { $regex: "a", $options: "i" } },
+        ] });
+    });
+
+    it("returns undefined when no item carries a display-worthy key (search stays off instead of guessing)", () => {
+        const items: IValues[] = [
+            { _hid: "X.000000000000000000000001", type: "x", deleted: false },
+        ];
+        expect(autoSearchLabelFields(items)).toBeUndefined();
     });
 });
 

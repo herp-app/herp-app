@@ -18,7 +18,7 @@ import { Query } from "mingo";
 import { has } from 'lodash';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 import type { ReferenceOption } from './referenceWidgetHelpers';
-import { buildReferenceSearchFilter, referenceOptionValue, withRawValueOption } from './referenceWidgetHelpers';
+import { autoSearchLabelFields, buildReferenceSearchFilter, referenceOptionValue, withRawValueOption } from './referenceWidgetHelpers';
 
 export interface IFieldReferenceDefaultConfiguration extends IValues {
     labelField?: string;
@@ -81,11 +81,24 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     // see buildReferenceSearchFilter). Only direct (non-nested) label fields
     // are searchable server-side; nested/populated label paths stay on
     // client-side filtering of the capped list.
+    //
+    // Without a configured labelField (the common case: plain reference
+    // fields never declare a fieldWidget) the search previously had NO field
+    // to `$regex` on, so the term was dropped from the filter, the query key
+    // never changed and the list was only ever fetched ONCE — typing could
+    // not reach items beyond the first page. Derive the field(s) from the
+    // loaded items instead: the same auto label keys getLabel displays.
+    // Latched only while NO term is active, so a zero-hit search (empty page
+    // → nothing derivable) cannot un-derive the field and oscillate between
+    // searched and unsearched fetches.
+    const configuredLabelField = widget?.configuration?.labelField;
+    const [autoLabelField, setAutoLabelField] = React.useState<string | undefined>(undefined);
+    const searchLabelField = configuredLabelField ?? autoLabelField;
     const requestFilter = useMemo<IFilter | undefined>(() => buildReferenceSearchFilter({
         base: resolvedFilter && !resolveError ? resolvedFilter as IFilter : undefined,
         term: debouncedSearchTerm,
-        labelField: widget?.configuration?.labelField,
-    }), [resolvedFilter, resolveError, debouncedSearchTerm, widget?.configuration?.labelField]);
+        labelField: searchLabelField,
+    }), [resolvedFilter, resolveError, debouncedSearchTerm, searchLabelField]);
 
     // Load options list
     const {data: optionsList, refetch: reloadReferenceList, isFetching: optionsFetching} = useContent(
@@ -96,6 +109,18 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         }
     );
     const loading = isFetching || optionsFetching;
+
+    // Derive/refresh the auto search field from the unsearched option page
+    // (see the requestFilter comment above for why it is latched).
+    React.useEffect(() => {
+        if (configuredLabelField || debouncedSearchTerm) {
+            return;
+        }
+        const derived = autoSearchLabelFields(optionsList?.data);
+        if (derived && derived !== autoLabelField) {
+            setAutoLabelField(derived);
+        }
+    }, [configuredLabelField, debouncedSearchTerm, optionsList, autoLabelField]);
 
     // Transform optionList to options array
     const [fieldValue, options, hasInvisibleOptions] = useMemo(() => {
