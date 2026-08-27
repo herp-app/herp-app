@@ -4,7 +4,7 @@ import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
 import { Box } from '@mui/system';
 import axios from 'axios';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import T, { useT } from '../../../../translation/Translation';
 import NoteAddIcon from "@mui/icons-material/NoteAdd";
 import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
@@ -19,6 +19,7 @@ import { useSystemLogMessage } from '../../../../systemLogMessages/SystemLogMess
 import { randomId } from '../../../../systemLogMessages/utils';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
+import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
 
 
 
@@ -34,19 +35,50 @@ export interface IFieldReferenceBackwardsViewFormConfiguration extends IValues {
     editForm?: string;
     labelField?: string;
     hideLabel?: boolean;
+    /** Hides the select-from-list action — the widget then offers only create/edit. */
+    /** Seed values for the create form (field name → value/expression), resolved
+     *  in the hosting form's data-context scope. */
+    createDefaults?: IValues;
 }
 
 function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string | Array<string>, IFieldReferenceBackwards | IFieldMultiple<IFieldReferenceBackwards>, IFieldWidget<IFieldReferenceBackwardsViewFormConfiguration>>) {
     const t = useT();
-    const {field, error, errorShow, widget } = props;
+    const {field, error, errorShow, widget, path } = props;
     // Which modal tab the per-action buttons open; undefined keeps it closed.
-    const [openAction, setOpenAction] = useState<"select" | "create" | undefined>(undefined);
+    const [openAction, setOpenAction] = useState<"select" | "create" | "edit" | undefined>(undefined);
+    // The item whose edit button opened the modal's edit tab.
+    const [editId, setEditId] = useState<string | undefined>(undefined);
     const { addMessage } = useSystemLogMessage();
     const initialValues = useFormInitialValues();
     const formConfiguration = useFormConfiguration();
     const hid = initialValues._hid;
     const multipleField = isOfType<IFieldMultiple>(field, "items") ? field : undefined;
     const referenceField = isOfType<IFieldMultiple>(field, "items") ? field.items : field;
+
+    // Resolve the configured create defaults HERE, not in the modal: the modal
+    // opens its own data-context scope, and the expressions (e.g.
+    // `{{context(formValues:/product)}}`) must resolve against the HOSTING
+    // form's scope — mirroring how the forward widget resolves its filter.
+    const { resolved: resolvedCreateDefaults } = useDataContextResolver(
+        widget?.configuration.createDefaults,
+        { currentPosition: path },
+    );
+
+    // Seed for the create form: the forward reference field always gets the
+    // hosting record, plus any configured (resolved) create defaults. This way
+    // a freshly created record is linked already while the form is being
+    // filled — in-form consumers (filters, conditions) see the link live.
+    const createSeedValues = useMemo<IValues>(() => {
+        const seed: IValues = {
+            _hid: "",
+            [referenceField.reference.fieldKey]: referenceField.reference.field.startsWith("Field__multiple") ? [hid] : hid,
+        };
+        for (const [key, value] of Object.entries(resolvedCreateDefaults ?? {})) {
+            if (key === "_hid" || value === undefined || value === null || value === "") continue;
+            seed[key] = value;
+        }
+        return seed;
+    }, [referenceField.reference.fieldKey, referenceField.reference.field, hid, resolvedCreateDefaults]);
     
     const [, bundle, entity] = referenceField.reference.type.split("__");
     // The action buttons name the referenced entity, not this field's label —
@@ -103,9 +135,11 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
 
             if (mode === "add") {
                 if (Array.isArray(value)) {
-                    value = [...value, hid];
+                    // A record created through the seeded create form already
+                    // carries the reference — never append the host hid twice.
+                    value = value.includes(hid) ? value : [...value, hid];
                 }
-    
+
                 if (!Array.isArray(value)) {
                     value = hid;
                 }
@@ -170,6 +204,10 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
                             onRemove={(id) => {
                                 saveContent(id, "remove");
                             }}
+                            onEdit={widget?.configuration.editForm ? (id) => {
+                                setEditId(id);
+                                setOpenAction("edit");
+                            } : undefined}
                         />)}
                     </>
                 </Box>
@@ -177,7 +215,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
             </Box>
             <FormGroup aria-label="position" row>
                 {isAddable() && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-                    <Button
+                    {widget?.configuration.selectView && <Button
                         variant="outlined"
                         size="small"
                         startIcon={<PlaylistAddCheckIcon />}
@@ -186,7 +224,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
                         {values?.data.length
                             ? <T replace={{"%title%": t(entityLabel)}}>Select another %title% from the list</T>
                             : <T replace={{"%title%": t(entityLabel)}}>Select %title% from the list</T>}
-                    </Button>
+                    </Button>}
                     {widget?.configuration.createForm && <Button
                         variant="outlined"
                         size="small"
@@ -206,13 +244,23 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
             title={`Select a ${field.label}`}
             handleClose={() => {
                 setOpenAction(undefined);
+                setEditId(undefined);
             }}
             configuration={widget ? widget.configuration : {_hid: ""}}
             onSelect={async (val) => {
                 await saveContent(val);
                 setOpenAction(undefined);
+                setEditId(undefined);
                 reloadValues();
             }}
+            onEdited={() => {
+                // The edited record already references the host — no re-link.
+                setOpenAction(undefined);
+                setEditId(undefined);
+                reloadValues();
+            }}
+            editContentId={editId}
+            seedValues={createSeedValues}
             referenceBackwardsField={referenceField}
         />
     </div>

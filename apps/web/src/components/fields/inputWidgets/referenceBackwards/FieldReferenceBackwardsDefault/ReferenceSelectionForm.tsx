@@ -1,5 +1,6 @@
 import type { FormActionRef } from "../../../../forms/FormAction";
-import type { FieldPath, IEntity, IForm } from "herp-types";
+import type { FieldPath, IEntity, IForm, IValues } from "herp-types";
+import { FormValidationModes } from "herp-types";
 import { useRef  } from "react";
 import axios from "axios";
 import Config from "../../../../../Config";
@@ -16,13 +17,16 @@ type Props = {
     formId: string;
     onChange: (value: string) => void;
     contentId?: string;
+    /** Initial values for create mode (ignored in edit mode) — e.g. the seeded
+     *  backwards reference and resolved `createDefaults`. */
+    seedValues?: IValues;
     /** Submit trigger for the modal's top-right Apply button — the form's own
      *  save button is hidden here so the action isn't offered twice. */
     actionRef?: React.RefObject<FormActionRef>;
 }
 
 export default function ReferenceSelectionForm (props: Props) {
-    const { formId, onChange, contentId} = props;
+    const { formId, onChange, contentId, seedValues} = props;
     const { addMessage } = useSystemLogMessage();
     const t = useT();
     const localActionRef = useRef<FormActionRef>(null);
@@ -57,7 +61,12 @@ export default function ReferenceSelectionForm (props: Props) {
                         schema={entity.fields}
                         layouts={configuration.layouts}
                         actionRef={actionRef}
-                        values={loadedValues}
+                        values={contentId ? loadedValues : seedValues}
+                        // Publish the modal form's LIVE values under its own
+                        // scope (the modal's DataContextProvider), so pills
+                        // like {{context(formValues:/product)}} on its fields
+                        // resolve against THIS form and update while typing.
+                        contextKey="formValues"
                         onSubmit={async (values, dispatch) => {
                             let valuesToSend: any = {
                                 ...values,
@@ -120,6 +129,7 @@ export default function ReferenceSelectionForm (props: Props) {
 
                         }}
                         collaborationId={collaborationId}
+                        configuration={{mode: contentId && loadedValues ? FormValidationModes.edit : FormValidationModes.create}}
                         showSaveButton={false}
                     />
             </DialogContent>

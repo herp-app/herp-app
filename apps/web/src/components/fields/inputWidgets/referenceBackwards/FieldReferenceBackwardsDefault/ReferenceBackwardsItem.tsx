@@ -2,6 +2,7 @@ import type { IFieldReferenceBackwardsViewFormConfiguration, IReferenceBackwards
 import type { IFieldReferenceBackwards, IFieldWidget } from "herp-types";
 import { Box, IconButton, Typography } from "@mui/material";
 import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
 import DisplayLoader from "../../../../displays/DisplayLoader";
 import red from '@mui/material/colors/red';
 
@@ -11,9 +12,12 @@ type Props = {
     field: IFieldReferenceBackwards;
     widget?: IFieldWidget<IFieldReferenceBackwardsViewFormConfiguration>;
     onRemove?: (id: string) => void;
+    /** Opens the widget's modal on the edit tab for this item — only passed
+     *  when an editForm is configured. */
+    onEdit?: (id: string) => void;
 }
 export default function ReferenceBackwardsItem(props: Props) {
-    const {item, widget, onRemove} = props;
+    const {item, widget, onRemove, onEdit} = props;
 
     return <Box 
         sx={{
@@ -33,8 +37,28 @@ export default function ReferenceBackwardsItem(props: Props) {
             </>
         </Box>
 
-        <IconButton 
-            data-testid="button-remove" 
+        {onEdit && <IconButton
+            data-testid="button-edit"
+            aria-label="Edit"
+            onClick={() => onEdit(item.value)}
+            size="small"
+            sx={{
+                fontSize: 2,
+                width:  "25px",
+                height: "25px",
+                minHeight: "25px",
+                minWidth: "25px",
+                mr: 0.5,
+                opacity: 0,
+                transition: "opacity 300ms ease-out",
+                flexGrow: 0,
+            }}
+        >
+            <EditIcon />
+        </IconButton>}
+
+        <IconButton
+            data-testid="button-remove"
             aria-label="Remove"
             onClick={() => { if(onRemove) onRemove(item.value); }}
             size="small"

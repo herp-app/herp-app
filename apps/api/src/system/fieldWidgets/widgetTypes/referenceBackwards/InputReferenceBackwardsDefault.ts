@@ -1,4 +1,5 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const InputReferenceBackwardsDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.62bab7138aa7ae27d6c61e85",
@@ -10,6 +11,7 @@ const InputReferenceBackwardsDefault: IFieldWidgetType = {
     label: "Reference Select Box",
     multiple: true,
     configurationSchema: {
+        hideLabel: widgetPreset.hideLabel,
         labelField: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
@@ -66,6 +68,22 @@ const InputReferenceBackwardsDefault: IFieldWidgetType = {
                 type: "Form",
             },
             optional: true,
+        },
+        createDefaults: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "keyValue",
+            name: "createDefaults",
+            label: "Create Defaults",
+            description: "Seed values for the create form. Keys are field names of the referenced entity; values may use expressions resolved in the hosting form's scope, e.g. {{context(formValues:/product)}}. The backwards reference field itself is always seeded with the hosting record.",
+            optional: true,
+            items: {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "string",
+                name: "value",
+                label: "Value",
+            },
         },
     },
 };

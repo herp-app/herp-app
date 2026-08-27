@@ -63,6 +63,11 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                         actionRef={actionRef}
                         closeRef={ref}
                         values={loadedValues}
+                        // Publish the modal form's LIVE values under its own
+                        // scope (the modal's DataContextProvider), so pills
+                        // like {{context(formValues:/product)}} on its fields
+                        // resolve against THIS form and update while typing.
+                        contextKey="formValues"
                         onSubmit={async (values, dispatch) => {
                             let valuesToSend: any = {
                                 ...values,

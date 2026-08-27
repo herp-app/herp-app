@@ -1,6 +1,6 @@
 import type { TabPanelProps } from "@mui/lab";
 import type { IFieldReferenceBackwardsViewFormConfiguration } from "./FieldReferenceBackwardsViewForm";
-import type { IFieldReferenceBackwards } from "herp-types";
+import type { IFieldReferenceBackwards, IValues } from "herp-types";
 import type { FormActionRef } from "../../../../forms/FormAction";
 import { TabContext, TabPanel } from "@mui/lab";
 import { Tab, Tabs } from "@mui/material";
@@ -8,6 +8,7 @@ import { Box } from "@mui/system";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../../../translation/Translation";
 import { Modal } from "../../../../../app/modal/Modal";
+import { DataContextProvider } from "../../../../../app/dataContext/DataContext";
 import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceBackwardsSelectionView from "./ReferenceBackwardsSelectionView";
 import { styled } from '@mui/material/styles';
@@ -19,11 +20,19 @@ type Props = {
     handleClose: () => void
     configuration: IFieldReferenceBackwardsViewFormConfiguration;
     onSelect: (value: string) => void;
+    /** Called after the edit form saved — the record is already linked, so the
+     *  caller must NOT re-add the reference (unlike onSelect). */
+    onEdited?: (value: string) => void;
+    /** The record the edit tab loads; without it the edit tab is not offered. */
+    editContentId?: string;
+    /** Initial values for the create form — the caller seeds the forward
+     *  reference (host record) plus its resolved `createDefaults`. */
+    seedValues?: IValues;
     /**
      * Open directly on this tab; the caller's per-action buttons pick it so no
      * in-modal chooser step is needed. Defaults to "select".
      */
-    initialAction?: "select" | "create";
+    initialAction?: "select" | "create" | "edit";
 }
 
 const TabPanelDialog = styled(TabPanel)<TabPanelProps>(({ theme }) => ({
@@ -40,8 +49,15 @@ const TabPanelDialog = styled(TabPanel)<TabPanelProps>(({ theme }) => ({
 
 export default function ReferenceBackwardsSelectionModal (props: Props) {
     const t = useT();
-    const { open, handleClose, title, configuration, onSelect, referenceBackwardsField, initialAction } = props;
-    const defaultTab = initialAction === "create" && configuration.createForm ? "create" : "select";
+    const { open, handleClose, title, configuration, onSelect, onEdited, editContentId, seedValues, referenceBackwardsField, initialAction } = props;
+    // Contract from the widget's configurationSchema: no selectView configured
+    // means selecting existing entries is not possible (no auto-view fallback).
+    const selectEnabled = Boolean(configuration.selectView);
+    const defaultTab = initialAction === "create" && configuration.createForm ? "create"
+        : initialAction === "edit" && configuration.editForm && editContentId ? "edit"
+        : selectEnabled ? "select"
+        : configuration.createForm ? "create"
+        : "select";
     const [activeTab, setActiveTab] = useState(defaultTab);
     // The select view only reports its selection; committing happens through
     // the modal's top-right Apply so the action isn't offered twice.
@@ -62,7 +78,8 @@ export default function ReferenceBackwardsSelectionModal (props: Props) {
       };
 
     // Apply commits the active tab's action: the pending selection on the
-    // select tab, a form submit on create (its own save button is hidden).
+    // select tab, a form submit on create/edit (their own save buttons are
+    // hidden).
     const apply = () => {
         if (activeTab === "select") {
             if (selected) {
@@ -79,47 +96,54 @@ export default function ReferenceBackwardsSelectionModal (props: Props) {
         size="xl"
         onApply={apply}
         onClose={handleClose}
-        applyLabel={activeTab === "create" ? t("Create") : undefined}
+        applyLabel={activeTab === "create" ? t("Create") : activeTab === "edit" ? t("Update") : undefined}
     >
     <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
     <TabContext value={activeTab}>
+        {/**
+         * Own data-context scope (mirrors ReferenceSelectionModal): the
+         * modal-hosted form publishes its `formValues` into THIS instance
+         * instead of clobbering — and on unmount clearing — the hosting
+         * form's context.
+         */}
+        <DataContextProvider contextName="referenceBackwardsSelection">
 
-        <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-            <Tabs value={activeTab} onChange={handleChange} aria-label="basic tabs example">
-            {configuration.createForm && <Tab label={t("Create")} value="create" />}
-            {<Tab label={t("Select from list")} value="select"  />}
-            </Tabs>
-        </Box>
+            <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
+                <Tabs value={activeTab} onChange={handleChange} aria-label="basic tabs example">
+                {configuration.createForm && <Tab label={t("Create")} value="create" />}
+                {configuration.editForm && editContentId && <Tab label={t("Edit")} value="edit" />}
+                {selectEnabled && <Tab label={t("Select from list")} value="select"  />}
+                </Tabs>
+            </Box>
 
-        {configuration.createForm && <TabPanelDialog value="create">
-            <ReferenceSelectionForm
-                formId={configuration.createForm}
-                onChange={onSelect}
-                actionRef={submitRef}
-            />
-        </TabPanelDialog>}
+            {configuration.createForm && <TabPanelDialog value="create">
+                <ReferenceSelectionForm
+                    formId={configuration.createForm}
+                    onChange={onSelect}
+                    actionRef={submitRef}
+                    seedValues={seedValues}
+                />
+            </TabPanelDialog>}
 
-        {/* {configuration.editForm && value && <TabPanelDialog value="edit">
-            <ReferenceSelectionForm
-                formId={configuration.editForm} 
-                handleClose={handleClose} 
-                onChange={onChange}
-                contentId={value}
-            />
-        </TabPanelDialog>} */}
+            {configuration.editForm && editContentId && <TabPanelDialog value="edit">
+                <ReferenceSelectionForm
+                    formId={configuration.editForm}
+                    onChange={onEdited ? onEdited : onSelect}
+                    contentId={editContentId}
+                    actionRef={submitRef}
+                />
+            </TabPanelDialog>}
 
+            {selectEnabled && <TabPanelDialog value="select">
+                <ReferenceBackwardsSelectionView
+                    viewId={configuration.selectView}
+                    onSelectionChange={setSelected}
+                    value={undefined}
+                    referenceBackwardsField={referenceBackwardsField}
+                />
+            </TabPanelDialog>}
 
-
-        <TabPanelDialog value="select">
-            <ReferenceBackwardsSelectionView
-                viewId={configuration.selectView}
-                onSelectionChange={setSelected}
-                value={undefined}
-                referenceBackwardsField={referenceBackwardsField}
-            />
-        </TabPanelDialog>
-
-
+        </DataContextProvider>
     </TabContext>
   </Box>
   </Modal>
