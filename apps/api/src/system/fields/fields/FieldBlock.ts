@@ -294,11 +294,16 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
     }
 
     public getDefinition(): IFieldBlock {
+        // The Schema constructor injects a synthetic `_hid` FieldHid with a
+        // fresh random hid on every instantiation. It is not part of the
+        // configured fields and must not be serialized — the designer would
+        // treat the unstable hid as a brand-new field and try to create it.
+        const { _hid, ...fields } = this._fields.getDefinition();
         return {
             ...super.getDefinition(),
             fieldType: FieldBlock.fieldType,
             defaultValue: this.defaultValue,
-            fields: this._fields.getDefinition(),
+            fields,
         };
     }
 

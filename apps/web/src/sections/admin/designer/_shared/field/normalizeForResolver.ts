@@ -66,7 +66,11 @@ function walkField(
 
     const subSchema = (field as IField & { fields?: ISchema | Record<string, string> }).fields;
     if (subSchema && typeof subSchema === 'object') {
-        for (const val of Object.values(subSchema)) {
+        for (const [key, val] of Object.entries(subSchema)) {
+            // `_hid` is the reserved key of the schema-injected synthetic hid
+            // field (unstable random hid per serialization) — never a real
+            // sub-field, so it must not enter the resolver/baseline.
+            if (key === '_hid') continue;
             if (isEmbeddedField(val)) walkField(val as IField, fields, widgets);
         }
     }

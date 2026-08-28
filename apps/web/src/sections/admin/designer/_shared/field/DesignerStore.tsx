@@ -694,6 +694,10 @@ function normalizeFieldShallow(
     if (subSchema && typeof subSchema === 'object') {
         const replaced: Record<string, string> = {};
         for (const [key, val] of Object.entries(subSchema)) {
+            // Reserved key of the schema-injected synthetic hid field
+            // (unstable random hid per serialization) — never a real
+            // sub-field; keeping it would surface a phantom create op.
+            if (key === '_hid') continue;
             if (isEmbeddedField(val)) {
                 const child = val as IField;
                 const childHid = String(child._hid);
@@ -746,6 +750,9 @@ function normalizeFieldRecursive(
     if (subSchema && typeof subSchema === 'object') {
         const replaced: Record<string, string> = {};
         for (const [key, val] of Object.entries(subSchema)) {
+            // Reserved key of the schema-injected synthetic hid field —
+            // see normalizeFieldShallow.
+            if (key === '_hid') continue;
             if (isEmbeddedField(val)) {
                 const child = normalizeFieldRecursive(val as IField, fieldsAcc, widgetsAcc);
                 fieldsAcc[String(child._hid)] = child;
