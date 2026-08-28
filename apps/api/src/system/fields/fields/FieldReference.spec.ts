@@ -34,6 +34,20 @@ describe('FieldReference Tests', () => {
         },
     };
 
+    it('should declare the reference settings with a filter-typed filter setting', () => {
+        // The designer's field editor renders `reference.filter` through the
+        // real filter builder — that hinges on this definition arriving with
+        // `fieldType: "filter"` (SchemaStarter meta carry-over).
+        const definition = FieldReference.schema.getDefinition();
+        const reference = definition.reference as typeof definition.reference & { fields?: Record<string, typeof definition.reference> };
+
+        expect(reference.fieldType).toBe('document');
+        expect(reference.fields?.type.fieldType).toBe('reference');
+        expect((reference.fields?.type as { reference?: { type: string } }).reference).toEqual({ type: 'Entity' });
+        expect(reference.fields?.filter.fieldType).toBe('filter');
+        expect(reference.fields?.filter.optional).toBe(true);
+    });
+
     it('should validate data', async () => {
         const field = new FieldReference(fieldConfiguration);
         

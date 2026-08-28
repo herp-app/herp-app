@@ -50,8 +50,18 @@ export default class FieldReference extends Field {
                     fieldType: "reference", 
                     reference: {type: "Entity"}
                 }),
+                // JSON-serialized IFilter string; condition values may hold
+                // `{{...}}` herp-expressions resolved client-side at runtime.
+                // The designer renders this through the real filter builder
+                // and derives `filterSchema` LIVE from the sibling
+                // `reference.type` (see ReferenceChooserButton). Deliberately
+                // NO `bindSetting: { from: "reference.type", into: "filterSchema" }`
+                // here: bindDependentSettings hides a bound setting while its
+                // source is empty, which would drop this definition — and with
+                // it the form atom carrying a stored filter — whenever
+                // `reference.type` is not set yet.
                 filter: Joi.string().optional().label("Filter").meta({
-                    fieldType: "filter", 
+                    fieldType: "filter",
                 }),
             }),
         })
