@@ -148,9 +148,13 @@ export function collectSlotIdsByPath(region: ILayoutRegion, prefix = 'root'): Ma
  * For each path present in BOTH trees with a different ID, emit a rename
  * `oldId → newId`. Returns an empty record if nothing changed.
  *
- * Heuristic: stable for plain slot renames. Concurrent rename + reorder of
- * the same slot is detected as remove+add (the path itself shifts) and falls
- * back to the "last slot" handling — acceptable for the rare combined-edit case.
+ * Heuristic: stable for plain slot renames. Inserting/removing a slot shifts
+ * the paths of all following slots, which puts an EXISTING id at a compared
+ * path — that is a move, not a rename, so a pair only counts when the old id
+ * vanished from the tree AND the new id did not exist before. Concurrent
+ * rename + reorder of the same slot is detected as remove+add (the path
+ * itself shifts) and falls back to the "last slot" handling — acceptable for
+ * the rare combined-edit case.
  */
 export function computeSlotRenames(
     prev: ILayoutRegion,
@@ -158,12 +162,14 @@ export function computeSlotRenames(
 ): Record<string, string> {
     const prevByPath = collectSlotIdsByPath(prev);
     const nextByPath = collectSlotIdsByPath(next);
+    const prevIds = new Set(prevByPath.values());
+    const nextIds = new Set(nextByPath.values());
     const renames: Record<string, string> = {};
     for (const [path, prevId] of prevByPath) {
         const nextId = nextByPath.get(path);
-        if (nextId !== undefined && nextId !== prevId) {
-            renames[prevId] = nextId;
-        }
+        if (nextId === undefined || nextId === prevId) continue;
+        if (nextIds.has(prevId) || prevIds.has(nextId)) continue;
+        renames[prevId] = nextId;
     }
     return renames;
 }

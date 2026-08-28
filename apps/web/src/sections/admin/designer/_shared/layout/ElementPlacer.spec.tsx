@@ -45,6 +45,17 @@ const ROOT_THREE_RENAMED_FIRST: ILayoutRegion = {
     ],
 };
 
+const ROOT_THREE_WITH_INSERT: ILayoutRegion = {
+    id: 'root',
+    layout: 'stack',
+    elements: [
+        { slot: { id: 'a' } },
+        { slot: { id: 'inserted' } }, // new slot in the middle — shifts b/c paths
+        { slot: { id: 'b' } },
+        { slot: { id: 'c' } },
+    ],
+};
+
 interface ApiHandles {
     placerDispatch: (a: ElementPlacerAction) => void;
     layoutDispatch: (a: LayoutDesignerAction) => void;
@@ -113,5 +124,19 @@ describe('ElementPlacer', () => {
         expect(s.elements.map((e) => e.id)).toEqual(['e1']);
         expect(s.slotAssignments['renamed-a']).toEqual(['e1']);
         expect(s.slotAssignments.c ?? []).toEqual([]);
+    });
+
+    it('inserting a slot in the middle keeps elements in their original slots', () => {
+        const { placerDispatch, layoutDispatch, getState } = setup(ROOT_THREE_SLOTS);
+        placerDispatch({ type: 'PLACED_SET', element: { id: 'e1', label: 'A' } });
+        placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'b', elementId: 'e1' });
+
+        // Insert a new slot before 'b'. The path shift must NOT be read as a
+        // rename b→inserted — 'b' still exists, its elements stay on 'b'.
+        layoutDispatch({ type: 'ROOT_UPDATE', root: ROOT_THREE_WITH_INSERT });
+
+        const s = getState();
+        expect(s.slotAssignments.b).toEqual(['e1']);
+        expect(s.slotAssignments.inserted ?? []).toEqual([]);
     });
 });
