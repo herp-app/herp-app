@@ -448,6 +448,15 @@ export function useActiveTab(): ITab | undefined {
     return useAtomValue(activeTabAtom);
 }
 
+/** Look up a tab by id — e.g. the tab a component is rendered in (via TabIdContext). */
+export function useTabById(tabId: string | null): ITab | undefined {
+    const derived = useMemo(() => atom((get) => {
+        if (!tabId) return undefined;
+        return get(tabAtom).tabs.find(t => t.id === tabId);
+    }), [tabId]);
+    return useAtomValue(derived);
+}
+
 export function useActiveTabForPanel(panelId: string): ITab | undefined {
     const derived = useMemo(() => atom((get) => {
         const state = get(tabAtom);

@@ -1,6 +1,6 @@
 import type { IMenu, IValues, IEntity, IDisplay } from "herp-types";
 import { useAtomValue, useSetAtom } from "jotai";
-import { tabAtom, useActiveTab, runWillNavigateHooks } from "./TabContext";
+import { tabAtom, useActiveTab, useTabById, useTabId, runWillNavigateHooks } from "./TabContext";
 import { getTabMenuHid } from "./ITab";
 import { useDataContextSet, useDataContextClear } from "../dataContext/DataContext";
 import { personaAtom } from "../AppContext";
@@ -25,6 +25,13 @@ function isDirectChildMenu(targetMenu: IMenu, currentMenuHid: string): boolean {
 export default function useTabNavigate() {
     const dispatch = useSetAtom(tabAtom);
     const activeTab = useActiveTab();
+    // Tab this hook is rendered in (via TabIdContext). Links INSIDE a pane
+    // must navigate their own pane — first focus it, then navigate —
+    // regardless of which panel is globally active. Surfaces outside any tab
+    // (sidebar menu tree, app bar, command palette) have no TabIdContext and
+    // fall back to the active tab, as before.
+    const sourceTabId = useTabId();
+    const sourceTab = useTabById(sourceTabId);
     const activePersona = useAtomValue(personaAtom);
     const allMenus = useAtomValue(menusAtom);
     const [, setDelete] = useDataContextSet("delete");
@@ -38,10 +45,22 @@ export default function useTabNavigate() {
     /** Clone menu action so it can be safely mutated */
     const cloneAction = (menu: IMenu) => structuredClone(menu.action);
 
-    /** Get the active tab */
-    const getRawTab = () => activeTab ?? null;
+    /** Tab the navigation applies to: the source tab when inside a pane, else the active tab */
+    const getRawTab = () => sourceTab ?? activeTab ?? null;
 
-    /** Run willNavigate hooks for the active tab only */
+    /**
+     * Focus the source tab's panel BEFORE navigating, so the reducer's
+     * active-panel based actions (TAB_NAVIGATE, TAB_NAV_BACK, TAB_OPEN,
+     * TAB_OPEN_IN_SPLIT) target the pane the interaction happened in.
+     * No-op outside a tab context.
+     */
+    const focusSourcePanel = () => {
+        if (sourceTab) {
+            dispatch({ type: "PANEL_FOCUS", panelId: sourceTab.panelId });
+        }
+    };
+
+    /** Run willNavigate hooks for the navigation's tab only */
     const runHooks = (callback: () => void) => {
         const rawTab = getRawTab();
         if (!rawTab) { callback(); return; }
@@ -53,6 +72,7 @@ export default function useTabNavigate() {
      * Determines push/replace/pop based on menu hierarchy.
      */
     const go = (menu: IMenu, item?: { _hid: string }, opts?: { personaHid?: string; prefill?: IValues }) => {
+        focusSourcePanel();
         const action = cloneAction(menu);
 
         if (action.custom) {
@@ -224,6 +244,7 @@ export default function useTabNavigate() {
         const action = { _hid: "", display: { _hid: displayHid, type: "display", bundle, name: entityName } } as IMenu["action"];
         const target = opts?.target ?? "newTab";
         if (target === "sameTab") {
+            focusSourcePanel();
             setContentId({ contentId });
             runHooks(() => {
                 dispatch({
@@ -236,6 +257,7 @@ export default function useTabNavigate() {
             });
             return;
         }
+        focusSourcePanel();
         dispatch({
             type: target === "newPane" ? "TAB_OPEN_IN_SPLIT" : "TAB_OPEN",
             action,
@@ -255,6 +277,7 @@ export default function useTabNavigate() {
      * in the tab's navStack.
      */
     const goCustom = (customId: string) => {
+        focusSourcePanel();
         runHooks(() => {
             dispatch({
                 type: "TAB_NAVIGATE",
@@ -268,6 +291,7 @@ export default function useTabNavigate() {
      * Navigate back in the navStack to a specific index.
      */
     const back = (toIndex: number) => {
+        focusSourcePanel();
         dispatch({ type: "TAB_NAV_BACK", toIndex });
     };
 
@@ -275,6 +299,7 @@ export default function useTabNavigate() {
      * Open a menu in a new tab in the active panel.
      */
     const openInNewTab = (menu: IMenu, opts?: { personaHid?: string; item?: { _hid: string }; focus?: boolean }) => {
+        focusSourcePanel();
         dispatch({
             type: "TAB_OPEN",
             action: cloneAction(menu),
@@ -289,6 +314,7 @@ export default function useTabNavigate() {
      * Open a menu in a new split panel.
      */
     const openInSplit = (menu: IMenu, opts?: { personaHid?: string; item?: { _hid: string }; focus?: boolean }) => {
+        focusSourcePanel();
         dispatch({
             type: "TAB_OPEN_IN_SPLIT",
             action: cloneAction(menu),
