@@ -1,5 +1,6 @@
 import type { IField, IFilter, ISchema } from "herp-types";
 import { useMemo } from "react";
+import { FILTER_STARTS_WITH_OPERATOR, offersStartsWithOperator } from "herp-types";
 import { t } from "../../translation/Translation";
 
 export interface FieldOption {
@@ -36,60 +37,92 @@ export interface FilterSchemaInfo {
  * }
  */
 export function useFilterSchema(filterSchema: IFilter | undefined): FilterSchemaInfo {
-    return useMemo(() => {
-        const filterFields = getFilterSchemaFields(filterSchema);
+    return useMemo(() => buildFilterSchemaInfo(filterSchema), [filterSchema]);
+}
 
-        const fieldOptions: FieldOption[] = [];
+/** Pure worker behind {@link useFilterSchema} — extracted for spec coverage. */
+export function buildFilterSchemaInfo(filterSchema: IFilter | undefined): FilterSchemaInfo {
+    const filterFields = getFilterSchemaFields(filterSchema);
 
-        if (filterFields) {
-            for (const [path, field] of Object.entries(filterFields)) {
-                if (path.startsWith("_")) continue;
-                if (!field || typeof field !== "object" || !("fields" in field)) continue;
+    const fieldOptions: FieldOption[] = [];
 
-                const rawLabel = (field as IField).label ?? path;
-                const label = resolveLabel(rawLabel);
-                // Explicit group on the block field wins (keeps the label a
-                // plain path/name); otherwise the "Group - Label" convention.
-                const explicitGroup = (field as IField & { group?: unknown }).group;
-                const labelParts = label.split(" - ");
-                const group = typeof explicitGroup === "string"
-                    ? explicitGroup
-                    : labelParts.length > 1 ? labelParts.slice(0, -1).join(" - ") : "";
+    if (filterFields) {
+        for (const [path, field] of Object.entries(filterFields)) {
+            if (path.startsWith("_")) continue;
+            if (!field || typeof field !== "object" || !("fields" in field)) continue;
 
-                fieldOptions.push({
-                    path,
-                    label,
-                    fieldType: extractInnerFieldType(field as IField),
-                    group,
-                });
-            }
+            const rawLabel = (field as IField).label ?? path;
+            const label = resolveLabel(rawLabel);
+            // Explicit group on the block field wins (keeps the label a
+            // plain path/name); otherwise the "Group - Label" convention.
+            const explicitGroup = (field as IField & { group?: unknown }).group;
+            const labelParts = label.split(" - ");
+            const group = typeof explicitGroup === "string"
+                ? explicitGroup
+                : labelParts.length > 1 ? labelParts.slice(0, -1).join(" - ") : "";
+
+            fieldOptions.push({
+                path,
+                label,
+                fieldType: extractInnerFieldType(field as IField),
+                group,
+            });
+        }
+    }
+
+    // Unknown paths fall back to the schema's wildcard block when one is
+    // declared (freeSolo field paths) — declared paths keep their block.
+    const getBlockField = (fieldPath: string): IField | undefined =>
+        (filterFields?.[fieldPath] ?? filterFields?.[FILTER_DEFAULT_FIELD_KEY]) as IField | undefined;
+
+    // The VIRTUAL "starts with" operator rides along wherever the block offers
+    // `$regex` on a string-ish field: it reuses the $regex value field (plain
+    // string input) and is stored as an anchored `$regex` by the converter —
+    // the schema itself never declares it (see FILTER_STARTS_WITH_OPERATOR).
+    const startsWithSourceField = (blockField: IField | undefined): IField | undefined => {
+        const regexField = (blockField?.fields as ISchema | undefined)?.["$regex"] as IField | undefined;
+        if (!regexField || !offersStartsWithOperator(regexField.fieldType)) return undefined;
+        return regexField;
+    };
+
+    const getOperatorsForField = (fieldPath: string): OperatorOption[] => {
+        const blockField = getBlockField(fieldPath);
+        if (!blockField?.fields) return [];
+
+        const operators = Object.entries(blockField.fields as ISchema)
+            .filter(([key]) => key.startsWith("$") && key !== "$not")
+            .map(([key, field]) => ({
+                key,
+                label: t((field as IField).label ?? key),
+            }));
+
+        if (startsWithSourceField(blockField)) {
+            const regexIndex = operators.findIndex(op => op.key === "$regex");
+            operators.splice(regexIndex + 1, 0, {
+                key: FILTER_STARTS_WITH_OPERATOR.key,
+                label: t(FILTER_STARTS_WITH_OPERATOR.label),
+            });
         }
 
-        // Unknown paths fall back to the schema's wildcard block when one is
-        // declared (freeSolo field paths) — declared paths keep their block.
-        const getBlockField = (fieldPath: string): IField | undefined =>
-            (filterFields?.[fieldPath] ?? filterFields?.[FILTER_DEFAULT_FIELD_KEY]) as IField | undefined;
+        return operators;
+    };
 
-        const getOperatorsForField = (fieldPath: string): OperatorOption[] => {
-            const blockField = getBlockField(fieldPath);
-            if (!blockField?.fields) return [];
+    const getValueField = (fieldPath: string, operator: string): IField | undefined => {
+        const blockField = getBlockField(fieldPath);
+        if (!blockField?.fields) return undefined;
+        if (operator === FILTER_STARTS_WITH_OPERATOR.key) {
+            const regexField = startsWithSourceField(blockField);
+            if (!regexField) return undefined;
+            return {
+                ...regexField,
+                name: FILTER_STARTS_WITH_OPERATOR.name,
+                label: FILTER_STARTS_WITH_OPERATOR.label,
+            };
+        }
+        return (blockField.fields as ISchema)[operator] as IField | undefined;
+    };
 
-            return Object.entries(blockField.fields as ISchema)
-                .filter(([key]) => key.startsWith("$") && key !== "$not")
-                .map(([key, field]) => ({
-                    key,
-                    label: t((field as IField).label ?? key),
-                }));
-        };
-
-        const getValueField = (fieldPath: string, operator: string): IField | undefined => {
-            const blockField = getBlockField(fieldPath);
-            if (!blockField?.fields) return undefined;
-            return (blockField.fields as ISchema)[operator] as IField | undefined;
-        };
-
-        return {fieldOptions, getOperatorsForField, getValueField};
-    }, [filterSchema]);
+    return {fieldOptions, getOperatorsForField, getValueField};
 }
 
 /**

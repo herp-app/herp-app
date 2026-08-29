@@ -228,4 +228,24 @@ describe("buildReferenceSearchFilter", () => {
         // rejects it, which is exactly why the portable form exists.
         expect(() => new Query({ name: { $regex: "(?i)ord" } }).find(docs).count()).toThrow();
     });
+
+    it("carries a starts-with condition from the reference field's `filter` config through the merge", () => {
+        // The filter builder's virtual "starts with" operator stores the
+        // portable anchored `{ $regex: "^<escaped>" }` — resolved into the
+        // base filter of the picker's list request, it must merge with the
+        // label search untouched and keep its literal prefix semantics.
+        const base: IFilter = { _hid: "", fields: { name: { $regex: "^a\\.b" } } };
+        const filter = buildReferenceSearchFilter({ base, term: "print", labelField: "label" });
+        expect(filter?.fields).toEqual({ $and: [
+            { name: { $regex: "^a\\.b" } },
+            { $or: [{ label: { $regex: "print", $options: "i" } }] },
+        ] });
+
+        const docs = [
+            { name: "a.b one", label: "Print file" },
+            { name: "aXb two", label: "Print file" },
+            { name: "a.b three", label: "Layout" },
+        ];
+        expect(new Query(filter?.fields ?? {}).find(docs).count()).toBe(1);
+    });
 });

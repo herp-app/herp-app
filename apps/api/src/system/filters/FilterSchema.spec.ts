@@ -1,4 +1,5 @@
 import { Query } from "mingo";
+import { buildStartsWithRegex } from "herp-types";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import Schema from "../schemas/Schema.js";
 import FilterSchema from "./FilterSchema.js";
@@ -125,6 +126,42 @@ describe("Testing FilterSchema", () => {
         const docs = [{ title: "Orders" }, { title: "Articles" }];
         expect(new Query(built.fields).find(docs).count()).toBe(1);
         expect(new Query(built.fields).find([{ title: "unrelated" }]).count()).toBe(0);
+    });
+
+    it("accepts the builder's anchored starts-with $regex on a string field, untouched and alongside a reference condition", async () => {
+
+        const schema = new Schema("Test").load({
+            title: ConfigurationGenerator.fields.fieldString(),
+            owner: {
+                ...ConfigurationGenerator.fields.fieldReference({ type: "Content__system__users" }),
+                name: "owner", label: "Owner", optional: true,
+            },
+        });
+
+        const filterSchema = new FilterSchema(schema);
+        const ownerHid = "Content__system__users.60225da27a5b7d4bff0bf500";
+
+        // The filter builder's virtual "starts with" operator stores the
+        // portable anchored `{ $regex: "^<escaped literal>" }` — no
+        // $startsWith ever reaches the wire. "filter"-mode validation must
+        // pass the pattern through VERBATIM (escaping of metacharacters like
+        // "." and "(" included) and must not disturb sibling conditions:
+        // the reference $eq stays the plain hid string at schema level (the
+        // adapter's hid→ObjectId rewrite keys off fieldType "reference" and
+        // never off a $regex on a string field).
+        const flat = { fields: {
+            title: { $regex: buildStartsWithRegex("a.b(c)") },
+            owner: { $eq: ownerHid },
+        } };
+        const built = filterSchema.build(flat as unknown as IFilter).cloneValues();
+        expect(built.fields.title).toEqual({ $regex: "^a\\.b\\(c\\)" });
+        expect(built.fields.owner).toEqual({ $eq: ownerHid });
+        expect(typeof (built.fields.owner as { $eq: unknown }).$eq).toBe("string");
+
+        // Starts-with semantics on the mingo-backed in-memory lists: literal
+        // prefix match, anchored — no substring or wildcard interpretation.
+        const docs = [{ title: "a.b(c) print" }, { title: "aXb(c) print" }, { title: "x a.b(c)" }];
+        expect(new Query({ title: built.fields.title }).find(docs).count()).toBe(1);
     });
 
 

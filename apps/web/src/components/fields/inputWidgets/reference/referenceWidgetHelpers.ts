@@ -1,4 +1,5 @@
 import type { IFilter, IFilterFields, IValues } from 'herp-types';
+import { escapeRegexLiteral } from 'herp-types';
 import { getHid, getLabelKey } from '../../../../utils/helper';
 
 /**
@@ -31,9 +32,10 @@ export function referenceOptionValue(item: IValues, valueKey?: string): string {
     return getHid(item);
 }
 
-/** Escape regex metacharacters so the raw input matches literally. */
+/** Escape regex metacharacters so the raw input matches literally —
+ *  delegates to the SHARED herp-types helper the filter builders use too. */
 export function escapeRegexTerm(term: string): string {
-    return term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return escapeRegexLiteral(term);
 }
 
 /**

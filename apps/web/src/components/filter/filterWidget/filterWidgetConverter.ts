@@ -1,5 +1,35 @@
 import type { IFilter, IFilterFields } from "herp-types";
+import { FILTER_STARTS_WITH_OPERATOR, buildStartsWithRegex, parseStartsWithRegexPrefix } from "herp-types";
+import { hasExpressions } from "herp-expressions";
 import { createCondition, createGroup, isFilterCondition, isFilterGroup, type FilterCondition, type FilterGroup, type FilterNode } from "./types";
+
+/**
+ * The stored wire shape of a virtual "starts with" condition: the portable
+ * anchored `{ $regex: "^…" }`. Literal prefixes are regex-escaped so the input
+ * matches literally; a prefix carrying a `{{…}}` data-input expression is
+ * stored UNESCAPED (escaping the braces would break pill resolution — regex
+ * metacharacters around/inside the resolved value then behave exactly like
+ * they do in a contains condition today). No `$options`, consistent with the
+ * builder's contains: case behavior follows each backend's `$regex` handling.
+ */
+function startsWithOperatorValue(value: unknown): { $regex: string } {
+    const prefix = String(value);
+    return { $regex: hasExpressions(prefix) ? `^${prefix}` : buildStartsWithRegex(prefix) };
+}
+
+/**
+ * Inverse mapping for LOADING stored filters: the "starts with" prefix when an
+ * anchored `$regex` pattern is a pure escaped literal (unescaped) or a `{{…}}`
+ * expression remainder (verbatim); undefined for every other pattern — those
+ * keep rendering as the raw `$regex`/contains condition, never destroyed.
+ */
+function startsWithPrefixFromRegex(pattern: string): string | undefined {
+    const literal = parseStartsWithRegexPrefix(pattern);
+    if (literal !== undefined) return literal;
+    const remainder = pattern.slice(1);
+    if (pattern.startsWith("^") && hasExpressions(remainder)) return remainder;
+    return undefined;
+}
 
 /**
  * Converts the internal FilterGroup state tree into an IFilter object.
@@ -27,7 +57,9 @@ function groupToFilterFields(group: FilterGroup): IFilterFields | undefined {
     for (const condition of completeConditions) {
         const path = condition.fieldPath!.replaceAll("/", ".");
         const existing = mergedConditions[path];
-        const operatorValue = {[condition.operator!]: condition.value};
+        const operatorValue = condition.operator === FILTER_STARTS_WITH_OPERATOR.key
+            ? startsWithOperatorValue(condition.value)
+            : {[condition.operator!]: condition.value};
 
         if (existing && typeof existing === "object" && !Array.isArray(existing)) {
             mergedConditions[path] = {...existing, ...operatorValue};
@@ -102,6 +134,21 @@ function parseFilterFields(fields: IFilterFields, defaultOperator: "and" | "or")
         } else if (value && typeof value === "object" && !Array.isArray(value)) {
             // Field condition: split each operator into its own condition
             for (const [operator, opValue] of Object.entries(value)) {
+                // A recognizable anchored $regex renders as the virtual
+                // "starts with" operator with the plain prefix in the input.
+                // Skipped when an $options companion is present — that pair is
+                // a hand-crafted regex condition and stays raw/honest.
+                if (operator === "$regex" && typeof opValue === "string" && !("$options" in value)) {
+                    const prefix = startsWithPrefixFromRegex(opValue);
+                    if (prefix !== undefined) {
+                        children.push(createCondition({
+                            fieldPath: key,
+                            operator: FILTER_STARTS_WITH_OPERATOR.key,
+                            value: prefix,
+                        }));
+                        continue;
+                    }
+                }
                 children.push(createCondition({
                     fieldPath: key,
                     operator,

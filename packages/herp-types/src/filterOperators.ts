@@ -71,6 +71,75 @@ export const FILTER_REGEX_OPTIONS_FIELD = { name: "options", label: "Regex optio
 export const FILTER_NOT_FIELD = { name: "not", label: "Not" } as const;
 
 /**
+ * VIRTUAL "starts with" operator for string-typed condition builders. UI-only:
+ * the builder offers it next to `$regex`/contains, but it is STORED as the
+ * portable anchored `{ $regex: "^<escaped literal>" }` (see
+ * {@link buildStartsWithRegex}) — it never travels on the wire, so it is
+ * deliberately NOT part of {@link FilterOperatorKey} and never appears in
+ * "filter"-mode validation schemas. Like the builder's contains it carries no
+ * `$options`, so case behavior follows each backend exactly as `$regex` does.
+ */
+export const FILTER_STARTS_WITH_OPERATOR = {
+    key: "$startsWith",
+    name: "startsWith",
+    label: "starts with",
+} as const;
+
+/**
+ * True when condition builders offer the virtual "starts with" operator for a
+ * field of `fieldType`: exactly the types whose "form"-mode set offers
+ * `$regex` (string-ish types) — startsWith rides along with contains.
+ */
+export function offersStartsWithOperator(fieldType: string | undefined): boolean {
+    if (fieldType === undefined) return false;
+    return (FILTER_OPERATOR_KEYS_PER_FIELD_TYPE[fieldType] ?? FALLBACK_FILTER_OPERATOR_KEYS).includes("$regex");
+}
+
+const REGEX_METACHARACTERS = "\\^$.*+?()[]{}|";
+
+/** Escape regex metacharacters so `text` matches literally inside a pattern. */
+export function escapeRegexLiteral(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * The stored `$regex` pattern for a "starts with" `prefix`: anchored, with the
+ * prefix escaped to match literally. Inverse of {@link parseStartsWithRegexPrefix}.
+ */
+export function buildStartsWithRegex(prefix: string): string {
+    return `^${escapeRegexLiteral(prefix)}`;
+}
+
+/**
+ * The literal prefix when `pattern` is an anchored PURE literal — `^` followed
+ * only by non-metacharacters and escapes {@link escapeRegexLiteral} produces —
+ * undefined otherwise (unescaped metacharacters, character-class escapes like
+ * `\d`, an empty remainder). Builders map only recognized patterns back to the
+ * virtual "starts with" operator; every other regex must keep rendering as the
+ * raw `$regex` condition so hand-written patterns are never destroyed.
+ */
+export function parseStartsWithRegexPrefix(pattern: string): string | undefined {
+    if (!pattern.startsWith("^") || pattern.length < 2) return undefined;
+    const remainder = pattern.slice(1);
+    let prefix = "";
+    for (let i = 0; i < remainder.length; i++) {
+        const char = remainder[i];
+        if (char === "\\") {
+            const next = remainder[i + 1];
+            // Only escapes of metacharacters are literal — `\d`, `\w`, … are classes.
+            if (next === undefined || !REGEX_METACHARACTERS.includes(next)) return undefined;
+            prefix += next;
+            i++;
+        } else if (REGEX_METACHARACTERS.includes(char)) {
+            return undefined;
+        } else {
+            prefix += char;
+        }
+    }
+    return prefix;
+}
+
+/**
  * Operator set per field type ("form" mode). Types not listed fall back to
  * {@link FALLBACK_FILTER_OPERATOR_KEYS}. Array order is the offered order.
  *
