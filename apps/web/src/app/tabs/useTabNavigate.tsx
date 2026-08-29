@@ -35,8 +35,6 @@ export default function useTabNavigate() {
     const activePersona = useAtomValue(personaAtom);
     const allMenus = useAtomValue(menusAtom);
     const [, setDelete] = useDataContextSet("delete");
-    const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
-    const clearContentId = useDataContextClear("contentId");
     // Pre-fill values for a create-form opened via a `link` action (already
     // resolved against the source context by the caller). Read by FormSection.
     const [, setPrefill] = useDataContextSet<IValues>("prefill");
@@ -139,11 +137,11 @@ export default function useTabNavigate() {
         }
 
         if (action.edit || action.display) {
-            if (item) {
-                setContentId({ contentId: item._hid.toString() });
-            } else {
-                clearContentId();
-            }
+            // No contentId side-write into the caller's DataContext here: the
+            // navStack entry carries it and TabContentBridge publishes it into
+            // the TARGET tab's own scope. Writing it at the caller (another
+            // pane, or the root when invoked outside any tab) leaks the record
+            // into unrelated tabs via the context chain fallback.
             runHooks(() => {
                 const rawTab = getRawTab();
                 // Check if this menu exists in the navStack (pop back)
@@ -245,7 +243,6 @@ export default function useTabNavigate() {
         const target = opts?.target ?? "newTab";
         if (target === "sameTab") {
             focusSourcePanel();
-            setContentId({ contentId });
             runHooks(() => {
                 dispatch({
                     type: "TAB_NAVIGATE",
@@ -296,6 +293,20 @@ export default function useTabNavigate() {
     };
 
     /**
+     * Pop one entry off the tab's own navStack ("Save & Back" et al.).
+     * Browser-history back (`navigate(-1)`) must NOT be used for this: the
+     * URL is global across panes, so popping it navigates whichever pane is
+     * active — after a pane switch that clobbers the wrong tab. No-op when
+     * the tab has no previous entry (form opened as the tab's root).
+     */
+    const backOne = () => {
+        const rawTab = getRawTab();
+        if (!rawTab || rawTab.navStack.length < 2) return;
+        focusSourcePanel();
+        dispatch({ type: "TAB_NAV_BACK", toIndex: rawTab.navStack.length - 2 });
+    };
+
+    /**
      * Open a menu in a new tab in the active panel.
      */
     const openInNewTab = (menu: IMenu, opts?: { personaHid?: string; item?: { _hid: string }; focus?: boolean }) => {
@@ -343,5 +354,5 @@ export default function useTabNavigate() {
         }
     };
 
-    return { go, goTarget, goToContent, goCustom, back, openInNewTab, openInSplit };
+    return { go, goTarget, goToContent, goCustom, back, backOne, openInNewTab, openInSplit };
 }

@@ -9,7 +9,7 @@ import { useDataContextById } from "../../../app/dataContext/DataContext";
 import { useRef, useState } from "react";
 import { LoadingButton } from "@mui/lab";
 import SaveIcon from '@mui/icons-material/Save';
-import { useNavigate } from "react-router-dom";
+import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import { useT } from "../../../components/translation/Translation";
 import Axios from "axios";
 import Config from "../../../Config";
@@ -34,7 +34,7 @@ const BundlesFormLoader= (props: Props & {contentId?: string}) => {
     const {data: values, remove: removeValues} = useConfiguration<IValues>(contentId ? `/bundles/${contentId}` : undefined);
     const actionRef = useRef<FormActionRef>(null);
     const [saving, setSaving] = useState(false);
-    const navigate = useNavigate();
+    const { backOne } = useTabNavigate();
     const notify = useSetAtom(addNotificationAtom);
 
 
@@ -59,7 +59,8 @@ const BundlesFormLoader= (props: Props & {contentId?: string}) => {
                                 setSaving(true); 
                                 actionRef.current.saved((success) => {
                                     if (success) {
-                                        navigate(-1);
+                                        setSaving(false);
+                                        backOne();
                                     } else {
                                         setSaving(false);
                                     }

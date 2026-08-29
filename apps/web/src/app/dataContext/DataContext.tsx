@@ -162,6 +162,20 @@ const useDataContextById = <T extends IValues>(id: string): T | undefined => {
     return useAtomValue(valueAtom);
 };
 
+/** Read values for a key from the OWN (innermost) instance only — no parent
+ *  fallback. Use when a key must not leak in from an outer scope: e.g. a
+ *  create-form must not adopt a `contentId` that an unrelated navigation
+ *  published at the root or in another pane's scope. */
+const useOwnDataContextById = <T extends IValues>(id: string): T | undefined => {
+    const instanceId = useActiveInstanceId();
+    const valueAtom = useMemo(() => atom((get): T | undefined => {
+        if (!instanceId) return undefined;
+        const instance = get(dataContextInstancesAtom)[instanceId];
+        return instance?.data[id]?.values as T | undefined;
+    }), [instanceId, id]);
+    return useAtomValue(valueAtom);
+};
+
 /** Read schema for a specific key. Walks the chain for parent fallback. */
 const useDataContextSchemaById = (id: string): ISchema | undefined => {
     const chain = useContext(DataContextChainContext);
@@ -459,6 +473,7 @@ export {
     useMergedDataContext,
     useDataContextHid,
     useDataContextById,
+    useOwnDataContextById,
     useDataContextSchemaById,
     useDataContentDispatch,
     DataContextProvider,

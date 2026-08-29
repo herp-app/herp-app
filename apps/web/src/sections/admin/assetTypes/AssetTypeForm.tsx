@@ -3,7 +3,7 @@ import type { FieldPath, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, L
 import { useRef, useState } from "react";
 import { LoadingButton } from "@mui/lab";
 import SaveIcon from "@mui/icons-material/Save";
-import { useNavigate } from "react-router-dom";
+import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import Axios from "axios";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
@@ -79,7 +79,7 @@ const AssetTypeFormLoader = ({ contentId }: { contentId?: string }) => {
     const { data: values, remove: removeValues } = useConfiguration<IValues>(contentId ? `/asset-types/${contentId}` : undefined);
     const actionRef = useRef<FormActionRef>(null);
     const [saving, setSaving] = useState(false);
-    const navigate = useNavigate();
+    const { backOne } = useTabNavigate();
     const { addMessage } = useSystemLogMessage();
 
     if (!schemaLoaded || isLoading) {
@@ -107,7 +107,8 @@ const AssetTypeFormLoader = ({ contentId }: { contentId?: string }) => {
                             setSaving(true);
                             actionRef.current.saved((success) => {
                                 if (success) {
-                                    navigate(-1);
+                                    setSaving(false);
+                                    backOne();
                                 } else {
                                     setSaving(false);
                                 }

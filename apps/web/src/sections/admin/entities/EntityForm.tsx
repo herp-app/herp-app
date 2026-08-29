@@ -15,7 +15,7 @@ import { ConfigContext } from "../../../app/dataContext/ConfigContext";
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { LoadingButton } from "@mui/lab";
 import SaveIcon from '@mui/icons-material/Save';
-import { useNavigate } from "react-router-dom";
+import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import { useT } from "../../../components/translation/Translation";
 import Axios from "axios";
 import Config from "../../../Config";
@@ -158,7 +158,7 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
     const {data: values, remove: removeValues} = useConfiguration<IValues>(contentId ? `/entities/${contentId}` : undefined);
     const actionRef = useRef<FormActionRef>(null);
     const [saving, setSaving] = useState(false);
-    const navigate = useNavigate();
+    const { backOne } = useTabNavigate();
     const notify = useSetAtom(addNotificationAtom);
     // 2-column layout: configuration (left) + search settings (right), each in
     // its own fieldset. Built from the fetched schema's field hids.
@@ -177,7 +177,8 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
                                 setSaving(true); 
                                 actionRef.current.saved((success) => {
                                     if (success) {
-                                        navigate(-1);
+                                        setSaving(false);
+                                        backOne();
                                     } else {
                                         setSaving(false);
                                     }

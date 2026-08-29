@@ -15,11 +15,12 @@ import SaveIcon from '@mui/icons-material/Save';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { Alert, AlertTitle, Tooltip } from "@mui/material";
 import { useT } from "../../components/translation/Translation";
-import { useDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
+import { useDataContextById, useOwnDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
 import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
 import { HeaderActionButton } from "../../components/menus/HeaderActions";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
+import useTabNavigate from "../../app/tabs/useTabNavigate";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
 import LoadingButton from '@mui/lab/LoadingButton';
@@ -41,9 +42,13 @@ type Props = {
 }
 
 const FormSection= (props: Props) => {
-    // when no contentId is given then look if a contentId is in context
+    // when no contentId is given then look if a contentId is in context.
+    // OWN (tab) scope only — a contentId published at the root or in another
+    // pane's scope must not turn this form into an edit of that record
+    // (classic symptom: a half-filled create form suddenly adopts the values
+    // of a record opened elsewhere).
     const action = useDataContextById("action");
-    const contentId = useDataContextById<{_hid: string; contentId: string}>("contentId")?.contentId;
+    const contentId = useOwnDataContextById<{_hid: string; contentId: string}>("contentId")?.contentId;
     const mode: "create" | "edit" = action && action.hasOwnProperty("edit") ? "edit" : "create";
 
     if (mode === "edit" && !contentId) {
@@ -89,7 +94,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const [resetSignal, setResetSignal] = useState(0);
     const [isOutOfSync, setIsOutOfSync] = useState(false);
     const justSavedRef = useRef(false);
-    const navigate = useNavigate();
+    const { backOne } = useTabNavigate();
     let [searchParams] = useSearchParams();
 
     // Refetch server values and re-seed the form atoms (discards local edits).
@@ -205,7 +210,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                         // Only navigate after a successful save; validation
                         // failure keeps the user on the form so they can fix
                         // the offending field.
-                        if (success) navigate(-1);
+                        if (success) backOne();
                     });
                 }
             }}

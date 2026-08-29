@@ -1,6 +1,6 @@
 import type { IPersona } from "herp-types";
 import { useEffect, useRef } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useNavigationType } from "react-router-dom";
 import { useAtomValue, useSetAtom } from "jotai";
 import { menusAtom } from "../components/menus/MenuContext";
 import { getMenusFromPath, getPathFromMenu } from "../components/menus/MenuUtils";
@@ -17,12 +17,16 @@ export default function RouteActionMapper() {
     const tabDispatch = useSetAtom(tabAtom);
     const location = useLocation();
     const navigate = useNavigate();
+    const navigationType = useNavigationType();
     const persona = useAtomValue(personaAtom);
     const setPersona = useSetAtom(setPersonaAtom);
     const { data: personas } = useConfiguration<Array<IPersona>>("/personas");
 
     const lastNavigationRef = useRef<string>("");
     const lastTabSyncRef = useRef<string>("");
+    // First URL application after mount = direct entry / reload — the one case
+    // where the URL may legitimately (re)write a tab's navStack.
+    const didApplyFirstUrlRef = useRef(false);
     // Guards the one-shot default landing (below) so it fires at most once per mount.
     const didInitialLandRef = useRef(false);
     // Set to true while we're applying an external URL change (browser back/forward,
@@ -35,6 +39,18 @@ export default function RouteActionMapper() {
     useEffect(() => {
         if (menus.length === 0 || lastNavigationRef.current === location.pathname) return;
         lastNavigationRef.current = location.pathname;
+
+        // Skip the LIVE arrival of our own tab→URL sync pushes (flagged via
+        // history state). Tab state is already authoritative for those — and
+        // this effect can even re-run on a tabState change while such a push
+        // is still in flight, observing a STALE location: processing that
+        // re-activates (or, worse, rewrites) whichever tab happens to match
+        // the old path, stealing focus from the pane the user just used.
+        // Only the PUSH transition is skipped: a browser-back POP onto the
+        // same flagged entry is a genuine user navigation and must activate.
+        if (navigationType === "PUSH" && (location.state as { herpTabSync?: boolean } | null)?.herpTabSync) {
+            return;
+        }
 
         const path: Array<string> = location.pathname.replace(/^\//g, "").split("/");
         const menuOfPath = getMenusFromPath(menus, path);
@@ -56,6 +72,8 @@ export default function RouteActionMapper() {
 
             if (navStack.length > 0) {
                 const topEntry = navStack[navStack.length - 1];
+                const isFirstUrlApply = !didApplyFirstUrlRef.current;
+                didApplyFirstUrlRef.current = true;
 
                 // Check if there's an existing tab matching this full navStack
                 const rawTabs = tabState.tabs;
@@ -68,13 +86,14 @@ export default function RouteActionMapper() {
                     return true;
                 });
 
-                // Mark this tab change as URL-driven so the tab→URL effect skips its push.
-                syncingFromUrlRef.current = true;
-
                 if (matchingTab) {
+                    // Mark this tab change as URL-driven so the tab→URL effect skips its push.
+                    syncingFromUrlRef.current = true;
                     tabDispatch({ type: "TAB_ACTIVATE", tabId: matchingTab.id });
-                } else {
+                    lastTabSyncRef.current = buildSyncKey(navStack);
+                } else if (isFirstUrlApply || navigationType !== "POP") {
                     // Navigate using the last entry; if there are multiple entries, push them
+                    syncingFromUrlRef.current = true;
                     const lastEntry = navStack[navStack.length - 1];
                     tabDispatch({
                         type: "TAB_NAVIGATE",
@@ -82,12 +101,17 @@ export default function RouteActionMapper() {
                         menuHid: lastEntry.menuHid,
                         contentId: lastEntry.contentId,
                     });
+                    lastTabSyncRef.current = buildSyncKey(navStack);
                 }
-
-                lastTabSyncRef.current = buildSyncKey(navStack);
+                // else: mid-session POP (browser back/forward) onto a URL no
+                // open tab matches any more — a stale history entry from
+                // pane/tab switching. The URL is one global stack over
+                // multiple panes; replacing the active tab's navStack here
+                // would clobber whatever that pane shows (e.g. a half-filled
+                // form). Ignore it — the next real tab change re-syncs the URL.
             }
         }
-    }, [menus, location, persona, setPersona, personas, tabState.tabs, tabDispatch]);
+    }, [menus, location, navigationType, persona, setPersona, personas, tabState.tabs, tabDispatch]);
 
     // Active tab changed => update URL
     useEffect(() => {
@@ -131,8 +155,10 @@ export default function RouteActionMapper() {
         // Skip if URL already matches (initial mount with restored tab matching the URL).
         if (itemPath && itemPath !== location.pathname && lastNavigationRef.current !== itemPath) {
             lastNavigationRef.current = itemPath;
-            // Push so the browser back-button walks the user's actual nav history.
-            navigate(itemPath);
+            // Push so the browser back-button walks the user's actual nav
+            // history. Flagged so the url→tab effect ignores the live arrival
+            // of our own sync push (see above).
+            navigate(itemPath, { state: { herpTabSync: true } });
         }
     }, [tabState, menus, navigate, location.pathname]);
 
