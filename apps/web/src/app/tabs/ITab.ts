@@ -94,6 +94,19 @@ type TabHistoryBackAction = {
     type: "TAB_HISTORY_BACK";
 };
 
+/**
+ * Promote the active tab's current entry from a create form to the edit of
+ * the just-saved record: replaces the top navStack entry's menu/action with
+ * the entity's edit menu and pins the new contentId. Snapshots to
+ * backHistory (so browser-Back returns to the create), resets label/URL.
+ */
+type TabPromoteToEditAction = {
+    type: "TAB_PROMOTE_TO_EDIT";
+    menuHid: string;
+    action: IMenuAction;
+    contentId: string;
+};
+
 type TabOpenAction = {
     type: "TAB_OPEN";
     action: IMenuAction;
@@ -185,6 +198,7 @@ export type TabAction =
     | TabNavigateAction
     | TabNavBackAction
     | TabHistoryBackAction
+    | TabPromoteToEditAction
     | TabOpenAction
     | TabOpenInSplitAction
     | TabCloseAction

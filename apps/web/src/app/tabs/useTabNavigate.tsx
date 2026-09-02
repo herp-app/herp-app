@@ -285,6 +285,57 @@ export default function useTabNavigate() {
     };
 
     /**
+     * After a create form saves, promote the tab from "create" to the edit of
+     * the just-saved record: swaps the top navStack entry to the entity's edit
+     * menu and pins the new hid, so the URL gains the hid, the tab label
+     * resolves from the record and a browser-Back returns to the create form.
+     *
+     * `formHid` identifies the form the create menu opened; the matching edit
+     * menu is the one whose `edit` arm targets the same form (add/edit menus
+     * share a form and parent, differing only in link vs edit). Falls back to
+     * swapping the current menu's own `link` arm to `edit` when no dedicated
+     * edit menu exists.
+     */
+    const promoteToEdit = (formHid: string, contentId: string) => {
+        const rawTab = getRawTab();
+        if (!rawTab) return;
+        const currentMenuHid = getTabMenuHid(rawTab);
+        const currentMenu = allMenus.find((m) => String(m._hid) === currentMenuHid);
+
+        const editCandidates = allMenus.filter(
+            (m) => m.action?.edit && getHid(m.action.edit) === String(formHid),
+        );
+        // Prefer the edit menu sharing the create menu's parent (the add/edit
+        // pair); otherwise the first edit menu for this form.
+        const editMenu = editCandidates.find(
+            (m) => currentMenu && m.parent === currentMenu.parent,
+        ) ?? editCandidates[0];
+
+        focusSourcePanel();
+
+        if (editMenu) {
+            dispatch({
+                type: "TAB_PROMOTE_TO_EDIT",
+                menuHid: String(editMenu._hid),
+                action: cloneAction(editMenu),
+                contentId,
+            });
+            return;
+        }
+
+        // Fallback: no dedicated edit menu — reuse the current menu but swap
+        // its link arm to an edit arm so FormSection renders in edit mode.
+        if (currentMenu?.action.link) {
+            dispatch({
+                type: "TAB_PROMOTE_TO_EDIT",
+                menuHid: currentMenuHid,
+                action: { _hid: currentMenu.action._hid ?? "", edit: currentMenu.action.link },
+                contentId,
+            });
+        }
+    };
+
+    /**
      * Navigate back in the navStack to a specific index.
      */
     const back = (toIndex: number) => {
@@ -293,17 +344,19 @@ export default function useTabNavigate() {
     };
 
     /**
-     * Pop one entry off the tab's own navStack ("Save & Back" et al.).
-     * Browser-history back (`navigate(-1)`) must NOT be used for this: the
-     * URL is global across panes, so popping it navigates whichever pane is
-     * active — after a pane switch that clobbers the wrong tab. No-op when
-     * the tab has no previous entry (form opened as the tab's root).
+     * Restore the tab's most recent backHistory snapshot ("Save & Back" et al.)
+     * — the same in-tab back the browser-Back trap performs. Uses the per-tab
+     * chronological history rather than a navStack pop: sibling navigations
+     * REPLACE the navStack (nothing to pop), so only backHistory reflects
+     * "where I came from". Browser-history back (`navigate(-1)`) must NOT be
+     * used — the URL is global across panes and would navigate the wrong one.
+     * No-op when the tab has no previous entry (opened as the tab's root).
      */
     const backOne = () => {
         const rawTab = getRawTab();
-        if (!rawTab || rawTab.navStack.length < 2) return;
+        if (!rawTab || (rawTab.backHistory?.length ?? 0) === 0) return;
         focusSourcePanel();
-        dispatch({ type: "TAB_NAV_BACK", toIndex: rawTab.navStack.length - 2 });
+        dispatch({ type: "TAB_HISTORY_BACK" });
     };
 
     /**
@@ -354,5 +407,5 @@ export default function useTabNavigate() {
         }
     };
 
-    return { go, goTarget, goToContent, goCustom, back, backOne, openInNewTab, openInSplit };
+    return { go, goTarget, goToContent, goCustom, back, backOne, promoteToEdit, openInNewTab, openInSplit };
 }

@@ -94,7 +94,12 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const [resetSignal, setResetSignal] = useState(0);
     const [isOutOfSync, setIsOutOfSync] = useState(false);
     const justSavedRef = useRef(false);
-    const { backOne } = useTabNavigate();
+    // Set while a "Save & Back" is in flight: its create-branch must NOT
+    // promote the tab to edit (that would push the create form into the tab's
+    // backHistory, so the following back would return to the empty create
+    // instead of the screen the user came from).
+    const saveBackInFlightRef = useRef(false);
+    const { backOne, promoteToEdit } = useTabNavigate();
     let [searchParams] = useSearchParams();
 
     // Refetch server values and re-seed the form atoms (discards local edits).
@@ -205,8 +210,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             onClick={() => {
                 if (actionRef.current) {
                     setSaving(true);
+                    saveBackInFlightRef.current = true;
                     actionRef.current.saved((success) => {
                         setSaving(false);
+                        saveBackInFlightRef.current = false;
                         // Only navigate after a successful save; validation
                         // failure keeps the user on the form so they can fix
                         // the offending field.
@@ -288,7 +295,19 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                         source: "client",
                                         timestamp: new Date().toISOString(),
                                     });
-                                    setContentId({contentId: result.data._hid.toString()});
+                                    const newHid = result.data._hid.toString();
+                                    setContentId({contentId: newHid});
+                                    // Promote this "create" tab to the edit of the
+                                    // just-saved record: rewrites the tab entry to
+                                    // the entity's edit menu + new hid, so the URL
+                                    // gains the hid, the tab label resolves from the
+                                    // record and browser-Back returns to the create.
+                                    // Skipped for "Save & Back": that flow leaves
+                                    // the screen entirely, so promoting (and its
+                                    // backHistory snapshot) would only get in the way.
+                                    if (!saveBackInFlightRef.current) {
+                                        promoteToEdit(String(form._hid), newHid);
+                                    }
                                 }
 
                                 // update content

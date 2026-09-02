@@ -134,6 +134,24 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 break;
             }
 
+            case "TAB_PROMOTE_TO_EDIT": {
+                const activeTab = getActiveTab(draft);
+                if (!activeTab) break;
+                snapshotBackHistory(activeTab);
+                // Replace only the TOP entry (the create form) — any parent
+                // drill-down (e.g. a list the create was opened from) stays as
+                // the breadcrumb root.
+                const top = activeTab.navStack.length - 1;
+                activeTab.navStack[top] = {
+                    menuHid: action.menuHid,
+                    action: action.action,
+                    contentId: action.contentId,
+                };
+                activeTab.label = undefined;
+                activeTab.breadcrumbOverrides = {};
+                break;
+            }
+
             case "TAB_OPEN": {
                 const panel = draft.panels.find(p => p.id === draft.activePanelId);
                 if (!panel) break;
