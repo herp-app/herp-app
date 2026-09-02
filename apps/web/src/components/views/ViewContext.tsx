@@ -1,6 +1,6 @@
 import type { IFilter, IQuery, IValues, IView, IViewState, ISavedViewFilter, ViewLocalSave } from 'herp-types';
 import { hasExpressions } from 'herp-expressions';
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { ScopeProvider } from 'jotai-scope';
 import * as _ from "lodash";
@@ -353,8 +353,18 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     if (!initialized.current) {
         initialized.current = true;
         setConfig(() => configuration);
-        setDataAtom(propData ?? {data: [], length: 0});
-        setFetching(true);
+        // Seed the scoped data atom from explicit propData only. When there is
+        // none, DON'T wipe it to empty + fetching:true — react-query already
+        // holds the last result for this query key (cacheTime 1h). The layout
+        // effect below hydrates the atom from that cache before paint, and the
+        // skeleton is driven off `isLoading` (nothing cached yet) rather than
+        // "any fetch". This keeps the list visible on remount (view → edit →
+        // back) and lets a stale-refetch update it silently in the background,
+        // instead of flashing skeletons every time the view re-mounts.
+        if (propData) {
+            setDataAtom(propData);
+            setFetching(false);
+        }
         setQuery({
             skip: 0,
             limit: configDefaultLimit ?? 50,
@@ -472,13 +482,25 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     const {data, isLoading, refetch} = useContent(
         requestPath ? "/" + requestPath : undefined,
         effectiveQuery,
-        {
-            onSuccess: (fetchedData) => {
-                setData(fetchedData);
-                loadedIds.current = fetchedData.data.map((item: IValues) => item._hid.toString());
-            },
-        }
     );
+
+    // Hydrate the scoped data atom from react-query's result — the cached
+    // value on (re)mount AND every subsequent (background) refetch. A layout
+    // effect runs before paint, so a remount shows the cached rows without an
+    // empty-then-skeleton flash. `setData` applies the kanban sort.
+    useLayoutEffect(() => {
+        if (data) {
+            setData(data);
+            loadedIds.current = data.data.map((item: IValues) => item._hid.toString());
+        }
+    }, [data, setData]);
+
+    // Skeleton only for the genuine initial load (nothing cached yet).
+    // `isLoading` is false whenever react-query has a cached value, so a
+    // stale-refetch updates the list silently instead of flashing skeletons.
+    useLayoutEffect(() => {
+        setFetching(isLoading);
+    }, [isLoading, setFetching]);
 
     // Fetch data on update Event
     useSystemEvents(["content"], ["update", "delete"], (updateEvent) => {
