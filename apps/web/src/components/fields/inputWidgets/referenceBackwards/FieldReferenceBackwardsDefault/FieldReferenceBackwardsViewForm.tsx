@@ -178,7 +178,17 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     }
     
     if (!(formConfiguration && formConfiguration.mode === "edit")) {
-        return <T>Save this Form first to add references here.</T>
+        // Same frame and label as the ready state — a bare sentence without the
+        // fieldset context is confusing. The frame is forced so the hint stays
+        // framed even with hideLabel configured.
+        return <OutlinedFieldset
+            id={field._hid.toString()}
+            required={!field.optional}
+            label={!(widget && widget.configuration.hideLabel) ? <T>{field.label}</T> : undefined}
+            showFrameWithoutLabel={true}
+        >
+            <FormHelperText><T>Save this Form first to add references here.</T></FormHelperText>
+        </OutlinedFieldset>
     }
 
     return <div>
