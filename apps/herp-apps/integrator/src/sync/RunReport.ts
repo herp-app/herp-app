@@ -39,7 +39,8 @@ export function buildRunId(date: Date = new Date()): string {
 
 const CSV_HEADER = ["timestamp", "table", "direction", "rowId", "kind", "field", "value", "message"];
 
-function csvEscape(value: unknown): string {
+/** Escape one CSV cell (quotes on `",\n\r;`). Shared with the cluster report. */
+export function csvEscape(value: unknown): string {
     const s =
         value === undefined || value === null
             ? ""
