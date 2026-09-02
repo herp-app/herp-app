@@ -49,6 +49,17 @@ function createTab(
 
 // --- Reducer ---
 
+const BACK_HISTORY_LIMIT = 25;
+
+/** Snapshot the tab's current navStack into its backHistory (size-capped).
+ *  Called BEFORE any mutation of the navStack so the browser-Back trap can
+ *  restore the previous state — including sibling navigations that REPLACE
+ *  the stack and are invisible to the breadcrumb drill-down chain. */
+function snapshotBackHistory(tab: ITab): void {
+    const snapshot = tab.navStack.map(e => ({ ...e }));
+    tab.backHistory = [...(tab.backHistory ?? []), snapshot].slice(-BACK_HISTORY_LIMIT);
+}
+
 const reducer = (state: ITabState, action: TabAction): ITabState => {
     const newState = produce(state, (draft) => {
         switch (action.type) {
@@ -59,6 +70,7 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 if (panel.activeTabId) {
                     const tab = draft.tabs.find(t => t.id === panel.activeTabId);
                     if (tab) {
+                        snapshotBackHistory(tab);
                         if (action.push) {
                             // Snapshot the current entry's label before pushing
                             if (action.currentResolvedLabel) {
@@ -103,8 +115,20 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 const activeTab = getActiveTab(draft);
                 if (!activeTab || action.toIndex < 0) break;
                 if (action.toIndex >= activeTab.navStack.length - 1) break;
+                snapshotBackHistory(activeTab);
                 // Pop stack back to toIndex (inclusive)
                 activeTab.navStack.splice(action.toIndex + 1);
+                activeTab.label = undefined;
+                activeTab.breadcrumbOverrides = {};
+                break;
+            }
+
+            case "TAB_HISTORY_BACK": {
+                const activeTab = getActiveTab(draft);
+                const history = activeTab?.backHistory;
+                if (!activeTab || !history || history.length === 0) break;
+                activeTab.navStack = history[history.length - 1];
+                activeTab.backHistory = history.slice(0, -1);
                 activeTab.label = undefined;
                 activeTab.breadcrumbOverrides = {};
                 break;

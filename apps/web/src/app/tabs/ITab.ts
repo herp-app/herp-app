@@ -11,6 +11,15 @@ export interface ITabNavEntry {
 export interface ITab {
     id: string;
     navStack: ITabNavEntry[];
+    /**
+     * Per-tab back history: snapshots of the navStack taken BEFORE each
+     * navigation that changed it (push, replace AND breadcrumb pops). The
+     * browser-Back trap restores the most recent snapshot — unlike the
+     * navStack (which is the breadcrumb drill-down chain and gets REPLACED
+     * on sibling navigation), this is a real chronological history.
+     * Size-capped; absent on tabs stored before the field existed.
+     */
+    backHistory?: ITabNavEntry[][];
     label?: string;
     breadcrumbOverrides: Record<string, string>;
     panelId: string;
@@ -78,6 +87,11 @@ type TabNavigateAction = {
 type TabNavBackAction = {
     type: "TAB_NAV_BACK";
     toIndex: number;
+};
+
+/** Restore the active tab's most recent backHistory snapshot (browser-Back trap). */
+type TabHistoryBackAction = {
+    type: "TAB_HISTORY_BACK";
 };
 
 type TabOpenAction = {
@@ -170,6 +184,7 @@ type TabRestoreAction = {
 export type TabAction =
     | TabNavigateAction
     | TabNavBackAction
+    | TabHistoryBackAction
     | TabOpenAction
     | TabOpenInSplitAction
     | TabCloseAction
