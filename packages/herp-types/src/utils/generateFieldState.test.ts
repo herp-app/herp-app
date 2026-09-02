@@ -54,6 +54,41 @@ describe("generateFieldState", () => {
     });
 
 
+    it("should NOT seed an unresolved expression string default (edit-mode safety)", () => {
+        const fields: FormFieldStates = {};
+        generateFieldState({
+            field: makeField({ _hid: "f1", fieldType: "reference", name: "owner", label: "Owner", defaultValue: "{{context(currentUser:/currentUser)}}" }),
+            fieldName: "owner",
+            value: undefined,
+            path: [],
+            renderedFieldsStates: fields,
+        });
+
+        assert.equal(fields.owner.value, undefined);
+    });
+
+
+    it("should NOT seed an unresolved expression default on a multiple field", () => {
+        const fields: FormFieldStates = {};
+        generateFieldState({
+            field: makeField({
+                _hid: "f1",
+                fieldType: "multiple",
+                name: "tenants",
+                label: "Tenants",
+                defaultValue: ["{{context(currentTenant:/currentTenant)}}"],
+                items: makeField({ _hid: "i1", fieldType: "reference", name: "tenant", label: "Tenant" }),
+            }),
+            fieldName: "tenants",
+            value: undefined,
+            path: [],
+            renderedFieldsStates: fields,
+        });
+
+        assert.deepEqual(fields.tenants.value, []);
+    });
+
+
     it("should ignore string defaultValue for number fields", () => {
         const fields: FormFieldStates = {};
         generateFieldState({

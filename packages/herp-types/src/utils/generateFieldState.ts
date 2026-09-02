@@ -2,7 +2,36 @@ import type { FieldPath, IValues } from "../general.js";
 import type { FormFieldStates, IFormFieldState } from "../IForm.js";
 import type { IField } from "../IFields.js";
 import type { ISchema } from "../ISchema.js";
+import { hasExpressions } from "herp-expressions";
 import { schemaRunner } from "./schemaRunner.js";
+
+/**
+ * True when a default value still carries an unresolved `{{…}}` expression —
+ * either a bare string or an array of strings (e.g. a `multiple` field's
+ * `["{{context(currentTenant:/currentTenant)}}"]`).
+ *
+ * Such defaults are meant to be resolved against the data context BEFORE the
+ * form is seeded (see Form.tsx's create-mode branch, which pre-resolves them
+ * into `initialValues`). When a field is absent from a LOADED record (edit
+ * mode), the raw expression must NOT be injected as its value — it would be
+ * submitted verbatim and the backend rejects it (e.g. a reference field can't
+ * parse `{{…}}` as an ObjectId). Skipping it here leaves the optional field
+ * empty, which is the correct edit-mode semantics.
+ */
+function isUnresolvedExpressionDefault(defaultValue: unknown): boolean {
+    if (typeof defaultValue === "string") return hasExpressions(defaultValue);
+    if (Array.isArray(defaultValue)) {
+        return defaultValue.some((v) => typeof v === "string" && hasExpressions(v));
+    }
+    return false;
+}
+
+/** The field's default, or undefined when it must not seed the form value. */
+function usableDefault(field: IField): unknown | undefined {
+    if (field.defaultValue === undefined || field.defaultValue === null) return undefined;
+    if (isUnresolvedExpressionDefault(field.defaultValue)) return undefined;
+    return field.defaultValue;
+}
 
 function getDefaultValue(field: IField): unknown | undefined {
 
@@ -12,6 +41,12 @@ function getDefaultValue(field: IField): unknown | undefined {
             if (typeof field.defaultValue === "string") {
                 return undefined;
             }
+        }
+
+        // Unresolved `{{…}}` defaults are resolved upstream (create mode) — never
+        // seed the raw template as a value (would be submitted verbatim).
+        if (isUnresolvedExpressionDefault(field.defaultValue)) {
+            return undefined;
         }
 
         return field.defaultValue;
@@ -53,7 +88,7 @@ const generateFieldState = (props: Props) => {
                     error: "",
                     errorShow: config?.showErrors ?? false,
                     initialValue: {},
-                    value: value ? value : field.defaultValue ? field.defaultValue : value,
+                    value: value ? value : usableDefault(field) ?? value,
                     touched: false,
                     _hid: field._hid,
                     path: fieldPath,
@@ -85,7 +120,7 @@ const generateFieldState = (props: Props) => {
                const RESERVED_BLOCK_KEYS = new Set(['_hid', 'type']);
                const selectedBlock: string | undefined = value && typeof value === "object"
                    ? Object.keys(value).find(key => !RESERVED_BLOCK_KEYS.has(key) && blockSchema[key] !== undefined)
-                   : field.defaultValue ? field.defaultValue as string : undefined;
+                   : usableDefault(field) as string | undefined;
                const fieldValue = {
                    changed: false,
                    edits: [],
@@ -149,7 +184,7 @@ const generateFieldState = (props: Props) => {
                    error: "",
                    errorShow: false,
                    initialValue: value ? value : [],
-                   value: value ? value : field.defaultValue ? field.defaultValue : [],
+                   value: value ? value : usableDefault(field) ?? [],
                    touched: false,
                    _hid: field._hid,
                    path: fieldPath,
