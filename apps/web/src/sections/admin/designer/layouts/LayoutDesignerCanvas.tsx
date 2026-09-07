@@ -24,6 +24,7 @@ import {
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
 import { LayoutWrapperRaw } from '../../../../components/layout/LayoutWrapper';
 import { useSelectionOptional } from '../_shared/SelectionContext';
+import { TranslationProvider } from '../../../../components/translation/Translation';
 import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { LayoutTabsRaw } from '../../../../components/layout/components/LayoutTabs';
 import LayoutFixToTop from '../../../../components/layout/components/LayoutFixToTop';
@@ -523,7 +524,11 @@ export default function LayoutDesignerCanvas() {
         selectionCtx?.setSelection({});
     }, [dispatch, selectionCtx]);
 
+    // Reporting off for the whole canvas: fieldset / tab / badge labels are
+    // authored right here, so every keystroke would otherwise be reported as an
+    // untranslated string. Translations still apply for the preview.
     return (
+        <TranslationProvider enabled={false}>
         <Box
             onClick={handleCanvasClickAway}
             sx={{ p: 2, height: '100%', overflow: 'auto' }}
@@ -549,5 +554,6 @@ export default function LayoutDesignerCanvas() {
                 />
             </Box>
         </Box>
+        </TranslationProvider>
     );
 }

@@ -5,7 +5,7 @@ import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { cloneDeep, isEqual } from 'lodash';
-import T, { useT } from '../../../translation/Translation';
+import T, { TranslationProvider, useT } from '../../../translation/Translation';
 import Form from '../../../forms/Form';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useFormField, useFormInitialValues } from '../../../forms/formContext/FormContext';
@@ -382,6 +382,9 @@ function FieldDynamicDocumentValuesDefault(
                 )}
 
                 {schema && (
+                    // Reporting off: the embedded fields carry user-authored labels
+                    // (attribute names), not UI strings. Translations still apply.
+                    <TranslationProvider enabled={false}>
                     <Form
                         key={`${seedKey}#${seedRef.current.revision}`}
                         name={`dynamicValues_${path.join('_')}`}
@@ -410,6 +413,7 @@ function FieldDynamicDocumentValuesDefault(
                         dataInputScope={formConfiguration?.dataInputScope}
                         fieldWrapper={attributeChainWrapper}
                     />
+                    </TranslationProvider>
                 )}
                 {field.description && (
                     <FormHelperText>

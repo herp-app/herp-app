@@ -5,7 +5,7 @@ import { Box, Button, Divider, FormHelperText, IconButton, List, Tooltip, Typogr
 import AddIcon from '@mui/icons-material/Add';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import React, { useCallback, useMemo, useState } from 'react';
-import T, { useT } from '../../../translation/Translation';
+import T, { TranslationProvider, useT } from '../../../translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useFormField } from '../../../forms/formContext/FormContext';
 import { getHid } from '../../../../utils/helper';
@@ -363,6 +363,9 @@ function FieldDynamicDocumentSchemaDefault(
 
             {/* Paste lands here via bubbling from whatever row/pane element is
                 focused — a paste into a text input is exempted in the handler. */}
+            {/* Reporting off: entry rows and the settings pane render user-authored
+                labels (attribute names) — typing one would report every keystroke. */}
+            <TranslationProvider enabled={false}>
             <Box onPaste={handlePaste} sx={{ display: 'flex', gap: 2, alignItems: 'stretch', flexWrap: { xs: 'wrap', md: 'nowrap' } }}>
                 <Box sx={{ flex: '0 0 260px', minWidth: 220, border: 1, borderColor: 'divider', borderRadius: 1 }}>
                     <List dense disablePadding sx={{ maxHeight: 420, overflow: 'auto' }}>
@@ -429,6 +432,7 @@ function FieldDynamicDocumentSchemaDefault(
                     {pane}
                 </Box>
             </Box>
+            </TranslationProvider>
 
             <TypePickerDialog
                 open={pickerOpen}

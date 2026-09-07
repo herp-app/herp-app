@@ -4,7 +4,6 @@ import CloseIcon from '@mui/icons-material/Close';
 import { useEffect, useCallback, useRef } from 'react';
 import { useSystemLogMessagesState, useSystemLogMessage } from './SystemLogMessagesContext';
 import type { SystemLogMessageEntry } from './SystemLogMessagesContext';
-import T from '../translation/Translation';
 import { Box } from '@mui/system';
 
 const AUTO_DISMISS_MS = 10000;
@@ -65,7 +64,10 @@ function SystemLogMessageToast({ entry }: { entry: SystemLogMessageEntry }) {
             }
         >
             <AlertTitle>{entry.title ?? variantToTitle(entry.variant)}</AlertTitle>
-            <T>{entry.message}</T>
+            {/* Not run through t(): producers translate at addMessage time (client) or the
+                interceptor does (server). A second pass would report already-translated text
+                and composed server messages (validation paths, ids) as untranslated. */}
+            {entry.message}
             {entry.actions && entry.actions.length > 0 && (
                 <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
                     {entry.actions.map((action, index) => (
@@ -76,7 +78,7 @@ function SystemLogMessageToast({ entry }: { entry: SystemLogMessageEntry }) {
                             variant="outlined"
                             onClick={() => action.onClick(entry.id, handleClose)}
                         >
-                            <T>{action.label}</T>
+                            {action.label}
                         </Button>
                     ))}
                 </Stack>

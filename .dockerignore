@@ -17,3 +17,6 @@ apps/services-internal
 apps/api/data
 apps/api/logs
 **/*.log
+# App instance state: credentials the core hands out at install and run reports. The core
+# bind-mounts `configuration/` at runtime, so a checkout's local copy must never ride in the image.
+**/configuration/config.json

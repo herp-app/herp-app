@@ -1,7 +1,7 @@
 import type { SyntheticEvent } from "react";
 import { Breadcrumbs, Link } from "@mui/material";
 import { useNavigate } from "react-router-dom";
-import T from "../translation/Translation";
+import T, { useT } from "../translation/Translation";
 import { useAtomValue } from "jotai";
 import { menusAtom } from "./MenuContext";
 import { getPathFromMenu } from "./MenuUtils";
@@ -14,8 +14,13 @@ export default function MenuBreadcrumb () {
     const navigate = useNavigate();
     const tabState = useAtomValue(tabAtom);
     const tabId = useTabId();
-    const activeTab = tabId ? tabState.tabs.find(t => t.id === tabId) : undefined;
+    const activeTab = tabId ? tabState.tabs.find(tab => tab.id === tabId) : undefined;
     const {go, back} = useTabNavigate();
+    const t = useT();
+
+    // Labels are translated at the source: only the static menu label is a UI
+    // string. Resolved tab labels / snapshots / overrides are record data (an
+    // article number, a customer name) and must not reach the untranslated file.
 
     // Build breadcrumb from navStack
     // For each navStack entry, resolve its full menu chain,
@@ -53,7 +58,7 @@ export default function MenuBreadcrumb () {
                                 ? activeTab.label
                                 : isLeaf && entry.resolvedLabel
                                     ? entry.resolvedLabel
-                                    : (activeTab.breadcrumbOverrides[found._hid] ?? found.label);
+                                    : (activeTab.breadcrumbOverrides[found._hid] ?? t(found.label));
 
                             if (isLeaf) {
                                 // The leaf of the first entry
@@ -93,7 +98,7 @@ export default function MenuBreadcrumb () {
                     ? activeTab.label
                     : entry.resolvedLabel
                         ?? activeTab.breadcrumbOverrides[menu._hid]
-                        ?? menu.label;
+                        ?? t(menu.label);
 
                 if (isLast) {
                     // Current page — not clickable
@@ -139,7 +144,7 @@ export default function MenuBreadcrumb () {
                     textDecoration: item.onClick ? undefined : "none",
                 }}
             >
-                <T>{item.label}</T>
+                {item.label}
             </Link>
         ))}
     </Breadcrumbs>

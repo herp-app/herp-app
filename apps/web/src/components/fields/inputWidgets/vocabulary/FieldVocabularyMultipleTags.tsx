@@ -1,7 +1,7 @@
 import type { IFieldMultiple, IFieldsInputWidgetProps, IFieldVocabulary, IFieldWidget, IValues } from 'herp-types';
 import { Autocomplete, Chip, TextField, createFilterOptions } from '@mui/material';
 import { useMemo, useState } from 'react';
-import T, { useT } from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
 import HtmlComment from '../../../../utils/HtmlComment';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -113,12 +113,12 @@ function FieldVocabularyMultipleTags(
                     <li {...optionProps} key={option.key}>
                         {option.create
                             ? `${widget?.configuration?.addLabel || t('Add')} "${option.label}"`
-                            : <Chip label={<T>{option.label}</T>} size="small" variant="outlined" />}
+                            : <Chip label={option.label} size="small" variant="outlined" />}
                     </li>
                 )}
                 renderTags={(tagged, getTagProps) => tagged.map((option, index) => (
                     <Chip
-                        label={<T>{option.label}</T>}
+                        label={option.label}
                         {...getTagProps({ index })}
                         key={option.key}
                         color="default"

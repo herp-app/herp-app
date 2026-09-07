@@ -7,7 +7,7 @@ import { useMemo } from 'react';
 import Icon from '../../ui/Icon';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
 import HtmlComment from '../../utils/HtmlComment';
-import { t } from '../translation/Translation';
+import { useT } from '../translation/Translation';
 
 const BadgeCard = styled(Card)(() => ({
     backgroundColor: 'inherit',
@@ -52,6 +52,7 @@ function contrastText(hex: string): string {
  */
 export default function LayoutBadge({ badge }: { badge: IElementBadgeVariant }) {
     const theme = useTheme();
+    const t = useT();
     const wrapper = badge.wrapper ?? 'plain';
     const rawText = badge.text ?? '';
 
@@ -69,7 +70,9 @@ export default function LayoutBadge({ badge }: { badge: IElementBadgeVariant }) 
     const hex = resolveColorToHex(badge.color, theme.palette);
     const chip = (
         <Chip
-            label={t(text)}
+            // Static text is a UI string; a resolved expression is data (e.g. an SKU)
+            // and must not be reported as untranslated.
+            label={resolveInput ? text : t(text)}
             size="small"
             icon={badge.icon ? <Icon>{badge.icon}</Icon> : undefined}
             sx={hex ? {

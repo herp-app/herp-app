@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 import axios from 'axios';
 import { useSystemLogMessage } from './SystemLogMessagesContext';
 import { randomId } from './utils';
+import { t } from '../translation/Translation';
 
 export default function SystemLogMessagesInterceptor() {
     const { addMessage } = useSystemLogMessage();
@@ -28,8 +29,15 @@ export default function SystemLogMessagesInterceptor() {
                 // still surface because the generic 500 handler marks them readableOnUi:true; an
                 // endpoint can deliberately silence an expected condition with readableOnUi:false.
                 const readableOnUi = responseData?.readableOnUi ?? true;
-                const message = responseData?.message ?? error?.message ?? "An unknown error occurred";
                 const category = responseData?.category ?? "administration";
+                // Translate once here (the bar renders raw). A ValidationError composes its
+                // message from errorText + field path + schema name — only the errorText is
+                // a reusable UI string; the composed text would land in untranslated per path.
+                const errorText = typeof responseData?.errorText === "string" ? responseData.errorText : undefined;
+                const path = Array.isArray(responseData?.path) ? responseData.path.join(".") : undefined;
+                const message = category === "validation" && errorText
+                    ? `${t(errorText)}${path ? ` [${path}]` : ""}`
+                    : t(responseData?.message ?? error?.message ?? "An unknown error occurred");
                 const variant = responseData?.variant ?? "error";
 
                 const logEntry: ISystemLogMessage = {
