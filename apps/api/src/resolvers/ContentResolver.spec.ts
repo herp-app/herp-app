@@ -47,6 +47,18 @@ describe("Test ContentResolver", () => {
             }
         });
         
+        // Counterpart to the (tenant-opted-out) generated entities above: the search
+        // tests need one entity that actually is tenant-scoped.
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "scoped",
+            disableTenantScope: false,
+            fields: {
+                text: ConfigurationGenerator.fields.fieldString(),
+            }
+        });
+
         test.addConfiguration({
             ...ConfigurationGenerator.entities.entity(),
             bundle:  bundle._hid.toString(),
@@ -92,7 +104,8 @@ describe("Test ContentResolver", () => {
     it("should register all entities", () => {
         ContentResolver.getInstance();
         const permissions = PermissionService.getInstance().getPermissions().filter(perm => perm.schemaName.startsWith("Content__foo"));
-        expect(permissions).toHaveLength(22);
+        // foo (10) + bar (12) + scoped (9: entity, its `text` field, the system fields incl. tenant)
+        expect(permissions).toHaveLength(31);
     });
 
     
@@ -306,6 +319,32 @@ describe("Test ContentResolver", () => {
         });
 
 
+        it("should honor the flat `Special__content__createdFields` permission shape app manifests declare", async () => {
+            // App manifests grant the override as a plain schema string
+            // (`schema: Special__content__createdFields`, no fields array) —
+            // the shape the integrator's manifest.yml uses. It must unlock the
+            // same audit-field replay as the canonical Special+fields shape.
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Special__content__createdFields", ["update", "create", "all"]),
+            ]));
+            const originalAuthor = "Content__system__users.60225da27a5b7d4bff0bf776";
+            const content = await ContentResolver.getInstance().createContent({user, bundle: "foo", entity: "bar", content: {
+                ...exampleContent,
+                createdBy: originalAuthor,
+                updatedBy: originalAuthor,
+                createdAt: new Date('2001-02-03T04:05:06.000Z'),
+                updatedAt: new Date('2002-03-04T05:06:07.000Z'),
+            }});
+
+            expect(createMock).toHaveBeenCalled();
+            expect(content.createdBy.toString()).toBe(originalAuthor);
+            expect(content.updatedBy.toString()).toBe(originalAuthor);
+            expect(content.createdAt).toEqual(new Date('2001-02-03T04:05:06.000Z'));
+            expect(content.updatedAt).toEqual(new Date('2002-03-04T05:06:07.000Z'));
+        });
+
+
         it("should create a user but should proxy information to UserService", async () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Content", ["all"]),
@@ -364,6 +403,67 @@ describe("Test ContentResolver", () => {
             expect(content.bills[0].item).toBe("repair");
             expect(content.bills[1].item).toBe("mounting");
             expect(content.calculation).toBe(1000);
+            expect(content.updatedBy.toString()).toBe(user._hid.toString());
+            expect(content.updatedAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
+        });
+
+
+        it("should keep the payload's updatedBy/updatedAt when the user may override created fields", async () => {
+            // The integrator replays the original editor + save timestamp from
+            // the source system (e.g. AvERP BENUTZER/GESPEICHERT) on updates.
+            // With the override permission the payload values must survive
+            // instead of being stamped with the acting user / now.
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Special", ["update"], {fields: ["content.createdFields"]}),
+            ]));
+            const originalEditor = "Content__system__users.60225da27a5b7d4bff0bf776";
+            const content = await ContentResolver.getInstance().updateContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667", content: {
+                label: "Television",
+                updatedBy: originalEditor,
+                updatedAt: new Date('2003-04-05T06:07:08.000Z'),
+            }});
+
+            expect(updateMock).toHaveBeenCalled();
+            expect(content.label).toBe("Television");
+            expect(content.updatedBy.toString()).toBe(originalEditor);
+            expect(content.updatedBy.toString()).not.toBe(user._hid.toString());
+            expect(content.updatedAt).toEqual(new Date('2003-04-05T06:07:08.000Z'));
+        });
+
+
+        it("should honor the flat `Special__content__createdFields` permission shape on update", async () => {
+            // Same override, but granted the way app manifests declare it: a
+            // plain schema string without a fields array (integrator
+            // manifest.yml). Must behave exactly like the canonical shape.
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Special__content__createdFields", ["update", "create", "all"]),
+            ]));
+            const originalEditor = "Content__system__users.60225da27a5b7d4bff0bf776";
+            const content = await ContentResolver.getInstance().updateContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667", content: {
+                label: "Television",
+                updatedBy: originalEditor,
+                updatedAt: new Date('2003-04-05T06:07:08.000Z'),
+            }});
+
+            expect(updateMock).toHaveBeenCalled();
+            expect(content.updatedBy.toString()).toBe(originalEditor);
+            expect(content.updatedAt).toEqual(new Date('2003-04-05T06:07:08.000Z'));
+        });
+
+
+        it("should stamp the acting user when updatedBy/updatedAt are supplied WITHOUT the override permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            const content = await ContentResolver.getInstance().updateContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667", content: {
+                label: "Television",
+                updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776",
+                updatedAt: new Date('2003-04-05T06:07:08.000Z'),
+            }});
+
+            expect(updateMock).toHaveBeenCalled();
             expect(content.updatedBy.toString()).toBe(user._hid.toString());
             expect(content.updatedAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
         });
@@ -521,6 +621,9 @@ describe("Test ContentResolver", () => {
 
     describe("Search content", () => {
         const INDEX = "content__foo__foo";
+        const SCOPED_INDEX = "content__foo__scoped";
+        const TENANT = "Content__system__tenants.5e46457051e6aab371ec6661";
+        const OTHER_TENANT = "Content__system__tenants.5e46457051e6aab371ec6662";
 
         beforeEach(async () => {
             const engine = new InMemorySearchAdapter();
@@ -534,6 +637,16 @@ describe("Test ContentResolver", () => {
                 { _hid: "Content__foo__foo.1", _type: "foo__foo", text: "Hello", on: true, age: 1 },
                 { _hid: "Content__foo__foo.2", _type: "foo__foo", text: "World", on: false, age: 12 },
                 { _hid: "Content__foo__foo.3", _type: "foo__foo", text: "again", on: true, age: 4 },
+            ]);
+
+            // Tenant-scoped counterpart: only these documents carry a `tenant`.
+            await engine.defineIndex(SCOPED_INDEX, {
+                searchableAttributes: ["text"],
+                filterableAttributes: ["_hid", "_type", "tenant"],
+            });
+            await engine.upsert(SCOPED_INDEX, [
+                { _hid: "Content__foo__scoped.1", _type: "foo__scoped", text: "Hello", tenant: TENANT },
+                { _hid: "Content__foo__scoped.2", _type: "foo__scoped", text: "World", tenant: OTHER_TENANT },
             ]);
         });
 
@@ -580,6 +693,24 @@ describe("Test ContentResolver", () => {
             const result = await ContentResolver.getInstance().search({ user, types: ["foo/foo"] });
             expect(result.total).toBe(0);
             expect(result.hits).toHaveLength(0);
+        });
+
+        it("does not scope by tenant when the entity opts out (disableTenantScope)", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            // Such an entity carries no `tenant` in its index documents, so filtering
+            // on it would drop every hit — the request tenant must be ignored here.
+            const result = await ContentResolver.getInstance().search({ user, tenant: TENANT, types: ["foo/foo"] });
+            expect(result.total).toBe(3);
+        });
+
+        it("scopes by tenant for a tenant-scoped entity", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            const result = await ContentResolver.getInstance().search({ user, tenant: TENANT, types: ["foo/scoped"] });
+            expect(result.hits.map(h => h._hid)).toEqual(["Content__foo__scoped.1"]);
         });
 
         it("enforces the permission read-filter (disallow by field value)", async () => {

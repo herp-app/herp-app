@@ -246,8 +246,8 @@ class ContentResolver {
      * call through this resolver (which applies field-level masking).
      *
      * Permissions are applied live, per type: a type the user cannot read is
-     * skipped (`hasAccess()` gate); its read-filter (`getFilter()`) plus the
-     * tenant filter are merged with the caller filter into that type's query.
+     * skipped (`hasAccess()` gate); its read-filter (`getFilter()`) plus — for tenant-scoped
+     * entities — the tenant filter are merged with the caller filter into that type's query.
      * No denormalized `_acl`, so permission changes take effect immediately.
      */
     public async search(args: {
@@ -273,7 +273,8 @@ class ContentResolver {
                 continue;
             }
             const { bundle, entity } = target;
-            const search = EntityService.getInstance().getEntityByName(bundle, entity)?.values.search as ISchemaSearchConfig | undefined;
+            const entityDefinition = EntityService.getInstance().getEntityByName(bundle, entity);
+            const search = entityDefinition?.values.search as ISchemaSearchConfig | undefined;
             const resultDisplay = search?.resultDisplay;
             if (resultDisplay) {
                 displays[`${bundle}__${entity}`] = String(resultDisplay);
@@ -292,8 +293,13 @@ class ContentResolver {
                 continue;
             }
 
-            const isTenantsEntity = bundle === "system" && entity === "tenants";
-            const tenantAddition = (args.tenant && !isTenantsEntity) ? { tenant: { $eq: args.tenant } } : {};
+            // Scope by tenant only where the entity is tenant-scoped: an entity opting out via
+            // `disableTenantScope` (the tenants entity itself among them) carries no `tenant`
+            // attribute in its index documents, so filtering on it would drop every hit. Unlike
+            // the Mongo path this filter reaches the engine verbatim — nothing builds it against
+            // the schema and silently removes the unknown field.
+            const tenantScoped = (entityDefinition?.values as { disableTenantScope?: boolean } | undefined)?.disableTenantScope !== true;
+            const tenantAddition = (args.tenant && tenantScoped) ? { tenant: { $eq: args.tenant } } : {};
             const filter = {
                 fields: {
                     ...tenantAddition,
@@ -466,10 +472,12 @@ class ContentResolver {
         const bundleName = this._getBundleName(bundle);
         const isTenantsEntity = bundleName === "system" && entity === "tenants";
 
-        // Inject the tenant scope onto the content payload. The tenants entity itself
-        // has no `tenant` field, so we skip it there.
+        // Inject the tenant scope onto the content payload. The request tenant
+        // (X-Tenant header, or the default tenant when absent) always wins over a
+        // payload-supplied value — the tenant is request context, never user data.
+        // The tenants entity itself has no `tenant` field, so we skip it there.
         if (!isTenantsEntity) {
-            (content as any).tenant = tenant;
+            content.tenant = tenant;
         }
         const permissionCreate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
@@ -478,11 +486,16 @@ class ContentResolver {
             actions: ["create"]
         });
 
+        // The audit-field override is granted by either role-permission shape:
+        // the canonical `{schema: "Special", fields: [...]}` (Special
+        // permissions are always relevant to a checker) and the flat schema
+        // literal `Special__content__createdFields` that app manifests declare
+        // (matched via the checker's schema-prefix regex, like
+        // `Content__<bundle>` matches `Content__<bundle>__<entity>`).
         const permissionOverrideCreatedFields = PermissionService.getInstance().createPermission({
-            label: `Permissions to override createdBy and createdAt`,
+            label: `Permissions to override the audit fields (createdBy/createdAt/updatedBy/updatedAt)`,
             type: "allow",
-            schema: `Special`,
-            fields: ["content.createdFields"],
+            schema: `Special__content__createdFields`,
             actions: ["create"]
         });
 
@@ -505,6 +518,14 @@ class ContentResolver {
         // schema.build below throws — that is the intended "partial write
         // access" error.
         const permittedContent = permissionChecker.applyPermissionOnContent(content);
+        // Re-apply the tenant AFTER field-level permission stripping: the injected
+        // `tenant` field is protected, so a plain (non-admin) role loses it in
+        // applyPermissionOnContent — but it is request context set by the server,
+        // never user data, and must reach the write regardless of the caller's
+        // field permissions.
+        if (!isTenantsEntity) {
+            permittedContent.tenant = tenant;
+        }
 
         // The audit fields (createdBy/createdAt and their updated* siblings)
         // are forced to the acting user and now — EXCEPT when the user holds
@@ -592,11 +613,13 @@ class ContentResolver {
             actions: ["read"]
         });
 
+        // Same override as in createContent (both role-permission shapes, see
+        // there): holders replay the original editor/timestamps from a source
+        // system instead of being stamped as `updatedBy`.
         const permissionOverrideCreatedFields = PermissionService.getInstance().createPermission({
-            label: `Permissions to override createdBy and createdAt`,
+            label: `Permissions to override the audit fields (createdBy/createdAt/updatedBy/updatedAt)`,
             type: "allow",
-            schema: `Special`,
-            fields: ["content", "createdFields"],
+            schema: `Special__content__createdFields`,
             actions: ["update"]
         });
 
@@ -631,7 +654,12 @@ class ContentResolver {
         // Generate content to update
         let contentToUpdate = {...contentToUpdateWithPermission as IContent, updatedBy: user.values, updatedAt: new Date()};
 
-        // in case of overwrite rights it can be overwritten by the user.
+        // With the override permission the payload wins: supplied
+        // updatedBy/updatedAt (and createdBy/createdAt riding in the payload)
+        // survive instead of being stamped with the acting user / now. This
+        // lets the integrator replay the original editor and save timestamp
+        // from the source system (e.g. AvERP). Fields missing from the payload
+        // still fall back to the acting-user stamp.
         const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
         if (overrideDatePermissionChecker.hasAccessStrict(content)) {
             contentToUpdate = {updatedBy: user.values, updatedAt: new Date(), ...contentToUpdateWithPermission};
