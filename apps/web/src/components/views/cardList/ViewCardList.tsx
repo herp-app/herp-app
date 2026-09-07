@@ -3,6 +3,8 @@ import { Box } from "@mui/material";
 import ViewFilter from "../viewFilter/ViewFilter";
 import ViewKanbanSort from "../kanban/ViewKanbanSort";
 import ViewPagination from "../ViewPagination";
+import ViewSelectionBar from "../viewSelection/ViewSelectionBar";
+import ViewSelectionToggle from "../viewSelection/ViewSelectionToggle";
 import ViewCardListGrid, { type CardSlotComponents } from "./ViewCardListGrid";
 
 type Props = {
@@ -48,9 +50,10 @@ function ViewCardListView(props: { cardList: IViewCardList; view: IView; disable
     // The kanban sort/pagination controls are viewType-agnostic — they only
     // read the shared query/data atoms — so cardList reuses them directly.
     // No `orderFieldKey` is passed: cardList has no custom drag-order field.
-    const filterAddons = (!disableSorting || !disablePagination) ? (
+    const filterAddons = (!disableSorting || !disablePagination || !disableActions) ? (
         <>
             {!disableSorting && <ViewKanbanSort />}
+            {!disableActions && <ViewSelectionToggle />}
             <Box flex={1} />
             {!disablePagination && <ViewPagination />}
         </>
@@ -66,6 +69,7 @@ function ViewCardListView(props: { cardList: IViewCardList; view: IView; disable
         height: "100%",
     }}>
         <Box>
+            <ViewSelectionBar />
             {showFilterBar && <ViewFilter
                 filterSchema={view.filterSchema!}
                 disableFilter={disableFilter || !view.filterSchema}

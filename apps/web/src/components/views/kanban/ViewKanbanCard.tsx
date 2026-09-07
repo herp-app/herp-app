@@ -3,8 +3,10 @@ import { Box, Card, CardContent} from "@mui/material";
 import { useEffect, useRef } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { useAtomValue, useSetAtom } from "jotai";
-import { viewSelectedAtom, viewConfigAtom, selectViewItemAtom } from "../ViewContext";
+import { viewConfigAtom, clearViewSelectionAtom, setViewSelectionAtom } from "../ViewContext";
 import DragBox from "../../../ui/components/DragBox";
+import SelectionControl from "../viewSelection/SelectionControl";
+import { useViewSelection } from "../viewSelection/useViewSelection";
 import { useKanbanDndState } from "./KanbanDndContext";
 
 
@@ -17,13 +19,30 @@ type Props = {
 export default function ViewKanbanCard(props: Props) {
     const { children, item, column } = props;
     const ref = useRef<HTMLDivElement>(null);
-    const selectItem = useSetAtom(selectViewItemAtom);
-    const selected = useAtomValue(viewSelectedAtom);
+    const selection = useViewSelection();
+    const setSelection = useSetAtom(setViewSelectionAtom);
+    const clearSelection = useSetAtom(clearViewSelectionAtom);
     const configuration = useAtomValue(viewConfigAtom);
+    const hid = item._hid.toString();
+    const isSelected = selection.isSelected(hid);
 
-    const cardSelect = (id: string) => {
+    // Normal mode: a click opens the card in the edit sidebar (one card at a
+    // time, clicking it again closes). Selection mode ("Select multiple" or a
+    // picker): a click toggles the entry, a double-click selects and applies
+    // it — the sidebar stays closed.
+    const cardSelect = (id: string, detail: number) => {
+        if (selection.onEntryClick(id, detail)) {
+            return;
+        }
+        // Normal mode: only the first click of a sequence acts, so a quick
+        // double-click does not open and immediately close the sidebar.
+        if (detail > 1) return;
         if (!configuration.viewType.kanban?.editForm) return;
-        selectItem(id);
+        if (isSelected) {
+            clearSelection();
+        } else {
+            setSelection([id]);
+        }
     }
 
     const { setNodeRef: setDropRef } = useDroppable({
@@ -86,10 +105,19 @@ export default function ViewKanbanCard(props: Props) {
                 }}
                 onClick={(e) => {
                     e.stopPropagation();
-                    cardSelect(item._hid.toString());
+                    cardSelect(hid, e.detail);
                 }}
-                elevation={selected && selected.length === 1 && selected[0] === item._hid.toString() ? 8 : 1}
+                elevation={isSelected ? 8 : 1}
+                style={selection.active && isSelected ? { outline: "2px solid", outlineColor: "var(--mui-palette-primary-main, #1976d2)" } : undefined}
             >
+                {selection.active && <Box sx={{ position: "absolute", top: 4, left: 4, zIndex: 2 }}>
+                    <SelectionControl
+                        checked={isSelected}
+                        single={selection.single}
+                        disabled={!isSelected && selection.limitReached}
+                        onChange={() => selection.toggle(hid)}
+                    />
+                </Box>}
                 <Box
                     ref={setDragRef}
                     {...listeners}
@@ -101,14 +129,15 @@ export default function ViewKanbanCard(props: Props) {
                         p: 1,
                         position: "absolute",
                         top: 0,
-                        left: 0,
+                        // Leave the top-left corner to the selection control.
+                        left: selection.active ? 40 : 0,
                         right: 0,
                     }}
                     className="dragger"
                 >
                     <DragBox />
                 </Box>
-                <CardContent>
+                <CardContent sx={{ pl: selection.active ? 5 : undefined }}>
                     {children}
                 </CardContent>
             </Card>

@@ -5,7 +5,7 @@ import AppResolver from "../../../resolvers/AppResolver.js";
 import CoreUpdateResolver from "../../../resolvers/CoreUpdateResolver.js";
 
 /**
- * Live app-installation documents under /serviceInstall/<appHid>.
+ * Live app-installation documents under /appInstall/<appHid>.
  *
  * Read-only SharedDocument projection: the installation publishes its progress, clients never write
  * — AppInstallDocument rejects every client patch with a full resync. Joining requires the
@@ -23,11 +23,11 @@ export default class AppInstallNamespace extends NamespaceSocket {
     private _observerCounts = new Map<string, number>();
 
     constructor(ws) {
-        super(ws, /^\/serviceInstall\/.*$/);
+        super(ws, /^\/appInstall\/.*$/);
     }
 
     protected _socket(socket: Socket) {
-        const appHid = socket.nsp.name.replace(/\/serviceInstall\//, '');
+        const appHid = socket.nsp.name.replace(/\/appInstall\//, '');
 
         if (!socket.User) {
             return;

@@ -138,6 +138,8 @@ export default function ReferenceBackwardsSelectionModal (props: Props) {
                 <ReferenceBackwardsSelectionView
                     viewId={configuration.selectView}
                     onSelectionChange={setSelected}
+                    // Double-click on an entry: select and apply in one go.
+                    onSelectionApply={(id) => onSelect(id)}
                     value={undefined}
                     referenceBackwardsField={referenceBackwardsField}
                 />

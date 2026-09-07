@@ -8,7 +8,7 @@ import { cloneDeep, isEqual } from 'lodash';
 import T, { useT } from '../../../translation/Translation';
 import Form from '../../../forms/Form';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { useFormField } from '../../../forms/formContext/FormContext';
+import { useFormField, useFormInitialValues } from '../../../forms/formContext/FormContext';
 import { getHid } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -68,6 +68,12 @@ function FieldDynamicDocumentValuesDefault(
     // document, not just at the top level.
     const referencePath = useMemo(() => [...path.slice(0, -1), referenceField].join('.'), [path, referenceField]);
     const referenceState = useFormField(referencePath);
+    // Schema defaults belong to NEW records only. An existing record whose
+    // value map is empty (every attribute cleared) must open empty — the
+    // embedded form would otherwise re-seed the defaults on every reopen and
+    // a cleared value could never stay cleared.
+    const hostInitialValues = useFormInitialValues();
+    const isExistingRecord = Boolean(hostInitialValues?._hid);
     const sourceHid = getHid(referenceState?.value) || (referenceState?.value ? String(referenceState.value) : '');
 
     // The EFFECTIVE schema comes from the server: it composes the source record's
@@ -382,6 +388,7 @@ function FieldDynamicDocumentValuesDefault(
                         hid={`Field__dynamicDocumentValues.values.${path.join('_')}`}
                         schema={schema}
                         values={seedRef.current.values}
+                        applySchemaDefaults={!isExistingRecord}
                         onChange={handleChange}
                         publishContext={false}
                         showSaveButton={false}

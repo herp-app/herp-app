@@ -4,9 +4,11 @@ import { TableHead, TableRow, TableSortLabel } from "@mui/material";
 import TableCell, { tableCellClasses } from '@mui/material/TableCell';
 import T from "../../translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
-import { viewQueryAtom, viewConfigAtom, setViewQueryAtom } from "../ViewContext";
+import { viewQueryAtom, viewConfigAtom, setViewQueryAtom, viewDataAtom, setViewSelectionAtom } from "../ViewContext";
 import { styled } from "@mui/material/styles"
 import { getSyntheticColumns } from "./viewColumnComponents";
+import SelectionControl from "../viewSelection/SelectionControl";
+import { useViewSelection } from "../viewSelection/useViewSelection";
 
 const VisuallyHidden = styled("span")(({theme}) => ({
     border: 0,
@@ -38,12 +40,27 @@ type Props = {
 } & IViewProps;
 
 export default function ViewTableHead (props: Props) {
-    const {table, disableActions, onSelect, columnComponents} = props;
+    const {table, disableActions, columnComponents} = props;
     const leadingColumns = getSyntheticColumns(columnComponents, table.columns, "start");
     const trailingColumns = getSyntheticColumns(columnComponents, table.columns, "end");
     const query = useAtomValue(viewQueryAtom);
     const configuration = useAtomValue(viewConfigAtom);
     const setQuery = useSetAtom(setViewQueryAtom);
+    const data = useAtomValue(viewDataAtom);
+    const selection = useViewSelection();
+    const setSelection = useSetAtom(setViewSelectionAtom);
+
+    // Header control of a multi selection: selects / deselects the current page.
+    const pageHids = (data?.data ?? []).map(item => item._hid.toString());
+    const pageSelectedCount = pageHids.filter(hid => selection.selected.includes(hid)).length;
+    const pageSelected = pageHids.length > 0 && pageSelectedCount === pageHids.length;
+    const togglePage = () => {
+        if (pageSelected) {
+            setSelection(selection.selected.filter(hid => !pageHids.includes(hid)));
+        } else {
+            setSelection([...selection.selected, ...pageHids]);
+        }
+    };
     const sort = query.sort ? query.sort : {};
     // Block-level disable kills sorting for ALL columns (per-column
     // `sortable` flag still applies on top once that's wired).
@@ -70,7 +87,14 @@ export default function ViewTableHead (props: Props) {
 
     return <TableHead>
     <TableRow>
-        {onSelect && <StyledTableCell>
+        {selection.active && <StyledTableCell padding="checkbox">
+            {selection.multiple && <SelectionControl
+                checked={pageSelected}
+                indeterminate={pageSelectedCount > 0 && !pageSelected}
+                disabled={!pageSelected && selection.limitReached}
+                onChange={togglePage}
+                ariaLabel="select all on this page"
+            />}
         </StyledTableCell>}
 
         {leadingColumns.map((col, i) => (

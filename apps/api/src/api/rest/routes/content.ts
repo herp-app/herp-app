@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { IBulkOperationRequest } from "herp-types";
 import type { IContent } from "../../../system/content/Content.js";
 import Joi from "joi";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
@@ -291,6 +292,144 @@ export function routeContent(fastify: FastifyInstance) {
                 source: request.query.source,
             });
             reply.status(200).send(filterSchema);
+        }
+    });
+
+
+    fastify.route<{Params: { bundleName: string; entityName: string; }, Querystring: { limit?: number, sort?: string, filter?: string, q?: string }}>({
+        method: 'GET',
+        url: '/api/content/:bundleName/:entityName/hids',
+        schema: {
+            description: 'The hids of all contents a filter matches (same filter/search/sort semantics as the list, capped) — backs "select all matching" in views.',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                },
+                additionalProperties: false
+            },
+            querystring: {
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string"},
+                    q: { type: "string" },
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const sort = request.query.sort ? JSON.parse(request.query.sort) : undefined;
+            if (sort) {
+                Joi.assert(sort, Joi.object().pattern(Joi.string(), Joi.number().valid(1, -1)));
+            }
+            const result = await ContentResolver.getInstance().findContentHids({
+                user: request.User,
+                bundle: request.params.bundleName,
+                entity: request.params.entityName,
+                filter: request.query.filter ? JSON.parse(request.query.filter) : undefined,
+                q: request.query.q,
+                sort,
+                limit: request.query.limit,
+                tenant: request.tenant,
+            });
+            reply.status(200).send(result);
+        }
+    });
+
+    fastify.route<{Params: { bundleName: string; entityName: string; }}>({
+        method: 'GET',
+        url: '/api/content/:bundleName/:entityName/bulk-schema',
+        schema: {
+            description: 'The bulk-operation schema of a content type: one block per editable field whose sub-fields are the offered operations.',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const schema = await ContentResolver.getInstance().getBulkSchema({
+                user: request.User,
+                bundle: request.params.bundleName,
+                entity: request.params.entityName,
+            });
+            reply.status(200).send(schema);
+        }
+    });
+
+    fastify.route<{Params: { bundleName: string; entityName: string; }, Body: IBulkOperationRequest}>({
+        method: 'POST',
+        url: '/api/content/:bundleName/:entityName/bulk',
+        schema: {
+            description: 'Apply the same field operations to many contents. `dryRun` previews a sample without writing; otherwise the run starts and answers with its id — progress is published on the bulkOperation/<runId> shared document.',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                },
+                additionalProperties: false
+            },
+            body: {
+                type: 'object',
+                properties: {
+                    hids: { type: "array", items: { type: "string" } },
+                    operations: {
+                        type: "array",
+                        items: {
+                            type: "object",
+                            properties: {
+                                field: { type: "string" },
+                                operation: { type: "string" },
+                                value: {},
+                            },
+                            required: ["field", "operation"],
+                        },
+                    },
+                    dryRun: { type: "boolean" },
+                    sample: { type: "number" },
+                    runId: { type: "string", pattern: "^[A-Za-z0-9_-]{8,64}$" },
+                },
+                required: ["hids", "operations", "dryRun"],
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const result = await ContentResolver.getInstance().bulkOperation({
+                user: request.User,
+                bundle: request.params.bundleName,
+                entity: request.params.entityName,
+                request: request.body,
+                tenant: request.tenant,
+            });
+            reply.status(request.body.dryRun ? 200 : 202).send(result);
         }
     });
 

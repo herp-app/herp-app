@@ -453,6 +453,44 @@ describe("Test ContentResolver", () => {
         });
 
 
+        it("should stamp the acting user when the payload merely ECHOES the persisted audit values despite the override permission", async () => {
+            // Every form sends the loaded record back, audit fields included.
+            // An admin holding the override permission must still see their
+            // own edits bump updatedBy/updatedAt — an unchanged echo is no replay.
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Special__content__createdFields", ["update", "create", "all"]),
+            ]));
+            const content = await ContentResolver.getInstance().updateContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667", content: {
+                label: "Television",
+                updatedBy: systemFieldsValues.updatedBy,
+                updatedAt: new Date('2018-11-01T14:10:00Z'),
+            }});
+
+            expect(updateMock).toHaveBeenCalled();
+            expect(content.label).toBe("Television");
+            expect(content.updatedBy.toString()).toBe(user._hid.toString());
+            expect(content.updatedAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
+        });
+
+
+        it("should replay only the audit fields that actually changed", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Special__content__createdFields", ["update", "create", "all"]),
+            ]));
+            const originalEditor = "Content__system__users.60225da27a5b7d4bff0bf776";
+            const content = await ContentResolver.getInstance().updateContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667", content: {
+                label: "Television",
+                updatedBy: originalEditor, // replayed (differs from the persisted editor)
+                updatedAt: new Date('2018-11-01T14:10:00Z'), // echo of the persisted timestamp
+            }});
+
+            expect(content.updatedBy.toString()).toBe(originalEditor);
+            expect(content.updatedAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
+        });
+
+
         it("should stamp the acting user when updatedBy/updatedAt are supplied WITHOUT the override permission", async () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Content", ["all"]),

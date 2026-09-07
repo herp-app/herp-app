@@ -1,4 +1,4 @@
-import type { IValues, IView } from "herp-types";
+import type { ISelectionOptions, IValues, IView } from "herp-types";
 import { useMemo } from "react";
 import { Alert, DialogContent, Grid, Skeleton } from "@mui/material";
 import { ViewProvider } from "../../../../views/ViewContext";
@@ -9,9 +9,15 @@ import useConfiguration from "../../../../../utils/useConfiguration";
 type Props = {
     viewId: string;
     /** Selection is applied from the modal's top-right Apply button, not here —
-     *  this only reports the currently selected row up to the modal. */
-    onSelectionChange: (id: string | undefined) => void;
-    value?: string;
+     *  this only reports the currently selected rows up to the modal. */
+    onSelectionChange: (ids: string[]) => void;
+    /** Double-click on an entry: select it and apply right away. */
+    onSelectionApply?: (ids: string[]) => void;
+    /** Pre-selected hids (the field's current value). */
+    selected?: string[];
+    /** Selection constraints handed to the view; default single (`max: 1`).
+     *  A multiple-reference field passes its own min/max. */
+    selection?: ISelectionOptions;
     /** Pre-resolved reference filter — appended to the view's query. */
     referenceFilter?: IValues;
     /** The filter's unresolved-pill error — blocks the list instead of showing it unfiltered. */
@@ -19,7 +25,7 @@ type Props = {
 }
 
 export default function ReferenceSelectionView (props: Props) {
-    const { viewId, onSelectionChange, value, referenceFilter, referenceFilterError} = props;
+    const { viewId, onSelectionChange, onSelectionApply, selected, selection, referenceFilter, referenceFilterError} = props;
     const {data: configuration} = useConfiguration<IView>('/views/' + viewId)
     // ViewProvider takes the base filter JSON-serialized; the values arrive
     // already resolved (see FieldReferenceViewForm), so nothing is dropped as
@@ -48,22 +54,17 @@ export default function ReferenceSelectionView (props: Props) {
         {/* DISPLAY FORM */}
         {configuration && <DialogContent dividers={true}>
             <ViewProvider
-                configuration={{
-                    ...configuration,
-                    selection: {
-                        maxSelect: 1,
-                    }
-                }}
-                selected={value ? [value]: []}
+                configuration={configuration}
+                selection={selection ?? { max: 1 }}
+                selected={selected ?? []}
+                onSelectionApply={onSelectionApply}
                 requestPath={`content/${configuration.entity.bundle}/${configuration.entity.name}`}
                 baseFilter={baseFilter}
             >
                 <View
                     view={configuration}
                     disableActions={true}
-                    onSelect={(id) => {
-                        onSelectionChange(id && id.length === 1 ? id[0] : undefined);
-                    }}
+                    onSelect={onSelectionChange}
                  />
             </ViewProvider>
         </DialogContent>}

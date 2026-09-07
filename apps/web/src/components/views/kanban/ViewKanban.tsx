@@ -1,7 +1,9 @@
 import type { IView, IViewKanban, IViewKanbanSettings, IViewProps } from "herp-types";
 import ViewFilter from "../viewFilter/ViewFilter";
+import ViewSelectionBar from "../viewSelection/ViewSelectionBar";
+import ViewSelectionToggle from "../viewSelection/ViewSelectionToggle";
 import { useAtomValue, useSetAtom } from "jotai";
-import { viewSelectedAtom, viewSettingsAtom, clearViewSelectionAtom } from "../ViewContext";
+import { viewSelectedAtom, viewSelectionAtom, viewSettingsAtom, clearViewSelectionAtom } from "../ViewContext";
 import ViewKanbanBoard from "./ViewKanbanBoard";
 import ViewKanbanSidebar from "./ViewKanbanSidebar";
 import SidebarRight from "../../../ui/SidebarRight";
@@ -28,14 +30,18 @@ export default function ViewKanban(props: Props) {
     return <ViewKanbanView 
         kanban={view.viewType.kanban} 
         view={view}
+        disableActions={props.disableActions}
     />
 }
 
-function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
-    const {kanban, view} = props;
+function ViewKanbanView(props: {kanban: IViewKanban, view: IView, disableActions?: boolean}) {
+    const {kanban, view, disableActions} = props;
     const selected = useAtomValue(viewSelectedAtom);
+    const selectionMode = useAtomValue(viewSelectionAtom);
     const settings = useAtomValue(viewSettingsAtom);
-    const open = selected.length === 1 ? true : false;
+    // The edit sidebar belongs to the normal mode only — in selection mode the
+    // selection is a set of checked cards, not "the card being edited".
+    const open = selected.length === 1 && !selectionMode ? true : false;
     const clearSelection = useSetAtom(clearViewSelectionAtom);
     const scrollColumnsSeparately = settings && isOfType<IViewKanbanSettings>(settings, "type", "kanbanSettings") && settings.scrollColumnsSeparately !== undefined ? settings.scrollColumnsSeparately : true;
     const editForm = kanban.editForm;
@@ -57,10 +63,11 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
         return val;
     }, [view, kanban.weight.name]);
 
-    const filterAddons = (!disableSorting || !disablePagination) ? (
+    const filterAddons = (!disableSorting || !disablePagination || !disableActions) ? (
         <>
             {!disableSorting && <ViewKanbanSort orderFieldKey={orderFieldKey} />}
             <ViewKanbanSettings />
+            {!disableActions && <ViewSelectionToggle />}
             <Box flex={1} />
             {!disablePagination && <ViewPagination />}
         </>
@@ -91,6 +98,7 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
                 height: "100%",
             }}>
                 <Box>
+                    <ViewSelectionBar />
                     {showFilterBar && <ViewFilter
                         filterSchema={view.filterSchema!}
                         disableFilter={disableFilter || !view.filterSchema}

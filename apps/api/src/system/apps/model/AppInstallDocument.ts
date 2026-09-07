@@ -7,8 +7,8 @@ import { consoleError } from "../../utils/helper.js";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
-/** Socket namespace prefix — the frontend joins `/serviceInstall/<appHid>`. */
-export const APP_INSTALL_DOCUMENT_PREFIX = "serviceInstall/";
+/** Socket namespace prefix — the frontend joins `/appInstall/<appHid>` (see IAppInstallRun). */
+export const APP_INSTALL_DOCUMENT_PREFIX = "appInstall/";
 
 /**
  * The steps every installation walks, in order.

@@ -31,7 +31,51 @@ import { indexNameFor } from "../system/search/searchDocument.js";
 import type Filter from "../system/filters/Filter.js";
 import type { SearchTypeQuery } from "../system/search/SearchService.js";
 import type { SearchResult, SearchSort } from "../system/search/SearchEngine.js";
-import type { ISchemaSearchConfig } from "herp-types";
+import type { ISchemaSearchConfig, IBulkDryRunResult, IBulkOperationRequest, IBulkOperationStartResponse } from "herp-types";
+import type SharedDocumentUser from "../system/sharedDocument/SharedDocumentUser.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { BulkOperationDocument } from "../system/bulkOperations/BulkOperationDocument.js";
+import { randomUUID } from "crypto";
+import BulkOperationService, { BULK_MAX_HIDS } from "../system/bulkOperations/BulkOperationService.js";
+import BulkOperationDocumentService from "../system/bulkOperations/BulkOperationDocument.js";
+import { BULK_PATH_DELIMITER } from "../system/bulkOperations/BulkOperationFormSchema.js";
+import SystemLogMessageError from "../system/systemLogMessages/SystemLogMessageError.js";
+import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
+
+/**
+ * Audit fields the payload REPLAYS from a source system: present in the
+ * payload and different from the persisted record. An echoed value — every
+ * form sends the loaded record back — is no replay. References compare by
+ * hid, dates by instant.
+ */
+function pickReplayedAuditFields(payload: Record<string, unknown>, stored: Record<string, unknown>): Record<string, unknown> {
+    // A reference arrives in many shapes (hid string, HerpId, ReferenceValue,
+    // bare ObjectId, populated record) — compare the ID part only.
+    const idOf = (value: unknown): string => {
+        const raw = value !== null && typeof value === "object" && "_hid" in (value as Record<string, unknown>)
+            ? String((value as Record<string, unknown>)._hid)
+            : String(value);
+        return raw.includes(".") ? raw.slice(raw.lastIndexOf(".") + 1) : raw;
+    };
+    const replayed: Record<string, unknown> = {};
+    for (const key of ["createdBy", "updatedBy"]) {
+        const value = payload[key];
+        if (value === undefined || value === null) continue;
+        const current = stored[key];
+        const same = current !== undefined && current !== null && idOf(value) === idOf(current);
+        if (!same) replayed[key] = value;
+    }
+    for (const key of ["createdAt", "updatedAt"]) {
+        const value = payload[key];
+        if (value === undefined || value === null) continue;
+        const incoming = new Date(value as string | number | Date).getTime();
+        const current = stored[key];
+        const same = current !== undefined && current !== null
+            && !Number.isNaN(incoming) && incoming === new Date(current as string | number | Date).getTime();
+        if (!same) replayed[key] = value;
+    }
+    return replayed;
+}
 
 /** Above this many filter-matched docs, free-text uses the capped engine-first path (A);
  *  at or below, the engine is restricted to the filtered set for exact results (B). */
@@ -57,7 +101,7 @@ class ContentResolver {
             label: `Permissions for all Contents`,
             type: "allow",
             schema: "Content",
-            actions: ["create", "read", "update", "delete", "all"],
+            actions: ["create", "read", "update", "delete", "bulkOperations", "all"],
         }));
 
         permissionService.register(permissionService.createPermission({
@@ -102,7 +146,8 @@ class ContentResolver {
             label: `Permissions for {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`,
             type: "allow",
             schema: `Content__${bundle.name}__${schema.entity}`,
-            actions: ["all", "read", "update", "create", "delete"]
+            // `bulkOperations` gates editing MANY entries at once (on top of `update`).
+            actions: ["all", "read", "update", "create", "delete", "bulkOperations"]
         });
 
         permissionService.register(permission);
@@ -164,39 +209,9 @@ class ContentResolver {
 
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
-        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
-
-        const schemaWithUser = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-        // Inject tenant filter for tenant-scoped entities. The tenants entity itself
-        // has no `tenant` field (avoids self-cycles) and must be queryable across all tenants.
-        const isTenantsEntity = bundleName === "system" && entity === "tenants";
-        const tenantFilterAddition = (tenant && !isTenantsEntity) ? { tenant: { $eq: tenant } } : {};
-        const filterMask: IFilter = {
-            _hid: "",
-            fields: {
-                deleted: {$ne: true},
-                ...tenantFilterAddition,
-                ...args.filter?.fields ? args.filter.fields : {},
-                ...permissionFilterAddition.fields,
-            }
-        };
-        let filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
-
-        // Free-text: route only the text match through the search engine, then keep
-        // filtering/sorting/pagination on the Mongo path by adding `_hid IN [hits]`.
-        if (args.q && args.q.trim()) {
-            const searchConfig = EntityService.getInstance().getEntityByName(bundleName, entity)?.values.search as ISchemaSearchConfig | undefined;
-            if (searchConfig?.enabled) {
-                const textHids = await this._textSearchHids(bundleName, entity, args.q.trim(), filter);
-                if (textHids.length === 0) {
-                    return { data: [], length: 0 };
-                }
-                filterMask.fields._hid = { $in: textHids };
-            } else {
-                // Not indexed: keep the legacy Mongo full-text behaviour.
-                (filterMask.fields as Record<string, unknown>).$text = { $search: args.q.trim() };
-            }
-            filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
+        const filter = await this._buildListFilter({ bundle, bundleName, entity, filter: args.filter, q: args.q, tenant, permissionReadChecker });
+        if (!filter) {
+            return { data: [], length: 0 };
         }
 
         // get all data
@@ -240,6 +255,214 @@ class ContentResolver {
         };
     }
 
+
+    /**
+     * The composed filter of a content list read: the caller's filter plus the
+     * system scopes (not deleted, the active tenant, the role's read filter)
+     * and — with a free-text `q` — the search engine's hid restriction.
+     * Undefined when the text search matched nothing: the list is empty then.
+     * Shared by the list itself and the hid-only variant, so both see exactly
+     * the same records.
+     */
+    private async _buildListFilter(args: {
+        bundle: string;
+        bundleName: string;
+        entity: string;
+        filter?: IFilter;
+        q?: string;
+        tenant?: string;
+        permissionReadChecker: PermissionChecker;
+    }): Promise<Filter | undefined> {
+        const { bundle, bundleName, entity, tenant, permissionReadChecker } = args;
+        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
+
+        const schemaWithUser = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        // Inject tenant filter for tenant-scoped entities. The tenants entity itself
+        // has no `tenant` field (avoids self-cycles) and must be queryable across all tenants.
+        const isTenantsEntity = bundleName === "system" && entity === "tenants";
+        const tenantFilterAddition = (tenant && !isTenantsEntity) ? { tenant: { $eq: tenant } } : {};
+        const filterMask: IFilter = {
+            _hid: "",
+            fields: {
+                deleted: {$ne: true},
+                ...tenantFilterAddition,
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
+        };
+        let filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
+
+        // Free-text: route only the text match through the search engine, then keep
+        // filtering/sorting/pagination on the Mongo path by adding `_hid IN [hits]`.
+        if (args.q && args.q.trim()) {
+            const searchConfig = EntityService.getInstance().getEntityByName(bundleName, entity)?.values.search as ISchemaSearchConfig | undefined;
+            if (searchConfig?.enabled) {
+                const textHids = await this._textSearchHids(bundleName, entity, args.q.trim(), filter);
+                if (textHids.length === 0) {
+                    return undefined;
+                }
+                filterMask.fields._hid = { $in: textHids };
+            } else {
+                // Not indexed: keep the legacy Mongo full-text behaviour.
+                (filterMask.fields as Record<string, unknown>).$text = { $search: args.q.trim() };
+            }
+            filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
+        }
+
+        return filter;
+    }
+
+    /**
+     * The hids of every content entry the list query matches — same filter,
+     * search, tenant and permission semantics as `findContent`, projected to
+     * hids only and capped. Backs "select all matching" in views.
+     */
+    public async findContentHids(args: {
+        user: User,
+        bundle: string,
+        entity: string,
+        filter?: IFilter,
+        q?: string,
+        sort?: IListSort;
+        limit?: number;
+        tenant?: string,
+    }): Promise<IListResponse<string>> {
+        const { user, bundle, entity, tenant } = args;
+        const bundleName = this._getBundleName(bundle);
+
+        const permissionRead = PermissionService.getInstance().createPermission({
+            label: `Read Content {{t(${entity}}}`,
+            type: "allow",
+            schema: `Content__${bundleName}__${entity}`,
+            actions: ["read"]
+        });
+        const roles = await user.getRoles();
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const filter = await this._buildListFilter({ bundle, bundleName, entity, filter: args.filter, q: args.q, tenant, permissionReadChecker });
+        if (!filter) {
+            return { data: [], length: 0 };
+        }
+
+        const limit = Math.min(Math.max(1, args.limit ?? BULK_MAX_HIDS), BULK_MAX_HIDS);
+        return ContentService.getInstance().getHids(bundle, entity, { filter, sort: args.sort, limit });
+    }
+
+    /** Editing many entries at once needs `update` AND `bulkOperations` (or `all`) on the type. */
+    private _bulkPermission(bundleName: string, entity: string) {
+        return PermissionService.getInstance().createPermission({
+            label: `Bulk operations on {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            type: "allow",
+            schema: `Content__${bundleName}__${entity}`,
+            actions: ["update", "bulkOperations"],
+        });
+    }
+
+    /**
+     * The bulk-operation offer of a content type: one block per editable field
+     * path with the offered operations as sub-fields (see
+     * BulkOperationFormSchema). Fields the role may not update are dropped.
+     */
+    public async getBulkSchema(args: { user: User, bundle: string, entity: string }): Promise<ISchema> {
+        const { user, bundle, entity } = args;
+        const bundleName = this._getBundleName(bundle);
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(this._bulkPermission(bundleName, entity), roles);
+
+        const contentSchema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        const definition = BulkOperationService.getInstance().getBulkFormSchema(contentSchema).getDefinition();
+
+        // Field-level permissions: drop every block whose path the role may not
+        // UPDATE. The checker reads paths off a content object, so probe it with
+        // one carrying every offered path. Plain `update` here, like the update
+        // itself — a field-level disallow is declared for that action.
+        const permissionUpdate = PermissionService.getInstance().createPermission({
+            label: `Update Content {{t(${entity}}}`,
+            type: "allow",
+            schema: `Content__${bundleName}__${entity}`,
+            actions: ["update"]
+        });
+        const updateChecker = PermissionService.getInstance().permission(permissionUpdate, roles);
+        const blocks = definition.operations.items["fields"] as ISchema;
+        const probe: IValues = { _hid: "" };
+        for (const key of Object.keys(blocks)) {
+            _.set(probe, key.split(BULK_PATH_DELIMITER), true);
+        }
+        const forbidden = updateChecker.getNotPermittedFieldPaths(probe).map(path => path.join(BULK_PATH_DELIMITER));
+        for (const key of Object.keys(blocks)) {
+            if (forbidden.some(f => key === f || key.startsWith(f + BULK_PATH_DELIMITER))) {
+                delete blocks[key];
+            }
+        }
+
+        return populateSchemaWidgets(definition);
+    }
+
+    /**
+     * Apply the same field operations to many entries. A dry run previews a
+     * sample and writes nothing; a real run starts on the server and answers
+     * with its id — progress is published on the run's shared document. Every
+     * written record goes through `updateContent`, i.e. the strict per-record
+     * permission, masking, validation and event path of a single save.
+     */
+    public async bulkOperation(args: { user: User, bundle: string, entity: string, request: IBulkOperationRequest, tenant?: string }): Promise<IBulkDryRunResult | IBulkOperationStartResponse> {
+        const { user, bundle, entity, request, tenant } = args;
+        const bundleName = this._getBundleName(bundle);
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(this._bulkPermission(bundleName, entity), roles);
+
+        const service = BulkOperationService.getInstance();
+        service.assertRequest(request.hids, request.operations);
+
+        // Only entries of THIS type — a foreign hid would address the wrong collection.
+        const expectedPrefix = `Content__${bundleName}__${entity}.`;
+        for (const hid of request.hids) {
+            if (typeof hid !== "string" || !hid.startsWith(expectedPrefix)) {
+                throw new SystemLogMessageError({ message: `The entry ${String(hid)} does not belong to ${bundleName}/${entity}`, category: "validation" });
+            }
+        }
+        const hids = [...new Set(request.hids)];
+
+        if (request.dryRun) {
+            return service.dryRun({ bundle, entity, hids, operations: request.operations, sample: request.sample });
+        }
+
+        return service.run({
+            runId: request.runId ?? randomUUID(),
+            bundle: bundleName,
+            entity,
+            actor: user._hid.toString(),
+            hids,
+            operations: request.operations,
+            update: async (id, patch) => {
+                const updated = await this.updateContent({ user, bundle, entity, id, content: patch as Partial<IContent>, tenant });
+                // updateContent answers undefined (instead of throwing) for an entry of another tenant.
+                if (updated === undefined) {
+                    throw new SystemLogMessageError({ message: "The entry belongs to another tenant", category: "permission" });
+                }
+            },
+        });
+    }
+
+    /**
+     * Join the live document of a bulk run. Gated by the same permission as
+     * starting one, on the run's own type. The joining observer is seeded with
+     * the run's current state, so joining after the run started loses nothing.
+     */
+    public async joinBulkOperationDocument(user: User, runId: string): Promise<{ room: BulkOperationDocument; userDoc: SharedDocumentUser }> {
+        const documents = BulkOperationDocumentService.getInstance();
+        const run = documents.getRun(runId);
+        if (!run) {
+            throw new NotFoundError({ message: `No bulk operation with the id ${runId}` });
+        }
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(this._bulkPermission(run.bundle, run.entity), roles);
+
+        const room = documents.getOrCreate(runId);
+        room.setInitialDocument(JSON.parse(JSON.stringify(run)));
+        const userDoc = await room.join(user);
+        return { room, userDoc };
+    }
 
     /**
      * Full-text + filter search across one or more content types via the search
@@ -655,15 +878,22 @@ class ContentResolver {
         // Generate content to update
         let contentToUpdate = {...contentToUpdateWithPermission as IContent, updatedBy: user.values, updatedAt: new Date()};
 
-        // With the override permission the payload wins: supplied
+        // With the override permission a REPLAYED audit value wins: supplied
         // updatedBy/updatedAt (and createdBy/createdAt riding in the payload)
-        // survive instead of being stamped with the acting user / now. This
-        // lets the integrator replay the original editor and save timestamp
-        // from the source system (e.g. AvERP). Fields missing from the payload
-        // still fall back to the acting-user stamp.
+        // that DIFFER from the persisted ones survive instead of being stamped
+        // with the acting user / now. This lets the integrator replay the
+        // original editor and save timestamp from the source system (e.g.
+        // AvERP). A payload that merely echoes the persisted audit values is
+        // no override — every form sends the loaded record back, and an
+        // admin's own edits must still bump updatedAt/updatedBy. Fields
+        // missing from the payload fall back to the acting-user stamp too.
         const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
         if (overrideDatePermissionChecker.hasAccessStrict(content)) {
-            contentToUpdate = {updatedBy: user.values, updatedAt: new Date(), ...contentToUpdateWithPermission};
+            const replayed = pickReplayedAuditFields(
+                contentToUpdateWithPermission as Record<string, unknown>,
+                loadedContent.values as unknown as Record<string, unknown>,
+            );
+            contentToUpdate = {...contentToUpdateWithPermission, updatedBy: user.values, updatedAt: new Date(), ...replayed} as typeof contentToUpdate;
         }
 
         // perform the update with a schema. Preparation and the sub-schema cache

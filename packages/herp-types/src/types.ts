@@ -24,6 +24,8 @@ export * from './IEntity.js';
 export * from './IEventLog.js';
 export * from './IFilter.js';
 export * from './filterOperators.js';
+export * from './bulkOperations.js';
+export * from './IBulkOperation.js';
 export * from './IForm.js';
 export * from './ILayout.js';
 export * from './IView.js';

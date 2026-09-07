@@ -7,6 +7,7 @@ import { useAtomValue } from "jotai";
 import { viewDataAtom, viewQueryAtom, viewDataFetchingAtom } from "../ViewContext";
 import ViewTableRow from "./ViewTableRow";
 import { countSyntheticColumns } from "./viewColumnComponents";
+import { useViewSelection } from "../viewSelection/useViewSelection";
 
 type Props = {
     table: IViewTable;
@@ -19,7 +20,8 @@ export default function ViewTableBody(props: Props) {
     const data = useAtomValue(viewDataAtom);
     const query = useAtomValue(viewQueryAtom);
     const dataFetching = useAtomValue(viewDataFetchingAtom);
-    const syntheticCount = countSyntheticColumns(columnComponents, table.columns);
+    const selectionColumns = useViewSelection().active ? 1 : 0;
+    const syntheticCount = countSyntheticColumns(columnComponents, table.columns) + selectionColumns;
 
     return (
         <TableBody>

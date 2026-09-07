@@ -1,5 +1,5 @@
 import type { TabPanelProps } from "@mui/lab";
-import type { IValues } from "herp-types";
+import type { ISelectionOptions, IValues } from "herp-types";
 import type { IFieldReferenceViewFormConfiguration } from "./FieldReferenceViewForm";
 import type { FormActionRef } from "../../../../forms/FormAction";
 import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseHandler";
@@ -23,6 +23,16 @@ type Props = {
     configuration: IFieldReferenceViewFormConfiguration;
     onChange: (value: string) => void;
     value?: string;
+    /**
+     * Multi pick on the select tab: the view runs a multi selection (with
+     * `selection`'s min/max), seeded with `initialSelection`, and Apply hands
+     * the whole set to `onApply` instead of one value to `onChange`. The
+     * create/edit tabs stay single-value.
+     */
+    multiple?: boolean;
+    selection?: ISelectionOptions;
+    initialSelection?: string[];
+    onApply?: (hids: string[]) => void;
     /**
      * Open directly on this configured action ("selectView" | "createForm" |
      * "editForm") and skip the "how to set the reference?" chooser step.
@@ -62,7 +72,7 @@ const ActionCard = styled(Card)(({theme}) => ({
 
 export default function ReferenceSelectionModal (props: Props) {
     const t = useT();
-    const { open, handleClose, title, configuration, onChange, value, referenceFilter, referenceFilterError, initialAction } = props;
+    const { open, handleClose, title, configuration, onChange, value, referenceFilter, referenceFilterError, initialAction, multiple, selection, initialSelection, onApply } = props;
     const availableKeys = Object.keys(configuration).filter(key => [...value ? ["editForm"] : [], "createForm", "selectView"].includes(key)); // add editForm field only when values for editing are available
     const defaultAction = initialAction && availableKeys.includes(initialAction)
         ? initialAction
@@ -71,16 +81,21 @@ export default function ReferenceSelectionModal (props: Props) {
 
     // The select view only reports its selection; committing happens through
     // the modal's top-right Apply so the action isn't offered twice.
-    const [selected, setSelected] = useState<string | undefined>(undefined);
+    const [selected, setSelected] = useState<string[]>([]);
     const submitRef = useRef<FormActionRef>(null);
+    const seedSelection = multiple ? (initialSelection ?? []) : (value ? [value] : []);
+    const selectionOptions: ISelectionOptions = multiple ? (selection ?? {}) : { max: 1 };
+    const minSelected = multiple ? (selection?.min ?? 0) : 1;
 
     // Re-sync on every open so the caller's initialAction wins over a tab left
     // behind by the previous open (and over the stale initial state).
     useEffect(() => {
         if (open) {
             setActiveTab(defaultAction);
-            setSelected(undefined);
+            setSelected(multiple ? (initialSelection ?? []) : (value ? [value] : []));
         }
+        // Seed only on open; a changing initialSelection while open is the modal's own doing.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [open, defaultAction]);
 
     const handleTabChange = (event: React.SyntheticEvent, newValue: string) => {
@@ -107,11 +122,25 @@ export default function ReferenceSelectionModal (props: Props) {
     // Apply commits the active tab's action: the pending selection on the
     // select tab, a form submit on create/edit (their own save buttons are
     // hidden). On the chooser tab there is nothing to apply — hide the button.
+    // Commit a selection of the select tab — from the Apply button (the pending
+    // selection) or from a double-click on an entry (that selection, handed
+    // over by the view so no state round-trip is needed).
+    const applySelection = (hids: string[]) => {
+        if (multiple && onApply) {
+            if (hids.length >= minSelected) {
+                setActiveTab(defaultAction);
+                onApply(hids);
+            }
+            return;
+        }
+        if (hids.length === 1) {
+            handleValueChange(hids[0]);
+        }
+    };
+
     const apply = () => {
         if (activeTab === "selectView") {
-            if (selected) {
-                handleValueChange(selected);
-            }
+            applySelection(selected);
             return;
         }
         if (activeTab === "createForm" || activeTab === "editForm") {
@@ -192,7 +221,9 @@ export default function ReferenceSelectionModal (props: Props) {
                 {configuration.selectView && <ReferenceSelectionView
                     viewId={configuration.selectView}
                     onSelectionChange={setSelected}
-                    value={value}
+                    onSelectionApply={applySelection}
+                    selected={seedSelection}
+                    selection={selectionOptions}
                     referenceFilter={referenceFilter}
                     referenceFilterError={referenceFilterError}
                 />}

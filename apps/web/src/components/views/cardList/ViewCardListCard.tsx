@@ -1,7 +1,7 @@
 import type { IValues } from "herp-types";
-import { Card, CardContent } from "@mui/material";
-import { useAtomValue, useSetAtom } from "jotai";
-import { viewSelectedAtom, viewConfigAtom, selectViewItemAtom } from "../ViewContext";
+import { Box, Card, CardContent } from "@mui/material";
+import SelectionControl from "../viewSelection/SelectionControl";
+import { useViewSelection } from "../viewSelection/useViewSelection";
 
 type Props = {
     children: React.ReactNode;
@@ -13,29 +13,28 @@ type Props = {
 
 /**
  * Card wrapper for a single item. Unlike the kanban card there is no
- * drag-and-drop: it just frames the Display. In selection mode
- * (`selection.maxSelect` set — e.g. a reference picker) a single click
- * toggles selection; otherwise a double-click triggers the first item
- * action via `onActivate` (mirrors the table row). Positioned relative so
- * item-action overlays can anchor to it.
+ * drag-and-drop: it just frames the Display. In selection mode (a reference
+ * picker, or the user's "Select multiple") the card carries a selection
+ * control top-left and a single click toggles the entry; otherwise a
+ * double-click triggers the first item action via `onActivate` (mirrors the
+ * table row). Positioned relative so overlays can anchor to it.
  */
 export default function ViewCardListCard(props: Props) {
     const { children, item, onActivate } = props;
-    const selectItem = useSetAtom(selectViewItemAtom);
-    const selected = useAtomValue(viewSelectedAtom);
-    const configuration = useAtomValue(viewConfigAtom);
+    const selection = useViewSelection();
+    const hid = item._hid.toString();
 
-    // Only selectable when the host view enables selection. A plain display
-    // card list shouldn't highlight on click.
-    const selectable = !!configuration.selection?.maxSelect;
-    const isSelected = selected.includes(item._hid.toString());
+    // Only selectable in selection mode. A plain display card list shouldn't
+    // highlight on click.
+    const selectable = selection.active;
+    const isSelected = selection.isSelected(hid);
     const interactive = selectable || !!onActivate;
 
     const handleClick = (e: React.MouseEvent) => {
         e.stopPropagation();
-        // Selection mode: single click toggles selection (no activation).
-        if (selectable) {
-            selectItem(item._hid.toString());
+        // Selection mode: a click toggles, a double-click selects and applies
+        // (picker) — no activation.
+        if (selection.onEntryClick(hid, e.detail)) {
             return;
         }
         // Otherwise a double-click activates the first item action.
@@ -55,7 +54,15 @@ export default function ViewCardListCard(props: Props) {
             outlineColor: "primary.main",
         }}
     >
-        <CardContent>
+        {selectable && <Box sx={{ position: "absolute", top: 4, left: 4, zIndex: 2 }}>
+            <SelectionControl
+                checked={isSelected}
+                single={selection.single}
+                disabled={!isSelected && selection.limitReached}
+                onChange={() => selection.toggle(hid)}
+            />
+        </Box>}
+        <CardContent sx={{ pl: selectable ? 5 : undefined }}>
             {children}
         </CardContent>
     </Card>;

@@ -1,4 +1,4 @@
-import type { IFilter, IQuery, IValues, IView, IViewState, ISavedViewFilter, ViewLocalSave } from 'herp-types';
+import type { IFilter, IQuery, IValues, IView, IViewState, ISavedViewFilter, ISelectionOptions, ISelectionState, ViewLocalSave } from 'herp-types';
 import { hasExpressions } from 'herp-expressions';
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
@@ -26,6 +26,29 @@ viewQueryAtom.debugLabel = 'View:query';
 
 export const viewSelectedAtom = atom<string[]>([]);
 viewSelectedAtom.debugLabel = 'View:selected';
+
+/** Selection mode of this view instance — undefined outside selection mode.
+ *  Injected by a host (reference picker, `host: true`) or started by the user
+ *  through the "Select multiple" toggle. `options.max === 1` is single mode. */
+export const viewSelectionAtom = atom<ISelectionState | undefined>(undefined);
+viewSelectionAtom.debugLabel = 'View:selection';
+
+/** A host's "apply this selection now" — set by a picker so a double-click on
+ *  an entry commits it immediately (see applyViewSelectionAtom). Undefined for
+ *  a plain view or a user-started selection. */
+export const viewSelectionApplyAtom = atom<((hids: string[]) => void) | undefined>(undefined);
+viewSelectionApplyAtom.debugLabel = 'View:selectionApply';
+
+/** The request path the view loads from (`content/<bundle>/<entity>`), for
+ *  sibling endpoints like `…/hids`. */
+export const viewRequestPathAtom = atom<string | undefined>(undefined);
+viewRequestPathAtom.debugLabel = 'View:requestPath';
+
+/** The query the list is ACTUALLY fetched with: the live query plus the
+ *  resolved always-appended base filter. Published so "select all matching"
+ *  asks the server for exactly the records the list shows. */
+export const viewEffectiveQueryAtom = atom<IQuery>({});
+viewEffectiveQueryAtom.debugLabel = 'View:effectiveQuery';
 
 export const viewSettingsAtom = atom<IViewState["settings"]>({});
 viewSettingsAtom.debugLabel = 'View:settings';
@@ -170,6 +193,11 @@ export const setViewQueryAtom = atom(null, (get, set, queryPatch: Partial<IQuery
     if (queryPatch.hasOwnProperty("filter") && queryPatch.filter === undefined) delete newQuery.filter;
 
     if (!_.isEqual(currentQuery, newQuery)) {
+        // A different result set invalidates the selection — "select all
+        // matching" refers to the current filter. Paging and sorting keep it.
+        if (!_.isEqual(currentQuery.filter, newQuery.filter) || currentQuery.q !== newQuery.q) {
+            set(viewSelectedAtom, []);
+        }
         set(viewQueryAtom, newQuery);
         set(viewDataFetchingAtom, true);
 
@@ -180,32 +208,81 @@ export const setViewQueryAtom = atom(null, (get, set, queryPatch: Partial<IQuery
 });
 setViewQueryAtom.debugLabel = 'View:setQuery';
 
-/** Toggle selection of a single item */
+/** Toggle selection of a single item. Single mode (`max: 1`) swaps the pick,
+ *  a multi selection refuses beyond `max` (the controls are disabled then). */
 export const selectViewItemAtom = atom(null, (get, set, id: string) => {
-    const config = get(viewConfigAtom);
+    const selection = get(viewSelectionAtom);
     const current = [...get(viewSelectedAtom)];
-
-    // Kanban is only maxSelect 1
-    const maxSelect = config.viewType?.kanban ? 1 : config.selection?.maxSelect;
+    const max = selection?.options.max;
 
     const index = current.indexOf(id);
     if (index >= 0) {
         current.splice(index, 1);
-    } else {
-        if (maxSelect && current.length >= maxSelect) {
-            current.splice(0, current.length - maxSelect + 1); // + 1 is the slot for the new selected pushed afterwards
-        }
-        current.push(id);
+        set(viewSelectedAtom, current);
+        return;
     }
-    set(viewSelectedAtom, current);
+    if (max === 1) {
+        set(viewSelectedAtom, [id]);
+        return;
+    }
+    if (max && current.length >= max) {
+        return;
+    }
+    set(viewSelectedAtom, [...current, id]);
 });
 selectViewItemAtom.debugLabel = 'View:select';
+
+/** Double-click on an entry: make sure it is selected (single mode: it becomes
+ *  THE pick, multi mode: it joins the selection when `max` allows) and hand the
+ *  resulting selection to the host's apply callback, when there is one. Never
+ *  toggles — the second click of a double-click must not undo the first. */
+export const applyViewSelectionAtom = atom(null, (get, set, hid: string) => {
+    const selection = get(viewSelectionAtom);
+    const current = get(viewSelectedAtom);
+    const max = selection?.options.max;
+    let next = current;
+    if (max === 1) {
+        next = [hid];
+    } else if (!current.includes(hid) && (!max || current.length < max)) {
+        next = [...current, hid];
+    }
+    if (next !== current) {
+        set(viewSelectedAtom, next);
+    }
+    get(viewSelectionApplyAtom)?.(next);
+});
+applyViewSelectionAtom.debugLabel = 'View:applySelection';
+
+/** Replace the selection (select page / select all matching) — capped to `max`. */
+export const setViewSelectionAtom = atom(null, (get, set, hids: string[]) => {
+    const max = get(viewSelectionAtom)?.options.max;
+    const unique = [...new Set(hids)];
+    set(viewSelectedAtom, max ? unique.slice(0, max) : unique);
+});
+setViewSelectionAtom.debugLabel = 'View:setSelection';
 
 /** Clear all selections */
 export const clearViewSelectionAtom = atom(null, (_get, set) => {
     set(viewSelectedAtom, []);
 });
 clearViewSelectionAtom.debugLabel = 'View:clearSelection';
+
+/** Enter selection mode at runtime — the "Select multiple" toggle. Starts empty. */
+export const startViewSelectionAtom = atom(null, (_get, set, options?: ISelectionOptions) => {
+    set(viewSelectedAtom, []);
+    set(viewSelectionAtom, { options: options ?? {}, host: false });
+});
+startViewSelectionAtom.debugLabel = 'View:startSelection';
+
+/** Leave a user-started selection: reset it and return to the normal mode. A
+ *  host-injected selection (picker) only resets. */
+export const closeViewSelectionAtom = atom(null, (get, set) => {
+    set(viewSelectedAtom, []);
+    if (!get(viewSelectionAtom)?.host) {
+        set(viewSelectionAtom, undefined);
+    }
+});
+closeViewSelectionAtom.debugLabel = 'View:closeSelection';
 
 /** Set view settings + persist to localStorage */
 export const setViewSettingsAtom = atom(null, (get, set, newSettings: IViewState["settings"]) => {
@@ -265,9 +342,11 @@ viewResolvedBaseFilterAtom.debugLabel = 'View:resolvedBaseFilter';
 
 const scopedAtoms = [
     viewDataAtom, viewDataFetchingAtom, viewQueryAtom, viewSelectedAtom,
+    viewSelectionAtom, viewSelectionApplyAtom, viewRequestPathAtom, viewEffectiveQueryAtom,
     viewSettingsAtom, viewConfigAtom, viewUserFiltersAtom, activeFilterLabelAtom,
     setViewDataAtom, setViewDataItemAtom, kanbanSetIndexAtom,
-    setViewQueryAtom, selectViewItemAtom, clearViewSelectionAtom, setViewSettingsAtom,
+    setViewQueryAtom, selectViewItemAtom, applyViewSelectionAtom, setViewSelectionAtom, clearViewSelectionAtom,
+    startViewSelectionAtom, closeViewSelectionAtom, setViewSettingsAtom,
     addViewUserFilterAtom, removeViewUserFilterAtom, setActiveFilterLabelAtom,
     viewResolvedBaseFilterAtom,
 ];
@@ -279,6 +358,13 @@ type ViewProviderProps = {
     query?: Partial<IViewState["query"]>;
     configuration: IView;
     selected?: IViewState["selected"];
+    /** Host-injected selection mode (a reference picker): the view starts in
+     *  selection mode with these constraints and cannot leave it. Without it
+     *  the user may start a selection through the filter bar's toggle. */
+    selection?: ISelectionOptions;
+    /** Host callback for "select and apply" (a double-click on an entry): receives
+     *  the selection including the double-clicked entry. Pickers commit with it. */
+    onSelectionApply?: (hids: string[]) => void;
     requestPath?: string;
     /** Placement-level always-appended base filter (JSON-serialized IFilter,
      *  may contain herp-expressions). ANDed with the view's own `defaultFilter`
@@ -295,7 +381,7 @@ export function ViewProvider(props: ViewProviderProps) {
     );
 }
 
-function ViewProviderInner({ data: propData, query: propQuery, configuration, selected, requestPath, baseFilter: placementFilter, children }: ViewProviderProps) {
+function ViewProviderInner({ data: propData, query: propQuery, configuration, selected, selection, onSelectionApply, requestPath, baseFilter: placementFilter, children }: ViewProviderProps) {
     const loadedIds = useRef<Array<string>>([]);
     const setData = useSetAtom(setViewDataAtom);
     const setConfig = useSetAtom(viewConfigAtom);
@@ -303,6 +389,10 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     const setFetching = useSetAtom(viewDataFetchingAtom);
     const setQuery = useSetAtom(viewQueryAtom);
     const setSelected = useSetAtom(viewSelectedAtom);
+    const setSelection = useSetAtom(viewSelectionAtom);
+    const setSelectionApply = useSetAtom(viewSelectionApplyAtom);
+    const setRequestPath = useSetAtom(viewRequestPathAtom);
+    const setEffectiveQuery = useSetAtom(viewEffectiveQueryAtom);
     const setSettings = useSetAtom(viewSettingsAtom);
     const setUserFilters = useSetAtom(viewUserFiltersAtom);
     const setActiveFilterLabel = useSetAtom(activeFilterLabelAtom);
@@ -378,6 +468,8 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
             ...(blockSettings.disablePagination && configDefaultLimit !== undefined ? { limit: configDefaultLimit } : {}),
         });
         setSelected(selected ?? []);
+        setSelection(selection ? { options: selection, host: true } : undefined);
+        setRequestPath(requestPath);
         setSettings({
             ...defaultSettings,
             ...(loadedViewData.settings ?? {}),
@@ -479,7 +571,16 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         return { ...liveQuery, filter: filter ?? undefined };
     }, [liveQuery, baseFilter, resolvedLiveFilter]);
 
-    const {data, isLoading, refetch} = useContent(
+    useEffect(() => {
+        setEffectiveQuery(effectiveQuery);
+    }, [effectiveQuery, setEffectiveQuery]);
+
+    // Callbacks change identity on every host render — keep the latest one.
+    useEffect(() => {
+        setSelectionApply(() => onSelectionApply);
+    }, [onSelectionApply, setSelectionApply]);
+
+    const {data, isInitialLoading, refetch} = useContent(
         requestPath ? "/" + requestPath : undefined,
         effectiveQuery,
     );
@@ -496,11 +597,13 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     }, [data, setData]);
 
     // Skeleton only for the genuine initial load (nothing cached yet).
-    // `isLoading` is false whenever react-query has a cached value, so a
-    // stale-refetch updates the list silently instead of flashing skeletons.
+    // `isInitialLoading` is false whenever react-query has a cached value, so a
+    // stale-refetch updates the list silently instead of flashing skeletons —
+    // and false for a DISABLED query (static `data` prop, no request path),
+    // where plain `isLoading` would report loading forever.
     useLayoutEffect(() => {
-        setFetching(isLoading);
-    }, [isLoading, setFetching]);
+        setFetching(isInitialLoading);
+    }, [isInitialLoading, setFetching]);
 
     // Fetch data on update Event
     useSystemEvents(["content"], ["update", "delete"], (updateEvent) => {

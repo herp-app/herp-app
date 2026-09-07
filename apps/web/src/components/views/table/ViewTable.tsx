@@ -6,6 +6,8 @@ import ViewTableBody from "./ViewTableBody";
 import ViewTablePagination from "./ViewTablePagination";
 import ViewTableHead from "./ViewTableHead";
 import ViewFilter from "../viewFilter/ViewFilter";
+import ViewSelectionBar from "../viewSelection/ViewSelectionBar";
+import ViewSelectionToggle from "../viewSelection/ViewSelectionToggle";
 import { Box } from "@mui/system";
 import { DataViewContext } from "../../fields/displayWidgets/FieldDisplayLabel";
 
@@ -16,7 +18,7 @@ type Props = {
 
 
 export default function ViewTable(props: Props) {
-    const {view} = props;
+    const {view, disableActions} = props;
 
     if (!view.viewType?.table) {
         return <>Error: This view is not a table</>
@@ -30,6 +32,11 @@ export default function ViewTable(props: Props) {
     const showPagination = !settings.disablePagination;
     const showHeader = !settings.hideHeader;
 
+    // The selection toggle lives in the filter bar's addon slot; it needs
+    // the bar mounted even when the filter itself is disabled.
+    const filterAddons = !disableActions ? <ViewSelectionToggle /> : null;
+    const showFilterBar = showFilter || !!filterAddons;
+
     return <Box
         sx={{
             display: "flex",
@@ -37,7 +44,12 @@ export default function ViewTable(props: Props) {
             height: "100%",
         }}
     >
-        {showFilter && <ViewFilter filterSchema={view.filterSchema!} />}
+        <ViewSelectionBar />
+        {showFilterBar && <ViewFilter
+            filterSchema={view.filterSchema!}
+            disableFilter={!showFilter}
+            filterAddons={filterAddons}
+        />}
         <TableContainer sx={{flexGrow: 1}}>
             <Table stickyHeader aria-label="simple table">
                 {showHeader && <ViewTableHead table={view.viewType.table} {...props} />}

@@ -97,9 +97,6 @@ export interface IView extends IValues {
     };
     entity: IEntity;
     actions?: Array<IMenu>;
-    selection?: {
-        maxSelect?: number;
-    };
     filterSchema?: IFilter;
     /** Always-appended base filter for this view, applied in every render path.
      *  JSON-serialized IFilter whose values may contain herp-expressions
@@ -169,6 +166,33 @@ export interface IViewState {
 
 export interface IViewProps {
     onSelect?: (id: Array<string>) => void;
-    maxSelect?: number;
     disableActions?: boolean;
+}
+
+/**
+ * Selection contract of a view instance — the constraints only. A view is in
+ * selection mode whenever it carries options; single mode is simply `max: 1`
+ * (rendered with radio icons), anything else is a multi selection.
+ *
+ * Injected by a host (a reference picker hands over its field's
+ * `options.min/max`) or started at runtime by the user through the
+ * "Select multiple" toggle in the view's filter bar.
+ */
+export interface ISelectionOptions {
+    /** Minimum entries before a host may apply the selection (picker Apply,
+     *  bulk dropdown). */
+    min?: number;
+    /** Maximum entries; further controls are disabled once reached. `1`
+     *  means single selection. */
+    max?: number;
+}
+
+/**
+ * The live selection state of a view. `host` marks a selection the embedding
+ * host injected (reference picker) — it cannot be closed from inside the view
+ * and offers no bulk operations; a user-started selection can.
+ */
+export interface ISelectionState {
+    options: ISelectionOptions;
+    host: boolean;
 }

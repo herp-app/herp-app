@@ -60,11 +60,31 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
 
     const editElement = useCallback((hidToEdit: string) => {
         const index = value?.findIndex(v => v === editHid);
-        if (index && index >= 0) {
+        // `index && …` used to drop the FIRST entry (index 0 is falsy).
+        if (index !== undefined && index >= 0) {
             setEditHid(undefined);
             formActions.setValue({ fieldPath: [...path, index.toString()], value: hidToEdit });
         }
     }, [path, formActions, value, editHid]);
+
+    // Multi pick: the modal hands over the NEW full set. Apply it as a diff —
+    // removals from the highest index down (so indexes stay valid), then the
+    // additions — which keeps the collaboration patches granular.
+    const applySelection = useCallback((hids: string[]) => {
+        const current = value ?? [];
+        const removals = current
+            .map((hid, index) => ({ hid, index }))
+            .filter(({ hid }) => !hids.includes(hid))
+            .sort((a, b) => b.index - a.index);
+        for (const { index } of removals) {
+            formActions.removeValueFromMultiple({ schemaPath, fieldPath: [...path, index.toString()] });
+        }
+        for (const hid of hids) {
+            if (!current.includes(hid)) {
+                formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value: hid });
+            }
+        }
+    }, [value, formActions, schemaPath, path]);
 
     const removeElement = (path: FieldPath) => {
         formActions.removeValueFromMultiple({ schemaPath, fieldPath: path });
@@ -156,6 +176,15 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
                 setEditHid(undefined);
             }}
             configuration={widget.configuration}
+            // Picking from the list selects MANY at once (the field's own
+            // min/max bound the selection); replacing one entry stays single.
+            multiple={!editHid}
+            selection={{ min: field?.options?.min, max: field?.options?.max }}
+            initialSelection={value ?? []}
+            onApply={(hids) => {
+                applySelection(hids);
+                setOpenAction(undefined);
+            }}
             onChange={(val) => {
                 //Add
                 if (!editHid) {

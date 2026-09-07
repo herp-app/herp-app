@@ -338,6 +338,24 @@ class ContentService {
 
 
     /**
+     * The hids of every content entry a filter matches, in sort order — never
+     * the entries themselves. Backs "select all matching" in views; the caller
+     * caps `limit`.
+     */
+    async getHids(
+        bundle: string,
+        entity: string,
+        args: { limit: number; skip?: number; sort?: IListSort; filter?: Filter },
+    ): Promise<{ data: string[]; length: number }> {
+        const schema = this._getSchema(bundle, entity);
+        const collection = this._getCollectionName(bundle, entity);
+        const data = await MongoAdapter.getInstance().findDocumentIds(collection, schema, {...args, sort: {...args.sort ? args.sort : {updatedAt: -1}}});
+        const length = await MongoAdapter.getInstance().countDocuments(collection, schema, args.filter);
+        return { data, length };
+    }
+
+
+    /**
      * Returns a single Content by its id and identification combination of bundle and entity.
      *
      * @param {string} bundle the bundle name of the identification

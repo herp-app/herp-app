@@ -1,11 +1,13 @@
 import type { FieldDesignMode, IFieldWidget, IValues, IView, IViewProps, IViewTable } from "herp-types";
 import type { ViewColumnComponent } from "./viewColumnComponents";
-import { Checkbox, TableCell, TableRow } from "@mui/material";
+import { TableCell, TableRow } from "@mui/material";
 import { DisplayProvider } from "../../displays/DisplayContext";
 import FieldDisplay from "../../fields/FieldDisplay";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
-import { useAtomValue, useSetAtom } from "jotai";
-import { viewConfigAtom, viewSelectedAtom, selectViewItemAtom } from "../ViewContext";
+import { useAtomValue } from "jotai";
+import { viewConfigAtom } from "../ViewContext";
+import SelectionControl from "../viewSelection/SelectionControl";
+import { useViewSelection } from "../viewSelection/useViewSelection";
 import ViewTableRowActions from "./ViewTableRowActions";
 import { getReplaceOverride, getSyntheticColumns } from "./viewColumnComponents";
 import { useResolvedWidget } from "../../../sections/admin/designer/_shared/field/useResolved";
@@ -82,11 +84,12 @@ type Props = {
 } & IViewProps;
 
 export default function ViewTableRow(props: Props) {
-    const {view, table, row,  onSelect, disableActions, columnComponents } = props;
+    const {view, table, row, disableActions, columnComponents } = props;
     const configuration = useAtomValue(viewConfigAtom);
-    const selected = useAtomValue(viewSelectedAtom);
-    const selectItem = useSetAtom(selectViewItemAtom);
+    const selection = useViewSelection();
     const {go} = useTabNavigate();
+    const hid = row._hid.toString();
+    const isSelected = selection.isSelected(hid);
     const leadingColumns = getSyntheticColumns(columnComponents, table.columns, "start");
     const trailingColumns = getSyntheticColumns(columnComponents, table.columns, "end");
 
@@ -97,13 +100,14 @@ export default function ViewTableRow(props: Props) {
         return fieldName;
     };
 
-    const rowSelect = (id: string) => {
-        selectItem(id);
-    }
-
+    // Selection mode: a row click toggles the entry (the control does too), a
+    // double-click selects and applies it (picker). Otherwise a double-click
+    // runs the first row action.
     const onClick = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {
-        if (onSelect) rowSelect(row._hid.toString());
-        if (!onSelect && e.detail === 2 && table.rowActions) {
+        if (selection.onEntryClick(hid, e.detail)) {
+            return;
+        }
+        if (e.detail === 2 && table.rowActions) {
             const menu = table.rowActions[0];
             go(menu, row as { _hid: string });
         }
@@ -119,13 +123,12 @@ export default function ViewTableRow(props: Props) {
                         tabIndex={-1}
                         onClick={onClick}
                     >
-                        {typeof onSelect === "function" && <TableCell padding="checkbox"> 
-                            <Checkbox
-                                color="primary"
-                                checked={selected.findIndex(item => item === row._hid.toString()) >= 0 ? true : false}
-                                inputProps={{
-                                    'aria-label': 'select entries',
-                                }}
+                        {selection.active && <TableCell padding="checkbox">
+                            <SelectionControl
+                                checked={isSelected}
+                                single={selection.single}
+                                disabled={!isSelected && selection.limitReached}
+                                onChange={() => selection.toggle(hid)}
                             />
                         </TableCell>}
                         

@@ -646,27 +646,9 @@ class MongoAdapter implements StorageAdapter {
     ) {
         const store: StorageTarget = args?.store ?? "main";
 
-        let filter: FilterQuery = {};
-        if (args?.filter) {
-            this._assertBuiltFilter(args.filter, "findDocuments");
-            const filterValuesChanged: IValues = this._addMongoId(args.filter);
-            let filterValues: IValues = {};
-            if (filterValuesChanged.fields) {
-                for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
-                    const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
-                    if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
-                        continue;
-                    }
-    
-                    filterValues[key] = omittedValue;
-                }
-            }
-            filter = filterValues;
-        }
-
-        let fQuery: FilterQuery = {
+        const fQuery: FilterQuery = {
             deleted: {$ne: true},
-            ...filter,
+            ...this._toFilterQuery(args?.filter, "findDocuments"),
         };
         
         const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
@@ -691,6 +673,63 @@ class MongoAdapter implements StorageAdapter {
         }
 
         return results.map(item => this._removeMongoId(item));
+    }
+
+    /**
+     * The hids of the documents a query matches — the same filter/sort path as
+     * `findDocuments`, projected to `_id` only, so a "select all matching"
+     * over thousands of records never materializes the records.
+     */
+    public async findDocumentIds(
+        collectionName: string,
+        schema: SchemaBase,
+        args?: { limit?: number; skip?: number; sort?: any; filter?: Filter; store?: StorageTarget },
+    ): Promise<string[]> {
+        const store: StorageTarget = args?.store ?? "main";
+
+        const fQuery: FilterQuery = {
+            deleted: {$ne: true},
+            ...this._toFilterQuery(args?.filter, "findDocumentIds"),
+        };
+
+        const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
+            ...args?.sort ? [{
+                $sort: args.sort
+            }] : [],
+            // Records persist their full hid next to `_id` (see _addMongoId).
+            { $project: { _hid: 1 } },
+        ]});
+
+        if (args?.skip) {
+            query.skip(args.skip);
+        }
+        if (args?.limit) {
+            query.limit(args.limit);
+        }
+
+        const results: Array<{ _hid: unknown }> = await query.exec();
+        return results.map(item => String(item._hid));
+    }
+
+    /** A built filter's fields as a Mongo filter query (hids → ObjectIds, empty conditions dropped). */
+    private _toFilterQuery(filter: Filter | undefined, method: string): FilterQuery {
+        if (!filter) {
+            return {};
+        }
+        this._assertBuiltFilter(filter, method);
+        const filterValuesChanged: IValues = this._addMongoId(filter);
+        const filterValues: IValues = {};
+        if (filterValuesChanged.fields) {
+            for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
+                const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
+                if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
+                    continue;
+                }
+
+                filterValues[key] = omittedValue;
+            }
+        }
+        return filterValues;
     }
 
     /**

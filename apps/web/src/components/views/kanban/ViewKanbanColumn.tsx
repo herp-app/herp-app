@@ -2,8 +2,8 @@ import type { IViewKanban, IViewProps } from "herp-types";
 import { Box, Typography } from "@mui/material"
 import { useDroppable } from "@dnd-kit/core";
 import T from "../../translation/Translation";
-import { useSetAtom } from "jotai";
-import { clearViewSelectionAtom } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { clearViewSelectionAtom, viewSelectionAtom } from "../ViewContext";
 import { useKanbanDndState } from "./KanbanDndContext";
 
 type ColumnProps = {
@@ -18,6 +18,7 @@ type ColumnProps = {
 export default function ViewKanbanColumn(props: ColumnProps) {
     const { value, label, children, scrollColumnsSeparately } = props;
     const clearSelection = useSetAtom(clearViewSelectionAtom);
+    const selectionMode = useAtomValue(viewSelectionAtom);
     const { activeOverColumn } = useKanbanDndState();
 
     const { setNodeRef } = useDroppable({
@@ -38,7 +39,9 @@ export default function ViewKanbanColumn(props: ColumnProps) {
             height: "100%",
             flex: 1,
         }}
-        onClick={() => clearSelection()}
+        // Clicking the column background closes the edit sidebar. A checked
+        // multi selection must survive such clicks.
+        onClick={() => { if (!selectionMode) clearSelection(); }}
     >
         <Box
             sx={{

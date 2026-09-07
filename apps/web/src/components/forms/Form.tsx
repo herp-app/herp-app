@@ -51,6 +51,14 @@ type Props = {
      */
     publishContext?: boolean;
     resetSignal?: number;
+    /**
+     * Schema defaults (`field.defaultValue`) seed the form only when it opens
+     * WITHOUT values. Hosts editing an EXISTING record whose value map is
+     * legitimately empty (e.g. the attribute values of a variant after every
+     * attribute was cleared) pass `false` — otherwise a cleared value would
+     * reappear as its default on every reopen. Default: `true`.
+     */
+    applySchemaDefaults?: boolean;
     /** Wraps each top-level field row (passthrough to FieldsLayer) — e.g. to
      *  append a per-row remove button. Nested layers are not affected. */
     fieldWrapper?: (props: { children: React.ReactElement, path: FieldPath }) => React.ReactElement;
@@ -59,7 +67,7 @@ type Props = {
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper} = props;
+    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper, applySchemaDefaults = true} = props;
     const user = useAtomValue(userAtom);
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
@@ -79,16 +87,20 @@ export default function Form(props: Props) {
     // resolved against the data-context chain before they reach the form;
     // loaded values are never touched (only the defaults branch resolves).
     const hasValues = values ? Object.keys(values).filter(key => key !== "_hid").length > 0 : false;
+    const seedsDefaults = applySchemaDefaults && !hasValues;
     const schemaDefaults = useMemo(() => defaultValuesFromSchema(schema), [schema]);
-    const { resolved: resolvedDefaults } = useDataContextResolver(hasValues ? undefined : schemaDefaults);
+    const { resolved: resolvedDefaults } = useDataContextResolver(seedsDefaults ? schemaDefaults : undefined);
 
     const initialValues = useMemo(() => {
         if (hasValues && values) return values;
+        // An existing record with an empty value map: no defaults, the empty
+        // map is the truth (a cleared value must not come back as its default).
+        if (!applySchemaDefaults) return values ?? ({ _hid: "" } as IValues);
         // An expression default that nothing could resolve is no default — never
         // hand the form a phantom entry (see pruneUnresolvedDefaults). The
         // schema exempts store-mode fields, whose raw template IS the value.
         return pruneUnresolvedDefaults(resolvedDefaults ?? schemaDefaults, schema);
-    }, [values, hasValues, schemaDefaults, resolvedDefaults, schema])
+    }, [values, hasValues, applySchemaDefaults, schemaDefaults, resolvedDefaults, schema])
 
     useEffect(() => {
         if (!publishContext) return;

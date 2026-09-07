@@ -1,4 +1,4 @@
-import { IListResponse, IValues, RestApiQueryString } from "herp-types";
+import { IBulkDryRunResult, IBulkOperationRequest, IBulkOperationStartResponse, IListResponse, IValues, RestApiQueryString } from "herp-types";
 import HerpConnect from "./HerpConnect.js";
 import { getHidData } from "./utils.js";
 import BaseCollection from "./sdk/BaseCollection.js";
@@ -46,6 +46,28 @@ export default class HerpContent {
         const {bundle, entity} = getHidData(id);
         const path = `/content/${bundle}/${entity}/${id}`;
         const result = await this._connector.rest.delete<T>(path);
+        return result.data;
+    }
+
+    /**
+     * The hids of every entry a filter matches (same filter/search/sort
+     * semantics as `listRaw`, capped by the server) — never the entries.
+     */
+    public async listHidsRaw(bundle: string, entity: string, params?: RestApiQueryString): Promise<IListResponse<string>> {
+        const path = `/content/${bundle}/${entity}/hids`;
+        const result = await this._connector.rest.get<IListResponse<string>>(path, params);
+        return result.data;
+    }
+
+    /**
+     * Apply the same field operations to many entries. `dryRun: true` answers
+     * with a preview and writes nothing; otherwise the run starts on the
+     * server and the answer carries its `runId` (progress is published on the
+     * `bulkOperation/<runId>` shared document).
+     */
+    public async bulkUpdateRaw(bundle: string, entity: string, request: IBulkOperationRequest): Promise<IBulkDryRunResult | IBulkOperationStartResponse> {
+        const path = `/content/${bundle}/${entity}/bulk`;
+        const result = await this._connector.rest.post<IBulkDryRunResult | IBulkOperationStartResponse>(path, request);
         return result.data;
     }
 

@@ -127,3 +127,83 @@ export function toKey(label: string, taken: string[]): string {
     while (taken.includes(`${candidate}${index}`)) index++;
     return `${candidate}${index}`;
 }
+
+/**
+ * The hydrated designer field turned into what the record VALUE stores:
+ * every in-flight designer tempHid (`__tmp_*`) rotated to a stable local
+ * hid, widget `widgetType` collapsed to its hid string, cleared widget
+ * slots (`undefined` from a designer delete) dropped, and cleared settings
+ * (`null` — what input widgets emit on clear, e.g. an enumeration default
+ * set to "None") dropped as well: record-embedded entries are validated by
+ * the field type's own schema on the api, which knows no null, and the entry
+ * map is stored with REPLACE semantics, so dropping the key IS the clear.
+ * Pure and non-mutating.
+ */
+export function serializeEntry(field: IField, rotation: Map<string, string>): IField {
+    const rotate = (tempHid: string, make: () => string): string => {
+        const existing = rotation.get(tempHid);
+        if (existing) return existing;
+        const stable = make();
+        rotation.set(tempHid, stable);
+        return stable;
+    };
+
+    const serializeWidget = (widget: IFieldWidget, ownerHid: string): IFieldWidget => {
+        const out: Record<string, unknown> = { ...widget };
+        const widgetHid = String(out._hid ?? '');
+        if (!widgetHid || widgetHid.startsWith('__tmp_')) {
+            out._hid = widgetHid ? rotate(widgetHid, localWidgetHid) : localWidgetHid();
+        }
+        // The registry reference must be a hid string on the wire.
+        if (out.widgetType && typeof out.widgetType === 'object') {
+            out.widgetType = getHid(out.widgetType as Parameters<typeof getHid>[0]);
+        }
+        // A chooser stamps `forField` with the owning field's hid — which may
+        // be a tempHid; the owner's rotated hid is the correct reference.
+        if (typeof out.forField === 'string' && out.forField.startsWith('__tmp_')) {
+            out.forField = ownerHid;
+        }
+        return out as unknown as IFieldWidget;
+    };
+
+    const walk = (node: IField): IField => {
+        const out: Record<string, unknown> = { ...node };
+
+        const ownHid = String(out._hid ?? '');
+        if (ownHid.startsWith('__tmp_')) {
+            out._hid = rotate(ownHid, () => localFieldHid(String(out.fieldType ?? 'unknown')));
+        }
+        const stableHid = String(out._hid ?? '');
+
+        for (const key of ['defaultInputWidget', 'defaultDisplayWidget'] as const) {
+            const value = out[key];
+            if (value === undefined) {
+                delete out[key]; // a designer delete leaves `undefined` behind
+            } else if (value && typeof value === 'object') {
+                out[key] = serializeWidget(value as IFieldWidget, stableHid);
+            }
+        }
+
+        // Cleared settings: see the doc comment above.
+        for (const [key, value] of Object.entries(out)) {
+            if (value === null) delete out[key];
+        }
+
+        const items = out.items;
+        if (items && typeof items === 'object') {
+            out.items = walk(items as IField);
+        }
+        const fields = out.fields;
+        if (fields && typeof fields === 'object') {
+            const nextFields: Record<string, unknown> = {};
+            for (const [key, member] of Object.entries(fields as Record<string, unknown>)) {
+                nextFields[key] = member && typeof member === 'object' ? walk(member as IField) : member;
+            }
+            out.fields = nextFields;
+        }
+
+        return out as unknown as IField;
+    };
+
+    return walk(field);
+}

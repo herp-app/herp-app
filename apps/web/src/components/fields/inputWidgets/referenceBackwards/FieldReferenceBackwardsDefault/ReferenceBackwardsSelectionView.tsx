@@ -11,12 +11,14 @@ type Props = {
     /** Selection is applied from the modal's top-right Apply button, not here —
      *  this only reports the currently selected row up to the modal. */
     onSelectionChange: (id: string | undefined) => void;
+    /** Double-click on an entry: select it and apply right away. */
+    onSelectionApply?: (id: string) => void;
     value?: string;
     referenceBackwardsField: IFieldReferenceBackwards;
 }
 
 export default function ReferenceBackwardsSelectionView (props: Props) {
-    const { viewId, onSelectionChange, value, referenceBackwardsField} = props;
+    const { viewId, onSelectionChange, onSelectionApply, value, referenceBackwardsField} = props;
     const {data: view} = useConfiguration<IView>(viewId ? '/views/' + viewId : undefined);
     const [, entityBundle, entityName] = referenceBackwardsField.reference.type.split("__");
     const {data: entity} = useConfiguration<IEntity>(!viewId ? `/entities/${entityBundle}/${entityName}` : undefined);
@@ -43,13 +45,10 @@ export default function ReferenceBackwardsSelectionView (props: Props) {
         {configuration && <>
             <DialogContent dividers={true}>
                 <ViewProvider
-                    configuration={{
-                        ...configuration,
-                        selection: {
-                            maxSelect: 1,
-                        }
-                    }}
+                    configuration={configuration}
+                    selection={{ max: 1 }}
                     selected={value ? [value]: []}
+                    onSelectionApply={onSelectionApply ? (ids) => { if (ids.length === 1) onSelectionApply(ids[0]); } : undefined}
                     requestPath={`content/${configuration.entity.bundle}/${configuration.entity.name}`}
                 >
                     <View

@@ -1,18 +1,17 @@
-import type { IField, IFieldTypeInformation, IFieldWidget, ISchema } from 'herp-types';
+import type { IField, IFieldTypeInformation, ISchema } from 'herp-types';
 import type { IEntryRow } from './entryModel';
 import { FormHelperText } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isEqual } from 'lodash';
 import { useT } from '../../../translation/Translation';
-import { getHid } from '../../../../utils/helper';
-import { localFieldHid, localWidgetHid } from '../../../../utils/localFieldHid';
+import { localFieldHid } from '../../../../utils/localFieldHid';
 import { FieldResolverProvider, useFieldResolver } from '../../../../sections/admin/designer/_shared/field/FieldResolver';
 import { hydrateField, useStoreSnapshot } from '../../../../sections/admin/designer/_shared/field/DesignerStore';
 import { normalizeForResolver } from '../../../../sections/admin/designer/_shared/field/normalizeForResolver';
 import FieldEdit from '../../../../sections/admin/designer/_shared/field/FieldEdit';
 import { DesignerSave } from '../../../../sections/admin/designer/_shared/save/DesignerSave';
 import { DesignerModeBoundary } from '../../../../sections/admin/designer/_shared/state/designerMode.atom';
-import { entrySessionId, FORBIDDEN_NESTED_TYPES } from './entryModel';
+import { entrySessionId, FORBIDDEN_NESTED_TYPES, serializeEntry } from './entryModel';
 
 interface Props {
     /** The selected row. Keyed by `entrySessionId` in the host, so only
@@ -211,76 +210,6 @@ function EntryDesignerInner({ entry, omitSettings, fieldTypeFilter, onEntryChang
             fieldTypeFilter={fieldTypeFilter}
         />
     );
-}
-
-/**
- * The hydrated designer field turned into what the record VALUE stores:
- * every in-flight designer tempHid (`__tmp_*`) rotated to a stable local
- * hid, widget `widgetType` collapsed to its hid string, and cleared widget
- * slots (`undefined` from a designer delete) dropped. Pure and non-mutating.
- */
-function serializeEntry(field: IField, rotation: Map<string, string>): IField {
-    const rotate = (tempHid: string, make: () => string): string => {
-        const existing = rotation.get(tempHid);
-        if (existing) return existing;
-        const stable = make();
-        rotation.set(tempHid, stable);
-        return stable;
-    };
-
-    const serializeWidget = (widget: IFieldWidget, ownerHid: string): IFieldWidget => {
-        const out: Record<string, unknown> = { ...widget };
-        const widgetHid = String(out._hid ?? '');
-        if (!widgetHid || widgetHid.startsWith('__tmp_')) {
-            out._hid = widgetHid ? rotate(widgetHid, localWidgetHid) : localWidgetHid();
-        }
-        // The registry reference must be a hid string on the wire.
-        if (out.widgetType && typeof out.widgetType === 'object') {
-            out.widgetType = getHid(out.widgetType as Parameters<typeof getHid>[0]);
-        }
-        // A chooser stamps `forField` with the owning field's hid — which may
-        // be a tempHid; the owner's rotated hid is the correct reference.
-        if (typeof out.forField === 'string' && out.forField.startsWith('__tmp_')) {
-            out.forField = ownerHid;
-        }
-        return out as unknown as IFieldWidget;
-    };
-
-    const walk = (node: IField): IField => {
-        const out: Record<string, unknown> = { ...node };
-
-        const ownHid = String(out._hid ?? '');
-        if (ownHid.startsWith('__tmp_')) {
-            out._hid = rotate(ownHid, () => localFieldHid(String(out.fieldType ?? 'unknown')));
-        }
-        const stableHid = String(out._hid ?? '');
-
-        for (const key of ['defaultInputWidget', 'defaultDisplayWidget'] as const) {
-            const value = out[key];
-            if (value === undefined) {
-                delete out[key]; // a designer delete leaves `undefined` behind
-            } else if (value && typeof value === 'object') {
-                out[key] = serializeWidget(value as IFieldWidget, stableHid);
-            }
-        }
-
-        const items = out.items;
-        if (items && typeof items === 'object') {
-            out.items = walk(items as IField);
-        }
-        const fields = out.fields;
-        if (fields && typeof fields === 'object') {
-            const nextFields: Record<string, unknown> = {};
-            for (const [key, member] of Object.entries(fields as Record<string, unknown>)) {
-                nextFields[key] = member && typeof member === 'object' ? walk(member as IField) : member;
-            }
-            out.fields = nextFields;
-        }
-
-        return out as unknown as IField;
-    };
-
-    return walk(field);
 }
 
 export default EntryDesignerPane;
