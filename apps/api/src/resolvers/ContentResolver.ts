@@ -7,6 +7,7 @@ import type { Populate } from "../system/schemas/Population.js";
 import ContentService from "../system/content/ContentService.js";
 import { composeEffectiveSchema } from "herp-types";
 import type { IDynamicSchemaSource, ISchema as ISchemaBase } from "herp-types";
+import { toRuntimeSchemaDefinition } from "../system/fields/fields/runtimeSchemaDefinition.js";
 import SchemaCache from "../system/schemas/SchemaCache.js";
 import DynamicFilterSchemaService from "../system/filters/DynamicFilterSchemaService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
@@ -798,11 +799,15 @@ class ContentResolver {
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const field = schema?.fields?.[fieldName] as { inheritFrom?: IDynamicSchemaSource } | undefined;
 
+        // `own` / `inherited` stay the stored entries (the schema designer edits
+        // them); `schema` is what gets RENDERED and is composed through the
+        // field classes so composites carry their components (a measure its
+        // unit enumeration) — bare entries leave the widgets without units.
         const inheritFrom = field?.inheritFrom;
-        if (!inheritFrom) return { own, inherited: {}, schema: own };
+        if (!inheritFrom) return { own, inherited: {}, schema: toRuntimeSchemaDefinition(own, fieldName) };
 
         const parentHid = getHid(content?.[inheritFrom.referenceField]);
-        if (!parentHid) return { own, inherited: {}, schema: own };
+        if (!parentHid) return { own, inherited: {}, schema: toRuntimeSchemaDefinition(own, fieldName) };
 
         let inherited: ISchemaBase = {};
         try {
@@ -816,7 +821,12 @@ class ContentResolver {
 
         // The parent's hid rides along so a consumer can INVALIDATE on its
         // update events — the resolved schema changes when either side does.
-        return { own, inherited, schema: composeEffectiveSchema(inherited, own).schema, inheritedFrom: parentHid };
+        return {
+            own,
+            inherited,
+            schema: toRuntimeSchemaDefinition(composeEffectiveSchema(inherited, own).schema, fieldName),
+            inheritedFrom: parentHid,
+        };
     }
 
 }
