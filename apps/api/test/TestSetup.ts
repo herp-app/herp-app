@@ -185,6 +185,13 @@ export default class TestSetup {
 
         
         if (!this._disabledSystemConfigurations) {
+            // Lists precede the field registry, like bootstrap: enumeration fields with
+            // options.itemsSource resolve their items from ListService at construction.
+            // Imported lazily: jestPrime evaluates this file before every spec, and a static
+            // import would bake the real ConfigurationService into ListService for specs
+            // that mock it via unstable_mockModule.
+            const { default: ListService } = await import("../src/system/lists/ListService.js");
+            await ListService.getInstance().init();
             await FieldService.getInstance().init();
             await BundleService.getInstance().init();
             await FieldWidgetTypeService.getInstance().init();
