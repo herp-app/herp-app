@@ -96,11 +96,12 @@ export async function performInstall(service: AppService, id: string, reconcile?
     let iconAssetHid: string | undefined;
 
     try {
-        // Three answers, three roads. None: create the user. Exactly one: a failed earlier
-        // attempt left it behind (`installed` was never written, the user step had run) — keep
-        // it, refresh its role, issue a fresh api key; the password stays unset, since what a
-        // app works with is the api key pair and only that is handed over. Several: old
-        // duplicates need cleaning up, and quietly creating another would bury that deeper.
+        // Three answers, three roads. None: create the user. Exactly one: an uninstall kept it
+        // (only its access was revoked) or a failed earlier attempt left it behind — keep it
+        // under the same hid, refresh its role, issue a fresh api key; the password stays
+        // unset, since what an app works with is the api key pair and only that is handed over.
+        // Several: old duplicates need cleaning up, and quietly creating another would bury
+        // that deeper.
         const existingUsers = await UserService.getInstance().countUsersWithEmail(appUserEmail);
 
         if (existingUsers > 1) {

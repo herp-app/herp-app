@@ -13,11 +13,12 @@ import { consoleWarn } from '../../utils/helper.js';
 /**
  * @file The installation backwards, and the record's own removal.
  *
- * Uninstalling takes away the access — container, credentials, user, role, api keys — and
+ * Uninstalling takes away the access — container, credentials, api keys, password — and
  * deliberately leaves everything that describes or holds data: the delivered configuration carries
- * the structure the user's records live in, and the migration files describe what happened to
- * exactly those records. Every step treats "already gone" as done, so a failed uninstall is retried
- * by running it again.
+ * the structure the user's records live in, the migration files describe what happened to exactly
+ * those records, and the app user itself stays with its role, so a reinstall adopts the same
+ * identity under the same hid instead of minting a new one. Every step treats "already gone" as
+ * done, so a failed uninstall is retried by running it again.
  *
  * Removing is the separate second decision that the app is not wanted at all — and only ever for a
  * record that carries no installation.
@@ -52,7 +53,7 @@ export async function performUninstall(service: AppService, id: string): Promise
             await service.containerRuntime.remove(`${alias}-next`).catch(() => undefined);
             run.log(appHid, 'The image stays on the docker host — remove it there if nothing else uses it.');
         } else {
-            run.log(appHid, 'External app — its process is not the core\'s to stop; its credentials die with the user below.');
+            run.log(appHid, 'External app — its process is not the core\'s to stop; its credentials are revoked below.');
         }
         run.setStep(appHid, 'container', 'done');
     } catch (error) {
@@ -72,11 +73,11 @@ export async function performUninstall(service: AppService, id: string): Promise
 
     run.setStep(appHid, 'access', 'running');
     try {
-        const removed = await UserService.getInstance().deleteServiceUsers(`${String(app.name)}@herp.app`);
-        run.log(appHid, removed > 0
-            ? `Deactivated ${removed} app user(s), their roles and every api key they issued — `
-                + 'the records stay so everything the app created still names its author.'
-            : 'No app user found — an earlier attempt already deactivated it.');
+        const revoked = await UserService.getInstance().revokeAppUserAccess(`${String(app.name)}@herp.app`);
+        run.log(appHid, revoked > 0
+            ? `Revoked the access of ${revoked} app user(s): every api key they issued is gone and the `
+                + 'password is scrambled — user and role stay, so a reinstall keeps the same identity.'
+            : 'No app user found — nothing to revoke.');
         run.setStep(appHid, 'access', 'done');
     } catch (error) {
         fail('access', error);

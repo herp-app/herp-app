@@ -138,7 +138,7 @@ export async function hasAppCredentials(appName: string): Promise<boolean> {
  *
  * The mirror of the merge above, and just as careful: only `app.connection` goes, everything
  * else in the file is the operator's or the app's own and survives. The credentials themselves
- * are already dead by then — the user they belong to is deleted, and authentication reads that —
+ * are already dead by then — the api key they name is soft-deleted, and authentication reads that —
  * so this is hygiene, not the lock: a copy of dead credentials has no business outliving them.
  *
  * A file (or folder) that is not there is success, not an error — the uninstall retries.

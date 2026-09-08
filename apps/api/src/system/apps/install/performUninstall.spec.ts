@@ -74,12 +74,12 @@ describe('uninstalling an app', () => {
         );
         const { app, id } = await install();
         const containerId = String(app.getAppById(id).values.containerId);
-        const removeUsers = test.spy(UserService.getInstance(), 'deleteServiceUsers').mockImplementation(async () => 1);
+        const revokeAccess = test.spy(UserService.getInstance(), 'revokeAppUserAccess').mockImplementation(async () => 1);
 
         await expect(app.uninstallService(id)).resolves.toEqual({ uninstalled: true });
 
         expect(runtime.getContainer(containerId)).toBeUndefined();
-        expect(removeUsers).toHaveBeenCalledWith('shipping-svc@herp.app');
+        expect(revokeAccess).toHaveBeenCalledWith('shipping-svc@herp.app');
 
         const config = JSON.parse(Fs.readFileSync(Path.join(dataPath, 'shipping-svc', 'configuration', 'config.json'), 'utf8'));
         expect(config.app.connection).toBeUndefined();
@@ -99,7 +99,7 @@ describe('uninstalling an app', () => {
     // as done, and the record stays installed until everything fallible ran.
     it('retries a failed uninstall from where it stopped', async () => {
         const { app, id } = await install();
-        test.spy(UserService.getInstance(), 'deleteServiceUsers')
+        test.spy(UserService.getInstance(), 'revokeAppUserAccess')
             .mockImplementationOnce(async () => { throw new AppError('runtimeError', 'mongo hiccup'); })
             .mockImplementation(async () => 0);
 
@@ -124,7 +124,7 @@ describe('uninstalling an app', () => {
 
     it('removes an uninstalled app from the list, and a reinstall works before that', async () => {
         const { app, id } = await install();
-        test.spy(UserService.getInstance(), 'deleteServiceUsers').mockImplementation(async () => 1);
+        test.spy(UserService.getInstance(), 'revokeAppUserAccess').mockImplementation(async () => 1);
         await app.uninstallService(id);
 
         // The full circle: uninstall → reinstall — the record still carries image and alias.
