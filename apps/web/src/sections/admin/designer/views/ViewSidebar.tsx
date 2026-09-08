@@ -256,7 +256,7 @@ function RootPanel({
 
             <LayoutFieldsetRaw _hid="" label="Display options" labelComponent="subtitle1">
                 <Typography variant="caption" color="text.secondary">
-                    <T>Toggle the filter bar, sorting and pagination.</T>
+                    <T>Toggle the filter bar, sorting, pagination and bulk operations.</T>
                 </Typography>
                 <Stack sx={{ mt: 1 }}>
                     <FormControlLabel
@@ -298,6 +298,12 @@ function RootPanel({
                             inputProps={{ min: 1 }}
                         />
                     )}
+                    {/* Multi selection + bulk dropdown ("Select multiple" in the
+                        filter bar). Pickers inject their own selection regardless. */}
+                    <FormControlLabel
+                        control={<Switch checked={!settings.disableBulkOperations} onChange={handleSwitch('disableBulkOperations')} />}
+                        label={<T>Bulk operations</T>}
+                    />
                     {/* A header row only exists in tables — don't offer this for
                         kanban even though `settings` is shared across view types. */}
                     {kind === 'table' && (

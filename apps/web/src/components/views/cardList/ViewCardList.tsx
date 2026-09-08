@@ -45,15 +45,16 @@ function ViewCardListView(props: { cardList: IViewCardList; view: IView; disable
     const disableFilter = !!blockSettings.disableFilter;
     const disableSorting = !!blockSettings.disableSorting;
     const disablePagination = !!blockSettings.disablePagination;
+    const showSelectionToggle = !disableActions && !blockSettings.disableBulkOperations;
 
     // Sort + pagination live in the filter bar's addon slot (like kanban).
     // The kanban sort/pagination controls are viewType-agnostic — they only
     // read the shared query/data atoms — so cardList reuses them directly.
     // No `orderFieldKey` is passed: cardList has no custom drag-order field.
-    const filterAddons = (!disableSorting || !disablePagination || !disableActions) ? (
+    const filterAddons = (!disableSorting || !disablePagination || showSelectionToggle) ? (
         <>
             {!disableSorting && <ViewKanbanSort />}
-            {!disableActions && <ViewSelectionToggle />}
+            {showSelectionToggle && <ViewSelectionToggle />}
             <Box flex={1} />
             {!disablePagination && <ViewPagination />}
         </>

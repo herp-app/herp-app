@@ -34,7 +34,7 @@ export default function ViewTable(props: Props) {
 
     // The selection toggle lives in the filter bar's addon slot; it needs
     // the bar mounted even when the filter itself is disabled.
-    const filterAddons = !disableActions ? <ViewSelectionToggle /> : null;
+    const filterAddons = !disableActions && !settings.disableBulkOperations ? <ViewSelectionToggle /> : null;
     const showFilterBar = showFilter || !!filterAddons;
 
     return <Box

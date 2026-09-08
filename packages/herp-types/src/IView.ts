@@ -22,6 +22,10 @@ export interface IViewBlockSettings {
     disableFilter?: boolean;
     disableSorting?: boolean;
     disablePagination?: boolean;
+    /** Hides the "Select multiple" toggle — and with it the multi selection
+     *  and the bulk-operations dropdown. A host-injected picker selection is
+     *  unaffected. */
+    disableBulkOperations?: boolean;
 }
 
 /**

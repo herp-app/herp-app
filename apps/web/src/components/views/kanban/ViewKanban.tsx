@@ -53,6 +53,7 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView, disableActions
     const disableFilter = !!blockSettings.disableFilter;
     const disableSorting = !!blockSettings.disableSorting;
     const disablePagination = !!blockSettings.disablePagination;
+    const showSelectionToggle = !disableActions && !blockSettings.disableBulkOperations;
 
     // The property name of the field storing ordering index
     const orderFieldKey = useMemo(() => {
@@ -63,11 +64,11 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView, disableActions
         return val;
     }, [view, kanban.weight.name]);
 
-    const filterAddons = (!disableSorting || !disablePagination || !disableActions) ? (
+    const filterAddons = (!disableSorting || !disablePagination || showSelectionToggle) ? (
         <>
             {!disableSorting && <ViewKanbanSort orderFieldKey={orderFieldKey} />}
             <ViewKanbanSettings />
-            {!disableActions && <ViewSelectionToggle />}
+            {showSelectionToggle && <ViewSelectionToggle />}
             <Box flex={1} />
             {!disablePagination && <ViewPagination />}
         </>

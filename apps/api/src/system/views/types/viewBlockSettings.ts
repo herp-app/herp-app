@@ -2,7 +2,7 @@ import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
 
 /**
  * Type-agnostic block settings schema reused by every viewType variant
- * (`table`, `kanban`, future: `calendar`, `cardListing`). Three boolean
+ * (`table`, `kanban`, `cardList`). Boolean
  * flags the runtime view shell honours — see `IViewBlockSettings` in
  * herp-types for the full contract.
  *
@@ -39,6 +39,14 @@ export const viewBlockSettingsField: IFieldDocument = {
             fieldType: "boolean",
             name: "disablePagination",
             label: "Disable pagination",
+            optional: true,
+        },
+        disableBulkOperations: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            name: "disableBulkOperations",
+            label: "Disable bulk operations",
             optional: true,
         },
     },
