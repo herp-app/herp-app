@@ -7,6 +7,8 @@ import PermissionService from "./PermissionService.js";
 import SchemaService from "../schemas/SchemaService.js";
 import Schema from "../schemas/Schema.js";
 import ContentService from "../content/ContentService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import tenantSystemConfiguration from "../configurations/TenantSystemConfigurations.js";
 
 describe("PermissionChecker tests", () => {
 
@@ -585,6 +587,42 @@ describe("PermissionChecker tests", () => {
                 const paths = checker.getNotPermittedFieldPaths(contentParent, {populate: {level: 1}});
     
                 expect(paths).toEqual([["child", "name"]]);
+            });
+
+            it("never strips the injected system tenant reference, even without read rights on tenants", async () => {
+                // Registers the system tenant field in the configuration registry
+                // (bootstrap does the same) so the checker can recognise it by hid.
+                tenantSystemConfiguration();
+                const tenantHid = String(SystemConfigurationService.getInstance().getHid("field", "system", "tenant"));
+                const scopedSchema = new Schema("Content__scoped__thing").load({
+                    name: ConfigurationGenerator.fields.fieldString(),
+                    owner: ConfigurationGenerator.fields.fieldReference({type: "Content__system__users"}),
+                    tenant: {
+                        ...ConfigurationGenerator.fields.fieldReference({type: "Content__system__tenants"}),
+                        _hid: tenantHid,
+                        name: "tenant",
+                        protected: true,
+                    },
+                });
+                SchemaService.getInstance().setSchemaGeneric(scopedSchema);
+
+                // A plain role: full access to the entity, NO read rights on users or tenants.
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content__scoped__thing", ["all"], {type: "allow"}),
+                ]));
+                const permission = ps.schema.build(ContentGenerator.users.permission("Content__scoped__thing", ["create"]));
+                const content: IValues = {
+                    _hid: "thing",
+                    name: "Thing",
+                    owner: "Content__system__users.000000000000000000000001",
+                    tenant: "Content__system__tenants.69f12c0100000000000000a0",
+                };
+
+                const checker = new PermissionChecker(permission, [role]);
+                const paths = checker.getNotPermittedFieldPaths(content);
+
+                // owner IS stripped (no read on users) — the request-context tenant is NOT.
+                expect(paths).toEqual([["owner"]]);
             });
 
             it("should check populated content overall permission", async () => {

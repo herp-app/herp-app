@@ -7,6 +7,7 @@ import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import SchemaService from "../schemas/SchemaService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import Role from "../user/Role.js";
 import { isOfType } from "../utils/helper.js";
@@ -283,10 +284,18 @@ export default class PermissionChecker {
         if (schema) {
             eachFieldDeep(schema, (fieldPath, fieldName, field, schemaPath) => {
                 if (
-                    isOfType<IFieldReference>(field, "reference") && 
+                    isOfType<IFieldReference>(field, "reference") &&
                     field.fieldType === "reference" &&
                     _.has(c, fieldPath)
                 ) {
+                    // The injected system `tenant` reference is request context, not
+                    // user-populated data: a role must NOT need read rights on the
+                    // tenants entity to carry (or see) the tenant of its own content.
+                    // Stripping it here silently dropped the tenant from creates and
+                    // reads of every non-admin role (e.g. app users).
+                    if (String(field._hid) === SystemConfigurationService.getInstance().getHid("field", "system", "tenant")) {
+                        return;
+                    }
                     const newPermissionToCheck = this._permissionToCheck.schema.build({...this._permissionToCheck.cloneValues(), schema: field.reference.type, actions: ["read"]}); // Populated content only needs read permission
                     const childChecker = new PermissionChecker(newPermissionToCheck, this._roles);
                     
