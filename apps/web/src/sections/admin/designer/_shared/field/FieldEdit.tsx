@@ -89,7 +89,7 @@ export interface FieldEditProps {
 const ALLOWED_FIELDS_INPUT = [
     'label', 'description', 'reference', 'format',
     'defaultInputWidget',
-    'name', 'bundle', 'defaultValue', 'optional', 'options', 'unique',
+    'name', 'bundle', 'defaultValue', 'optional', 'options', 'unique', 'index',
     'assetType', 'vocabulary',
 ] as const;
 

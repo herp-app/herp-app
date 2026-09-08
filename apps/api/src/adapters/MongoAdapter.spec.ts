@@ -387,4 +387,61 @@ describe('Mongo Adapter Tests', () => {
             expect(remaining[0].name).toBe("Tobias");
         });
     });
+
+    describe('Mongo Adapter field indexes (IField.index / IField.unique)', () => {
+        const collectionName = 'testing__indexed';
+        const indexedSchema = new Schema("BaseCollection").load({
+            key: { type: "field", name: "key", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "number", label: "Key", index: true },
+            code: { type: "field", name: "code", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Code", optional: true, unique: true },
+            title: { type: "field", name: "title", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Title" },
+        });
+    
+        interface IIndexInfo { key: Record<string, unknown>; unique?: boolean; partialFilterExpression?: Record<string, unknown> }
+    
+        async function indexesOf(): Promise<IIndexInfo[]> {
+            const adapter = MongoAdapter.getInstance() as unknown as { _models: Map<string, mongoose.Model<mongoose.Document>> };
+            const model = adapter._models.get(collectionName);
+            if (!model) throw new Error("model not registered");
+            await MongoAdapter.getInstance().awaitIndexBuild(collectionName);
+            return (await model.collection.indexes()) as unknown as IIndexInfo[];
+        }
+    
+        beforeAll(async () => {
+            await MongoAdapter.getInstance().createSchema(collectionName, indexedSchema);
+        });
+    
+        it('creates a plain index for `index: true` and a partial unique index for `unique: true`', async () => {
+            const indexes = await indexesOf();
+            const keyIndex = indexes.find((i) => i.key.key === 1);
+            expect(keyIndex).toBeDefined();
+            expect(keyIndex?.unique).toBeUndefined();
+            const codeIndex = indexes.find((i) => i.key.code === 1);
+            expect(codeIndex?.unique).toBe(true);
+            expect(codeIndex?.partialFilterExpression).toEqual({ code: { $type: "string" } });
+        });
+    
+        it('lets documents WITHOUT the optional unique field coexist, but rejects a duplicate value', async () => {
+            const adapter = MongoAdapter.getInstance();
+            await adapter.createDocument(collectionName, indexedSchema.build({ key: 1, title: "no code A" }));
+            await adapter.createDocument(collectionName, indexedSchema.build({ key: 2, title: "no code B" }));
+            await adapter.createDocument(collectionName, indexedSchema.build({ key: 3, title: "coded", code: "ALU" }));
+            await expect(
+                adapter.createDocument(collectionName, indexedSchema.build({ key: 4, title: "dup", code: "ALU" })),
+            ).rejects.toBeInstanceOf(Error);
+        });
+
+        it('rebuilds a stored index whose options changed (plain unique → partial unique) instead of failing', async () => {
+            // Mongo refuses a same-named index with different options; the old
+            // field-level `unique` left plain unique indexes behind on live dbs.
+            const staleCollection = 'testing__reindexed';
+            await mongoose.connection.collection(staleCollection).createIndex({ code: 1 }, { unique: true });
+            await MongoAdapter.getInstance().createSchema(staleCollection, indexedSchema);
+            await MongoAdapter.getInstance().awaitIndexBuild(staleCollection);
+            const indexes = (await mongoose.connection.collection(staleCollection).indexes()) as unknown as IIndexInfo[];
+            const codeIndexes = indexes.filter((i) => i.key.code === 1);
+            expect(codeIndexes).toHaveLength(1);
+            expect(codeIndexes[0].unique).toBe(true);
+            expect(codeIndexes[0].partialFilterExpression).toEqual({ code: { $type: "string" } });
+        });
+    });
 });

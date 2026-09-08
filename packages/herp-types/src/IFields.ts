@@ -36,6 +36,13 @@ export interface IField<Options = IFieldOptions> extends IValues {
     defaultInputWidget?: IFieldWidget;
     defaultDisplayWidget?: IFieldWidget;
     unique?: boolean;
+    /**
+     * Ask the storage adapter for an index on this field — for keys that are
+     * looked up by exact value (sync keys, codes, references). `unique` implies
+     * an index of its own (a partial unique index: only documents carrying the
+     * field take part, so optional unique fields do not collide on "missing").
+     */
+    index?: boolean;
     expressions?: IFieldExpressions;
 }
 

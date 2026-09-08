@@ -42,6 +42,8 @@ export default abstract class Field extends BaseCollection {
     protected  _path: FieldPath = [];
     protected  _forbidden: boolean = false;
     public readonly unique: boolean = false;
+    /** Storage index requested for this field (see IField.index); `unique` implies its own. */
+    public readonly index: boolean = false;
     public readonly options: IFieldOptions;
     public readonly expressions?: IFieldExpressions;
     // public readonly defaultInputWidget?: ReferenceValue<"FieldWidget">;
@@ -92,6 +94,8 @@ export default abstract class Field extends BaseCollection {
         defaultInputWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default Input Widget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
         defaultDisplayWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default DisplayWidget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
         unique: Joi.boolean().optional().label("Unique Values"),
+        index: Joi.boolean().optional().label("Index")
+            .description("Create a storage index for exact lookups on this field (sync keys, codes, references)"),
         expressions: Joi.object({
             mode: Joi.string().valid('store', 'resolve').required(),
             allowed: Joi.array().items(Joi.string()).required(),
@@ -123,6 +127,7 @@ export default abstract class Field extends BaseCollection {
         this.defaultValue = data?.defaultValue ? data.defaultValue : undefined;
         this._forbidden = data?.forbidden ? data.forbidden as boolean : undefined;
         this.unique = data?.unique ? data.unique as boolean : undefined;
+        this.index = data?.index ? data.index as boolean : undefined;
         this.options = data?.options ? data.options as IField["options"] : undefined;
         this.expressions = data?.expressions ? data.expressions as IFieldExpressions : undefined;
         this.defaultDisplayWidget = this.values.defaultDisplayWidget;
@@ -207,6 +212,7 @@ export default abstract class Field extends BaseCollection {
             protected: this._protected,
             defaultValue: this.defaultValue,
             unique: this.unique,
+            index: this.index,
             forbidden: this._forbidden,
             options: this.options,
             defaultDisplayWidget: this.defaultDisplayWidget,

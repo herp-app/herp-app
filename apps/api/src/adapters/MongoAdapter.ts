@@ -4,7 +4,7 @@ import type { IValues } from '../system/fields/BaseCollection.js';
 import SchemaBase from '../system/schemas/SchemaBase.js';
 import * as Configs from '../serverconfig/index.js';
 import type { IDataConfiguration } from '../serverconfig/index.js';
-import { alterValueByKeyName, consoleLog, deepOmit, isOfType } from '../system/utils/helper.js';
+import { alterValueByKeyName, consoleError, consoleLog, deepOmit, isOfType } from '../system/utils/helper.js';
 import { eachFieldDeep, eachFieldValueDeep } from '../system/schemas/SchemaUtils.js';
 import _ from 'lodash';
 import HerpId from '../system/utils/idProvider/IdProvider.js';
@@ -21,6 +21,44 @@ import Filter from '../system/filters/Filter.js';
 import FieldReferenceBackwards from '../system/fields/fields/FieldReferenceBackwards.js';
 import type { Populate } from '../system/schemas/Population.js';
 import type { StorageAdapter } from './StorageAdapter.js';
+
+/** One storage index a field asked for (IField.index / IField.unique), collected while converting a schema. */
+interface IStorageIndexSpec {
+    /** Dotted document path of the field. */
+    path: string;
+    unique: boolean;
+    /** BSON type alias for the partial filter of a unique index; undefined → `$exists: true`. */
+    bsonType?: "string" | "number" | "bool" | "date" | "objectId";
+}
+
+/** An index as Mongo reports it (`collection.indexes()`), reduced to what the reconcile compares. */
+interface IStoredIndexInfo {
+    name: string;
+    key: Record<string, unknown>;
+    unique?: boolean;
+    partialFilterExpression?: Record<string, unknown>;
+}
+
+/** Mongo index options for a field-index spec: plain, or unique + partial on "value of the field's type present". */
+function indexOptionsOf(spec: IStorageIndexSpec): Mongoose.IndexOptions {
+    if (!spec.unique) return {};
+    return {
+        unique: true,
+        partialFilterExpression: {
+            [spec.path]: spec.bsonType ? { $type: spec.bsonType } : { $exists: true },
+        },
+    };
+}
+
+/** The BSON type alias of a mongoose schema type — what a partial unique index filters on. */
+function bsonTypeOf(type: unknown): IStorageIndexSpec["bsonType"] {
+    if (type === String) return "string";
+    if (type === Number) return "number";
+    if (type === Boolean) return "bool";
+    if (type === Date) return "date";
+    if (type === Mongoose.Schema.Types.ObjectId) return "objectId";
+    return undefined;
+}
 
 export enum StorageTypes {
     Boolean = 'boolean',
@@ -58,6 +96,8 @@ class MongoAdapter implements StorageAdapter {
     // Parallel registries for the "versions" store (the _dbPatch connection).
     private _versionModels = new Map<string, Mongoose.Model<Mongoose.Document<IValues>>>();
     private _versionSchemas = new Map<string, SchemaBase>();
+    /** Pending field-index builds per collection (see createSchema) — awaitable, never blocking boot. */
+    private _indexBuilds = new Map<string, Promise<void>>();
 
     /** The mongoose connection backing a given store target. */
     private _connectionFor(store: StorageTarget): Mongoose.Mongoose | Mongoose.Connection {
@@ -131,7 +171,12 @@ class MongoAdapter implements StorageAdapter {
      * @return {*}  {Mongoose.SchemaDefinition}
      * @memberof MongoAdapter
      */
-    private _convertToSchema(schema: SchemaBase, path: Array<string> = [], skipPath?: boolean): Mongoose.SchemaDefinition {
+    private _convertToSchema(
+        schema: SchemaBase,
+        path: Array<string> = [],
+        skipPath?: boolean,
+        indexes?: Array<IStorageIndexSpec>,
+    ): Mongoose.SchemaDefinition {
         const schemaDraft: Mongoose.SchemaDefinition  = { deleted: Boolean };
         for (const [key, field] of Object.entries(schema.fields)) {
 
@@ -184,7 +229,7 @@ class MongoAdapter implements StorageAdapter {
                         break;
                     }
                     if (isOfType<IFieldWithSubFields>(field, "getSubSchema")) {
-                        schemaDraft[key] = this._convertToSchema(field.getSubSchema(), [...path, ...skipPath ? [] : [key]]);
+                        schemaDraft[key] = this._convertToSchema(field.getSubSchema(), [...path, ...skipPath ? [] : [key]], undefined, indexes);
                         continue;
                     }
                     break;
@@ -234,9 +279,19 @@ class MongoAdapter implements StorageAdapter {
                     throw new Error('storage type not supported: ' + field.storageType);
             }
 
-            // Uniqueness
-            if (field.unique) {
-                fieldDefinition.unique = true;
+            // Indexes are declared on the SCHEMA (see createSchema), not per
+            // field: a unique index must be PARTIAL — only documents that carry
+            // the field take part — or every optional unique field would
+            // collide on "missing" (mongoose's field-level `unique` cannot
+            // express that). Fields inside a repeatable (`skipPath`, the items
+            // of a multiple) are skipped: a multikey unique index is never what
+            // a field-level flag means.
+            if ((field.unique || field.index) && indexes && !skipPath) {
+                indexes.push({
+                    path: [...path, key].join("."),
+                    unique: field.unique === true,
+                    bsonType: bsonTypeOf(fieldDefinition.type),
+                });
             }
 
             schemaDraft[key] = fieldDefinition;
@@ -535,13 +590,67 @@ class MongoAdapter implements StorageAdapter {
      * @memberof MongoAdapter
      */
     public async createSchema(collectionName: string, schema: SchemaBase, store: StorageTarget = "main") {
-        const mongooseSchema = new Mongoose.Schema<Mongoose.Document<IValues>>(this._convertToSchema(schema));
+        const indexes: Array<IStorageIndexSpec> = [];
+        // Indexes are built by _buildIndexes below (reconcile first), not by
+        // mongoose's autoIndex on model init.
+        const mongooseSchema = new Mongoose.Schema<Mongoose.Document<IValues>>(this._convertToSchema(schema, [], undefined, indexes), { autoIndex: false });
 
         // add text index out of all text fields
         mongooseSchema.index({'$**': 'text'});
+        // Field-level `index` / `unique` (collected by _convertToSchema). A
+        // unique index is PARTIAL on "field present with a value of its type",
+        // so optional unique fields never collide on missing/null. An existing
+        // collection gets them on the next boot, and a failed build (e.g.
+        // duplicates already stored under a fresh unique flag) is reported
+        // instead of swallowed.
+        for (const spec of indexes) {
+            mongooseSchema.index({ [spec.path]: 1 }, indexOptionsOf(spec));
+        }
         const newModel = await this._connectionFor(store).model(collectionName, mongooseSchema) as Mongoose.Model<Mongoose.Document<IValues>>;
         this._modelsFor(store).set(collectionName, newModel);
         this._schemasFor(store).set(collectionName, schema);
+        this._indexBuilds.set(collectionName, this._buildIndexes(newModel, collectionName, indexes));
+    }
+
+    /** Resolves once the field-index build of a collection has finished (tests / tooling; boot never waits). */
+    public async awaitIndexBuild(collectionName: string): Promise<void> {
+        await this._indexBuilds.get(collectionName);
+    }
+
+    /**
+     * Builds the schema's indexes in the background. A field-index whose
+     * OPTIONS changed (e.g. the plain unique index mongoose's field-level
+     * `unique` used to create, now a partial one) keeps its auto-generated
+     * name, and Mongo refuses to build a same-named index with different
+     * options — so such stale indexes are dropped first and rebuilt.
+     */
+    private async _buildIndexes(model: Mongoose.Model<Mongoose.Document<IValues>>, collectionName: string, specs: Array<IStorageIndexSpec>): Promise<void> {
+        try {
+            if (specs.length > 0) await this._dropStaleFieldIndexes(model, collectionName, specs);
+            await model.createIndexes();
+        } catch (error) {
+            consoleError(`MongoAdapter: index build failed on "${collectionName}": ${(error as Error).message}`);
+        }
+    }
+
+    private async _dropStaleFieldIndexes(model: Mongoose.Model<Mongoose.Document<IValues>>, collectionName: string, specs: Array<IStorageIndexSpec>): Promise<void> {
+        let existing: Array<IStoredIndexInfo>;
+        try {
+            existing = (await model.collection.indexes()) as unknown as Array<IStoredIndexInfo>;
+        } catch {
+            return; // collection does not exist yet — nothing to reconcile
+        }
+        for (const spec of specs) {
+            const wanted = indexOptionsOf(spec);
+            const stored = existing.find(index => JSON.stringify(index.key) === JSON.stringify({ [spec.path]: 1 }));
+            if (!stored) continue;
+            const same =
+                (stored.unique === true) === (wanted.unique === true) &&
+                JSON.stringify(stored.partialFilterExpression ?? null) === JSON.stringify(wanted.partialFilterExpression ?? null);
+            if (same) continue;
+            consoleLog(`MongoAdapter: rebuilding index "${stored.name}" on "${collectionName}" (options changed)`);
+            await model.collection.dropIndex(stored.name);
+        }
     }
 
     /**
