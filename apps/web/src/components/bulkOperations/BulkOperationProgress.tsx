@@ -38,6 +38,7 @@ export default function BulkOperationProgress({ runId, onFinished }: Props) {
     }
 
     const { total, done, failed, status, errors } = document;
+    const deleting = document.action === "delete";
     const processed = done + failed;
     const percent = total > 0 ? Math.round((processed / total) * 100) : 100;
 
@@ -45,13 +46,19 @@ export default function BulkOperationProgress({ runId, onFinished }: Props) {
         <Box>
             <LinearProgress variant="determinate" value={percent} color={failed > 0 ? "warning" : "primary"} sx={{ height: 10, borderRadius: 1 }} />
             <Typography variant="body2" sx={{ mt: 1 }}>
-                {t("$done of $total entries changed", { "$done": done, "$total": total })}
+                {deleting
+                    ? t("$done of $total entries deleted", { "$done": done, "$total": total })
+                    : t("$done of $total entries changed", { "$done": done, "$total": total })}
                 {failed > 0 ? ` · ${t("$failed failed", { "$failed": failed })}` : ""}
             </Typography>
         </Box>
 
-        {status === "done" && failed === 0 && <Alert severity="success">{t("All entries were changed.")}</Alert>}
-        {status === "done" && failed > 0 && <Alert severity="warning">{t("Finished — $failed entries could not be changed.", { "$failed": failed })}</Alert>}
+        {status === "done" && failed === 0 && <Alert severity="success">{deleting ? t("All entries were deleted.") : t("All entries were changed.")}</Alert>}
+        {status === "done" && failed > 0 && <Alert severity="warning">
+            {deleting
+                ? t("Finished — $failed entries could not be deleted.", { "$failed": failed })
+                : t("Finished — $failed entries could not be changed.", { "$failed": failed })}
+        </Alert>}
         {status === "failed" && <Alert severity="error">{document.error ?? t("The bulk operation failed.")}</Alert>}
 
         {errors.length > 0 && <Box sx={{ maxHeight: 240, overflow: "auto" }}>

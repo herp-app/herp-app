@@ -1,4 +1,4 @@
-import type { IBulkDryRunResult, IBulkFieldOperation, IValues, IView } from "herp-types";
+import type { BulkOperationAction, IBulkDryRunResult, IBulkFieldOperation, IValues, IView } from "herp-types";
 import type { ViewColumnComponent, ViewColumnComponentProps } from "../views/table/viewColumnComponents";
 import { Alert, Box, Stack, Typography } from "@mui/material";
 import { useMemo } from "react";
@@ -14,33 +14,40 @@ export const BULK_PATH_DELIMITER = "/";
 
 type Props = {
     view: IView;
+    action: BulkOperationAction;
     operations: IBulkFieldOperation[];
     result: IBulkDryRunResult;
 };
 
 /**
- * Step two of the bulk wizard: the dry-run sample rendered as a table view of
- * the entity — the label column plus every touched field, each cell showing
- * the value before (struck through) and after. Records the validation
- * rejected are listed instead of shown.
+ * Preview step of the bulk wizard: the dry-run sample rendered as a table view
+ * of the entity. For an update: the label column plus every touched field,
+ * each cell showing the value before (struck through) and after. For a delete:
+ * the host view's own columns (or the label), as the entries are. Records the
+ * validation rejected are listed instead of shown.
  */
-export default function BulkOperationPreview({ view, operations, result }: Props) {
+export default function BulkOperationPreview({ view, action, operations, result }: Props) {
     const t = useT();
 
     const touchedTopLevel = useMemo(
-        () => [...new Set(operations.map(op => op.field.split(BULK_PATH_DELIMITER)[0]))],
-        [operations],
+        () => action === "delete" ? [] : [...new Set(operations.map(op => op.field.split(BULK_PATH_DELIMITER)[0]))],
+        [action, operations],
     );
 
     const previewView = useMemo(() => {
         const labelKey = getLabelKey(view.entity.fields as unknown as IValues, undefined, true);
-        const columns = [...(labelKey && !touchedTopLevel.includes(labelKey) ? [labelKey] : []), ...touchedTopLevel];
+        const hostColumns = (view.viewType?.table?.columns ?? [])
+            .map(column => column.field?.name)
+            .filter((name): name is string => typeof name === "string" && name in view.entity.fields);
+        const columns = action === "delete"
+            ? (hostColumns.length > 0 ? hostColumns : (labelKey ? [labelKey] : []))
+            : [...(labelKey && !touchedTopLevel.includes(labelKey) ? [labelKey] : []), ...touchedTopLevel];
         return getTableViewConfigFromSchema(view.entity.name, view.entity.fields, {
             bundle: typeof view.entity.bundle === "string" ? view.entity.bundle : getHid(view.entity.bundle),
             label: view.label,
             columnsByName: columns,
         });
-    }, [view, touchedTopLevel]);
+    }, [view, action, touchedTopLevel]);
 
     const columnComponents = useMemo<ViewColumnComponent[]>(() => touchedTopLevel.map(fieldName => ({
         match: fieldName,
@@ -48,10 +55,14 @@ export default function BulkOperationPreview({ view, operations, result }: Props
     })), [touchedTopLevel, result.changes]);
 
     return <Stack spacing={2}>
-        <Alert severity="info">
-            <T replace={{ "$count": result.length, "$sample": result.data.length }}>
-                $count entries will be changed. Preview of the first $sample:
-            </T>
+        <Alert severity={action === "delete" ? "warning" : "info"}>
+            {action === "delete"
+                ? <T replace={{ "$count": result.length, "$sample": result.data.length }}>
+                    $count entries will be deleted. Preview of the first $sample:
+                </T>
+                : <T replace={{ "$count": result.length, "$sample": result.data.length }}>
+                    $count entries will be changed. Preview of the first $sample:
+                </T>}
         </Alert>
 
         {result.errors.length > 0 && <Alert severity="warning">

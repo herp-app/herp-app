@@ -1,4 +1,4 @@
-import type { IBulkDryRunResult, IBulkFieldOperation, IBulkOperationRecordError, IBulkOperationStartResponse, IValues as IValuesBase } from "herp-types";
+import type { BulkOperationAction, IBulkDryRunResult, IBulkFieldOperation, IBulkOperationRecordError, IBulkOperationRequest, IBulkOperationStartResponse, IValues as IValuesBase } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
 import type ContentSchema from "../content/ContentSchema.js";
 import ContentService from "../content/ContentService.js";
@@ -17,16 +17,22 @@ export const BULK_MAX_HIDS = 5000;
 export const BULK_DEFAULT_SAMPLE = 10;
 const BULK_MAX_SAMPLE = 100;
 
+/**
+ * What a run does per record. The callbacks are the resolver's per-record
+ * paths (permissions, masking, validation, events) — the service never writes
+ * or deletes itself.
+ */
+export type BulkRunAction =
+    | { kind: "update"; operations: IBulkFieldOperation[]; update: (id: string, patch: IValues) => Promise<unknown> }
+    | { kind: "delete"; remove: (id: string) => Promise<unknown> };
+
 export interface BulkRunArgs {
     runId: string;
     bundle: string;
     entity: string;
     actor: string;
     hids: string[];
-    operations: IBulkFieldOperation[];
-    /** Writes ONE record — the resolver's per-record update path (permissions,
-     *  masking, validation, events). The service never writes itself. */
-    update: (id: string, patch: IValues) => Promise<unknown>;
+    action: BulkRunAction;
 }
 
 function errorOf(hid: string, e: unknown): IBulkOperationRecordError {
@@ -76,24 +82,27 @@ class BulkOperationService {
             : [];
     }
 
-    public assertRequest(hids: unknown, operations: unknown): void {
+    public assertRequest(request: Pick<IBulkOperationRequest, "hids" | "operations" | "action">): void {
+        const { hids, operations } = request;
         if (!Array.isArray(hids) || hids.length === 0) {
             throw new SystemLogMessageError({ message: "Select at least one entry", category: "validation" });
         }
         if (hids.length > BULK_MAX_HIDS) {
             throw new SystemLogMessageError({ message: `A bulk operation may touch at most ${BULK_MAX_HIDS} entries`, category: "validation" });
         }
-        if (!Array.isArray(operations) || operations.length === 0) {
+        if ((request.action ?? "update") === "update" && (!Array.isArray(operations) || operations.length === 0)) {
             throw new SystemLogMessageError({ message: "Add at least one operation", category: "validation" });
         }
     }
 
     /**
-     * Preview: the first `sample` records with the operations applied and
-     * validated exactly like an update would — nothing is written.
+     * Preview: the first `sample` records — with the operations applied and
+     * validated exactly like an update would, or (delete) as they are, so the
+     * user sees what goes. Nothing is written.
      */
-    public async dryRun(args: { bundle: string; entity: string; hids: string[]; operations: IBulkFieldOperation[]; sample?: number }): Promise<IBulkDryRunResult> {
-        const { bundle, entity, hids, operations } = args;
+    public async dryRun(args: { bundle: string; entity: string; hids: string[]; action: BulkOperationAction; operations?: IBulkFieldOperation[]; sample?: number }): Promise<IBulkDryRunResult> {
+        const { bundle, entity, hids, action } = args;
+        const operations = args.operations ?? [];
         const sample = Math.min(Math.max(1, args.sample ?? BULK_DEFAULT_SAMPLE), BULK_MAX_SAMPLE);
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const definition = schema.getDefinition();
@@ -105,6 +114,10 @@ class BulkOperationService {
             try {
                 const loaded = await ContentService.getInstance().getByNameAndId({ bundle, entity, id: hid, validationOptions: { validationMode: ValidationMode.saveLoad } });
                 const current = loaded.cloneValues();
+                if (action === "delete") {
+                    result.data.push(current as IValuesBase);
+                    continue;
+                }
                 const { patch, changes } = computeBulkPatch(definition, current, operations);
                 const prepared = await schema.prepare(patch, current);
                 const built = schema.build(patch, current, { prepared, schemaCache });
@@ -125,7 +138,7 @@ class BulkOperationService {
      * rollback (the backup is the rollback).
      */
     public run(args: BulkRunArgs): IBulkOperationStartResponse {
-        const { runId, bundle, entity, actor, hids, operations, update } = args;
+        const { runId, bundle, entity, actor, hids, action } = args;
         const documents = BulkOperationDocumentService.getInstance();
 
         if (this._running.has(runId) || documents.getRun(runId)) {
@@ -136,7 +149,7 @@ class BulkOperationService {
         const definition = schema.getDefinition();
 
         this._running.add(runId);
-        documents.start({ runId, bundle, entity, actor, total: hids.length });
+        documents.start({ runId, action: action.kind, bundle, entity, actor, total: hids.length });
 
         // Deliberately not awaited: the request answers with the run id, the
         // loop continues on the server, the client follows the document.
@@ -144,9 +157,13 @@ class BulkOperationService {
             try {
                 for (const hid of hids) {
                     try {
-                        const loaded = await ContentService.getInstance().getByNameAndId({ bundle, entity, id: hid, validationOptions: { validationMode: ValidationMode.saveLoad } });
-                        const { patch } = computeBulkPatch(definition, loaded.cloneValues(), operations);
-                        await update(hid, patch);
+                        if (action.kind === "delete") {
+                            await action.remove(hid);
+                        } else {
+                            const loaded = await ContentService.getInstance().getByNameAndId({ bundle, entity, id: hid, validationOptions: { validationMode: ValidationMode.saveLoad } });
+                            const { patch } = computeBulkPatch(definition, loaded.cloneValues(), action.operations);
+                            await action.update(hid, patch);
+                        }
                         documents.record(runId);
                     } catch (e) {
                         documents.record(runId, errorOf(hid, e));

@@ -1,6 +1,9 @@
 import type { BulkOperationKey } from "./bulkOperations.js";
 import type { IValues } from "./general.js";
 
+/** What a bulk run does with the selected entries: apply field operations, or delete them. */
+export type BulkOperationAction = "update" | "delete";
+
 /** One field edit of a bulk operation: which field, how, and with what. */
 export interface IBulkFieldOperation {
     /** Dotted field path as the bulk schema names it (`address.street`). */
@@ -17,8 +20,12 @@ export interface IBulkFieldOperation {
  * the `bulkOperation/<runId>` shared document ({@link IBulkOperationRun}).
  */
 export interface IBulkOperationRequest {
+    /** Default `update`. A `delete` run needs no operations; its dry run
+     *  previews the entries that would be deleted. */
+    action?: BulkOperationAction;
     hids: string[];
-    operations: IBulkFieldOperation[];
+    /** Required for `update`, ignored for `delete`. */
+    operations?: IBulkFieldOperation[];
     dryRun: boolean;
     /** Dry run only: how many of the hids to preview (default 10). */
     sample?: number;
@@ -64,6 +71,7 @@ export type BulkOperationRunStatus = "running" | "done" | "failed";
  */
 export interface IBulkOperationRun {
     runId: string;
+    action: BulkOperationAction;
     bundle: string;
     entity: string;
     /** hid of the user who started the run. */

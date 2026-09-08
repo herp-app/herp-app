@@ -31,7 +31,7 @@ import { indexNameFor } from "../system/search/searchDocument.js";
 import type Filter from "../system/filters/Filter.js";
 import type { SearchTypeQuery } from "../system/search/SearchService.js";
 import type { SearchResult, SearchSort } from "../system/search/SearchEngine.js";
-import type { ISchemaSearchConfig, IBulkDryRunResult, IBulkOperationRequest, IBulkOperationStartResponse } from "herp-types";
+import type { ISchemaSearchConfig, BulkOperationAction, IBulkDryRunResult, IBulkOperationRequest, IBulkOperationStartResponse } from "herp-types";
 import type SharedDocumentUser from "../system/sharedDocument/SharedDocumentUser.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { BulkOperationDocument } from "../system/bulkOperations/BulkOperationDocument.js";
@@ -348,13 +348,14 @@ class ContentResolver {
         return ContentService.getInstance().getHids(bundle, entity, { filter, sort: args.sort, limit });
     }
 
-    /** Editing many entries at once needs `update` AND `bulkOperations` (or `all`) on the type. */
-    private _bulkPermission(bundleName: string, entity: string) {
+    /** Editing (deleting) many entries at once needs `update` (`delete`) AND
+     *  `bulkOperations` — or `all` — on the type. */
+    private _bulkPermission(bundleName: string, entity: string, action: BulkOperationAction = "update") {
         return PermissionService.getInstance().createPermission({
-            label: `Bulk operations on {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            label: `Bulk ${action} on {{t(${entity}}} of bundle {{t(${bundleName}}}`,
             type: "allow",
             schema: `Content__${bundleName}__${entity}`,
-            actions: ["update", "bulkOperations"],
+            actions: [action === "delete" ? "delete" : "update", "bulkOperations"],
         });
     }
 
@@ -399,20 +400,22 @@ class ContentResolver {
     }
 
     /**
-     * Apply the same field operations to many entries. A dry run previews a
-     * sample and writes nothing; a real run starts on the server and answers
-     * with its id — progress is published on the run's shared document. Every
-     * written record goes through `updateContent`, i.e. the strict per-record
-     * permission, masking, validation and event path of a single save.
+     * Apply the same field operations to many entries — or delete them all
+     * (`action: "delete"`). A dry run previews a sample and writes nothing; a
+     * real run starts on the server and answers with its id — progress is
+     * published on the run's shared document. Every record goes through
+     * `updateContent` / `deleteContent`, i.e. the strict per-record permission,
+     * masking, validation and event path of a single save or delete.
      */
     public async bulkOperation(args: { user: User, bundle: string, entity: string, request: IBulkOperationRequest, tenant?: string }): Promise<IBulkDryRunResult | IBulkOperationStartResponse> {
         const { user, bundle, entity, request, tenant } = args;
         const bundleName = this._getBundleName(bundle);
+        const action: BulkOperationAction = request.action ?? "update";
         const roles = await user.getRoles();
-        PermissionService.getInstance().checkPermission(this._bulkPermission(bundleName, entity), roles);
+        PermissionService.getInstance().checkPermission(this._bulkPermission(bundleName, entity, action), roles);
 
         const service = BulkOperationService.getInstance();
-        service.assertRequest(request.hids, request.operations);
+        service.assertRequest(request);
 
         // Only entries of THIS type — a foreign hid would address the wrong collection.
         const expectedPrefix = `Content__${bundleName}__${entity}.`;
@@ -424,8 +427,15 @@ class ContentResolver {
         const hids = [...new Set(request.hids)];
 
         if (request.dryRun) {
-            return service.dryRun({ bundle, entity, hids, operations: request.operations, sample: request.sample });
+            return service.dryRun({ bundle, entity, hids, action, operations: request.operations, sample: request.sample });
         }
+
+        // updateContent / deleteContent answer undefined (instead of throwing) for an entry of another tenant.
+        const assertHandled = (result: unknown) => {
+            if (result === undefined) {
+                throw new SystemLogMessageError({ message: "The entry belongs to another tenant", category: "permission" });
+            }
+        };
 
         return service.run({
             runId: request.runId ?? randomUUID(),
@@ -433,14 +443,16 @@ class ContentResolver {
             entity,
             actor: user._hid.toString(),
             hids,
-            operations: request.operations,
-            update: async (id, patch) => {
-                const updated = await this.updateContent({ user, bundle, entity, id, content: patch as Partial<IContent>, tenant });
-                // updateContent answers undefined (instead of throwing) for an entry of another tenant.
-                if (updated === undefined) {
-                    throw new SystemLogMessageError({ message: "The entry belongs to another tenant", category: "permission" });
+            action: action === "delete"
+                ? {
+                    kind: "delete",
+                    remove: async (id) => assertHandled(await this.deleteContent({ user, bundle, entity, id, tenant })),
                 }
-            },
+                : {
+                    kind: "update",
+                    operations: request.operations ?? [],
+                    update: async (id, patch) => assertHandled(await this.updateContent({ user, bundle, entity, id, content: patch as Partial<IContent>, tenant })),
+                },
         });
     }
 
@@ -456,7 +468,7 @@ class ContentResolver {
             throw new NotFoundError({ message: `No bulk operation with the id ${runId}` });
         }
         const roles = await user.getRoles();
-        PermissionService.getInstance().checkPermission(this._bulkPermission(run.bundle, run.entity), roles);
+        PermissionService.getInstance().checkPermission(this._bulkPermission(run.bundle, run.entity, run.action), roles);
 
         const room = documents.getOrCreate(runId);
         room.setInitialDocument(JSON.parse(JSON.stringify(run)));

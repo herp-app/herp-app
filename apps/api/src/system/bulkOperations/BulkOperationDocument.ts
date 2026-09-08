@@ -20,6 +20,7 @@ const PUBLISH_INTERVAL_MS = 150;
 /** Keys the document publishes. A key missing here would silently never reach an observer. */
 const PUBLISHED_KEYS = [
     "runId",
+    "action",
     "bundle",
     "entity",
     "actor",
@@ -113,7 +114,7 @@ class BulkOperationDocumentService {
     }
 
     /** Begin a run. */
-    public start(run: Pick<IBulkOperationRun, "runId" | "bundle" | "entity" | "actor" | "total">): void {
+    public start(run: Pick<IBulkOperationRun, "runId" | "action" | "bundle" | "entity" | "actor" | "total">): void {
         this._runs.set(run.runId, {
             ...run,
             status: "running",

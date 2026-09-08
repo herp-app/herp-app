@@ -1,5 +1,7 @@
+import type { BulkOperationAction } from "herp-types";
 import { Button, ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/material";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
+import DeleteIcon from "@mui/icons-material/Delete";
 import EditNoteIcon from "@mui/icons-material/EditNote";
 import { useState } from "react";
 import { useT } from "../translation/Translation";
@@ -28,7 +30,8 @@ export default function ViewBulkActions() {
     const t = useT();
     const { selected, min } = useViewSelection();
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-    const [setValuesOpen, setSetValuesOpen] = useState(false);
+    /** The system operation whose wizard is open. */
+    const [modalAction, setModalAction] = useState<BulkOperationAction | undefined>(undefined);
 
     const actions: BulkAction[] = [
         {
@@ -36,7 +39,14 @@ export default function ViewBulkActions() {
             label: t("Set values of selected entries…"),
             kind: "system",
             icon: <EditNoteIcon fontSize="small" />,
-            run: () => setSetValuesOpen(true),
+            run: () => setModalAction("update"),
+        },
+        {
+            key: "deleteEntries",
+            label: t("Delete selected entries…"),
+            kind: "system",
+            icon: <DeleteIcon fontSize="small" color="error" />,
+            run: () => setModalAction("delete"),
         },
     ];
 
@@ -65,6 +75,6 @@ export default function ViewBulkActions() {
             </MenuItem>)}
         </Menu>
 
-        <BulkOperationModal open={setValuesOpen} onClose={() => setSetValuesOpen(false)} />
+        <BulkOperationModal open={!!modalAction} action={modalAction ?? "update"} onClose={() => setModalAction(undefined)} />
     </>;
 }

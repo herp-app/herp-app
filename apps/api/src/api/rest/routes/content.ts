@@ -381,7 +381,7 @@ export function routeContent(fastify: FastifyInstance) {
         method: 'POST',
         url: '/api/content/:bundleName/:entityName/bulk',
         schema: {
-            description: 'Apply the same field operations to many contents. `dryRun` previews a sample without writing; otherwise the run starts and answers with its id — progress is published on the bulkOperation/<runId> shared document.',
+            description: 'Apply the same field operations to many contents, or delete them (`action: "delete"`). `dryRun` previews a sample without writing; otherwise the run starts and answers with its id — progress is published on the bulkOperation/<runId> shared document.',
             tags: ['content'],
             response: 200,
             security: [
@@ -400,6 +400,7 @@ export function routeContent(fastify: FastifyInstance) {
             body: {
                 type: 'object',
                 properties: {
+                    action: { type: "string", enum: ["update", "delete"] },
                     hids: { type: "array", items: { type: "string" } },
                     operations: {
                         type: "array",
@@ -417,7 +418,7 @@ export function routeContent(fastify: FastifyInstance) {
                     sample: { type: "number" },
                     runId: { type: "string", pattern: "^[A-Za-z0-9_-]{8,64}$" },
                 },
-                required: ["hids", "operations", "dryRun"],
+                required: ["hids", "dryRun"],
                 additionalProperties: false
             },
         },
