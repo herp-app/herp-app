@@ -36,8 +36,13 @@ export default class HerpConnect {
         return this._rest;
     }
 
-    private _websocket: HerpWebsocketApi;
+    private _websocket?: HerpWebsocketApi;
     get websocket() {
+        // Lazy: instantiating the socket.io Manager opens a connection, which
+        // REST-only consumers (e.g. CLI tools) should not pay for.
+        if (!this._websocket) {
+            this._websocket = new HerpWebsocketApi(this._config);
+        }
         return this._websocket;
     }
 
@@ -60,7 +65,6 @@ export default class HerpConnect {
     constructor(connectionDetails: ConnectionDetails, options?: HerpConnectOptions) {
         this._config = connectionDetails;
         this._rest = new HerpRestApi(this._config, options?.cache);
-        this._websocket = new HerpWebsocketApi(this._config);
         this._content = new HerpContent(this);
         this._formCollaboration = new HerpFormCollaboration(this);
     }

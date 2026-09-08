@@ -53,10 +53,15 @@ export default class HerpRestApi {
         return `Signature keyId="${this._config.apiKey}",algorithm="hmac-sha256",headers="(request-target) host",signature="${signature}"`;
     }
 
+    // Values are percent-encoded HERE so the query string is byte-identical in
+    // the sent URL and in the signed (request-target): axios leaves an already
+    // encoded string untouched, while a raw one it would re-encode (spaces,
+    // umlauts, quotes) — breaking the HMAC signature exactly for filters that
+    // contain such characters.
     private _toQueryString(params: RestApiQueryString): string {
         let parameters: string[] = [];
         if (params?.populate) {
-            parameters = [...parameters, ...Array.isArray(params.populate) ? params.populate.map(p => "populate=" + p) : ["populate=" + params.populate]];
+            parameters = [...parameters, ...Array.isArray(params.populate) ? params.populate.map(p => "populate=" + encodeURIComponent(p)) : ["populate=" + encodeURIComponent(params.populate)]];
         }
         if (params?.limit) {
             parameters.push("limit=" + params.limit);
@@ -65,10 +70,10 @@ export default class HerpRestApi {
             parameters.push("skip=" + params.skip);
         }
         if (params?.sort) {
-            parameters.push("sort=" + params.sort);
+            parameters.push("sort=" + encodeURIComponent(params.sort));
         }
         if (params?.filter) {
-            parameters.push("filter=" + params.filter);
+            parameters.push("filter=" + encodeURIComponent(params.filter));
         }
         if (params?.populateLevel) {
             parameters.push("populateByLevel=" + params.populateLevel);
@@ -77,10 +82,6 @@ export default class HerpRestApi {
         const pathWithParams = (parameters.length > 0 ? "?" + parameters.join("&") : "");
 
         return pathWithParams;
-    }
-
-    private _encodeUri(path: string): string {
-        return path.replace(/"/g, "%22");
     }
 
 
@@ -100,7 +101,7 @@ export default class HerpRestApi {
 
         const result = await axios.get<T>(this._uri + path + queryString, {
             headers: {
-                Authorization: this._apiSignature("get", this._config.routePrefix + path + this._encodeUri(queryString)),
+                Authorization: this._apiSignature("get", this._config.routePrefix + path + queryString),
             },
         });
 
