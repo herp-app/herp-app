@@ -60,7 +60,13 @@ export default function AppManageLifecycle({ app, onChanged }: { app: IApp; onCh
     const [pendingAction, setPendingAction] = useState<LifecycleAction>();
     const { data: live, refetch } = useQuery<{ state: string }>(
         [`/apps/${appId}/container`],
-        { enabled: Boolean(app.managed), refetchInterval: 5000, refetchOnWindowFocus: false, retry: false },
+        {
+            enabled: Boolean(app.managed),
+            // A background tab has nobody watching the state — stop polling until it is visible again.
+            refetchInterval: () => (document.visibilityState === "visible" ? 5000 : false),
+            refetchOnWindowFocus: false,
+            retry: false,
+        },
     );
     const containerState = live?.state ?? app.containerStatus;
 

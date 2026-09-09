@@ -70,8 +70,9 @@ export default function ViewFilter(props: Props) {
         scopeSource && config?.entity
             ? `/content/${config.entity.bundle}/${config.entity.name}/filter-schema?source=${scopeSource}`
             : undefined,
-        // The scoped offer must mirror the record as it is NOW.
-        { staleTime: 0, refetchOnMount: "always" },
+        // The scoped offer must mirror the record as it is NOW — but a filter
+        // bar remounts on every view→edit→back, so a half-minute is fresh enough.
+        { staleTime: 30_000 },
     );
     const effectiveFilterSchema = scopedFilterSchema ?? filterSchema;
     const userFilters = useAtomValue(viewUserFiltersAtom);

@@ -73,9 +73,10 @@ function FieldDynamicDocumentSchemaDefault(
             : undefined,
         // Definitions edited elsewhere in this session must show up here: the
         // configuration cache never invalidates on its own (staleTime
-        // Infinity), so this query opts out and refetches on every widget
-        // mount; a changed reference refetches via the changed query key.
-        { staleTime: 0, refetchOnMount: 'always' },
+        // Infinity), so this query opts out with a short stale time (the
+        // content event below refreshes live); a changed reference refetches
+        // via the changed query key.
+        { staleTime: 60_000 },
     );
 
     // Definition edits arriving from the SERVER while this manager is open —

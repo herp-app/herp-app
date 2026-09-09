@@ -91,11 +91,11 @@ function FieldDynamicDocumentValuesDefault(
         // Attribute definitions edited in this same session (e.g. on the
         // product) must reach this widget: the configuration cache never
         // invalidates on its own (staleTime Infinity), so this query opts out
-        // and refetches on every widget mount; a changed reference refetches
-        // via the changed query key. Without this, `handleChange` would filter
+        // with a short stale time (the content event below refreshes live); a
+        // changed reference refetches via the changed query key. Without this, `handleChange` would filter
         // the stored values through an outdated schema and silently drop the
         // values of newly added attributes.
-        { staleTime: 0, refetchOnMount: 'always' },
+        { staleTime: 60_000 },
     );
 
     // A mounted form must also see definition edits that happen WHILE it is
@@ -188,7 +188,7 @@ function FieldDynamicDocumentValuesDefault(
         prefillUrl,
         // Defaults must mirror the record as it is NOW — the configuration
         // cache never invalidates on its own (see the schema query above).
-        { staleTime: 0, refetchOnMount: 'always' },
+        { staleTime: 60_000 },
     );
 
     // Server-side edits of the prefill source must reach the chain indicator

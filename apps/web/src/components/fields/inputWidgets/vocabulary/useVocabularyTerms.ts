@@ -51,8 +51,11 @@ export function useVocabularyTerms({ vocabulary, fieldOptions, selectedKeys }: A
     const { data, refetch } = useConfiguration<IVocabularyResponse>(
         vocabulary ? `/vocabularies/${vocabulary}` : undefined,
         // Terms are data, not configuration: another user may have added or
-        // retired one since the app-wide Infinity staleTime last fetched.
-        { staleTime: 0, refetchOnMount: 'always' },
+        // retired one since the app-wide Infinity staleTime last fetched. The
+        // content event below refreshes live; the short stale time only
+        // covers a missed event, so several widgets on one vocabulary in one
+        // form share one fetch instead of each refetching on mount.
+        { staleTime: 60_000 },
     );
 
     // Term changes emit content events (curation, another user's add) —
