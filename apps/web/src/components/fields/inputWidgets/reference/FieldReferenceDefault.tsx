@@ -100,13 +100,18 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         labelField: searchLabelField,
     }), [resolvedFilter, resolveError, debouncedSearchTerm, searchLabelField]);
 
-    // Load options list
+    // Load options list — only once the picker opens (or a search term is
+    // active). The selected value displays through its own by-id fetch above,
+    // so a form with many reference fields no longer fires one list request
+    // per field the moment its schema arrives.
+    const optionsWanted = open || !!debouncedSearchTerm;
     const {data: optionsList, refetch: reloadReferenceList, isFetching: optionsFetching} = useContent(
         (!resolveError && contentUrl) ? contentUrl  : undefined,
         {
             filter: requestFilter,
             populate: populate.length > 0 ? populate : undefined,
-        }
+        },
+        { enabled: !!contentUrl && !resolveError && optionsWanted },
     );
     const loading = isFetching || optionsFetching;
 
