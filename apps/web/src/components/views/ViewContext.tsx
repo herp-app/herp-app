@@ -566,10 +566,23 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         return dropEmptyFilterValues(resolvedBase?.live as IFilter | undefined);
     }, [liveFilterHasExpr, liveQuery.filter, resolvedBase]);
 
+    // The reference columns of a table are populated by the list request, so
+    // their cells render from the row instead of each fetching the referenced
+    // record on its own (50 rows × 3 reference columns were 150 requests).
+    // Derived from the configuration, never persisted with the user's query.
+    const columnPopulate = useMemo<string[] | undefined>(() => {
+        const columns = configuration.viewType?.table?.columns ?? [];
+        const entityFields = Object.entries(configuration.entity?.fields ?? {});
+        const paths = columns
+            .filter((column) => column.field?.fieldType === "reference")
+            .map((column) => entityFields.find(([, field]) => field.name === column.field.name)?.[0] ?? column.field.name);
+        return paths.length > 0 ? paths : undefined;
+    }, [configuration]);
+
     const effectiveQuery = useMemo<IQuery>(() => {
         const filter = mergeFilters(baseFilter, resolvedLiveFilter);
-        return { ...liveQuery, filter: filter ?? undefined };
-    }, [liveQuery, baseFilter, resolvedLiveFilter]);
+        return { ...liveQuery, filter: filter ?? undefined, ...(columnPopulate ? { populate: columnPopulate } : {}) };
+    }, [liveQuery, baseFilter, resolvedLiveFilter, columnPopulate]);
 
     useEffect(() => {
         setEffectiveQuery(effectiveQuery);

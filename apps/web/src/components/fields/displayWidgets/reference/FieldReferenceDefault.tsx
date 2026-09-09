@@ -1,6 +1,7 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography, Skeleton } from '@mui/material';
 import { useMemo } from 'react';
+import { has } from 'lodash';
 import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import getFetchPathById from '../../../../utils/getFetchPathById';
@@ -35,8 +36,15 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     const template = effectiveLabelTemplate(widget?.configuration?.template, entityTemplate);
     const templatePopulate = derivePopulatePaths(template);
 
+    // A value populated by the list request (an object carrying its hid and
+    // every path the template walks) is the content — no fetch of its own.
+    const embedded = value && typeof value === 'object' && '_hid' in value
+        && templatePopulate.every((path) => has(value, path))
+        ? value as IValues
+        : undefined;
+
     let contentUrl: string | undefined;
-    if (value) {
+    if (value && !embedded) {
         if (field.reference.type.startsWith('Content__')) {
             const referenceType = field.reference.type.split('__');
             contentUrl = referenceType[0] === 'Content' && referenceType.length === 3
@@ -50,7 +58,8 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
         }
     }
 
-    const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
+    const { data: fetched, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
+    const content = embedded ?? fetched;
 
     const { data: contextData } = useMergedDataContext();
 
@@ -67,7 +76,7 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
 
     const hasValue = !!value && !!referenceLabel;
 
-    if (value && isLoading) {
+    if (value && !embedded && isLoading) {
         return <Skeleton variant="circular" width={40} height={40} />;
     }
 
