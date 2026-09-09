@@ -51,14 +51,36 @@ function parseRange(header: string | undefined, size: number): IBlobRange | unde
     return { start, end };
 }
 
+/**
+ * Conditional-request headers for content-addressed bytes. The key IS the
+ * content, so it serves as the ETag; the URL (`/assets/:id/…`) stays the same
+ * when the bytes are replaced, hence `no-cache`: the browser keeps the bytes
+ * but asks every time, and an unchanged key answers 304 without a body.
+ * Returns true when the caller's copy is current and the 304 was sent.
+ */
+function sendNotModifiedIfCurrent(request: FastifyRequest, reply: FastifyReply, key: string): boolean {
+    const etag = `"${key}"`;
+    reply.header("etag", etag);
+    reply.header("cache-control", "private, no-cache");
+    const ifNoneMatch = request.headers["if-none-match"];
+    const tags = (Array.isArray(ifNoneMatch) ? ifNoneMatch.join(",") : ifNoneMatch ?? "").split(",").map((tag) => tag.trim());
+    if (tags.includes(etag) || tags.includes("*")) {
+        reply.status(304).send();
+        return true;
+    }
+    return false;
+}
+
 /** Stream an asset blob honouring range requests (video / large PDF / WebDAV). */
 async function sendBlob(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): Promise<FastifyReply> {
     const asset = AssetResolver.getInstance();
-    // Probe for size/permissions first — the range can only be resolved
-    // against the real size. The probe stream is discarded unopened-cheap.
-    const probe = await asset.getBlobStream({ user: request.User, id: request.params.id, tenant: request.tenant });
-    probe.stream.destroy();
-    const { blob, filename, stat } = probe;
+    // Size and permissions first — the range can only be resolved against the
+    // real size, and a current copy needs no stream at all.
+    const { blob, filename, stat } = await asset.getBlobInfo({ user: request.User, id: request.params.id, tenant: request.tenant });
+
+    if (sendNotModifiedIfCurrent(request, reply, blob.key)) {
+        return reply;
+    }
 
     const range = parseRange(request.headers.range, stat.size);
     if (range === null) {
@@ -230,6 +252,10 @@ export function routeAssets(fastify: FastifyInstance) {
             }
             if (!preview) {
                 return reply.status(404).send({ message: "No preview available" });
+            }
+            if (sendNotModifiedIfCurrent(request, reply, preview.key)) {
+                preview.stream.destroy();
+                return reply;
             }
             reply.header("content-type", preview.mimeType);
             return reply.status(200).send(preview.stream);

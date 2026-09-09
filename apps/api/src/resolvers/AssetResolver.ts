@@ -132,6 +132,25 @@ class AssetResolver {
 
 
     /** Stream the original bytes (range-aware). */
+    /**
+     * The blob handle, filename and size of an asset — the permission check and
+     * lookups of `getBlobStream` without opening a stream. For the range and
+     * conditional-request headers a download resolves before it streams.
+     */
+    public async getBlobInfo(args: { user: User; id: string; tenant?: string }): Promise<{
+        blob: IAssetBlob;
+        filename: string;
+        stat: IBlobStat;
+    }> {
+        const asset = await this.getById(args);
+        const blob = asset.blob as IAssetBlob | undefined;
+        if (!blob?.key) {
+            throw new DataError({ message: `Asset ${args.id} has no stored blob`, readableOnUi: true, variant: "warning" });
+        }
+        const stat = await BlobService.getInstance().stat(blob.key);
+        return { blob, filename: String(asset.filename ?? "file"), stat };
+    }
+
     public async getBlobStream(args: { user: User; id: string; range?: IBlobRange; tenant?: string }): Promise<{
         stream: Readable;
         blob: IAssetBlob;
@@ -182,25 +201,26 @@ class AssetResolver {
      * undefined (client falls back to the type icon/badge; special types
      * get their previews from their AssetType's previewService).
      */
-    public async getPreviewStream(args: { user: User; id: string; tenant?: string }): Promise<{ stream: Readable; mimeType: string } | undefined> {
+    /** `key` identifies the preview bytes (content-addressed) — the route's ETag. */
+    public async getPreviewStream(args: { user: User; id: string; tenant?: string }): Promise<{ stream: Readable; mimeType: string; key: string } | undefined> {
         const asset = await this.getById(args);
 
         const preview = asset.preview as { key?: string; mimeType?: string } | null | undefined;
         if (preview?.key) {
             const stream = await ThumbnailService.getInstance().getStream(preview.key);
-            if (stream) return { stream, mimeType: preview.mimeType ?? "image/png" };
+            if (stream) return { stream, mimeType: preview.mimeType ?? "image/png", key: preview.key };
         }
 
         const cached = await ThumbnailService.getInstance().findByHid(args.id);
         if (cached) {
             const stream = await ThumbnailService.getInstance().getStream(cached.key);
-            if (stream) return { stream, mimeType: cached.mimeType };
+            if (stream) return { stream, mimeType: cached.mimeType, key: cached.key };
         }
 
         const generated = await this._generateThumbnail(args.id, asset.blob as IAssetBlob | undefined);
         if (generated) {
             const stream = await ThumbnailService.getInstance().getStream(generated.key);
-            if (stream) return { stream, mimeType: generated.mimeType };
+            if (stream) return { stream, mimeType: generated.mimeType, key: generated.key };
         }
 
         return undefined;
