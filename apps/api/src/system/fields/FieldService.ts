@@ -171,7 +171,10 @@ class FieldService {
         const type = fieldType.replace("Field__", ""); // remove Field__ to get just the field type. Both Field__type and type are possible as parameter
         const field =  fieldsList.find(fieldClass => fieldClass.fieldType === type);
         if (field) {
-            return field.schema.clone();
+            // The static schema itself — its callers only build with it. The
+            // former `clone()` deep-copied a SchemaStarter with its whole Joi
+            // graph on every reference resolution of a field.
+            return field.schema;
         } else {
             throw Error(`The field of type ${fieldType} is not available`);
         }

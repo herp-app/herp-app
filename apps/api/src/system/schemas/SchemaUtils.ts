@@ -121,7 +121,10 @@ export function partialSchema<S extends Schema>(schema: S): S {
         _.set(iSchema, schemaPath, newField);
     });
 
-    return schema.clone().load(iSchema);
+    // A shallow copy with fresh fields: `load` replaces every field anyway, so
+    // the deep clone of the whole field tree that preceded it was wasted work.
+    const partial: S = Object.assign(Object.create(Object.getPrototypeOf(schema)), schema, { _fields: {} });
+    return partial.load(iSchema);
 }
 
 /**
