@@ -1,7 +1,8 @@
 import _ from 'lodash';
-import type EventLog from './EventLog.js';
 import type { IEventLog } from './EventLog.js';
+import EventLog from './EventLog.js';
 import SchemaService from '../schemas/SchemaService.js';
+import HerpId from '../utils/idProvider/IdProvider.js';
 
 type ListenerCallback = (event: EventLog) => void;
 type EventLogListener = {
@@ -30,8 +31,11 @@ class EventLogService {
         return EventLogService.instance;
     }
 
+    /** Keeps the NEWEST `_logsLimit` entries. */
     private _logHistory() {
-        if (this._logs.length > this._logsLimit) this._logs.length = this._logsLimit;
+        if (this._logs.length > this._logsLimit) {
+            this._logs.splice(0, this._logs.length - this._logsLimit);
+        }
     }
 
 
@@ -51,13 +55,19 @@ class EventLogService {
     }
 
     public emit(eventLog: Omit<IEventLog, "createdAt" | "type" >) {
+        // The event is constructed, not built: every content write emits one
+        // carrying the full before/after documents, and a schema build here
+        // validated all of that (the payload is a document field, whose
+        // validation constructs a fresh sub-schema per call) on every write.
+        // The emitters are system code handing in the one known shape.
         const schema = SchemaService.getInstance().getSchema("eventLog");
         const log = {
+            _hid: new HerpId("EventLog").toString(),
             ...eventLog,
             createdAt: new Date(),
             type: "eventLog",
         } as IEventLog;
-        const newLog = schema.build(log);
+        const newLog = new EventLog(log, schema);
 
         this._logs.push(newLog);
         this._logHistory();
