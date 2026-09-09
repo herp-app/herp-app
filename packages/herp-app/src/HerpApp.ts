@@ -31,9 +31,12 @@ export interface IAppConfiguration<C = {}> {
        */
       publicPort?: number;
     }
-    app: {
-        id: string;
-    } & C
+    /**
+     * The app's own settings (`app.app` in its config.json). Always an object: the SDK defaults
+     * it to `{}`, so an app can read its keys on a fresh installation whose file carries only
+     * the connection the core wrote.
+     */
+    app: C
 }
 
 /**
@@ -159,7 +162,10 @@ export default class HerpApp<AppConfiguration = {}> {
                 port: 6100,
                 host: "localhost",
                 publicPort: DEFAULT_PUBLIC_PORT,
-            }
+            },
+            // The core writes only `connection` at install; without this an app reading its own
+            // settings on a fresh installation would meet `undefined` instead of its defaults.
+            app: {} as AppConfiguration,
         });
 
         // A core-managed container reaches the herp api at a different address than a locally-run

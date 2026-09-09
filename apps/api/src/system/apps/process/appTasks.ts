@@ -62,14 +62,29 @@ export async function startTask(service: AppService, id: string, taskName: strin
     }
 
     // Bounded like every other call to an app: a start answers immediately (202 for long
-    // work), so an app that does not answer within this is simply not reachable.
+    // work), so an app that does not answer within this is simply not reachable. An app that DID
+    // answer, with an error status, is reachable and failed on its side — say so, with what it
+    // sent, instead of reporting a connection problem the operator then hunts in the network.
     const response = await Axios.post<IAppTaskResponse<any>>(
         `http://${app.host}:${app.port}${task.task.path}`,
         {},
         { timeout: 15000 },
-    ).catch(() => {
+    ).catch((error: unknown) => {
+        if (Axios.isAxiosError(error) && error.response) {
+            throw new AppError(
+                'runtimeError',
+                `The app answered the start of "${taskName}" with HTTP ${error.response.status}${describeBody(error.response.data)}.`,
+            );
+        }
         throw new AppError('noConnection', "no connection to app");
     });
 
     return response.data;
+}
+
+/** The app's error body, shortened, as a suffix — or nothing when it sent none. */
+function describeBody(data: unknown): string {
+    const text = typeof data === 'string' ? data : data === undefined || data === null ? '' : JSON.stringify(data);
+    const trimmed = text.trim();
+    return trimmed ? `: ${trimmed.slice(0, 300)}` : '';
 }
