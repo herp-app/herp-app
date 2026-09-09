@@ -19,6 +19,7 @@ import { userAtom, authenticatedAtom, loginAtom, logoutAtom, setUserInfoAtom } f
 import {styled} from "@mui/material/styles"
 import Bowser from "bowser"
 import { initialAuthPromise, login, offTokenInvalidListener, offTokenRefreshListener, onTokenInvalidListener, onTokenRefreshListener } from "../../utils/tokenManager";
+import { prefetchConfiguration } from "../../utils/useConfiguration";
 
 export interface IApiError {
     statusCode: number;
@@ -72,6 +73,11 @@ const Login = ({ children }: { children: React.ReactNode }) => {
                 const userInfo: any = await axios.get(Config.backend_uri + '/users/info', {});
                 if (userInfo.status === 200) {
                     setUserInfo({ user: userInfo.data.user, adminMode: userInfo.data.adminMode });
+                    // The translations gate the whole tree below; menus and
+                    // personas would otherwise only start loading after it.
+                    // Same query keys as the consumers, so they hit the cache.
+                    void prefetchConfiguration("/menus");
+                    void prefetchConfiguration("/personas");
                 }
 
                 userDataLoading.current = false;
