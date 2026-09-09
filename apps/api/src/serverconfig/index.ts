@@ -213,7 +213,12 @@ export function getAppConfigs(): IAppConfigurations {
     return nconf.get("app");
 }
 
+/**
+ * The operator's free-form configuration values, published into every root
+ * context. Optional in the server config — a missing key is an empty set, not
+ * a crash on the first websocket connect.
+ */
 export function getConfigurationValues(): {[key: string]: unknown} {
-    return nconf.get("configurationValues");
+    return nconf.get("configurationValues") ?? {};
 }
 

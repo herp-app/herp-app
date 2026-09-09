@@ -30,6 +30,14 @@ describe("FieldDateOnly", () => {
         expect(makeField().validate(create, new Date(2026, 7, 21, 23, 59, 0))).toBe("2026-08-21");
     });
 
+    it("collapses an ISO date-time string to its LOCAL calendar day", () => {
+        // `{{date(now-5y)}}` in a filter resolves to an instant — the field means that day.
+        const local = new Date(2026, 8, 8, 15, 19, 58);
+        expect(makeField().validate(create, local.toISOString())).toBe("2026-09-08");
+        expect(makeField().validate(create, "2026-09-08T13:19:58")).toBe("2026-09-08");
+        expect(() => makeField().validate(create, "2026-13-40T99:99:00Z")).toThrow();
+    });
+
     it("enforces required, keeps stored values on read", () => {
         expect(() => makeField(false).validate(create, undefined)).toThrow(/required/);
         expect(makeField().validate({ validationMode: ValidationMode.saveLoad }, "2026-08-21")).toBe("2026-08-21");

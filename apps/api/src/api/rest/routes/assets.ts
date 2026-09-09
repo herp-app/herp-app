@@ -216,7 +216,18 @@ export function routeAssets(fastify: FastifyInstance) {
             },
         },
         handler: async function (request, reply) {
-            const preview = await AssetResolver.getInstance().getPreviewStream({ user: request.User, id: request.params.id, tenant: request.tenant });
+            let preview: Awaited<ReturnType<AssetResolver["getPreviewStream"]>>;
+            try {
+                preview = await AssetResolver.getInstance().getPreviewStream({ user: request.User, id: request.params.id, tenant: request.tenant });
+            } catch (error) {
+                // The source file is gone from the blob store: there is no preview to
+                // render, which is the 404 the blob route answers too — not a server
+                // error logged on every render of the gallery.
+                if (error instanceof BlobNotFoundError) {
+                    return reply.status(404).send({ message: "No preview available" });
+                }
+                throw error;
+            }
             if (!preview) {
                 return reply.status(404).send({ message: "No preview available" });
             }

@@ -19,6 +19,7 @@ import Content  from "./Content.js";
 import ContentSchema from "./ContentSchema.js";
 import SchemaService from "../schemas/SchemaService.js";
 import SchemaCache from "../schemas/SchemaCache.js";
+import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 
 /**
  * Service singleton to work with content
@@ -54,9 +55,17 @@ class ContentService {
                 // Send Schema to MongoDB to create MongoDB Schemas
                 MongoAdapter.getInstance().createSchema(this._getCollectionName(bundle.name, entity.name), schema);
             } catch (e) {
-                   // Name the entity — otherwise a broken one just goes missing and
-                   // only surfaces later as "Schema ... does not exist".
-                   consoleLog(`This Content is not valid: entity "${entity.name}"`, e);
+                // The entity stays registered but has no content schema — every
+                // later read fails with "Schema ... does not exist", so make the
+                // cause visible where an operator looks, not only on the console.
+                SystemLogMessageService.getInstance().log({
+                    message: `The entity "${entity.name}" has no valid content schema: ${e instanceof Error ? e.message : String(e)}`,
+                    variant: "error",
+                    source: "server",
+                    category: "administration",
+                    readableOnUi: false,
+                    details: e instanceof Error ? e.stack : undefined,
+                });
             }
        }
     }

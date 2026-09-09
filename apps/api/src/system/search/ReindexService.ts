@@ -49,7 +49,12 @@ export default class ReindexService {
         return ReindexService._instance;
     }
 
-    /** Every search-enabled content type, as `{ type, bundle, entity }`. */
+    /**
+     * Every search-enabled content type, as `{ type, bundle, entity }`. An entity
+     * whose content schema failed to build (it is registered, but unreadable) is
+     * left out — it is reported at boot, and one broken type must not abort a
+     * whole reindex run for the others.
+     */
     public searchEnabledTypes(): SearchEnabledType[] {
         const types: SearchEnabledType[] = [];
         for (const entity of EntityService.getInstance().getEntities().data) {
@@ -61,6 +66,10 @@ export default class ReindexService {
             if (!bundle) {
                 continue;
             }
+            if (!this._hasContentSchema(bundle, entity.name)) {
+                consoleLog(`Search: skipping ${searchTypeFor(bundle, entity.name)} — the entity has no content schema`);
+                continue;
+            }
             types.push({ type: searchTypeFor(bundle, entity.name), bundle, entity: entity.name });
         }
         return types;
@@ -69,19 +78,20 @@ export default class ReindexService {
     /** Reindex every search-enabled content entity. */
     public async reindexAll(): Promise<ReindexTypeResult[]> {
         const results: ReindexTypeResult[] = [];
-        for (const entity of EntityService.getInstance().getEntities().data) {
-            const search = entity.values.search as ISchemaSearchConfig | undefined;
-            if (!search?.enabled) {
-                continue;
-            }
-            const bundle = this._bundleName(String(entity.bundle));
-            if (!bundle) {
-                continue;
-            }
-            const count = await this.reindexType(bundle, entity.name);
-            results.push({ type: searchTypeFor(bundle, entity.name), count });
+        for (const { type, bundle, entity } of this.searchEnabledTypes()) {
+            const count = await this.reindexType(bundle, entity);
+            results.push({ type, count });
         }
         return results;
+    }
+
+    private _hasContentSchema(bundle: string, entity: string): boolean {
+        try {
+            ContentService.getInstance().getContentSchemaByName(bundle, entity);
+            return true;
+        } catch {
+            return false;
+        }
     }
 
     /** Date-typed paths of an entity — for the numeric range companions. */
@@ -133,16 +143,8 @@ export default class ReindexService {
     /** Reconcile every search-enabled content type against the source of truth. */
     public async repairAll(): Promise<RepairTypeResult[]> {
         const results: RepairTypeResult[] = [];
-        for (const entity of EntityService.getInstance().getEntities().data) {
-            const search = entity.values.search as ISchemaSearchConfig | undefined;
-            if (!search?.enabled) {
-                continue;
-            }
-            const bundle = this._bundleName(String(entity.bundle));
-            if (!bundle) {
-                continue;
-            }
-            results.push(await this.repairType(bundle, entity.name));
+        for (const { bundle, entity } of this.searchEnabledTypes()) {
+            results.push(await this.repairType(bundle, entity));
         }
         return results;
     }

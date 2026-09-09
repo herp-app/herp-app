@@ -1,8 +1,9 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import * as Configs from '../../../serverconfig/index.js';
 import User from "../../../system/user/User.js";
 import AppService from "../../../system/apps/AppService.js";
 import FastifyProxy from '@fastify/http-proxy';
+import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
 
 // using declaration merging, add your plugin props to the appropriate fastify interfaces
 declare module 'fastify' {
@@ -10,6 +11,28 @@ declare module 'fastify' {
       User: User;
     }
   }
+
+/**
+ * A failed upstream request answers with reply-from's own status (502/503/504)
+ * and a log line that names the app, the path and the error code — reply-from's
+ * default hands the bare error to the error handler, which logs it without any
+ * of that (often with an empty message when the client aborted the request).
+ */
+function proxyErrorHandler(appName: string, upstream: string) {
+    return (reply: FastifyReply, { error }: { error: Error }) => {
+        const failure = error as Error & { code?: string; statusCode?: number };
+        const status = failure.statusCode ?? 502;
+        SystemLogMessageService.getInstance().log({
+            message: `App proxy to "${appName}" (${upstream}) failed for ${reply.request.method} ${reply.request.url}: ${failure.code ?? failure.name}${failure.message ? ` — ${failure.message}` : ""}`,
+            variant: status >= 500 ? "error" : "warning",
+            source: "server",
+            category: "administration",
+            readableOnUi: false,
+            details: failure.stack,
+        });
+        reply.status(status).send({ message: `App "${appName}" is not reachable (${failure.code ?? status}).` });
+    };
+}
 
 export function pluginServiceProxy(fastify: FastifyInstance) {
 
@@ -33,6 +56,7 @@ export function pluginServiceProxy(fastify: FastifyInstance) {
         websocket: true,
         http2: false,
         replyOptions: {
+          onError: proxyErrorHandler(app.name, `http://${app.host}:${app.port}`),
           rewriteRequestHeaders: (req, headers) => ({
             ...headers,
             "x-forwarded-host": req.headers.host ?? "",
@@ -50,6 +74,7 @@ export function pluginServiceProxy(fastify: FastifyInstance) {
         rewritePrefix: "/api",
         http2: false,
         replyOptions: {
+          onError: proxyErrorHandler(app.name, `http://${app.host}:${app.port}`),
           rewriteRequestHeaders: (req, headers) => ({
             ...headers,
             "x-forwarded-host": req.headers.host ?? "",

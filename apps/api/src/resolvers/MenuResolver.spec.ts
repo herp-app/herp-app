@@ -147,6 +147,30 @@ describe("Test MenuResolver", () => {
     });
 
 
+    describe("system dashboard menus", () => {
+        const adminMenuHid = "Menu.611b822edddd2e37591acf25";
+
+        it("offers the Admin menu only with the System read permission", async () => {
+            const denied = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["read"]),
+                ContentGenerator.users.permission("Dashboard", ["read"]),
+            ]));
+            const allowed = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["read"]),
+                ContentGenerator.users.permission("Dashboard", ["read"]),
+                ContentGenerator.users.permission("System", ["read"]),
+            ]));
+
+            const deniedMenus = await MenuResolver.getInstance().getMenus({user: denied});
+            const allowedMenus = await MenuResolver.getInstance().getMenus({user: allowed});
+
+            expect(deniedMenus.data.find(m => m._hid?.toString() === adminMenuHid)).toBeUndefined();
+            expect(allowedMenus.data.find(m => m._hid?.toString() === adminMenuHid)).toBeDefined();
+            expect(await MenuResolver.getInstance().getMenuById(adminMenuHid, denied)).toBeUndefined();
+            expect(await MenuResolver.getInstance().getMenuById(adminMenuHid, allowed)).toBeDefined();
+        });
+    });
+
     describe("getMenu by ID", () => {
         it("should get a Menu with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user([

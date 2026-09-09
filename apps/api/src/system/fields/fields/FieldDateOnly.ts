@@ -16,6 +16,8 @@ export interface IFieldDateOnly extends OverrideKeys<MakeHidOptional<IFieldDateO
 }> {}
 
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+/** A calendar date followed by a time part — `2026-09-08T13:19:58.896Z`, with or without zone. */
+const ISO_DATE_TIME_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
 
 /** True for a pattern-matching string that is a REAL calendar date. */
 export function isDateOnly(value: string): boolean {
@@ -109,6 +111,13 @@ export default class FieldDateOnly extends Field {
 
         // A Date instance is accepted and collapsed to ITS LOCAL calendar day
         // (a picker's midnight-local Date means that day, not the UTC one).
+        // The same goes for an ISO date-time string: herp-expressions like
+        // `{{date(now-5y)}}` resolve to an instant, and a filter or a workflow
+        // writing one into a calendar-date field means that day.
+        if (typeof value === "string" && ISO_DATE_TIME_PATTERN.test(value)) {
+            const parsed = new Date(value);
+            if (!isNaN(parsed.getTime())) value = parsed;
+        }
         if (value instanceof Date && !isNaN(value.getTime())) {
             const pad = (n: number) => String(n).padStart(2, "0");
             value = `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}`;

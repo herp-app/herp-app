@@ -18,6 +18,21 @@ import { populateByLevel, populateSchemaWidgets } from "../system/schemas/Schema
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
+import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID } from "herp-types";
+
+/**
+ * The dashboards that are the core's own administration surface. Their menus
+ * are gated by the `System` read permission (the one the core-state card
+ * checks) — a user without it would only get a page of denied requests.
+ */
+const SYSTEM_DASHBOARD_HIDS = new Set<string>([ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID]);
+
+const permissionSystemRead = PermissionService.getInstance().createPermission({
+    label: "Read the core version and update state",
+    type: "allow",
+    schema: "System",
+    actions: ["read"],
+});
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Menu",
@@ -97,6 +112,17 @@ class MenuResolver {
      * Returns true for anything that is not a form action (views/dashboards are
      * read-gated elsewhere) or that cannot be resolved — this only narrows.
      */
+    /**
+     * Whether the user may open a menu that links to one of the core's own
+     * dashboards (Admin Overview, System Manager): those need the `System`
+     * read permission. Any other link is not this method's concern.
+     */
+    private _mayUseSystemDashboardLink(action: IMenu["action"] | undefined, roles: Array<Role>): boolean {
+        if (!action?.link) return true;
+        if (!SYSTEM_DASHBOARD_HIDS.has(getHid(action.link))) return true;
+        return PermissionService.getInstance().permission(permissionSystemRead, roles).hasAccess();
+    }
+
     private async _mayUseActionForm(action: IMenu["action"] | undefined, roles: Array<Role>): Promise<boolean> {
         if (!action) return true;
         const isEdit = !!action.edit;
@@ -183,7 +209,7 @@ class MenuResolver {
         // (async form/entity resolution, so pre-compute the denied set).
         const droppedByFormPermission = new Set<string>();
         for (const item of data) {
-            if (!(await this._mayUseActionForm(item.action, roles))) {
+            if (!this._mayUseSystemDashboardLink(item.action, roles) || !(await this._mayUseActionForm(item.action, roles))) {
                 droppedByFormPermission.add(String(item._hid));
             }
         }
@@ -228,7 +254,9 @@ class MenuResolver {
         // Return undefined if the linked entity was stripped by permissions
         if (populated.action?.link && !result.action?.link) return undefined;
 
-        // Hide a create/edit-form menu the user has no content permission for.
+        // Hide a create/edit-form menu the user has no content permission for,
+        // and the core's own dashboards from anyone without the System permission.
+        if (!this._mayUseSystemDashboardLink(populated.action, roles)) return undefined;
         if (!(await this._mayUseActionForm(populated.action, roles))) return undefined;
 
         return result;
