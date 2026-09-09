@@ -23,6 +23,8 @@ class SystemLogMessageService {
     private static instance: SystemLogMessageService;
     private _logDir: string;
     private _listeners: LogListener[] = [];
+    /** Appends run one after another off the event loop; `flush` awaits the tail. */
+    private _writeQueue: Promise<void> = Promise.resolve();
 
     public static getInstance(): SystemLogMessageService {
         if (!SystemLogMessageService.instance) {
@@ -88,6 +90,11 @@ class SystemLogMessageService {
         });
     }
 
+    /** Resolves once every log line queued so far has reached its file. */
+    public flush(): Promise<void> {
+        return this._writeQueue;
+    }
+
     public onLog(listener: LogListener) {
         this._listeners.push(listener);
     }
@@ -127,11 +134,15 @@ class SystemLogMessageService {
         const filePath = path.join(this._logDir, fileName);
         const line = JSON.stringify(logEntry) + "\n";
 
-        try {
-            fs.appendFileSync(filePath, line, "utf-8");
-        } catch (e) {
-            console.error("Failed to write log to file:", e);
-        }
+        // Asynchronous and serialised: the REST error handler logs every 400
+        // and 403, and a synchronous append there blocked the event loop for
+        // every other request on each of them. The chain keeps line order and
+        // survives a failed write.
+        this._writeQueue = this._writeQueue
+            .then(() => fs.promises.appendFile(filePath, line, "utf-8"))
+            .catch((e: unknown) => {
+                console.error("Failed to write log to file:", e);
+            });
     }
 
     private _getLogFileName(source?: SystemLogSource): string {

@@ -42,7 +42,7 @@ describe("SystemLogMessageService", () => {
     });
 
     describe("log", () => {
-        it("should create a log entry and write it to a file", () => {
+        it("should create a log entry and write it to a file", async () => {
             const entry = app.log({
                 message: "Test log message",
                 variant: "error",
@@ -58,6 +58,7 @@ describe("SystemLogMessageService", () => {
             expect(entry.timestamp).toBeDefined();
 
             // Verify file was written
+            await app.flush();
             const files = fs.readdirSync(tmpDir);
             const serverLog = files.find(f => f.startsWith("server-"));
             expect(serverLog).toBeDefined();
@@ -67,13 +68,14 @@ describe("SystemLogMessageService", () => {
             expect(parsed.message).toBe("Test log message");
         });
 
-        it("should write client logs to a client log file", () => {
+        it("should write client logs to a client log file", async () => {
             app.log({
                 message: "Client error",
                 variant: "error",
                 source: "client",
             });
 
+            await app.flush();
             const files = fs.readdirSync(tmpDir);
             const clientLog = files.find(f => f.startsWith("client-"));
             expect(clientLog).toBeDefined();
@@ -169,21 +171,23 @@ describe("SystemLogMessageService", () => {
     });
 
     describe("readLogs", () => {
-        it("should read server logs", () => {
+        it("should read server logs", async () => {
             app.log({ message: "Server log 1", variant: "info", source: "server" });
             app.log({ message: "Server log 2", variant: "error", source: "server" });
             app.log({ message: "Client log 1", variant: "warning", source: "client" });
 
+            await app.flush();
             const serverLogs = app.readLogs("server");
             expect(serverLogs).toHaveLength(2);
             expect(serverLogs[0].message).toBe("Server log 1");
             expect(serverLogs[1].message).toBe("Server log 2");
         });
 
-        it("should read client logs", () => {
+        it("should read client logs", async () => {
             app.log({ message: "Server log 1", variant: "info", source: "server" });
             app.log({ message: "Client log 1", variant: "warning", source: "client" });
 
+            await app.flush();
             const clientLogs = app.readLogs("client");
             expect(clientLogs).toHaveLength(1);
             expect(clientLogs[0].message).toBe("Client log 1");
@@ -194,11 +198,12 @@ describe("SystemLogMessageService", () => {
             expect(logs).toEqual([]);
         });
 
-        it("should limit the number of returned logs", () => {
+        it("should limit the number of returned logs", async () => {
             for (let i = 0; i < 10; i++) {
                 app.log({ message: `Log ${i}`, variant: "info", source: "server" });
             }
 
+            await app.flush();
             const logs = app.readLogs("server", 3);
             expect(logs).toHaveLength(3);
             expect(logs[0].message).toBe("Log 7");
