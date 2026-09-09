@@ -569,11 +569,12 @@ class ContentResolver {
     private async _textSearchHids(bundle: string, entity: string, q: string, filter: Filter): Promise<string[]> {
         const engine = getSearchEngine();
         const indexName = indexNameFor(bundle, entity);
-        const validationOptions = { validationMode: ValidationMode.saveLoad };
 
-        const probe = await ContentService.getInstance().get(bundle, entity, { filter, limit: SEARCH_FILTER_THRESHOLD, validationOptions });
+        // Only the hids of the filtered set matter here — a projection, not a
+        // page of fully built and validated records.
+        const probe = await ContentService.getInstance().getHids(bundle, entity, { filter, limit: SEARCH_FILTER_THRESHOLD });
         if (probe.length <= SEARCH_FILTER_THRESHOLD) {
-            const mHids = probe.data.map((c) => String(c.values._hid));
+            const mHids = probe.data;
             if (mHids.length === 0) {
                 return [];
             }
