@@ -3,7 +3,6 @@ import type { IValues as IValuesBase } from "herp-types";
 import type SchemaBase from "../schemas/SchemaBase.js";
 import type { ResolverOutputs } from "../resolver/Resolver.js";
 import HerpId  from "../utils/idProvider/IdProvider.js";
-import _ from "lodash";
 
 interface IValues extends MakeHidOptional<IValuesBase> {}
 
@@ -53,8 +52,19 @@ export default class BaseCollection {
         return this._schema;
     }
 
-    public get values(): IValues {
-        return _.cloneDeep(this._values);
+    /**
+     * The live values — read them, do not write them. A consumer that wants a
+     * copy it may change calls `cloneValues()`.
+     *
+     * This used to deep-clone on every access. Every domain class already
+     * overrode it without the clone; the plain BaseCollections that kept it
+     * are exactly the throwaway results of `Schema.build` and
+     * `SchemaStarter.build` — so every content build, every nested document
+     * validation and every Field construction paid a full copy of its output
+     * just to read it once.
+     */
+    public get values(): Readonly<IValues> {
+        return this._values;
     }
 
     public clone(): this {
