@@ -110,7 +110,8 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
                 continue;
             }
 
-            _.set(toSave, _.toPath(fieldPath), _.cloneDeep(field.value));
+            // Only objects and arrays need a copy; a primitive per keystroke does not.
+            _.set(toSave, _.toPath(fieldPath), typeof field.value === "object" ? _.cloneDeep(field.value) : field.value);
         }
 
         // initial set changed value to decide later to trigger a change callback
@@ -148,7 +149,7 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
             lastErrorsRef.current = key;
             onErrors(errors);
         }
-    });
+    }, [renderedFields, onErrors]);
 
     const validate = useCallback(() => {
         formActions.validateAll();

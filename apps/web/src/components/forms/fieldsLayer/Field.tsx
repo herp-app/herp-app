@@ -152,9 +152,11 @@ type PropsRenderer = {
     }, [formActions, path]);
 
 
+    // Registers this field with its layout container once per path, not on
+    // every render (the registry scans its list on each call).
     useEffect(() => {
         addPath(path.join("."));
-    });
+    }, [addPath, path]);
 
     // Per-field DataInput resolution. Kept up here with the other hooks — the
     // defensive early return below would otherwise make these conditional.

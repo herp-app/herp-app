@@ -66,6 +66,27 @@ export function useFormAllFields(): Record<string, IFormFieldState> {
     return useAtomValue(aggAtom);
 }
 
+/** Number of fields among `fieldPaths` that carry an error and are not
+ *  excluded. Subscribes to those atoms only — a per-container badge must not
+ *  re-render on every keystroke anywhere in the form. */
+export function useFormErrorCount(fieldPaths: string[]): number {
+    const formId = useFormId();
+    const pathsKey = fieldPaths.join('\u0000');
+    const countAtom = useMemo(() => {
+        const paths = pathsKey ? pathsKey.split('\u0000') : [];
+        return atom((get) => {
+            if (!formId) return 0;
+            let count = 0;
+            for (const path of paths) {
+                const state = get(fieldStateAtomFamily(fieldKey(formId, path)));
+                if (state?.error && !state.excluded) count++;
+            }
+            return count;
+        });
+    }, [formId, pathsKey]);
+    return useAtomValue(countAtom);
+}
+
 export function useFormSchema(): ISchema {
     return useMetaSlice('schema') ?? {};
 }

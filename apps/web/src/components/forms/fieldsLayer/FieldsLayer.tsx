@@ -35,28 +35,29 @@ export default function FieldsLayer (props: Props) {
 
     const Wrapper: WrapperComponent = useMemo(() => listWrapper ? listWrapper : (props: {children: React.ReactElement}) => <Box sx={{width: "100%"}}>{props.children}</Box>, [listWrapper]);
 
-    const fields: Array<{hid: HerpId, key?: string, component: React.ReactElement}> = [];
-
-    Object.entries(schema).forEach(([fieldName, field]) => {
-        const fieldElement = <Field
-            path={[...path, fieldName]}
-            key={[...path, fieldName].join(".")}
-            fieldName={fieldName}
-            field={field}
-            overrides={overrides}
-        />;
-        let component = fieldElement;
-
-        if (fieldWrapper) {
-            component = fieldWrapper({children: fieldElement, path: [...path, fieldName]});
-        }
-
-        fields.push({
-            hid: field._hid,
-            key: [...path, fieldName].join("."),
-            component,
+    // Memoised on the schema and the path's string form: a fresh `path` array
+    // per render defeated `React.memo` on every Field below, so typing in one
+    // field re-rendered all of them.
+    const pathKey = path.join(".");
+    const fields = useMemo(() => {
+        const basePath = pathKey ? pathKey.split(".") : [];
+        return Object.entries(schema).map(([fieldName, field]) => {
+            const fieldPath = [...basePath, fieldName];
+            const key = fieldPath.join(".");
+            const fieldElement = <Field
+                path={fieldPath}
+                key={key}
+                fieldName={fieldName}
+                field={field}
+                overrides={overrides}
+            />;
+            return {
+                hid: field._hid,
+                key,
+                component: fieldWrapper ? fieldWrapper({children: fieldElement, path: fieldPath}) : fieldElement,
+            };
         });
-    });
+    }, [schema, pathKey, overrides, fieldWrapper]);
     
     // Top-level FieldsLayer (no layoutElementId) → form-level layout.
     // Nested FieldsLayer (layoutElementId set by FieldDocumentDefault /
