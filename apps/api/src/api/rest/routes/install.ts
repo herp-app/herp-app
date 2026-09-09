@@ -7,6 +7,7 @@ import DataError from "../../../system/systemLogMessages/DataError.js";
 import TranslationResolver from "../../../resolvers/TranslationResolver.js";
 import ContentService from "../../../system/content/ContentService.js";
 import MongoAdapter from "../../../adapters/MongoAdapter.js";
+import { resetDefaultTenantCache } from "../plugins/tenant.js";
 
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -118,6 +119,8 @@ export function routeInstall(fastify: FastifyInstance) {
                 updatedAt: now,
             });
             await ContentService.getInstance().create(newTenant);
+            // A system-layer write: no content event, so drop the cached default tenant by hand.
+            resetDefaultTenantCache();
 
             try {
                 // Create admin role

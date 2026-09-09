@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import ContentService from "../../../system/content/ContentService.js";
 import MongoAdapter from "../../../adapters/MongoAdapter.js";
-import FilterService from "../../../system/filters/FilterService.js";
+import EventLogService from "../../../system/eventLogs/EventLogService.js";
 import { timed } from "../../../system/utils/requestTiming.js";
 
 declare module "fastify" {
@@ -16,22 +16,34 @@ declare module "fastify" {
 const TENANT_BUNDLE = "system";
 const TENANT_ENTITY = "tenants";
 
-/** Cached default tenant id. Populated on first need and refreshed when the cached
- *  id is no longer present (e.g. after a wipe + re-install). */
+/**
+ * Cached default tenant id. Resolved on first need and held until a tenant is
+ * written — the content bus announces create/update/delete of `system/tenants`
+ * — or the install flow creates the initial tenant (`resetDefaultTenantCache`).
+ *
+ * It used to re-verify itself with a `countDocuments` on EVERY request without
+ * an `X-Tenant` header, which put a database round-trip in front of each
+ * handler for a value that changes only when a tenant is written.
+ */
 let cachedDefaultTenantId: string | undefined;
+let invalidationRegistered = false;
+
+/** Drops the cached default tenant so the next request resolves it again. */
+export function resetDefaultTenantCache(): void {
+    cachedDefaultTenantId = undefined;
+}
+
+function registerInvalidation(): void {
+    if (invalidationRegistered) return;
+    invalidationRegistered = true;
+    EventLogService.getInstance().on(["content", TENANT_BUNDLE, TENANT_ENTITY], ["create", "update", "delete"], () => {
+        resetDefaultTenantCache();
+    });
+}
 
 async function getDefaultTenantId(): Promise<string | undefined> {
     if (cachedDefaultTenantId) {
-        // verify it still exists; otherwise drop and re-resolve
-        try {
-            const schema = ContentService.getInstance().getContentSchemaByName(TENANT_BUNDLE, TENANT_ENTITY);
-            const filter = FilterService.getInstance().getFilterSchema(schema).build({fields: {_hid: {$eq: cachedDefaultTenantId}}});
-            const count = await MongoAdapter.getInstance().countDocuments(`${TENANT_BUNDLE}__${TENANT_ENTITY}`, schema, filter);
-            if (count > 0) return cachedDefaultTenantId;
-            cachedDefaultTenantId = undefined;
-        } catch {
-            cachedDefaultTenantId = undefined;
-        }
+        return cachedDefaultTenantId;
     }
 
     const schema = ContentService.getInstance().getContentSchemaByName(TENANT_BUNDLE, TENANT_ENTITY);
@@ -46,6 +58,8 @@ async function getDefaultTenantId(): Promise<string | undefined> {
 }
 
 export function pluginTenant(fastify: FastifyInstance) {
+    registerInvalidation();
+
     fastify.addHook("onRequest", async (request) => {
         const headerValue = request.headers["x-tenant"];
         const tenantFromHeader = Array.isArray(headerValue) ? headerValue[0] : headerValue;
