@@ -1,5 +1,32 @@
 # api
 
+## 0.7.1
+
+### Patch Changes
+
+-   739b579: 🔐 The Admin and System menus are offered only to users holding the `System` read permission. Everyone else no longer lands on the Admin Overview, whose live tiles polled the core state, apps and workflow jobs every two minutes and surfaced a permission error each time.
+-   739b579: 🔌 A request to an app that its container does not answer is logged with the app's name, the upstream, the path and the error code, and answered with the proxy's own status — instead of a bare "FastifyError" without any message.
+-   739b579: 🧩 When an app answers a task start with an error status, the core reports the app's HTTP status and message instead of "no connection to app".
+-   739b579: 🖼️ The preview of an asset whose file is missing from the blob store answers 404 like the blob route does, instead of failing with a server error and a "Blob not found" log entry on every render of the gallery.
+-   9cb2043: ⚡ System log lines are appended asynchronously and in order instead of with a synchronous write that blocked the event loop on every logged error — including each routine 400/403 the REST error handler logs.
+-   7c4024e: ⚡ Asset blob and preview downloads carry an `ETag` (the content-addressed key) with `Cache-Control: private, no-cache`, so an unchanged file answers 304 without a body. The blob route no longer opens the stream twice per request.
+-   f5825e6: 🧹 Collaboration rooms opened over REST no longer live forever: REST callers leave the room after their request, a form room with no user for five minutes deletes itself, and a per-socket context room dies with its socket instead of with the whole namespace. Socket handlers test for a document with `hasDocument()` instead of cloning it on every message.
+-   ff79471: ⚡ A content list runs its page query and its total count side by side instead of one after the other, and the rows of a populated page resolve their references ten at a time instead of strictly one row after another.
+-   739b579: 🧩 Opening a root context (the first websocket connect of a session) no longer fails with "Cannot convert undefined or null to object" on an installation whose server config carries no `configurationValues` — the key is optional and defaults to an empty set.
+-   739b579: 📅 A calendar-date field (`dateOnly`) accepts an ISO date-time and collapses it to its calendar day, so a filter or workflow value like `{{date(now-5y)}}` validates instead of failing with "is not a valid date (expected YYYY-MM-DD)". Timeline sources, display filters and workflows writing such fields work again.
+-   739b579: 🧱 An entity whose content schema cannot be built at boot is reported as a system log message naming the entity and the cause (it used to be a console line only, surfacing later as "Schema … does not exist"). A search reindex or repair skips such an entity instead of aborting the whole run.
+-   9a30839: ⚡ Event log entries are constructed instead of schema-built on every emit (each content write emits one carrying the full before/after documents), and the in-memory history now keeps the newest 100 events instead of the oldest.
+-   850836a: ⚡ Resolving a field schema by type returns the static schema instead of deep-cloning a SchemaStarter with its whole Joi graph on every reference resolution of a field, and `partialSchema` copies the schema shallowly instead of deep-cloning a field tree it replaces anyway.
+-   f916e19: ⚡ Typing in a form no longer re-renders every field: the field layer hands each field a stable path, the per-field layout registration runs once per path instead of every render, the error reporter effect has its dependencies, the change tracker copies only object values, and the per-container error badge subscribes to its own fields' error count instead of the whole field record.
+-   e738523: ⚡ Menus and personas start loading as soon as the user is known, in parallel with the translations, instead of only after the translation gate has opened — one round-trip less on the way to the first view.
+-   4be1947: ⚡ A reference field loads its option list when the picker opens (or a search term is typed) instead of the moment the form renders, so a form with many reference fields no longer fires one list request per field before the record itself has arrived. The selected value still displays through its own lookup.
+-   739b579: 🔍 Reindex and repair of the search no longer abort with "timeout of 5000ms has exceeded": the core waits up to ten minutes for each Meilisearch task instead of the SDK's five seconds, so large collections index in one run.
+-   3793010: ⏱️ Every REST response carries a `Server-Timing` header (auth, tenant, db, build, populate, permission, total) so a slow request can be attributed in the browser's network panel without a profiler. The accumulator travels through an AsyncLocalStorage, so instrumented spots need no request handle and run untimed outside a request.
+-   5c590a8: ⚡ The default tenant is resolved once and held until a tenant is written, instead of re-verifying the cached id with a `countDocuments` on every request that carries no `X-Tenant` header. The content bus (`system/tenants` create/update/delete) and the install flow drop the cache.
+-   c5a191c: ⚡ The free-text search probe of a content list fetches only the hids of the filtered set (a projection) instead of building and validating up to 1000 full records just to read their ids.
+-   15315a4: ⚡ A table view asks the list request to populate its reference columns, and the reference display widget renders an already populated value without a lookup of its own — 50 rows with three reference columns were up to 150 extra requests after the list had arrived.
+-   d0f9220: ⚡ Vocabulary terms, dynamic attribute definitions and the scoped filter schema keep their result for a short stale time instead of refetching on every widget mount — several widgets on one vocabulary in one form share one fetch, and the live content events still refresh them. The managed-app container poll pauses while the tab is in the background.
+
 ## 0.7.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # herp-app-backup
 
+## 1.0.4
+
+### Patch Changes
+
+- Updated dependencies [739b579]
+  - herp-app@1.0.2
+
 ## 1.0.3
 
 ### Patch Changes

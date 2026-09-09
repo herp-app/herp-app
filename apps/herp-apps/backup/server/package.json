@@ -1,6 +1,6 @@
 {
     "name": "herp-app-backup",
-    "version": "1.0.3",
+    "version": "1.0.4",
     "type": "module",
     "description": "Mediates between backup client containers and herp: enrollment, backup definitions, job status reporting.",
     "main": "build/index.js",

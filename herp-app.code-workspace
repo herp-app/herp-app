@@ -3,6 +3,12 @@
         {
             "name": "✨ herp-app",
             "path": "."
+        },
+        {
+            "path": "apps/his-apps"
+        },
+        {
+            "path": "apps/api/configurations/his"
         }
     ]
 }
