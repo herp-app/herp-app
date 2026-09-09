@@ -334,8 +334,12 @@ class ContentService {
             limit = ContentService.DEFAULT_LIMIT;
         }
 
-        const contents = await MongoAdapter.getInstance().findDocuments(this._getCollectionName(bundle, entity), schema, {...args, limit, sort: {...args?.sort ? args.sort : {updatedAt: -1}}});
-        const length = await MongoAdapter.getInstance().countDocuments(this._getCollectionName(bundle, entity), schema, args?.filter);
+        // The page and its total are independent queries — run them side by side.
+        const collection = this._getCollectionName(bundle, entity);
+        const [contents, length] = await Promise.all([
+            MongoAdapter.getInstance().findDocuments(collection, schema, {...args, limit, sort: {...args?.sort ? args.sort : {updatedAt: -1}}}),
+            MongoAdapter.getInstance().countDocuments(collection, schema, args?.filter),
+        ]);
         const validationOptions = args?.validationOptions ? args.validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
         const schemaCache = new SchemaCache();
         let outputs: IListResponse<Content> = {
@@ -359,8 +363,10 @@ class ContentService {
     ): Promise<{ data: string[]; length: number }> {
         const schema = this._getSchema(bundle, entity);
         const collection = this._getCollectionName(bundle, entity);
-        const data = await MongoAdapter.getInstance().findDocumentIds(collection, schema, {...args, sort: {...args.sort ? args.sort : {updatedAt: -1}}});
-        const length = await MongoAdapter.getInstance().countDocuments(collection, schema, args.filter);
+        const [data, length] = await Promise.all([
+            MongoAdapter.getInstance().findDocumentIds(collection, schema, {...args, sort: {...args.sort ? args.sort : {updatedAt: -1}}}),
+            MongoAdapter.getInstance().countDocuments(collection, schema, args.filter),
+        ]);
         return { data, length };
     }
 

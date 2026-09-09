@@ -24,6 +24,7 @@ import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import { timed, timedSync } from "../system/utils/requestTiming.js";
+import { mapWithConcurrency } from "../system/utils/concurrency.js";
 import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
 import EntityService from "../system/entities/EntityService.js";
 import SearchService from "../system/search/SearchService.js";
@@ -83,6 +84,8 @@ function pickReplayedAuditFields(payload: Record<string, unknown>, stored: Recor
 const SEARCH_FILTER_THRESHOLD = 1000;
 /** Cap on engine-first (A) text matches fetched before Mongo applies the filter. */
 const SEARCH_TEXT_CAP = 1000;
+/** Rows of one list page whose references resolve at the same time. */
+const POPULATE_CONCURRENCY = 10;
 
 /**
  * Service singleton to work with contents
@@ -222,31 +225,27 @@ class ContentResolver {
 
         let outputs: IValues[] = contentList.data.map(d => d.cloneValues());
 
-        // populate
+        // populate — the rows are independent, so their reference resolution
+        // overlaps (bounded: the Resolver cache dedupes shared references, and
+        // a page must not flood the connection pool).
         if (args.populate || args.populateLevel) {
-            await timed("populate", async () => {
-            for (const contentIndex in contentList.data) {
-                if (contentList.data[contentIndex]) {
-                    if (args.populate) {
-                        outputs[contentIndex] = await populateByPath({
-                            populate: args.populate,
-                            data: contentList.data[contentIndex],
-                            validationOptions,
-                        });
-                        continue;
-                    } 
-    
-                    if (args.populateLevel) {
-                        outputs[contentIndex] = await populateByLevel({
-                            maxLevel: args.populateLevel,
-                            data: contentList.data[contentIndex],
-                            validationOptions,
-                        });
-                        continue;
-                    }
+            outputs = await timed("populate", () => mapWithConcurrency(contentList.data, POPULATE_CONCURRENCY, async (content, index) => {
+                if (!content) {
+                    return outputs[index];
                 }
-            }
-            });
+                if (args.populate) {
+                    return populateByPath({
+                        populate: args.populate,
+                        data: content,
+                        validationOptions,
+                    });
+                }
+                return populateByLevel({
+                    maxLevel: args.populateLevel,
+                    data: content,
+                    validationOptions,
+                });
+            }));
         }
 
         // Apply permission on content
