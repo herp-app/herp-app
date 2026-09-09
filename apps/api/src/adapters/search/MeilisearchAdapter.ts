@@ -139,11 +139,24 @@ function isMeiliCode(error: unknown, code: string): boolean {
  * Production {@link SearchEngine} backed by Meilisearch. Maps the herp domain
  * model (index schema flags, IFilter AST) onto the Meilisearch SDK.
  */
+/** How long one Meilisearch task may take before the adapter reports a timeout (10 minutes). */
+const TASK_WAIT_TIMEOUT_MS = 10 * 60 * 1000;
+/** How often a pending task is polled. */
+const TASK_WAIT_INTERVAL_MS = 250;
+
 export default class MeilisearchAdapter implements SearchEngine {
     private _client: Meilisearch;
 
     constructor(config: { host: string; apiKey?: string }) {
-        this._client = new Meilisearch({ host: config.host, apiKey: config.apiKey });
+        this._client = new Meilisearch({
+            host: config.host,
+            apiKey: config.apiKey,
+            // Every write here awaits its task. The SDK gives up after 5 s, which a reindex batch
+            // of 500 documents exceeds on a busy instance — the task still runs, the call reports a
+            // timeout, and a retried reindex queues behind it, so every later wait fails too.
+            // Bounded rather than unlimited: a stalled Meilisearch must not hang the request forever.
+            defaultWaitOptions: { timeout: TASK_WAIT_TIMEOUT_MS, interval: TASK_WAIT_INTERVAL_MS },
+        });
     }
 
     async defineIndex(name: string, schema: SearchIndexSchema): Promise<void> {
