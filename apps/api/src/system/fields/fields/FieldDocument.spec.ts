@@ -201,6 +201,34 @@ describe("FieldDocument Tests", () => {
     });
 
 
+    it("reports nested errors at the position of the current validation with the cached schema", async () => {
+        // The validation schema is built once per instance and re-stamped per
+        // call, so the same field validating at two positions must report a
+        // nested error under each position, not under the first one.
+        const field = new FieldDocument(fieldConfiguration);
+        const invalid = {text: 42, done: true};
+
+        field.setPath(["first"]);
+        expect(() => field.validate({validationMode: ValidationMode.create}, invalid))
+            .toThrow(expect.objectContaining({path: ["first", "text"]}));
+
+        field.setPath(["second"]);
+        expect(() => field.validate({validationMode: ValidationMode.create}, invalid))
+            .toThrow(expect.objectContaining({path: ["second", "text"]}));
+    });
+
+
+    it("forbids a subfield after the schema has been used once", async () => {
+        // forbid() must drop the cached validation schema, or the forbidden
+        // subfield would keep validating through the schema built before.
+        const field = new FieldDocument({...fieldConfiguration, optional: true});
+        expect(field.validate({validationMode: ValidationMode.create}, {text: "new", done: true})).toEqual({text: "new", done: true});
+
+        field.forbid("text");
+        expect(field.validate({validationMode: ValidationMode.create}, {text: "new", done: true})).toEqual({done: true});
+    });
+
+
     it("forbidden field on update should return old value", async () => {
         const field = new FieldDocument(fieldConfiguration);
         field.forbid();

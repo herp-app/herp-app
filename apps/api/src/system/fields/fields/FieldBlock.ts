@@ -168,7 +168,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
      * @memberof FieldBlock
      */
     public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
-        const { validationMode, schemaCache } = validationOptions;
+        const { validationMode } = validationOptions;
         // its a non changing update - no value should be updated
         if (validationMode === ValidationMode.update && value === undefined && valueBeforeUpdate !== undefined) {
             return valueBeforeUpdate;
@@ -259,22 +259,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                 }
                 this._fields.fields[blockKey].validate(validationOptions, value[blockKey], this.defaultValue);
     
-                const schemaName = (this._hid + "__" + blockKey).replace(/__/g, "_").replace(".", "_");
-
-                if (schemaCache) {
-                    let schema = schemaCache.getSchema(schemaName);
-                    if (!schema) {
-                        const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
-                        schema = new Schema(schemaName, this._schemaOptions).load(blockSchema);
-                        schemaCache.setSchema(schema);
-                    }
-                    output = schema.setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
-                }
-
-                if (!schemaCache) {
-                    const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
-                    output = new Schema(schemaName, this._schemaOptions).load(blockSchema).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
-                }
+                output = this._getBranchSchema(blockKey).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
             }
 
         }
@@ -309,6 +294,24 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
     public getSubSchema(): Schema {
         return this.fields;
+    }
+
+    /**
+     * The per-branch schemas `validate` builds a selected branch with,
+     * constructed once per branch per instance and re-stamped with the
+     * block's path per call (see FieldDocument._getValidationSchema).
+     */
+    private _branchSchemas = new Map<string, Schema>();
+
+    private _getBranchSchema(blockKey: string): Schema {
+        let schema = this._branchSchemas.get(blockKey);
+        if (!schema) {
+            const schemaName = (this._hid + "__" + blockKey).replace(/__/g, "_").replace(".", "_");
+            const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
+            schema = new Schema(schemaName, this._schemaOptions).load(blockSchema);
+            this._branchSchemas.set(blockKey, schema);
+        }
+        return schema;
     }
 
     /**

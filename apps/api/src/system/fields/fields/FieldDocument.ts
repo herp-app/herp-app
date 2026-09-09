@@ -154,6 +154,25 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
         return this._fields;
     }
 
+    /**
+     * The schema `validate` builds sub-documents with, constructed once per
+     * instance. It is a copy of `_fields` (fresh Field instances from the
+     * definitions) whose path is re-stamped per call — the same document
+     * field validates at different positions, e.g. inside a multiple. The
+     * re-stamp is cheap; rebuilding the schema — every sub-field through
+     * getFieldInstance and Joi — was not, and it happened on every read of
+     * every document field that arrived without a SchemaCache.
+     */
+    private _validationSchema?: Schema;
+
+    private _getValidationSchema(): Schema {
+        if (!this._validationSchema) {
+            const schemaName = (this._hid + "__fields").replace(/__/g, "_").replace(".", "_");
+            this._validationSchema = new Schema(schemaName, { generateHid: false }).load(this._fields.getDefinition());
+        }
+        return this._validationSchema;
+    }
+
 
     public protect(fieldPath?: FieldPosition): this {
         const newField = this;
@@ -161,6 +180,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
             newField._protected = true;
         } else {
             newField._fields = newField._fields.protectField(fieldPath);
+            newField._validationSchema = undefined;
         }
         return newField;
     }
@@ -171,6 +191,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
             this._forbidden = true;
         } else {
             this.fields.forbidField(fieldPath);
+            this._validationSchema = undefined;
         }
     }
 
@@ -185,7 +206,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
      * @memberof Field
      */
     public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
-        const { validationMode, schemaCache } = validationOptions;
+        const { validationMode } = validationOptions;
 
         // its a non changing update - no value should be updated
         if (
@@ -271,20 +292,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
                 });
             }
 
-            const schemaName = (this._hid + "__fields").replace(/__/g, "_").replace(".", "_");
-            
-            if (schemaCache) {
-                let schema = schemaCache.getSchema(schemaName);
-                    if (!schema) {
-                        schema = new Schema(schemaName, { generateHid: false }).load(this._fields.getDefinition());
-                        schemaCache.setSchema(schema);
-                    }
-                output =  schema.setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
-            }
-
-            if (!schemaCache) {
-                output = new Schema(schemaName, { generateHid: false }).setPath(this._path).load(this._fields.getDefinition()).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
-            }
+            output = this._getValidationSchema().setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
         }
         
         if (Object.keys(output).length === 0) {
