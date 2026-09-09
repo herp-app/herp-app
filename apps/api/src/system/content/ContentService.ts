@@ -19,6 +19,7 @@ import Content  from "./Content.js";
 import ContentSchema from "./ContentSchema.js";
 import SchemaService from "../schemas/SchemaService.js";
 import SchemaCache from "../schemas/SchemaCache.js";
+import { timedSync } from "../utils/requestTiming.js";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 
 /**
@@ -338,7 +339,7 @@ class ContentService {
         const validationOptions = args?.validationOptions ? args.validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
         const schemaCache = new SchemaCache();
         let outputs: IListResponse<Content> = {
-            data: contents.map(content => schema.build(content, undefined, {...validationOptions, schemaCache})),
+            data: timedSync("build", () => contents.map(content => schema.build(content, undefined, {...validationOptions, schemaCache}))),
             length,
         };
 

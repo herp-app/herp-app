@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import ContentService from "../../../system/content/ContentService.js";
 import MongoAdapter from "../../../adapters/MongoAdapter.js";
 import FilterService from "../../../system/filters/FilterService.js";
+import { timed } from "../../../system/utils/requestTiming.js";
 
 declare module "fastify" {
     interface FastifyRequest {
@@ -55,6 +56,6 @@ export function pluginTenant(fastify: FastifyInstance) {
         }
 
         // No header → fall back to the default (first/oldest) tenant.
-        request.tenant = await getDefaultTenantId();
+        request.tenant = await timed("tenant", () => getDefaultTenantId());
     });
 }

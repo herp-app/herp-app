@@ -21,6 +21,7 @@ import Filter from '../system/filters/Filter.js';
 import FieldReferenceBackwards from '../system/fields/fields/FieldReferenceBackwards.js';
 import type { Populate } from '../system/schemas/Population.js';
 import type { StorageAdapter } from './StorageAdapter.js';
+import { timed } from '../system/utils/requestTiming.js';
 
 /** One storage index a field asked for (IField.index / IField.unique), collected while converting a schema. */
 interface IStorageIndexSpec {
@@ -321,21 +322,21 @@ class MongoAdapter implements StorageAdapter {
             const promise = new Promise(async (resolve) => {
                 const populateField = async (fieldToCheck, pathToSet) => {
                     if (fieldToCheck.fieldType === "reference" || fieldToCheck.fieldType === "asset") {
-                        output = await this._models.get(collectionName).populate(
+                        output = await timed("db", () => this._models.get(collectionName).populate(
                             results, 
                             {
                                 path: pathToSet.join("."),
                                 transform: doc => doc ? doc.toObject() : doc,
-                            });
+                            }));
                     }
                     
                     if (fieldToCheck.fieldType === "referenceMultiple") {
-                        output = await this._models.get(collectionName).populate(
+                        output = await timed("db", () => this._models.get(collectionName).populate(
                             results, 
                             {
                                 path: [...pathToSet, "_document"].join("."),
                                 transform: doc => doc.toObject(),
-                            });
+                            }));
                     }
                 };
                 
@@ -701,7 +702,7 @@ class MongoAdapter implements StorageAdapter {
         // semantics stay untouched there).
         if (schema && !fieldsToReturn && this._hasVirtualFields(schema)) {
             const aggregation = this._createAggregation(collectionName, schema, { _id: dbId }, { store });
-            const results: IValues[] = await aggregation.exec();
+            const results: IValues[] = await timed("db", () => aggregation.exec());
             let result: IValues | undefined = results[0];
             if (populate && result) {
                 result = (await this._populate([result], collectionName, populate))[0];
@@ -714,7 +715,7 @@ class MongoAdapter implements StorageAdapter {
 
         const selectedModel = this._modelsFor(store).get(collectionName);
         let query = selectedModel.findById(dbId, fieldsToReturn ? { fieldsToReturn } : null).lean();
-        let mongooseResults: IValues = await query.exec();
+        let mongooseResults: IValues = await timed("db", () => query.exec());
         let result: IValues = mongooseResults;
 
         if (populate) {
@@ -773,7 +774,7 @@ class MongoAdapter implements StorageAdapter {
             query.limit(args.limit);
         }
 
-        const mongooseResults = await query.exec();
+        const mongooseResults = await timed("db", () => query.exec());
 
         let results: IValues[] = mongooseResults;
 
@@ -816,7 +817,7 @@ class MongoAdapter implements StorageAdapter {
             query.limit(args.limit);
         }
 
-        const results: Array<{ _hid: unknown }> = await query.exec();
+        const results: Array<{ _hid: unknown }> = await timed("db", () => query.exec());
         return results.map(item => String(item._hid));
     }
 
@@ -885,7 +886,7 @@ class MongoAdapter implements StorageAdapter {
             isDocumentCount: true,
         });
 
-        const mongooseResults = await query.exec();
+        const mongooseResults = await timed("db", () => query.exec());
 
         return mongooseResults.length === 1 ? mongooseResults[0].length : 0;
     }
@@ -903,7 +904,7 @@ class MongoAdapter implements StorageAdapter {
         // transforms _hid to _id
         let data = this._addMongoId(baseCollection);
 
-        const resultOfCreation = await selectedModel.create(data);
+        const resultOfCreation = await timed("db", () => selectedModel.create(data));
 
         const resultWithoutId = this._removeMongoId(resultOfCreation.toObject<IValues>());
         return resultWithoutId;
@@ -921,7 +922,7 @@ class MongoAdapter implements StorageAdapter {
         const selectedModel = this._models.get(collectionName);
         let dataToUpdate = this._addMongoId(baseCollection);
 
-        const resultOfUpdate = await selectedModel.findOneAndReplace({_id: {$eq: this._convertToMongoId(id)}}, dataToUpdate, { overwrite: true, new: true });
+        const resultOfUpdate = await timed("db", () => selectedModel.findOneAndReplace({_id: {$eq: this._convertToMongoId(id)}}, dataToUpdate, { overwrite: true, new: true }));
         
         return this._removeMongoId(resultOfUpdate.toObject<IValues>());
     }
@@ -936,7 +937,7 @@ class MongoAdapter implements StorageAdapter {
     public async deleteDocumentById(collectionName: string, id: string): Promise<IValues> {
         const dbId = this._convertToMongoId(id);
         const selectedModel = this._models.get(collectionName);
-        const deletedDocument = await selectedModel.findByIdAndUpdate({ _id: dbId }, { $set: { deleted: true } });
+        const deletedDocument = await timed("db", () => selectedModel.findByIdAndUpdate({ _id: dbId }, { $set: { deleted: true } }));
         return deletedDocument.toObject<IValues>();
     }
 
@@ -951,7 +952,7 @@ class MongoAdapter implements StorageAdapter {
     public async deleteDocumentHardById(collectionName: string, id: string, store: StorageTarget = "main") {
         const dbId = this._convertToMongoId(id);
         const selectedModel = this._modelsFor(store).get(collectionName);
-        await selectedModel.deleteOne({ _id: dbId });
+        await timed("db", () => selectedModel.deleteOne({ _id: dbId }));
     }
 
     /**
@@ -990,7 +991,7 @@ class MongoAdapter implements StorageAdapter {
         }
 
         const selectedModel = this._modelsFor(store).get(collectionName);
-        await selectedModel.deleteMany(filter);
+        await timed("db", () => selectedModel.deleteMany(filter));
     }
 }
 

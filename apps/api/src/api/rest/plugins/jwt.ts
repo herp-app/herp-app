@@ -3,6 +3,7 @@ import FastifyJwt from "@fastify/jwt";
 import * as Configs from '../../../serverconfig/index.js';
 import UserService from "../../../system/user/UserService.js";
 import User from "../../../system/user/User.js";
+import { timed } from "../../../system/utils/requestTiming.js";
 
 // using declaration merging, add your plugin props to the appropriate fastify interfaces
 declare module 'fastify' {
@@ -39,9 +40,7 @@ export function pluginJwt(fastify: FastifyInstance) {
                     return done(new Error("unauthorized"));
                 }
 
-                UserService
-                    .getInstance()
-                    .getUserById(request.user["id"])
+                timed("auth", () => UserService.getInstance().getUserById(request.user["id"]))
                     .then(user => {
                         request.User = user;
                         done();
@@ -77,9 +76,7 @@ export function pluginJwt(fastify: FastifyInstance) {
             if (!tokenData.access) {
                 return unauthorized();
             }
-            UserService
-                .getInstance()
-                .getUserById(tokenData.id)
+            timed("auth", () => UserService.getInstance().getUserById(tokenData.id))
                 .then(user => {
                     request.User = user;
                     done();
@@ -128,8 +125,7 @@ export function pluginJwt(fastify: FastifyInstance) {
                 return done(new Error("forbidden"));
             }
 
-            UserService.getInstance()
-                .getUserById(request.user["id"])
+            timed("auth", () => UserService.getInstance().getUserById(request.user["id"]))
                 .then((user) => {
                     request.User = user;
                     done();

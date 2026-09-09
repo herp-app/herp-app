@@ -10,8 +10,11 @@ import { pluginServiceProxy } from "./appProxy.js";
 import { pluginDevUiProxy } from "./devUiProxy.js";
 import { pluginTenant } from "./tenant.js";
 import { pluginMultipart } from "./multipart.js";
+import { pluginRequestTiming } from "./requestTiming.js";
 
 export async function registerPlugins(fastify: FastifyInstance) {
+    // First: the timing store must wrap every later hook and the handler.
+    pluginRequestTiming(fastify);
     pluginCors(fastify);
     pluginCookie(fastify);
     pluginJwt(fastify);

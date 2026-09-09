@@ -23,6 +23,7 @@ import UserService from "../system/user/UserService.js";
 import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
+import { timed, timedSync } from "../system/utils/requestTiming.js";
 import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
 import EntityService from "../system/entities/EntityService.js";
 import SearchService from "../system/search/SearchService.js";
@@ -223,6 +224,7 @@ class ContentResolver {
 
         // populate
         if (args.populate || args.populateLevel) {
+            await timed("populate", async () => {
             for (const contentIndex in contentList.data) {
                 if (contentList.data[contentIndex]) {
                     if (args.populate) {
@@ -244,10 +246,11 @@ class ContentResolver {
                     }
                 }
             }
+            });
         }
 
         // Apply permission on content
-        outputs = permissionReadChecker.applyPermissionOnContents(outputs, {populate});
+        outputs = timedSync("permission", () => permissionReadChecker.applyPermissionOnContents(outputs, {populate}));
 
         return {
             data: outputs,
@@ -656,24 +659,24 @@ class ContentResolver {
         if (fetchedContent) {
             let output: IValues = fetchedContent.cloneValues();
             if (args.populate) {
-                output = await populateByPath({
+                output = await timed("populate", () => populateByPath({
                     populate: args.populate,
                     data: fetchedContent,
                     validationOptions: {validationMode: ValidationMode.saveRead},
-                });
+                }));
             }
 
             if (args.populateLevel) {
-                output = await populateByLevel({
+                output = await timed("populate", () => populateByLevel({
                     maxLevel: args.populateLevel,
                     data: fetchedContent,
                     validationOptions: { validationMode: ValidationMode.saveRead }
-                });
+                }));
             }
 
 
             // Apply permission on content
-            const result = permissionReadChecker.applyPermissionOnContent(output, {populate}) as IValues;
+            const result = timedSync("permission", () => permissionReadChecker.applyPermissionOnContent(output, {populate}) as IValues);
 
             // Per-record capabilities for the client (button/field gating).
             // Evaluated against the record's CURRENT state via hasAccessStrict, so
