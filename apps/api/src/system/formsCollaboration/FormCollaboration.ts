@@ -48,6 +48,9 @@ export default class FormCollaboration extends SharedDocumentInstance<IFormColla
 
         this._bundle = bundleId.toString() as Hid<"Bundle">;
         this._entity = entityId.toString() as Hid<"Entity">;
+        // REST callers join and leave per request (see routes/formsCollaboration.ts);
+        // a room nobody joined again within this window is gone.
+        this._idleTimeoutMs = 5 * 60 * 1000;
     }
 
 

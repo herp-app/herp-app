@@ -74,7 +74,7 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
                         return;
                     }
         
-                    if (userDoc.getDocument()) {
+                    if (userDoc.hasDocument()) {
                         // Patches are serialised inside the document; the
                         // client resyncs on its own when one produces no echo.
                         userDoc.patch(patch).catch((error: unknown) => {
@@ -84,7 +84,7 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
                 });
         
                 socket.on("sync-1", (clientStateHash) => {
-                    if (userDoc.getDocument()) {
+                    if (userDoc.hasDocument()) {
                         if (userDoc.getStateHash() !== clientStateHash) {
                             socket.emit("sync-2", {version: userDoc.version, document: userDoc.getDocument()});
                         }

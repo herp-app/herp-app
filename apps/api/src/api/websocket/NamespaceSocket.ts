@@ -201,13 +201,13 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             if (!patch) {
                 return;
             }
-            if (userDoc.getDocument()) {
+            if (userDoc.hasDocument()) {
                 userDoc.patch(patch);
             }
         });
 
         socket.on("sync-1", (clientStateHash: string) => {
-            if (userDoc.getDocument()) {
+            if (userDoc.hasDocument()) {
                 if (userDoc.getStateHash() !== clientStateHash) {
                     socket.emit("sync-2", { version: userDoc.version, document: userDoc.getDocument() });
                 }

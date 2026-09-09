@@ -66,7 +66,7 @@ export default class ContextsNamespace extends NamespaceSocket {
                         return;
                     }
 
-                    if (userDoc.getDocument()) {
+                    if (userDoc.hasDocument()) {
                         // Patches are serialised inside the document; the
                         // client resyncs on its own when one produces no echo.
                         userDoc.patch(patch).catch((error: unknown) => {
@@ -76,7 +76,7 @@ export default class ContextsNamespace extends NamespaceSocket {
                 });
 
                 socket.on("sync-1", (clientStateHash) => {
-                    if (userDoc.getDocument()) {
+                    if (userDoc.hasDocument()) {
                         if (userDoc.getStateHash() !== clientStateHash) {
                             socket.emit("sync-2", { version: userDoc.version, document: userDoc.getDocument() });
                         }
@@ -92,7 +92,10 @@ export default class ContextsNamespace extends NamespaceSocket {
                         userDoc.leave();
                     }
 
-                    if (socket.nsp.sockets.size <= 0) {
+                    // A unique context belongs to this socket alone — nobody
+                    // else will ever delete it. Shared ones live on while the
+                    // namespace has sockets.
+                    if (!shared || socket.nsp.sockets.size <= 0) {
                         room.delete();
                     }
                 });

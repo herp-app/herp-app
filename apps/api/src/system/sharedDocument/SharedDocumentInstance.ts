@@ -42,6 +42,14 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
     private readonly _maxHistory = 100;
     private _clearPresenceInterval?: NodeJS.Timeout;
     private _users: Map<string, U> = new Map();
+    /**
+     * Idle sweep, opt-in per subclass: a room that has had no user for this
+     * long deletes itself. Socket rooms die with their namespace; a room that
+     * was only ever touched over REST has nobody to delete it and would keep
+     * its document, patch history and presence timer forever.
+     */
+    protected _idleTimeoutMs?: number;
+    private _emptySince: number = Date.now();
     private _permissionToChange?: Permission;
     private _permissionToRead?: Permission;
     private _onDeleteListener: DeleteListenerCallback[] = [];
@@ -113,7 +121,17 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
         this._schema = typeof schema === "string" ? SchemaService.getInstance().getSchemaGeneric(schema) : schema;
         this._clearPresenceInterval = setInterval(() => {
             this._cleanPresence();
+            this._sweepIfIdle();
         }, 4000);
+    }
+
+    private _sweepIfIdle() {
+        if (this._idleTimeoutMs === undefined || this._users.size > 0) {
+            return;
+        }
+        if (Date.now() - this._emptySince >= this._idleTimeoutMs) {
+            this.delete();
+        }
     }
 
 
@@ -187,6 +205,9 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
         if (this._users.has(user._hid.toString())) {
             this._users.delete(user._hid.toString());
             this._removeFromPresence(user);
+            if (this._users.size === 0) {
+                this._emptySince = Date.now();
+            }
         }
     }
 

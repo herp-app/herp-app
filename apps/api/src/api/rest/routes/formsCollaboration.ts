@@ -71,37 +71,44 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const collaboration = await FormCollaborationResolver.getInstance().getCollaboration({collaborationId: request.params.collaborationId, user: request.User});
+            const joinedBefore = collaboration.users.has(request.User._hid.toString());
             const userDoc = await collaboration.join(request.User);
+            try {
+                const expectVersionRaw = request.query.expectVersion;
+                const expectVersion = expectVersionRaw ? Number(expectVersionRaw) : NaN;
+                if (Number.isFinite(expectVersion) && userDoc.version < expectVersion) {
+                    // Wait until the SharedDocument has caught up to the version the caller observed.
+                    // Without this, the read can race the WebSocket patch and return stale data.
+                    await new Promise<void>((resolve) => {
+                        const timeout = setTimeout(() => {
+                            userDoc.offChange(onChange);
+                            resolve();
+                        }, 1500);
 
-            const expectVersionRaw = request.query.expectVersion;
-            const expectVersion = expectVersionRaw ? Number(expectVersionRaw) : NaN;
-            if (Number.isFinite(expectVersion) && userDoc.version < expectVersion) {
-                // Wait until the SharedDocument has caught up to the version the caller observed.
-                // Without this, the read can race the WebSocket patch and return stale data.
-                await new Promise<void>((resolve) => {
-                    const timeout = setTimeout(() => {
-                        userDoc.offChange(onChange);
-                        resolve();
-                    }, 1500);
+                        const onChange = () => {
+                            if (userDoc.version >= expectVersion) {
+                                clearTimeout(timeout);
+                                userDoc.offChange(onChange);
+                                resolve();
+                            }
+                        };
 
-                    const onChange = () => {
+                        userDoc.onChange(onChange);
                         if (userDoc.version >= expectVersion) {
                             clearTimeout(timeout);
                             userDoc.offChange(onChange);
                             resolve();
                         }
-                    };
+                    });
+                }
 
-                    userDoc.onChange(onChange);
-                    if (userDoc.version >= expectVersion) {
-                        clearTimeout(timeout);
-                        userDoc.offChange(onChange);
-                        resolve();
-                    }
-                });
+                reply.status(200).send(userDoc.getValues());
+            } finally {
+                // A REST caller holds no socket: leave again, or the room keeps
+                // a user forever and can never be swept. A user who also sits
+                // in the room over a socket keeps that seat.
+                if (!joinedBefore) userDoc.leave();
             }
-
-            reply.status(200).send(userDoc.getValues());
         }
     });
 
@@ -127,8 +134,13 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const collaboration = await FormCollaborationResolver.getInstance().getCollaboration({collaborationId: request.params.collaborationId, user: request.User});
+            const joinedBefore = collaboration.users.has(request.User._hid.toString());
             const userDoc = await collaboration.join(request.User);
-            await userDoc.setValues(request.body as IValues);
+            try {
+                await userDoc.setValues(request.body as IValues);
+            } finally {
+                if (!joinedBefore) userDoc.leave();
+            }
 
             reply.status(200).send({ok: true});
         }

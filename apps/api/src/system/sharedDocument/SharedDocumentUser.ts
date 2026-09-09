@@ -107,6 +107,12 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
         return structuredClone(this._document) as D;
     }
 
+    /** Whether a document is held — the cheap check for the handlers that
+     *  otherwise cloned the whole document just to test for it. */
+    public hasDocument(): boolean {
+        return this._document !== undefined && this._document !== null;
+    }
+
 
     /**
      * Actively path the document by giving it down to the main. Main will then patch the children including the patching child
