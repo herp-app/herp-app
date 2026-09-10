@@ -43,6 +43,13 @@ presenceAtom.debugLabel = 'Form:presence';
 /** Compose an atomFamily key from formId + fieldPath. */
 export const fieldKey = (formId: FormId, fieldPath: string): string => `${formId}::${fieldPath}`;
 
+/** Per-field timestamp (ms) of the last LOCAL value write, keyed by `fieldKey`.
+ *  Local bookkeeping only — never part of the synced field state — so a
+ *  collaboration snapshot arriving late cannot overwrite what the user just
+ *  typed (see setRenderedFieldsActionAtom). */
+export const localEditAtAtom = atom<Record<string, number>>({});
+localEditAtAtom.debugLabel = 'Form:localEditAt';
+
 /** Per-field state. Each (formId, fieldPath) gets its own atom -- keystrokes on one
  *  field only re-render consumers of THAT field. */
 export const fieldStateAtomFamily = atomFamily((key: string) => {

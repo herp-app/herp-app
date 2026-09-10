@@ -9,6 +9,7 @@ import {
     presenceAtom,
     fieldStateAtomFamily,
     fieldKey,
+    localEditAtAtom,
     type IFormMeta,
 } from './atoms';
 import {
@@ -28,6 +29,7 @@ import {
     setCollaboratorsActionAtom,
     setRenderedFieldsActionAtom,
     seedFormActionAtom,
+    LOCAL_EDIT_GRACE_MS,
 } from './actions';
 
 // ── Test fixtures ─────────────────────────────────────────────────────
@@ -544,6 +546,63 @@ describe('FormContext action atoms', () => {
 
             // Local value preserved
             expect(readField(store, 'title')?.value).toBe('ab');
+        });
+    });
+    describe('setRenderedFieldsActionAtom — collaboration snapshots vs. local typing', () => {
+        const OTHER = 'User.2';
+        const remote = (value: unknown, focus: Array<{ userId: string }> = []) => ({
+            title: makeField({ value, focus }),
+        });
+
+        beforeEach(() => seedTestForm(store, { title: makeField({ value: 'old' }) }));
+
+        it('keeps the typed value and the own focus when the snapshot lacks the focus entry', () => {
+            // The focus patch was still in flight when a sync-2 dropped it: the
+            // server copy carries neither our focus nor our latest keystrokes.
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'hallo das ist ein' });
+
+            store.set(setRenderedFieldsActionAtom, { formId: FORM_ID, renderedFields: remote('hallo d'), collaborators: [] });
+
+            const f = readField(store, 'title');
+            expect(f?.value).toBe('hallo das ist ein');
+            expect(f?.focus).toEqual([{ userId: USER_ID }]);
+        });
+
+        it('keeps a value written within the grace window even without focus', () => {
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'mine' });
+
+            store.set(setRenderedFieldsActionAtom, { formId: FORM_ID, renderedFields: remote('stale'), collaborators: [] });
+
+            expect(readField(store, 'title')?.value).toBe('mine');
+        });
+
+        it('applies a remote value once the local write is older than the grace window and the field is not focused', () => {
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'mine' });
+            const key = fieldKey(FORM_ID, 'title');
+            store.set(localEditAtAtom, (prev) => ({ ...prev, [key]: Date.now() - LOCAL_EDIT_GRACE_MS - 1 }));
+
+            store.set(setRenderedFieldsActionAtom, { formId: FORM_ID, renderedFields: remote('theirs', [{ userId: OTHER }]), collaborators: [] });
+
+            const f = readField(store, 'title');
+            expect(f?.value).toBe('theirs');
+            expect(f?.focus).toEqual([{ userId: OTHER }]);
+        });
+
+        it('a snapshot never removes the own focus marker, a blur does', () => {
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+
+            store.set(setRenderedFieldsActionAtom, { formId: FORM_ID, renderedFields: remote('old', [{ userId: OTHER }]), collaborators: [] });
+            expect(readField(store, 'title')?.focus).toEqual([{ userId: OTHER }, { userId: USER_ID }]);
+
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: [] });
+            expect(readField(store, 'title')?.focus).toEqual([{ userId: OTHER }]);
+        });
+
+        it('does not record a local edit for a value replayed on behalf of another user', () => {
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'theirs', userId: OTHER });
+
+            expect(store.get(localEditAtAtom)[fieldKey(FORM_ID, 'title')]).toBeUndefined();
         });
     });
 });

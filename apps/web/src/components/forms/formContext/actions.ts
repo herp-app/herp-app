@@ -15,6 +15,7 @@ import {
     formMetaAtom,
     collaboratorsAtom,
     presenceAtom,
+    localEditAtAtom,
 } from './atoms';
 
 // ── Action payload types ──────────────────────────────────────────────
@@ -167,6 +168,21 @@ function rebuildDescendants(
     }
 }
 
+/**
+ * How long a local value write outranks an incoming collaboration snapshot.
+ * A snapshot is at most one round trip old when it arrives; on a slow link a
+ * few seconds cover that with margin, while a remote edit of a field the user
+ * stopped typing in still lands promptly.
+ */
+export const LOCAL_EDIT_GRACE_MS = 3000;
+
+type SetLocalEditAt = (a: typeof localEditAtAtom, v: (prev: Record<string, number>) => Record<string, number>) => void;
+
+/** Remember that the local user just wrote this field (see localEditAtAtom). */
+function markLocalEdit(set: SetLocalEditAt, key: string) {
+    set(localEditAtAtom, (prev) => ({ ...prev, [key]: Date.now() }));
+}
+
 export const setValueActionAtom = atom(null, (get, set, p: FieldActionBase & { value: unknown; userId?: string; silent?: boolean }) => {
     const meta = get(formMetaAtom)[p.formId];
     if (!meta) return;
@@ -208,6 +224,7 @@ export const setValueActionAtom = atom(null, (get, set, p: FieldActionBase & { v
     });
     syncFieldPaths(get, set, p.formId, nextAll);
     writeFieldStates(get, set, p.formId, nextAll);
+    if ((p.userId ?? meta.user._hid) === meta.user._hid) markLocalEdit(set, key);
 
     if (!p.silent) {
         const editUser = p.userId ?? meta.user._hid;
@@ -272,6 +289,7 @@ export const setBlockActionAtom = atom(null, (get, set, p: FieldActionBase & { s
         df.edits.push({ userId: editUser });
     });
     writeFieldStates(get, set, p.formId, nextAll);
+    if ((p.userId ?? meta.user._hid) === meta.user._hid) markLocalEdit(set, key);
 
     if (p.selectedKey) {
         const editUser = p.userId ?? meta.user._hid;
@@ -494,19 +512,33 @@ export const setRenderedFieldsActionAtom = atom(null, (get, set, p: { formId: Fo
     if (p.renderedFields) {
         const oldPaths = get(fieldPathsAtom)[p.formId] ?? [];
         const incomingPaths = Object.keys(p.renderedFields);
+        const localEditAt = get(localEditAtAtom);
+        const now = Date.now();
 
-        // For each incoming field, compare and update only if different. Preserve the
-        // user's value when the same user is currently focused (yjs echoes can lag
-        // behind fast typing and would otherwise rewind the cursor).
+        // For each incoming field, compare and update only if different. The
+        // snapshot is at least one round trip old: while the local user is
+        // typing in a field it must never rewind what was typed since.
         for (const fieldName of incomingPaths) {
             const key = fieldKey(p.formId, fieldName);
             const prev = get(fieldStateAtomFamily(key));
             let next = p.renderedFields[fieldName];
 
-            // Preserve user's value if they're currently focused (yjs echoes lag
-            // behind fast typing and would rewind the cursor otherwise).
-            if (prev && next && next.focus?.find(f => f.userId === meta.user._hid)) {
+            // The guard reads LOCAL knowledge only — our own focus as the store
+            // holds it, and the time of our last write. The incoming snapshot is
+            // not trusted for it: after a resync (sync-2) the server copy may
+            // lack our focus entry (its patch was still in flight and got
+            // dropped), and a guard keyed on the snapshot would switch off for
+            // the rest of the session — every echo then overwrote the typed
+            // text, one surviving character per round trip.
+            const ownFocus = !!prev?.focus?.some(f => f.userId === meta.user._hid);
+            const recentlyEdited = (localEditAt[key] ?? 0) > now - LOCAL_EDIT_GRACE_MS;
+            if (prev && next && (ownFocus || recentlyEdited)) {
                 next = { ...next, value: prev.value };
+            }
+            // A remote snapshot never removes our own focus marker: only a DOM
+            // blur does (setFocusActionAtom), and it is what re-arms the guard.
+            if (prev && next && ownFocus && !next.focus?.some(f => f.userId === meta.user._hid)) {
+                next = { ...next, focus: [...(next.focus ?? []), { userId: meta.user._hid }] };
             }
 
             // A stale incoming snapshot may miss a field's value — e.g. a derived
@@ -560,6 +592,11 @@ export const cleanupFormActionAtom = atom(null, (_get, set, p: { formId: FormId 
         for (const path of paths) {
             fieldStateAtomFamily.remove(fieldKey(p.formId, path));
         }
+        set(localEditAtAtom, (edits) => {
+            const rest = { ...edits };
+            for (const path of paths) delete rest[fieldKey(p.formId, path)];
+            return rest;
+        });
         const { [p.formId]: _removed, ...rest } = prev;
         return rest;
     });
