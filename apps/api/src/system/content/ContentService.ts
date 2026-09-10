@@ -21,6 +21,7 @@ import SchemaService from "../schemas/SchemaService.js";
 import SchemaCache from "../schemas/SchemaCache.js";
 import { timedSync } from "../utils/requestTiming.js";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
+import { mapWithConcurrency } from "../utils/concurrency.js";
 
 /**
  * Service singleton to work with content
@@ -44,17 +45,16 @@ class ContentService {
         // creates Content instances from all available entities
         const entities: Array<Entity> = EntityService.getInstance().getEntities().data;
 
-        for (const entity of entities) {
+        // The entities are independent of each other: their field population
+        // overlaps instead of running one after another (boot time). The
+        // schemas register in entity order once all are built, so the list
+        // stays deterministic.
+        const built = await mapWithConcurrency(entities, 8, async (entity) => {
             try {
                 // populate fields but prevent resolving of field widgets. This will lead into validation errors on ContentSchema creation!
                 let populatedEntity = await populateByLevel({data: entity, noFieldWidgets: true}) as IEntityPopulated;
                 const bundle = await Resolver.resolve("Bundle", entity.bundle);
-                const schema = new ContentSchema(populatedEntity.fields, bundle.name, entity.name);
-                this._contentSchemas.push(schema);
-                SchemaService.getInstance().setSchemaGeneric(schema); // send custom schemas over to SchemaService cause other parts of this software using this api.
-
-                // Send Schema to MongoDB to create MongoDB Schemas
-                MongoAdapter.getInstance().createSchema(this._getCollectionName(bundle.name, entity.name), schema);
+                return { schema: new ContentSchema(populatedEntity.fields, bundle.name, entity.name), bundleName: bundle.name };
             } catch (e) {
                 // The entity stays registered but has no content schema — every
                 // later read fails with "Schema ... does not exist", so make the
@@ -67,8 +67,18 @@ class ContentService {
                     readableOnUi: false,
                     details: e instanceof Error ? e.stack : undefined,
                 });
+                return undefined;
             }
-       }
+        });
+
+        for (const entry of built) {
+            if (!entry) continue;
+            this._contentSchemas.push(entry.schema);
+            SchemaService.getInstance().setSchemaGeneric(entry.schema); // send custom schemas over to SchemaService cause other parts of this software using this api.
+
+            // Send Schema to MongoDB to create MongoDB Schemas
+            MongoAdapter.getInstance().createSchema(this._getCollectionName(entry.bundleName, entry.schema.entity), entry.schema);
+        }
     }
 
 
