@@ -147,10 +147,44 @@ class TranslationService {
 
         if (!this._untranslated[language].strings[stringId]) {
             this._untranslated[language] = this._untranslated[language].setStrings({[stringId]: stringId});
-    
-            // Save changed untranslated id to configuration
-            FileAdapter.getInstance().writeFile(
-                this._untranslated[language].values,
+            this._scheduleUntranslatedWrite(language);
+        }
+    }
+
+    /** Languages whose untranslated file is waiting to be written. */
+    private _untranslatedDirty = new Set<string>();
+    private _untranslatedFlushTimer?: NodeJS.Timeout;
+    private static readonly UNTRANSLATED_FLUSH_DELAY_MS = 2_000;
+
+    /**
+     * Collects new keys and writes each language's untranslated file once
+     * per flush instead of once per key: a fresh language reports hundreds
+     * of keys within seconds, and every one of them rewrote the whole
+     * catalog, racing the previous unawaited write on the same file.
+     */
+    private _scheduleUntranslatedWrite(language: string): void {
+        this._untranslatedDirty.add(language);
+        if (this._untranslatedFlushTimer) return;
+        this._untranslatedFlushTimer = setTimeout(() => {
+            this._untranslatedFlushTimer = undefined;
+            void this.flushUntranslated();
+        }, TranslationService.UNTRANSLATED_FLUSH_DELAY_MS);
+        this._untranslatedFlushTimer.unref?.();
+    }
+
+    /** Writes every pending untranslated file now. */
+    public async flushUntranslated(): Promise<void> {
+        if (this._untranslatedFlushTimer) {
+            clearTimeout(this._untranslatedFlushTimer);
+            this._untranslatedFlushTimer = undefined;
+        }
+        const languages = [...this._untranslatedDirty];
+        this._untranslatedDirty.clear();
+        for (const language of languages) {
+            const untranslated = this._untranslated[language];
+            if (!untranslated) continue;
+            await FileAdapter.getInstance().writeFile(
+                untranslated.values,
                 this._configurationDir,
                 `untranslated.${language}`,
                 "yml",

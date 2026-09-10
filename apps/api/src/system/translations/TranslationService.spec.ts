@@ -108,6 +108,8 @@ describe("Translation App Tests", () => {
         const germanUntranslated = translationService.getUntranslated("de");
         expect(germanUntranslated.strings).toHaveProperty("Cheese cake");
 
+        // New keys are written in one batch — flush the pending write first.
+        await translationService.flushUntranslated();
         expect(writeFileMock).toHaveBeenCalled();
     });
     
