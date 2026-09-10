@@ -5,6 +5,7 @@ import { dateFieldPaths, indexNameFor, rewriteDateRangeFilters } from "./searchD
 import { UnsupportedSearchFilterError } from "../../adapters/search/MeilisearchAdapter.js";
 import { consoleError } from "../utils/helper.js";
 import ContentService from "../content/ContentService.js";
+import IndexerService from "./IndexerService.js";
 
 /** One content type to search, with its already-resolved (permission) filter. */
 export interface SearchTypeQuery {
@@ -51,20 +52,39 @@ export default class SearchService {
 
         // Multiple types: federated multi-search merges them into one
         // relevance-ranked list (each type keeps its own permission filter).
+        // Federated search is all-or-nothing — one missing index fails the whole
+        // request — so only types whose index is known to exist take part (the
+        // indexer creates them at boot; a type it could not create gets one more
+        // try here). A left-out type has nothing indexed yet anyway.
+        const searchable = await this._withIndex(types);
+        if (searchable.length === 0) {
+            return { hits: [], total: 0, page };
+        }
+        if (searchable.length === 1) {
+            return this._searchType(searchable[0], common);
+        }
+
         const engine = getSearchEngine();
-        const targets = types.map((type) => ({ index: indexNameFor(type.bundle, type.entity), filter: this._rewriteFilter(type) }));
+        const targets = searchable.map((type) => ({ index: indexNameFor(type.bundle, type.entity), filter: this._rewriteFilter(type) }));
         try {
             return await engine.multiSearch(targets, { q: common.q, sort: common.sort, page, limit: common.limit, highlight: common.highlight, facets: common.facets });
         } catch (error) {
             if (error instanceof UnsupportedSearchFilterError) {
                 throw error;
             }
-            // Federated search is all-or-nothing (e.g. a not-yet-indexed type fails
-            // it); fall back to per-type queries which skip failing types.
+            // Anything else (engine hiccup, an index dropped behind our back):
+            // fall back to per-type queries which skip failing types.
             consoleError("Search: federated multi-search failed, falling back to per-type", error);
-            const results = await Promise.all(types.map((type) => this._searchType(type, common)));
+            const results = await Promise.all(searchable.map((type) => this._searchType(type, common)));
             return this._merge(results, page);
         }
+    }
+
+    /** The subset of `types` whose index exists (order kept). */
+    private async _withIndex(types: SearchTypeQuery[]): Promise<SearchTypeQuery[]> {
+        const indexer = IndexerService.getInstance();
+        const known = await Promise.all(types.map((type) => indexer.ensureIndexFor(type.bundle, type.entity)));
+        return types.filter((_, i) => known[i]);
     }
 
     private async _searchType(type: SearchTypeQuery, common: SearchCommonQuery): Promise<SearchResult> {

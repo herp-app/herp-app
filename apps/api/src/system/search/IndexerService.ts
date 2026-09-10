@@ -11,6 +11,7 @@ import { getSearchEngine } from "./SearchEngineFactory.js";
 import { eventToContentChange } from "../versions/eventToContentChange.js";
 import { buildIndexSchema, buildSearchDocument, dateFieldPaths, indexNameFor, parseContentHid, searchTypeFor } from "./searchDocument.js";
 import ReferenceGraphService from "./ReferenceGraphService.js";
+import ReindexService from "./ReindexService.js";
 
 interface ContentChange {
     action: string;
@@ -28,14 +29,27 @@ const MAX_RETRIES = 3;
  * Only entities with `search.enabled` are indexed. Work runs off a bounded
  * in-memory queue processed sequentially; transient failures retry with
  * backoff, then drop-and-log.
+ *
+ * Indexes are created eagerly: right after {@link init} (and again whenever an
+ * entity configuration is written) every search-enabled type gets its index
+ * defined, so a type that became search-enabled by configuration but has not
+ * been written since still has an index — a federated multi-search is
+ * all-or-nothing and one missing index used to fail it for every type.
  */
 export default class IndexerService {
     private static _instance: IndexerService;
 
-    private _engine!: SearchEngine;
+    /** Resolved lazily — {@link ensureIndexFor} may be asked before {@link init}. */
+    private get _engine(): SearchEngine {
+        return getSearchEngine();
+    }
     private readonly _queue: ContentChange[] = [];
     private _processing = false;
     private readonly _definedIndexes = new Set<string>();
+    /** The eager index pass currently running, if any (concurrent triggers share it). */
+    private _ensuring?: Promise<void>;
+    /** An entity changed while a pass was running — run once more when it finishes. */
+    private _ensureAgain = false;
 
     public static getInstance(): IndexerService {
         if (!IndexerService._instance) {
@@ -45,10 +59,97 @@ export default class IndexerService {
     }
 
     public init(): void {
-        this._engine = getSearchEngine();
         ReferenceGraphService.getInstance().build();
         EventLogService.getInstance().on(["content"], ["create", "update", "delete"], this._handler);
+        // Config writes announce themselves after the registries are up to date
+        // (MigrationService._emitConfigChanges) — a newly search-enabled entity
+        // gets its index without waiting for its first write or a reindex.
+        EventLogService.getInstance().on(["entity"], ["create", "update"], this._entityHandler);
         consoleLog("Search: indexer listening for content changes");
+        // Not awaited: boot must not wait on a slow or unreachable engine.
+        void this.ensureIndexes();
+    }
+
+    private readonly _entityHandler = (): void => {
+        void this.ensureIndexes();
+    };
+
+    /**
+     * Define the index of every search-enabled type (`defineIndex` is
+     * idempotent; already-known indexes are skipped). Never throws: an
+     * unreachable engine skips the pass, a failing type is logged and the
+     * others still get their index. Calls while a pass runs share it and
+     * queue one more pass, so a config change during boot is not lost.
+     */
+    public async ensureIndexes(): Promise<void> {
+        if (this._ensuring) {
+            this._ensureAgain = true;
+            return this._ensuring;
+        }
+        this._ensuring = this._ensureIndexesOnce().finally(() => {
+            this._ensuring = undefined;
+            if (this._ensureAgain) {
+                this._ensureAgain = false;
+                void this.ensureIndexes();
+            }
+        });
+        return this._ensuring;
+    }
+
+    private async _ensureIndexesOnce(): Promise<void> {
+        const reachable = await this._engine.health().catch(() => false);
+        if (!reachable) {
+            consoleError("Search: engine not reachable — indexes are created on the next content write, config change or reindex");
+            return;
+        }
+        let defined = 0;
+        for (const { type, bundle, entity } of ReindexService.getInstance().searchEnabledTypes()) {
+            const search = this._searchConfig(bundle, entity);
+            if (!search?.enabled) {
+                continue;
+            }
+            try {
+                await this._ensureIndex(indexNameFor(bundle, entity), search);
+                defined++;
+            } catch (error) {
+                consoleError(`Search: could not define the index for ${type}`, error);
+            }
+        }
+        consoleLog(`Search: ${defined} index${defined === 1 ? "" : "es"} ready`);
+    }
+
+    /**
+     * Whether an index is known to exist — defined by this process, on boot,
+     * on a config change or on the type's first indexed write. A search-enabled
+     * type whose index is not known is left out of a federated query.
+     */
+    public isIndexDefined(indexName: string): boolean {
+        return this._definedIndexes.has(indexName);
+    }
+
+    /**
+     * Make sure a type's index exists before it is searched: free once known,
+     * otherwise one idempotent `defineIndex` (so an index the boot pass could
+     * not create — engine down at the time — is created on the first search
+     * after the engine is back). `false` when the type is not search-enabled or
+     * the engine refused; the caller then skips the type.
+     */
+    public async ensureIndexFor(bundle: string, entity: string): Promise<boolean> {
+        const indexName = indexNameFor(bundle, entity);
+        if (this._definedIndexes.has(indexName)) {
+            return true;
+        }
+        const search = this._searchConfig(bundle, entity);
+        if (!search?.enabled) {
+            return false;
+        }
+        try {
+            await this._ensureIndex(indexName, search);
+            return true;
+        } catch (error) {
+            consoleError(`Search: could not define the index for ${searchTypeFor(bundle, entity)}`, error);
+            return false;
+        }
     }
 
     private readonly _handler = (event: EventLog): void => {

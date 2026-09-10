@@ -1,4 +1,6 @@
+import { jest } from "@jest/globals";
 import SearchService from "./SearchService.js";
+import IndexerService from "./IndexerService.js";
 import { setSearchEngine } from "./SearchEngineFactory.js";
 import { indexNameFor } from "./searchDocument.js";
 import { UnsupportedSearchFilterError } from "../../adapters/search/MeilisearchAdapter.js";
@@ -52,9 +54,19 @@ class FakeEngine implements SearchEngine {
     }
 }
 
-afterEach(() => setSearchEngine(undefined));
+afterEach(() => {
+    setSearchEngine(undefined);
+    jest.restoreAllMocks();
+});
 
 const hit = (h: string, t: string) => ({ _hid: h, _type: t });
+
+/** Pretend the indexer knows the index of every given `bundle__entity` (default: all). */
+function indexesKnown(...known: string[]): void {
+    jest.spyOn(IndexerService.getInstance(), "ensureIndexFor").mockImplementation(
+        async (bundle: string, entity: string) => known.length === 0 || known.includes(`${bundle}__${entity}`),
+    );
+}
 
 describe("SearchService", () => {
     it("passes a single type through with its filter", async () => {
@@ -73,6 +85,7 @@ describe("SearchService", () => {
     });
 
     it("merges hits, totals and facets across types", async () => {
+        indexesKnown();
         const engine = new FakeEngine({
             [indexNameFor("crm", "customer")]: { hits: [hit("Content__crm__customer.1", "crm__customer")], total: 3, page: 1, facets: { city: { Berlin: 2 } } },
             [indexNameFor("sales", "order")]: { hits: [hit("Content__sales__order.7", "sales__order")], total: 5, page: 1, facets: { city: { Berlin: 1, Munich: 4 } } },
@@ -88,6 +101,7 @@ describe("SearchService", () => {
     });
 
     it("keeps the search alive when one type errors (non-filter error)", async () => {
+        indexesKnown();
         const engine = new FakeEngine({
             [indexNameFor("crm", "customer")]: { hits: [hit("Content__crm__customer.1", "crm__customer")], total: 1, page: 1 },
             [indexNameFor("sales", "order")]: new Error("index not found"),
@@ -99,6 +113,53 @@ describe("SearchService", () => {
         );
         expect(res.total).toBe(1);
         expect(res.hits).toHaveLength(1);
+    });
+
+    it("leaves a type without an index out of the federated search", async () => {
+        indexesKnown("crm__customer", "sales__order");
+        const engine = new FakeEngine({
+            [indexNameFor("crm", "customer")]: { hits: [hit("Content__crm__customer.1", "crm__customer")], total: 1, page: 1 },
+            [indexNameFor("sales", "order")]: { hits: [hit("Content__sales__order.7", "sales__order")], total: 1, page: 1 },
+            // Would fail the whole federated request if it were queried.
+            [indexNameFor("masterdata", "machine")]: new Error("Index content__masterdata__machine not found"),
+        });
+        const multiSearch = jest.spyOn(engine, "multiSearch");
+        setSearchEngine(engine);
+        const res = await SearchService.getInstance().search(
+            [{ bundle: "crm", entity: "customer" }, { bundle: "masterdata", entity: "machine" }, { bundle: "sales", entity: "order" }],
+            {},
+        );
+        expect(res.hits.map((h) => h._hid)).toEqual(["Content__crm__customer.1", "Content__sales__order.7"]);
+        expect(multiSearch).toHaveBeenCalledTimes(1);
+        expect(multiSearch.mock.calls[0][0].map((t) => t.index)).toEqual([indexNameFor("crm", "customer"), indexNameFor("sales", "order")]);
+        // No per-type fallback needed — the missing index never reached the engine.
+        expect(engine.calls).toHaveLength(0);
+    });
+
+    it("searches the one remaining type directly when the others have no index", async () => {
+        indexesKnown("crm__customer");
+        const engine = new FakeEngine({
+            [indexNameFor("crm", "customer")]: { hits: [hit("Content__crm__customer.1", "crm__customer")], total: 1, page: 1 },
+        });
+        setSearchEngine(engine);
+        const res = await SearchService.getInstance().search(
+            [{ bundle: "crm", entity: "customer" }, { bundle: "masterdata", entity: "machine" }],
+            { q: "acme" },
+        );
+        expect(res.total).toBe(1);
+        expect(engine.calls.map((c) => c.name)).toEqual([indexNameFor("crm", "customer")]);
+    });
+
+    it("returns empty when no searched type has an index", async () => {
+        indexesKnown("nothing__here");
+        const engine = new FakeEngine({});
+        setSearchEngine(engine);
+        const res = await SearchService.getInstance().search(
+            [{ bundle: "crm", entity: "customer" }, { bundle: "masterdata", entity: "machine" }],
+            { page: 3 },
+        );
+        expect(res).toEqual({ hits: [], total: 0, page: 3 });
+        expect(engine.calls).toHaveLength(0);
     });
 
     it("propagates an unsupported-filter error", async () => {
