@@ -56,6 +56,14 @@ describe('FieldReference Tests', () => {
         expect(valid.toString()).toBe(mockId);
     });
 
+    it('rejects a value that is not an id as a validation error naming the field', () => {
+        const field = new FieldReference(fieldConfiguration);
+
+        // A plain label stored in a reference used to escape as a BSONError.
+        expect(() => field.validate({validationMode: ValidationMode.create}, 'sale')).toThrow(/"sale" is not a valid reference id/);
+        expect(() => field.validate({validationMode: ValidationMode.create}, 'Entity.not-hex')).toThrow(/not a valid reference id/);
+    });
+
     it('should validate optional data', async () => {
         const field = new FieldReference({
             ...fieldConfiguration,

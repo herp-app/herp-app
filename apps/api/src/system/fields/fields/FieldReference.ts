@@ -169,15 +169,13 @@ export default class FieldReference extends Field {
         if (value && (typeof value === "string" || value instanceof String)) {
             // Accept primitive hid strings and legacy String-wrapper
             // instances (the old ReferenceValue shape).
-            const hid = new HerpId(this._type, String(value));
-            hidString = hid.toString();
+            hidString = this._toHidString(String(value), value);
         } else if (value && isOfType<IValues>(value, "_hid")) {
             hidString = String(value._hid);
             Resolver.primeRaw(hidString, value);
         } else if (typeof value === "object") {
             // case it is an ObjectID-like type with a toString
-            const hid = new HerpId(this._type, value.toString());
-            hidString = hid.toString();
+            hidString = this._toHidString(value.toString(), value);
         } else {
             throw new ValidationError({
                 path: this._path,
@@ -187,6 +185,25 @@ export default class FieldReference extends Field {
         }
 
         return hidString;
+    }
+
+    /**
+     * A reference value must carry a real id: `HerpId` rejects anything that is
+     * not a 24-hex ObjectId, but as a BSONError without any field context — a
+     * plain label or a stale token stored in a reference would surface as a
+     * bare "input must be a 24 character hex string" server error. Name the
+     * field and the value instead, as every other validation failure does.
+     */
+    private _toHidString(candidate: string, value: unknown): string {
+        try {
+            return new HerpId(this._type, candidate).toString();
+        } catch {
+            throw new ValidationError({
+                path: this._path,
+                message: `The value "${candidate}" is not a valid reference id (expected ${this._type}.<24 hex characters>)`,
+                value,
+            });
+        }
     }
 
     public getDefinition(): IFieldReference {
