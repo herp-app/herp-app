@@ -1,5 +1,23 @@
 # web
 
+## 0.7.3
+
+### Patch Changes
+
+-   81d5eb7: ⚡ The view, menu and usage resolvers populate their items a few at a time instead of strictly one after another, and the menu list maps actions by hid instead of searching the list per menu.
+-   3758ebe: 🧯 A content list request cannot ask for more than 500 records per page, and the api accepts request bodies up to 16 MiB so a large record save no longer fails with a bare 413.
+-   5aabb4f: ⚡ The content schemas of all entities are populated side by side at boot instead of one entity after another, and registered in entity order.
+-   297edb6: ⚡ A content list matches on stored fields before its backwards-reference `$lookup`s run and only the conditions on looked-up fields after them, so the lookups join the filtered set instead of the whole collection.
+-   1399b6c: 🧮 Measure and percentage fields calculate expressions like the number field: 10+2 becomes 12 on leaving the field.
+-   4ff989e: 🪪 A reference holding a value that is not a record id (a plain label, a stale token) fails as a validation error that names the field, the schema and the value, instead of a bare "input must be a 24 character hex string" server error.
+-   95fbecf: ⚡ At runtime — no designer store, no pending change, no saved snapshot — a field display renders the embedded field as is instead of walking the designer hydration for every cell; table rows are memoised and resolve their entity keys through a map instead of scanning every entity field per cell.
+-   fc54dca: 🔎 Identifiers typed without their separators (an article number without hyphens, say) are found by the search, and the command palette shows results for every matching type — with the hit count on each type chip — instead of one type crowding out the rest.
+    🔁 Exact search attributes get a compact companion in the index; run a reindex so existing records pick it up.
+-   91a74a3: 🧯 At most three thumbnail generations run at once process-wide; a gallery of uncached assets used to start one buffered render per asset in the same tick.
+-   1641537: ⚡ The translation templating skips its regex passes for plain keys — it runs per label, per cell, per render, and almost every text carries no `{{…}}` at all.
+-   17dbc7e: 🧹 New untranslated keys are collected and written once per language every two seconds instead of rewriting the whole untranslated catalog for every single key, which raced the previous unawaited write on the same file.
+-   39f8f97: ⚡ The authenticated user is held for fifteen seconds per hid (concurrent requests share one load) and dropped on any write to users or roles, instead of being read and schema-built from the database on every request; an api-key socket verifies its signature once a minute instead of on every message.
+
 ## 0.7.2
 
 ### Patch Changes
