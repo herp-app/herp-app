@@ -7,6 +7,7 @@ import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import useConfiguration from "../../utils/useConfiguration";
 import { isValidHid } from "../../utils/helper";
 import { relativeParts, absoluteTimestamp } from "../../utils/relativeTime";
+import { useDateTimeFormat } from "../../utils/dateFormats";
 import { useT } from "../translation/Translation";
 import UserAvatar from "../user/UserAvatar";
 
@@ -15,12 +16,13 @@ import UserAvatar from "../user/UserAvatar";
  *  widget, so phrasing and hover detail are identical. */
 export function RelativeTime({ ts }: { ts: string }) {
     const t = useT();
+    const dateTimeFormat = useDateTimeFormat();
     if (!ts) return null;
     const date = new Date(ts);
     if (Number.isNaN(date.getTime())) return null;
     const parts = relativeParts(date);
     return (
-        <Tooltip title={absoluteTimestamp(date)} placement="top" arrow>
+        <Tooltip title={absoluteTimestamp(date, dateTimeFormat)} placement="top" arrow>
             <Box component="span">{t(parts.template, { "$count": parts.count })}</Box>
         </Tooltip>
     );

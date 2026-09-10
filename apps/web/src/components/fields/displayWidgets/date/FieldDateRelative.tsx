@@ -3,6 +3,7 @@ import { Tooltip, Typography } from '@mui/material';
 import { isValid } from 'date-fns';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { relativeParts, absoluteTimestamp } from '../../../../utils/relativeTime';
+import { useDateTimeFormat } from '../../../../utils/dateFormats';
 import { useT } from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
@@ -18,6 +19,7 @@ interface IFieldDateRelativeWidgetConfiguration extends IValues {
 function FieldDateRelative(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IFieldDateRelativeWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const t = useT();
+    const dateTimeFormat = useDateTimeFormat();
     const date = value ? new Date(value) : undefined;
     const valid = !!date && isValid(date);
 
@@ -27,7 +29,7 @@ function FieldDateRelative(props: IFieldsDisplayWidgetProps<string, IFieldString
 
     const parts = valid ? relativeParts(date as Date) : undefined;
     // Absolute date shown on hover (shared with the timeline).
-    const exact = valid ? absoluteTimestamp(date as Date) : '';
+    const exact = valid ? absoluteTimestamp(date as Date, dateTimeFormat) : '';
 
     return (
         <div>

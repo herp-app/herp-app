@@ -1,4 +1,5 @@
 import { format as formatDate } from 'date-fns';
+import { DEFAULT_DATE_TIME_FORMAT, withSeconds } from "./dateFormats";
 
 /**
  * Pick a human unit + count and ONE translatable template per unit (always the
@@ -27,13 +28,14 @@ export function relativeParts(date: Date): { template: string; count: number } {
 }
 
 /**
- * Exact, locale-neutral timestamp (`dd.MM.yyyy HH:mm:ss`) shown on hover next to
- * a relative date — the relative text trades precision for readability, so keep
- * the full timestamp one tooltip away. Shared by the FieldDateRelative display
- * widget and the timeline so the hover detail is identical. Falls back to ISO if
- * formatting throws.
+ * Exact timestamp shown on hover next to a relative date — the relative text
+ * trades precision for readability, so keep the full timestamp one tooltip
+ * away. `dateTimeFormat` is the translated display format (see
+ * `useDateTimeFormat`); seconds are appended when it stops at minutes. Shared
+ * by the FieldDateRelative display widget and the timeline so the hover detail
+ * is identical. Falls back to ISO if formatting throws.
  */
-export function absoluteTimestamp(date: Date): string {
-    try { return formatDate(date, 'dd.MM.yyyy HH:mm:ss'); }
+export function absoluteTimestamp(date: Date, dateTimeFormat: string = DEFAULT_DATE_TIME_FORMAT): string {
+    try { return formatDate(date, withSeconds(dateTimeFormat)); }
     catch { return date.toISOString(); }
 }

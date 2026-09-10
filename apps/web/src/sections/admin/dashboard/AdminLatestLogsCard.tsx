@@ -4,6 +4,7 @@ import { Box, Tooltip, Typography } from "@mui/material";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton, StatusDot } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
 import { relativeParts, absoluteTimestamp } from "../../../utils/relativeTime";
+import { useDateTimeFormat } from "../../../utils/dateFormats";
 
 /** The api-served "System" menu's "Logs" child (admin route → LogViewer). */
 const SYSTEM_LOGS_MENU = "Menu.67d0a1b2c3e4f5a6b7c8d901";
@@ -23,6 +24,7 @@ const VARIANT_COLOR: Record<string, string> = {
  */
 export default function AdminLatestLogsCard() {
     const t = useT();
+    const dateTimeFormat = useDateTimeFormat();
     const { data, isLoading } = useQuery<ISystemLogMessage[]>(
         ["/system-log-messages", "source=server", "lines=6"],
         { staleTime: 20_000, retry: false, refetchOnWindowFocus: false },
@@ -48,7 +50,7 @@ export default function AdminLatestLogsCard() {
                                 <StatusDot color={VARIANT_COLOR[log.variant] ?? "text.disabled"} />
                                 <Typography variant="body2" noWrap sx={{ flexGrow: 1, minWidth: 0 }}>{log.message}</Typography>
                                 {rel && (
-                                    <Tooltip title={absoluteTimestamp(date)}>
+                                    <Tooltip title={absoluteTimestamp(date, dateTimeFormat)}>
                                         <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
                                             {t(rel.template, { "$count": rel.count })}
                                         </Typography>
