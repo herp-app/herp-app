@@ -7,11 +7,17 @@ import type { IListResponse } from "../utils/query/IQuery.js";
 import BundleService from "../bundles/BundleService.js";
 import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
+import FieldService from "../fields/FieldService.js";
+import { getFieldInstance } from "../fields/fields/index.js";
 import Filter from "../filters/Filter.js";
 import Schema from "../schemas/Schema.js";
 import UsageService from "./UsageService.js";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+
+/** Registered (FieldService) fields a document may reference by hid string. */
+const ATTACHMENT_FIELD = "Field__asset.612400000000000000000020";
+const NOTE_FIELD = "Field__string.612400000000000000000021";
 
 const CUSTOMER_HID = "Content__crm__customers.612400000000000000000001";
 const ASSET_HID = "Content__system__assets.612400000000000000000002";
@@ -96,6 +102,49 @@ describe("UsageService", () => {
     });
 
     describe("collectReferenceSites", () => {
+
+        it("resolves document sub-fields configured as field hids — in blocks and repeated documents too (regression)", () => {
+            // Configured documents carry their sub-fields as hid strings that
+            // FieldDocument resolves through FieldService; the definition keeps
+            // the raw strings, so the walk must use the resolved sub-schema.
+            const registry: Record<string, ReturnType<typeof getFieldInstance>> = {
+                [ATTACHMENT_FIELD]: getFieldInstance({ _hid: ATTACHMENT_FIELD, type: "field", bundle: BUNDLE, name: "attachment", label: "Attachment", fieldType: "asset", assetType: "AssetType.612400000000000000000010", optional: true }),
+                [NOTE_FIELD]: getFieldInstance({ _hid: NOTE_FIELD, type: "field", bundle: BUNDLE, name: "note", label: "Note", fieldType: "string", optional: true }),
+            };
+            jest.spyOn(FieldService.getInstance(), "getFieldById")
+                .mockImplementation(((id: string) => registry[id]) as typeof FieldService.prototype.getFieldById);
+
+            const specificationSchema = new Schema("Content__sales__specifications").load({
+                details: {
+                    type: "field", bundle: BUNDLE, name: "details", label: "Details", fieldType: "document", optional: true,
+                    fields: { attachment: ATTACHMENT_FIELD, note: NOTE_FIELD },
+                },
+                sections: {
+                    type: "field", bundle: BUNDLE, name: "sections", label: "Sections", fieldType: "multiple", optional: true,
+                    items: {
+                        type: "field", bundle: BUNDLE, name: "section", label: "Section", fieldType: "document", optional: true,
+                        fields: { cover: ATTACHMENT_FIELD },
+                    },
+                },
+                layout: {
+                    type: "field", bundle: BUNDLE, name: "layout", label: "Layout", fieldType: "block", optional: true,
+                    fields: {
+                        hero: {
+                            type: "field", bundle: BUNDLE, name: "hero", label: "Hero", fieldType: "document", optional: true,
+                            fields: { image: ATTACHMENT_FIELD },
+                        },
+                    },
+                },
+            });
+            jest.spyOn(ContentService.getInstance(), "getContentSchemaByName")
+                .mockReturnValue(specificationSchema as unknown as ContentSchema);
+
+            const sites = UsageService.getInstance().collectReferenceSites("Content__system__assets");
+            expect(sites.map(site => site.path).sort()).toEqual(["details.attachment", "layout.hero.image", "sections.cover"]);
+            // The label comes from the RESOLVED field, not from the hid string.
+            expect(sites.find(site => site.path === "details.attachment")?.fieldLabel).toBe("Attachment");
+            expect(sites.every(site => site.dynamic === undefined)).toBe(true);
+        });
 
         it("collects static reference/asset sites, arrays and documents included (regression)", () => {
             const assetSites = UsageService.getInstance().collectReferenceSites("Content__system__assets");

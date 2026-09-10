@@ -1,3 +1,6 @@
+import type Field from "../fields/Field.js";
+import type Schema from "../schemas/Schema.js";
+import type { IFieldWithSubFields } from "../schemas/ISchema.js";
 import BundleService from "../bundles/BundleService.js";
 import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
@@ -26,16 +29,50 @@ export interface IReferenceFieldSite {
 /** Assets are referenced by the dedicated `asset` field type. */
 const ASSET_TARGET = "Content__system__assets";
 
-/** Page size for the dynamic-site candidate scan in {@link UsageService.countUsages}. */
-const DYNAMIC_SCAN_LIMIT = 200;
+/** Page size for the dynamic-site candidate scan (count and listing). */
+export const DYNAMIC_SCAN_LIMIT = 200;
 
-interface IFieldDefinitionLike {
+/** The configured values of a field instance that decide where it can point. */
+interface IFieldValuesLike {
     fieldType?: string;
-    label?: string;
     reference?: { type?: string };
     references?: Array<{ type?: string }>;
-    items?: IFieldDefinitionLike;
-    fields?: Record<string, unknown>;
+}
+
+/**
+ * All values stored at a dotted path, array levels transparent (the JS twin
+ * of mongo dot-notation matching inside arrays). Shared by the count and the
+ * listing so both match dynamic sites the same way.
+ */
+export function valuesAtPath(container: unknown, segments: string[]): unknown[] {
+    if (segments.length === 0) return [container];
+    if (Array.isArray(container)) {
+        return container.flatMap(item => valuesAtPath(item, segments));
+    }
+    if (container && typeof container === "object") {
+        const next = (container as Record<string, unknown>)[segments[0]];
+        return next === undefined ? [] : valuesAtPath(next, segments.slice(1));
+    }
+    return [];
+}
+
+/**
+ * True when a stored dynamic value contains `hid` anywhere. The storage
+ * contract is a flat object of runtime-schema values whose reference/asset
+ * entries are PLAIN hid strings, with at most one repeatable-group level
+ * (arrays of flat documents). The walk stays fully recursive so a deeper
+ * shape still matches instead of silently escaping the delete guard.
+ */
+export function containsHid(value: unknown, hid: string): boolean {
+    if (typeof value === "string") return value === hid;
+    if (Array.isArray(value)) return value.some(item => containsHid(item, hid));
+    if (value && typeof value === "object") return Object.values(value).some(item => containsHid(item, hid));
+    return false;
+}
+
+/** True when a stored value at `site.path` references `hid` — the dynamic-site match. */
+export function dynamicSiteMatches(values: unknown, site: IReferenceFieldSite, hid: string): boolean {
+    return valuesAtPath(values, site.path.split(".")).some(value => containsHid(value, hid));
 }
 
 /**
@@ -52,9 +89,13 @@ interface IFieldDefinitionLike {
  * reported as `dynamic` sites (opt-in via `includeDynamic`) for every target,
  * and matching them means walking the stored value, not querying the path.
  *
- * Walked on demand from the in-memory schemas, so the result is always
- * current with the designer; the caller (UsageResolver) runs the actual
- * queries through the Provider layer so permissions apply per site.
+ * Walked on demand from the in-memory schema INSTANCES — the resolved
+ * sub-schemas of document/block/multiple fields — never from
+ * `getDefinition()`, which for a document field is the raw configuration
+ * with unresolved field hid strings and would hide every nested reference.
+ * The result is always current with the designer; the caller
+ * (UsageResolver) runs the actual queries through the Provider layer so
+ * permissions apply per site.
  */
 class UsageService {
     private static instance: UsageService;
@@ -87,13 +128,13 @@ class UsageService {
             if (!bundle || !values.name) continue;
             try {
                 const schema = ContentService.getInstance().getContentSchemaByName(bundle.name, values.name);
-                this._collectFromSchema(schema.getDefinition() as Record<string, unknown>, [], targetType, options?.includeDynamic === true, (path, field, dynamic) => {
+                this._collectFromSchema(schema, [], targetType, options?.includeDynamic === true, (path, field, dynamic) => {
                     sites.push({
                         bundle: bundle.name,
                         entity: values.name as string,
                         entityLabel: String(values.label ?? values.name),
                         path,
-                        fieldLabel: String(field.label ?? path),
+                        fieldLabel: String(field.label || path),
                         ...(dynamic ? { dynamic: true } : {}),
                     });
                 });
@@ -124,9 +165,7 @@ class UsageService {
         let total = 0;
         for (const site of this.collectReferenceSites(targetType, { includeDynamic: true })) {
             try {
-                total += site.dynamic
-                    ? await this._countDynamicSiteUsages(site, hid)
-                    : await this._countStaticSiteUsages(site, hid);
+                total += await this.countSiteUsages(site, hid);
             } catch (error) {
                 // A site that cannot be queried contributes no count — but
                 // never silently: this total guards deletes.
@@ -134,6 +173,18 @@ class UsageService {
             }
         }
         return total;
+    }
+
+    /**
+     * The system-level match count of ONE site — the per-site building block
+     * of {@link countUsages}, exposed so the "used in" listing can report the
+     * same total next to its permission-scoped sample (hidden remainder).
+     * Throws when the site cannot be queried; the caller decides how to log.
+     */
+    public async countSiteUsages(site: IReferenceFieldSite, hid: string): Promise<number> {
+        return site.dynamic
+            ? await this._countDynamicSiteUsages(site, hid)
+            : await this._countStaticSiteUsages(site, hid);
     }
 
     /** Matches of a static (schema-typed) site: one `$eq` query on the path. */
@@ -177,8 +228,7 @@ class UsageService {
             });
             for (const content of page.data) {
                 // The `values` getter deep-clones on every access — read once.
-                const values = content.values as Record<string, unknown>;
-                if (this._valuesAtPath(values, site.path.split(".")).some(value => this._containsHid(value, hid))) {
+                if (dynamicSiteMatches(content.values, site, hid)) {
                     count++;
                 }
             }
@@ -188,58 +238,28 @@ class UsageService {
         return count;
     }
 
-    /** All values stored at a dotted path, array levels transparent (the JS
-     *  twin of mongo dot-notation matching inside arrays). */
-    private _valuesAtPath(container: unknown, segments: string[]): unknown[] {
-        if (segments.length === 0) return [container];
-        if (Array.isArray(container)) {
-            return container.flatMap(item => this._valuesAtPath(item, segments));
-        }
-        if (container && typeof container === "object") {
-            const next = (container as Record<string, unknown>)[segments[0]];
-            return next === undefined ? [] : this._valuesAtPath(next, segments.slice(1));
-        }
-        return [];
-    }
-
-    /**
-     * True when a stored dynamic value contains `hid` anywhere. The storage
-     * contract is a flat object of runtime-schema values whose reference/
-     * asset entries are PLAIN hid strings, with at most one repeatable-group
-     * level (arrays of flat documents). The walk stays fully recursive so a
-     * deeper shape still matches instead of silently escaping the delete
-     * guard.
-     */
-    private _containsHid(value: unknown, hid: string): boolean {
-        if (typeof value === "string") return value === hid;
-        if (Array.isArray(value)) return value.some(item => this._containsHid(item, hid));
-        if (value && typeof value === "object") return Object.values(value).some(item => this._containsHid(item, hid));
-        return false;
-    }
-
     private _collectFromSchema(
-        schema: Record<string, unknown>,
+        schema: Schema,
         parents: string[],
         targetType: string,
         includeDynamic: boolean,
-        add: (path: string, field: IFieldDefinitionLike, dynamic?: boolean) => void,
+        add: (path: string, field: Field, dynamic?: boolean) => void,
     ): void {
-        for (const [name, definition] of Object.entries(schema)) {
-            if (!definition || typeof definition !== "object") continue;
-            const field = definition as IFieldDefinitionLike;
+        for (const [name, field] of Object.entries(schema.fields)) {
             this._collectFromField(name, field, parents, targetType, includeDynamic, add);
         }
     }
 
     private _collectFromField(
         name: string,
-        field: IFieldDefinitionLike,
+        field: Field,
         parents: string[],
         targetType: string,
         includeDynamic: boolean,
-        add: (path: string, field: IFieldDefinitionLike, dynamic?: boolean) => void,
+        add: (path: string, field: Field, dynamic?: boolean) => void,
     ): void {
         const path = [...parents, name].join(".");
+        const fieldType = this._fieldTypeOf(field);
 
         if (this._targetsOf(field).includes(targetType)) {
             add(path, field);
@@ -248,39 +268,55 @@ class UsageService {
 
         // Runtime-schema values: a potential site for any target (see
         // collectReferenceSites), matched by value instead of by path query.
-        if (field.fieldType === "dynamicDocumentValues") {
+        if (fieldType === "dynamicDocumentValues") {
             if (includeDynamic) add(path, field, true);
             return;
         }
 
-        if (field.fieldType === "multiple" && field.items && typeof field.items === "object") {
+        if (fieldType === "multiple") {
+            // The items schema holds the resolved item field under `items`.
+            const items = this._subSchemaOf(field)?.fields.items;
+            if (!items) return;
+            const itemsType = this._fieldTypeOf(items);
             // Array level is transparent for mongo dot paths — keep the path.
-            const items = field.items;
             if (this._targetsOf(items).includes(targetType)) {
                 // Array of references — report the multiple field itself.
                 add(path, field);
-            } else if (items.fieldType === "dynamicDocumentValues") {
+            } else if (itemsType === "dynamicDocumentValues") {
                 if (includeDynamic) add(path, field, true);
-            } else if ((items.fieldType === "document" || items.fieldType === "block") && items.fields) {
-                this._collectFromSchema(items.fields, [...parents, name], targetType, includeDynamic, add);
+            } else if (itemsType === "document" || itemsType === "block") {
+                const subSchema = this._subSchemaOf(items);
+                if (subSchema) this._collectFromSchema(subSchema, [...parents, name], targetType, includeDynamic, add);
             }
             return;
         }
 
-        if ((field.fieldType === "document" || field.fieldType === "block") && field.fields) {
-            this._collectFromSchema(field.fields, [...parents, name], targetType, includeDynamic, add);
+        if (fieldType === "document" || fieldType === "block") {
+            const subSchema = this._subSchemaOf(field);
+            if (subSchema) this._collectFromSchema(subSchema, [...parents, name], targetType, includeDynamic, add);
         }
     }
 
-    /** The content types a field definition can point at. */
-    private _targetsOf(field: IFieldDefinitionLike): string[] {
-        switch (field.fieldType) {
+    private _fieldTypeOf(field: Field): string {
+        return String((field.values as IFieldValuesLike).fieldType ?? "");
+    }
+
+    /** The RESOLVED sub-schema of a document/block/multiple field instance. */
+    private _subSchemaOf(field: Field): Schema | undefined {
+        const candidate = field as Field & Partial<IFieldWithSubFields>;
+        return typeof candidate.getSubSchema === "function" ? candidate.getSubSchema() : undefined;
+    }
+
+    /** The content types a field instance can point at. */
+    private _targetsOf(field: Field): string[] {
+        const values = field.values as IFieldValuesLike;
+        switch (values.fieldType) {
             case "asset":
                 return [ASSET_TARGET];
             case "reference":
-                return field.reference?.type ? [field.reference.type] : [];
+                return values.reference?.type ? [values.reference.type] : [];
             case "referenceMultiple":
-                return (field.references ?? []).map((r) => r.type ?? "").filter(Boolean);
+                return (values.references ?? []).map((r) => r.type ?? "").filter(Boolean);
             default:
                 return [];
         }
