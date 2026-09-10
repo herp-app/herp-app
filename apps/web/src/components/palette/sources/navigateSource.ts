@@ -12,7 +12,8 @@ const NAV_LIMIT = 6;
 export const navigateSource: PaletteSource = {
     id: "navigate",
     priority: 10,
-    async search(query, ctx) {
+    instant: true,
+    search(query, ctx) {
         const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
         if (words.length === 0) {
             return [];

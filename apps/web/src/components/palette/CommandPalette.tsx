@@ -14,7 +14,8 @@ import { menusAtom } from "../menus/MenuContext";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { getPaletteSources } from "./registry";
 import "./sources"; // registers the built-in sources
-import type { PaletteCtx, PaletteItem } from "./types";
+import { flattenBySource, mergeSourceItems, type ItemsBySource } from "./mergeSourceItems";
+import type { PaletteCtx, PaletteItem, PaletteSource } from "./types";
 
 const DEBOUNCE_MS = 200;
 /** Keep the last search around this long when reopening the palette. */
@@ -22,13 +23,15 @@ const RECENT_MS = 5 * 60 * 1000;
 
 /**
  * Global command palette (⌘K / Ctrl+K). A cmdk-style overlay built on MUI:
- * grouped results, arrow/enter keyboard navigation and key hints. Queries the
- * navigation and records sources, debounced.
+ * grouped results, arrow/enter keyboard navigation and key hints. Instant
+ * (local) sources answer on every keystroke; the network-backed sources are
+ * debounced and merged in per source as they resolve.
  */
 export default function CommandPalette() {
     const [open, setOpen] = useAtom(paletteOpenAtom);
     const [query, setQuery] = useState("");
-    const [items, setItems] = useState<PaletteItem[]>([]);
+    const [bySource, setBySource] = useState<ItemsBySource>({});
+    const items = useMemo(() => flattenBySource(bySource, getPaletteSources()), [bySource]);
     const [activeTypes, setActiveTypes] = useState<string[]>([]);
     const [selected, setSelected] = useState(0);
     const [loading, setLoading] = useState(false);
@@ -62,7 +65,7 @@ export default function CommandPalette() {
     useEffect(() => {
         if (open && Date.now() - lastQueryTs.current > RECENT_MS) {
             setQuery("");
-            setItems([]);
+            setBySource({});
             setActiveTypes([]);
             setSelected(0);
         }
@@ -76,36 +79,69 @@ export default function CommandPalette() {
     // Keep the keyboard-selected row scrolled into view.
     useEffect(() => { selectedRef.current?.scrollIntoView({ block: "nearest" }); }, [selected, items, activeTypes]);
 
-    // Debounced search across sources; ignore stale responses.
+    // Search across sources. Every answer is merged in per source id (replacing
+    // that source's previous items) and only accepted while `id` is still the
+    // latest request, so a late response of an old query never overwrites a
+    // newer one. Instant sources (no network I/O) run right away on every
+    // keystroke; the async sources wait for the debounce.
     useEffect(() => {
         if (!open) {
             return;
         }
         const id = ++reqId.current;
         if (!query.trim()) {
-            setItems([]);
+            setBySource({});
+            setLoading(false);
+            return;
+        }
+        const ctx = ctxRef.current;
+        const publish = (source: PaletteSource, result: PaletteItem[]) => {
+            if (reqId.current === id) {
+                setBySource((prev) => mergeSourceItems(prev, source.id, result));
+            }
+        };
+        const fail = (source: PaletteSource, reason: unknown) => {
+            // eslint-disable-next-line no-console
+            console.error(`CommandPalette source "${source.id}" failed`, reason);
+            // Drop the source's stale items from the previous query; the others stay.
+            publish(source, []);
+        };
+        const sources = getPaletteSources();
+
+        for (const source of sources.filter((s) => s.instant)) {
+            try {
+                const result = source.search(query, ctx);
+                if (result instanceof Promise) {
+                    result.then((r) => publish(source, r), (e: unknown) => fail(source, e));
+                } else {
+                    publish(source, result);
+                }
+            } catch (e) {
+                fail(source, e);
+            }
+        }
+        setActiveTypes([]);
+        setSelected(0);
+
+        const deferred = sources.filter((s) => !s.instant);
+        if (deferred.length === 0) {
             setLoading(false);
             return;
         }
         setLoading(true);
-        const timer = setTimeout(async () => {
+        const timer = setTimeout(() => {
             // allSettled so one failing source (e.g. records) does not blank the others.
-            const settled = await Promise.allSettled(
-                getPaletteSources().map((source) => source.search(query, ctxRef.current)),
-            );
-            if (reqId.current !== id) {
-                return;
-            }
-            for (const s of settled) {
-                if (s.status === "rejected") {
-                    // eslint-disable-next-line no-console
-                    console.error("CommandPalette source failed", s.reason);
+            void Promise.allSettled(deferred.map(async (source) => {
+                try {
+                    publish(source, await source.search(query, ctx));
+                } catch (e) {
+                    fail(source, e);
                 }
-            }
-            setItems(settled.flatMap((s) => (s.status === "fulfilled" ? s.value : [])));
-            setActiveTypes([]);
-            setSelected(0);
-            setLoading(false);
+            })).then(() => {
+                if (reqId.current === id) {
+                    setLoading(false);
+                }
+            });
         }, DEBOUNCE_MS);
         return () => clearTimeout(timer);
     }, [query, open]);
@@ -121,10 +157,15 @@ export default function CommandPalette() {
         return [...seen];
     }, [items]);
 
-    // Apply the active type filter to records (navigation is unaffected).
-    const visible = useMemo(() => items.filter((item) =>
-        item.group !== "Records" || activeTypes.length === 0 || (item.type ? activeTypes.includes(item.type) : false),
-    ), [items, activeTypes]);
+    // Apply the active type filter to records (navigation is unaffected). A
+    // filter picked on an earlier result set that the records source has since
+    // replaced is ignored, so a late answer can never filter everything away.
+    const visible = useMemo(() => {
+        const active = activeTypes.filter((type) => recordTypes.includes(type));
+        return items.filter((item) =>
+            item.group !== "Records" || active.length === 0 || (item.type ? active.includes(item.type) : false),
+        );
+    }, [items, activeTypes, recordTypes]);
 
     const groups = useMemo(() => {
         const map = new Map<string, PaletteItem[]>();

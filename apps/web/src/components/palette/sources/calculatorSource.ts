@@ -68,7 +68,8 @@ function copy(text: string): void {
 export const calculatorSource: PaletteSource = {
     id: "calculator",
     priority: 5,
-    async search(query) {
+    instant: true,
+    search(query) {
         const s = query.trim();
         const explicit = s.startsWith("=");
         const expr = (explicit ? s.slice(1) : s).trim();

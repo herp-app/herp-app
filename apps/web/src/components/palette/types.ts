@@ -45,6 +45,14 @@ export interface PaletteSource {
     id: string;
     /** Lower numbers list first. Default 100. */
     priority?: number;
-    /** Resolve items matching the query. Empty query may return []. */
-    search: (query: string, ctx: PaletteCtx) => Promise<PaletteItem[]>;
+    /**
+     * Local source without network I/O (calculator, menu matching). Instant
+     * sources run on every keystroke outside the palette's debounce and may
+     * return their items synchronously; their results never wait for the
+     * async sources.
+     */
+    instant?: boolean;
+    /** Resolve items matching the query. Empty query may return []. Instant
+     *  sources may return the array directly. */
+    search: (query: string, ctx: PaletteCtx) => PaletteItem[] | Promise<PaletteItem[]>;
 }
