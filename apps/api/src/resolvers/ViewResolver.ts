@@ -25,6 +25,7 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
+import { mapWithConcurrency } from "../system/utils/concurrency.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -155,14 +156,10 @@ class ViewResolver {
 
         const views = ViewService.getInstance().getViews({skip, limit, sort, filter});
 
-        const data: IView[] = [];
-        for (const item of views.data) {
-            // Skip views whose entity the user has no read right on.
-            if (item.entity && !userHasEntityContentAccess(item.entity, roles, ["read"])) {
-                continue;
-            }
-            data.push(await this._populate({data: item}));
-        }
+        // Skip views whose entity the user has no read right on; populate the
+        // rest side by side — each one walks its own reference graph.
+        const readable = views.data.filter((item) => !item.entity || userHasEntityContentAccess(item.entity, roles, ["read"]));
+        const data: IView[] = await mapWithConcurrency(readable, 5, (item) => this._populate({data: item}));
         return {
             data: permissionReadChecker.applyPermissionOnContents(data),
             length: data.length,

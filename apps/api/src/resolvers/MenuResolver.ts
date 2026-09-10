@@ -19,6 +19,7 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID } from "herp-types";
+import { mapWithConcurrency } from "../system/utils/concurrency.js";
 
 /**
  * The dashboards that are the core's own administration surface. Their menus
@@ -195,11 +196,9 @@ class MenuResolver {
         const menus = MenuService.getInstance().getMenus({skip, limit, sort, filter});
 
 
-        const data: IMenu[] = [];
-        for (const item of menus.data) {
-            const populated = await this._populateAction({data: item});
-            data.push(populated);
-        }
+        // Every menu resolves its action on its own — side by side, not one
+        // after another.
+        const data: IMenu[] = await mapWithConcurrency(menus.data, 5, (item) => this._populateAction({data: item}));
         
         const menusWithPermission = permissionReadChecker.applyPermissionOnContents(data);
 
@@ -208,16 +207,17 @@ class MenuResolver {
         // allowed to create/update the record. Drop those the user can't act on
         // (async form/entity resolution, so pre-compute the denied set).
         const droppedByFormPermission = new Set<string>();
-        for (const item of data) {
-            if (!this._mayUseSystemDashboardLink(item.action, roles) || !(await this._mayUseActionForm(item.action, roles))) {
-                droppedByFormPermission.add(String(item._hid));
-            }
-        }
+        const usable = await mapWithConcurrency(data, 5, async (item) =>
+            this._mayUseSystemDashboardLink(item.action, roles) && await this._mayUseActionForm(item.action, roles));
+        data.forEach((item, index) => {
+            if (!usable[index]) droppedByFormPermission.add(String(item._hid));
+        });
+        const actionByHid = new Map(data.map((item) => [item._hid, item.action] as const));
 
         // Filter out menus whose action.link was stripped by permissions —
         // the menu is unusable if the user cannot read the linked entity.
         const filtered = menusWithPermission.filter(menu => {
-            const originalAction = data.find(d => d._hid === menu._hid)?.action;
+            const originalAction = actionByHid.get(menu._hid);
             if (originalAction?.link && !menu.action?.link) return false;
             if (droppedByFormPermission.has(String(menu._hid))) return false;
             return true;

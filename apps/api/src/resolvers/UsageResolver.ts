@@ -7,6 +7,7 @@ import PermissionError from "../system/permissions/PermissionError.js";
 import SystemLogMessageService from "../system/systemLogMessages/SystemLogMessageService.js";
 import UsageService, { DYNAMIC_SCAN_LIMIT, dynamicSiteMatches } from "../system/usages/UsageService.js";
 import User from "../system/user/User.js";
+import { mapWithConcurrency } from "../system/utils/concurrency.js";
 
 /** Usages of one target content, grouped by referencing field site. */
 export interface IUsageGroup extends IReferenceFieldSite {
@@ -70,18 +71,23 @@ class UsageResolver {
             return { data: [], length: 0, total: 0, hidden: 0 };
         }
 
-        const groups: IUsageGroup[] = [];
-        for (const site of UsageService.getInstance().collectReferenceSites(targetType, { includeDynamic: true })) {
-            const total = await this._countSite(site, hid);
-            const { contents, readable } = await this._listSite({ user, site, hid, tenant });
+        // Every site is its own pair of queries; they run a few at a time
+        // instead of strictly one site after another.
+        const sites = UsageService.getInstance().collectReferenceSites(targetType, { includeDynamic: true });
+        const perSite = await mapWithConcurrency(sites, 4, async (site) => {
+            const [total, { contents, readable }] = await Promise.all([
+                this._countSite(site, hid),
+                this._listSite({ user, site, hid, tenant }),
+            ]);
             // The count is system-wide and the listing is scoped, so the
             // count can never be below the readable number — but a site the
             // count could not query (0) must not turn readable hits negative.
             const hidden = Math.max(0, total - readable);
-            if (contents.length > 0 || hidden > 0) {
-                groups.push({ ...site, contents, readable, total: Math.max(total, readable), hidden });
-            }
-        }
+            return (contents.length > 0 || hidden > 0)
+                ? { ...site, contents, readable, total: Math.max(total, readable), hidden }
+                : undefined;
+        });
+        const groups: IUsageGroup[] = perSite.filter((group): group is IUsageGroup => group !== undefined);
 
         return {
             data: groups,
