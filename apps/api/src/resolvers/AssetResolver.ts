@@ -230,6 +230,35 @@ class AssetResolver {
      *  requests at once; each asset must render exactly once. */
     private _generating = new Map<string, Promise<{ key: string; mimeType: string } | undefined>>();
 
+    /**
+     * How many generations run at once, process-wide. Each one buffers its
+     * source (up to MAX_SOURCE_BYTES) and renders through sharp or pdf.js;
+     * a gallery of fifty uncached assets used to start fifty of them in the
+     * same tick. The rest wait in line and reuse the dedupe above.
+     */
+    private static readonly GENERATION_CONCURRENCY = 3;
+    private _generationSlotsInUse = 0;
+    private _generationQueue: Array<() => void> = [];
+
+    private _acquireGenerationSlot(): Promise<void> {
+        if (this._generationSlotsInUse < AssetResolver.GENERATION_CONCURRENCY) {
+            this._generationSlotsInUse++;
+            return Promise.resolve();
+        }
+        return new Promise((resolve) => {
+            this._generationQueue.push(() => {
+                this._generationSlotsInUse++;
+                resolve();
+            });
+        });
+    }
+
+    private _releaseGenerationSlot(): void {
+        this._generationSlotsInUse--;
+        const next = this._generationQueue.shift();
+        if (next) next();
+    }
+
     private _generateThumbnail(assetHid: string, blob: IAssetBlob | undefined): Promise<{ key: string; mimeType: string } | undefined> {
         if (!blob?.key || !ThumbnailGenerator.getInstance().canGenerate(blob.mimeType, blob.size)) {
             return Promise.resolve(undefined);
@@ -239,10 +268,15 @@ class AssetResolver {
         if (inFlight) return inFlight;
 
         const generation = (async () => {
-            const source = await this._readBlob(blob.key);
-            const thumbnail = await ThumbnailGenerator.getInstance().generate(source, blob.mimeType, assetHid);
-            if (!thumbnail) return undefined;
-            return ThumbnailService.getInstance().put(assetHid, thumbnail.mimeType, Readable.from(thumbnail.buffer));
+            await this._acquireGenerationSlot();
+            try {
+                const source = await this._readBlob(blob.key);
+                const thumbnail = await ThumbnailGenerator.getInstance().generate(source, blob.mimeType, assetHid);
+                if (!thumbnail) return undefined;
+                return await ThumbnailService.getInstance().put(assetHid, thumbnail.mimeType, Readable.from(thumbnail.buffer));
+            } finally {
+                this._releaseGenerationSlot();
+            }
         })().finally(() => {
             this._generating.delete(assetHid);
         });
