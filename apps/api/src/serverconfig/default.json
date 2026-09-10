@@ -42,6 +42,9 @@
         },
         "workflows": {
             "jobRetentionDays": 30
+        },
+        "versions": {
+            "squashWindowMinutes": 10
         }
     },
     "blobs": {

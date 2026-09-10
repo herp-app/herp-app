@@ -24,6 +24,13 @@ export interface IEntity extends IValues {
     /** Changes are not recorded at all — for content that IS the record of something that
      *  happened (a job, a log), where a version per write is a copy nobody reads. */
     disableVersion?: boolean;
+    /**
+     * Autosave squashing window in minutes (the unit the AssetType versioning policy uses):
+     * consecutive updates by the SAME user within the window replace the previous version instead
+     * of appending, so one editing session yields one version. Absent falls back to the system-wide
+     * default (`app.versions.squashWindowMinutes`, 10); `0` never squashes this entity's changes.
+     */
+    versionSquashWindowMinutes?: number;
     /** Canonical view for a single document of this entity, used by menu-less
      *  deep-links (e.g. opening a notification's source content). Prefer
      *  `defaultMenu` (full navigation context); fall back to `defaultDisplay`

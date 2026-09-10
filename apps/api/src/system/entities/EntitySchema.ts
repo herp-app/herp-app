@@ -36,6 +36,8 @@ export default class EntitySchema extends Schema {
         this.setField("disableTenantScope", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "disableTenantScope")));
         this.setField("disableVersionSnapshot", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "disableVersionSnapshot")));
         this.setField("disableVersion", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "disableVersion")));
+        // Optional autosave squash window (minutes); unset = system default, 0 = never squash.
+        this.setField("versionSquashWindowMinutes", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "versionSquashWindowMinutes")));
 
         // Canonical view for a single document of this entity — used by menu-less
         // deep-links (e.g. opening a notification's source). Optional; when unset

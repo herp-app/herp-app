@@ -129,6 +129,24 @@ export default function versionSystemConfiguration() {
         protectedFields: [],
     });
 
+    // Autosave squashing window in minutes (the unit the AssetType policy uses): consecutive
+    // updates by the same user within the window replace the previous version instead of
+    // appending. Unset means the system default (app.versions.squashWindowMinutes, 10); 0 never
+    // squashes this entity's changes.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__number.6aa173f9c289c1d55584c986",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "versionSquashWindowMinutes",
+            fieldType: "number",
+            label: "Version squash window (minutes)",
+            description: "Consecutive saves by the same user within this many minutes are kept as one version. Empty uses the system default, 0 keeps every save.",
+            optional: true,
+        },
+        protectedFields: [],
+    });
+
     // Version entity (light history)
     sysConf.setConfiguration({
         configuration: {

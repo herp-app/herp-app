@@ -67,11 +67,13 @@ class AssetService {
 
         // Autosave squashing: byte-replaces of the same user within the
         // AssetType's window collapse into one version (see
-        // IAssetTypeVersioning). Answers 0 for non-asset content.
+        // IAssetTypeVersioning). Claims asset content only — for everything
+        // else (undefined) the entity setting / system default applies. An
+        // asset whose type is unknown falls back the same way.
         VersionService.getInstance().registerSquashWindowResolver(async (parentHid) => {
-            if (!parentHid.startsWith(`Content__${ASSET_BUNDLE}__${ASSET_ENTITY}.`)) return 0;
+            if (!parentHid.startsWith(`Content__${ASSET_BUNDLE}__${ASSET_ENTITY}.`)) return undefined;
             const assetType = await this._assetTypeOf(parentHid);
-            if (!assetType) return 0;
+            if (!assetType) return undefined;
             return assetType.versioningPolicy().squashWindowMinutes * 60 * 1000;
         });
     }

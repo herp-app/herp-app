@@ -63,6 +63,12 @@ export interface IAppConfigurations {
          *  is kept before the retention job hard-deletes it. Default 30. */
         jobRetentionDays?: number;
     };
+    versions?: {
+        /** Minutes within which consecutive saves of a record by the same user
+         *  collapse into one version. Per-entity `versionSquashWindowMinutes`
+         *  overrides it; `0` disables squashing. Default 10. */
+        squashWindowMinutes?: number;
+    };
   }
 
 export interface IDataConfiguration {
@@ -211,6 +217,15 @@ export function getBlobConfig(): IBlobConfiguration {
 
 export function getAppConfigs(): IAppConfigurations {
     return nconf.get("app");
+}
+
+/**
+ * The Versions module's system-wide settings with defaults resolved — the
+ * `app.versions` key is optional in every config file.
+ */
+export function getVersionsConfig(): Required<NonNullable<IAppConfigurations["versions"]>> {
+    const configured = (nconf.get("app") as IAppConfigurations | undefined)?.versions ?? {};
+    return { squashWindowMinutes: configured.squashWindowMinutes ?? 10 };
 }
 
 /**
