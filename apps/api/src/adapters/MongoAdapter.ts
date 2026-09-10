@@ -558,6 +558,15 @@ class MongoAdapter implements StorageAdapter {
             return new RegExp(value.toString(), "gi");
         });
 
+        // The lookups used to run before the whole $match, so every backwards
+        // reference was joined for every document of the collection and only
+        // then filtered. Mongo does not move a $match past a $lookup on its
+        // own; split it: conditions on stored fields match first (index-able,
+        // shrinks the set the lookups run on), conditions on looked-up fields
+        // match after the lookups that produce them.
+        const lookupFields = lookups.map((stage) => (stage as { $lookup: { as: string } }).$lookup.as);
+        const { before: matchBeforeLookups, after: matchAfterLookups } = this._splitMatchByLookups(fQueryWithCorrectRegex, lookupFields);
+
         let query = selectedModel.aggregate([
             // first add $text because it needs to be in the first pipeline
             ...fQuery.$text ? [{
@@ -569,17 +578,54 @@ class MongoAdapter implements StorageAdapter {
                     } 
                 },
             }] : [],
+            ...Object.keys(matchBeforeLookups).length > 0 ? [{ $match: matchBeforeLookups }] : [],
             // add all resolved lookups
             ...lookups,
-            // then add the query without the $text
-            {
-                $match: fQueryWithCorrectRegex,
-            },
+            ...Object.keys(matchAfterLookups).length > 0 ? [{ $match: matchAfterLookups }] : [],
             // add all given pipelines from the functions argument
             ...options?.aggregationPipeline ? options.aggregationPipeline : [],
         ]);
         
         return query;
+    }
+
+    /**
+     * Splits a match query into the part that only touches stored fields and
+     * the part that touches fields a $lookup produces. A logical operator
+     * ($or, $and, $nor, $expr, …) goes to the second part as soon as anything
+     * inside it mentions a looked-up field — by key path or as a `$field`
+     * reference — because its branches cannot be split.
+     */
+    private _splitMatchByLookups(query: FilterQuery, lookupFields: string[]): { before: FilterQuery; after: FilterQuery } {
+        const before: FilterQuery = {};
+        const after: FilterQuery = {};
+        if (lookupFields.length === 0) {
+            return { before: query, after };
+        }
+
+        const mentionsLookup = (value: unknown, key?: string): boolean => {
+            if (key !== undefined && !key.startsWith("$")
+                && lookupFields.some((name) => key === name || key.startsWith(name + "."))) {
+                return true;
+            }
+            if (typeof value === "string" && value.startsWith("$")
+                && lookupFields.some((name) => value === "$" + name || value.startsWith("$" + name + "."))) {
+                return true;
+            }
+            if (Array.isArray(value)) {
+                return value.some((entry) => mentionsLookup(entry));
+            }
+            if (value !== null && typeof value === "object" && !(value instanceof RegExp) && !(value instanceof Date)
+                && !(value instanceof Mongoose.Types.ObjectId)) {
+                return Object.entries(value as Record<string, unknown>).some(([k, v]) => mentionsLookup(v, k));
+            }
+            return false;
+        };
+
+        for (const [key, value] of Object.entries(query)) {
+            (mentionsLookup(value, key) ? after : before)[key] = value;
+        }
+        return { before, after };
     }
 
     /**
