@@ -1,10 +1,11 @@
 import type { IFieldEnumeration, IFieldMeasure, IFieldsInputWidgetProps, IFieldWidget, IMeasureValue, IValues } from 'herp-types';
 import { InputAdornment, MenuItem, Select, TextField, Typography } from '@mui/material';
-import { useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 import { enumerationItemText } from '../../enumerationItemText';
+import { evaluateNumberExpression, isPlainNumber } from '../number/numberExpression';
 
 type MeasureField = IFieldMeasure & { fields?: { unit?: IFieldEnumeration } };
 
@@ -28,23 +29,44 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
             ? field.options.normalizeTo
             : unitKeys[0] ?? "");
 
-    const [amountText, setAmountText] = useState<string>(
-        value?.amount === undefined || value?.amount === null ? "" : String(value.amount).replace(".", decimalSeparator),
-    );
+    const toText = (amount: number | null | undefined): string =>
+        amount === undefined || amount === null ? "" : String(amount).replace(".", decimalSeparator);
+
+    // Local text so the user can type an arithmetic expression (e.g. "10+2").
+    // Plain numbers commit live; expressions resolve on blur / Enter.
+    const [amountText, setAmountText] = useState<string>(toText(value?.amount));
     const lastEmitted = useRef<IMeasureValue | null>(value ?? null);
     const unit = value?.unit ?? singleUnit ?? defaultUnit;
 
-    const emit = (nextAmountText: string, nextUnit: string) => {
-        const parsed = nextAmountText.trim() === "" ? null : Number(nextAmountText.replace(decimalSeparator, "."));
-        const hasAmount = parsed !== null && !Number.isNaN(parsed);
+    const emit = (nextAmount: number | null, nextUnit: string) => {
+        const hasAmount = nextAmount !== null;
         const next = !hasAmount && !nextUnit
             ? null
             : {
-                ...(hasAmount ? { amount: parsed } : {}),
+                ...(hasAmount ? { amount: nextAmount } : {}),
                 ...(nextUnit ? { unit: nextUnit } : {}),
             } as IMeasureValue;
         lastEmitted.current = next;
         onChange(next, path);
+    };
+
+    /**
+     * Resolve the typed text (plain number or expression) to a number. Null
+     * means empty or not (yet) evaluable — e.g. mid-typing "10+".
+     */
+    const parseAmount = (text: string): number | null =>
+        text.trim() === "" ? null : evaluateNumberExpression(text, decimalSeparator);
+
+    /**
+     * Leaving the field (or pressing Enter) resolves an expression and reflects
+     * the result back into the input ("10+2" becomes "12"). Text that cannot be
+     * evaluated stays visible so the user can fix it; the value then carries
+     * no amount rather than NaN.
+     */
+    const commit = (text: string) => {
+        const amount = parseAmount(text);
+        if (amount !== null) setAmountText(toText(amount));
+        emit(amount, unit);
     };
 
     /** What the closed suffix shows: the unit's symbol, falling back to its key. */
@@ -65,27 +87,44 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
      * a bare relabel (1 h → 1 min) would corrupt values without anyone
      * noticing. Someone who really wants 1 min has to type it. Units without
      * a factor (currencies, custom units) have no defined conversion, so only
-     * the unit changes there.
+     * the unit changes there. A pending expression is evaluated first so the
+     * conversion works on the resolved amount.
      */
     const changeUnit = (nextUnit: string) => {
-        const parsed = amountText.trim() === "" ? null : Number(amountText.replace(decimalSeparator, "."));
+        const amount = parseAmount(amountText);
         const fromFactor = unit ? factorOf(unit) : undefined;
         const toFactor = nextUnit ? factorOf(nextUnit) : undefined;
 
         if (
-            parsed !== null && !Number.isNaN(parsed)
+            amount !== null
             && unit && nextUnit && unit !== nextUnit
             && fromFactor !== undefined && toFactor !== undefined
         ) {
             // toPrecision kills binary-float noise (0.30000000000000004).
-            const converted = parseFloat(((parsed * fromFactor) / toFactor).toPrecision(12));
-            const nextText = String(converted).replace(".", decimalSeparator);
-            setAmountText(nextText);
-            emit(nextText, nextUnit);
+            const converted = parseFloat(((amount * fromFactor) / toFactor).toPrecision(12));
+            setAmountText(toText(converted));
+            emit(converted, nextUnit);
             return;
         }
 
-        emit(amountText, nextUnit);
+        if (amount !== null) setAmountText(toText(amount));
+        emit(amount, nextUnit);
+    };
+
+    const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const raw = e.target.value;
+        setAmountText(raw);
+        if (raw.trim() === "") {
+            emit(null, unit);
+        } else if (isPlainNumber(raw, decimalSeparator)) {
+            // Commit plain numbers live (keeps live validation / autosave);
+            // defer expressions like "10+" until blur so partial input is not committed.
+            emit(evaluateNumberExpression(raw, decimalSeparator), unit);
+        }
+    };
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+        if (e.key === "Enter") commit((e.target as HTMLInputElement).value);
     };
 
     // The unit lives INSIDE the amount input as its suffix: plain text when
@@ -129,13 +168,20 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
             error={errorShow && error ? true : false}
             helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
             margin="normal"
-            onChange={(e) => {
-                setAmountText(e.target.value);
-                emit(e.target.value, unit);
+            onChange={handleChange}
+            onKeyDown={handleKeyDown}
+            onBlur={(e) => {
+                commit(e.target.value);
+                props.onBlur(lastEmitted.current ?? undefined);
             }}
-            onBlur={() => { props.onBlur(lastEmitted.current ?? undefined); }}
             onFocus={props.onFocus}
             InputProps={{ endAdornment: unitAdornment }}
+            inputProps={{
+                inputMode: 'text',
+                // Browsers compile `pattern` with the `v` flag: `(`, `)`, `/`
+                // and `-` must be escaped inside a character class.
+                pattern: '[\\-+*\\/\\(\\).,0-9 ]*',
+            }}
             {...overrideProps ? overrideProps : {}}
         />
     </FieldEditedUsersDefaultWrapper>;
