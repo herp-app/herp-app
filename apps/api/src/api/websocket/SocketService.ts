@@ -21,6 +21,8 @@ declare module 'socket.io' {
       checkValidity?: NodeJS.Timeout;
       token?: string;
       signature?: string;
+      /** Until when the api-key signature counts as verified (see NamespaceSocket._validateApiKey). */
+      apiKeyValidUntil?: number;
     }
 }
 

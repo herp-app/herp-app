@@ -270,7 +270,21 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         }, this._recheckAuthenticationTime);
     }
 
+    /** An api-key signature stays verified this long before the key is read again. */
+    private static readonly API_KEY_REVALIDATE_MS = 60_000;
+
     private async _validateApiKey(socket: Socket) {
+        // The signature is bound to the socket, so verifying it — a key lookup
+        // in the database with its user populated — on every message only
+        // repeats the same result; once a minute catches a revoked key.
+        if (socket.apiKeyValidUntil && socket.apiKeyValidUntil > Date.now()) {
+            return;
+        }
+        await this._verifyApiKeySignature(socket);
+        socket.apiKeyValidUntil = Date.now() + NamespaceSocket.API_KEY_REVALIDATE_MS;
+    }
+
+    private async _verifyApiKeySignature(socket: Socket) {
         if (!socket.signature) {
             return false;
         }

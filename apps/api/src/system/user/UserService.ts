@@ -14,6 +14,7 @@ import { addSeconds } from "date-fns";
 import Bcrypt from "bcryptjs";
 import _ from 'lodash';
 import crypto from 'crypto';
+import EventLogService from "../eventLogs/EventLogService.js";
 
 const userCollectionName = 'system__users';
 const rolesCollectionName = 'system__roles';
@@ -52,7 +53,46 @@ class UserService {
         return UserService.instance;
     }
 
+    /**
+     * Users by hid, held for a few seconds. Every authenticated request loads
+     * its user (a document read plus a full schema build) and then resolves
+     * each role again; with dozens of requests per page that is the same
+     * user dozens of times. The entry is a promise so concurrent requests of
+     * one user share one load. Dropped on any write to users or roles — on
+     * the content bus (resolver writes) and by this service's own writes.
+     */
+    private _userCache = new Map<string, { user: Promise<User>; expires: number }>();
+    private static readonly USER_CACHE_TTL_MS = 15_000;
+    private _cacheInvalidationRegistered = false;
+
+    private _registerCacheInvalidation(): void {
+        if (this._cacheInvalidationRegistered) return;
+        this._cacheInvalidationRegistered = true;
+        const clear = () => { this.clearUserCache(); };
+        EventLogService.getInstance().on(["content", "system", "users"], ["create", "update", "delete"], clear);
+        EventLogService.getInstance().on(["content", "system", "roles"], ["create", "update", "delete"], clear);
+    }
+
+    /** Forgets every cached user; the next request loads it fresh. */
+    public clearUserCache(): void {
+        this._userCache.clear();
+    }
+
     async getUserById(id: string): Promise<User> {
+        this._registerCacheInvalidation();
+        const cached = this._userCache.get(id);
+        if (cached && cached.expires > Date.now()) {
+            return cached.user;
+        }
+
+        const load = this._loadUserById(id);
+        this._userCache.set(id, { user: load, expires: Date.now() + UserService.USER_CACHE_TTL_MS });
+        // A failed load (unknown user, database down) must not be served again.
+        load.catch(() => { this._userCache.delete(id); });
+        return load;
+    }
+
+    private async _loadUserById(id: string): Promise<User> {
         // User fetched from mongodb
         const mongoDbResult: IValues = await MongoAdapter.getInstance().findDocumentById(userCollectionName, id);
 
@@ -152,6 +192,7 @@ class UserService {
                 { validationMode: ValidationMode.saveLoad },
             );
             await MongoAdapter.getInstance().updateDocumentById(userCollectionName, userHid, scrambled);
+        this.clearUserCache();
             revoked += 1;
         }
 
@@ -232,6 +273,7 @@ class UserService {
             },
 
         });
+        this.clearUserCache();
         return await ContentService.getInstance().create(newUser) as User;
     }
 
@@ -278,6 +320,7 @@ class UserService {
 
         const updated = this._roleSchema.build({ ...role.values, permissions: wanted, updatedAt: new Date() });
         await ContentService.getInstance().update(roleId, updated);
+        this.clearUserCache();
         return true;
     }
 
@@ -293,6 +336,7 @@ class UserService {
             createdAt: date,
             updatedAt: date,
         });
+        this.clearUserCache();
         return await ContentService.getInstance().create(newRole) as Role;
     }
 
