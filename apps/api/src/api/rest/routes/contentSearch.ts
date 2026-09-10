@@ -13,6 +13,7 @@ interface SearchBody {
     limit?: number;
     highlight?: string[];
     facets?: string[];
+    perType?: number;
 }
 
 export function routeContentSearch(fastify: FastifyInstance) {
@@ -20,7 +21,7 @@ export function routeContentSearch(fastify: FastifyInstance) {
         method: "POST",
         url: "/api/content/search",
         schema: {
-            description: "Full-text + filter search across content types. Returns hits (_hid, _type) — hydrate separately.",
+            description: "Full-text + filter search across content types. Returns hits (_hid, _type) — hydrate separately. With `perType` every type answers on its own (hits interleaved by type, `totals` per type).",
             tags: ["content"],
             response: 200,
             security: [{ Authorization: [] }],
@@ -43,6 +44,7 @@ export function routeContentSearch(fastify: FastifyInstance) {
                     limit: { type: "number" },
                     highlight: { type: "array", items: { type: "string" } },
                     facets: { type: "array", items: { type: "string" } },
+                    perType: { type: "number", minimum: 1 },
                 },
                 additionalProperties: false,
             },
@@ -61,6 +63,7 @@ export function routeContentSearch(fastify: FastifyInstance) {
                     limit: body.limit,
                     highlight: body.highlight,
                     facets: body.facets,
+                    perType: body.perType,
                 });
                 reply.status(200).send(result);
             } catch (error) {

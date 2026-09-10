@@ -1,4 +1,4 @@
-import { buildIndexSchema, rewriteDateRangeFilters, DATE_TS_SUFFIX } from "./searchDocument.js";
+import { addCompactCompanions, buildIndexSchema, compactValue, rewriteDateRangeFilters, COMPACT_SUFFIX, DATE_TS_SUFFIX } from "./searchDocument.js";
 import type { IFilter } from "herp-types";
 
 describe("date range companions", () => {
@@ -37,5 +37,87 @@ describe("date range companions", () => {
         expect(branches[0]["deliveryDate" + DATE_TS_SUFFIX]).toEqual({ $lt: Date.parse("2026-01-01T00:00:00Z") });
         expect(branches[0].deliveryDate).toBeUndefined();
         expect(branches[1].qty).toEqual({ $gt: 5 });
+    });
+});
+
+describe("compact companions for exact attributes", () => {
+    const search = {
+        enabled: true,
+        fields: [
+            { path: "sku", as: "exact" },
+            { path: "supplier.sku", as: "exact" },
+            { path: "aliases", as: "exact" },
+            { path: "legacySku", as: "exact", indexed: false },
+            { path: "title" },
+        ],
+    } as never;
+
+    it("compacts a value to lowercase alphanumerics", () => {
+        expect(compactValue("A-57-00959")).toBe("a5700959");
+        expect(compactValue(" AB 12/3.4 ")).toBe("ab1234");
+        expect(compactValue(2619044)).toBe("2619044");
+        expect(compactValue("Ärmel-Ø")).toBe("ärmelø");
+        expect(compactValue("---")).toBeUndefined();
+        expect(compactValue(null)).toBeUndefined();
+        expect(compactValue({ nested: true })).toBeUndefined();
+    });
+
+    it("writes a compact twin for scalar, array and nested exact attributes", () => {
+        const doc = {
+            _hid: "Content__foo__bar.1",
+            _type: "foo__bar",
+            sku: "A-57-00959",
+            supplier: { sku: "SUP/0042", name: "Acme" },
+            aliases: ["X-1", "y_2", { not: "scalar" }],
+            legacySku: "OLD-1",
+            title: "Some Title",
+        };
+        addCompactCompanions(doc, search);
+        expect(doc).toMatchObject({
+            sku: "A-57-00959",
+            ["sku" + COMPACT_SUFFIX]: "a5700959",
+            supplier: { sku: "SUP/0042", ["sku" + COMPACT_SUFFIX]: "sup0042", name: "Acme" },
+            ["aliases" + COMPACT_SUFFIX]: ["x1", "y2"],
+        });
+        // Opted-out and non-exact paths get no twin.
+        expect(doc).not.toHaveProperty("legacySku" + COMPACT_SUFFIX);
+        expect(doc).not.toHaveProperty("title" + COMPACT_SUFFIX);
+    });
+
+    it("skips exact attributes without a compactable value", () => {
+        const doc = { _hid: "Content__foo__bar.2", _type: "foo__bar", sku: null, aliases: [] };
+        addCompactCompanions(doc, search);
+        expect(doc).not.toHaveProperty("sku" + COMPACT_SUFFIX);
+        expect(doc).not.toHaveProperty("aliases" + COMPACT_SUFFIX);
+    });
+
+    it("declares the twins exact in the index schema, never filterable or sortable", () => {
+        const schema = buildIndexSchema({
+            enabled: true,
+            fields: [
+                { path: "sku", as: "exact", sortable: true },
+                { path: "skuCustomer", as: "exact", filterable: true },
+                { path: "legacySku", as: "exact", indexed: false },
+            ],
+        } as never);
+        expect(schema.exactAttributes).toEqual(["sku", "skuCustomer", "sku" + COMPACT_SUFFIX, "skuCustomer" + COMPACT_SUFFIX]);
+        expect(schema.exactAttributes).not.toContain("legacySku" + COMPACT_SUFFIX);
+        expect(schema.filterableAttributes).not.toContain("sku" + COMPACT_SUFFIX);
+        expect(schema.filterableAttributes).not.toContain("skuCustomer" + COMPACT_SUFFIX);
+        expect(schema.sortableAttributes).toEqual(["sku"]);
+        // Everything is searchable — the twins included.
+        expect(schema.searchableAttributes).toEqual(["*"]);
+    });
+
+    it("adds the twin to an explicit searchable list only when its original is in it", () => {
+        const schema = buildIndexSchema({
+            enabled: true,
+            fields: [
+                { path: "sku", as: "exact", searchable: true },
+                { path: "skuCustomer", as: "exact" },
+                { path: "title", searchable: true },
+            ],
+        } as never);
+        expect(schema.searchableAttributes).toEqual(["sku", "title", "sku" + COMPACT_SUFFIX]);
     });
 });

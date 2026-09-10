@@ -14,8 +14,10 @@ import { menusAtom } from "../menus/MenuContext";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { getPaletteSources } from "./registry";
 import "./sources"; // registers the built-in sources
-import { flattenBySource, mergeSourceItems, type ItemsBySource } from "./mergeSourceItems";
-import type { PaletteCtx, PaletteItem, PaletteSource } from "./types";
+import { flattenBySource, mergeSourceItems, normalizeSourceAnswer, type ItemsBySource } from "./mergeSourceItems";
+import { deriveTypeChips } from "./typeChips";
+import useTypeLabel from "./useTypeLabel";
+import type { PaletteCtx, PaletteItem, PaletteSource, PaletteSourceAnswer } from "./types";
 
 const DEBOUNCE_MS = 200;
 /** Keep the last search around this long when reopening the palette. */
@@ -26,13 +28,21 @@ const RECENT_MS = 5 * 60 * 1000;
  * grouped results, arrow/enter keyboard navigation and key hints. Instant
  * (local) sources answer on every keystroke; the network-backed sources are
  * debounced and merged in per source as they resolve.
+ *
+ * Records come as a per-type mix (every matching type gets its share) together
+ * with a hit count per type, shown as chips. Picking a chip re-runs the
+ * network sources for that one type — the full ranked page of it — and the
+ * chips keep the counts of the mix; clearing it returns to the mix.
  */
 export default function CommandPalette() {
     const [open, setOpen] = useAtom(paletteOpenAtom);
     const [query, setQuery] = useState("");
     const [bySource, setBySource] = useState<ItemsBySource>({});
     const items = useMemo(() => flattenBySource(bySource, getPaletteSources()), [bySource]);
-    const [activeTypes, setActiveTypes] = useState<string[]>([]);
+    /** Type filter (`bundle__entity`), one at a time; unset shows the per-type mix. */
+    const [activeType, setActiveType] = useState<string | undefined>(undefined);
+    /** Hit count per type reported by the last unfiltered search — the chips. */
+    const [typeCounts, setTypeCounts] = useState<Record<string, number>>({});
     const [selected, setSelected] = useState(0);
     const [loading, setLoading] = useState(false);
 
@@ -45,6 +55,8 @@ export default function CommandPalette() {
 
     const reqId = useRef(0);
     const lastQueryTs = useRef(0);
+    /** The query the deferred sources last ran for — a type switch on it needs no debounce. */
+    const lastDeferredQuery = useRef("");
     const inputRef = useRef<HTMLInputElement>(null);
     const selectedRef = useRef<HTMLDivElement | null>(null);
 
@@ -66,24 +78,33 @@ export default function CommandPalette() {
         if (open && Date.now() - lastQueryTs.current > RECENT_MS) {
             setQuery("");
             setBySource({});
-            setActiveTypes([]);
+            setActiveType(undefined);
+            setTypeCounts({});
             setSelected(0);
         }
     }, [open]);
 
     useEffect(() => { lastQueryTs.current = Date.now(); }, [query]);
 
+    // A new query starts unfiltered: the type chips belong to the previous results.
+    const changeQuery = (value: string) => {
+        setQuery(value);
+        setActiveType(undefined);
+        setTypeCounts({});
+    };
+
     // Reset selection when the type filter changes.
-    useEffect(() => { setSelected(0); }, [activeTypes]);
+    useEffect(() => { setSelected(0); }, [activeType]);
 
     // Keep the keyboard-selected row scrolled into view.
-    useEffect(() => { selectedRef.current?.scrollIntoView({ block: "nearest" }); }, [selected, items, activeTypes]);
+    useEffect(() => { selectedRef.current?.scrollIntoView({ block: "nearest" }); }, [selected, items, activeType]);
 
     // Search across sources. Every answer is merged in per source id (replacing
     // that source's previous items) and only accepted while `id` is still the
     // latest request, so a late response of an old query never overwrites a
     // newer one. Instant sources (no network I/O) run right away on every
-    // keystroke; the async sources wait for the debounce.
+    // keystroke; the async sources wait for the debounce — except when only the
+    // type filter changed, which re-runs them for the same query at once.
     useEffect(() => {
         if (!open) {
             return;
@@ -94,10 +115,15 @@ export default function CommandPalette() {
             setLoading(false);
             return;
         }
-        const ctx = ctxRef.current;
-        const publish = (source: PaletteSource, result: PaletteItem[]) => {
-            if (reqId.current === id) {
-                setBySource((prev) => mergeSourceItems(prev, source.id, result));
+        const ctx: PaletteCtx = { ...ctxRef.current, types: activeType ? [activeType] : undefined };
+        const publish = (source: PaletteSource, answer: PaletteSourceAnswer) => {
+            if (reqId.current !== id) {
+                return;
+            }
+            const result = normalizeSourceAnswer(answer);
+            setBySource((prev) => mergeSourceItems(prev, source.id, result.items));
+            if (result.typeCounts) {
+                setTypeCounts(result.typeCounts);
             }
         };
         const fail = (source: PaletteSource, reason: unknown) => {
@@ -120,7 +146,6 @@ export default function CommandPalette() {
                 fail(source, e);
             }
         }
-        setActiveTypes([]);
         setSelected(0);
 
         const deferred = sources.filter((s) => !s.instant);
@@ -129,7 +154,9 @@ export default function CommandPalette() {
             return;
         }
         setLoading(true);
+        const delay = lastDeferredQuery.current === query ? 0 : DEBOUNCE_MS;
         const timer = setTimeout(() => {
+            lastDeferredQuery.current = query;
             // allSettled so one failing source (e.g. records) does not blank the others.
             void Promise.allSettled(deferred.map(async (source) => {
                 try {
@@ -142,30 +169,20 @@ export default function CommandPalette() {
                     setLoading(false);
                 }
             });
-        }, DEBOUNCE_MS);
+        }, delay);
         return () => clearTimeout(timer);
-    }, [query, open]);
+    }, [query, open, activeType]);
 
-    // Distinct record types in the current results — drive the filter badges.
-    const recordTypes = useMemo(() => {
-        const seen = new Set<string>();
-        for (const item of items) {
-            if (item.group === "Records" && item.type) {
-                seen.add(item.type);
-            }
-        }
-        return [...seen];
-    }, [items]);
+    // Type chips: every type with hits, from the per-type totals of the search
+    // (not the hits on the page — one large type could fill that on its own).
+    const typeChips = useMemo(() => deriveTypeChips(typeCounts), [typeCounts]);
 
-    // Apply the active type filter to records (navigation is unaffected). A
-    // filter picked on an earlier result set that the records source has since
-    // replaced is ignored, so a late answer can never filter everything away.
-    const visible = useMemo(() => {
-        const active = activeTypes.filter((type) => recordTypes.includes(type));
-        return items.filter((item) =>
-            item.group !== "Records" || active.length === 0 || (item.type ? active.includes(item.type) : false),
-        );
-    }, [items, activeTypes, recordTypes]);
+    // Apply the active type filter to records (navigation is unaffected). The
+    // filtered search answers with that type only; until it does, the mix is
+    // narrowed client-side so the choice shows at once.
+    const visible = useMemo(() => items.filter((item) =>
+        item.group !== "Records" || !activeType || item.type === activeType,
+    ), [items, activeType]);
 
     const groups = useMemo(() => {
         const map = new Map<string, PaletteItem[]>();
@@ -178,7 +195,7 @@ export default function CommandPalette() {
     }, [visible]);
 
     const toggleType = (type: string) => {
-        setActiveTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
+        setActiveType((prev) => (prev === type ? undefined : type));
     };
 
     const run = (item?: PaletteItem) => {
@@ -202,8 +219,6 @@ export default function CommandPalette() {
         }
     };
 
-    const typeLabel = (type: string) => type.charAt(0).toUpperCase() + type.slice(1);
-
     return (
         <Dialog
             open={open}
@@ -221,14 +236,14 @@ export default function CommandPalette() {
                     fullWidth
                     placeholder={t("Search records and navigation…")}
                     value={query}
-                    onChange={(e) => setQuery(e.target.value)}
+                    onChange={(e) => changeQuery(e.target.value)}
                     onKeyDown={onKeyDown}
                 />
                 {query && (
                     <IconButton
                         size="small"
                         aria-label={t("Clear search")}
-                        onClick={() => { setQuery(""); inputRef.current?.focus(); }}
+                        onClick={() => { changeQuery(""); inputRef.current?.focus(); }}
                         sx={{ color: "text.secondary", ml: 0.5 }}
                     >
                         <ClearIcon fontSize="small" />
@@ -236,21 +251,17 @@ export default function CommandPalette() {
                 )}
             </Box>
 
-            {recordTypes.length > 0 && (
+            {typeChips.length > 0 && (
                 <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75, px: 2, py: 1, borderBottom: 1, borderColor: "divider" }}>
-                    {recordTypes.map((type) => {
-                        const active = activeTypes.includes(type);
-                        return (
-                            <Chip
-                                key={type}
-                                size="small"
-                                label={<T>{typeLabel(type)}</T>}
-                                color={active ? "primary" : "default"}
-                                variant={active ? "filled" : "outlined"}
-                                onClick={() => toggleType(type)}
-                            />
-                        );
-                    })}
+                    {typeChips.map((chip) => (
+                        <TypeChip
+                            key={chip.type}
+                            type={chip.type}
+                            count={chip.count}
+                            active={activeType === chip.type}
+                            onClick={() => toggleType(chip.type)}
+                        />
+                    ))}
                 </Box>
             )}
 
@@ -289,7 +300,7 @@ export default function CommandPalette() {
                                         onClick={() => run(item)}
                                         sx={{ position: "relative", alignItems: "stretch", gap: 1, py: 0.75, pl: isRecord && item.type ? 3.5 : 2, borderBottom: 1, borderColor: "divider", "&:last-of-type": { borderBottom: 0 } }}
                                     >
-                                        {isRecord && item.type && <TypeStrip label={typeLabel(item.type)} />}
+                                        {isRecord && item.type && <TypeStrip type={item.type} />}
                                         {!isRecord && item.iconName && (
                                             <ListItemIcon sx={{ minWidth: 0, alignItems: "center", color: "text.secondary" }}>
                                                 <Icon>{item.iconName}</Icon>
@@ -319,12 +330,27 @@ export default function CommandPalette() {
     );
 }
 
+/** One type filter chip: the type's label and its hit count, e.g. "Variants (85)". */
+function TypeChip({ type, count, active, onClick }: { type: string; count: number; active: boolean; onClick: () => void }) {
+    const label = useTypeLabel(type);
+    return (
+        <Chip
+            size="small"
+            label={`${label} (${count})`}
+            color={active ? "primary" : "default"}
+            variant={active ? "filled" : "outlined"}
+            onClick={onClick}
+        />
+    );
+}
+
 /** Narrow vertical type label on the left of a record row. Absolutely
  *  positioned so a long type name never grows the row; clipped to the row
  *  height and — only when the rotated text is actually longer than the row —
  *  faded out at the top to signal the clipping. A short name that fits shows
  *  no fade. */
-function TypeStrip({ label }: { label: string }) {
+function TypeStrip({ type }: { type: string }) {
+    const label = useTypeLabel(type);
     const containerRef = useRef<HTMLDivElement>(null);
     const textRef = useRef<HTMLDivElement>(null);
     const [faded, setFaded] = useState(false);
@@ -384,7 +410,7 @@ function TypeStrip({ label }: { label: string }) {
                     } : {}),
                 }}
             >
-                <T>{label}</T>
+                {label}
             </Box>
         </Box>
     );

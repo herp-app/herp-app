@@ -13,7 +13,7 @@ export interface PaletteItem {
     iconName?: string;
     /** Group heading this item is listed under. */
     group: string;
-    /** Content type key (records only) — used for the type filter badges. */
+    /** Content type key `bundle__entity` (records only) — used for the type filter chips. */
     type?: string;
     /** Display hid to render this row through (records only). Falls back to `label` when unset. */
     displayId?: string;
@@ -37,7 +37,21 @@ export interface PaletteCtx {
     goToContent: (contentId: string) => void | Promise<void>;
     /** react-query client for cached fetches (e.g. hydrating records). */
     queryClient: QueryClient;
+    /** Active type filter (`bundle__entity` keys): only these types are wanted. Unset = every type. */
+    types?: string[];
 }
+
+/**
+ * A source's answer with extras beyond the items: `typeCounts` reports how
+ * many hits every content type (`bundle__entity`) has in total — the palette
+ * builds its type chips from it. Sources without extras return the items array.
+ */
+export interface PaletteSearchResult {
+    items: PaletteItem[];
+    typeCounts?: Record<string, number>;
+}
+
+export type PaletteSourceAnswer = PaletteItem[] | PaletteSearchResult;
 
 /** A provider of palette items for a given query. A feature registers one via
  *  `registerPaletteSource` to appear in the palette. */
@@ -54,5 +68,5 @@ export interface PaletteSource {
     instant?: boolean;
     /** Resolve items matching the query. Empty query may return []. Instant
      *  sources may return the array directly. */
-    search: (query: string, ctx: PaletteCtx) => PaletteItem[] | Promise<PaletteItem[]>;
+    search: (query: string, ctx: PaletteCtx) => PaletteSourceAnswer | Promise<PaletteSourceAnswer>;
 }

@@ -6,6 +6,19 @@ import type { SearchDocument, SearchIndexSchema } from "./SearchEngine.js";
 import { eachFieldDeep, populateByLevel, populateByPath } from "../schemas/SchemaUtils.js";
 
 /**
+ * Exact attributes (`as: exact` in the entity's search config) hold identifiers
+ * such as `A-57-00959`. The engine tokenizes them at their separators, so the
+ * query users actually type — the identifier without separators, `A5700959` —
+ * finds nothing. Every exact attribute therefore gets a compact twin
+ * (`<path>__compact`, see {@link COMPACT_SUFFIX}): the value lowercased with
+ * every non-alphanumeric character removed. It is indexed as one token, exact
+ * (no typo tolerance) and searchable alongside the original, never filterable or
+ * sortable on its own, and never returned to clients (hits carry `_hid`/`_type`
+ * only). Adding or changing exact attributes requires a reindex — the twin is
+ * written with the document.
+ */
+
+/**
  * Reference fields excluded from population by default. The audit fields point
  * to full user records whose populated data would bloat every document.
  * They are kept out of the index entirely.
@@ -58,20 +71,74 @@ export function buildIndexSchema(search: ISchemaSearchConfig | undefined, datePa
     const searchableOptIn = fields.filter((f) => f.searchable === true).map((f) => f.path);
     const filterable = fields.filter((f) => f.indexed !== false && f.filterable !== false).map((f) => f.path);
     const sortable = fields.filter((f) => f.indexed !== false && f.sortable === true).map((f) => f.path);
-    const exact = fields.filter((f) => f.indexed !== false && f.as === "exact").map((f) => f.path);
+    const exact = exactPaths(search);
     // Numeric companions for date-typed paths (see DATE_TS_SUFFIX): Meilisearch
     // compares ranges numerically only, so range filters run on `<path>__ts`.
     const dateCompanions = datePaths.map((path) => path + DATE_TS_SUFFIX);
+    // Compact twins of the exact attributes (see COMPACT_SUFFIX). They are exact
+    // themselves and, where searchability is an explicit opt-in list, searchable
+    // whenever their original is; `["*"]` already covers them.
+    const compactCompanions = exact.map((path) => path + COMPACT_SUFFIX);
+    const searchable = searchableOptIn.length > 0
+        ? _.uniq([...searchableOptIn, ...exact.filter((path) => searchableOptIn.includes(path)).map((path) => path + COMPACT_SUFFIX)])
+        : ["*"];
     return {
-        searchableAttributes: searchableOptIn.length > 0 ? searchableOptIn : ["*"],
+        searchableAttributes: searchable,
         filterableAttributes: _.uniq(["_hid", "_type", "_tenant", "tenant", ...filterable, ...dateCompanions]),
         sortableAttributes: _.uniq([...sortable, ...sortable.filter((path) => datePaths.includes(path)).map((path) => path + DATE_TS_SUFFIX)]),
-        exactAttributes: _.uniq(exact),
+        exactAttributes: _.uniq([...exact, ...compactCompanions]),
     };
 }
 
 /** Suffix of the numeric epoch companion attribute indexed for date paths. */
 export const DATE_TS_SUFFIX = "__ts";
+
+/** Suffix of the compact companion attribute indexed for exact paths. */
+export const COMPACT_SUFFIX = "__compact";
+
+/** Paths declared `as: exact` in the entity's search config (indexed ones only). */
+export function exactPaths(search: ISchemaSearchConfig | undefined): Array<string> {
+    return (search?.fields ?? []).filter((f) => f.indexed !== false && f.as === "exact").map((f) => f.path);
+}
+
+/**
+ * The compact form of an exact value: lowercased, every non-alphanumeric
+ * (Unicode letter or digit) character removed (`A-57-00959` → `a5700959`).
+ * Undefined for anything but a string or number, and for a value with no
+ * alphanumeric character left.
+ */
+export function compactValue(value: unknown): string | undefined {
+    if (typeof value !== "string" && typeof value !== "number") {
+        return undefined;
+    }
+    const compact = String(value).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+    return compact.length > 0 ? compact : undefined;
+}
+
+/**
+ * Write the `<path>__compact` twin of every exact attribute into `doc` (see the
+ * module comment). Scalars become one compact string, arrays of scalars an array
+ * of compact strings; nested paths get their twin next to the original.
+ */
+export function addCompactCompanions(doc: SearchDocument, search: ISchemaSearchConfig | undefined): void {
+    for (const path of exactPaths(search)) {
+        const value = _.get(doc, path);
+        const compact = Array.isArray(value)
+            ? value.map(compactValue).filter((item): item is string => item !== undefined)
+            : compactValue(value);
+        if (compact === undefined || (Array.isArray(compact) && compact.length === 0)) {
+            continue;
+        }
+        _.set(doc, companionSegments(path, COMPACT_SUFFIX), compact);
+    }
+}
+
+/** Path segments of a companion attribute: the suffix goes on the last segment. */
+function companionSegments(path: string, suffix: string): Array<string> {
+    const segments = path.split(".");
+    segments[segments.length - 1] = segments[segments.length - 1] + suffix;
+    return segments;
+}
 
 /** Dotted paths of date-typed fields (`date` / `dateOnly`) in an entity schema. */
 export function dateFieldPaths(schema: SchemaBase | undefined): Array<string> {
@@ -184,11 +251,13 @@ export async function buildSearchDocument(
         const value = _.get(values, path);
         const epoch = epochOf(value);
         if (epoch !== undefined) {
-            const segments = path.split(".");
-            segments[segments.length - 1] = segments[segments.length - 1] + DATE_TS_SUFFIX;
-            _.set(doc, segments, epoch);
+            _.set(doc, companionSegments(path, DATE_TS_SUFFIX), epoch);
         }
     }
+
+    // Compact twins of the exact attributes, so an identifier typed without its
+    // separators still matches (see the module comment).
+    addCompactCompanions(doc, search);
 
     // Tenant is a scoping reference, not search content. Collapse it to its hid
     // (it would otherwise be inlined as a full object — bloating the doc and

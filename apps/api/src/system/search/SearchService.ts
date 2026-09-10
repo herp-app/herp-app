@@ -1,7 +1,7 @@
 import type { IFilter } from "herp-types";
-import type { SearchResult, SearchSort } from "./SearchEngine.js";
+import type { SearchHit, SearchResult, SearchSort } from "./SearchEngine.js";
 import { getSearchEngine } from "./SearchEngineFactory.js";
-import { dateFieldPaths, indexNameFor, rewriteDateRangeFilters } from "./searchDocument.js";
+import { dateFieldPaths, indexNameFor, rewriteDateRangeFilters, searchTypeFor } from "./searchDocument.js";
 import { UnsupportedSearchFilterError } from "../../adapters/search/MeilisearchAdapter.js";
 import { consoleError } from "../utils/helper.js";
 import ContentService from "../content/ContentService.js";
@@ -22,14 +22,23 @@ export interface SearchCommonQuery {
     limit?: number;
     highlight?: string[];
     facets?: string[];
+    /**
+     * Per-type mode: query every type on its own with this page size instead of
+     * one federated, relevance-ranked page. The hits are interleaved by type so
+     * each type gets its share up front, `limit` caps the merged list, and
+     * {@link SearchResult.totals} reports every type's estimated total — for a
+     * result list where no single type crowds out the others.
+     */
+    perType?: number;
 }
 
 /**
  * Bridges {@link ContentResolver} to the {@link SearchEngine}: runs one engine
  * query per content type (each carrying that type's own permission filter) and
  * merges the results. A single type passes through with exact pagination; for
- * multiple types hits are concatenated and totals summed (cross-type ranking is
- * not unified — grouped by `_type` on the client).
+ * multiple types a federated multi-search yields one relevance-ranked page, or —
+ * with {@link SearchCommonQuery.perType} — per-type queries interleaved by type
+ * with a per-type total.
  */
 export default class SearchService {
     private static _instance: SearchService;
@@ -47,7 +56,8 @@ export default class SearchService {
             return { hits: [], total: 0, page };
         }
         if (types.length === 1) {
-            return this._searchType(types[0], common);
+            const single = await this._searchType(types[0], common);
+            return common.perType ? { ...single, totals: { [searchTypeFor(types[0].bundle, types[0].entity)]: single.total } } : single;
         }
 
         // Multiple types: federated multi-search merges them into one
@@ -57,6 +67,13 @@ export default class SearchService {
         // indexer creates them at boot; a type it could not create gets one more
         // try here). A left-out type has nothing indexed yet anyway.
         const searchable = await this._withIndex(types);
+        if (common.perType) {
+            // Per-type mode: every type answers on its own (a failing type
+            // contributes nothing, see _searchType); a type without an index
+            // counts as 0 in the totals.
+            const results = await Promise.all(searchable.map((type) => this._searchType(type, { ...common, limit: common.perType })));
+            return this._mergePerType(types, searchable, results, page, common.limit);
+        }
         if (searchable.length === 0) {
             return { hits: [], total: 0, page };
         }
@@ -114,6 +131,35 @@ export default class SearchService {
         } catch {
             return type.filter;
         }
+    }
+
+    /**
+     * Merge per-type results round-robin: the best hit of every type first, then
+     * the second-best of every type, … (each type keeps its own ranking), capped
+     * at `limit`. `totals` lists every requested type, 0 for those not searched.
+     */
+    private _mergePerType(requested: SearchTypeQuery[], searched: SearchTypeQuery[], results: SearchResult[], page: number, limit: number | undefined): SearchResult {
+        const totals: Record<string, number> = {};
+        for (const type of requested) {
+            totals[searchTypeFor(type.bundle, type.entity)] = 0;
+        }
+        searched.forEach((type, i) => {
+            totals[searchTypeFor(type.bundle, type.entity)] = results[i].total;
+        });
+
+        const interleaved: SearchHit[] = [];
+        const longest = Math.max(0, ...results.map((r) => r.hits.length));
+        for (let rank = 0; rank < longest; rank++) {
+            for (const result of results) {
+                if (rank < result.hits.length) {
+                    interleaved.push(result.hits[rank]);
+                }
+            }
+        }
+        const merged = this._merge(results, page);
+        merged.hits = limit !== undefined && limit >= 0 ? interleaved.slice(0, limit) : interleaved;
+        merged.totals = totals;
+        return merged;
     }
 
     private _merge(results: SearchResult[], page: number): SearchResult {

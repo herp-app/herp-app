@@ -500,6 +500,8 @@ class ContentResolver {
         limit?: number;
         highlight?: Array<string>;
         facets?: Array<string>;
+        /** Per-type page size: interleaved hits and a total per type instead of one ranked page (see SearchCommonQuery). */
+        perType?: number;
     }): Promise<SearchResult & { displays?: Record<string, string> }> {
         const roles = await args.user.getRoles();
         const targets = args.types?.length ? args.types.map(this._parseTypeKey) : this._allSearchEnabledTypes();
@@ -555,6 +557,7 @@ class ContentResolver {
             limit: args.limit,
             highlight: args.highlight,
             facets: args.facets,
+            perType: args.perType,
         });
         return Object.keys(displays).length > 0 ? { ...result, displays } : result;
     }

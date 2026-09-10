@@ -14,6 +14,7 @@ import type { IContent } from "../system/content/Content.js";
 import type { IValues } from "../system/fields/BaseCollection.js";
 import InMemorySearchAdapter from "../adapters/search/InMemorySearchAdapter.js";
 import { setSearchEngine } from "../system/search/SearchEngineFactory.js";
+import IndexerService from "../system/search/IndexerService.js";
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 
@@ -749,6 +750,16 @@ describe("Test ContentResolver", () => {
             ]));
             const result = await ContentResolver.getInstance().search({ user, tenant: TENANT, types: ["foo/scoped"] });
             expect(result.hits.map(h => h._hid)).toEqual(["Content__foo__scoped.1"]);
+        });
+
+        it("passes perType through and reports a total per type", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            jest.spyOn(IndexerService.getInstance(), "ensureIndexFor").mockResolvedValue(true);
+            const result = await ContentResolver.getInstance().search({ user, types: ["foo/foo", "foo/scoped"], q: "Hello", perType: 5 });
+            expect(result.totals).toEqual({ foo__foo: 1, foo__scoped: 1 });
+            expect(result.hits.map(h => h._hid).sort()).toEqual(["Content__foo__foo.1", "Content__foo__scoped.1"]);
         });
 
         it("enforces the permission read-filter (disallow by field value)", async () => {

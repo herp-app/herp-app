@@ -3,44 +3,62 @@ import type { IValues } from "herp-types";
 import { Config } from "../../../Config";
 import { getLabel } from "../../../utils/helper";
 import { registerPaletteSource } from "../registry";
-import type { PaletteItem, PaletteSource } from "../types";
+import { splitTypeKey, toSearchType } from "../typeChips";
+import type { PaletteItem, PaletteSearchResult, PaletteSource } from "../types";
 
+/** Most records shown at once. */
 const RECORD_LIMIT = 50;
+/** Hits per content type in the cross-type mix. */
+const PER_TYPE = 8;
 
 interface SearchHit {
     _hid: string;
     _type: string;
 }
 
+interface SearchResponse {
+    hits: SearchHit[];
+    displays?: Record<string, string>;
+    totals?: Record<string, number>;
+}
+
 /**
  * Records source: runs `POST /content/search` (text only; filters/sort stay on
  * Mongo), then hydrates each hit through the masked content endpoint for a label
  * and optional per-type result display.
+ *
+ * Without a type filter the search runs per type (`perType`): every type gets
+ * its share of the page and the response carries a total per type, which the
+ * palette turns into its type chips. With a type filter (`ctx.types`) the full
+ * ranked page of those types is fetched instead.
  */
 export const recordsSource: PaletteSource = {
     id: "records",
     priority: 20,
-    async search(query, ctx) {
+    async search(query, ctx): Promise<PaletteSearchResult> {
         if (!query.trim()) {
-            return [];
+            return { items: [] };
         }
+        const types = (ctx.types ?? []).map(toSearchType).filter((type): type is string => type !== undefined);
+        const body = types.length > 0
+            ? { q: query, types, limit: RECORD_LIMIT }
+            : { q: query, limit: RECORD_LIMIT, perType: PER_TYPE };
         let hits: SearchHit[] = [];
         let displays: Record<string, string> = {};
+        let typeCounts: Record<string, number> | undefined;
         try {
-            const res = await axios.post<{ hits: SearchHit[]; displays?: Record<string, string> }>(
-                `${Config.backend_uri}/content/search`,
-                { q: query, limit: RECORD_LIMIT },
-            );
+            const res = await axios.post<SearchResponse>(`${Config.backend_uri}/content/search`, body);
             hits = res.data?.hits ?? [];
             displays = res.data?.displays ?? {};
+            typeCounts = types.length > 0 ? undefined : res.data?.totals;
         } catch (e) {
             // eslint-disable-next-line no-console
             console.error("[palette] /content/search failed", e);
             throw e;
         }
 
-        return Promise.all(hits.map(async (hit): Promise<PaletteItem> => {
-            const [bundle, entity] = hit._type.split("__");
+        const items = await Promise.all(hits.map(async (hit): Promise<PaletteItem> => {
+            const { bundle, entity } = splitTypeKey(hit._type) ?? { bundle: "", entity: hit._type };
             let label = hit._hid;
             let values: IValues | undefined;
             try {
@@ -57,12 +75,13 @@ export const recordsSource: PaletteSource = {
                 label,
                 sublabel: entity,
                 group: "Records",
-                type: entity,
+                type: hit._type,
                 displayId: displays[hit._type],
                 values,
                 execute: () => { void ctx.goToContent(hit._hid); },
             };
         }));
+        return typeCounts ? { items, typeCounts } : { items };
     },
 };
 

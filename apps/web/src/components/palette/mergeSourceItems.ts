@@ -1,4 +1,9 @@
-import type { PaletteItem, PaletteSource } from "./types";
+import type { PaletteItem, PaletteSearchResult, PaletteSource, PaletteSourceAnswer } from "./types";
+
+/** Bring a source's answer into the object form (a bare items array carries no extras). */
+export function normalizeSourceAnswer(answer: PaletteSourceAnswer): PaletteSearchResult {
+    return Array.isArray(answer) ? { items: answer } : answer;
+}
 
 /** Palette results keyed by the source that produced them. */
 export type ItemsBySource = Readonly<Record<string, PaletteItem[]>>;

@@ -52,6 +52,12 @@ export interface SearchResult {
     /** 1-based page number echoed back. */
     page: number;
     facets?: Record<string, Record<string, number>>;
+    /**
+     * Estimated total per searched type (`bundle__entity`, every searched type
+     * — also those with 0). Only present on a per-type search
+     * ({@link SearchCommonQuery.perType}).
+     */
+    totals?: Record<string, number>;
 }
 
 /**

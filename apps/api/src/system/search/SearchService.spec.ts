@@ -172,6 +172,91 @@ describe("SearchService", () => {
         ).rejects.toThrow(UnsupportedSearchFilterError);
     });
 
+    describe("per-type mode", () => {
+        const customers = (n: number) => Array.from({ length: n }, (_, i) => hit(`Content__crm__customer.${i + 1}`, "crm__customer"));
+        const orders = (n: number) => Array.from({ length: n }, (_, i) => hit(`Content__sales__order.${i + 1}`, "sales__order"));
+
+        it("queries every type with the per-type limit instead of the federated search", async () => {
+            indexesKnown();
+            const engine = new FakeEngine({
+                [indexNameFor("crm", "customer")]: { hits: customers(3), total: 3, page: 1 },
+                [indexNameFor("sales", "order")]: { hits: orders(2), total: 85, page: 1 },
+            });
+            const multiSearch = jest.spyOn(engine, "multiSearch");
+            setSearchEngine(engine);
+            const res = await SearchService.getInstance().search(
+                [{ bundle: "crm", entity: "customer" }, { bundle: "sales", entity: "order" }],
+                { q: "acme", perType: 2, limit: 50 },
+            );
+            expect(multiSearch).not.toHaveBeenCalled();
+            expect(engine.calls.map((c) => c.query.limit)).toEqual([2, 2]);
+            expect(engine.calls.every((c) => c.query.q === "acme")).toBe(true);
+            // Interleaved: best of each type first, per-type order kept.
+            expect(res.hits.map((h) => h._hid)).toEqual([
+                "Content__crm__customer.1", "Content__sales__order.1",
+                "Content__crm__customer.2", "Content__sales__order.2",
+                "Content__crm__customer.3",
+            ]);
+            expect(res.total).toBe(88);
+            expect(res.totals).toEqual({ crm__customer: 3, sales__order: 85 });
+        });
+
+        it("caps the interleaved list at the common limit", async () => {
+            indexesKnown();
+            const engine = new FakeEngine({
+                [indexNameFor("crm", "customer")]: { hits: customers(4), total: 4, page: 1 },
+                [indexNameFor("sales", "order")]: { hits: orders(4), total: 4, page: 1 },
+            });
+            setSearchEngine(engine);
+            const res = await SearchService.getInstance().search(
+                [{ bundle: "crm", entity: "customer" }, { bundle: "sales", entity: "order" }],
+                { perType: 4, limit: 3 },
+            );
+            expect(res.hits.map((h) => h._hid)).toEqual(["Content__crm__customer.1", "Content__sales__order.1", "Content__crm__customer.2"]);
+            expect(res.total).toBe(8);
+        });
+
+        it("reports 0 for a failing type and a type without an index, keeping the others", async () => {
+            indexesKnown("crm__customer", "sales__order");
+            const engine = new FakeEngine({
+                [indexNameFor("crm", "customer")]: { hits: customers(1), total: 1, page: 1 },
+                [indexNameFor("sales", "order")]: new Error("engine hiccup"),
+            });
+            setSearchEngine(engine);
+            const res = await SearchService.getInstance().search(
+                [{ bundle: "crm", entity: "customer" }, { bundle: "sales", entity: "order" }, { bundle: "masterdata", entity: "machine" }],
+                { perType: 5 },
+            );
+            expect(res.hits.map((h) => h._hid)).toEqual(["Content__crm__customer.1"]);
+            expect(res.total).toBe(1);
+            expect(res.totals).toEqual({ crm__customer: 1, sales__order: 0, masterdata__machine: 0 });
+            expect(engine.calls.map((c) => c.name)).toEqual([indexNameFor("crm", "customer"), indexNameFor("sales", "order")]);
+        });
+
+        it("adds the total of a single type under its key", async () => {
+            const engine = new FakeEngine({
+                [indexNameFor("crm", "customer")]: { hits: customers(2), total: 2, page: 1 },
+            });
+            setSearchEngine(engine);
+            const res = await SearchService.getInstance().search([{ bundle: "crm", entity: "customer" }], { perType: 8, limit: 50 });
+            expect(res.totals).toEqual({ crm__customer: 2 });
+            // A single type keeps its exact pagination — the cap, not the per-type size.
+            expect(engine.calls[0].query.limit).toBe(50);
+        });
+
+        it("propagates an unsupported-filter error in per-type mode", async () => {
+            indexesKnown();
+            const engine = new FakeEngine({
+                [indexNameFor("crm", "customer")]: new UnsupportedSearchFilterError("$regex not supported"),
+                [indexNameFor("sales", "order")]: { hits: [], total: 0, page: 1 },
+            });
+            setSearchEngine(engine);
+            await expect(
+                SearchService.getInstance().search([{ bundle: "crm", entity: "customer" }, { bundle: "sales", entity: "order" }], { perType: 3 }),
+            ).rejects.toThrow(UnsupportedSearchFilterError);
+        });
+    });
+
     it("returns empty for no types", async () => {
         setSearchEngine(new FakeEngine({}));
         const res = await SearchService.getInstance().search([], { page: 2 });
