@@ -4,6 +4,9 @@ import type { IContent } from "../../../system/content/Content.js";
 import Joi from "joi";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
 
+/** Upper bound of one content page over the API (the UI offers up to 500). */
+const MAX_LIST_LIMIT = 500;
+
 export function routeContent(fastify: FastifyInstance) {
     // Login
     fastify.route<{Params: { bundleName: string; entityName: string; }, Querystring: {populate: string | string[], populateLevel: number; limit: number, skip: number, sort: string, filter: string, q: string }}>({
@@ -43,7 +46,8 @@ export function routeContent(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             const populate = request.query.populate ? Array.isArray(request.query.populate) ? request.query.populate : [request.query.populate] : undefined;
             const populateLevel = request.query.populateLevel ? request.query.populateLevel : undefined;
-            const limit = request.query.limit ? request.query.limit : undefined;
+            // A caller cannot ask for more than a page of the largest UI size.
+            const limit = request.query.limit ? Math.min(request.query.limit, MAX_LIST_LIMIT) : undefined;
             const skip = request.query.skip ? request.query.skip : undefined;
             const filter = request.query.filter ? JSON.parse(request.query.filter) : undefined;
 

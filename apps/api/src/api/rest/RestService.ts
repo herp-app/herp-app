@@ -24,7 +24,10 @@ class RestService {
         this.port = Configs.getServerConfigs().port;
         
         this.server = Fastify({
-            logger: false
+            logger: false,
+            // The default 1 MiB rejects a large record save (dynamic document
+            // values, blocks with many entries) with a bare 413.
+            bodyLimit: 16 * 1024 * 1024,
         });
         
     }
