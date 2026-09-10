@@ -90,7 +90,9 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
             }}
             inputProps={{
                 inputMode: 'text',
-                pattern: '[-+*/().,0-9 ]*',
+                // Browsers compile `pattern` with the `v` flag: `(`, `)`, `/`
+                // and `-` must be escaped inside a character class.
+                pattern: '[\\-+*\\/\\(\\).,0-9 ]*',
             }}
             {...overrideProps ? overrideProps : {}}
         />

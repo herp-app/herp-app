@@ -187,14 +187,15 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
                 />
             )}
             renderTags={(tagValue, getTagProps) =>
-                tagValue.map((option, index) => (
-                    <Chip {...getTagProps} 
-                        key={option._hid} 
-                        avatar={<UserAvatar user={option} />} 
-                        label={option.realName} 
+                tagValue.map((option, index) => {
+                    const { key, ...tagProps } = getTagProps({ index });
+                    return <Chip {...tagProps}
+                        key={key}
+                        avatar={<UserAvatar user={option} />}
+                        label={option.realName}
                         onDelete={isMultiple && !(field.protected || !!field.options?.disabled) ? () => { removeElement(index)} : undefined}
-                    />
-                ))
+                    />;
+                })
               }
             onChange={(e, newValue) => onChangeHandler(newValue)} 
             disabled={(field.protected || !!field.options?.disabled) && formConfiguration.mode !== "search"}

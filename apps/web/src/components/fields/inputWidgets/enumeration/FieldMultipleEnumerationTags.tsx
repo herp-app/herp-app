@@ -93,9 +93,11 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
                 </li>
               )}
             renderTags={(value, getTagProps) =>  value.map((option: Option, index: number) => {
-                return <Chip 
-                    label={enumerationItemText(itemField, option.key, t)} 
-                    {...getTagProps({ index })}
+                const { key, ...tagProps } = getTagProps({ index });
+                return <Chip
+                    key={key}
+                    label={enumerationItemText(itemField, option.key, t)}
+                    {...tagProps}
                     onDelete={() => { removeElement(index)}}
                     color="default"
                     sx={{

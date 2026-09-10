@@ -116,16 +116,17 @@ function FieldVocabularyMultipleTags(
                             : <Chip label={option.label} size="small" variant="outlined" />}
                     </li>
                 )}
-                renderTags={(tagged, getTagProps) => tagged.map((option, index) => (
-                    <Chip
+                renderTags={(tagged, getTagProps) => tagged.map((option, index) => {
+                    const { key: tagKey, ...tagProps } = getTagProps({ index });
+                    return <Chip
+                        key={tagKey}
                         label={option.label}
-                        {...getTagProps({ index })}
-                        key={option.key}
+                        {...tagProps}
                         color="default"
                         size="small"
                         onDelete={() => removeElement(index)}
-                    />
-                ))}
+                    />;
+                })}
                 renderInput={(params) => (
                     <TextField
                         {...params}

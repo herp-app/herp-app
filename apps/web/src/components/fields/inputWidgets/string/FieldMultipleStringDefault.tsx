@@ -50,7 +50,10 @@ function FieldMultipleStringDefault(props: IFieldsInputWidgetProps<Array<string>
             options={emptyOptions}
             value={fieldValue}
             freeSolo
-            renderTags={(value: readonly string[], getTagProps) => value.map((option: string, index: number) => <Chip {...getTagProps({ index })} variant="outlined" label={option}  onDelete={() => { removeElement(index)}} />)}
+            renderTags={(value: readonly string[], getTagProps) => value.map((option: string, index: number) => {
+                const { key, ...tagProps } = getTagProps({ index });
+                return <Chip key={key} {...tagProps} variant="outlined" label={option} onDelete={() => { removeElement(index)}} />;
+            })}
             renderInput={(params) => (
                 <TextField 
                     {...params} 
