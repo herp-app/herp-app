@@ -26,8 +26,14 @@ export function translateText(
   let textToTranslate = textId;
   const replacements: Record<string, unknown> = { ...replace };
 
+  // Each templating pass is guarded by a plain substring check: this runs per
+  // label, per cell, per render in the frontend, and almost every text is a
+  // plain key — for those the regex passes were the whole cost.
+  const hasR = textId.includes('{{r(');
+  const hasT = textId.includes('{{t(');
+
   // {{r(key,value)}} → replacement tuples
-  textId.match(/(\{\{r\()(.*?)(\)\}\})/g)?.forEach((match) => {
+  if (hasR) textId.match(/(\{\{r\()(.*?)(\)\}\})/g)?.forEach((match) => {
     const subText = match.replace('{{r(', '').replace(')}}', '');
     const [replaceKey, replaceValue] = subText.split(',');
     if (replaceKey && replaceValue) {
@@ -37,7 +43,7 @@ export function translateText(
   });
 
   // {{t(text)}} → nested translation, swapped for a token
-  textId.match(/(\{\{t\()(.*?)(\)\}\})/g)?.forEach((match, key) => {
+  if (hasT) textId.match(/(\{\{t\()(.*?)(\)\}\})/g)?.forEach((match, key) => {
     const subText = match.replace('{{t(', '').replace(')}}', '');
     replacements['$t' + key + '$'] = translateText(subText, undefined, translations, onMissingKey);
     textToTranslate = textToTranslate.replace('{{t(' + subText + ')}}', '$t' + key + '$');
@@ -52,7 +58,7 @@ export function translateText(
   }
 
   // {{d(cond >> out; … ; >> default)}} → conditional / plural
-  output.match(/(\{\{d\()(.*?)(\)\}\})/g)?.forEach((match) => {
+  if (output.includes('{{d(')) output.match(/(\{\{d\()(.*?)(\)\}\})/g)?.forEach((match) => {
     const subText = match.replace('{{d(', '').replace(')}}', '');
     const cleanText = subText.replace(/\s{2,}/g, ' ');
 
