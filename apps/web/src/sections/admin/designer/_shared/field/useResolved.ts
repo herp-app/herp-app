@@ -2,7 +2,7 @@ import type { IField, IFieldWidget, ILayout, IValues } from 'herp-types';
 import { useMemo } from 'react';
 import { useChange, useSavedSnapshot } from '../save/DesignerSave';
 import { useFieldFromResolver, useWidgetFromResolver } from './FieldResolver';
-import { hydrateField, useStoreSnapshot } from './DesignerStore';
+import { hydrateField, useDesignerStore, useStoreSnapshot } from './DesignerStore';
 
 /**
  * Single source of truth for "look up the latest version of a designer
@@ -37,7 +37,14 @@ export function useResolvedField(
     const saved = useSavedSnapshot<IField>('field', hid);
     const fromResolver = useFieldFromResolver(hid);
     const snapshot = useStoreSnapshot();
+    const store = useDesignerStore();
     return useMemo<IField | undefined>(() => {
+        // Runtime (no designer store, no pending change, no saved snapshot):
+        // the embedded field IS the result. Skipping the hydration walk here
+        // matters — a 500-row table calls this once per cell.
+        if (store === null && change === undefined && saved === undefined) {
+            return loaded;
+        }
         // The store (`fromResolver`) is the single source of truth: every
         // `pushChange` for fields/widgets forwards into it synchronously, and
         // `applySetField` rotates parent `.fields[oldName] → .fields[newName]`
@@ -92,7 +99,7 @@ export function useResolvedField(
         // satisfied from the original embedded shape during the initial
         // render (before `setBaseline` has populated the store).
         return hydrateField(result, snapshot, loaded);
-    }, [change, saved, loaded, fromResolver, hid, snapshot]);
+    }, [change, saved, loaded, fromResolver, hid, snapshot, store]);
 }
 
 /** Resolve an input or display widget by hid. Mirrors `useResolvedField`. */

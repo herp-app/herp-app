@@ -1,6 +1,7 @@
 import type { FieldDesignMode, IFieldWidget, IValues, IView, IViewProps, IViewTable } from "herp-types";
 import type { ViewColumnComponent } from "./viewColumnComponents";
 import { TableCell, TableRow } from "@mui/material";
+import React, { useMemo } from "react";
 import { DisplayProvider } from "../../displays/DisplayContext";
 import FieldDisplay from "../../fields/FieldDisplay";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
@@ -83,7 +84,7 @@ type Props = {
     columnComponents?: ViewColumnComponent[];
 } & IViewProps;
 
-export default function ViewTableRow(props: Props) {
+function ViewTableRow(props: Props) {
     const {view, table, row, disableActions, columnComponents } = props;
     const configuration = useAtomValue(viewConfigAtom);
     const selection = useViewSelection();
@@ -93,12 +94,16 @@ export default function ViewTableRow(props: Props) {
     const leadingColumns = getSyntheticColumns(columnComponents, table.columns, "start");
     const trailingColumns = getSyntheticColumns(columnComponents, table.columns, "end");
 
-    const resolveEntityKey = (fieldName: string): string => {
+    // Field name → entity key, built once per entity instead of a scan of
+    // every entity field for every cell of every row.
+    const entityKeyByName = useMemo(() => {
+        const map = new Map<string, string>();
         for (const [key, field] of Object.entries(configuration.entity.fields)) {
-            if (field.name === fieldName) return key;
+            map.set(field.name, key);
         }
-        return fieldName;
-    };
+        return map;
+    }, [configuration.entity.fields]);
+    const resolveEntityKey = (fieldName: string): string => entityKeyByName.get(fieldName) ?? fieldName;
 
     // Selection mode: a row click toggles the entry (the control does too), a
     // double-click selects and applies it (picker). Otherwise a double-click
@@ -173,3 +178,6 @@ export default function ViewTableRow(props: Props) {
                     </TableRow>
                 </DisplayProvider>
 }
+
+// A row re-renders only when its own props change, not on every render of the body.
+export default React.memo(ViewTableRow);
