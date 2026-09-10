@@ -72,6 +72,14 @@ function EntryDesignerPane({ row, schema, inheritedKeys, allowedFieldTypes, onCo
     const handleEntryChange = useCallback((serialized: IField) => {
         const nextEntry: IField = { ...serialized };
 
+        // The explicit position is not a designer setting: the field
+        // editor does not carry it, so it is taken over from the entry as
+        // stored — a settings edit must never move the row.
+        const storedOrder = (schema[row.key] as { order?: unknown } | undefined)?.order;
+        if ((nextEntry as { order?: unknown }).order === undefined && typeof storedOrder === 'number') {
+            (nextEntry as { order?: number }).order = storedOrder;
+        }
+
         // Refining an inherited entry writes an OWN entry under the inherited
         // key — that shared key ties refinement and original together, so it
         // never rotates (the name setting is omitted for refinements).

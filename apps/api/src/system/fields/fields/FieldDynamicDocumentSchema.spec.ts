@@ -55,6 +55,26 @@ describe("FieldDynamicDocumentSchema", () => {
     });
 
 
+    it("keeps the explicit order of an entry (a map's key order is not a value)", () => {
+        const field = makeField();
+        const value = { width: entry("number", { order: 1 }), material: entry("string", { order: 0 }) };
+
+        const output = field.validate(CREATE, value) as Record<string, IField & { order?: number }>;
+
+        expect(output.width.order).toBe(1);
+        expect(output.material.order).toBe(0);
+        expect(output.width.fieldType).toBe("number");
+    });
+
+
+    it("rejects a non-numeric order", () => {
+        const field = makeField();
+        const value = { width: entry("number", { order: "first" }) };
+
+        expect(() => field.validate(CREATE, value)).toThrow();
+    });
+
+
     it("accepts a repeatable group — a list of a flat document", () => {
         const field = makeField();
         const value = {

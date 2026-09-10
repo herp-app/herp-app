@@ -1,5 +1,6 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { IFieldDynamicDocumentSchema } from 'herp-types';
+import { sortedSchemaEntries } from 'herp-types';
 import type { IEntryRow } from './entryModel';
 import { Box, Button, Divider, FormHelperText, IconButton, List, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -17,7 +18,7 @@ import EntryRow from './EntryRow';
 import EntryDesignerPane from './EntryDesignerPane';
 import TypePickerDialog from './TypePickerDialog';
 import { SortableList } from '../../../../sections/admin/designer/_shared/SortableList';
-import { entrySessionId, regenerateEntryHids, sanitizePastedEntries, SCHEMA_CLIPBOARD_KIND, toKey, UNSUPPORTED_TYPES } from './entryModel';
+import { entrySessionId, nextOwnEntryOrder, regenerateEntryHids, reorderOwnEntries, sanitizePastedEntries, SCHEMA_CLIPBOARD_KIND, toKey, UNSUPPORTED_TYPES } from './entryModel';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 import { copyHerpClipboard, payloadFromPasteEvent } from '../../../../utils/herpClipboard';
 import { useSystemLogMessage } from '../../../systemLogMessages/SystemLogMessagesContext';
@@ -49,7 +50,9 @@ function FieldDynamicDocumentSchemaDefault(
     const { field, path, value, widget, onChange, onFocus, onBlur, focusingUsers, editedUsers, error, errorShow, formConfiguration } = props;
 
     const schema = useMemo<ISchema>(() => (value && typeof value === 'object' ? value : {}), [value]);
-    const entries = useMemo(() => Object.entries(schema), [schema]);
+    // Listed in the EXPLICIT order (`order` per entry) — never by key order,
+    // which neither the sync nor storage keeps (see IDynamicSchemaEntry).
+    const entries = useMemo(() => sortedSchemaEntries(schema), [schema]);
 
     // Rows are identified by their KEY (see IEntryRow): stable across the
     // async parent-schema arrival, and followed explicitly on rename.
@@ -90,7 +93,7 @@ function FieldDynamicDocumentSchemaDefault(
         }
     });
     const inheritedEntries = useMemo(
-        () => Object.entries((parentSchema?.schema ?? {}) as ISchema),
+        () => sortedSchemaEntries((parentSchema?.schema ?? {}) as ISchema),
         [parentSchema],
     );
 
@@ -168,6 +171,8 @@ function FieldDynamicDocumentSchemaDefault(
             name: key,
             label,
             optional: true,
+            // Appended: after every own entry (see IDynamicSchemaEntry.order).
+            order: nextOwnEntryOrder(schema, inheritedKeys),
         };
         // A list needs an item definition from the start (the backend rejects
         // one without), and the items chooser only offers a TYPE SWITCH — it
@@ -185,7 +190,7 @@ function FieldDynamicDocumentSchemaDefault(
         commit({ ...schema, [key]: entry });
         setSelectedKey(key);
         setPickerOpen(false);
-    }, [schema, field.bundle, commit, inheritedEntries]);
+    }, [schema, field.bundle, commit, inheritedEntries, inheritedKeys]);
 
     /** Deletes the OWN entry under `key`. For a refined row that resets it to
      *  the inherited definition — the row itself stays, so selection does too. */
@@ -207,23 +212,16 @@ function FieldDynamicDocumentSchemaDefault(
     }, [commit]);
 
     /**
-     * Reorder of the OWN rows — the map's key order IS the stored order (it
-     * survives validation and storage, and the values form renders it).
+     * Reorder of the OWN rows — stored as an explicit `order` per entry,
+     * renumbered 0..n-1 on every drop. A map's key order would not do: the
+     * collaboration sync diffs values, and a pure key reorder is an empty
+     * patch that never reaches the server (the old order then echoes back).
      * Inherited rows are not sortable here: their order belongs to the parent
      * record, and a refinement keeps the position of what it refines
-     * (composeEffectiveSchema replaces in place), so refined entries simply
-     * keep their current map slot.
+     * (composeEffectiveSchema keeps the inherited slot).
      */
     const reorderOwnRows = useCallback((next: Array<IEntryRow>) => {
-        const nextSchema: ISchema = {};
-        for (const [key, entry] of Object.entries(schema)) {
-            if (inheritedKeys.has(key)) nextSchema[key] = entry;
-        }
-        for (const row of next) {
-            const entry = schema[row.key];
-            if (entry) nextSchema[row.key] = entry;
-        }
-        commit(nextSchema);
+        commit(reorderOwnEntries(schema, inheritedKeys, next.map(row => row.key)));
     }, [schema, inheritedKeys, commit]);
 
     const inheritedRowsList = useMemo(() => rows.filter(row => row.inherited), [rows]);
@@ -256,8 +254,11 @@ function FieldDynamicDocumentSchemaDefault(
         const taken = new Set([...Object.keys(schema), ...inheritedEntries.map(([k]) => k)]);
         const skippedForLimit: Array<string> = [];
         let firstKey: string | undefined;
+        // Pasted entries are appended in the order they were copied in — their
+        // copied `order` values belong to another record's numbering.
+        let order = nextOwnEntryOrder(schema, inheritedKeys);
 
-        for (const [key, entry] of Object.entries(accepted)) {
+        for (const [key, entry] of sortedSchemaEntries(accepted)) {
             if (maxFields !== undefined && Object.keys(next).length >= maxFields) {
                 skippedForLimit.push(key);
                 continue;
@@ -267,7 +268,7 @@ function FieldDynamicDocumentSchemaDefault(
             let suffix = 2;
             while (taken.has(uniqueKey)) uniqueKey = `${base}${suffix++}`;
             taken.add(uniqueKey);
-            next[uniqueKey] = { ...regenerateEntryHids(entry), name: uniqueKey, bundle: field.bundle };
+            next[uniqueKey] = { ...regenerateEntryHids(entry), name: uniqueKey, bundle: field.bundle, order: order++ } as ISchema[string];
             firstKey = firstKey ?? uniqueKey;
         }
 
@@ -289,7 +290,7 @@ function FieldDynamicDocumentSchemaDefault(
                 variant: 'warning',
             }));
         }
-    }, [schema, allowedFieldTypes, maxFields, inheritedEntries, field.bundle, commit, addMessage, t]);
+    }, [schema, allowedFieldTypes, maxFields, inheritedEntries, inheritedKeys, field.bundle, commit, addMessage, t]);
 
     const showError = !!error && errorShow;
     const atLimit = maxFields !== undefined && entries.length >= maxFields;

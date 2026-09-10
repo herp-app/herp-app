@@ -1,5 +1,6 @@
 import type { FieldPath, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { IFieldDynamicDocumentValues } from 'herp-types';
+import { sortSchema } from 'herp-types';
 import { Box, FormHelperText, IconButton, Tooltip, Typography } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
@@ -112,7 +113,9 @@ function FieldDynamicDocumentValuesDefault(
     const schema = useMemo<ISchema | undefined>(() => {
         const effective = resolved?.schema;
         if (!effective || typeof effective !== 'object') return undefined;
-        return Object.keys(effective).length > 0 ? effective : undefined;
+        // Explicit `order` per entry decides the form's field order — the
+        // endpoint already sorts, but key order is not something to rely on.
+        return Object.keys(effective).length > 0 ? sortSchema(effective) : undefined;
     }, [resolved]);
 
     /**

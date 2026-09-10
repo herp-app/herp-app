@@ -1,4 +1,5 @@
-import type { IField, IFieldWidget } from 'herp-types';
+import type { IField, IFieldWidget, ISchema } from 'herp-types';
+import { entryOrder, nextEntryOrder } from 'herp-types';
 import { getHid } from '../../../../utils/helper';
 import { localFieldHid, localWidgetHid } from '../../../../utils/localFieldHid';
 
@@ -113,6 +114,39 @@ export function sanitizePastedEntries(payload: unknown, allowedFieldTypes?: Arra
         }
     }
     return { accepted, dropped };
+}
+
+/**
+ * The manager's own schema map after a drop: the own entries listed in
+ * `orderedKeys` get `order` rewritten to their position 0..n-1 — a real value
+ * change the collaboration patch can carry, unlike a key reorder. Entries
+ * under inherited keys (refinements) are kept untouched: their position
+ * belongs to the parent. Own entries missing from `orderedKeys` keep their
+ * previous `order`. Pure and non-mutating.
+ */
+export function reorderOwnEntries(schema: ISchema, inheritedKeys: Set<string>, orderedKeys: Array<string>): ISchema {
+    const next: ISchema = {};
+    for (const [key, entry] of Object.entries(schema)) {
+        if (inheritedKeys.has(key)) next[key] = entry;
+    }
+    orderedKeys.forEach((key, index) => {
+        const entry = schema[key];
+        if (entry && !inheritedKeys.has(key)) next[key] = { ...entry, order: index } as ISchema[string];
+    });
+    for (const [key, entry] of Object.entries(schema)) {
+        if (!(key in next)) next[key] = entry;
+    }
+    return next;
+}
+
+/** The `order` an entry APPENDED to the own entries gets: one past the
+ *  highest own order (refinements do not count — their order is the parent's). */
+export function nextOwnEntryOrder(schema: ISchema, inheritedKeys: Set<string>): number {
+    const own: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(schema)) {
+        if (!inheritedKeys.has(key) && entryOrder(entry) !== undefined) own[key] = entry;
+    }
+    return nextEntryOrder(own);
 }
 
 /** Machine name derived from a label, used as the schema key of a new entry. */

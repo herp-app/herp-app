@@ -31,3 +31,19 @@ export interface IFieldDynamicDocumentSchema extends IField<IFieldDynamicDocumen
     inheritFrom?: IDynamicSchemaInheritance;
     defaultValue?: ISchema;
 }
+
+/**
+ * One entry of a dynamic schema value. It is an ordinary field definition plus
+ * an EXPLICIT position: the value is a map, and a map's key order is invisible
+ * to the collaboration sync (a JSON Patch cannot express a pure key reorder)
+ * and unreliable through storage round-trips — so the order every reader
+ * sorts by (`sortedSchemaEntries`) is carried on the entry itself.
+ *
+ * `order` is authored by the schema manager: it renumbers its own entries
+ * 0..n-1 on every drop and appends with max+1. Entries without an `order`
+ * (legacy values, configuration-authored defaults) sort AFTER the ordered
+ * ones, in their insertion order.
+ */
+export interface IDynamicSchemaEntry extends IField {
+    order?: number;
+}

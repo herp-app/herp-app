@@ -28,6 +28,39 @@ describe("composeEffectiveSchema", () => {
         assert.equal(result.conflicts.length, 0);
     });
 
+    it("orders inherited entries first by their order, then own additions by theirs, and restamps positions", () => {
+        const inherited: ISchema = {
+            depth: makeField({ fieldType: "number", name: "depth", order: 1 } as Partial<IField> & { fieldType: string }),
+            width: makeField({ fieldType: "number", name: "width", order: 0 } as Partial<IField> & { fieldType: string }),
+        };
+        const own: ISchema = {
+            // An own addition with a LOWER order than the inherited entries still
+            // follows them — inherited and own never interleave.
+            color: makeField({ fieldType: "string", name: "color", order: 0 } as Partial<IField> & { fieldType: string }),
+            // A refinement keeps the slot of what it refines, whatever it states.
+            width: makeField({ fieldType: "number", name: "width", label: "Width (mm)", order: 9 } as Partial<IField> & { fieldType: string }),
+            finish: makeField({ fieldType: "string", name: "finish" }), // unordered: after the ordered own ones
+            weight: makeField({ fieldType: "number", name: "weight", order: 1 } as Partial<IField> & { fieldType: string }),
+        };
+        const result = composeEffectiveSchema(inherited, own);
+        assert.equal(result.conflicts.length, 0);
+        assert.deepEqual(Object.keys(result.schema), ["width", "depth", "color", "weight", "finish"]);
+        assert.deepEqual(
+            Object.values(result.schema).map(entry => (entry as IField & { order?: number }).order),
+            [0, 1, 2, 3, 4],
+        );
+        assert.equal(result.schema.width.label, "Width (mm)");
+    });
+
+    it("passes a schema without any order through unstamped, inherited before own", () => {
+        const inherited: ISchema = { width: makeField({ fieldType: "number", name: "width" }) };
+        const own: ISchema = { color: makeField({ fieldType: "string", name: "color" }) };
+        const result = composeEffectiveSchema(inherited, own);
+        assert.deepEqual(Object.keys(result.schema), ["width", "color"]);
+        assert.deepEqual(result.schema, { ...inherited, ...own });
+        assert.equal("order" in result.schema.width, false);
+    });
+
     it("rejects a fieldType change and keeps the inherited entry", () => {
         const inherited: ISchema = { width: makeField({ fieldType: "number", name: "width" }) };
         const own: ISchema = { width: makeField({ fieldType: "string", name: "width" }) };

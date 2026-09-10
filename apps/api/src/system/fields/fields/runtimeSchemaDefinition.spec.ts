@@ -95,6 +95,21 @@ describe("toRuntimeSchemaDefinition", () => {
         expect(Object.keys(out.dicke.fields?.unit?.items ?? {})).toEqual(["mm"]);
     });
 
+    it("returns the entries sorted by order, unordered ones last, and keeps each order", () => {
+        const schema = {
+            legacy: { type: "field", bundle: BUNDLE, fieldType: "string", name: "legacy", label: "Legacy", optional: true },
+            breite: measureEntry("breite", ["mm"], { order: 1 }),
+            finish: { type: "field", bundle: BUNDLE, fieldType: "string", name: "finish", label: "Finish", optional: true, order: 0 },
+        } as unknown as ISchemaBase;
+        const out = toRuntimeSchemaDefinition(schema, "test") as unknown as Record<string, { order?: number; fields?: unknown }>;
+
+        expect(Object.keys(out)).toEqual(["finish", "breite", "legacy"]);
+        expect(out.finish.order).toBe(0);
+        expect(out.breite.order).toBe(1);
+        expect(out.breite.fields).toBeDefined(); // still hydrated through its field class
+        expect("order" in out.legacy).toBe(false);
+    });
+
     it("passes non-object entries through", () => {
         const schema = { ghost: "Field__string.60225da27a5b7d4bff0bf776" } as unknown as ISchemaBase;
         expect(toRuntimeSchemaDefinition(schema, "test")).toEqual(schema);

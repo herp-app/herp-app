@@ -1,5 +1,6 @@
 import type { IField } from "../IFields.js";
 import type { ISchema } from "../ISchema.js";
+import { entryOrder, sortedSchemaEntries, withPositionalOrder } from "./dynamicSchemaOrder.js";
 
 /** An own entry that overrides an inherited one in a way that is not a narrowing. */
 export interface ISchemaCompositionConflict {
@@ -181,17 +182,29 @@ export function narrowingViolations(inherited: IField, own: IField): Array<Omit<
  * Conflicts are REPORTED, not thrown: the write path rejects them, while a read
  * path stays tolerant — an inherited definition that arrived later must never
  * make an existing record unreadable. On conflict the inherited entry wins.
+ *
+ * ORDER: the result is built in the effective order. Inherited entries come
+ * first, in the inherited `order`; a refinement keeps the slot of what it
+ * refines (its own `order` is not a position among the inherited ones); own
+ * ADDITIONS follow, in their own `order`. Inherited and own entries never
+ * interleave — the parent owns the order of what it defines, the record only
+ * appends. As soon as ANY entry carries an `order`, every entry of the result
+ * gets its `order` restamped to its final position (see `dynamicSchemaOrder`),
+ * so a later sort by `order` and the key order agree; a schema without any
+ * `order` (legacy values) passes through unchanged — its insertion order
+ * already is its effective order.
  */
 export function composeEffectiveSchema(inherited: ISchema | undefined, own: ISchema | undefined): ISchemaComposition {
     const base = inherited ?? {};
     const extra = own ?? {};
     const conflicts: Array<ISchemaCompositionConflict> = [];
 
-    const schema: ISchema = { ...base };
-    for (const [key, definition] of Object.entries(extra)) {
+    const refined: ISchema = {};
+    const added: Array<[string, ISchema[string]]> = [];
+    for (const [key, definition] of sortedSchemaEntries(extra)) {
         const inheritedEntry = base[key];
         if (!inheritedEntry) {
-            schema[key] = definition; // a new entry
+            added.push([key, definition]); // a new entry
             continue;
         }
 
@@ -201,8 +214,15 @@ export function composeEffectiveSchema(inherited: ISchema | undefined, own: ISch
             continue; // inherited wins
         }
 
-        schema[key] = mergeSchemaEntry(inheritedEntry as IField, definition as IField) as ISchema[string];
+        refined[key] = mergeSchemaEntry(inheritedEntry as IField, definition as IField) as ISchema[string];
     }
 
+    const ordered = sortedSchemaEntries(base).map(([key, entry]): [string, ISchema[string]] => [key, refined[key] ?? entry]);
+    const entries = [...ordered, ...added];
+    if (entries.some(([, entry]) => entryOrder(entry) !== undefined)) {
+        return { schema: withPositionalOrder(entries), conflicts };
+    }
+    const schema: ISchema = {};
+    for (const [key, entry] of entries) schema[key] = entry;
     return { schema, conflicts };
 }

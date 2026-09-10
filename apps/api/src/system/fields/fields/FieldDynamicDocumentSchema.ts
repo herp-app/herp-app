@@ -318,11 +318,23 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
                     });
                 }
 
+                // The explicit position (see IDynamicSchemaEntry.order) is
+                // not a field-config key — the type's schemaRaw would reject
+                // it — so it is detached here, checked, and reattached below.
+                const { order: entryOrder, ...entryWithoutOrder } = fieldConfiguration as unknown as Record<string, unknown>;
+                if (entryOrder !== undefined && (typeof entryOrder !== "number" || !Number.isFinite(entryOrder))) {
+                    throw new ValidationError({
+                        path: [...this._path, fieldName, "order"],
+                        message: "must be a number.",
+                        schemaName: this.name,
+                    });
+                }
+
                 // Embedded widget instances (record-authored entries have no
                 // FieldWidget configs) would fail the hid-string pattern of
                 // the type's schemaRaw — extract them first, validate their
                 // own shape, and reattach after the entry passed.
-                const { stripped, widgets } = extractEmbeddedWidgets(fieldConfiguration as unknown as Record<string, unknown>);
+                const { stripped, widgets } = extractEmbeddedWidgets(entryWithoutOrder);
                 for (const embedded of widgets) {
                     const widgetError = validateEmbeddedWidget(embedded.widget);
                     if (widgetError) {
@@ -345,7 +357,8 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
                     });
                 }
 
-                output[fieldName] = reattachEmbeddedWidgets(joiFieldValidation.value as Record<string, unknown>, widgets) as unknown as IField;
+                const validated = reattachEmbeddedWidgets(joiFieldValidation.value as Record<string, unknown>, widgets);
+                output[fieldName] = (entryOrder !== undefined ? { ...validated, order: entryOrder } : validated) as unknown as IField;
                 this._assertStorableEntry(fieldName, output[fieldName]);
             }
         }

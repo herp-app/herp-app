@@ -1,4 +1,5 @@
 import type { ISchema as ISchemaBase } from "herp-types";
+import { sortedSchemaEntries } from "herp-types";
 import type { ISchema as ISchemaInternal } from "../../schemas/ISchema.js";
 import Schema from "../../schemas/Schema.js";
 import { extractEmbeddedWidgets, reattachEmbeddedWidgets } from "./dynamicDocumentEmbeddedWidgets.js";
@@ -18,10 +19,15 @@ import { extractEmbeddedWidgets, reattachEmbeddedWidgets } from "./dynamicDocume
  * path must never blank the whole schema for one bad entry. Embedded widget
  * objects are a rendering concern the constructors reject, so they are
  * detached first and reattached to the hydrated entry.
+ *
+ * The returned map is in the EFFECTIVE order (see `sortedSchemaEntries`): a
+ * client that renders it by key order shows the authored order, and each
+ * entry keeps its explicit `order` — the field classes know no such key and
+ * would drop it, so it is carried across the hydration.
  */
 export function toRuntimeSchemaDefinition(schema: ISchemaBase, name: string): ISchemaBase {
     const out: Record<string, unknown> = {};
-    for (const [key, entry] of Object.entries(schema as Record<string, unknown>)) {
+    for (const [key, entry] of sortedSchemaEntries(schema as Record<string, unknown>)) {
         out[key] = hydrateEntry(key, entry, name);
     }
     return out as ISchemaBase;
@@ -29,12 +35,14 @@ export function toRuntimeSchemaDefinition(schema: ISchemaBase, name: string): IS
 
 function hydrateEntry(key: string, entry: unknown, name: string): unknown {
     if (entry === null || typeof entry !== "object" || Array.isArray(entry)) return entry;
-    const { stripped, widgets } = extractEmbeddedWidgets(entry as Record<string, unknown>);
+    const { order, ...entryWithoutOrder } = entry as Record<string, unknown>;
+    const { stripped, widgets } = extractEmbeddedWidgets(entryWithoutOrder);
     try {
         const definition = new Schema(`${name}__${key}`, { generateHid: false })
             .load({ [key]: stripped } as unknown as ISchemaInternal)
             .getDefinition()[key] as unknown as Record<string, unknown>;
-        return reattachEmbeddedWidgets(definition, widgets);
+        const hydrated = reattachEmbeddedWidgets(definition, widgets);
+        return order !== undefined ? { ...hydrated, order } : hydrated;
     } catch {
         return entry;
     }
