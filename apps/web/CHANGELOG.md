@@ -1,5 +1,24 @@
 # web
 
+## 0.7.2
+
+### Patch Changes
+
+-   ed3fd60: 🔗 "Used in" on assets and records lists references from specifications (dynamic document values) and from fields nested inside document fields; previously it said "No usages found" while deletion was still blocked. Usages you are not allowed to read are reported as a hidden remainder instead of vanishing.
+-   ea23303: ⚡ `BaseCollection.values` returns the live values (typed readonly) instead of a deep clone on every access; `cloneValues()` stays the explicit copy. Every domain class already read its values without a clone — the plain BaseCollections that still cloned were the throwaway results of `Schema.build` and `SchemaStarter.build`, so every content build, every nested document validation and every Field construction copied its whole output once just to read it.
+-   7824597: ✍️ Typing in a shared form over a slow connection no longer loses characters: what you typed in the last seconds, and the field you are in, outrank a late collaboration snapshot, and a resync can no longer switch that protection off for the rest of the session.
+-   1149f92: 📅 Typing or deleting the year in date fields works again — the picker no longer snaps back to the old value while you type, a cleared date really clears the field, and a half-typed date is only stored once it is complete.
+    🌍 The date input format and the date-time display format come from the translation strings `dateInputFormat` and `dateTimeFormat` (date-fns tokens, like `decimalSeparator`), so a language can use its own notation; the picker mask is derived from the input format. Unset keys keep `dd.MM.yyyy` / `dd.MM.yyyy HH:mm`.
+-   3e2171e: ⚡ Document and block fields build their validation schema once per instance (per branch for blocks) and only re-stamp its path per call, instead of rebuilding it — every sub-field through getFieldInstance and Joi — on every validation of every read that arrived without a SchemaCache: single-record reads, reference resolution, deletes.
+-   b7c4d8b: 🧾 Specifications and attributes on product and variant displays now show their real values — measures with unit symbol, references and files as the linked record or file tile — instead of `[object Object]` or raw ids, in the order the specification defines.
+-   43cd3b3: ↕️ Reordering the fields of a record-authored specification by drag and drop is kept — the position is now stored explicitly on each entry instead of being read from the map's key order, which the collaboration sync could not carry, so the old order no longer snaps back.
+-   7414b50: 🧹 Silence two dev-console warnings in input widgets: escape the number widget's HTML `pattern` for the `v` regex flag and pass the Autocomplete tag `key` to `<Chip>` explicitly instead of spreading it.
+-   b7c4d8b: 🗂️ Asset metadata and other key/value fields render as a key → value list (nested entries expand into their own rows) instead of `[object Object]`; table cells and timelines show them as `key: value` text.
+-   c98b198: ⚡ Calculation results in the command palette (⌘K) appear instantly — local sources such as the calculator and menu navigation no longer wait for the record search to answer.
+-   5e67e01: 🔍 Search indexes are created at boot for every search-enabled entity (and again after an entity configuration changes). An entity that was just made search-enabled no longer breaks the federated content search for every other type until someone reindexes — a type without an index is simply left out of the query until its first reindex fills it.
+-   58aca30: 🕒 Several quick saves of a record by the same person now collapse into one version instead of one entry per save; the surviving version keeps the snapshot of the last save and describes the whole edit.
+    ⚙️ The version squash window is configurable per entity (`versionSquashWindowMinutes`, 0 keeps every save) and has a system default (`app.versions.squashWindowMinutes`, 10 minutes).
+
 ## 0.7.1
 
 ### Patch Changes
