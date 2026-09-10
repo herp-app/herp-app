@@ -32,6 +32,7 @@ import FieldMeasureDefault from "./measure/FieldMeasureDefault";
 import FieldPercentageDefault from "./percentage/FieldPercentageDefault";
 import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
 import FieldPhoneDefault from "./phone/FieldPhoneDefault";
+import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
 
 // {FieldType}{?SubfieldType}{ViewWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -52,6 +53,7 @@ const Widgets: {[key: string]: any} = {
     FieldDynamicDocumentValuesDefault: FieldDynamicDocumentValuesDefault,
     FieldDynamicDocumentSchemaDefault: FieldDynamicDocumentSchemaDefault,
     FieldVocabularyDefault: FieldVocabularyDefault,
+    FieldKeyValueDefault,
 }
 
 const WidgetsById: {[key: string]: any} = {
@@ -125,6 +127,9 @@ const WidgetsById: {[key: string]: any} = {
 
     // Vocabulary
     "FieldWidgetType.6a8c5e12957ed61ad61a5739": FieldVocabularyDefault,
+
+    // Key value
+    "FieldWidgetType.68123a01b3f4e7a1c0d6a002": FieldKeyValueDefault,
 }
 
 export function getDisplayWidgetById (id: string): any | undefined {

@@ -1,6 +1,7 @@
 import type { IField } from "herp-types";
 import { toStringUnits } from "./number/FieldNumberUnits";
 import { getHid } from "../../../utils/helper";
+import { stringifyKeyValueMap } from "./keyValue/keyValueModel";
 
 export type toStringConversion = (
     value: unknown,
@@ -29,6 +30,7 @@ const conversionByFieldType: {[key: string]: toStringConversion} = {
         const symbol = measure.unit ? unitField?.itemsMeta?.[measure.unit]?.symbol : undefined;
         return `${measure.amount} ${typeof symbol === "string" ? symbol : measure.unit ?? ""}`.trim();
     },
+    keyValue: (value) => stringifyKeyValueMap(value),
 }
 
 // Register all toStringConversion functions for each widgetType

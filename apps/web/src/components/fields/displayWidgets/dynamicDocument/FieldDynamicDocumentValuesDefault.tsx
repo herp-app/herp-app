@@ -1,10 +1,11 @@
-import type { DisplayLabelMode, FieldDisplayVariant, IFieldDynamicDocumentValues, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import type { DisplayLabelMode, FieldDisplayVariant, IField, IFieldDynamicDocumentValues, IFieldsDisplayDefaultConfiguration, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import { Box } from '@mui/system';
 import { useAtomValue } from 'jotai';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T, { useT } from '../../../translation/Translation';
 import { displayStateAtom } from '../../../displays/DisplayContext';
+import FieldDisplay from '../../FieldDisplay';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { getHid } from '../../../../utils/helper';
@@ -28,13 +29,39 @@ function stringifyEntryValue(value: unknown, t: (key: string) => string): string
     return String(value);
 }
 
+/** An entry without anything to show: unset, or a cleared list (e.g. no files). */
+function isEmptyEntry(value: unknown): boolean {
+    return value === undefined || value === null || (Array.isArray(value) && value.length === 0);
+}
+
+/** A resolved schema entry the field dispatch can work with. */
+function isRenderableField(entry: unknown): entry is IField {
+    return entry !== null && typeof entry === 'object' && typeof (entry as { fieldType?: unknown }).fieldType === 'string';
+}
+
 /**
- * Displays stored dynamic values as "label: value" lines. Labels come from the
- * effective schema of the record the sibling reference points at — the same
- * server resolution the input widget uses, read from the surrounding
+ * Display keys in the order of the resolved schema (the authored order),
+ * followed by stored keys the schema no longer knows — those still belong to
+ * the record and must not vanish silently.
+ */
+function orderEntryKeys(value: Record<string, unknown>, schema: ISchema | undefined): Array<string> {
+    const stored = Object.keys(value).filter((key) => key !== '_hid' && !isEmptyEntry(value[key]));
+    if (!schema) return stored;
+    const known = Object.keys(schema).filter((key) => stored.includes(key));
+    const orphaned = stored.filter((key) => !(key in schema));
+    return [...known, ...orphaned];
+}
+
+/**
+ * Displays stored dynamic values one entry per line. Each entry renders
+ * through the regular field dispatch (`FieldDisplay`) with the entry's field
+ * from the effective schema of the record the sibling reference points at —
+ * the same server resolution the input widget uses, read from the surrounding
  * DisplayProvider's host values (a table row and a full display both provide
- * them). Without a resolvable source the keys stand in, so stored records
- * stay readable.
+ * them). So measures show their unit symbol, references and assets resolve
+ * their hids, lists render as tiles. Until that schema is resolved (or for a
+ * key it no longer contains) the raw value stands in as text, so stored
+ * records stay readable.
  */
 function FieldDynamicDocumentValuesDefault(props: IFieldsDisplayWidgetProps<IValues | undefined, IFieldDynamicDocumentValues, IFieldWidget<IConfiguration>>) {
     const t = useT();
@@ -52,10 +79,19 @@ function FieldDynamicDocumentValuesDefault(props: IFieldsDisplayWidgetProps<IVal
             ? `/content/${sourceBundle}/${sourceEntity}/${sourceHid}/schema/${source.schemaField}`
             : undefined,
     );
+    const schema = resolved?.schema;
 
-    const entries = Object.entries(value ?? {})
-        .filter(([key, entryValue]) => key !== '_hid' && entryValue !== undefined && entryValue !== null);
-    const hasValue = entries.length > 0;
+    const values: Record<string, unknown> = value ?? {};
+    const keys = orderEntryKeys(values, schema);
+    const hasValue = keys.length > 0;
+
+    // Every entry is one "Label: value" line — its own label inline, no box
+    // framing, so the block reads like the definition list it replaced.
+    const entryDisplay: IFieldsDisplayDefaultConfiguration = {
+        ...display,
+        displayLabel: 'inline',
+        fieldDesign: 'none',
+    };
 
     return (
         <div>
@@ -67,8 +103,25 @@ function FieldDynamicDocumentValuesDefault(props: IFieldsDisplayWidgetProps<IVal
                 inlineVariant={effectiveVariant}
             >
                 <Box>
-                    {entries.map(([key, entryValue]) => {
-                        const label = (resolved?.schema?.[key] as { label?: string } | undefined)?.label ?? key;
+                    {keys.map((key) => {
+                        const entryValue = values[key];
+                        const entryField = schema?.[key];
+                        if (isRenderableField(entryField)) {
+                            // FieldDisplay resolves an embedded widget object or a
+                            // hid itself, so the narrower prop type is fine.
+                            const entryWidget = entryField.defaultDisplayWidget as IFieldWidget | undefined;
+                            return (
+                                <Box key={key}>
+                                    <FieldDisplay
+                                        field={entryField}
+                                        display={entryDisplay}
+                                        value={entryValue}
+                                        widget={entryWidget}
+                                    />
+                                </Box>
+                            );
+                        }
+                        const label = (entryField as { label?: string } | undefined)?.label ?? key;
                         return <Typography key={key} variant={effectiveVariant} component="div">
                             <T>{label}</T>: {stringifyEntryValue(entryValue, t)}
                         </Typography>;
