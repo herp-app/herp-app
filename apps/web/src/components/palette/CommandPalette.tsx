@@ -39,8 +39,8 @@ export default function CommandPalette() {
     const [query, setQuery] = useState("");
     const [bySource, setBySource] = useState<ItemsBySource>({});
     const items = useMemo(() => flattenBySource(bySource, getPaletteSources()), [bySource]);
-    /** Type filter (`bundle__entity`), one at a time; unset shows the per-type mix. */
-    const [activeType, setActiveType] = useState<string | undefined>(undefined);
+    /** Type filter (`bundle__entity` keys), any combination; empty shows the per-type mix. */
+    const [activeTypes, setActiveTypes] = useState<string[]>([]);
     /** Hit count per type reported by the last unfiltered search — the chips. */
     const [typeCounts, setTypeCounts] = useState<Record<string, number>>({});
     const [selected, setSelected] = useState(0);
@@ -78,7 +78,7 @@ export default function CommandPalette() {
         if (open && Date.now() - lastQueryTs.current > RECENT_MS) {
             setQuery("");
             setBySource({});
-            setActiveType(undefined);
+            setActiveTypes([]);
             setTypeCounts({});
             setSelected(0);
         }
@@ -89,15 +89,15 @@ export default function CommandPalette() {
     // A new query starts unfiltered: the type chips belong to the previous results.
     const changeQuery = (value: string) => {
         setQuery(value);
-        setActiveType(undefined);
+        setActiveTypes([]);
         setTypeCounts({});
     };
 
     // Reset selection when the type filter changes.
-    useEffect(() => { setSelected(0); }, [activeType]);
+    useEffect(() => { setSelected(0); }, [activeTypes]);
 
     // Keep the keyboard-selected row scrolled into view.
-    useEffect(() => { selectedRef.current?.scrollIntoView({ block: "nearest" }); }, [selected, items, activeType]);
+    useEffect(() => { selectedRef.current?.scrollIntoView({ block: "nearest" }); }, [selected, items, activeTypes]);
 
     // Search across sources. Every answer is merged in per source id (replacing
     // that source's previous items) and only accepted while `id` is still the
@@ -115,7 +115,7 @@ export default function CommandPalette() {
             setLoading(false);
             return;
         }
-        const ctx: PaletteCtx = { ...ctxRef.current, types: activeType ? [activeType] : undefined };
+        const ctx: PaletteCtx = { ...ctxRef.current, types: activeTypes.length > 0 ? activeTypes : undefined };
         const publish = (source: PaletteSource, answer: PaletteSourceAnswer) => {
             if (reqId.current !== id) {
                 return;
@@ -171,18 +171,18 @@ export default function CommandPalette() {
             });
         }, delay);
         return () => clearTimeout(timer);
-    }, [query, open, activeType]);
+    }, [query, open, activeTypes]);
 
     // Type chips: every type with hits, from the per-type totals of the search
     // (not the hits on the page — one large type could fill that on its own).
     const typeChips = useMemo(() => deriveTypeChips(typeCounts), [typeCounts]);
 
     // Apply the active type filter to records (navigation is unaffected). The
-    // filtered search answers with that type only; until it does, the mix is
+    // filtered search answers with those types only; until it does, the mix is
     // narrowed client-side so the choice shows at once.
     const visible = useMemo(() => items.filter((item) =>
-        item.group !== "Records" || !activeType || item.type === activeType,
-    ), [items, activeType]);
+        item.group !== "Records" || activeTypes.length === 0 || (item.type !== undefined && activeTypes.includes(item.type)),
+    ), [items, activeTypes]);
 
     const groups = useMemo(() => {
         const map = new Map<string, PaletteItem[]>();
@@ -194,8 +194,9 @@ export default function CommandPalette() {
         return [...map.entries()];
     }, [visible]);
 
+    // Chips combine: each click adds or removes one type from the filter.
     const toggleType = (type: string) => {
-        setActiveType((prev) => (prev === type ? undefined : type));
+        setActiveTypes((prev) => (prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type]));
     };
 
     const run = (item?: PaletteItem) => {
@@ -258,7 +259,7 @@ export default function CommandPalette() {
                             key={chip.type}
                             type={chip.type}
                             count={chip.count}
-                            active={activeType === chip.type}
+                            active={activeTypes.includes(chip.type)}
                             onClick={() => toggleType(chip.type)}
                         />
                     ))}

@@ -29,8 +29,9 @@ interface SearchResponse {
  *
  * Without a type filter the search runs per type (`perType`): every type gets
  * its share of the page and the response carries a total per type, which the
- * palette turns into its type chips. With a type filter (`ctx.types`) the full
- * ranked page of those types is fetched instead.
+ * palette turns into its type chips. With exactly one type selected the full
+ * ranked page of that type is fetched; several selected types are searched per
+ * type again, restricted to the selection.
  */
 export const recordsSource: PaletteSource = {
     id: "records",
@@ -40,9 +41,11 @@ export const recordsSource: PaletteSource = {
             return { items: [] };
         }
         const types = (ctx.types ?? []).map(toSearchType).filter((type): type is string => type !== undefined);
-        const body = types.length > 0
+        // One selected type gets its full ranked page; several selected types
+        // (or none) share the page per type so no single one crowds out the rest.
+        const body = types.length === 1
             ? { q: query, types, limit: RECORD_LIMIT }
-            : { q: query, limit: RECORD_LIMIT, perType: PER_TYPE };
+            : { q: query, ...(types.length > 1 ? { types } : {}), limit: RECORD_LIMIT, perType: PER_TYPE };
         let hits: SearchHit[] = [];
         let displays: Record<string, string> = {};
         let typeCounts: Record<string, number> | undefined;
