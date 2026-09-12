@@ -4,7 +4,7 @@ import type { IValues } from '../system/fields/BaseCollection.js';
 import SchemaBase from '../system/schemas/SchemaBase.js';
 import * as Configs from '../serverconfig/index.js';
 import type { IDataConfiguration } from '../serverconfig/index.js';
-import { alterValueByKeyName, consoleError, consoleLog, deepOmit, isOfType } from '../system/utils/helper.js';
+import { consoleError, consoleLog, deepOmit, isOfType, rewriteRegexOperators } from '../system/utils/helper.js';
 import { eachFieldDeep, eachFieldValueDeep } from '../system/schemas/SchemaUtils.js';
 import _ from 'lodash';
 import HerpId from '../system/utils/idProvider/IdProvider.js';
@@ -554,9 +554,8 @@ class MongoAdapter implements StorageAdapter {
         }
 
         const fQueryWithoutText = _.omit(fQuery, ["$text"]);
-        const fQueryWithCorrectRegex = alterValueByKeyName(fQueryWithoutText, ["$regex"], (key, value) => {
-            return new RegExp(value.toString(), "gi");
-        });
+        // `{ $regex, $options }` → RegExp (flags folded in), see rewriteRegexOperators.
+        const fQueryWithCorrectRegex = rewriteRegexOperators(fQueryWithoutText);
 
         // The lookups used to run before the whole $match, so every backwards
         // reference was joined for every document of the collection and only

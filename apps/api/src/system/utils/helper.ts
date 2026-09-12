@@ -215,3 +215,36 @@ export function generateChecksum(object) {
     hash.update(jsonString);
     return hash.digest('hex');
 }
+
+/**
+ * Rewrite every `{ $regex, $options? }` operator object in a query into a
+ * `RegExp` for the Mongo driver. The portable filter shape carries the flags
+ * as a sibling `$options` string; a RegExp already carries its flags, and Mongo
+ * rejects a query that has both ("options set in both $regex and $options"),
+ * so the flags move into the RegExp and `$options` is dropped. Without
+ * `$options` the match is case-insensitive, as it always was. Operands that are
+ * already a RegExp pass through unchanged.
+ */
+export function rewriteRegexOperators(obj: IValues): IValues {
+    const DEFAULT_FLAGS = "i";
+    function runner(value: unknown): unknown {
+        if (Array.isArray(value)) {
+            return value.map(runner);
+        }
+        if (!_.isObject(value) || value.constructor !== Object) {
+            return value;
+        }
+        const record = value as Record<string, unknown>;
+        if ("$regex" in record) {
+            const { $regex, $options, ...rest } = record;
+            const rewritten = Object.fromEntries(Object.entries(rest).map(([key, entry]) => [key, runner(entry)]));
+            if ($regex instanceof RegExp) {
+                return { ...rewritten, $regex };
+            }
+            const flags = typeof $options === "string" && $options.length > 0 ? $options : DEFAULT_FLAGS;
+            return { ...rewritten, $regex: new RegExp(String($regex), flags) };
+        }
+        return Object.fromEntries(Object.entries(record).map(([key, entry]) => [key, runner(entry)]));
+    }
+    return runner(obj) as IValues;
+}
