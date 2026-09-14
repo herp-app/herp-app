@@ -9,6 +9,9 @@ import {
     referenceOptionValue,
     searchableLabelFields,
     withRawValueOption,
+    withoutFallbackConditions,
+    parseFillFields,
+    fillValuesFromItem,
     type ReferenceOption,
 } from "./referenceWidgetHelpers";
 
@@ -247,5 +250,79 @@ describe("buildReferenceSearchFilter", () => {
             { name: "a.b three", label: "Layout" },
         ];
         expect(new Query(filter?.fields ?? {}).find(docs).count()).toBe(1);
+    });
+});
+
+// ── withoutFallbackConditions (unresolved pills drop their condition) ───────
+
+describe("withoutFallbackConditions", () => {
+    it("drops the condition whose pill fell back to an empty value and lifts the filter entirely when nothing is left", () => {
+        // No product picked yet: `product == ""` would match nothing — the
+        // picker must list every variant instead.
+        const filter = { fields: { product: { $eq: "" } } };
+        expect(withoutFallbackConditions(filter, [["fields", "product", "$eq"]])).toBeUndefined();
+    });
+
+    it("keeps the other conditions and the resolved ones", () => {
+        const filter = { fields: { product: { $eq: "" }, lifecycle: { $eq: "active" } } };
+        expect(withoutFallbackConditions(filter, [["fields", "product", "$eq"]])).toEqual({ fields: { lifecycle: { $eq: "active" } } });
+    });
+
+    it("leaves a fallback that resolved to a real default in place", () => {
+        const filter = { fields: { lifecycle: { $eq: "active" } } };
+        expect(withoutFallbackConditions(filter, [["fields", "lifecycle", "$eq"]])).toEqual(filter);
+    });
+
+    it("prunes an emptied $or branch and does not mutate the input", () => {
+        const filter = { fields: { $or: [{ product: { $eq: "" } }, { customer: { $eq: "c1" } }] } };
+        const before = JSON.stringify(filter);
+        expect(withoutFallbackConditions(filter, [["fields", "$or", "0", "product", "$eq"]])).toEqual({ fields: { $or: [{ customer: { $eq: "c1" } }] } });
+        expect(JSON.stringify(filter)).toBe(before);
+    });
+
+    it("passes the filter through untouched without fallback paths", () => {
+        const filter = { fields: { product: { $eq: "p1" } } };
+        expect(withoutFallbackConditions(filter, undefined)).toBe(filter);
+        expect(withoutFallbackConditions(undefined, [])).toBeUndefined();
+    });
+});
+
+// ── fillFields (sibling fields from the selected item) ─────────────────────
+
+describe("parseFillFields", () => {
+    it("parses target=source pairs separated by lines or commas, source defaulting to the target", () => {
+        expect(parseFillFields("product=product\n customer = owner.customer ,, title")).toEqual([
+            { target: ["product"], source: "product" },
+            { target: ["customer"], source: "owner.customer" },
+            { target: ["title"], source: "title" },
+        ]);
+    });
+    it("is empty for a missing configuration", () => {
+        expect(parseFillFields(undefined)).toEqual([]);
+        expect(parseFillFields("  ")).toEqual([]);
+    });
+});
+
+describe("fillValuesFromItem", () => {
+    const mappings = parseFillFields("product=product,note=notes.text");
+
+    it("writes the item's values to the sibling paths of the reference field", () => {
+        const item: IValues = { _hid: "Content__masterdata__productVariant.1", product: "Content__masterdata__product.9", notes: { text: "hi" } };
+        expect(fillValuesFromItem(item, mappings, ["productPositions", "0", "variant"])).toEqual([
+            { fieldPath: ["productPositions", "0", "product"], value: "Content__masterdata__product.9" },
+            { fieldPath: ["productPositions", "0", "note"], value: "hi" },
+        ]);
+    });
+
+    it("skips values the item does not carry (the target keeps what it has)", () => {
+        const item: IValues = { _hid: "Content__masterdata__productVariant.1", notes: {} };
+        expect(fillValuesFromItem(item, mappings, ["variant"])).toEqual([]);
+    });
+
+    it("reduces a populated reference to its hid", () => {
+        const item: IValues = { _hid: "Content__masterdata__productVariant.1", product: { _hid: "Content__masterdata__product.9", title: "P" } };
+        expect(fillValuesFromItem(item, parseFillFields("product"), ["variant"])).toEqual([
+            { fieldPath: ["product"], value: "Content__masterdata__product.9" },
+        ]);
     });
 });

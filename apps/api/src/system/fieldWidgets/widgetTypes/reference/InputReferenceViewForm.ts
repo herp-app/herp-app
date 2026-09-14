@@ -69,6 +69,15 @@ const InputReferenceViewForm: IFieldWidgetType = {
             },
             optional: true,
         },
+        fillFields: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "fillFields",
+            label: "Fill fields from selection",
+            description: "Sibling fields to fill from the selected item, one `target=source` pair per line or comma (e.g. `product=product` on a variant picker sets the position's product from the variant). Values the item does not carry are left untouched.",
+            optional: true,
+        },
     }
 };
 

@@ -46,3 +46,20 @@ describe('resolveContextDetailed (delegates to shared resolveContextValue)', () 
         expect(resolve('{{context(nope:/x;defaultValue:fb)}}')).toBe('fb');
     });
 });
+
+describe('resolveContextDetailed fallback paths', () => {
+    it('reports the leaf paths whose pill fell back, alongside usedFallback', () => {
+        const out = resolveContextDetailed(
+            { _hid: '', fields: { product: { $eq: '{{context(contentValues:/missing;defaultValue:)}}' }, name: { $eq: '{{context(contentValues:/name)}}' } } } as unknown as IValues,
+            ctx,
+        );
+        expect(out.usedFallback).toBe(true);
+        expect(out.fallbackPaths).toEqual([['fields', 'product', '$eq']]);
+        expect((out.resolved as Record<string, Record<string, Record<string, string>>>).fields.name.$eq).toBe('Ada');
+    });
+    it('reports no fallback paths when everything resolves', () => {
+        const out = resolveContextDetailed({ _hid: '', t: '{{context(contentValues:/name)}}' } as unknown as IValues, ctx);
+        expect(out.usedFallback).toBeUndefined();
+        expect(out.fallbackPaths).toEqual([]);
+    });
+});

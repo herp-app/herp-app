@@ -14,10 +14,15 @@ import { selectAtom } from "jotai/utils";
 export interface IResolveContextResult {
     resolved: IValues;
     usedFallback?: boolean;
+    /** Leaf paths (inside `resolveValues`) whose template fell back to its
+     *  `defaultValue:` — lets a caller treat "could not resolve" per leaf,
+     *  e.g. drop that one filter condition instead of blocking the list. */
+    fallbackPaths?: FieldPath[];
 }
 
 export function resolveContextDetailed(resolveValues: IValues, context: IDataContextState, currentPosition?: FieldPath): IResolveContextResult {
     let usedFallback: boolean | undefined;
+    const fallbackPaths: FieldPath[] = [];
 
     const resolverContext: ResolverContext = {
         // Feed the loaded translation strings so `translate` pills resolve
@@ -69,7 +74,10 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
         // String Value to resolve
         if (typeof value === "string") {
             const result = resolveTemplateDetailed(value, resolverContext);
-            if (result.usedFallback) usedFallback = true;
+            if (result.usedFallback) {
+                usedFallback = true;
+                fallbackPaths.push(path);
+            }
             return result.value;
         }
 
@@ -77,7 +85,7 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
         return value;
     };
 
-    return { resolved: runner(resolveValues) as IValues, usedFallback };
+    return { resolved: runner(resolveValues) as IValues, usedFallback, fallbackPaths };
 }
 
 export function resolveContext(resolveValues: IValues, context: IDataContextState, currentPosition?: FieldPath): IValues {
@@ -88,6 +96,7 @@ interface IResolverResult<T extends IValues> {
     resolved: T | undefined,
     error: string | undefined,
     usedFallback?: boolean,
+    fallbackPaths?: FieldPath[],
 }
 
 interface IResolveOptions {
@@ -143,7 +152,7 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
                 const merged: IDataContextState = { _hid: "", owner: {} as IDataContextState["owner"], root: false, data };
                 try {
                     const out = resolveContextDetailed(stableResolve, merged, stablePosition);
-                    return { resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback };
+                    return { resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback, fallbackPaths: out.fallbackPaths };
                 } catch (e: any) {
                     return { resolved: undefined, error: e.message };
                 }

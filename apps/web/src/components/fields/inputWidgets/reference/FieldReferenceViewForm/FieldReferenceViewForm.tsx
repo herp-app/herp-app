@@ -3,7 +3,7 @@ import { InputAdornment, FormGroup, FormHelperText, Typography, CircularProgress
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
 import { Box } from '@mui/system';
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import T, { useT } from '../../../../translation/Translation';
 import EditIcon from '@mui/icons-material/Edit';
@@ -18,6 +18,7 @@ import useContentById from '../../../../../utils/useContentById';
 import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
+import { fillValuesFromItem, parseFillFields, withoutFallbackConditions } from '../referenceWidgetHelpers';
 
 export interface ReferenceOption {
     name: string;
@@ -31,6 +32,9 @@ export interface IFieldReferenceViewFormConfiguration extends IValues {
     editForm?: string;
     labelField?: string;
     hideLabel?: boolean;
+    /** `target=source` pairs (line/comma separated): sibling fields filled
+     *  from the selected item, e.g. `product=product` on a variant picker. */
+    fillFields?: string;
 }
 
 function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceViewFormConfiguration>>) {
@@ -56,10 +60,16 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     // embedded position) needs this field's own position. The resolved filter
     // goes into the select view as an always-appended base filter; while it
     // cannot resolve (the pill's `error:` case, e.g. no product picked yet) the
-    // list is BLOCKED instead of silently unfiltered.
-    const {resolved: resolvedReferenceFilter, error: referenceFilterError} = useDataContextResolver(
+    // list is BLOCKED instead of silently unfiltered. A pill with an EMPTY
+    // `defaultValue:` instead drops just its condition — the list is then
+    // unfiltered on purpose (pick a variant without choosing the product).
+    const {resolved: resolvedReferenceFilter, error: referenceFilterError, fallbackPaths} = useDataContextResolver(
         field.reference?.filter ? JSON.parse(field.reference.filter) : undefined,
         { currentPosition: path },
+    );
+    const effectiveReferenceFilter = useMemo(
+        () => withoutFallbackConditions(resolvedReferenceFilter, fallbackPaths),
+        [resolvedReferenceFilter, fallbackPaths],
     );
     const [populate, setPopulate] = React.useState<string[]>([]);
     const {data: loadedOption, refetch: reloadOption, isLoading} = useContentById(value ? value : undefined, {populate});
@@ -88,6 +98,20 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
         }
         reloadOption();
     }, [value, reloadOption, fieldValue]);
+
+    // `fillFields`: after a selection in the modal, once the selected item is
+    // loaded, its configured values go to the sibling fields (the variant's
+    // product fills the position's product). Only user selections fill —
+    // never a value that merely arrived with the record.
+    const fillMappings = useMemo(() => parseFillFields(widget?.configuration?.fillFields), [widget?.configuration?.fillFields]);
+    const pendingFill = useRef<string | undefined>(undefined);
+    useEffect(() => {
+        if (!pendingFill.current || !loadedOption || getHid(loadedOption) !== pendingFill.current) return;
+        pendingFill.current = undefined;
+        for (const write of fillValuesFromItem(loadedOption, fillMappings, path)) {
+            onChange(write.value, write.fieldPath);
+        }
+    }, [loadedOption, fillMappings, path, onChange]);
 
     // When content updates then reload new values
     useSystemEvents(["content"], ["update"], (updateEvent) => {
@@ -176,10 +200,11 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
             onChange={(val) => {
                 setOpenAction(undefined);
                 onBlur(val ? val : null);
+                pendingFill.current = val && fillMappings.length > 0 ? val : undefined;
                 onChange(val);
             }}
             value={value ? value : undefined}
-            referenceFilter={field.reference?.filter && !referenceFilterError ? resolvedReferenceFilter : undefined}
+            referenceFilter={field.reference?.filter && !referenceFilterError ? effectiveReferenceFilter : undefined}
             referenceFilterError={referenceFilterError}
         />
     </>

@@ -1,5 +1,6 @@
-import type { IFilter, IFilterFields, IValues } from 'herp-types';
+import type { FieldPath, IFilter, IFilterFields, IValues } from 'herp-types';
 import { escapeRegexLiteral } from 'herp-types';
+import { get, isPlainObject } from 'lodash';
 import { getHid, getLabelKey } from '../../../../utils/helper';
 
 /**
@@ -148,4 +149,98 @@ export function withRawValueOption(options: ReferenceOption[], value: string | n
         return options;
     }
     return [...options, { name: value, value, key: value, visible: true }];
+}
+
+// ── Reference filter: drop conditions whose pill could not resolve ─────────
+
+const isEmptyLeaf = (value: unknown): boolean => value === undefined || value === null || value === "";
+
+/**
+ * Removes the filter conditions whose context pill fell back (their leaf
+ * resolved to an EMPTY `defaultValue:`), then prunes the now-empty parents.
+ * A `{"product": {"$eq": "{{context(formValues:/product;defaultValue:)}}"}}`
+ * without a product picked yet thus becomes "no condition" — the picker lists
+ * everything instead of matching `product == ""` (nothing). Pills with an
+ * `error:` fallback never get here: they throw and the list stays blocked.
+ * Returns undefined when no condition is left at all.
+ */
+export function withoutFallbackConditions<T extends Record<string, unknown>>(filter: T | undefined, fallbackPaths: FieldPath[] | undefined): T | undefined {
+    if (!filter) return undefined;
+    if (!fallbackPaths || fallbackPaths.length === 0) return filter;
+    const copy = JSON.parse(JSON.stringify(filter)) as T;
+    for (const path of fallbackPaths) {
+        if (path.length === 0 || !isEmptyLeaf(get(copy, path))) continue;
+        deleteAndPrune(copy, path);
+    }
+    const fields = (copy as { fields?: unknown }).fields;
+    const hasFields = isPlainObject(fields) && Object.keys(fields as object).length > 0;
+    const hasOther = Object.keys(copy).some((key) => key !== "fields" && key !== "_hid");
+    return hasFields || hasOther ? copy : undefined;
+}
+
+/** Deletes the leaf at `path` and every parent that became empty by it. */
+function deleteAndPrune(root: Record<string, unknown>, path: FieldPath): void {
+    for (let depth = path.length; depth > 0; depth--) {
+        const parentPath = path.slice(0, depth - 1);
+        const key = path[depth - 1];
+        const parent: unknown = parentPath.length === 0 ? root : get(root, parentPath);
+        if (Array.isArray(parent)) {
+            parent.splice(Number(key), 1);
+            if (parent.length > 0) return;
+        } else if (isPlainObject(parent)) {
+            delete (parent as Record<string, unknown>)[String(key)];
+            if (Object.keys(parent as object).length > 0) return;
+        } else {
+            return;
+        }
+        if (parentPath.length === 0) return;
+    }
+}
+
+// ── Fill sibling fields from the selected item ─────────────────────────────
+
+export interface IFillFieldMapping {
+    /** Target field path relative to the reference field's parent (dot notation split). */
+    target: string[];
+    /** Key (dot path) on the selected item to read; defaults to the target key. */
+    source: string;
+}
+
+/**
+ * Parses the widget's `fillFields` configuration: one `target=source` pair per
+ * line or comma, `source` optional (same key as the target). Whitespace and
+ * empty entries are ignored, so `product` alone means `product=product`.
+ */
+export function parseFillFields(configuration: string | undefined): IFillFieldMapping[] {
+    if (!configuration) return [];
+    return configuration
+        .split(/[\n,]/)
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.length > 0)
+        .map((entry) => {
+            const [targetRaw, sourceRaw] = entry.split("=");
+            const target = targetRaw.trim();
+            const source = (sourceRaw ?? target).trim();
+            return { target: target.split("."), source: source.length > 0 ? source : target };
+        })
+        .filter((mapping) => mapping.target.length > 0 && mapping.target[0].length > 0);
+}
+
+/**
+ * The form writes a fill produces for one selected item: for every mapping the
+ * item's source value goes to the sibling target path. Values the item does
+ * not carry are skipped — the target keeps what it has (a variant without a
+ * product leaves the product field alone). Reference values arrive as hids;
+ * a populated object is reduced to its hid so the target stays a reference.
+ */
+export function fillValuesFromItem(item: IValues, mappings: IFillFieldMapping[], fieldPath: FieldPath): Array<{ fieldPath: FieldPath; value: unknown }> {
+    const parentPath = fieldPath.slice(0, -1);
+    const writes: Array<{ fieldPath: FieldPath; value: unknown }> = [];
+    for (const mapping of mappings) {
+        const raw: unknown = get(item, mapping.source);
+        if (isEmptyLeaf(raw)) continue;
+        const value = isPlainObject(raw) && "_hid" in (raw as object) ? getHid(raw as IValues) : raw;
+        writes.push({ fieldPath: [...parentPath, ...mapping.target], value });
+    }
+    return writes;
 }
