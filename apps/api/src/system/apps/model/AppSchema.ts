@@ -37,6 +37,9 @@ export default class AppSchema extends Schema {
                 name: 'host',
                 label: 'Host',
                 description: 'Hostname and path to the apps endpoints',
+                // Installation-local (see appInstance.ts): a record pulled into an environment
+                // that has no instance for it yet must still load, so the app can register.
+                optional: true,
             }),
         );
 
@@ -50,6 +53,7 @@ export default class AppSchema extends Schema {
                 name: 'port',
                 label: 'Port',
                 description: 'Port to the apps webserver',
+                optional: true,
             }),
         );
 

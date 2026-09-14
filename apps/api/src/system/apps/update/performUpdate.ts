@@ -5,6 +5,7 @@ import type { IAppReleaseImage } from 'herp-types';
 import AppError from '../AppError.js';
 import AppInstallDocumentService, { UPDATE_STEPS } from '../model/AppInstallDocument.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import { persistApp } from '../model/appInstance.js';
 import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
 import UserService from '../../user/UserService.js';
 import Semver from 'semver';
@@ -60,7 +61,7 @@ export async function getUpdateInfo(service: AppService, id: string) {
     );
 
     const changedApp = app.schema.build(newApp, app.values);
-    await ConfigurationDAO.getInstance().set(changedApp.values);
+    await persistApp(changedApp.values);
 
     // The same lower bound the apply uses — _installedVersionOf, not the raw field. Reading the
     // raw field here made the review claim fresh-install semantics for a legacy app while
@@ -326,7 +327,7 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
     if (index >= 0) {
         service.allApps[index] = changedApp;
     }
-    await ConfigurationDAO.getInstance().set(changedApp.values);
+    await persistApp(changedApp.values);
     service.forgetPendingUpdates();
     await service.recordVersion(current.values.name, pending.version);
 

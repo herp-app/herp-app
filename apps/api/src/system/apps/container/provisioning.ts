@@ -5,6 +5,7 @@ import type AppService from '../AppService.js';
 import AppSchema from '../model/AppSchema.js';
 import AppError from '../AppError.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import { persistApp } from '../model/appInstance.js';
 import ContainerRuntimeService from '../runtime/ContainerRuntimeService.js';
 import { readFromImage } from '../package/installationSource.js';
 import { APP_NAME_PATTERN, MANIFEST_FILE } from 'herp-types/app';
@@ -231,7 +232,7 @@ export default class AppProvisioning {
 
         const app = new AppSchema().build(values);
         this._service.allApps.push(app);
-        await ConfigurationDAO.getInstance().set(app.values);
+        await persistApp(app.values);
         return app;
     }
 
@@ -334,7 +335,7 @@ export default class AppProvisioning {
             const index = this._service.allApps.findIndex((app) => app._hid.toString() === record.appHid);
             // An installed app is not a leftover of a failed add — removing that is uninstalling.
             if (index >= 0 && !this._service.allApps[index].values.installed) {
-                await ConfigurationDAO.getInstance().set({ ...this._service.allApps[index].values, deleted: true });
+                await persistApp({ ...this._service.allApps[index].values, deleted: true });
                 this._service.allApps.splice(index, 1);
             }
         }

@@ -78,7 +78,8 @@ describe('registering an app', () => {
         await appService.registerApp(mockApp);
 
         // Assert
-        expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(1);
+        // Record + instance.
+        expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(2);
     });
 
     // An app registers on every start. Answering that with "already exists" — as this did until

@@ -9,7 +9,6 @@ import { IMAGE_ASSET_TYPE } from '../assetTypes/AssetTypeSystemConfigurations.js
 import ThumbnailService from '../assets/ThumbnailService.js';
 import MongoAdapter from '../../adapters/MongoAdapter.js';
 import ConfigurationService from '../configurations/ConfigurationService.js';
-import { setConfiguration } from '../configurations/ConfigurationUtils.js';
 import _ from 'lodash';
 import App from './model/App.js';
 import AppSchema from './model/AppSchema.js';
@@ -17,6 +16,7 @@ import { createHash } from 'node:crypto';
 import Semver from 'semver';
 import * as Generator from 'generate-password';
 import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
+import { APP_INSTANCE_TYPE, hasAppInstanceFields, mergeAppRecord, persistApp } from './model/appInstance.js';
 import Axios from 'axios';
 import AppError from './AppError.js';
 import DataError from '../systemLogMessages/DataError.js';
@@ -134,16 +134,38 @@ class AppService {
     }
 
     public async init() {
-        // Load apps from configurations
+        // An app is two configurations: the record that travels with the tree, and this
+        // installation's instance (host, container, …) kept beside it — see appInstance.ts.
         const configurationService = ConfigurationService.getInstance();
         const configApp = await configurationService.getConfigurationsByType('app');
+        const instances = await configurationService.getConfigurationsByType(APP_INSTANCE_TYPE);
+        // Not setConfiguration: its save-back would write the merged record through the
+        // configuration layer in one piece, undoing the split.
         for (const configuration of configApp) {
-            await setConfiguration<IApp, AppSchema, App>(
-                configuration as IApp,
-                new AppSchema(),
-                this._apps,
-                app => app.name === (configuration as IApp).name && app.bundle.toString() === (configuration as IApp).bundle.toString(),
-            );
+            const instance = instances.find((entry) => entry.name === configuration.name);
+            const merged = mergeAppRecord(configuration, instance) as IApp;
+            let app: App;
+            try {
+                app = new AppSchema().build(merged) as App;
+            } catch (e) {
+                consoleLog(`The configuration ${merged.name} is not valid`, e);
+                continue;
+            }
+            const index = this._apps.findIndex((entry) => entry.name === merged.name && entry.bundle.toString() === merged.bundle.toString());
+            if (index >= 0) {
+                this._apps[index] = app;
+            } else {
+                this._apps.push(app);
+            }
+            // The schema completed the record (a missing hid, say), or a record from before the
+            // split still carries its installation state: persist it as the two documents now, so
+            // the committed file is clean without waiting for the app's next registration.
+            if (!_.isEqual(merged, app.values) || hasAppInstanceFields(configuration)) {
+                if (hasAppInstanceFields(configuration)) {
+                    consoleLog(`Moving the installation state of app "${app.name}" into its ${APP_INSTANCE_TYPE} configuration`);
+                }
+                await persistApp(app.values);
+            }
         }
 
         // A core that died while an update waited on its candidate leaves a "<alias>-next"
@@ -413,7 +435,7 @@ class AppService {
         if (index >= 0) {
             this._apps[index] = updated;
         }
-        await ConfigurationDAO.getInstance().set(updated.values);
+        await persistApp(updated.values);
         return updated;
     }
 

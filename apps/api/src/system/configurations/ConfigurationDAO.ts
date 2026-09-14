@@ -126,9 +126,15 @@ class ConfigurationDAO {
     /**
      * saves configuration
      *
+     * By default a configuration is filed under its bundle's folder. A caller that keeps a global
+     * registry outside the bundles names the folder itself, relative to the configuration
+     * directory — the file is then `<directory>/<name>.<type>.yml` regardless of the bundle.
+     * Only the first write needs the option: the file is remembered, and every later write of
+     * the same configuration (a save-back through the generic path, say) finds it there.
+     *
      * @memberof ConfigurationDAO
      */
-    public async set(data: IValues) {
+    public async set(data: IValues, options?: { directory?: string }) {
         let identifiers: string[] = ['name', 'type'];
         if (data?.type !== 'bundle') {
             identifiers.unshift('bundle');
@@ -144,16 +150,6 @@ class ConfigurationDAO {
                 );
             }
         });
-
-        // Apps are a global registry, not bundle content — always stored under the fixed
-        // system/apps folder, independent of the app's declared bundle (which often does
-        // not exist yet at registration and would otherwise misfile the entry under `unknown/`).
-        if (data.type === 'app') {
-            const targetDir = path.join(this._configurationDir, 'system', 'apps');
-            const filename = `${data[identifiers[1]]}.${data[identifiers[2]]}`;
-            await this._fileAdapter.writeFile(data, targetDir, filename, 'yml', identifiers, true);
-            return;
-        }
 
         const fileToUpdate = this._configurationFiles.find((file) => {
             return identifiers.every((identifier) => {
@@ -171,6 +167,11 @@ class ConfigurationDAO {
                 false,
             );
             this._remember(data, fileToUpdate.path, fileToUpdate.filename, fileToUpdate.fileFormat);
+        } else if (options?.directory !== undefined) {
+            const targetDir = path.join(this._configurationDir, options.directory);
+            const filename = `${data.name}.${data.type}`;
+            await this._fileAdapter.writeFile(data, targetDir, filename, 'yml', identifiers, true);
+            this._remember(data, targetDir, filename, 'yml');
         } else {
             if (data?.bundle === undefined) {
                 // data is a bundle

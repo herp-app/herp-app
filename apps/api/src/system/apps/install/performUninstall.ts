@@ -2,6 +2,7 @@ import type AppService from '../AppService.js';
 import AppError from '../AppError.js';
 import AppInstallDocumentService, { UNINSTALL_STEPS } from '../model/AppInstallDocument.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import { persistApp } from '../model/appInstance.js';
 import ContentService from '../../content/ContentService.js';
 import UserService from '../../user/UserService.js';
 import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
@@ -101,7 +102,7 @@ export async function performUninstall(service: AppService, id: string): Promise
         // Disk before memory: the guard at the top refuses uninstalled apps, so flipping
         // the list first would make a failed write unretryable — memory saying uninstalled,
         // the yml still saying installed, and a restart resurrecting the half-state.
-        await ConfigurationDAO.getInstance().set(changed.values);
+        await persistApp(changed.values);
         const index = service.allApps.findIndex((entry) => entry._hid.toString() === appHid);
         if (index >= 0) {
             service.allApps[index] = changed;
@@ -136,7 +137,7 @@ export async function removeApp(service: AppService, id: string): Promise<void> 
 
     const index = service.allApps.findIndex((entry) => entry._hid.toString() === app._hid.toString());
     if (index >= 0) {
-        await ConfigurationDAO.getInstance().set({ ...service.allApps[index].values, deleted: true });
+        await persistApp({ ...service.allApps[index].values, deleted: true });
         service.allApps.splice(index, 1);
     }
 

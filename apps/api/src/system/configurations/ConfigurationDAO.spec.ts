@@ -85,13 +85,25 @@ describe('Tests for ConfigurationDAO', () => {
         expect(writeFilesInDirectoryMock.mock.calls[0][5]).toBe(true);
     });
 
-    it('files an app under system/apps, not its (possibly missing) bundle', async () => {
+    it('files a configuration under the directory it is given, not its (possibly missing) bundle', async () => {
         const newService = { type: 'app', name: 'shipping.herp.app', bundle: 'Bundle.doesnotexist000000000000' };
-        await configurationDAO.set(newService);
+        await configurationDAO.set(newService, { directory: 'system/apps' });
 
         expect(writeFilesInDirectoryMock).toHaveBeenCalledTimes(1);
         expect(String(writeFilesInDirectoryMock.mock.calls[0][1]).endsWith('/system/apps')).toBe(true);
         expect(writeFilesInDirectoryMock.mock.calls[0][2]).toBe('shipping.herp.app.app');
+    });
+
+    it('remembers where it filed a configuration, so a later write without the directory lands there', async () => {
+        const newService = { type: 'app', name: 'shipping.herp.app', bundle: 'Bundle.doesnotexist000000000000' };
+        await configurationDAO.set(newService, { directory: 'system/apps' });
+
+        await configurationDAO.set({ ...newService, label: 'Shipping' });
+
+        expect(writeFilesInDirectoryMock).toHaveBeenCalledTimes(2);
+        expect(String(writeFilesInDirectoryMock.mock.calls[1][1]).endsWith('/system/apps')).toBe(true);
+        expect(writeFilesInDirectoryMock.mock.calls[1][2]).toBe('shipping.herp.app.app');
+        expect(writeFilesInDirectoryMock.mock.calls[1][5]).toBe(false);
     });
 
     it('should override a existing configuration', async () => {

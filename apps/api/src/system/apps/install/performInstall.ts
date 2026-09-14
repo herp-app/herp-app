@@ -12,6 +12,7 @@ import PermissionService from '../../permissions/PermissionService.js';
 import * as Generator from 'generate-password';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import { persistApp } from '../model/appInstance.js';
 import Axios from 'axios';
 import { applyAppConfigurations } from '../configuration/applyAppConfigurations.js';
 import { applyAppMigrations, selectMigrations, validateAppMigrations } from '../configuration/applyAppMigrations.js';
@@ -344,7 +345,7 @@ export async function performInstall(service: AppService, id: string, reconcile?
     }
 
     // save to configuration
-    await ConfigurationDAO.getInstance().set(changedApp.values);
+    await persistApp(changedApp.values);
     await service.recordVersion(app.name, newApp.installedVersion);
 
     // Make the app's workflow node types available immediately —

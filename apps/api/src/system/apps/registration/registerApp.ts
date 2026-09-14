@@ -4,6 +4,7 @@ import type App from '../model/App.js';
 import AppSchema from '../model/AppSchema.js';
 import AppError from '../AppError.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import { persistApp } from '../model/appInstance.js';
 import NodeTypeService from '../../workflows/engine/NodeTypeService.js';
 import _ from 'lodash';
 
@@ -86,7 +87,7 @@ export async function registerApp(service: AppService, appConfiguration: IApp) {
         }
 
         service.allApps.push(newApp);
-        await ConfigurationDAO.getInstance().set(newApp.values);
+        await persistApp(newApp.values);
         return newApp;
     }
 
@@ -119,7 +120,7 @@ export async function registerApp(service: AppService, appConfiguration: IApp) {
 
     const updatedApp = new AppSchema().build(refreshed, existing.values);
     service.allApps[existingAppArrayIndex] = updatedApp;
-    await ConfigurationDAO.getInstance().set(updatedApp.values);
+    await persistApp(updatedApp.values);
     // When this registration ARRIVED — the candidate gate only trusts reports newer than the
     // candidate's start, not a version a deployed record already carried.
     service.noteRegistration(updatedApp._hid.toString(), Date.now());

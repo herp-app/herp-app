@@ -3,6 +3,7 @@ import type App from '../model/App.js';
 import type { IApp } from '../model/App.js';
 import AppSchema from '../model/AppSchema.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import { persistApp } from '../model/appInstance.js';
 import { setConfiguration } from '../../configurations/ConfigurationUtils.js';
 import { selectMigrations } from '../configuration/applyAppMigrations.js';
 import { selectReleases } from '../package/appReleases.js';
@@ -44,7 +45,7 @@ export async function getInstallInfo(service: AppService, id: string) {
         );
 
         const changedApp = app.schema.build(newApp, app.values);
-        await ConfigurationDAO.getInstance().set(changedApp.values);
+        await persistApp(changedApp.values);
     }
 
     // The raw notes stay out of the review: an app ships its whole history, and what is worth

@@ -60,6 +60,7 @@ describe('AppService', () => {
         expect(appService.getApps().data).toHaveLength(2);
         expect(appService.getApps().data[0]).toBeInstanceOf(App);
         expect(appService.getApps().data[0].label).toEqual(app1.label);
-        expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(2);
+        // Two apps, each persisted as record + instance.
+        expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(4);
     });
 });
