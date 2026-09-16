@@ -39,7 +39,11 @@ export default function personaSystemConfiguration() {
             label: "Administration",
             icon: "admin_panel_settings",
             color: "deepOrange",
-            primaryMenu: "Menu.611b822edddd2e37591acf25"
+            primaryMenu: "Menu.611b822edddd2e37591acf25",
+            // Listed after an installation's own personas by default. Not
+            // protected: reordering in the menu designer writes real weights
+            // (0…n) for every persona, and those win.
+            weight: 1000,
         },
         protectedFields: [
             "name",
