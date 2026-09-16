@@ -1,5 +1,5 @@
 import type IUiState from './IUiState';
-import type { IUiStateMenu } from './IUiState';
+import type { IUiStateMenu, TimelineOrder } from './IUiState';
 import { atom } from 'jotai';
 import _ from "lodash";
 
@@ -17,6 +17,7 @@ const defaults: IUiState = {
         menuMode: "normal",
         menuWidth: 300,
         sidebarRightWidth: {},
+        timelineOrder: "oldest-first",
     },
     widgets: {},
 };
@@ -51,6 +52,11 @@ sidebarRightWidthAtom.debugLabel = 'App:sidebarRightWidth';
 export const widgetsAtom = atom<{ [key: string]: unknown }>(initial.widgets);
 widgetsAtom.debugLabel = 'App:widgets';
 
+/** Reading order of every timeline (one setting for all of them, set through a
+ *  timeline's own settings popover). */
+export const timelineOrderAtom = atom<TimelineOrder>(initial.ui.timelineOrder);
+timelineOrderAtom.debugLabel = 'App:timelineOrder';
+
 /** Hide non-human users (apps, future bot accounts) from user-facing UI lists.
  *  Hardcoded to true for now — wire up to a setting later. */
 export const showOnlyHumanUsersAtom = atom<boolean>(true);
@@ -73,6 +79,7 @@ const persistAtom = atom(null, (get) => {
             menuMode: get(menuUiAtom).menuMode,
             menuWidth: get(menuUiAtom).menuWidth,
             sidebarRightWidth: get(sidebarRightWidthAtom),
+            timelineOrder: get(timelineOrderAtom),
         },
         widgets: get(widgetsAtom),
         selectedTenant: get(selectedTenantAtom),
@@ -110,6 +117,12 @@ export const setSidebarRightWidthAtom = atom(null, (get, set, payload: { key: st
 });
 setSidebarRightWidthAtom.debugLabel = 'App:setSidebarRightWidth';
 
+export const setTimelineOrderAtom = atom(null, (_get, set, order: TimelineOrder) => {
+    set(timelineOrderAtom, order);
+    set(persistAtom);
+});
+setTimelineOrderAtom.debugLabel = 'App:setTimelineOrder';
+
 export const setUiModeAtom = atom(null, (_get, set, mode: IUiState["uiMode"]) => {
     set(uiModeAtom, mode);
     set(persistAtom);
@@ -126,6 +139,7 @@ export const resetUiStateAtom = atom(null, (_get, set) => {
     set(appMenusAtom, [...defaults.menus]);
     set(menuUiAtom, { menuMode: defaults.ui.menuMode, menuWidth: defaults.ui.menuWidth });
     set(sidebarRightWidthAtom, { ...defaults.ui.sidebarRightWidth });
+    set(timelineOrderAtom, defaults.ui.timelineOrder);
     set(widgetsAtom, { ...defaults.widgets });
     set(selectedTenantAtom, undefined);
 });

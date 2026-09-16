@@ -5,6 +5,9 @@ export interface IUiStateMenu {
     collapseOpen: boolean;
 }
 
+/** Reading order of every timeline: oldest entry at the top, or the newest. */
+export type TimelineOrder = "oldest-first" | "newest-first";
+
 export default interface IUiState {
     uiMode: "user" | "admin";
     persona?: IPersona;
@@ -15,6 +18,7 @@ export default interface IUiState {
         sidebarRightWidth: {
             [key: string]: number;
         }
+        timelineOrder: TimelineOrder;
     };
     widgets: {
         [key: string]: unknown;

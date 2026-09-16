@@ -14,6 +14,8 @@ import { useTimeline, useHostRecordHid } from "./useTimeline";
 import { resolveChangeField, type ResolveChangeField } from "./fieldChanges";
 import TimelineEntry from "./TimelineRows";
 import CommentInput from "./CommentInput";
+import TimelineSettings from "./TimelineSettings";
+import { timelineOrderAtom } from "../../app/AppContext";
 
 /**
  * LayoutTimeline — aggregated activity feed for the open content document,
@@ -30,6 +32,8 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     feedOverride?: ITimelineEntry[];
 }) {
     const parentHid = useHostRecordHid();
+    // Reading order — one setting for every timeline (see TimelineSettings).
+    const newestFirst = useAtomValue(timelineOrderAtom) === "newest-first";
 
     const { data: fetchedConfig } = useConfiguration<ITimeline>(
         !configOverride && isValidHid(configurationId) ? `/timelines/${configurationId}` : undefined,
@@ -62,7 +66,10 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
 
     if (!isValidHid(parentHid)) return <TimelineEmpty />;
 
-    // Backend returns newest-first; display oldest-top / newest-bottom.
+    // Backend returns newest-first. Collapsing always works on the chronological
+    // order (oldest → newest), so its "keep the first/last of a run" semantics
+    // stay fixed; the finished list is mirrored afterwards when the user reads
+    // newest-first.
     const entries = [...feedEntries].reverse();
 
     // Collapse: a consecutive run of a `collapsible` source (matched by entry
@@ -85,10 +92,26 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
             after: num(p?.collapseVisibleAfter, defAfter),
         };
     };
-    const items = collapseRuns(entries, collapsibleSources, settingsFor);
+    const items = orderedItems(collapseRuns(entries, collapsibleSources, settingsFor), newestFirst);
+
+    // The composer block sits at the end the newest entries are on: below the
+    // rail when reading oldest-first, above it when reading newest-first.
+    const composer = (
+        <>
+            <TimelineActions actions={config?.actions} item={{ _hid: parentHid } as IValues} />
+            {commentsEnabled && (
+                <Box sx={{ mt: 1.5, pl: 5 }}>
+                    <CommentInput parentHid={parentHid} onPosted={() => refetch()} />
+                </Box>
+            )}
+        </>
+    );
 
     return (
         <Box sx={{ width: "100%" }}>
+            <Box sx={{ display: "flex", justifyContent: "flex-end" }}>
+                <TimelineSettings />
+            </Box>
             {/* Plug-in records are separate documents — their content events carry
                 their own hid, not the parent's, so the parent-scoped listener above
                 misses them. One listener per plug-in source refetches on changes to
@@ -105,11 +128,14 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
 
             {!isLoading && entries.length === 0 && <TimelineEmpty />}
 
+            {newestFirst && composer}
+
             {entries.length > 0 && (
                 <TimelineRail>
-                    {/* Older entries sit at the top (oldest-first display), so the
-                        "load older" cut belongs above them. */}
-                    {!feedOverride && hasNextPage && (
+                    {/* The "load older" cut belongs at the end the oldest entries
+                        are on: above them when reading oldest-first, below them
+                        when reading newest-first. */}
+                    {!feedOverride && hasNextPage && !newestFirst && (
                         <LoadOlder loading={isFetchingNextPage} onClick={() => fetchNextPage()} />
                     )}
                     {items.map((item) => (
@@ -123,21 +149,27 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
                               />
                             : <TimelineEntry key={`${item.entry.source}:${item.entry.hid}`} entry={item.entry} config={config} resolveChange={resolveChange} />
                     ))}
+                    {!feedOverride && hasNextPage && newestFirst && (
+                        <LoadOlder loading={isFetchingNextPage} onClick={() => fetchNextPage()} />
+                    )}
                 </TimelineRail>
             )}
 
-            <TimelineActions actions={config?.actions} item={{ _hid: parentHid } as IValues} />
-
-            {commentsEnabled && (
-                <Box sx={{ mt: 1.5, pl: 5 }}>
-                    <CommentInput parentHid={parentHid} onPosted={() => refetch()} />
-                </Box>
-            )}
+            {!newestFirst && composer}
         </Box>
     );
 }
 
 type RenderItem = { entry: ITimelineEntry } | { collapsed: ITimelineEntry[] };
+
+/** The collapsed list in reading order: chronological as built, or mirrored for
+ *  newest-first — a collapsed group's own entries flip with it, so an expanded
+ *  group reads the same way as the rest. */
+export function orderedItems(items: RenderItem[], newestFirst: boolean): RenderItem[] {
+    if (!newestFirst) return items;
+    return [...items].reverse().map((item) =>
+        "collapsed" in item ? { collapsed: [...item.collapsed].reverse() } : item);
+}
 
 /** Fold consecutive runs of a collapsible source into a "N more" group, keeping
  *  `visibleBefore` entries at the start and `visibleAfter` at the end of the run
