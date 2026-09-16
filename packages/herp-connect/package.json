@@ -16,7 +16,7 @@
       "require": "./lib/sdk/index.js"
     }
   },
-  "types": "./src/HerpConnect.ts",
+  "types": "./lib/HerpConnect.d.ts",
   "devDependencies": {
     "@types/crypto-js": "^4.2.2",
     "@types/jest": "^30.0.0",
@@ -36,6 +36,7 @@
   "dependencies": {
     "axios": "^1.10.0",
     "fast-json-patch": "^3.1.1",
+    "herp-expressions": "workspace:*",
     "herp-types": "workspace:*",
     "lodash": "^4.17.21",
     "node-cache": "^5.1.2",

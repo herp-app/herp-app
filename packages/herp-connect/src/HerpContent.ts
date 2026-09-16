@@ -2,12 +2,58 @@ import { IBulkDryRunResult, IBulkOperationRequest, IBulkOperationStartResponse, 
 import HerpConnect from "./HerpConnect.js";
 import { getHidData } from "./utils.js";
 import BaseCollection from "./sdk/BaseCollection.js";
+import { CONTENT_HID_IN_TEXT, labelPopulatePaths, referenceLabel } from "./label/referenceLabel.js";
+
+interface IEntityLabelConfig {
+    defaultReferenceLabel?: string;
+}
 
 export default class HerpContent {
 
+    /** Entity label templates by `bundle/entity`; configuration rarely changes within a process. */
+    private _labelTemplates = new Map<string, Promise<string | undefined>>();
 
     constructor(private _connector: HerpConnect) {
 
+    }
+
+    /**
+     * The label of a content document as the web shows it for a reference: the entity's
+     * `defaultReferenceLabel` template, else title/label/name…, else the hid itself. For messages
+     * and logs that name records — a hid is nothing a user should read.
+     */
+    public async getLabel(hid: string): Promise<string> {
+        const { bundle, entity } = getHidData(hid);
+        const template = await this._labelTemplate(bundle, entity);
+        const populate = labelPopulatePaths(template);
+        const record = await this.getRaw<IValues>(hid, populate.length ? { populate } : undefined);
+        return referenceLabel(record, template);
+    }
+
+    /** Replaces every content hid inside a text with the record's label; unknown records keep their hid. */
+    public async labelize(text: string): Promise<string> {
+        const hids = [...new Set(text.match(CONTENT_HID_IN_TEXT) ?? [])];
+        let out = text;
+        for (const hid of hids) {
+            try {
+                out = out.split(hid).join(await this.getLabel(hid));
+            } catch {
+                // an unreadable record keeps its hid — the message is still true
+            }
+        }
+        return out;
+    }
+
+    private _labelTemplate(bundle: string, entity: string): Promise<string | undefined> {
+        const key = `${bundle}/${entity}`;
+        let pending = this._labelTemplates.get(key);
+        if (!pending) {
+            pending = this._connector.rest.get<IEntityLabelConfig>(`/entities/${bundle}/${entity}`)
+                .then((result) => result.data?.defaultReferenceLabel)
+                .catch(() => undefined);
+            this._labelTemplates.set(key, pending);
+        }
+        return pending;
     }
 
        /**
