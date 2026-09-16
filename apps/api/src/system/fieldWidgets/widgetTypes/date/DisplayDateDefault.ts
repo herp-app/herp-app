@@ -24,6 +24,22 @@ const DisplayDateDefault: IFieldWidgetType = {
             description: "date-fns format, e.g. dd.MM.yyyy · yyyy-MM-dd HH:mm · HH:mm. Empty = dd.MM.yyyy HH:mm.",
             optional: true,
         },
+        // The widget shows either form and a click swaps them (remembered per widget);
+        // this is what shows first.
+        defaultMode: {
+            _hid: "Field__enumeration.6aaa69ace86e6167bfa1f3fd",
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "enumeration",
+            name: "defaultMode",
+            label: "Default display",
+            description: "What shows first: the exact date or the relative distance (\"5 minutes ago\"). A click on the date switches to the other form.",
+            optional: true,
+            items: {
+                absolute: "Absolute (default)",
+                relative: "Relative",
+            },
+        },
     },
 };
 

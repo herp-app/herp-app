@@ -20,6 +20,8 @@ import { RailMarker, RelativeTime, UserAvatarById, UserNameById, actionIcon, act
  */
 export default function TimelineEntry({ entry, config, resolveChange }: { entry: ITimelineEntry; config?: ITimeline; resolveChange: ResolveChangeField }) {
     const highlight = useAtomValue(timelineHighlightAtom);
+    // The date mode switch is remembered per timeline (see RelativeTime).
+    const dateKey = config?._hid ? `timeline:${getHid(config._hid)}` : undefined;
     const setHighlight = useSetAtom(timelineHighlightAtom);
     const ref = useRef<HTMLDivElement>(null);
     const isHighlight = !!entry.hid && entry.hid === highlight;
@@ -32,10 +34,10 @@ export default function TimelineEntry({ entry, config, resolveChange }: { entry:
     }, [isHighlight, setHighlight]);
 
     const row = entry.source === "version"
-        ? <ChangeRow version={entry.data as unknown as IVersion} ts={entry.ts} resolveChange={resolveChange} />
+        ? <ChangeRow version={entry.data as unknown as IVersion} ts={entry.ts} dateKey={dateKey} resolveChange={resolveChange} />
         : entry.source === "comment"
-            ? <CommentRow comment={entry.data as unknown as IComment} ts={entry.ts} />
-            : <PluginRow source={(config?.sources?.plugins ?? []).find((p) => getHid(p.entity) === entry.source)} values={entry.data} ts={entry.ts} />;
+            ? <CommentRow comment={entry.data as unknown as IComment} ts={entry.ts} dateKey={dateKey} />
+            : <PluginRow source={(config?.sources?.plugins ?? []).find((p) => getHid(p.entity) === entry.source)} values={entry.data} ts={entry.ts} dateKey={dateKey} />;
 
     return (
         <Box
@@ -86,7 +88,7 @@ function ChangeValue({ field, value }: { field?: IField; value: unknown }) {
 }
 
 /** A change (version) entry — inline, no card, action icon on the rail. */
-function ChangeRow({ version, ts, resolveChange }: { version: IVersion; ts: string; resolveChange: ResolveChangeField }) {
+function ChangeRow({ version, ts, resolveChange, dateKey }: { version: IVersion; ts: string; resolveChange: ResolveChangeField; dateKey?: string }) {
     const changes = useMemo(() => parseChanges(version), [version]);
     const actor = getHid(version.createdBy) || String(version.createdBy ?? "");
     return (
@@ -97,7 +99,7 @@ function ChangeRow({ version, ts, resolveChange }: { version: IVersion; ts: stri
                     <UserAvatarById hid={actor} size={20} />
                     <UserNameById hid={actor} />
                     <Typography variant="body2" color="text.secondary"><T>{actionVerb(version.action)}</T></Typography>
-                    <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} /></Typography>
+                    <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} storageKey={dateKey} /></Typography>
                 </Stack>
                 {changes.map((change, i) => {
                     const kind = changeKind(change);
@@ -123,7 +125,7 @@ function ChangeRow({ version, ts, resolveChange }: { version: IVersion; ts: stri
 }
 
 /** A comment entry — avatar on the rail, body in a card. */
-function CommentRow({ comment, ts }: { comment: IComment; ts: string }) {
+function CommentRow({ comment, ts, dateKey }: { comment: IComment; ts: string; dateKey?: string }) {
     const actor = getHid(comment.createdBy) || String(comment.createdBy ?? "");
     return (
         <Stack direction="row" spacing={1} alignItems="flex-start">
@@ -132,7 +134,7 @@ function CommentRow({ comment, ts }: { comment: IComment; ts: string }) {
                 <CardContent sx={{ py: 1, "&:last-child": { pb: 1 } }}>
                     <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.5 }}>
                         <UserNameById hid={actor} />
-                        <Typography variant="caption" color="text.secondary"><T>commented</T> · <RelativeTime ts={ts} /></Typography>
+                        <Typography variant="caption" color="text.secondary"><T>commented</T> · <RelativeTime ts={ts} storageKey={dateKey} /></Typography>
                     </Stack>
                     {comment.body ? <MarkdownRenderer>{String(comment.body)}</MarkdownRenderer> : null}
                 </CardContent>
@@ -144,7 +146,7 @@ function CommentRow({ comment, ts }: { comment: IComment; ts: string }) {
 /** A plug-in entry — the source's configured icon on the rail (distinct from
  *  comments, which show the author avatar), the source's Display in a card. Any
  *  user/avatar is the Display's concern, not the rail. */
-function PluginRow({ source, values, ts }: { source?: ITimelineSource; values: IValues; ts: string }) {
+function PluginRow({ source, values, ts, dateKey }: { source?: ITimelineSource; values: IValues; ts: string; dateKey?: string }) {
     const displayHid = source ? getHid(source.display) : "";
     const { data: displayDoc } = useConfiguration<IDisplay>(isValidHid(displayHid) ? `/displays/${displayHid}` : undefined);
     const actor = getHid((values as { createdBy?: unknown }).createdBy) || String((values as { createdBy?: unknown }).createdBy ?? "");
@@ -160,7 +162,7 @@ function PluginRow({ source, values, ts }: { source?: ITimelineSource; values: I
                             <UserAvatarById hid={actor} size={20} />
                             <UserNameById hid={actor} />
                         </>}
-                        <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} /></Typography>
+                        <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} storageKey={dateKey} /></Typography>
                     </Stack>
                     {displayDoc
                         ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} display={{ _hid: "", fieldDesign: displayDoc.defaultFieldDesign }} />

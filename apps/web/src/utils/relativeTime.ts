@@ -6,8 +6,8 @@ import { DEFAULT_DATE_TIME_FORMAT, withSeconds } from "./dateFormats";
  * plural form, e.g. `$count minutes ago`). Singular/plural is handled IN the
  * translation via the `{{d(...)}}` plural selector on `$count`, e.g.
  * `$count minutes ago` → `vor $count {{d($count = 1 >> Minute; >> Minuten)}}` —
- * so callers stay count-agnostic. Shared by the FieldDateRelative display widget
- * and the timeline so relative dates phrase (and localize) identically.
+ * so callers stay count-agnostic. Shared by the ToggleableDate component (date display widget
+ * and timeline) so relative dates phrase (and localize) identically.
  */
 export function relativeParts(date: Date): { template: string; count: number } {
     const diffMs = Date.now() - date.getTime();
@@ -32,7 +32,7 @@ export function relativeParts(date: Date): { template: string; count: number } {
  * trades precision for readability, so keep the full timestamp one tooltip
  * away. `dateTimeFormat` is the translated display format (see
  * `useDateTimeFormat`); seconds are appended when it stops at minutes. Shared
- * by the FieldDateRelative display widget and the timeline so the hover detail
+ * by the ToggleableDate component (date display widget and timeline) so the hover detail
  * is identical. Falls back to ISO if formatting throws.
  */
 export function absoluteTimestamp(date: Date, dateTimeFormat: string = DEFAULT_DATE_TIME_FORMAT): string {

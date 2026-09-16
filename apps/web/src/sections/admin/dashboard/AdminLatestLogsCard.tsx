@@ -1,10 +1,9 @@
 import type { ISystemLogMessage } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
-import { Box, Tooltip, Typography } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton, StatusDot } from "./AdminCard";
 import { useT } from "../../../components/translation/Translation";
-import { relativeParts, absoluteTimestamp } from "../../../utils/relativeTime";
-import { useDateTimeFormat } from "../../../utils/dateFormats";
+import ToggleableDate from "../../../components/dates/ToggleableDate";
 
 /** The api-served "System" menu's "Logs" child (admin route → LogViewer). */
 const SYSTEM_LOGS_MENU = "Menu.67d0a1b2c3e4f5a6b7c8d901";
@@ -24,7 +23,6 @@ const VARIANT_COLOR: Record<string, string> = {
  */
 export default function AdminLatestLogsCard() {
     const t = useT();
-    const dateTimeFormat = useDateTimeFormat();
     const { data, isLoading } = useQuery<ISystemLogMessage[]>(
         ["/system-log-messages", "source=server", "lines=6"],
         { staleTime: 20_000, retry: false, refetchOnWindowFocus: false },
@@ -44,17 +42,15 @@ export default function AdminLatestLogsCard() {
                 <Box sx={{ display: "flex", flexDirection: "column", gap: 0.75 }}>
                     {logs.map((log) => {
                         const date = new Date(log.timestamp);
-                        const rel = Number.isNaN(date.getTime()) ? "" : relativeParts(date);
+                        const validDate = !Number.isNaN(date.getTime());
                         return (
                             <Box key={log.id} sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
                                 <StatusDot color={VARIANT_COLOR[log.variant] ?? "text.disabled"} />
                                 <Typography variant="body2" noWrap sx={{ flexGrow: 1, minWidth: 0 }}>{log.message}</Typography>
-                                {rel && (
-                                    <Tooltip title={absoluteTimestamp(date, dateTimeFormat)}>
-                                        <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
-                                            {t(rel.template, { "$count": rel.count })}
-                                        </Typography>
-                                    </Tooltip>
+                                {validDate && (
+                                    <Typography variant="caption" color="text.secondary" sx={{ whiteSpace: "nowrap" }}>
+                                        <ToggleableDate date={date} storageKey="admin-latest-logs" defaultMode="relative" />
+                                    </Typography>
                                 )}
                             </Box>
                         );

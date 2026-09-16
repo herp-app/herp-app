@@ -1,34 +1,36 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
-import { format as formatDate, isValid } from 'date-fns';
+import { isValid } from 'date-fns';
+import type { DateDisplayMode } from '../../../../utils/dateDisplayMode';
+import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
+import ToggleableDate from '../../../dates/ToggleableDate';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
-import { useDateTimeFormat } from '../../../../utils/dateFormats';
 
 interface IFieldDateDefaultDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     variant?: FieldDisplayVariant;
     /** date-fns format string, e.g. `dd.MM.yyyy`, `yyyy-MM-dd HH:mm`; unset = the translated `dateTimeFormat`. */
     format?: string;
+    /** What shows until the user switches: the exact timestamp (default) or "5 minutes ago". */
+    defaultMode?: DateDisplayMode;
 }
 
+/**
+ * The date display widget: exact timestamp or relative distance, the other form in the
+ * tooltip, a click swaps them. The choice is remembered per widget hid, so switching this
+ * widget never changes another — also inside a view table, where the click stays
+ * with the date instead of opening the row.
+ */
 function FieldDateDefault(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IFieldDateDefaultDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
-    const dateTimeFormat = useDateTimeFormat();
     const date = value ? new Date(value) : undefined;
     const valid = !!date && isValid(date);
 
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
     const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
-    const fmt = widget?.configuration?.format || dateTimeFormat;
-
-    let formatted = '';
-    if (valid) {
-        // An invalid format token throws in date-fns — fall back to ISO.
-        try { formatted = formatDate(date as Date, fmt); }
-        catch { formatted = (date as Date).toISOString(); }
-    }
+    const defaultMode: DateDisplayMode = widget?.configuration?.defaultMode === 'relative' ? 'relative' : 'absolute';
+    const storageKey = widget?._hid ? getHid(widget._hid) : undefined;
 
     return (
         <div>
@@ -39,11 +41,17 @@ function FieldDateDefault(props: IFieldsDisplayWidgetProps<string, IFieldString,
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
-                <Typography variant={effectiveVariant} component="span">
-                    {field?.options?.prefix && field.options.prefix}
-                    {formatted}
-                    {field?.options?.suffix && field.options.suffix}
-                </Typography>
+                {valid && (
+                    <ToggleableDate
+                        date={date as Date}
+                        storageKey={storageKey || undefined}
+                        defaultMode={defaultMode}
+                        format={widget?.configuration?.format}
+                        variant={effectiveVariant}
+                        prefix={field?.options?.prefix}
+                        suffix={field?.options?.suffix}
+                    />
+                )}
             </FieldDisplayLabel>
         </div>
     );

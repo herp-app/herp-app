@@ -156,8 +156,8 @@ export default function commentSystemConfiguration() {
             name: "createdAtRelativeDisplay",
             label: "Created at (relative)",
             forField: "Field__date.6075958f7f15687dd627c75e",
-            widgetType: "FieldWidgetType.6a0000000000000000000088",
-            configuration: {},
+            widgetType: "FieldWidgetType.6a0000000000000000000090",
+            configuration: { defaultMode: "relative" },
         },
         protectedFields: [
             "forField",

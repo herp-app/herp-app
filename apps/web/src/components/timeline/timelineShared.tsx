@@ -1,31 +1,23 @@
 import type { IUser, IValues, VersionAction } from "herp-types";
 import type { ReactNode } from "react";
-import { Avatar, Box, Tooltip, Typography } from "@mui/material";
+import { Avatar, Box, Typography } from "@mui/material";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import AddCircleOutline from "@mui/icons-material/AddCircleOutline";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import useConfiguration from "../../utils/useConfiguration";
 import { isValidHid } from "../../utils/helper";
-import { relativeParts, absoluteTimestamp } from "../../utils/relativeTime";
-import { useDateTimeFormat } from "../../utils/dateFormats";
-import { useT } from "../translation/Translation";
+import ToggleableDate from "../dates/ToggleableDate";
 import UserAvatar from "../user/UserAvatar";
 
-/** Relative timestamp ("5 minutes ago") with the exact date/time on hover —
- *  same relative-text template and tooltip as the FieldDateRelative display
- *  widget, so phrasing and hover detail are identical. */
-export function RelativeTime({ ts }: { ts: string }) {
-    const t = useT();
-    const dateTimeFormat = useDateTimeFormat();
+/** Relative timestamp ("5 minutes ago") with the exact date/time on hover — the
+ *  same ToggleableDate the date display widget renders, so phrasing and hover
+ *  detail are identical. A click switches to the exact form; the choice is
+ *  remembered per `storageKey` (the timeline's hid), so it only changes here. */
+export function RelativeTime({ ts, storageKey }: { ts: string; storageKey?: string }) {
     if (!ts) return null;
     const date = new Date(ts);
     if (Number.isNaN(date.getTime())) return null;
-    const parts = relativeParts(date);
-    return (
-        <Tooltip title={absoluteTimestamp(date, dateTimeFormat)} placement="top" arrow>
-            <Box component="span">{t(parts.template, { "$count": parts.count })}</Box>
-        </Tooltip>
-    );
+    return <ToggleableDate date={date} storageKey={storageKey} defaultMode="relative" />;
 }
 
 export function actionIcon(action: VersionAction) {

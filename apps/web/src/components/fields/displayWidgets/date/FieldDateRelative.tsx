@@ -1,55 +1,18 @@
-import type { DisplayLabelMode, FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { Tooltip, Typography } from '@mui/material';
-import { isValid } from 'date-fns';
-import HtmlComment from '../../../../utils/HtmlComment';
-import { relativeParts, absoluteTimestamp } from '../../../../utils/relativeTime';
-import { useDateTimeFormat } from '../../../../utils/dateFormats';
-import { useT } from '../../../translation/Translation';
-import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
-
-interface IFieldDateRelativeWidgetConfiguration extends IValues {
-    displayLabel?: DisplayLabelMode;
-    variant?: FieldDisplayVariant;
-}
+import type { IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
+import FieldDateDefault from './FieldDateDefault';
 
 /**
- * Relative-time date display widget — renders "5 minutes ago" / "in 3 days" etc.
- * via the translation layer (`$count` variable), so the phrasing localizes.
+ * LEGACY — the former relative-only date widget. Superseded by FieldDateDefault, which
+ * shows either form and switches by click; this renders through it with
+ * `defaultMode: relative`, so existing configurations look as before and gain the
+ * switch. Kept until no configuration references its widget type anymore.
  */
-function FieldDateRelative(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IFieldDateRelativeWidgetConfiguration>>) {
-    const { value, field, display, widget } = props;
-    const t = useT();
-    const dateTimeFormat = useDateTimeFormat();
-    const date = value ? new Date(value) : undefined;
-    const valid = !!date && isValid(date);
-
-    const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
-    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
-    const labelMode = resolveDisplayLabel(widget, display);
-
-    const parts = valid ? relativeParts(date as Date) : undefined;
-    // Absolute date shown on hover (shared with the timeline).
-    const exact = valid ? absoluteTimestamp(date as Date, dateTimeFormat) : '';
-
-    return (
-        <div>
-            <HtmlComment text="Display Widget: FieldDateRelative " />
-            <FieldDisplayLabel
-                field={field}
-                hasValue={valid}
-                mode={labelMode}
-                inlineVariant={effectiveVariant}
-            >
-                {parts && (
-                    <Tooltip title={exact} placement="top" arrow>
-                        <Typography variant={effectiveVariant} component="span">
-                            {t(parts.template, { '$count': parts.count })}
-                        </Typography>
-                    </Tooltip>
-                )}
-            </FieldDisplayLabel>
-        </div>
-    );
+function FieldDateRelative(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IValues>>) {
+    const { widget } = props;
+    const legacyWidget = widget
+        ? { ...widget, configuration: { ...(widget.configuration ?? {}), defaultMode: 'relative' as const } }
+        : undefined;
+    return <FieldDateDefault {...props} widget={legacyWidget} />;
 }
 
 export default FieldDateRelative;

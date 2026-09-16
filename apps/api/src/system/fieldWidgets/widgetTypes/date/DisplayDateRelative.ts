@@ -2,9 +2,11 @@ import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 import widgetPreset from "../widgetPresets.js";
 
 /**
- * Relative-time date display widget — renders "5 minutes ago" / "in 3 days"
- * via the translation layer (with a `$count` variable), so the phrasing
- * localizes.
+ * LEGACY — superseded by DisplayDateDefault, which shows either form (option
+ * `defaultMode: relative` gives this widget's behaviour) and lets the user
+ * switch by click. Kept registered so existing configurations of other
+ * installations keep rendering; the web renders it through the same
+ * component. Remove once no configuration references it anymore.
  */
 const DisplayDateRelative: IFieldWidgetType = {
     _hid: "FieldWidgetType.6a0000000000000000000088",
@@ -13,7 +15,7 @@ const DisplayDateRelative: IFieldWidgetType = {
     widgetType: "display",
     forFieldsOf: "Field__date",
     name: "dateRelativeDisplay",
-    label: "Relative Date",
+    label: "Relative Date (legacy)",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,

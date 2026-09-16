@@ -87,7 +87,7 @@ const WidgetsById: {[key: string]: any} = {
 
     // Date
     "FieldWidgetType.6a0000000000000000000090": FieldDateDefault,
-    "FieldWidgetType.6a0000000000000000000088": FieldDateRelative,
+    "FieldWidgetType.6a0000000000000000000088": FieldDateRelative, // legacy, see FieldDateRelative
 
     // Number
     "FieldWidgetType.6283919b4b435487213731d6": FieldNumberDefault,
