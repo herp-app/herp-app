@@ -7,6 +7,8 @@ import { menusAtom } from "./MenuContext";
 import { getPathFromMenu } from "./MenuUtils";
 import { tabAtom, useTabId } from "../../app/tabs/TabContext";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
+import { personaAtom } from "../../app/AppContext";
+import { getHid } from "../../utils/helper";
 
 
 export default function MenuBreadcrumb () {
@@ -17,6 +19,12 @@ export default function MenuBreadcrumb () {
     const activeTab = tabId ? tabState.tabs.find(tab => tab.id === tabId) : undefined;
     const {go, back} = useTabNavigate();
     const t = useT();
+    const persona = useAtomValue(personaAtom);
+    // "Home" is the persona's primary menu (the Home dashboard) — the same
+    // target the default landing opens. Navigating to "/" alone does nothing
+    // once a tab is active, so open the menu through the tab navigation.
+    const primaryMenuHid = getHid(persona?.primaryMenu);
+    const homeMenu = primaryMenuHid ? menus.find(m => m._hid === primaryMenuHid) : undefined;
 
     // Labels are translated at the source: only the static menu label is a UI
     // string. Resolved tab labels / snapshots / overrides are record data (an
@@ -45,8 +53,11 @@ export default function MenuBreadcrumb () {
                         );
                         if (found) {
                             parentHid = found._hid;
-                            // Skip the persona root menu (first in chain)
-                            if (found._hid === path[0] && !found.parent) continue;
+                            // Skip the persona root menu (the primary menu, first in
+                            // chain): the leading "Home" crumb already stands for it.
+                            // (`path` holds names, so a hid comparison never matched
+                            // and the root rendered as a second "Home".)
+                            if (!found.parent) continue;
 
                             // For the leaf menu of this entry, prefer the live
                             // resolved tab label when this entry is the current
@@ -124,7 +135,11 @@ export default function MenuBreadcrumb () {
             href={"/"}
             onClick={(e: SyntheticEvent) => {
                 e.preventDefault();
-                navigate("/");
+                if (homeMenu) {
+                    go(homeMenu);
+                } else {
+                    navigate("/");
+                }
             }}
         >
             <T>Home</T>
