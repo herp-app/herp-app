@@ -45,6 +45,12 @@ export async function rebuildRegistry(registries: Array<Array<unknown>>, init: (
     }
 }
 
+/** The configuration with the existing item's protected field values forced back in. */
+function withProtectedValues<T extends IValues>(configuration: T, existing: BaseCollection): T {
+    const protectedValues = _.pick(existing.values, existing.schema.getProtectedFields());
+    return { ...configuration, ...protectedValues };
+}
+
 export async function setConfiguration<T extends IValues, S extends Schema,  O extends BaseCollection>(configuration: T, schema: S, list: Array<O>, matcher: (item: O) => boolean): Promise<O> {
     let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
     let outputConfiguration = configuration;
@@ -63,7 +69,14 @@ export async function setConfiguration<T extends IValues, S extends Schema,  O e
         const existingArrayIndex = list.findIndex(matcher);
 
         if (existingArrayIndex >= 0) {
-            list[existingArrayIndex] = list[existingArrayIndex].schema.build(outputConfiguration, list[existingArrayIndex].values) as O;
+            // A configuration file REPLACES the system-seeded configuration it overrides. Building it
+            // as an update onto the seed merged the two instead — list items by index and document
+            // keys kept from the old value — so a seed placement's `condition` leaked into the
+            // file's placement at the same index (the Home dashboard's greeting hour range landed
+            // on the first slot of an installation's own layout). Built fresh instead; only the
+            // seed's protected fields (type, bundle, name, …) survive.
+            const existing = list[existingArrayIndex];
+            list[existingArrayIndex] = existing.schema.build(withProtectedValues(outputConfiguration, existing)) as O;
             if (saveBack) {
                 await ConfigurationDAO.getInstance().set(list[existingArrayIndex].values);
             }

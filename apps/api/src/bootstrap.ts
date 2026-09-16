@@ -37,7 +37,7 @@ import vocabularySystemConfiguration from "./system/vocabularies/VocabularySyste
 import assetTypeSystemConfiguration from "./system/assetTypes/AssetTypeSystemConfigurations.js";
 import systemDashboardConfiguration from "./system/coreUpdate/systemDashboardConfiguration.js";
 import adminDashboardConfiguration from "./system/adminDashboard/adminDashboardConfiguration.js";
-import homeDashboardConfiguration from "./system/homeDashboard/homeDashboardConfiguration.js";
+import homeDashboardConfiguration from "./system/configurations/homeDashboardConfiguration.js";
 import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations.js";
 import PersonaService from "./system/personas/PersonaService.js";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations.js";

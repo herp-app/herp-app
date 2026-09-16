@@ -1,4 +1,7 @@
-import { rebuildRegistry } from './ConfigurationUtils.js';
+import { jest } from '@jest/globals';
+import Schema from '../schemas/Schema.js';
+import ConfigurationDAO from './ConfigurationDAO.js';
+import { rebuildRegistry, setConfiguration } from './ConfigurationUtils.js';
 
 /**
  * What every config service's `reload()` is built on. The two properties that matter are that the
@@ -71,5 +74,55 @@ describe('rebuildRegistry', () => {
 
         expect(held).toBe(registry);
         expect(held).toEqual(['fresh']);
+    });
+});
+
+/**
+ * A configuration file overriding a system-seeded configuration replaces it. Built as an update
+ * onto the seed it would merge instead — list items by index, document keys kept — so a seed
+ * placement's `condition` leaked into the file's placement at the same index.
+ */
+describe('setConfiguration', () => {
+    const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+    const field = (fieldType: string, extra: Record<string, unknown> = {}) =>
+        ({ type: "field", name: "test", bundle: BUNDLE, fieldType, label: fieldType, optional: true, ...extra });
+    const schema = new Schema("Dashboard").load({
+        name: field("string"),
+        label: field("string"),
+        slots: field("multiple", {
+            items: field("document", {
+                fields: {
+                    slotId: field("string"),
+                    condition: field("document", { fields: { filter: field("string") } }),
+                },
+            }),
+        }),
+    });
+    const seededSchema = new Schema("Dashboard").load(schema.getDefinition()).protectFields(["name"]);
+
+    beforeEach(() => {
+        jest.spyOn(ConfigurationDAO.getInstance(), "set").mockResolvedValue(undefined);
+    });
+
+    it('replaces the seed instead of merging into it, keeping only the protected fields', async () => {
+        const seed = seededSchema.build({
+            _hid: "Dashboard.6b0000000000000000000401",
+            name: "dashboardHome",
+            label: "Home",
+            slots: [{ slotId: "left", condition: { filter: '{"fields":{"ctx_currentHour":{"$gt":1}}}' } }],
+        });
+        const list = [seed];
+
+        await setConfiguration(
+            { _hid: "Dashboard.6b0000000000000000000401", name: "renamed", label: "Home (his)", slots: [{ slotId: "interesting-orders" }] },
+            schema,
+            list,
+            (item) => String(item._hid) === "Dashboard.6b0000000000000000000401",
+        );
+
+        expect(list).toHaveLength(1);
+        expect(list[0].values.label).toBe("Home (his)");
+        expect(list[0].values.name).toBe("dashboardHome");
+        expect(list[0].values.slots).toEqual([{ slotId: "interesting-orders" }]);
     });
 });

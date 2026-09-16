@@ -192,6 +192,13 @@ export default abstract class SchemaBase {
         return this;
     }
 
+    /** The top-level fields protected on this schema (see {@link protectField}). */
+    public getProtectedFields(): Array<string> {
+        return Object.entries(this._fields)
+            .filter(([, field]) => field.protected)
+            .map(([fieldName]) => fieldName);
+    }
+
     public forbidField(fieldPath: FieldPosition) {
         const path = fieldPath.split(".");
         if (this.fields.hasOwnProperty(path[0])) {

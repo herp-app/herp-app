@@ -1,5 +1,5 @@
 import { HOME_DASHBOARD_HID, HOME_DASHBOARD_LAYOUT_HID } from 'herp-types';
-import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
+import SystemConfigurationService from './SystemConfigurationService.js';
 
 const SYSTEM_BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
