@@ -8,7 +8,7 @@ import { DialogContent, Grid, Skeleton } from "@mui/material";
 import Form from "../../../../forms/Form";
 import { useT } from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
-import { getBundleName, getHid } from "../../../../../utils/helper";
+import { getBundleName } from "../../../../../utils/helper";
 import useContentById from "../../../../../utils/useContentById";
 import { useSystemLogMessage } from "../../../../systemLogMessages/SystemLogMessagesContext";
 import { randomId } from "../../../../systemLogMessages/utils";
@@ -33,7 +33,10 @@ export default function ReferenceSelectionForm (props: Props) {
     const actionRef = props.actionRef ?? localActionRef;
 
     const {data: configuration} = useConfiguration<IForm>('/forms/' + formId);
-    const {data: entity} = useConfiguration<IEntity>(configuration ? '/entities/' + getHid(configuration.entity) : undefined);
+    // The form's own populated entity, as the standalone form page uses it: its fields carry the
+    // widgets down to the deepest document (a block's layout, say). The entity endpoint populates
+    // only a few levels, so deep widgets arrive as hid strings and render as the plain default.
+    const entity: IEntity | undefined = configuration && typeof configuration.entity === "object" ? configuration.entity : undefined;
     const {data: loadedValues} = useContentById(contentId);
 
     const collaborationId = !configuration ? undefined

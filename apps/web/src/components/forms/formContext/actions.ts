@@ -2,6 +2,7 @@ import type { FieldPath, FormFieldStates, IFieldMultiple, IFormFieldState, IForm
 import { atom } from 'jotai';
 import { produce } from 'immer';
 import * as _ from 'lodash';
+import { newItemHid } from 'herp-types/utils';
 import { generateFieldState } from './generateFieldState';
 import { getFieldSettingsBySchemaPath } from './getFieldSettings';
 import { validateField, regExpEscape } from './validation';
@@ -133,21 +134,32 @@ export const validateAllActionAtom = atom(null, (get, set, p: { formId: FormId }
  * because it writes parents first and children after. A toggled sub-value would
  * silently snap back, and a removed array entry would reappear.
  *
- * No-op for leaf fields: nothing is registered below them.
+ * Decided by the field type, not by whether children are registered yet: a list that was empty
+ * (a reference picker filling a sibling list from the selected record, say) has no states below
+ * it and still needs them, or its entries would not render. No-op for leaf fields: nothing is
+ * registered below them.
  */
+const CONTAINER_FIELD_TYPES = new Set(["multiple", "document", "block"]);
+
 function rebuildDescendants(
     draft: FormFieldStates,
     meta: IFormMeta,
     fieldPath: FieldPath,
     value: unknown,
-): void {
+): Array<string> {
     const pathStr = fieldPath.join(".");
-    const descendants = Object.keys(draft).filter(fp => fp.startsWith(pathStr + "."));
-    if (descendants.length === 0) return;
-
     const container = draft[pathStr];
     const field = getFieldSettingsBySchemaPath(meta.schema, container.schemaPath);
-    if (!field) return;
+    if (!field || !CONTAINER_FIELD_TYPES.has(field.fieldType)) return [];
+    const descendants = Object.keys(draft).filter(fp => fp.startsWith(pathStr + "."));
+
+    // A document's own state is always excluded (the save collects its leaves, never the
+    // document), so its flag says nothing about the children. They keep what they had: excluded
+    // only when every one of them was (the document sits in an unselected block branch, say).
+    // A multiple or block carries the inherited flag on its own state.
+    const excluded = field.fieldType === "document"
+        ? descendants.length > 0 && descendants.every((fp) => draft[fp].excluded)
+        : container.excluded;
 
     // Generated aside so the container's own (already mutated) state survives —
     // generateFieldState would otherwise reset its changed / touched / edits.
@@ -158,14 +170,19 @@ function rebuildDescendants(
         path: fieldPath,
         schemaPath: container.schemaPath,
         renderedFieldsStates: regenerated,
-        excluded: container.excluded,
+        excluded,
         formConfiguration: meta.formConfiguration,
     });
 
     for (const fp of descendants) delete draft[fp];
+    const written: Array<string> = [];
     for (const [fp, state] of Object.entries(regenerated)) {
-        if (fp !== pathStr) draft[fp] = state;
+        if (fp !== pathStr) {
+            draft[fp] = state;
+            written.push(fp);
+        }
     }
+    return written;
 }
 
 /**
@@ -178,9 +195,20 @@ export const LOCAL_EDIT_GRACE_MS = 3000;
 
 type SetLocalEditAt = (a: typeof localEditAtAtom, v: (prev: Record<string, number>) => Record<string, number>) => void;
 
-/** Remember that the local user just wrote this field (see localEditAtAtom). */
-function markLocalEdit(set: SetLocalEditAt, key: string) {
-    set(localEditAtAtom, (prev) => ({ ...prev, [key]: Date.now() }));
+/**
+ * Remember that the local user just wrote these fields (see localEditAtAtom). A container write
+ * names the container and every state regenerated below it: a widget that owns a whole document
+ * (an app widget on a price table, say) writes the sub-tree in one go, and a snapshot that is one
+ * round trip old must not rewind those children either.
+ */
+function markLocalEdit(set: SetLocalEditAt, keys: string | Array<string>) {
+    const now = Date.now();
+    const list = Array.isArray(keys) ? keys : [keys];
+    set(localEditAtAtom, (prev) => {
+        const next = { ...prev };
+        for (const key of list) next[key] = now;
+        return next;
+    });
 }
 
 export const setValueActionAtom = atom(null, (get, set, p: FieldActionBase & { value: unknown; userId?: string; silent?: boolean }) => {
@@ -193,6 +221,7 @@ export const setValueActionAtom = atom(null, (get, set, p: FieldActionBase & { v
     if (p.value === currField.value) return;
 
     const all = collectAllFields(get, p.formId);
+    let regenerated: Array<string> = [];
     const nextAll = produce(all, draft => {
         const df = draft[pathStr];
         if (!df) return;
@@ -200,7 +229,7 @@ export const setValueActionAtom = atom(null, (get, set, p: FieldActionBase & { v
         df.changed = true;
         df.touched = true;
         // Before validating, so the validation sees the fresh sub-tree.
-        rebuildDescendants(draft, meta, p.fieldPath, p.value);
+        regenerated = rebuildDescendants(draft, meta, p.fieldPath, p.value);
         validateField(df, p.value, meta.formConfiguration, draft, meta.schema);
 
         // Cascade: if path contains array indices, update parent array's cumulative value
@@ -224,7 +253,9 @@ export const setValueActionAtom = atom(null, (get, set, p: FieldActionBase & { v
     });
     syncFieldPaths(get, set, p.formId, nextAll);
     writeFieldStates(get, set, p.formId, nextAll);
-    if ((p.userId ?? meta.user._hid) === meta.user._hid) markLocalEdit(set, key);
+    if ((p.userId ?? meta.user._hid) === meta.user._hid) {
+        markLocalEdit(set, [key, ...regenerated.map((fp) => fieldKey(p.formId, fp))]);
+    }
 
     if (!p.silent) {
         const editUser = p.userId ?? meta.user._hid;
@@ -371,9 +402,18 @@ export const addValueToMultipleActionAtom = atom(null, (get, set, p: FieldAction
         const field = getFieldSettingsBySchemaPath(meta.schema, p.schemaPath);
         if (!field || field.fieldType !== "multiple" || !field.items) return;
 
+        // A list with stable item ids mints the id here, so the item can be pointed at before
+        // the first save (the API keeps a given id and mints one only when none arrives).
+        const items = (field as IFieldMultiple).items;
+        const stableIds = Boolean((field as IFieldMultiple).options?.stableItemIds) && (items.fieldType === "document" || items.fieldType === "block");
+        const seeded = stableIds
+            ? { ...(p.value && typeof p.value === "object" && !Array.isArray(p.value) ? p.value as Record<string, unknown> : {}), _hid: newItemHid() }
+            : p.value;
+        const itemValue = seeded ? seeded : "";
+
         generateFieldState({
-            field: (field as IFieldMultiple).items,
-            value: p.value ? p.value : "",
+            field: items,
+            value: itemValue,
             path: [...p.fieldPath, arrayEntries.length.toString()],
             renderedFieldsStates: draft,
             schemaPath: [...p.schemaPath, "items"],
@@ -382,9 +422,9 @@ export const addValueToMultipleActionAtom = atom(null, (get, set, p: FieldAction
 
         const cumValue = draft[cumulativePath].value;
         if (Array.isArray(cumValue)) {
-            draft[cumulativePath].value = [...cumValue, p.value ? p.value : ""];
+            draft[cumulativePath].value = [...cumValue, itemValue];
         } else {
-            draft[cumulativePath].value = [p.value ? p.value : ""];
+            draft[cumulativePath].value = [itemValue];
         }
 
         const editUser = p.userId ?? meta.user._hid;
@@ -533,7 +573,10 @@ export const setRenderedFieldsActionAtom = atom(null, (get, set, p: { formId: Fo
             const ownFocus = !!prev?.focus?.some(f => f.userId === meta.user._hid);
             const recentlyEdited = (localEditAt[key] ?? 0) > now - LOCAL_EDIT_GRACE_MS;
             if (prev && next && (ownFocus || recentlyEdited)) {
-                next = { ...next, value: prev.value };
+                // The local value stays, and so does the local knowledge that it was changed:
+                // a snapshot from before the edit says "unchanged", and taking that over would
+                // let the form close without the unsaved-changes prompt.
+                next = { ...next, value: prev.value, changed: prev.changed || next.changed, touched: prev.touched || next.touched };
             }
             // A remote snapshot never removes our own focus marker: only a DOM
             // blur does (setFocusActionAtom), and it is what re-arms the guard.

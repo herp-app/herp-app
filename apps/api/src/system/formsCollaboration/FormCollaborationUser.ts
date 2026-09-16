@@ -112,8 +112,10 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
 
     public getValues(): IValues {
         let values: IValues = {};
+        // A room without a document yet (a REST reader joined before any client sent a state)
+        // has no values — an empty object, not a crash on `renderedFields`.
         const document = this.getDocument();
-        if (document.renderedFields) {
+        if (document?.renderedFields) {
             for (const [fieldPath, fieldFormData] of Object.entries(document.renderedFields)) {
                 if (!fieldFormData.excluded) {
                     _.set(values, fieldPath, fieldFormData.value);

@@ -1,7 +1,10 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { createStore } from 'jotai';
+import _ from 'lodash';
 import { FormValidationModes } from 'herp-types';
-import type { IField, IFieldDocument, IFieldMultiple, IFormFieldState, IFormState, ISchema, IUser } from 'herp-types';
+import type { IField, IFieldDocument, IFieldMultiple, IFormFieldState, IFormState, ISchema, IUser, IValues } from 'herp-types';
+import { collectAllFields } from './internalHelpers';
+import { stateValueBuilder } from './validation';
 import {
     formMetaAtom,
     fieldPathsAtom,
@@ -478,6 +481,26 @@ describe('FormContext action atoms', () => {
             expect(store.get(fieldPathsAtom)[FORM_ID]).toContain('buttons.2.submit');
         });
 
+        it('registers the states of every entry when the list was empty (a fill from a picked record)', () => {
+            store.set(seedFormActionAtom, {
+                formId: FORM_ID,
+                meta: makeMeta(containerSchema),
+                fields: {
+                    buttons: makeField({ value: [], schemaPath: ['buttons'] }),
+                },
+            });
+
+            store.set(setValueActionAtom, {
+                formId: FORM_ID,
+                fieldPath: ['buttons'],
+                value: [{ key: 'submit', submit: true }, { key: 'btn1', submit: false }],
+            });
+
+            expect(readField(store, 'buttons.0.key')?.value).toBe('submit');
+            expect(readField(store, 'buttons.1.submit')?.value).toBe(false);
+            expect(store.get(fieldPathsAtom)[FORM_ID]).toContain('buttons.1.key');
+        });
+
         it('keeps the container state, so the change is still reported', () => {
             store.set(setValueActionAtom, {
                 formId: FORM_ID,
@@ -603,6 +626,99 @@ describe('FormContext action atoms', () => {
             store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'theirs', userId: OTHER });
 
             expect(store.get(localEditAtAtom)[fieldKey(FORM_ID, 'title')]).toBeUndefined();
+        });
+
+        it('keeps the local changed flag when a stale snapshot says the guarded field is unchanged', () => {
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'mine' });
+
+            store.set(setRenderedFieldsActionAtom, { formId: FORM_ID, renderedFields: remote('stale'), collaborators: [] });
+
+            const f = readField(store, 'title');
+            expect(f?.value).toBe('mine');
+            expect(f?.changed).toBe(true);
+            expect(f?.touched).toBe(true);
+        });
+    });
+
+    describe('setRenderedFieldsActionAtom — a container written as a whole', () => {
+        const priceItem: IFieldDocument = {
+            _hid: 'Field.tier',
+            type: 'field',
+            fieldType: 'document',
+            bundle: 'Bundle.test',
+            name: 'tier',
+            label: 'Tier',
+            fields: {
+                qty: { _hid: 'Field.tier.qty', type: 'field', fieldType: 'number', bundle: 'Bundle.test', name: 'qty', label: 'Qty' } as IField,
+            },
+        };
+        const tableSchema: ISchema = {
+            table: {
+                _hid: 'Field.table',
+                type: 'field',
+                fieldType: 'document',
+                bundle: 'Bundle.test',
+                name: 'table',
+                label: 'Table',
+                optional: true,
+                fields: {
+                    unit: { _hid: 'Field.table.unit', type: 'field', fieldType: 'string', bundle: 'Bundle.test', name: 'unit', label: 'Unit', optional: true } as IField,
+                    tiers: { _hid: 'Field.table.tiers', type: 'field', fieldType: 'multiple', bundle: 'Bundle.test', name: 'tiers', label: 'Tiers', optional: true, items: priceItem } as IFieldMultiple<IFieldDocument>,
+                },
+            } as IFieldDocument,
+        };
+
+        beforeEach(() => {
+            store.set(seedFormActionAtom, {
+                formId: FORM_ID,
+                meta: makeMeta(tableSchema),
+                fields: {
+                    table: makeField({ value: { unit: 'piece', tiers: [] }, schemaPath: ['table'] }),
+                    'table.unit': makeField({ value: 'piece', schemaPath: ['table', 'fields', 'unit'] }),
+                    'table.tiers': makeField({ value: [], schemaPath: ['table', 'fields', 'tiers'] }),
+                },
+            });
+        });
+
+        it('a snapshot one round trip old does not rewind the children a widget wrote with the container', () => {
+            // An app widget owns the document and writes it in one go (tiers arrive from a provider).
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['table'], value: { unit: 'piece', tiers: [{ qty: 100 }, { qty: 500 }] } });
+            expect(readField(store, 'table.tiers.1.qty')?.value).toBe(500);
+
+            // The echo of the state before the write.
+            store.set(setRenderedFieldsActionAtom, {
+                formId: FORM_ID,
+                renderedFields: {
+                    table: makeField({ value: { unit: 'piece', tiers: [] }, schemaPath: ['table'] }),
+                    'table.unit': makeField({ value: 'piece', schemaPath: ['table', 'fields', 'unit'] }),
+                    'table.tiers': makeField({ value: [], schemaPath: ['table', 'fields', 'tiers'] }),
+                },
+                collaborators: [],
+            });
+
+            expect(readField(store, 'table.tiers')?.value).toEqual([{ qty: 100 }, { qty: 500 }]);
+            expect(readField(store, 'table.tiers.0.qty')?.value).toBe(100);
+            expect(readField(store, 'table')?.changed).toBe(true);
+        });
+
+        it('the states a widget write regenerates reach the save payload (a document state itself is excluded)', () => {
+            // Seeded like the provider does, from a record without a table: the document state is
+            // excluded (only leaves are saved), its children carry the defaults.
+            const meta = makeMeta(tableSchema);
+            store.set(seedFormActionAtom, { formId: FORM_ID, meta, fields: stateValueBuilder(tableSchema, { _hid: 'x', table: null } as unknown as IValues, meta.formConfiguration) });
+            expect(readField(store, 'table')?.excluded).toBe(true);
+            expect(readField(store, 'table.tiers')?.value).toEqual([]);
+
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['table'], value: { unit: 'piece', tiers: [{ qty: 1 }] } });
+
+            const payload: Record<string, unknown> = {};
+            for (const [fieldPath, field] of Object.entries(collectAllFields(store.get, FORM_ID))) {
+                if (field.value === null || field.value === undefined || field.excluded) continue;
+                _.set(payload, _.toPath(fieldPath), _.cloneDeep(field.value));
+            }
+            expect(readField(store, 'table.tiers')?.excluded).toBe(false);
+            expect(readField(store, 'table.tiers.0.qty')?.excluded).toBe(false);
+            expect(payload).toEqual({ table: { unit: 'piece', tiers: [{ qty: 1 }] } });
         });
     });
 });
