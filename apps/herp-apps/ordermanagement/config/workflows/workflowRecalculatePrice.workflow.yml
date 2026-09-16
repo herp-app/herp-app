@@ -1,0 +1,120 @@
+_hid: Workflow.6aa547fbfe9bf96ce627dff5
+type: workflow
+bundle: Bundle.6179165c20b32aa362bfba11
+name: workflowRecalculatePrice
+label: Recalculate position price
+description: >-
+  Menu action on an order position: resolves the price again from scratch, dropping a manual choice.
+icon: sell
+concurrency:
+  policy: queue
+  key: '{{context(trigger:/contentId;)}}'
+nodes:
+  - id: trigger
+    nodeType: workflow/trigger/menu
+    label: Recalculate price
+    position:
+      x: -300
+      'y': 0
+    config:
+      key: recalculate-price
+      bundle: ordermanagement
+      entity: orderPosition
+  - id: position
+    nodeType: workflow/data/fetch
+    label: Load position
+    position:
+      x: 0
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: orderPosition
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+  - id: order
+    nodeType: workflow/data/fetch
+    label: Load order
+    position:
+      x: 300
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: order
+    inputs:
+      id: '{{context(nodes:/position/content/order;)}}'
+  - id: locked
+    nodeType: workflow/logic/if
+    label: Order locked?
+    position:
+      x: 600
+      'y': 0
+    config:
+      conditions:
+        nodes.order.content.status:
+          $in:
+            - invoice
+            - done
+  - id: resolve
+    nodeType: workflow/app/ordermanagement.herp.app/nodes/resolvePrice
+    label: Resolve price
+    position:
+      x: 900
+      'y': 0
+    inputs:
+      positionHid: '{{context(trigger:/contentId;)}}'
+      force: true
+  - id: changed
+    nodeType: workflow/logic/if
+    label: Changed?
+    position:
+      x: 1200
+      'y': 0
+    config:
+      conditions:
+        nodes.resolve.changed:
+          $eq: true
+  - id: write
+    nodeType: workflow/data/update
+    label: Freeze price
+    position:
+      x: 1500
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: orderPosition
+    inputs:
+      id: '{{context(trigger:/contentId;)}}'
+      content:
+        price: '{{context(nodes:/resolve/price;)}}'
+        tax: '{{context(nodes:/resolve/tax;)}}'
+        unitPrice: '{{context(nodes:/resolve/unitPrice;)}}'
+        totalPrice: '{{context(nodes:/resolve/totalPrice;)}}'
+  - id: skip
+    nodeType: workflow/utility/end
+    label: Nothing to do
+    position:
+      x: 1500
+      'y': 200
+    config:
+      status: success
+edges:
+  - from: trigger
+    to: position
+  - from: position
+    to: order
+  - from: order
+    to: locked
+  - from: locked
+    fromBranch: 'true'
+    to: skip
+  - from: locked
+    fromBranch: 'false'
+    to: resolve
+  - from: resolve
+    to: changed
+  - from: changed
+    fromBranch: 'true'
+    to: write
+  - from: changed
+    fromBranch: 'false'
+    to: skip

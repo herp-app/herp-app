@@ -1,0 +1,33 @@
+# The price table of an article (product, variant, customer article info): tier editor, unit,
+# origin, note — and with a price provider configured, the provider's tiers next to the set ones.
+_hid: FieldWidgetType.6aa7e86fe726c4ca26c50b01
+type: fieldWidgetType
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableInput
+label: Price table
+description: "Edits the tiers of a price table. With a price provider configured, computes tiers for the article, shows the deviation and takes them over on request."
+widgetType: input
+forFieldsOf: Field__document
+source:
+  app: App.6aa547fa7394c45746b951f4
+  entry: widgets/widgets.js
+  export: priceTableInput
+configurationSchema:
+  providerApp:
+    _hid: Field__string.6aa7e870914f940ca707ebd3
+    type: field
+    fieldType: string
+    bundle: Bundle.6179165c20b32aa362bfba11
+    name: providerApp
+    label: Price provider app
+    description: "Name of an app implementing the price provider contract (e.g. a calculator). Without one, the widget is a plain tier editor."
+    optional: true
+  providerPath:
+    _hid: Field__string.6aa7e87188aeb9b5ac5b5400
+    type: field
+    fieldType: string
+    bundle: Bundle.6179165c20b32aa362bfba11
+    name: providerPath
+    label: Price provider path
+    description: The provider's route (defaults to /price-provider).
+    optional: true

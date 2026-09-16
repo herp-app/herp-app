@@ -1,0 +1,45 @@
+{
+    "name": "herp-app-ordermanagement",
+    "version": "0.1.0",
+    "description": "Resolves position prices from price tables, price rules and the tax matrix, and provides the price widgets.",
+    "main": "build/index.js",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "dev": "tsx watch src/index.ts",
+        "dev:widgets": "vite build --watch -c vite.widgets.config.ts",
+        "build": "tsc -p tsconfig.json && pnpm run build:widgets",
+        "build:widgets": "vite build -c vite.widgets.config.ts",
+        "start": "node build/index.js",
+        "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
+        "type-check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.widgets.json --noEmit"
+    },
+    "author": "Johannes Hoffmann",
+    "license": "",
+    "devDependencies": {
+        "@emotion/react": "^11.10.0",
+        "@emotion/styled": "^11.10.0",
+        "@jest/globals": "^30.4.1",
+        "@mui/icons-material": "^5.18.0",
+        "@mui/material": "^5.18.0",
+        "@tanstack/react-query": "^4.41.0",
+        "@types/jest": "^30.0.0",
+        "@types/node": "^24.1.0",
+        "@types/react": "^18.3.15",
+        "@vitejs/plugin-react": "^5.0.4",
+        "jest": "^30.2.0",
+        "react": "^18.3.1",
+        "ts-jest": "^29.4.0",
+        "tsx": "^4.21.0",
+        "typescript": "~5.9.2",
+        "vite": "^7.1.11"
+    },
+    "dependencies": {
+        "fastify": "^5.5.0",
+        "herp-app": "workspace:*",
+        "herp-connect": "workspace:*",
+        "herp-types": "workspace:*",
+        "herp-widget": "workspace:*",
+        "mingo": "^6.4.0"
+    }
+}

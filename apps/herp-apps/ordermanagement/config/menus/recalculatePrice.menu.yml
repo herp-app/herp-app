@@ -1,0 +1,14 @@
+_hid: Menu.6aa547fb3a4b0eb7d316771f
+type: menu
+bundle: Bundle.6179165c20b32aa362bfba11
+name: recalculatePrice
+label: Recalculate price
+tooltip: Resolves the price of this position again, dropping a manual choice
+icon: sell
+parent: Menu.617927fb173a3eabb6550fb8
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_workflow.6aa547fbd24d59d48ca4596e
+  workflow:
+    workflow: Workflow.6aa547fbfe9bf96ce627dff5
+    trigger: recalculate-price

@@ -1,0 +1,12 @@
+_hid: FieldWidgetType.6aa7e87031ce349546a7f6f8
+type: fieldWidgetType
+bundle: Bundle.6179165c20b32aa362bfba11
+name: calculatedPriceDisplay
+label: Calculated price
+description: "Shows the tiers a price provider computed, the provider and when."
+widgetType: display
+forFieldsOf: Field__document
+source:
+  app: App.6aa547fa7394c45746b951f4
+  entry: widgets/widgets.js
+  export: calculatedPriceDisplay

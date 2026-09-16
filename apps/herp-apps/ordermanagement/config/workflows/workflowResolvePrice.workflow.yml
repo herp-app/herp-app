@@ -1,0 +1,122 @@
+_hid: Workflow.6aa547fbe3525395808f0ad4
+type: workflow
+bundle: Bundle.6179165c20b32aa362bfba11
+name: workflowResolvePrice
+label: Resolve position price
+description: >-
+  Freezes price and tax of an order position whenever it is created or changed. The app node compares a context hash (variant, quantity, customer, document date, rule state, manual choice) with the stored one and answers changed=false when nothing moved, so the write this workflow performs does not start a second resolution. Orders in status invoice or done are locked.
+icon: sell
+concurrency:
+  policy: queue
+  key: '{{context(trigger:/contentHid;)}}'
+nodes:
+  - id: trigger
+    nodeType: workflow/trigger/contentEvent
+    label: Position created or changed
+    position:
+      x: -300
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: orderPosition
+      actions:
+        - create
+        - update
+  - id: position
+    nodeType: workflow/data/fetch
+    label: Load position
+    position:
+      x: 0
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: orderPosition
+    inputs:
+      id: '{{context(trigger:/contentHid;)}}'
+  - id: order
+    nodeType: workflow/data/fetch
+    label: Load order
+    position:
+      x: 300
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: order
+    inputs:
+      id: '{{context(nodes:/position/content/order;)}}'
+  - id: locked
+    nodeType: workflow/logic/if
+    label: Order locked?
+    position:
+      x: 600
+      'y': 0
+    config:
+      conditions:
+        nodes.order.content.status:
+          $in:
+            - invoice
+            - done
+  - id: resolve
+    nodeType: workflow/app/ordermanagement.herp.app/nodes/resolvePrice
+    label: Resolve price
+    position:
+      x: 900
+      'y': 0
+    inputs:
+      positionHid: '{{context(trigger:/contentHid;)}}'
+      force: false
+  - id: changed
+    nodeType: workflow/logic/if
+    label: Changed?
+    position:
+      x: 1200
+      'y': 0
+    config:
+      conditions:
+        nodes.resolve.changed:
+          $eq: true
+  - id: write
+    nodeType: workflow/data/update
+    label: Freeze price
+    position:
+      x: 1500
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: orderPosition
+    inputs:
+      id: '{{context(trigger:/contentHid;)}}'
+      content:
+        price: '{{context(nodes:/resolve/price;)}}'
+        tax: '{{context(nodes:/resolve/tax;)}}'
+        unitPrice: '{{context(nodes:/resolve/unitPrice;)}}'
+        totalPrice: '{{context(nodes:/resolve/totalPrice;)}}'
+  - id: skip
+    nodeType: workflow/utility/end
+    label: Nothing to do
+    position:
+      x: 1500
+      'y': 200
+    config:
+      status: success
+edges:
+  - from: trigger
+    to: position
+  - from: position
+    to: order
+  - from: order
+    to: locked
+  - from: locked
+    fromBranch: 'true'
+    to: skip
+  - from: locked
+    fromBranch: 'false'
+    to: resolve
+  - from: resolve
+    to: changed
+  - from: changed
+    fromBranch: 'true'
+    to: write
+  - from: changed
+    fromBranch: 'false'
+    to: skip

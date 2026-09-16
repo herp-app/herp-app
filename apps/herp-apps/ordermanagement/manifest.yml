@@ -1,0 +1,28 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: ordermanagement.herp.app
+label: Ordermanagement
+description: Resolves position prices from price tables, price rules and the tax matrix, and provides the price widgets.
+
+hid: App.6aa547fa7394c45746b951f4
+bundle: Bundle.6179165c20b32aa362bfba11
+
+# The version the core compares against what is installed: it decides whether an update is pending
+# and which migrations that update covers. Raise it in the same commit that adds the release notes.
+version: 0.1.0
+
+# What the app asks to be allowed to do. It only reads: the workflow writes the resolved price with
+# the identity of the user (or runAs) that triggered it.
+permissions:
+  - label: Masterdata
+    type: allow
+    schema: Content__masterdata
+    actions: [read]
+  - label: Ordermanagement
+    type: allow
+    schema: Content__ordermanagement
+    actions: [read]
+  # Entity configuration, for the reference label templates used in messages.
+  - label: Entities
+    type: allow
+    schema: Entity
+    actions: [read]

@@ -1,0 +1,12 @@
+_hid: FieldWidgetType.6aa7e870d280a91b8ec00213
+type: fieldWidgetType
+bundle: Bundle.6179165c20b32aa362bfba11
+name: priceTableDisplay
+label: Price table
+description: "Shows a price table in one line: the tiers, the origin and the deviation from the calculated tiers."
+widgetType: display
+forFieldsOf: Field__document
+source:
+  app: App.6aa547fa7394c45746b951f4
+  entry: widgets/widgets.js
+  export: priceTableDisplay

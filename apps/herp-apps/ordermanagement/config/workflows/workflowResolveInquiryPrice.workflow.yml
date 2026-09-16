@@ -1,0 +1,76 @@
+_hid: Workflow.6aa7ed78a93938e28e0f864d
+type: workflow
+bundle: Bundle.6179165c20b32aa362bfba11
+name: workflowResolveInquiryPrice
+label: Resolve inquiry position price
+description: >-
+  Freezes price and tax of an inquiry position whenever it is created or changed — the same resolution as for order positions (price tables, rules, tax matrix, a calculated price first), with the customer taken from the inquiry. The app node answers changed=false when nothing moved, so the write this workflow performs does not start a second resolution.
+icon: sell
+concurrency:
+  policy: queue
+  key: '{{context(trigger:/contentHid;)}}'
+nodes:
+  - id: trigger
+    nodeType: workflow/trigger/contentEvent
+    label: Inquiry position created or changed
+    position:
+      x: -300
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: inquiryPosition
+      actions:
+        - create
+        - update
+  - id: resolve
+    nodeType: workflow/app/ordermanagement.herp.app/nodes/resolvePrice
+    label: Resolve price
+    position:
+      x: 0
+      'y': 0
+    inputs:
+      positionHid: '{{context(trigger:/contentHid;)}}'
+      force: false
+  - id: changed
+    nodeType: workflow/logic/if
+    label: Changed?
+    position:
+      x: 300
+      'y': 0
+    config:
+      conditions:
+        nodes.resolve.changed:
+          $eq: true
+  - id: write
+    nodeType: workflow/data/update
+    label: Freeze price
+    position:
+      x: 600
+      'y': 0
+    config:
+      bundle: ordermanagement
+      entity: inquiryPosition
+    inputs:
+      id: '{{context(trigger:/contentHid;)}}'
+      content:
+        price: '{{context(nodes:/resolve/price;)}}'
+        tax: '{{context(nodes:/resolve/tax;)}}'
+  - id: skip
+    nodeType: workflow/utility/end
+    label: Nothing to do
+    position:
+      x: 600
+      'y': 200
+    config:
+      status: success
+edges:
+  - from: trigger
+    to: resolve
+  - from: resolve
+    to: changed
+  - from: changed
+    fromBranch: 'true'
+    to: write
+  - from: changed
+    fromBranch: 'false'
+    to: skip
