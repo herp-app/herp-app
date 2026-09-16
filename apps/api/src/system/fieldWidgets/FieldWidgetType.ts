@@ -5,7 +5,10 @@ import type { ISchema } from "../schemas/ISchema.js";
 import type { Hid, IFieldWidgetTypeSource } from "herp-types";
 import BaseCollection from "../fields/BaseCollection.js";
 import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
+import { withSharedOptions } from "./widgetTypes/sharedOptions.js";
 
+
+export type WidgetFrame = "card" | "fieldset" | "none";
 
 export interface IFieldWidgetType extends IValues {
     type: "fieldWidgetType";
@@ -24,6 +27,13 @@ export interface IFieldWidgetType extends IValues {
     /** Set on app-provided widget types (configuration documents): where the ESM bundle
      *  comes from. Core widget types are code in the web app and carry no source. */
     source?: IFieldWidgetTypeSource;
+    /**
+     * The frame the web draws around an app-provided input widget: `card` (label, description
+     * and a card, the document look), `fieldset` (the outlined fieldset composite inputs use) or
+     * `none`. Without it: `card` for document fields, else `fieldset`. A widget instance may
+     * override it (`configuration.frame`, injected into every app type's configuration schema).
+     */
+    frame?: WidgetFrame;
 }
 
 
@@ -58,6 +68,15 @@ export default class FieldWidgetType extends BaseCollection {
     /** True for widget types loaded from configuration (app-provided), false for code types. */
     public get isConfigured(): boolean {
         return this.source !== undefined;
+    }
+
+    /**
+     * The configuration schema an instance is authored and validated against: the stored one,
+     * and for an app-provided type the shared options (`hideLabel`, `frame`; `displayLabel`)
+     * merged in — at read time, so the document an app ships is never rewritten with them.
+     */
+    public get effectiveConfigurationSchema(): ISchema | undefined {
+        return this.isConfigured ? withSharedOptions(this.widgetType, this.configurationSchema) : this.configurationSchema;
     }
 
     constructor(values: IFieldWidgetType, schema: FieldWidgetTypeSchema) {

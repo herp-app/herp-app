@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import {
     Alert, Box, Button, Checkbox, Chip, CircularProgress, Divider, FormControlLabel, FormHelperText, Radio, RadioGroup, Stack, TextField, Typography,
 } from "@mui/material";
-import { OutlinedFieldset, T, useAppApi, useFormActions, useFormAllFields, useFormField, useFormInitialValues, type InputWidgetProps } from "herp-widget";
+import { T, useAppApi, useFormActions, useFormAllFields, useFormField, useFormInitialValues, type InputWidgetProps } from "herp-widget";
 import { calculatedFromResponse, type ProviderBasis, type ProviderConfiguration, type ProviderMessage, type ProviderTarget } from "../pricing/provider.js";
 import type { CalculatedPrice, PriceCandidate, PriceChoice, PriceDocument, PriceSource, ResolveRequest, ResolveResult } from "../pricing/types.js";
 import { amountOf, BASIS_LABELS, formatMoney, formatSignedMoney, hidOf, recordOfFields, sourceLabel } from "./priceFormat.js";
@@ -90,7 +90,7 @@ export function PriceSummary(props: { price: PriceDocument | null | undefined })
  * unit/total numbers). The workflow does the same after the save.
  */
 export default function PriceInput(props: Props) {
-    const { value, onChange, path, widget, field, error: fieldError, errorShow } = props;
+    const { value, onChange, path, widget } = props;
     const appName = widget?.configuration?.appName || DEFAULT_APP;
     const api = useAppApi(appName);
     const actions = useFormActions();
@@ -266,8 +266,7 @@ export default function PriceInput(props: Props) {
     const manualInvalid = selection === MANUAL && (Number.isNaN(Number(manualPrice.replace(",", "."))) || manualPrice.trim() === "");
 
     return (
-        <OutlinedFieldset id={String(field._hid)} label={<T>{field.label}</T>} required={!field.optional} error={Boolean(errorShow && fieldError)}>
-                {field.description && <FormHelperText sx={{ ml: 0 }}><T>{field.description}</T></FormHelperText>}
+        <>
                 <Stack spacing={1.5} sx={{ mt: 1 }}>
                     <PriceSummary price={value} />
                     {warnings.map((warning) => <Alert key={warning} severity="warning" variant="outlined" sx={{ py: 0 }}>{warning}</Alert>)}
@@ -337,6 +336,6 @@ export default function PriceInput(props: Props) {
                         </Stack>
                     )}
                 </Stack>
-        </OutlinedFieldset>
+        </>
     );
 }

@@ -48,8 +48,12 @@ export default function PriceInput(props: InputWidgetProps<{ unitPrice?: number 
 - A widget that shows a computed value leads to the record behind it with `useOpenRecord()(hid)`:
   the host shows the entity's default display in a modal over the current tab (`mode: "tab"` /
   `"pane"` open it elsewhere). The widget never renders another entity's display itself.
-- Wrap a composite input widget in `OutlinedFieldset` (label, required, error) so it sits in the
-  form like the built-in document, reference and asset widgets.
+- Draw no frame of your own: the host frames an input widget with the field's label and
+  description — a card for a document field, an outlined fieldset for any other, or what the
+  widget type's `frame` and the instance's `frame` / `hideLabel` say — and labels a display
+  widget like every core display (`displayLabel`). `OutlinedFieldset` stays available for groups
+  inside a widget. (Widgets built against 1.1.0 that framed themselves show a double frame until
+  they drop it.)
 - To let the user point at another field of the same form (a "pick" mode), listen for a click in
   the capture phase and read `closest("[data-field-path]")`: the host marks every rendered field
   with its path (`calculationBlocks.0.blocks.1.size.width`), which is unique per instance where

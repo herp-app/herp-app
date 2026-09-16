@@ -1,7 +1,8 @@
-import type { IFieldsDisplayWidgetProps } from "herp-types";
+import type { DisplayLabelMode, IFieldsDisplayWidgetProps } from "herp-types";
 import React, { Suspense, useMemo, useState } from "react";
 import { Skeleton } from "@mui/material";
 import { resolveDefaultDisplayWidget, type DisplayWidgetComponent } from "../displayWidgets/resolveDefaultDisplayWidget";
+import { FieldDisplayLabel, resolveDisplayLabel } from "../displayWidgets/FieldDisplayLabel";
 import { AppWidgetBoundary } from "./AppWidgetBoundary";
 import AppWidgetNotice from "./AppWidgetNotice";
 import { AppWidgetLoadError, loadAppWidgetModule, type LoadedAppWidget } from "./loadAppWidgetModule";
@@ -14,9 +15,20 @@ function toLoadError(error: unknown): AppWidgetLoadError {
     return error instanceof AppWidgetLoadError ? error : new AppWidgetLoadError("network", String(error), error);
 }
 
+/** The instance option every app display type carries (injected into its configuration schema by the api). */
+type LabelledWidget = { configuration?: { displayLabel?: DisplayLabelMode } };
+
+/** Whether a value is worth a label in the `*Hide` label modes. */
+function hasValue(value: unknown): boolean {
+    if (value === undefined || value === null || value === "") return false;
+    return !(Array.isArray(value) && value.length === 0);
+}
+
 /**
  * Renders the display widget of an app-provided widget type, or the field's default display with
- * a notice when the app cannot serve it. The props reach the loaded component unchanged.
+ * a notice when the app cannot serve it. The props reach the loaded component unchanged; the
+ * label and the box around it are the host's (`FieldDisplayLabel`, like every core display
+ * widget), governed by the instance's `displayLabel` and the display's field design.
  */
 export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }) {
     const { hid, loader = loadAppWidgetModule, ...widgetProps } = props;
@@ -61,9 +73,11 @@ export function AppWidgetDisplay(props: Props & { hid: string; loader?: Loader }
             </>}
         >
             {loadError?.url === source.url && <AppWidgetNotice kind={loadError.error.kind} />}
-            <Suspense fallback={<Skeleton variant="text" />}>
-                <Lazy {...widgetProps} />
-            </Suspense>
+            <FieldDisplayLabel field={widgetProps.field} hasValue={hasValue(widgetProps.value)} mode={resolveDisplayLabel(widgetProps.widget as LabelledWidget | undefined, widgetProps.display)}>
+                <Suspense fallback={<Skeleton variant="text" />}>
+                    <Lazy {...widgetProps} />
+                </Suspense>
+            </FieldDisplayLabel>
         </AppWidgetBoundary>
     );
 }

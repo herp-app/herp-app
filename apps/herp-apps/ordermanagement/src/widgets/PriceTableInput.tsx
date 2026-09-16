@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Alert, Box, Button, CircularProgress, Divider, FormControl, FormHelperText, IconButton, InputLabel, MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Divider, FormControl, IconButton, InputLabel, MenuItem, Select, Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Tooltip, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import { OutlinedFieldset, T, useConfiguration, useFormAllFields, useFormField, useFormInitialValues, useFormSchema, type InputWidgetProps } from "herp-widget";
+import { T, useConfiguration, useFormAllFields, useFormField, useFormInitialValues, useFormSchema, type InputWidgetProps } from "herp-widget";
 import { calculatedFromResponse, deviationPercent, type ProviderBasis, type ProviderConfiguration, type ProviderMessage, type ProviderTarget } from "../pricing/provider.js";
 import { eur, type PriceTable, type PriceTableOrigin, type PriceTier } from "../pricing/types.js";
 import CalculatedPriceView, { DeviationChip } from "./CalculatedPriceView.js";
@@ -62,7 +62,7 @@ function targetOfForm(initial: Record<string, unknown>, fields: { product?: unkn
  * table manual. Without a provider it is a plain tier editor.
  */
 export default function PriceTableInput(props: Props) {
-    const { value, onChange, path, field, error: fieldError, errorShow } = props;
+    const { value, onChange, path } = props;
     const table: PriceTable = value ?? {};
     const tiers = useMemo(() => table.tiers ?? [], [table.tiers]);
     const origin: PriceTableOrigin = table.origin ?? "manual";
@@ -194,8 +194,7 @@ export default function PriceTableInput(props: Props) {
     const shownTiers = byProduct ? productTiers : tiers;
 
     return (
-        <OutlinedFieldset id={String(field._hid)} label={<T>{field.label}</T>} required={!field.optional} error={Boolean(errorShow && fieldError)}>
-            {field.description && <FormHelperText sx={{ ml: 0 }}><T>{field.description}</T></FormHelperText>}
+        <>
             <Stack spacing={1.5} sx={{ mt: 1 }}>
                 <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
                     <Typography variant="body2" color="text.secondary" sx={{ minWidth: 120 }}>
@@ -306,6 +305,6 @@ export default function PriceTableInput(props: Props) {
                     </>
                 )}
             </Stack>
-        </OutlinedFieldset>
+        </>
     );
 }

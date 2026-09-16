@@ -12,6 +12,26 @@ const InputReferenceBackwardsDefault: IFieldWidgetType = {
     multiple: true,
     configurationSchema: {
         hideLabel: widgetPreset.hideLabel,
+        frame: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "enumeration",
+            name: "frame",
+            label: "Frame",
+            description: "How the list is framed: the outlined fieldset (default) or nothing — the label then sits as a caption unless hidden.",
+            items: { fieldset: "Outlined fieldset", none: "No frame" },
+            optional: true,
+        },
+        itemDesign: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "enumeration",
+            name: "itemDesign",
+            label: "Item design",
+            description: "How each referenced record is shown: as a plain row (default) or as a card.",
+            items: { plain: "Plain rows", card: "Cards" },
+            optional: true,
+        },
         labelField: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

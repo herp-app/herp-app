@@ -83,8 +83,10 @@ export default class FieldWidgetSchema extends Schema {
             });
         }
         let widgetValues: IFieldWidget =  fieldsValues.values as IFieldWidget;
-        if (widgetType.configurationSchema && data.configuration) {
-            const configurationSchema = new Schema("FieldWidgetConfiguration", {generateHid: false}).setPath(["configuration"]).load(widgetType.configurationSchema);
+        // App-provided types validate against their schema plus the shared options (frame, labels).
+        const effectiveSchema = widgetType.effectiveConfigurationSchema;
+        if (effectiveSchema && data.configuration) {
+            const configurationSchema = new Schema("FieldWidgetConfiguration", {generateHid: false}).setPath(["configuration"]).load(effectiveSchema);
             const configuration = configurationSchema.build(data.configuration, dataBeforeUpdate ? dataBeforeUpdate.configuration : undefined);
             widgetValues.configuration = configuration.values;
         }

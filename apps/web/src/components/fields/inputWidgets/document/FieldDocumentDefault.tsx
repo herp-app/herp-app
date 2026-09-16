@@ -1,16 +1,11 @@
 import type { IFieldDocument, IFieldsInputWidgetProps, IFieldWidget, ILayout, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
-import { InputAdornment, Typography, Card, CardContent, Box, FormHelperText, styled } from '@mui/material';
+import { InputAdornment } from '@mui/material';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
-import T from '../../../translation/Translation';
-import React, { useMemo } from 'react';
+import { useMemo } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useResolvedLayout } from '../../../../sections/admin/designer/_shared/field/useResolved';
-
-const DocumentWrapperCard = styled(Card)(({theme}) => ({
-    mb: 4,
-    backgroundColor: "inherit"
-}));
+import FieldFrame from '../../FieldFrame';
 
 interface IFieldDocumentDefaultConfiguration extends IValues {
     hideLabel?: boolean;
@@ -35,13 +30,6 @@ export default function FieldDocumentDefault (props: Props) {
 
     if (field.options && field.options.suffix) {
         adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
-    }
-
-    // Default Card Wrapper
-    let Wrapper = WrapperCard;
-
-    if (widget?.configuration?.disableCard) {
-        Wrapper = WrapperBox;
     }
 
     // Resolve the layout reference — may be a string HID or an already-populated object
@@ -73,9 +61,13 @@ export default function FieldDocumentDefault (props: Props) {
         }];
     }, [wLayout, layoutRef, scopedLayout, fetchedLayout]);
 
-    return <Wrapper>
-        {!widget?.configuration?.hideLabel && <Typography><T>{field.label}</T></Typography>}
-        {field.description && <FormHelperText sx={{ml: 0}}><T>{field.description}</T></FormHelperText>}
+    // The same frame the host draws around app-provided widgets: a card, or none when configured.
+    return <FieldFrame
+        mode={widget?.configuration?.disableCard ? "none" : "card"}
+        label={widget?.configuration?.hideLabel ? undefined : field.label}
+        description={field.description}
+    >
+        <HtmlComment text="Input Widget: FieldDocumentDefault" />
         <FieldsLayer
             schema={field.fields as ISchema}
             layoutElementId={field._hid}
@@ -83,15 +75,5 @@ export default function FieldDocumentDefault (props: Props) {
             path={path}
             overrides={overrides}
         />
-
-    </Wrapper>
+    </FieldFrame>
 }
-
-const WrapperCard =  (props: {children: React.ReactNode}) => <DocumentWrapperCard className="documentWrapper">
-    <HtmlComment text="Input Widget: FieldDocumentDefault" />
-    <CardContent>
-        {props.children}
-    </CardContent>
-</DocumentWrapperCard>;
-
-const WrapperBox = (props: {children: React.ReactNode}) => <Box>{props.children}</Box>;

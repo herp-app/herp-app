@@ -63,6 +63,31 @@ describe("<AppWidgetInput>", () => {
         expect(screen.queryByTestId("default-widget")).toBeNull();
     });
 
+    it("frames the loaded widget with the field's label: a fieldset by default, a card for a document field, nothing when configured", async () => {
+        typeRecord({ available: true });
+        const loader = loaderOf(LoadedWidget);
+        const { unmount } = render(<AppWidgetInput hid={HID} loader={loader} {...widgetProps()} />);
+        await screen.findByTestId("loaded-widget");
+        expect(screen.getByText("Price").closest("fieldset")).not.toBeNull();
+        expect(document.querySelector(".documentWrapper")).toBeNull();
+        unmount();
+
+        const documentField = { ...field, fieldType: "document", description: "The frozen price", fields: {} } as unknown as IField;
+        const { unmount: unmountCard } = render(<AppWidgetInput hid={HID} loader={loader} {...widgetProps()} field={documentField} />);
+        await screen.findByTestId("loaded-widget");
+        expect(screen.getByText("Price").closest(".documentWrapper")).not.toBeNull();
+        expect(screen.getByText("The frozen price")).toBeTruthy();
+        unmountCard();
+
+        const props = widgetProps();
+        const bare = { ...props, widget: { ...props.widget, configuration: { frame: "none", hideLabel: true } } } as unknown as Props;
+        render(<AppWidgetInput hid={HID} loader={loader} {...bare} />);
+        await screen.findByTestId("loaded-widget");
+        expect(screen.queryByText("Price")).toBeNull();
+        expect(document.querySelector("fieldset")).toBeNull();
+        expect(document.querySelector(".documentWrapper")).toBeNull();
+    });
+
     it("shows a notice and the default widget while the app is not available", () => {
         typeRecord({ available: false });
         const loader = loaderOf(LoadedWidget);

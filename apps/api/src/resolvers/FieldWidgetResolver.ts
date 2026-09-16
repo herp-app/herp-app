@@ -25,8 +25,11 @@ import type FieldWidgetType from "../system/fieldWidgets/FieldWidgetType.js";
  */
 async function serveWidgetType(widgetType: FieldWidgetType): Promise<Partial<IFieldWidgetTypeRecord>> {
     const populated = await populateByLevel({ data: widgetType, exclude: [["bundle"], ["source", "app"]] }) as Partial<IFieldWidgetType>;
-    if (populated.configurationSchema) {
-        populated.configurationSchema = await populateSchemaWidgets(populated.configurationSchema);
+    // The designer authors an instance against the effective schema: an app-provided type's own
+    // options plus the shared ones (frame, labels) the api merges in at read time.
+    const effectiveSchema = widgetType.effectiveConfigurationSchema;
+    if (effectiveSchema) {
+        populated.configurationSchema = await populateSchemaWidgets(effectiveSchema);
     }
     // The api-internal schema type and herp-types' ISchema describe the same wire shape.
     const served = populated as unknown as Partial<IFieldWidgetTypeRecord>;

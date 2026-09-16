@@ -14,7 +14,7 @@ import { findBundleHid, configChangeKind } from './helpers.js';
  * reaches the yml.
  */
 const OPTIONAL_KEYS = [
-    'description', 'widgetType', 'forFieldsOf', 'configurationSchema', 'exampleConfiguration', 'multiple', 'systemOnly', 'source',
+    'description', 'widgetType', 'forFieldsOf', 'configurationSchema', 'exampleConfiguration', 'multiple', 'systemOnly', 'source', 'frame',
 ] as const;
 
 export async function fieldWidgetTypeChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {

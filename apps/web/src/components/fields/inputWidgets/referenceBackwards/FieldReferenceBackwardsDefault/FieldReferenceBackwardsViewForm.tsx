@@ -1,6 +1,7 @@
 import type { IEntity, IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { FormGroup, FormHelperText, CircularProgress, Button } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
+import FieldFrame from "../../../FieldFrame";
 
 import { Box } from '@mui/system';
 import axios from 'axios';
@@ -35,6 +36,10 @@ export interface IFieldReferenceBackwardsViewFormConfiguration extends IValues {
     editForm?: string;
     labelField?: string;
     hideLabel?: boolean;
+    /** The outlined fieldset (default) or no frame at all — the label then sits as a caption unless hidden. */
+    frame?: "fieldset" | "none";
+    /** Each referenced record as a plain row (default) or as a card. */
+    itemDesign?: "plain" | "card";
     /** Hides the select-from-list action — the widget then offers only create/edit. */
     /** Seed values for the create form (field name → value/expression), resolved
      *  in the hosting form's data-context scope. */
@@ -193,11 +198,12 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
 
     return <div>
         <HtmlComment text="Input Widget: FieldReferenceBackwardsViewForm" />
-        <OutlinedFieldset
+        <FieldFrame
+            mode={widget?.configuration.frame === "none" ? "none" : "fieldset"}
             id={field._hid.toString()}
             error={errorShow && error ? true : false}
             required={!field.optional}
-            label={!(widget && widget.configuration.hideLabel) ? <T>{field.label}</T> : undefined}
+            label={!(widget && widget.configuration.hideLabel) ? field.label : undefined}
         >
             <Box sx={{display: "flex", alignItems: "center"}}>
                 <Box sx={{flexGrow: 1 }}>
@@ -246,7 +252,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
                 </Box>}
                 { errorShow && <FormHelperText>{error ? <T>{error}</T> : ""}</FormHelperText>}
             </FormGroup>
-        </OutlinedFieldset>
+        </FieldFrame>
 
         <ReferenceBackwardsSelectionModal
             open={openAction !== undefined}

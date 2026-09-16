@@ -18,10 +18,12 @@ type Props = {
 }
 export default function ReferenceBackwardsItem(props: Props) {
     const {item, widget, onRemove, onEdit} = props;
+    // A card per record when configured (`itemDesign: card`), else a plain row.
+    const card = widget?.configuration?.itemDesign === "card";
 
-    return <Box 
+    return <Box
         sx={{
-            display: "flex", 
+            display: "flex",
             alignItems: "center",
             "&:hover button": {
                 opacity: 1,
@@ -29,6 +31,7 @@ export default function ReferenceBackwardsItem(props: Props) {
             },
             pt: 1,
             pb: 1,
+            ...(card ? { px: 1.5, mb: 1, border: 1, borderColor: "divider", borderRadius: 1, bgcolor: "background.paper" } : {}),
     }}>
         <Box sx={{flexGrow: 1 }}>
             <>

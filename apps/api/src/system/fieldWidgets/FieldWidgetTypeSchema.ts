@@ -112,6 +112,19 @@ export default class FieldWidgetTypeSchema extends Schema {
             optional: true,
         }));
 
+        // The frame the web draws around an app-provided input widget (the widget itself draws
+        // none); without it `card` for document fields, else `fieldset`.
+        this.setField("frame", new FieldEnumeration({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "enumeration",
+            name: "frame",
+            label: "Frame",
+            description: "How the web frames an app-provided input widget: a card with label and description (the document look), an outlined fieldset, or nothing. Default: card for document fields, else fieldset.",
+            optional: true,
+            items: { card: "Card", fieldset: "Fieldset", none: "None" },
+        }));
+
         // Only app-provided widget types (configuration documents) carry a source; the web loads
         // the bundle at `/apps/<safeName>/ui/<entry>` and takes the component from `export`.
         this.setField("source", new FieldDocument({

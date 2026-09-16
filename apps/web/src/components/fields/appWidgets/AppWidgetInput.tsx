@@ -2,6 +2,7 @@ import type { IFieldsInputWidgetProps } from "herp-types";
 import React, { Suspense, useMemo, useState } from "react";
 import { Skeleton } from "@mui/material";
 import { resolveDefaultInputWidget, type InputWidgetComponent } from "../inputWidgets/resolveDefaultInputWidget";
+import FieldFrame, { type FieldFrameMode } from "../FieldFrame";
 import { AppWidgetBoundary } from "./AppWidgetBoundary";
 import AppWidgetNotice from "./AppWidgetNotice";
 import { AppWidgetLoadError, loadAppWidgetModule, type LoadedAppWidget } from "./loadAppWidgetModule";
@@ -14,13 +15,24 @@ function toLoadError(error: unknown): AppWidgetLoadError {
     return error instanceof AppWidgetLoadError ? error : new AppWidgetLoadError("network", String(error), error);
 }
 
+/** The instance options every app widget type carries (injected into its configuration schema by the api). */
+interface SharedInputOptions {
+    hideLabel?: boolean;
+    frame?: FieldFrameMode;
+}
+
 /**
  * Renders the input widget of an app-provided widget type, or the field's default widget with a
- * notice when the app cannot serve it. The props reach the loaded component unchanged.
+ * notice when the app cannot serve it. The props reach the loaded component unchanged; the frame
+ * around it (card, fieldset or none — with the field's label and description) is the host's:
+ * the instance's `frame`, else the widget type's, else a card for a document field and a
+ * fieldset for any other. A widget draws no frame of its own.
  */
 export function AppWidgetInput(props: Props & { hid: string; loader?: Loader }) {
     const { hid, loader = loadAppWidgetModule, ...widgetProps } = props;
     const { record, loading } = useAppWidgetType(hid);
+    const options = (widgetProps.widget?.configuration ?? {}) as SharedInputOptions;
+    const frame: FieldFrameMode = options.frame ?? record?.frame ?? (widgetProps.field.fieldType === "document" ? "card" : "fieldset");
     const Fallback = useMemo(() => resolveDefaultInputWidget(widgetProps.field), [widgetProps.field]);
     const source = record?.source;
     // Keyed by url so an error for a previous source never shows for the current one.
@@ -60,10 +72,19 @@ export function AppWidgetInput(props: Props & { hid: string; loader?: Loader }) 
                 <Fallback {...widgetProps} />
             </>}
         >
-            {loadError?.url === source.url && <AppWidgetNotice kind={loadError.error.kind} />}
-            <Suspense fallback={<Skeleton variant="rounded" height={40} />}>
-                <Lazy {...widgetProps} />
-            </Suspense>
+            <FieldFrame
+                mode={frame}
+                id={String(widgetProps.field._hid)}
+                label={options.hideLabel ? undefined : widgetProps.field.label}
+                description={widgetProps.field.description}
+                required={!widgetProps.field.optional}
+                error={Boolean(widgetProps.errorShow && widgetProps.error)}
+            >
+                {loadError?.url === source.url && <AppWidgetNotice kind={loadError.error.kind} />}
+                <Suspense fallback={<Skeleton variant="rounded" height={40} />}>
+                    <Lazy {...widgetProps} />
+                </Suspense>
+            </FieldFrame>
         </AppWidgetBoundary>
     );
 }

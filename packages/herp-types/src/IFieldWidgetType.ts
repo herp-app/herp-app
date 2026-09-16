@@ -38,4 +38,13 @@ export interface IFieldWidgetTypeRecord extends IValues {
     multiple?: boolean;
     systemOnly?: boolean;
     source?: IFieldWidgetTypeResolvedSource;
+    /**
+     * The frame the web draws around an app-provided input widget: `card` (label, description and
+     * a card, the document look), `fieldset` (the outlined fieldset of composite inputs) or
+     * `none`. Unset: `card` for document fields, else `fieldset`. An instance may override it
+     * with `configuration.frame`.
+     */
+    frame?: WidgetFrame;
 }
+
+export type WidgetFrame = "card" | "fieldset" | "none";

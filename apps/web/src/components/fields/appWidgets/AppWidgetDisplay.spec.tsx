@@ -38,6 +38,20 @@ describe("<AppWidgetDisplay>", () => {
         vi.clearAllMocks();
     });
 
+    it("labels the loaded display like a core display widget, unless the instance disables the label", async () => {
+        typeRecord(true);
+        const loader = loaderOf(LoadedDisplay);
+        const { unmount } = render(<AppWidgetDisplay hid={HID} loader={loader} {...props} />);
+        await screen.findByTestId("loaded-display");
+        expect(screen.getByText("Price")).toBeTruthy();
+        unmount();
+
+        const unlabeled = { ...props, widget: { _hid: "FieldWidget.aa0000000000000000000003", configuration: { displayLabel: "disable" } } } as unknown as Props;
+        render(<AppWidgetDisplay hid={HID} loader={loader} {...unlabeled} />);
+        await screen.findByTestId("loaded-display");
+        expect(screen.queryByText("Price")).toBeNull();
+    });
+
     it("renders the loaded display component with the value", async () => {
         typeRecord(true);
         const loader = loaderOf(LoadedDisplay);

@@ -4,6 +4,7 @@ import FieldService from '../fields/FieldService.js';
 import type { IFieldWidgetType } from './FieldWidgetType.js';
 import FieldWidgetType from './FieldWidgetType.js';
 import FieldWidgetTypeService from "./FieldWidgetTypeService.js";
+import { withSharedOptions } from "./widgetTypes/sharedOptions.js";
 import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
 import ValidationError from '../schemas/ValidationError.js';
 import Widgets from "./widgetTypes/index.js";
@@ -92,6 +93,29 @@ describe("FieldWidgetType App Tests", () => {
         expect(result.data[0]).toBeInstanceOf(FieldWidgetType);
     });
 
+
+    describe("shared instance options of app-provided types", () => {
+        it("merges hideLabel and frame into an input type's schema and displayLabel into a display type's, keeping the type's own options", () => {
+            const input = withSharedOptions("input", { providerApp: { type: "field", bundle: "b", fieldType: "string", name: "providerApp", label: "Provider" } });
+            expect(Object.keys(input)).toEqual(["hideLabel", "frame", "providerApp"]);
+            expect((input.frame as { items?: Record<string, string> }).items).toEqual({ card: "Card", fieldset: "Fieldset", none: "None" });
+            expect(Object.keys(withSharedOptions("display", undefined))).toEqual(["displayLabel"]);
+            // A type that names an option itself keeps its definition.
+            const own = withSharedOptions("input", { frame: { type: "field", bundle: "b", fieldType: "string", name: "frame", label: "Mine" } });
+            expect((own.frame as { label?: string }).label).toBe("Mine");
+        });
+
+        it("keeps the stored document as shipped: the options live on the effective schema only", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            await service.init();
+            const configured = service.getFieldWidgetTypes().data.find((type) => type.isConfigured);
+            expect(configured).toBeDefined();
+            expect(Object.keys(configured?.configurationSchema ?? {})).not.toContain("frame");
+            expect(Object.keys(configured?.effectiveConfigurationSchema ?? {})).toContain("frame");
+            const builtIn = service.getFieldWidgetTypes().data.find((type) => !type.isConfigured);
+            expect(builtIn?.effectiveConfigurationSchema).toBe(builtIn?.configurationSchema);
+        });
+    });
 
     describe("configured (app-provided) widget types", () => {
 
