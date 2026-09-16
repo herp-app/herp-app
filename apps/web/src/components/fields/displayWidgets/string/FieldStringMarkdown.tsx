@@ -1,6 +1,7 @@
 import type { BoxProps } from '@mui/material/Box';
 import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IMenu, IValues } from 'herp-types';
 import ReactMarkdown from 'markdown-to-jsx';
+import { decodeNumericEntities } from '../../../../utils/markdownText';
 import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import Button from '@mui/material/Button';
@@ -166,7 +167,10 @@ function transformMenuLinks(md: string): string {
 }
 
 export function MarkdownRenderer({ children, ...rest }: { children?: React.ReactNode } & Record<string, unknown>) {
-    const content = typeof children === 'string' ? transformMenuLinks(transformMentions(children)) : children;
+    // Numeric character references (`&#x20;` from the editor's serializer) are
+    // decoded first: markdown-to-jsx renders them literally otherwise, and
+    // stored texts still carry them.
+    const content = typeof children === 'string' ? transformMenuLinks(transformMentions(decodeNumericEntities(children))) : children;
     return <ReactMarkdown options={options} {...rest}>{content as string}</ReactMarkdown>;
 }
 

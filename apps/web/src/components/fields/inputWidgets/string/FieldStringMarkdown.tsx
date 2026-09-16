@@ -26,6 +26,7 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import { herpPillsPlugin } from './FieldStringMarkdown/herpPillsPlugin';
 import HerpPillsToolbarButton from './FieldStringMarkdown/HerpPillsToolbarButton';
 import MentionTypeahead from '../../dataInputField/mention/MentionTypeahead';
+import { normalizeEditorMarkdown } from '../../../../utils/markdownText';
 
 interface IFieldStringMarkdownConfiguration extends IValues {}
 
@@ -56,13 +57,17 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
     // outside change in this flow is the user typing in the very editor.
     const initialMarkdown = useMemo(() => fieldValue, []); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // The editor's markdown carries `&#x20;` for whitespace it would otherwise
+    // lose — stored, that reference showed up literally wherever the text is
+    // rendered. Normalized before it leaves the widget (see markdownText).
     const handleChange = useCallback((markdown: string) => {
-        onChange(markdown !== '' ? markdown : null, path);
+        const normalized = normalizeEditorMarkdown(markdown);
+        onChange(normalized !== '' ? normalized : null, path);
     }, [onChange, path]);
 
     const handleBlur = useCallback(() => {
         // MDXEditor's onBlur doesn't carry a value; pull via the ref.
-        const md = editorRef.current?.getMarkdown() ?? '';
+        const md = normalizeEditorMarkdown(editorRef.current?.getMarkdown() ?? '');
         onBlur(md !== '' ? md : null);
     }, [onBlur]);
 
