@@ -6,7 +6,7 @@
 # The app depends on the herp-app / herp-connect / herp-types workspace
 # packages, so the whole workspace has to be part of the build context.
 
-FROM node:22-alpine AS build
+FROM node:24-alpine AS build
 # With PNPM_HOME set, pnpm keeps its content-addressable store under $PNPM_HOME/store —
 # the one place the cache mount below has to cover.
 ENV PNPM_HOME="/pnpm"
@@ -30,7 +30,7 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store pnpm install --no-frozen
 COPY . .
 RUN pnpm --filter herp-app-ordermanagement... build
 
-FROM node:22-alpine AS runtime
+FROM node:24-alpine AS runtime
 
 ENV NODE_ENV=production
 WORKDIR /repo

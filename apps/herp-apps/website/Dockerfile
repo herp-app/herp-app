@@ -1,4 +1,4 @@
-FROM node:lts-buster
+FROM node:24-bookworm
 
 RUN npm install forever -g
 

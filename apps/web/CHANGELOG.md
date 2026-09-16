@@ -1,5 +1,26 @@
 # web
 
+## 0.8.0
+
+### Minor Changes
+
+-   0017a56: 🖼️ App-provided widgets sit in a form like the built-in ones: the web draws the frame around an app input widget — a card with label and description for a document field, an outlined fieldset for any other — and labels an app display widget like every core display. The frame is configuration, not widget code: a widget type names its default (`frame`), every instance offers `hideLabel` and `frame` (inputs) or `displayLabel` (displays) in the designer, injected into the type's configuration schema by the api. Widget SDK 1.2.0.
+
+### Patch Changes
+
+-   0017a56: 🗂️ The backwards-reference list widget can drop its outlined fieldset (`frame: none`) and show every referenced record as a card (`itemDesign: card`) — both options in the designer, so a list of positions reads like a stack of cards instead of rows in a box.
+-   dcd0394: 🏠 The "Home" crumb at the front of the breadcrumb opens the persona's home dashboard again. It used to navigate to the root path only, which does nothing once a tab is active; it now opens the persona's primary menu through the tab navigation.
+-   4961f93: 📅 Dates switch between the exact timestamp and "5 minutes ago" with a click; the other form stays in the tooltip. The choice is remembered per place — a date widget, a timeline — so switching one never changes another. The date display widget got a "Default display" option (absolute or relative); the separate relative widget is legacy and renders through the same component.
+    `FieldWidgetType.6a0000000000000000000088` (Relative Date) is legacy — configure `DisplayDateDefault` with `defaultMode: relative` instead; the his configs and the comment system widget are moved. Inside a table row the click stays with the date (propagation stopped).
+-   e97de77: 💾 A widget that writes a whole document (the price table of an article, say) is saved again: the sub-fields it regenerates are no longer marked as excluded, so the tiers reach the save payload instead of the previous values.
+-   bf7486f: 🧩 Apps can provide field widgets as ESM bundles: a `fieldWidgetType` configuration document with a `source` (app, entry, export) registers an input or display widget that the web app loads at runtime and renders like a built-in widget, with the host's React, MUI and form hooks shared through an import map; the widget appears in the designer's chooser, and when the app is not available the field shows a notice and its default widget instead. The `herp-widget` SDK package carries the runtime contract, the build preset and an example.
+-   74afeb5: 📝 Comments and notes no longer show `&#x20;` where a line ended with a space: the markdown editor's whitespace references are decoded when the text is saved, and already stored texts are decoded when rendered.
+-   451bcd6: 🏷️ The type chips in the command palette combine again: several types can be selected at once, and a selection of more than one type keeps the per-type mix so no single type fills the list.
+-   81762bd: 🔤 A "contains" filter with regex options no longer fails with "options set in both $regex and $options": the options become the pattern's flags before the query reaches the database.
+-   fc62bdb: 🕓 A timeline can be read newest-first: the cog in its top-right corner opens the display settings, and the comment field moves to the top with it. The order applies to every timeline and is remembered in the browser.
+-   29e2e92: 🏷️ Every record now arrives with the label the API resolves from its entity's reference label template, so lists like "Latest Changes" show "date · calculation number" instead of guessing a field. A label that still falls back to a long field is cut at 160 characters.
+    every schema carries a reference label template (`SchemaBase.setReferenceLabel`; content schemas take the entity's `defaultReferenceLabel`, a schema with a `label` field defaults to it) and the generic LabelService attaches `_label` in every resolver's single and list reads and to populated references; `getLabel` prefers it after an explicit `labelField` and takes a `maxLength` (160 default, -1 for all). herp-connect's `getLabel`/`labelize` read `_label` too and no longer fetch the entity template or populate on their own.
+
 ## 0.7.3
 
 ### Patch Changes

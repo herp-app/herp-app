@@ -7,7 +7,7 @@
 # to a self-contained production deployment; the runtime carries only node + that deployment.
 
 # ---- Builder ---------------------------------------------------------------
-FROM node:lts-alpine AS builder
+FROM node:24-alpine AS builder
 
 # Toolchain for native modules without a musl prebuild (e.g. better-sqlite3 pulled in dev).
 RUN apk add --no-cache python3 make g++ libc6-compat
@@ -24,7 +24,7 @@ RUN pnpm install --frozen-lockfile
 
 # Build shared packages → web SPA → api (compile, copy configs, write manifest, bundle the UI).
 # build:lint (tslint) is intentionally skipped — linting is a CI gate, not an image concern.
-RUN pnpm --filter herp-expressions --filter herp-context --filter herp-types run build \
+RUN pnpm --filter herp-expressions --filter herp-context --filter herp-types --filter herp-widget run build \
  && pnpm --filter web run build \
  && pnpm --filter api run build:compile \
  && pnpm --filter api run build:configs \
@@ -37,7 +37,7 @@ RUN pnpm --filter herp-expressions --filter herp-context --filter herp-types run
 RUN pnpm --filter api --legacy deploy --prod /app
 
 # ---- Runtime ---------------------------------------------------------------
-FROM node:lts-alpine AS runtime
+FROM node:24-alpine AS runtime
 LABEL maintainer="HIS Print & Service"
 
 # musl runtime shim some prebuilt native addons expect.

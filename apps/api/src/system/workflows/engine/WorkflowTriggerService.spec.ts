@@ -124,7 +124,8 @@ describe("WorkflowTriggerService (content events → jobs)", () => {
         emitContentCreate("orders", "Content__trg__orders.10");
         await settle();
         emitContentCreate("orders", "Content__trg__orders.11");
-        await settle();
+        // The cancel cascade into user tasks runs before the insert and outlasts one settle.
+        await new Promise(resolve => setTimeout(resolve, 2000));
 
         const jobs = await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() });
         expect(jobs).toHaveLength(2);

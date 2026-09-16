@@ -85,7 +85,7 @@ describe('rebuildRegistry', () => {
 describe('setConfiguration', () => {
     const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
     const field = (fieldType: string, extra: Record<string, unknown> = {}) =>
-        ({ type: "field", name: "test", bundle: BUNDLE, fieldType, label: fieldType, optional: true, ...extra });
+        ({ type: "field" as const, name: "test", bundle: BUNDLE, fieldType, label: fieldType, optional: true, ...extra });
     const schema = new Schema("Dashboard").load({
         name: field("string"),
         label: field("string"),

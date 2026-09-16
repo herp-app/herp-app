@@ -36,12 +36,13 @@ describe("herpShared vite plugin", () => {
         expect(await sharedEntrySource(mui)).toBe('export * from "@mui/material";\n');
         expect(await sharedEntrySource(styled)).toBe('export * from "@emotion/styled";\nexport { default } from "@emotion/styled";\n');
 
-        const reactSource = await sharedEntrySource(react, ["useState", "default", "createElement"]);
+        const reactSource = await sharedEntrySource(react, ["useState", "default", "module.exports", "createElement"]);
         expect(reactSource).toContain('import * as m from "react";');
         expect(reactSource).toContain("export const useState = m.useState;");
         expect(reactSource).toContain("export const createElement = m.createElement;");
         expect(reactSource).toContain("export default m.default ?? m;");
         expect(reactSource).not.toContain("export const default");
+        expect(reactSource).not.toContain("module.exports");
     });
 
     it("finds React's named exports in the installed package", async () => {

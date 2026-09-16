@@ -20,7 +20,7 @@ describe("orderedItems", () => {
         expect(mirrored.map((item) => "collapsed" in item ? item.collapsed.map((e) => e.hid) : item.entry.hid))
             .toEqual(["e", ["d", "c", "b"], "a"]);
         // The input stays untouched — the other order renders from the same list.
-        expect(items.map((item) => "collapsed" in item ? item.collapsed.map((e) => e.hid) : item.entry.hid))
+        expect(items.map((item) => "collapsed" in item ? (item.collapsed ?? []).map((e) => e.hid) : item.entry.hid))
             .toEqual(["a", ["b", "c", "d"], "e"]);
     });
 });

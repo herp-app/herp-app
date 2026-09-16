@@ -16,7 +16,7 @@ describe("LabelService", () => {
             .setReferenceLabel("{{context(referencedContent:./number)}} {{context(referencedContent:./name)}}");
         const collection = schema.build({ number: "A-1", name: "Alu" });
 
-        const output = await LabelService.getInstance().attach({ _hid: "Test.000000000000000000000001", number: "A-1", name: "Alu" }, collection);
+        const output = await LabelService.getInstance().attach<{ _hid: string; number: string; name: string; _label?: string }>({ _hid: "Test.000000000000000000000001", number: "A-1", name: "Alu" }, collection);
         expect(output?._label).toBe("A-1 Alu");
     });
 

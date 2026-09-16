@@ -27,7 +27,9 @@ export async function sharedEntrySource(module: SharedModule, exportNames?: Read
     if (!CJS_SPECIFIERS.has(module.specifier)) {
         return `export * from ${specifier};\n${module.hasDefault ? `export { default } from ${specifier};\n` : ""}`;
     }
-    const names = (exportNames ?? Object.keys(await import(module.specifier))).filter((name) => name !== "default");
+    // Node 23+ adds a "module.exports" key to a CommonJS namespace — only identifiers can be re-exported.
+    const names = (exportNames ?? Object.keys(await import(module.specifier)))
+        .filter((name) => name !== "default" && /^[A-Za-z_$][\w$]*$/.test(name));
     return [
         `import * as m from ${specifier};`,
         ...names.map((name) => `export const ${name} = m.${name};`),
