@@ -221,13 +221,9 @@ class DisplayResolver {
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, display);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(display);
 
-        const loadedDisplay = await DisplayService.getInstance().getDisplayById(id);
-        const schemaUpdate = SchemaService.getInstance().getSchema("display");
-        
-        //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
-        const displayUpdateData = schemaUpdate.build(toUpdateWithPermission as IDisplay, loadedDisplay.values);
-
-        const displayUpdated = await DisplayService.getInstance().updateDisplay(id, displayUpdateData.values, source);
+        // One build only, in the service, against the stored display: a second build over an already
+        // complete dataset would resurrect keys the update cleared with `null` (see FormResolver).
+        const displayUpdated = await DisplayService.getInstance().updateDisplay(id, toUpdateWithPermission as IDisplay, source);
 
         const populated = await this._populate({data: displayUpdated});
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);

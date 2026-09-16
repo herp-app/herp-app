@@ -215,14 +215,11 @@ class FormResolver {
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(form);
 
 
-        const loadedForm = await FormService.getInstance().getFormById(id);
-        const schemaUpdate = SchemaService.getInstance().getSchema("form");
-        
-        //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
-        const formUpdateData = schemaUpdate.build(toUpdateWithPermission as IForm, loadedForm.values);
-
-        // // perform the update and getting the complete data without handling permission back
-        const formCreated = await FormService.getInstance().updateForm(id, formUpdateData.values, source);
+        // The service builds the partial update against the stored form ONCE (omitted keys keep
+        // their value, `null` clears). Building here first and handing the complete dataset on
+        // would drop a cleared key, and the service's build would then read that as "omitted" and
+        // resurrect the old value — e.g. a slot mapping's widget after a reorder in the designer.
+        const formCreated = await FormService.getInstance().updateForm(id, toUpdateWithPermission as IForm, source);
 
 
         const populated = await this._populate({data: formCreated});

@@ -153,12 +153,9 @@ class DashboardResolver {
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, dashboard);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(dashboard);
 
-        const loadedDashboard = await DashboardService.getInstance().getDashboardById(id);
-        const schemaUpdate = SchemaService.getInstance().getSchema("dashboard");
-
-        const dashboardUpdateData = schemaUpdate.build(toUpdateWithPermission as IDashboard, loadedDashboard.values);
-
-        const dashboardUpdated = await DashboardService.getInstance().updateDashboard(id, dashboardUpdateData.values, source);
+        // One build only, in the service, against the stored dashboard: a second build over an
+        // already complete dataset would resurrect keys the update cleared with `null` (see FormResolver).
+        const dashboardUpdated = await DashboardService.getInstance().updateDashboard(id, toUpdateWithPermission as IDashboard, source);
 
         const populated = await this._populate({data: dashboardUpdated});
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);

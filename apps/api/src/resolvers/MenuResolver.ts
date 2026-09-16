@@ -304,13 +304,9 @@ class MenuResolver {
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(menu);
 
 
-        const loadedMenu = await MenuService.getInstance().getMenuById(id);
-        const schemaUpdate = SchemaService.getInstance().getSchema("menu");
-        
-        //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
-        const menuUpdateData = schemaUpdate.build(toUpdateWithPermission as IMenu, loadedMenu.values);
-
-        const menuUpdated = await MenuService.getInstance().updateMenu(id, menuUpdateData.values);
+        // One build only, in the service, against the stored menu: a second build over an already
+        // complete dataset would resurrect keys the update cleared with `null` (see FormResolver).
+        const menuUpdated = await MenuService.getInstance().updateMenu(id, toUpdateWithPermission as IMenu);
 
         // pipe result through permissions to remove forbidden fields and apply
 

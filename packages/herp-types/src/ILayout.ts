@@ -325,19 +325,25 @@ export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
  * `widget` is the orthogonal per-placement widget override (only meaningful
  * when `element.field` is set).
  */
+/**
+ * The optional per-placement keys (`widget`, `fieldDesign`, `condition`) are sent as `null`
+ * by the designers when unset, never omitted: the API's update mode keeps a previous value
+ * for an omitted key and pairs array entries by index, so an omitted key would let a moved or
+ * reordered placement inherit the widget of whatever sat at its index before. `null` resets.
+ */
 export interface ILayoutSlotMapping {
     slotId: string;
     element: ILayoutSlotElement;
     widget?: any;
     /** Per-placement field-design (box) override — wins over the view/display
      *  `defaultFieldDesign`. Only meaningful for display-rendered fields. */
-    fieldDesign?: FieldDesignMode;
+    fieldDesign?: FieldDesignMode | null;
     /** Per-placement one-off visibility gate. Hides this placement when the
      *  filter is false. Lives on the mapping (already consumer-side), so a
      *  single placement can be gated without a named group — and one of several
      *  placements sharing a `slotId` can be gated individually. For shared /
      *  structural visibility use {@link ILayoutConfiguration.visibilityGroups}. */
-    condition?: ILayoutCondition;
+    condition?: ILayoutCondition | null;
 }
 
 /** Inspect a slot-mapping element value and return its variant key. Returns

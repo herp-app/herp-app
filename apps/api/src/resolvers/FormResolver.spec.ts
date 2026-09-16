@@ -24,6 +24,7 @@ describe("Test FormResolver", () => {
 
     let entity;
     let form;
+    let layout;
     let userEntity;
     let bundle;
 
@@ -32,6 +33,9 @@ describe("Test FormResolver", () => {
         entity = ConfigurationGenerator.entities.entity();
         test.addConfiguration(bundle);
         test.addConfiguration(entity);
+        // Own name: a generated layout with a system layout's name would replace that one and keep its hid.
+        layout = { ...ConfigurationGenerator.layouts.oneColumn(), name: "form_resolver_spec" };
+        test.addConfiguration(layout);
 
         await test.beforeAll();
 
@@ -222,6 +226,27 @@ describe("Test FormResolver", () => {
            expect(Object.keys(updatedForm.entity["fields"])).toEqual(Object.keys(entity.fields));
         });
 
+
+        it("a reordered slot mapping sent with `widget: null` loses the widget that sat at its index before", async () => {
+            const user = test.createUser(ContentGenerator.users.user());
+            const fieldHids = Object.values(userEntity.fields).map((f) => (typeof f === "string" ? f : String((f as { _hid: unknown })._hid)));
+            const [fieldA, fieldB] = fieldHids;
+            const widget = "FieldWidget.60225da27a5b7d4bff0bf777";
+            const slot = (fieldReference: string, w?: string | null) => ({
+                slotId: "slot-main",
+                element: { field: { fieldReference } },
+                ...(w === undefined ? {} : { widget: w }),
+            });
+
+            await FormResolver.getInstance().updateForm(form._hid, { layouts: [{ layout: layout._hid, slots: [slot(fieldA, widget), slot(fieldB)] }] } as unknown as Partial<IForm>, user);
+            // The designer moves B to the front and says "no widget" explicitly.
+            const updated = await FormResolver.getInstance().updateForm(form._hid, { layouts: [{ layout: layout._hid, slots: [slot(fieldB, null), slot(fieldA, widget)] }] } as unknown as Partial<IForm>, user);
+            const slots = updated.layouts[0].slots as unknown as Array<{ widget?: unknown; element: { field: { fieldReference: string | { _hid: unknown } } } }>;
+            const hidOf = (value: unknown) => (typeof value === "string" ? value : String((value as { _hid: unknown })._hid));
+            expect(hidOf(slots[0].element.field.fieldReference)).toBe(fieldB);
+            expect(slots[0].widget).toBeUndefined();
+            expect(hidOf(slots[1].widget)).toBe(widget);
+        });
 
         it("should update a partial Form with permissions", async () => {
             const user = test.createUser(ContentGenerator.users.user([

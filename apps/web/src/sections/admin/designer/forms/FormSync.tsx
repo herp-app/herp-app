@@ -98,12 +98,15 @@ export function FormSync({
                 const el = placer.state.elements.find((e) => e.id === id);
                 if (!el) continue;
                 // Placement carries the Block-shape element directly — same
-                // shape as `slot.element` on the wire. Pass through.
+                // shape as `slot.element` on the wire. Pass through. Unset
+                // overrides go as null, never omitted: the API keeps an omitted
+                // key's previous value per array index, so after a reorder a
+                // placement would inherit the widget of whatever sat there before.
                 out.push({
                     slotId,
                     element: el.element,
-                    ...(el.widget ? { widget: el.widget } : {}),
-                    ...(el.condition ? { condition: el.condition } : {}),
+                    widget: el.widget ?? null,
+                    condition: el.condition ?? null,
                 });
             }
         }

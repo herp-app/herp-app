@@ -222,8 +222,8 @@ export default function DocumentLayoutPreview({
                 return {
                     slotId: String(s.slotId),
                     element,
-                    fieldDesign: s.fieldDesign,
-                    condition: s.condition,
+                    fieldDesign: s.fieldDesign ?? undefined,
+                    condition: s.condition ?? undefined,
                     widget: typeof s.widget === 'string' ? s.widget : undefined,
                 };
             })
@@ -637,12 +637,14 @@ function DocumentLayoutSync({
                 if (!el) continue;
                 // Persist the per-placement overrides alongside the element so
                 // field-design / visibility (and widget) aren't dropped on save.
+                // Unset ones go as null, never omitted (see ILayoutSlotMapping):
+                // the API keeps an omitted key's previous value per array index.
                 out.push({
                     slotId,
                     element: el.element,
-                    ...(el.fieldDesign ? { fieldDesign: el.fieldDesign } : {}),
-                    ...(el.condition ? { condition: el.condition } : {}),
-                    ...(el.widget ? { widget: el.widget } : {}),
+                    fieldDesign: el.fieldDesign ?? null,
+                    condition: el.condition ?? null,
+                    widget: el.widget ?? null,
                 });
             }
         }

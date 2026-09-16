@@ -108,11 +108,13 @@ export function DashboardSync({
             for (const id of ids) {
                 const el = placer.state.elements.find((e) => e.id === id);
                 if (!el) continue;
+                // Unset overrides go as null, never omitted (see ILayoutSlotMapping):
+                // the API keeps an omitted key's previous value per array index.
                 out.push({
                     slotId,
                     element: el.element,
-                    ...(el.widget ? { widget: el.widget } : {}),
-                    ...(el.condition ? { condition: el.condition } : {}),
+                    widget: el.widget ?? null,
+                    condition: el.condition ?? null,
                 });
             }
         }

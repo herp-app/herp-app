@@ -124,10 +124,9 @@ class LayoutResolver {
             // Fail with a clear message instead of crashing on `.values`.
             throw new Error(`Layout "${id}" not found`);
         }
-        const schemaUpdate = SchemaService.getInstance().getSchema("layout");
-
-        const layoutUpdateData = schemaUpdate.build(toUpdateWithPermission as ILayout, loadedLayout.values);
-        const layoutUpdated = await LayoutService.getInstance().updateLayout(id, layoutUpdateData.values, source);
+        // One build only, in the service, against the stored layout: a second build over an already
+        // complete dataset would resurrect keys the update cleared with `null` (see FormResolver).
+        const layoutUpdated = await LayoutService.getInstance().updateLayout(id, toUpdateWithPermission as ILayout, source);
 
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(layoutUpdated);

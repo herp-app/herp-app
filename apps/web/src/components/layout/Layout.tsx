@@ -148,7 +148,7 @@ function buildSlotMap(
         // Per-placement inline visibility — drop the placement when its
         // condition is false. (Structural / slot-level gating happens in
         // LayoutElement via the visibility context.)
-        if (!visibility.isConditionVisible(slot.condition)) continue;
+        if (!visibility.isConditionVisible(slot.condition ?? undefined)) continue;
         const renderer = LAYOUT_ELEMENT_RENDERERS[kind];
         const node = renderer({ slot, hostElements });
         if (!node) continue;

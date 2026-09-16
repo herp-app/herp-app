@@ -267,13 +267,9 @@ class ViewResolver {
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, view);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(view);
 
-        const loadedView = await ViewService.getInstance().getViewById(id);
-        const schemaUpdate = SchemaService.getInstance().getSchema("view");
-        
-        //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
-        const viewUpdateData = schemaUpdate.build(toUpdateWithPermission as IView, loadedView.values);
-
-        const viewUpdated = await ViewService.getInstance().updateView(id, viewUpdateData.values, source);
+        // One build only, in the service, against the stored view: a second build over an already
+        // complete dataset would resurrect keys the update cleared with `null` (see FormResolver).
+        const viewUpdated = await ViewService.getInstance().updateView(id, toUpdateWithPermission as IView, source);
 
         const populated = await this._populate({data: viewUpdated});
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
