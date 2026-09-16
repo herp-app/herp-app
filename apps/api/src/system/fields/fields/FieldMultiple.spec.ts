@@ -42,6 +42,78 @@ describe("FieldMultiple Tests", () => {
         }
     });
 
+    describe("stable item ids", () => {
+        const withIds: () => IFieldMultiple = () => ({
+            ...fieldConfiguration(),
+            options: { stableItemIds: true },
+            items: {
+                type: "field",
+                name: "row",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "document",
+                label: "Row",
+                fields: {
+                    title: { type: "field", name: "title", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Title" },
+                    note: { type: "field", name: "note", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Note", optional: true },
+                },
+            },
+        });
+
+        it("mints an id for an item without one and keeps a given one", async () => {
+            const field = new FieldMultiple(withIds());
+            // The mocked id provider answers one fixed id for every hid it parses or mints, so only
+            // the presence is asserted here; the update test below checks that ids are kept.
+            const valid = field.validate({ validationMode: ValidationMode.create }, [{ title: "a" }, { _hid: "Item.60225da27a5b7d4bff0bf777", title: "b" }]) as Array<{ _hid: string; title: string }>;
+            expect(typeof valid[0]._hid).toBe("string");
+            expect(typeof valid[1]._hid).toBe("string");
+            expect(valid.map((item) => item.title)).toEqual(["a", "b"]);
+        });
+
+        it("pairs an update by id, so a reordered item keeps its own previous values", async () => {
+            const field = new FieldMultiple(withIds());
+            const before = [
+                { _hid: "Item.60225da27a5b7d4bff0bf701", title: "first", note: "n1" },
+                { _hid: "Item.60225da27a5b7d4bff0bf702", title: "second", note: "n2" },
+            ];
+            const valid = field.validate({ validationMode: ValidationMode.update }, [
+                { _hid: "Item.60225da27a5b7d4bff0bf702", title: "second*" },
+                { _hid: "Item.60225da27a5b7d4bff0bf701", title: "first*" },
+            ], before) as Array<{ _hid: string; title: string; note?: string }>;
+            expect(valid.map((item) => item._hid)).toEqual(["Item.60225da27a5b7d4bff0bf702", "Item.60225da27a5b7d4bff0bf701"]);
+            expect(valid[0].note).toBe("n2");
+            expect(valid[1].note).toBe("n1");
+        });
+
+        it("a null sent for an item's reference clears it, an omitted one inherits the previous item's (index pairing)", async () => {
+            const field = new FieldMultiple({
+                ...withIds(),
+                options: {},
+                items: {
+                    type: "field", name: "slot", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "document", label: "Slot",
+                    fields: {
+                        title: { type: "field", name: "title", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Title" },
+                        widget: { type: "field", name: "widget", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "reference", label: "Widget", optional: true, reference: { type: "FieldWidget" } },
+                    },
+                },
+            });
+            const before = [{ title: "price", widget: "FieldWidget.60225da27a5b7d4bff0bf701" }, { title: "qty" }];
+            // Reordered: the former second item now sits at index 0 and says "no widget" explicitly.
+            const cleared = field.validate({ validationMode: ValidationMode.update }, [{ title: "qty", widget: null }, { title: "price", widget: "FieldWidget.60225da27a5b7d4bff0bf701" }], before) as Array<{ title: string; widget?: string }>;
+            expect(cleared[0].widget).toBeUndefined();
+            expect(cleared[1].widget).toBe("FieldWidget.60225da27a5b7d4bff0bf701");
+            const omitted = field.validate({ validationMode: ValidationMode.update }, [{ title: "qty" }, { title: "price" }], before) as Array<{ title: string; widget?: string }>;
+            expect(omitted[0].widget).toBe("FieldWidget.60225da27a5b7d4bff0bf701");
+        });
+
+        it("keeps pairing by index without the option", async () => {
+            const field = new FieldMultiple({ ...withIds(), options: {} });
+            const before = [{ _hid: "Item.60225da27a5b7d4bff0bf701", title: "first", note: "n1" }];
+            const valid = field.validate({ validationMode: ValidationMode.update }, [{ title: "changed" }], before) as Array<{ _hid?: string; note?: string }>;
+            expect(valid[0]._hid).toBe("Item.60225da27a5b7d4bff0bf701");
+            expect(valid[0].note).toBe("n1");
+        });
+    });
+
     it("should validate data", async () => {
         const field = new FieldMultiple(fieldConfiguration());
         const valid = field.validate({validationMode: ValidationMode.create}, ["hello", "world"]);

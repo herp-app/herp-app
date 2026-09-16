@@ -1,6 +1,7 @@
 export { generateFieldState } from "./generateFieldState.js";
 export type { GenerateFieldStateConfig } from "./generateFieldState.js";
 export { schemaRunner } from "./schemaRunner.js";
+export { ITEM_HID_TYPE, itemHidOf, newItemHid } from "./itemHid.js";
 
 export function stableStringify(value: unknown): string {
   const seen = new WeakSet<object>();

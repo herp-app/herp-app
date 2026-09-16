@@ -69,6 +69,33 @@ type Props = {
 };
 
 /**
+ * The stable id of a document / block item (`multiple` with `stableItemIds`) rides along as a
+ * state of its own at `<item path>._hid`: the form saves only what has a state, and the id has
+ * to survive an edit, a reorder and a removal like every other value of the item. It has no
+ * field behind it (validation skips it) and no widget renders it.
+ */
+function registerItemHid(value: unknown, field: IField, fieldPath: FieldPath, schemaPath: FieldPath, renderedFieldsStates: FormFieldStates): void {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) return;
+    const hid = (value as { _hid?: unknown })._hid;
+    if (typeof hid !== "string" || hid.length === 0) return;
+    const path = [...fieldPath, "_hid"];
+    renderedFieldsStates[path.join(".")] = {
+        changed: false,
+        edits: [],
+        focus: [],
+        error: "",
+        errorShow: false,
+        initialValue: hid,
+        value: hid,
+        touched: false,
+        _hid: field._hid,
+        path,
+        schemaPath: [...schemaPath, "_hid"],
+        excluded: false,
+    } as IFormFieldState;
+}
+
+/**
 * Generates a state object for one field for the formState
 *
 * @param {Props} props
@@ -96,6 +123,7 @@ const generateFieldState = (props: Props) => {
                     excluded: true,
                 } as IFormFieldState;
                 renderedFieldsStates[fieldPath.join(".")] = fieldValue;
+                registerItemHid(value, field, fieldPath, schemaPath, renderedFieldsStates);
 
                 schemaRunner({
                     schema: field.fields as ISchema,
@@ -136,6 +164,7 @@ const generateFieldState = (props: Props) => {
                    excluded: excluded ? excluded : false,
                } as IFormFieldState;
                renderedFieldsStates[fieldPath.join(".")] = fieldValue;
+               registerItemHid(value, field, fieldPath, schemaPath, renderedFieldsStates);
 
                // Build excluded block schema (all blocks except selected)
                const excludedSchema: ISchema = {};

@@ -12,6 +12,7 @@ import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
 import type { IFieldMultiple as IFieldMultipleBase, IFieldOptions, Hid } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
+import { ITEM_HID_TYPE, itemHidOf } from "herp-types/utils";
 
 export interface IFieldMultipleOptions extends IFieldOptions {
     min?: number;
@@ -60,6 +61,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
             min: Joi.number().optional(),
             max: Joi.number().optional(),
             updateItems: Joi.string().valid("merge", "replace").optional(),
+            stableItemIds: Joi.boolean().optional(),
         }),
         unique: Joi.forbidden(),
     }).id('FieldMultiple');
@@ -215,6 +217,9 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
         // below grafts old item keys onto whatever item now sits at the same
         // position — wrong for reorderable lists (workflow nodes/edges).
         const replaceItems = this.options?.updateItems === "replace";
+        // Stable item ids: an item without `_hid` gets one, and an update pairs new and previous
+        // items by that id — reordering keeps each item's identity (see IFieldMultipleOptions).
+        const stableItemIds = this.options?.stableItemIds === true;
 
         // validate items on creation
         if ((validationMode !== ValidationMode.update || replaceItems) && Array.isArray(validValues)) {
@@ -222,15 +227,20 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
                 // we are using a schema with a single field to validate each entry.
                 const tmpSchema = this._itemsSchema;
                 tmpSchema.fields.items.setPath([...this._path, String(index)]);
-                validValues[index] = tmpSchema.build({items: entry}, undefined, validationOptions).values.items;
+                const item = stableItemIds ? this._withItemHid(entry) : entry;
+                validValues[index] = tmpSchema.build({items: item}, undefined, validationOptions).values.items;
             });
         }
 
-        
+
         // validate items on update
         if (validationMode === ValidationMode.update && !replaceItems && Array.isArray(validValues) && Array.isArray(valueBeforeUpdate)) {
             for (let index = 0; index < validValues.length; index++) {
-                let valueToUpdate = validValues[index];
+                let valueToUpdate = stableItemIds ? this._withItemHid(validValues[index]) : validValues[index];
+                // The previous item: the one with the same id when ids are stable, else the one at the same index.
+                const previousItem = stableItemIds
+                    ? valueBeforeUpdate.find((candidate) => itemHidOf(candidate) !== undefined && itemHidOf(candidate) === itemHidOf(valueToUpdate))
+                    : valueBeforeUpdate[index];
 
                 // both has the index so we have to check for protections by using a schema with a single field.
                 const tmpSchema = this._itemsSchema;
@@ -242,7 +252,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
                 if (this._protectedIndexes.hasOwnProperty(index)) {
                     this._protectedIndexes[index].forEach(protection => {
                         if (protection === undefined) {
-                            valueToUpdate = valueBeforeUpdate[index];
+                            valueToUpdate = previousItem;
                         } else {
                             tmpSchema.protectField("items." + protection);
                         }
@@ -254,7 +264,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
                     tmpSchema.protectField("items." + protection);
                 });
 
-                validValues[index]  = tmpSchema.build({items: valueToUpdate}, {items: valueBeforeUpdate[index]}, validationOptions).values.items;
+                validValues[index]  = tmpSchema.build({items: valueToUpdate}, previousItem === undefined ? undefined : {items: previousItem}, validationOptions).values.items;
             }
         }
 
@@ -271,6 +281,17 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
         return validValues && validValues.length > 0 ? _.compact(validValues) : undefined; // removes all null, undefined elements of the array
     }
 
+
+    /** A document / block item with its stable id — minted here when the item arrives without one. */
+    private _withItemHid(entry: unknown): unknown {
+        if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+            return entry;
+        }
+        if (itemHidOf(entry) !== undefined) {
+            return entry;
+        }
+        return { ...(entry as Record<string, unknown>), _hid: new HerpId(ITEM_HID_TYPE).toString() };
+    }
 
     public protect(fieldPath?: FieldPosition): this {
         const newField = this;
