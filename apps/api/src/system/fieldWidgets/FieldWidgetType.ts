@@ -2,7 +2,7 @@
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFields } from "../fields/fields/index.js";
 import type { ISchema } from "../schemas/ISchema.js";
-import type { Hid } from "herp-types";
+import type { Hid, IFieldWidgetTypeSource } from "herp-types";
 import BaseCollection from "../fields/BaseCollection.js";
 import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
 
@@ -21,6 +21,9 @@ export interface IFieldWidgetType extends IValues {
     /** When true the widget is reserved for system use and hidden from the
      *  user-facing widget chooser (still renderable when wired explicitly). */
     systemOnly?: boolean;
+    /** Set on app-provided widget types (configuration documents): where the ESM bundle
+     *  comes from. Core widget types are code in the web app and carry no source. */
+    source?: IFieldWidgetTypeSource;
 }
 
 
@@ -50,8 +53,12 @@ export default class FieldWidgetType extends BaseCollection {
     public readonly exampleConfiguration: IFieldWidgetType["exampleConfiguration"];
     public readonly multiple?: boolean;
     public readonly systemOnly?: boolean;
+    public readonly source?: IFieldWidgetTypeSource;
 
-
+    /** True for widget types loaded from configuration (app-provided), false for code types. */
+    public get isConfigured(): boolean {
+        return this.source !== undefined;
+    }
 
     constructor(values: IFieldWidgetType, schema: FieldWidgetTypeSchema) {
         super(values, schema);
@@ -66,6 +73,7 @@ export default class FieldWidgetType extends BaseCollection {
         this.exampleConfiguration = this.values.exampleConfiguration;
         this.multiple = this.values.multiple;
         this.systemOnly = this.values.systemOnly;
+        this.source = this.values.source;
     }
 
 

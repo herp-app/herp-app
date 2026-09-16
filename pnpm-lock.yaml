@@ -472,6 +472,76 @@ importers:
         specifier: ~5.9.2
         version: 5.9.3
 
+  apps/herp-apps/ordermanagement:
+    dependencies:
+      fastify:
+        specifier: ^5.5.0
+        version: 5.7.1
+      herp-app:
+        specifier: workspace:*
+        version: link:../../../packages/herp-app
+      herp-connect:
+        specifier: workspace:*
+        version: link:../../../packages/herp-connect
+      herp-types:
+        specifier: workspace:*
+        version: link:../../../packages/herp-types
+      herp-widget:
+        specifier: workspace:*
+        version: link:../../../packages/herp-widget
+      mingo:
+        specifier: ^6.4.0
+        version: 6.7.2
+    devDependencies:
+      '@emotion/react':
+        specifier: ^11.10.0
+        version: 11.14.0(@types/react@18.3.1)(react@18.3.1)
+      '@emotion/styled':
+        specifier: ^11.10.0
+        version: 11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1)
+      '@jest/globals':
+        specifier: ^30.4.1
+        version: 30.4.1
+      '@mui/icons-material':
+        specifier: ^5.18.0
+        version: 5.18.0(@mui/material@5.18.0(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.1)(react@18.3.1)
+      '@mui/material':
+        specifier: ^5.18.0
+        version: 5.18.0(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@tanstack/react-query':
+        specifier: ^4.41.0
+        version: 4.42.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
+      '@types/node':
+        specifier: ^24.1.0
+        version: 24.10.9
+      '@types/react':
+        specifier: 18.3.1
+        version: 18.3.1
+      '@vitejs/plugin-react':
+        specifier: ^5.0.4
+        version: 5.1.2(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
+      jest:
+        specifier: ^30.2.0
+        version: 30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3))
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
+      ts-jest:
+        specifier: ^29.4.0
+        version: 29.4.6(@babel/core@7.28.6)(@jest/transform@30.4.1)(@jest/types@30.4.1)(babel-jest@30.2.0(@babel/core@7.28.6))(jest-util@30.4.1)(jest@30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3)))(typescript@5.9.3)
+      tsx:
+        specifier: ^4.21.0
+        version: 4.21.0
+      typescript:
+        specifier: ~5.9.2
+        version: 5.9.3
+      vite:
+        specifier: ^7.1.11
+        version: 7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
+
   apps/herp-apps/shipping:
     dependencies:
       herp-app:
@@ -564,58 +634,85 @@ importers:
 
   apps/his-apps/calculator:
     dependencies:
-      '@fastify/react':
-        specifier: ^1.1.0
-        version: 1.1.5(@types/react@18.3.1)(fastify@5.7.1)(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
-      '@fastify/vite':
-        specifier: ^8.2.0
-        version: 8.4.1(fastify@5.7.1)(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
-      '@mui/icons-material':
-        specifier: ^5.8.4
-        version: 5.18.0(@mui/material@5.18.0(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.1)(react@18.3.1)
-      '@mui/material':
-        specifier: ^5.0.0
-        version: 5.18.0(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
-      d3:
-        specifier: ^7.6.1
-        version: 7.9.0
+      fastify:
+        specifier: ^5.5.0
+        version: 5.7.1
       herp-app:
         specifier: workspace:*
         version: link:../../../packages/herp-app
       herp-connect:
         specifier: workspace:*
         version: link:../../../packages/herp-connect
+      herp-context:
+        specifier: workspace:*
+        version: link:../../../packages/herp-context
+      herp-expressions:
+        specifier: workspace:*
+        version: link:../../../packages/herp-expressions
       herp-types:
         specifier: workspace:*
         version: link:../../../packages/herp-types
-      react:
-        specifier: 18.3.1
-        version: 18.3.1
-      react-dom:
-        specifier: 18.3.1
-        version: 18.3.1(react@18.3.1)
-      react-router:
-        specifier: ^7.9.5
-        version: 7.12.0(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      herp-widget:
+        specifier: workspace:*
+        version: link:../../../packages/herp-widget
     devDependencies:
+      '@emotion/react':
+        specifier: ^11.10.0
+        version: 11.14.0(@types/react@18.3.1)(react@18.3.1)
+      '@emotion/styled':
+        specifier: ^11.10.0
+        version: 11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1)
+      '@jest/globals':
+        specifier: ^30.4.1
+        version: 30.4.1
+      '@mui/icons-material':
+        specifier: ^5.18.0
+        version: 5.18.0(@mui/material@5.18.0(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1))(@types/react@18.3.1)(react@18.3.1)
+      '@mui/material':
+        specifier: ^5.18.0
+        version: 5.18.0(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@tanstack/react-query':
+        specifier: ^4.41.0
+        version: 4.42.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@types/d3':
         specifier: ^7.4.0
         version: 7.4.3
-      '@types/nconf':
-        specifier: ^0.10.7
-        version: 0.10.7
+      '@types/jest':
+        specifier: ^30.0.0
+        version: 30.0.0
       '@types/node':
         specifier: ^24.1.0
         version: 24.10.9
       '@types/react':
         specifier: 18.3.1
         version: 18.3.1
-      ts-node:
-        specifier: ^10.9.2
-        version: 10.9.2(@types/node@24.10.9)(typescript@5.9.3)
+      '@vitejs/plugin-react':
+        specifier: ^5.0.4
+        version: 5.1.2(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
+      d3:
+        specifier: ^7.6.1
+        version: 7.9.0
+      jest:
+        specifier: ^30.2.0
+        version: 30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3))
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
+      react-dom:
+        specifier: 18.3.1
+        version: 18.3.1(react@18.3.1)
+      ts-jest:
+        specifier: ^29.4.0
+        version: 29.4.6(@babel/core@7.28.6)(@jest/transform@30.4.1)(@jest/types@30.4.1)(babel-jest@30.2.0(@babel/core@7.28.6))(jest-util@30.4.1)(jest@30.2.0(@types/node@24.10.9)(babel-plugin-macros@3.1.0)(ts-node@10.9.2(@types/node@24.10.9)(typescript@5.9.3)))(typescript@5.9.3)
+      tsx:
+        specifier: ^4.21.0
+        version: 4.21.0
       typescript:
         specifier: ~5.9.2
         version: 5.9.3
+      vite:
+        specifier: ^7.1.11
+        version: 7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
 
   apps/his-apps/his-general:
     dependencies:
@@ -873,6 +970,9 @@ importers:
       herp-types:
         specifier: workspace:*
         version: link:../../packages/herp-types
+      herp-widget:
+        specifier: workspace:*
+        version: link:../../packages/herp-widget
       html-to-image:
         specifier: ^1.11.13
         version: 1.11.13
@@ -1036,6 +1136,9 @@ importers:
       '@fastify/react':
         specifier: ^1.1.0
         version: 1.1.5(@types/react@18.3.1)(fastify@5.7.1)(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
+      '@fastify/static':
+        specifier: ^8.3.0
+        version: 8.3.0
       '@fastify/vite':
         specifier: ^8.2.0
         version: 8.4.1(fastify@5.7.1)(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
@@ -1063,6 +1166,9 @@ importers:
       herp-types:
         specifier: workspace:*
         version: link:../herp-types
+      herp-widget:
+        specifier: workspace:*
+        version: link:../herp-widget
       js-yaml:
         specifier: ^4.1.0
         version: 4.1.1
@@ -1115,6 +1221,9 @@ importers:
       fast-json-patch:
         specifier: ^3.1.1
         version: 3.1.1
+      herp-expressions:
+        specifier: workspace:*
+        version: link:../herp-expressions
       herp-types:
         specifier: workspace:*
         version: link:../herp-types
@@ -1185,27 +1294,48 @@ importers:
         specifier: ~5.9.3
         version: 5.9.3
 
-  tools/herp-mcp:
+  packages/herp-widget:
     dependencies:
-      '@modelcontextprotocol/sdk':
-        specifier: ^1.17.0
-        version: 1.30.0(zod@3.25.76)
-      herp-connect:
-        specifier: workspace:*
-        version: link:../../packages/herp-connect
+      axios:
+        specifier: ^1.13.2
+        version: 1.13.2
       herp-types:
         specifier: workspace:*
-        version: link:../../packages/herp-types
-      zod:
-        specifier: ^3.25.76
-        version: 3.25.76
+        version: link:../herp-types
     devDependencies:
+      '@emotion/react':
+        specifier: ^11.10.0
+        version: 11.14.0(@types/react@18.3.1)(react@18.3.1)
+      '@emotion/styled':
+        specifier: ^11.10.0
+        version: 11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1)
+      '@mui/material':
+        specifier: ^5.18.0
+        version: 5.18.0(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@emotion/styled@11.14.1(@emotion/react@11.14.0(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react@18.3.1))(@types/react@18.3.1)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@tanstack/react-query':
+        specifier: ^4.41.0
+        version: 4.42.2(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
       '@types/node':
-        specifier: ^24.0.4
+        specifier: ^24.3.0
         version: 24.10.9
+      '@types/react':
+        specifier: 18.3.1
+        version: 18.3.1
+      '@vitejs/plugin-react':
+        specifier: ^5.0.4
+        version: 5.1.2(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
+      react:
+        specifier: 18.3.1
+        version: 18.3.1
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
+      vite:
+        specifier: ^7.1.11
+        version: 7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
+      vitest:
+        specifier: ^4.0.18
+        version: 4.0.18(@types/node@24.10.9)(jsdom@28.1.0)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
 
   tools/vscode-herp:
     dependencies:
@@ -8504,9 +8634,6 @@ packages:
   react-is@18.3.1:
     resolution: {integrity: sha512-/LLMVyas0ljjAtoYiPqYiL8VWXzUUdThrmU5+n20DZv+a+ClRoevUzw5JxU+Ieh5/c87ytoTBV9G1FiKfNJdmg==}
 
-  react-is@19.2.3:
-    resolution: {integrity: sha512-qJNJfu81ByyabuG7hPFEbXqNcWSU3+eVus+KJs+0ncpGfMyYdvSmxiJxbWR65lYi1I+/0HBcliO029gc4F+PnA==}
-
   react-is@19.2.6:
     resolution: {integrity: sha512-XjBR15BhXuylgWGuslhDKqlSayuqvqBX91BP8pauG8kd1zY8kotkNWbXksTCNRarse4kuGbe2kIY05ARtwNIvw==}
 
@@ -12772,7 +12899,7 @@ snapshots:
       prop-types: 15.8.1
       react: 18.3.1
       react-dom: 18.3.1(react@18.3.1)
-      react-is: 19.2.3
+      react-is: 19.2.6
       react-transition-group: 4.4.5(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
     optionalDependencies:
       '@emotion/react': 11.14.0(@types/react@18.3.1)(react@18.3.1)
@@ -12834,7 +12961,7 @@ snapshots:
       clsx: 2.1.1
       prop-types: 15.8.1
       react: 18.3.1
-      react-is: 19.2.3
+      react-is: 19.2.6
     optionalDependencies:
       '@types/react': 18.3.1
 
@@ -14581,13 +14708,13 @@ snapshots:
       chai: 6.2.2
       tinyrainbow: 3.0.3
 
-  '@vitest/mocker@4.0.18(vite@7.3.1(@types/node@18.6.3)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))':
+  '@vitest/mocker@4.0.18(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))':
     dependencies:
       '@vitest/spy': 4.0.18
       estree-walker: 3.0.3
       magic-string: 0.30.21
     optionalDependencies:
-      vite: 7.3.1(@types/node@18.6.3)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
+      vite: 7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
 
   '@vitest/pretty-format@4.0.18':
     dependencies:
@@ -19189,7 +19316,7 @@ snapshots:
 
   path-scurry@2.0.1:
     dependencies:
-      lru-cache: 11.2.4
+      lru-cache: 11.2.6
       minipass: 7.1.3
 
   path-to-regexp@8.3.0: {}
@@ -19515,8 +19642,6 @@ snapshots:
   react-is@17.0.2: {}
 
   react-is@18.3.1: {}
-
-  react-is@19.2.3: {}
 
   react-is@19.2.6: {}
 
@@ -20813,7 +20938,7 @@ snapshots:
   vitest@4.0.18(@types/node@18.6.3)(jsdom@28.1.0)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2):
     dependencies:
       '@vitest/expect': 4.0.18
-      '@vitest/mocker': 4.0.18(vite@7.3.1(@types/node@18.6.3)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
+      '@vitest/mocker': 4.0.18(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
       '@vitest/pretty-format': 4.0.18
       '@vitest/runner': 4.0.18
       '@vitest/snapshot': 4.0.18
@@ -20834,6 +20959,44 @@ snapshots:
       why-is-node-running: 2.3.0
     optionalDependencies:
       '@types/node': 18.6.3
+      jsdom: 28.1.0
+    transitivePeerDependencies:
+      - jiti
+      - less
+      - lightningcss
+      - msw
+      - sass
+      - sass-embedded
+      - stylus
+      - sugarss
+      - terser
+      - tsx
+      - yaml
+
+  vitest@4.0.18(@types/node@24.10.9)(jsdom@28.1.0)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2):
+    dependencies:
+      '@vitest/expect': 4.0.18
+      '@vitest/mocker': 4.0.18(vite@7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2))
+      '@vitest/pretty-format': 4.0.18
+      '@vitest/runner': 4.0.18
+      '@vitest/snapshot': 4.0.18
+      '@vitest/spy': 4.0.18
+      '@vitest/utils': 4.0.18
+      es-module-lexer: 1.7.0
+      expect-type: 1.3.0
+      magic-string: 0.30.21
+      obug: 2.1.1
+      pathe: 2.0.3
+      picomatch: 4.0.3
+      std-env: 3.10.0
+      tinybench: 2.9.0
+      tinyexec: 1.0.2
+      tinyglobby: 0.2.15
+      tinyrainbow: 3.0.3
+      vite: 7.3.1(@types/node@24.10.9)(terser@5.46.0)(tsx@4.21.0)(yaml@2.8.2)
+      why-is-node-running: 2.3.0
+    optionalDependencies:
+      '@types/node': 24.10.9
       jsdom: 28.1.0
     transitivePeerDependencies:
       - jiti

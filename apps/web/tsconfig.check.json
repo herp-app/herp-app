@@ -6,6 +6,6 @@
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts"],
+  "include": ["src/**/*.ts", "test/**/*.ts", "vite/**/*.ts"],
   "exclude": ["node_modules"]
 }

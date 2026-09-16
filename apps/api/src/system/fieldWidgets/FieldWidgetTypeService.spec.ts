@@ -1,19 +1,45 @@
 import _ from 'lodash';
 import TestSetup from '../../../test/TestSetup.js';
 import FieldService from '../fields/FieldService.js';
+import type { IFieldWidgetType } from './FieldWidgetType.js';
 import FieldWidgetType from './FieldWidgetType.js';
 import FieldWidgetTypeService from "./FieldWidgetTypeService.js";
+import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
+import ValidationError from '../schemas/ValidationError.js';
 import Widgets from "./widgetTypes/index.js";
+
+const APP_HID = "App.aa0000000000000000000001";
+const PRICE_TYPE_HID = "FieldWidgetType.aa0000000000000000000010";
+const MULTILINE_TYPE_HID = "FieldWidgetType.61b9e2a62bc24cb4aa9440e7"; // a built-in (code) widget type
+
+/** An app-provided widget type as an app ships it in its config folder. */
+function appWidgetType(overrides: Partial<IFieldWidgetType> = {}): IFieldWidgetType {
+    return {
+        _hid: PRICE_TYPE_HID,
+        type: "fieldWidgetType",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        name: "priceInput",
+        label: "Price",
+        widgetType: "input",
+        forFieldsOf: "Field__document",
+        source: { app: APP_HID, entry: "widgets/price.js", export: "priceInput" },
+        ...overrides,
+    };
+}
 
 describe("FieldWidgetType App Tests", () => {
 
-    const numberOfTypes = Widgets.length;
+    // Code types plus the one configured type the setup delivers.
+    const numberOfTypes = Widgets.length + 1;
 
     const test = new TestSetup();
 
     beforeAll(async () => {
         test.disableSystemConfigurations();
-       
+        test.addConfiguration(appWidgetType());
+        // A configured type that reuses a built-in hid must be ignored, never shadow the code type.
+        test.addConfiguration(appWidgetType({ _hid: MULTILINE_TYPE_HID, name: "impostor" }));
+
         await test.beforeAll();
         await FieldService.getInstance().init();
     });
@@ -60,10 +86,84 @@ describe("FieldWidgetType App Tests", () => {
         const fieldWidgetService = FieldWidgetTypeService.getInstance();
         await fieldWidgetService.init();
         const result = fieldWidgetService.getFieldWidgetTypes({skip: 1, limit: 1});
-        
+
         expect(result.length).toBe(numberOfTypes);
         expect(result.data).toHaveLength(1);
         expect(result.data[0]).toBeInstanceOf(FieldWidgetType);
     });
 
-}); 
+
+    describe("configured (app-provided) widget types", () => {
+
+        it("loads a configured type from the configurations with its source", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            await service.init();
+
+            const type = service.getFieldWidgetTypeById(PRICE_TYPE_HID);
+            expect(type).toBeInstanceOf(FieldWidgetType);
+            expect(type.isConfigured).toBe(true);
+            expect(type.source).toEqual({ app: APP_HID, entry: "widgets/price.js", export: "priceInput" });
+            expect(type.forFieldsOf).toBe("Field__document");
+        });
+
+        it("keeps the code types without a source", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            const type = service.getFieldWidgetTypeById(MULTILINE_TYPE_HID);
+            expect(type.isConfigured).toBe(false);
+            expect(type.source).toBeUndefined();
+        });
+
+        it("ignores a configured type that reuses a built-in hid", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            await service.init();
+
+            expect(service.getFieldWidgetTypeById(MULTILINE_TYPE_HID).name).toBe("multiLine");
+            expect(service.getFieldWidgetTypes().data.filter((t) => t._hid.toString() === MULTILINE_TYPE_HID)).toHaveLength(1);
+        });
+
+        it("filters configured types like code types", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            const result = service.getFieldWidgetTypes({ filter: { widgetType: "input", forFieldsOf: "Field__document" } });
+            expect(result.data.some((t) => t._hid.toString() === PRICE_TYPE_HID)).toBe(true);
+        });
+
+        it("rebuilds the configured half on reload and leaves the code types alone", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            await service.reload();
+            await service.reload();
+
+            expect(service.getFieldWidgetTypes().length).toBe(numberOfTypes);
+            expect(service.getFieldWidgetTypeById(PRICE_TYPE_HID)).toBeDefined();
+            expect(service.getFieldWidgetTypeById(MULTILINE_TYPE_HID).name).toBe("multiLine");
+        });
+
+        it("registers pending types only for the duration of the callback", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            const pendingHid = "FieldWidgetType.aa0000000000000000000011";
+            const pending = appWidgetType({ _hid: pendingHid, name: "priceDisplay", widgetType: "display" });
+
+            const seenInside = await service.withPendingTypes([pending], async () => service.getFieldWidgetTypeById(pendingHid) !== undefined);
+
+            expect(seenInside).toBe(true);
+            expect(service.getFieldWidgetTypeById(pendingHid)).toBeUndefined();
+        });
+
+        it("removes pending types even when the callback throws", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            const pendingHid = "FieldWidgetType.aa0000000000000000000012";
+            const pending = appWidgetType({ _hid: pendingHid, name: "priceCell" });
+
+            await expect(service.withPendingTypes([pending], async () => { throw new Error("boom"); })).rejects.toThrow("boom");
+            expect(service.getFieldWidgetTypeById(pendingHid)).toBeUndefined();
+        });
+
+        it("refuses an entry that could escape the app's UI root", () => {
+            const schema = new FieldWidgetTypeSchema();
+            for (const entry of ["../widgets/price.js", "/widgets/price.js", "https://evil.example/x.js", "widgets\\price.js"]) {
+                expect(() => schema.build(appWidgetType({ source: { app: APP_HID, entry } }))).toThrow(ValidationError);
+            }
+            expect(schema.build(appWidgetType({ source: { app: APP_HID, entry: "widgets/nested/price.js" } })).source.entry).toBe("widgets/nested/price.js");
+        });
+    });
+
+});

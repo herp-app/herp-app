@@ -1,0 +1,68 @@
+import type { IField, IFieldsDisplayWidgetProps } from "herp-types";
+import { vi } from "vitest";
+import { render, screen } from "../../../../test/util/test-utils";
+import { AppWidgetDisplay, getAppDisplayWidget } from "./AppWidgetDisplay";
+import type { LoadedAppWidget } from "./loadAppWidgetModule";
+import { useAppWidgetType } from "./useAppWidgetType";
+
+vi.mock("./useAppWidgetType", () => ({ useAppWidgetType: vi.fn() }));
+vi.mock("../displayWidgets/resolveDefaultDisplayWidget", () => ({
+    resolveDefaultDisplayWidget: () => (props: { value: unknown }) => <span data-testid="default-display">{String(props.value ?? "")}</span>,
+}));
+
+type Props = IFieldsDisplayWidgetProps<unknown>;
+type Loader = <P>(url: string, exportName?: string) => Promise<LoadedAppWidget<P>>;
+
+const HID = "FieldWidgetType.aa0000000000000000000020";
+const URL = "/apps/pricing-herp-app/ui/widgets/price.js";
+const useAppWidgetTypeMock = vi.mocked(useAppWidgetType);
+
+const field: IField = { _hid: "Field__string.aa0000000000000000000001", type: "field", fieldType: "string", bundle: "b", name: "price", label: "Price" };
+const props: Props = { field, value: "42", display: {} } as unknown as Props;
+
+const LoadedDisplay = (p: Props) => <em data-testid="loaded-display">{String(p.value)}</em>;
+const loaderOf = (component: unknown): Loader => vi.fn(async () => ({ Component: component as LoadedAppWidget<unknown>["Component"], hasDataInput: false, rendersDocument: false })) as unknown as Loader;
+
+function typeRecord(available: boolean | undefined) {
+    useAppWidgetTypeMock.mockReturnValue({
+        loading: false,
+        record: {
+            _hid: HID, type: "fieldWidgetType", bundle: "b", name: "priceDisplay", label: "Price", widgetType: "display", forFieldsOf: "Field__string",
+            source: available === undefined ? undefined : { app: "App.aa0000000000000000000001", entry: "widgets/price.js", url: URL, export: "priceDisplay", available },
+        },
+    });
+}
+
+describe("<AppWidgetDisplay>", () => {
+    afterEach(() => {
+        vi.clearAllMocks();
+    });
+
+    it("renders the loaded display component with the value", async () => {
+        typeRecord(true);
+        const loader = loaderOf(LoadedDisplay);
+        render(<AppWidgetDisplay hid={HID} loader={loader} {...props} />);
+        expect((await screen.findByTestId("loaded-display")).textContent).toBe("42");
+        expect(loader).toHaveBeenCalledWith(URL, "priceDisplay");
+    });
+
+    it("shows the default display with a notice when the app is unavailable", () => {
+        typeRecord(false);
+        render(<AppWidgetDisplay hid={HID} loader={loaderOf(LoadedDisplay)} {...props} />);
+        expect(screen.getByTestId("app-widget-notice-unavailable")).toBeTruthy();
+        expect(screen.getByTestId("default-display").textContent).toBe("42");
+    });
+
+    it("renders the default display silently for a type without a source", () => {
+        typeRecord(undefined);
+        render(<AppWidgetDisplay hid={HID} loader={loaderOf(LoadedDisplay)} {...props} />);
+        expect(screen.getByTestId("default-display")).toBeTruthy();
+        expect(screen.queryByText(/default widget instead/)).toBeNull();
+    });
+
+    it("hands out one stable component per hid that never claims to render documents", () => {
+        const Component = getAppDisplayWidget(HID);
+        expect(getAppDisplayWidget(HID)).toBe(Component);
+        expect(Component.rendersDocument).toBe(false);
+    });
+});

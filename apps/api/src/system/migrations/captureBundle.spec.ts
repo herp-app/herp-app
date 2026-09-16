@@ -136,6 +136,39 @@ describe('captureBundle', () => {
     });
 
 
+    it('captures a fieldWidgetType before the fieldWidgets that point at it and round-trips its source', async () => {
+        const TYPE_HID = 'FieldWidgetType.aa0000000000000000000010';
+        const WIDGET_HID = 'FieldWidget.aa0000000000000000000011';
+        const APP_HID = 'App.a00000000000000000000001';
+        const configs: Array<IValues> = [
+            ...sourceConfigs(),
+            {
+                _hid: TYPE_HID, type: 'fieldWidgetType', bundle: BUNDLE_HID,
+                name: 'priceInput', label: 'Price', widgetType: 'input', forFieldsOf: 'Field__string',
+                source: { app: APP_HID, entry: 'widgets/price.js', export: 'priceInput' },
+            },
+            {
+                _hid: WIDGET_HID, type: 'fieldWidget', bundle: BUNDLE_HID,
+                name: 'notePrice', label: 'Note Price', widgetType: TYPE_HID, forField: NOTE_HID, configuration: {},
+            },
+        ];
+
+        const actions = captureBundle(configs, 'testbundle', BUNDLE_HID).map((o) => o.action);
+        expect(actions.indexOf('ensureFieldWidgetType')).toBeGreaterThan(-1);
+        expect(actions.indexOf('ensureFieldWidgetType')).toBeLessThan(actions.indexOf('ensureFieldWidget'));
+
+        await applyOps(tmpDir, captureBundle(configs, 'testbundle', BUNDLE_HID));
+
+        const file = findYaml(tmpDir, 'priceInput.fieldWidgetType.yml');
+        expect(file).toMatch(/[/\\]fieldWidgetTypes[/\\]/);
+        const written = readConfig<any>(tmpDir, 'priceInput.fieldWidgetType.yml');
+        expect(written._hid).toBe(TYPE_HID);
+        expect(written.widgetType).toBe('input');
+        expect(written.source).toEqual({ app: APP_HID, entry: 'widgets/price.js', export: 'priceInput' });
+        expect(readConfig<any>(tmpDir, 'notePrice.fieldWidget.yml').widgetType).toBe(TYPE_HID);
+    });
+
+
     it('fails loud on a config type with no emit mapping instead of dropping it silently', () => {
         const configs: Array<IValues> = [
             ...sourceConfigs(),

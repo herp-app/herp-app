@@ -17,7 +17,17 @@ export function pluginStatic(fastify: FastifyInstance) {
     fastify.register((childContext, _, done) => {
         childContext.register(FastifyStatic, {
             root: Path.join(__dirname, "..", "..", "..", 'ui'),
-            wildcard: false
+            wildcard: false,
+            // Hashed assets never change under their name; the unhashed shared entries under
+            // /herp-shared/ (what app widgets import) change with every UI build, so a browser
+            // must revalidate them — the ETag keeps that cheap.
+            setHeaders: (res, filePath) => {
+                if (/[\\/]assets[\\/][^\\/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/.test(filePath)) {
+                    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+                } else if (/[\\/]herp-shared[\\/]/.test(filePath)) {
+                    res.setHeader("Cache-Control", "no-cache");
+                }
+            },
         });
         childContext.setNotFoundHandler((_, reply) => {
             return reply.code(200).type('text/html').sendFile('index.html');

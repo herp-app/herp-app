@@ -4,6 +4,7 @@ import React, { useCallback, useMemo } from "react";
 import { useFormActions, useFormField, useFormConfiguration, useFormDebug, useFormSchema } from "../formContext/FormContext";
 import { capitalizeFirstLetter, getHid, isOfType } from "../../../utils/helper";
 import fieldInputWidgets, { getInputWidgetById } from "../../fields/inputWidgets";
+import { getAppInputWidget } from "../../fields/appWidgets/AppWidgetInput";
 import { useEffect } from "react";
 import { useSetAtom } from "jotai";
 import { addPathAtom } from "../../layout/LayoutFormInfoContext";
@@ -201,10 +202,10 @@ type PropsRenderer = {
     }
     
     if (effectiveWidget && effectiveWidget.widgetType) {
-        const widgetComponent = getInputWidgetById(getHid(effectiveWidget.widgetType));
-        if (widgetComponent) {
-            InputWidgetComponent = widgetComponent;
-        }
+        // A hid the static registry does not know is an app-provided widget type (or a stale
+        // hid): the app wrapper loads the bundle, or falls back to the default widget.
+        const widgetTypeHid = getHid(effectiveWidget.widgetType);
+        InputWidgetComponent = getInputWidgetById(widgetTypeHid) ?? getAppInputWidget(widgetTypeHid);
     }
 
     // If field is a mutliple field try to find a multiple field input widget based on the items fieldType
@@ -308,7 +309,9 @@ type PropsRenderer = {
 
     const useWrapper = dataInputEnabled && !InputWidgetComponent.hasDataInput;
 
-    return <Box>
+    // `data-field-path` marks the rendered field for tools that let the user point at a field
+    // (an app widget's pick mode): the path is unique per instance, the field hid is not.
+    return <Box data-field-path={path.join(".")}>
         {useWrapper
             ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope} dynamicContent={dynamicContent}>
                 {inputWidget}

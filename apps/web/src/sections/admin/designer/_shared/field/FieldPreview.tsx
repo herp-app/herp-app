@@ -4,6 +4,7 @@ import { Box, Typography } from '@mui/material';
 import { FormValidationModes } from 'herp-types';
 import { capitalizeFirstLetter, getHid, isOfType } from '../../../../../utils/helper';
 import fieldDisplayWidgets, { getDisplayWidgetById } from '../../../../../components/fields/displayWidgets';
+import { getAppDisplayWidget } from '../../../../../components/fields/appWidgets/AppWidgetDisplay';
 import { TranslationProvider } from '../../../../../components/translation/Translation';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
@@ -209,8 +210,8 @@ function resolveDisplayWidget(field: IField, widget: IFieldWidget | null) {
 
     const effectiveWidget = widget ?? (field.defaultDisplayWidget as IFieldWidget | undefined);
     if (effectiveWidget && effectiveWidget.widgetType) {
-        const found = getDisplayWidgetById(getHid(effectiveWidget.widgetType));
-        if (found) component = found;
+        const widgetTypeHid = getHid(effectiveWidget.widgetType);
+        component = getDisplayWidgetById(widgetTypeHid) ?? getAppDisplayWidget(widgetTypeHid);
     }
 
     return component;

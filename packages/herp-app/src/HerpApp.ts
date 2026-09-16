@@ -316,4 +316,29 @@ export default class HerpApp<AppConfiguration = {}> {
         await addon.register(this, options);
     }
 
+    /**
+     * Serve a folder of built files under the app's UI root — the widget bundles a
+     * `fieldWidgetType` document points at with `source.entry`.
+     *
+     * The core proxies `/apps/<safeName>/ui/<path>` to `http://<host>:<port>/<path>` without
+     * authentication, so a bundle built to `<root>/price.js` and served with the default prefix is
+     * loaded by the web app as `/apps/<safeName>/ui/widgets/price.js`, matching
+     * `source.entry: widgets/price.js`. Files are served with an ETag and no max-age, so a rebuild
+     * shows up on the next reload.
+     */
+    public async static(options: { root: string; prefix?: string }): Promise<void> {
+        const prefix = (options.prefix ?? "/widgets").replace(/\/?$/, "/");
+        const root = Path.isAbsolute(options.root) ? options.root : Path.join(this.workdir, options.root);
+        const { default: FastifyStatic } = await import("@fastify/static");
+        await this._app.fastify.register(FastifyStatic, {
+            root,
+            prefix,
+            decorateReply: false,
+            cacheControl: true,
+            maxAge: 0,
+            etag: true,
+            index: false,
+        });
+    }
+
 }

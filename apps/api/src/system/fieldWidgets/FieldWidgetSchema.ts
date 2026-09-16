@@ -70,9 +70,20 @@ export default class FieldWidgetSchema extends Schema {
         const fieldsValues = super.build(data, dataBeforeUpdate);
 
         // Validate configuration based on widgetTypes configurationSchema
-        const widgetType = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(fieldsValues.values.widgetType.toString());
+        const widgetTypeHid = fieldsValues.values.widgetType.toString();
+        const widgetType = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(widgetTypeHid);
+        if (!widgetType) {
+            // A stale hid or an app widget type that is not registered (yet). A clean error names
+            // the type; the bare TypeError this used to produce named nothing.
+            throw new ValidationError({
+                path: ["widgetType"],
+                message: `Unknown widget type ${widgetTypeHid}`,
+                type: ValidationErrorType.general,
+                schemaName: this.name,
+            });
+        }
         let widgetValues: IFieldWidget =  fieldsValues.values as IFieldWidget;
-        if (widgetType?.configurationSchema && data.configuration) {
+        if (widgetType.configurationSchema && data.configuration) {
             const configurationSchema = new Schema("FieldWidgetConfiguration", {generateHid: false}).setPath(["configuration"]).load(widgetType.configurationSchema);
             const configuration = configurationSchema.build(data.configuration, dataBeforeUpdate ? dataBeforeUpdate.configuration : undefined);
             widgetValues.configuration = configuration.values;

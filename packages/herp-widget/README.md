@@ -1,0 +1,83 @@
+# herp-widget
+
+Field widgets an app ships as ESM bundles. The herp web app loads them at runtime and renders them
+like built-in widgets: same props, same form hooks, same theme — no iframe, no postMessage.
+
+## How it fits together
+
+1. **Declare** the widget type as a configuration document in the app's `config/fieldWidgetTypes/`
+   folder (see `examples/config/*.fieldWidgetType.yml`). It is applied with the app's installation
+   like every other configuration; the `source` block says which app serves the bundle, the path
+   under the app's UI root and the export holding the component. One document per widget and
+   direction (`widgetType: input | display`); one bundle may carry several exports.
+2. **Build** the bundle with the preset from `herp-widget/vite`
+   (`examples/vite.widgets.config.ts`): every shared module stays a bare import, the file names are
+   stable, MUI deep imports are refused.
+3. **Serve** the output folder from the app: `await service.static({ root: "build/ui/widgets" })`
+   (herp-app). The core proxies `/apps/<safeName>/ui/widgets/<file>` to it without authentication.
+4. **Use** it: the widget type appears in the designer's widget chooser for its field type, with the
+   settings form from `configurationSchema`; fields and forms reference it by its hid.
+
+At runtime the host publishes an import map: `react`, `@mui/material`, `@tanstack/react-query`,
+`jotai`, `@emotion/*` and `herp-widget` itself resolve to the host's own instances under
+`/herp-shared/`. The `herp-widget` module is the host's implementation of `HerpWidgetRuntime`
+(`src/contract.ts`): form hooks, data context, translation, configuration queries, the app API
+client. Import it like any module; nothing of it ends up in the bundle.
+
+## Writing a widget
+
+```tsx
+import { useFormField, useAppQuery, T, type InputWidgetProps } from "herp-widget";
+import { HERP_WIDGET_API_VERSION } from "herp-widget/version";
+
+export const widgetApiVersion = HERP_WIDGET_API_VERSION;
+
+export default function PriceInput(props: InputWidgetProps<{ unitPrice?: number }, { appName?: string }>) {
+    const qty = useFormField("qty");
+    // …
+    props.onChange({ ...props.value, unitPrice: 12.5 }, props.path);
+}
+```
+
+- Export the component (`default` or a named export the type's `source.export` names) and
+  `widgetApiVersion`; the host refuses a bundle built for another major.
+- Import MUI from `@mui/material` (or `/styles`, `/utils`); icons from `@mui/icons-material/<Icon>`
+  are bundled and share the host's MUI through `@mui/material/utils`.
+- Call the app's own API with `useAppQuery` / `createAppApi`; both authenticate as the current user.
+- Diagnostics go through `useSystemLogMessage`, never a notification.
+- A widget that shows a computed value leads to the record behind it with `useOpenRecord()(hid)`:
+  the host shows the entity's default display in a modal over the current tab (`mode: "tab"` /
+  `"pane"` open it elsewhere). The widget never renders another entity's display itself.
+- Wrap a composite input widget in `OutlinedFieldset` (label, required, error) so it sits in the
+  form like the built-in document, reference and asset widgets.
+- To let the user point at another field of the same form (a "pick" mode), listen for a click in
+  the capture phase and read `closest("[data-field-path]")`: the host marks every rendered field
+  with its path (`calculationBlocks.0.blocks.1.size.width`), which is unique per instance where
+  the field hid is not. `useFormAllFields()` turns the path into values and labels; items of a
+  `multiple` with `stableItemIds` carry their id at `<item path>._hid`.
+
+## Behaviour when things go wrong
+
+The field never breaks: if the app is not installed, the bundle cannot be loaded, the export is
+missing, the version does not match or the widget throws, the host shows a one-line notice and the
+field type's default widget, so the data stays visible and editable.
+
+## Limitations (v1)
+
+- `hasDataInput` / `rendersDocument` are false for app widgets (read before the bundle is loaded).
+- No HMR: rebuild (`vite build --watch`) and reload. Changing the type document needs an app
+  update; changing code does not.
+- Not shared yet: `@mui/x-*`, `@mui/lab`, `jotai/utils`, `react-router`.
+
+## Package layout
+
+| Export | Content |
+|---|---|
+| `herp-widget` | The runtime contract as declarations (types only; provided by the host). |
+| `herp-widget/contract` | `HerpWidgetRuntime` and helper types. |
+| `herp-widget/version` | `HERP_WIDGET_API_VERSION`, `apiMajor`. |
+| `herp-widget/shared` | The shared-module list and the import map. |
+| `herp-widget/runtime` | `createAppApi`, `useAppApi`, `useAppQuery` (real code, also used by `herp-app/ui`). |
+| `herp-widget/vite` | `defineWidgetConfig`, `muiDeepImportGuard`. |
+
+`pnpm --filter herp-widget test` builds, runs the specs and type-checks the examples against the built contract.

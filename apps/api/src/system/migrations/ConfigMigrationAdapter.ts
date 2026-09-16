@@ -26,6 +26,7 @@ const CHANGE_KIND_MAP: Record<string, (ctx: ConfigOperationContext, params: IMig
     ensurePersona: ops.personaChangeKind,
     ensureLayout: ops.layoutChangeKind,
     ensureLayoutEmbedded: ops.layoutEmbeddedChangeKind,
+    ensureFieldWidgetType: ops.fieldWidgetTypeChangeKind,
     ensureFieldWidget: ops.fieldWidgetChangeKind,
     ensureTimeline: ops.timelineChangeKind,
     ensureWorkflow: ops.workflowChangeKind,
@@ -64,6 +65,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'ensureDisplay', 'removeDisplay',
         'ensureDashboard', 'removeDashboard',
         'ensureAssetType', 'removeAssetType',
+        'ensureFieldWidgetType', 'removeFieldWidgetType',
         'ensureFieldWidget', 'removeFieldWidget',
         'ensureTimeline', 'removeTimeline',
         'ensureWorkflow', 'removeWorkflow',
@@ -205,6 +207,17 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
     public async removeLayoutEmbedded(params: IMigrationOperationParams): Promise<void> {
         return ops.removeLayoutEmbedded(this._ctx, params);
+    }
+
+
+    // ── FieldWidgetType Operations (app-provided widget types) ────────
+
+    public async ensureFieldWidgetType(params: IMigrationOperationParams): Promise<void> {
+        return ops.ensureFieldWidgetType(this._ctx, params);
+    }
+
+    public async removeFieldWidgetType(params: IMigrationOperationParams): Promise<void> {
+        return ops.removeFieldWidgetType(this._ctx, params);
     }
 
 

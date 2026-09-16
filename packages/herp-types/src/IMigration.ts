@@ -49,6 +49,9 @@ export type MigrationAction =
     // AssetType operations
     | 'ensureAssetType'
     | 'removeAssetType'
+    // FieldWidgetType operations (app-provided widget types)
+    | 'ensureFieldWidgetType'
+    | 'removeFieldWidgetType'
     // FieldWidget operations
     | 'ensureFieldWidget'
     | 'removeFieldWidget'

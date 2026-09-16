@@ -4,6 +4,7 @@ import User from "../../../system/user/User.js";
 import AppService from "../../../system/apps/AppService.js";
 import FastifyProxy from '@fastify/http-proxy';
 import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
+import { appSafeName } from "herp-types/utils";
 
 // using declaration merging, add your plugin props to the appropriate fastify interfaces
 declare module 'fastify' {
@@ -39,7 +40,7 @@ export function pluginServiceProxy(fastify: FastifyInstance) {
     const apps = AppService.getInstance().getApps();
 
     for (const app of apps.data) {
-      const safeName = app.name.replace(/\./g, "-");
+      const safeName = appSafeName(app.name);
 
       // Public paths (all go through herp API / same origin)
       const uiPath = `/apps/${safeName}/ui`;

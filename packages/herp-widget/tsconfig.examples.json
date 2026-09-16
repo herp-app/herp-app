@@ -1,0 +1,16 @@
+{
+  // Type-checks the example widgets against the built contract (lib/), exactly as an app's widget
+  // sources are checked: bare `herp-widget` imports resolve through this package's own `exports`.
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "lib": ["ES2022", "DOM"],
+    "strict": true,
+    "noEmit": true,
+    "verbatimModuleSyntax": true,
+    "types": ["vitest/globals", "node"]
+  },
+  "include": ["examples/**/*", "src/**/*"]
+}

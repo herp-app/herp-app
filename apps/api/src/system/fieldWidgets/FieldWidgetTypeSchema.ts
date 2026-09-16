@@ -9,6 +9,22 @@ import FieldSchema from '../fields/fields/FieldSchema.js';
 import FieldUnknown from '../fields/fields/FieldUnknown.js';
 import fields from "../fields/fields/index.js";
 import FieldBoolean from '../fields/fields/FieldBoolean.js';
+import FieldDocument from '../fields/fields/FieldDocument.js';
+import ValidationError, { ValidationErrorType } from '../schemas/ValidationError.js';
+
+const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+
+/**
+ * A bundle path inside the app's UI root: relative, forward slashes, no `..` segment. It becomes
+ * the tail of `/apps/<safeName>/ui/<entry>`, so anything that could escape or restart the path is
+ * refused at authoring time rather than resolved to a surprise at load time.
+ */
+export function isValidWidgetEntry(entry: string): boolean {
+    if (!entry || entry.startsWith("/") || entry.includes("\\") || /^[a-z]+:/i.test(entry)) {
+        return false;
+    }
+    return entry.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+}
 
 /**
  * A Schema that handles App
@@ -96,9 +112,33 @@ export default class FieldWidgetTypeSchema extends Schema {
             optional: true,
         }));
 
-
-
-
+        // Only app-provided widget types (configuration documents) carry a source; the web loads
+        // the bundle at `/apps/<safeName>/ui/<entry>` and takes the component from `export`.
+        this.setField("source", new FieldDocument({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "document",
+            name: "source",
+            label: "Source",
+            description: "Where the widget's ESM bundle is served from. Only for widgets provided by an app.",
+            optional: true,
+            fields: {
+                app: {
+                    type: "field", bundle: BUNDLE, fieldType: "reference", name: "app", label: "App",
+                    description: "The app that serves the bundle.",
+                    reference: { type: "App" },
+                },
+                entry: {
+                    type: "field", bundle: BUNDLE, fieldType: "string", name: "entry", label: "Entry",
+                    description: "Bundle path relative to the app's UI root, e.g. widgets/price.js",
+                },
+                export: {
+                    type: "field", bundle: BUNDLE, fieldType: "string", name: "export", label: "Export",
+                    description: "Name of the module export holding the component; default when empty.",
+                    optional: true,
+                },
+            },
+        }));
     }
 
     /**
@@ -110,6 +150,18 @@ export default class FieldWidgetTypeSchema extends Schema {
      */
     build(data: IFieldWidgetType, dataBeforeUpdate?: IValues): FieldWidgetType {
         const fieldsValues = super.build(data, dataBeforeUpdate);
-        return new FieldWidgetType(fieldsValues.values as IFieldWidgetType, this);
+        const values = fieldsValues.values as IFieldWidgetType;
+
+        const entry = values.source?.entry;
+        if (entry !== undefined && !isValidWidgetEntry(String(entry))) {
+            throw new ValidationError({
+                path: ["source", "entry"],
+                message: `Widget entry "${String(entry)}" must be a relative path inside the app's UI root (no leading slash, no ".." segment)`,
+                type: ValidationErrorType.general,
+                schemaName: this.name,
+            });
+        }
+
+        return new FieldWidgetType(values, this);
     }
 }

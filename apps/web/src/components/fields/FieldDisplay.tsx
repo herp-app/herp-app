@@ -1,5 +1,6 @@
 import type { IFieldMultiple, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget } from "herp-types";
 import fieldDisplayWidgets, { getDisplayWidgetById } from "./displayWidgets";
+import { getAppDisplayWidget } from "./appWidgets/AppWidgetDisplay";
 import { getHid, isOfType } from "../../utils/helper";
 import FieldReferenceUser from "./displayWidgets/reference/FieldReferenceUser";
 import FieldReferenceUsers from "./displayWidgets/reference/FieldReferenceUsers";
@@ -96,10 +97,10 @@ export default function FieldDisplay (props: Props) {
 
     if (configuration?._hid) {
         const displayWidget = configuration as IFieldWidget;
-        const widgetComponent = getDisplayWidgetById(getHid(displayWidget.widgetType));
-        if (widgetComponent) {
-            DisplayWidgetComponent = widgetComponent;
-        }
+        // A hid the static registry does not know is an app-provided widget type (or a stale
+        // hid): the app wrapper loads the bundle, or falls back to the default widget.
+        const widgetTypeHid = getHid(displayWidget.widgetType);
+        DisplayWidgetComponent = getDisplayWidgetById(widgetTypeHid) ?? getAppDisplayWidget(widgetTypeHid);
     }
 
     // If field is a multiple field try to find a multiple field display widget based on the items fieldType

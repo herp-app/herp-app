@@ -11,6 +11,35 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import FieldWidgetTypeService from "../system/fieldWidgets/FieldWidgetTypeService.js";
 import FilterService from "../system/filters/FilterService.js";
 import ValidationError from "../system/schemas/ValidationError.js";
+import AppService from "../system/apps/AppService.js";
+import { appSafeName } from "herp-types/utils";
+import type { IFieldWidgetTypeRecord, IFieldWidgetTypeResolvedSource } from "herp-types";
+import type FieldWidgetType from "../system/fieldWidgets/FieldWidgetType.js";
+
+/**
+ * A widget type as the web receives it: populated, and for app-provided types with the `source`
+ * resolved to the url the web loads and whether the app can serve it right now. The App record
+ * itself is never populated in — it carries host, port and installation state that a widget
+ * chooser has no business seeing.
+ */
+async function serveWidgetType(widgetType: FieldWidgetType): Promise<Partial<IFieldWidgetTypeRecord>> {
+    const populated = await populateByLevel({ data: widgetType, exclude: [["bundle"], ["source", "app"]] }) as Partial<IFieldWidgetType>;
+    if (populated.configurationSchema) {
+        populated.configurationSchema = await populateSchemaWidgets(populated.configurationSchema);
+    }
+    // The api-internal schema type and herp-types' ISchema describe the same wire shape.
+    const served = populated as unknown as Partial<IFieldWidgetTypeRecord>;
+    if (widgetType.source) {
+        const app = AppService.getInstance().getAppById(String(widgetType.source.app));
+        const resolved: IFieldWidgetTypeResolvedSource = {
+            ...widgetType.source,
+            url: app ? `/apps/${appSafeName(app.name)}/ui/${widgetType.source.entry}` : "",
+            available: app?.installed === true,
+        };
+        served.source = resolved;
+    }
+    return served;
+}
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a FieldWidget",
@@ -232,7 +261,7 @@ class FieldWidgetResolver {
         limit?: number; 
         skip?: number; 
         sort?: IListSort;
-    }): Promise<IListResponse<Partial<IFieldWidgetType>>> {
+    }): Promise<IListResponse<Partial<IFieldWidgetTypeRecord>>> {
         const { user, filter, limit, skip, sort } = args;
         
         const roles = await user.getRoles();
@@ -241,11 +270,7 @@ class FieldWidgetResolver {
         const fieldWidgets = FieldWidgetTypeService.getInstance().getFieldWidgetTypes({filter, limit, skip, sort});
 
         const fieldWidgetsList = await Promise.all(fieldWidgets.data.map(async fieldWidget => {
-            let populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]}) as Partial<IFieldWidgetType>;
-            if (populatedFieldWidget.configurationSchema) {
-                populatedFieldWidget.configurationSchema = await populateSchemaWidgets(populatedFieldWidget.configurationSchema);
-            }
-            return populatedFieldWidget as IFieldWidgetType;
+            return await serveWidgetType(fieldWidget);
         }));
 
         // System-only widgets are wired explicitly by system schemas — never offer
@@ -267,18 +292,18 @@ class FieldWidgetResolver {
      * @return {*}  {Promise<IFieldWidgetType>}
      * @memberof FieldWidgetResolver
      */
-    public async getFieldWidgetTypeById(id: string, user: User): Promise<Partial<IFieldWidgetType>> {
+    public async getFieldWidgetTypeById(id: string, user: User): Promise<Partial<IFieldWidgetTypeRecord>> {
         const roles = await user.getRoles();
 
         // check general read permission
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const fieldWidget = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(id);
-        let populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]}) as Partial<IFieldWidgetType>
-        if (populatedFieldWidget.configurationSchema) {
-            populatedFieldWidget.configurationSchema = await populateSchemaWidgets(populatedFieldWidget.configurationSchema);
+        if (!fieldWidget) {
+            return undefined;
         }
-        return permissionReadChecker.applyPermissionOnContent(populatedFieldWidget); 
+        const populatedFieldWidget = await serveWidgetType(fieldWidget);
+        return permissionReadChecker.applyPermissionOnContent(populatedFieldWidget);
     }
 
 }

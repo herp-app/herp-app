@@ -8,11 +8,12 @@ type ConfigObject = Record<string, unknown>;
  * it is applied (layout before views/forms; views before menus that link to them).
  */
 const DOC_TYPE_ORDER: Array<string> = [
-    'layout', 'layoutEmbedded', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget', 'assetType', 'timeline',
-    'workflow', 'translation',
+    'fieldWidgetType', 'layout', 'layoutEmbedded', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget',
+    'assetType', 'timeline', 'workflow', 'translation',
 ];
 
 const DOC_ACTION: Record<string, MigrationAction> = {
+    fieldWidgetType: 'ensureFieldWidgetType',
     layout: 'ensureLayout',
     layoutEmbedded: 'ensureLayoutEmbedded',
     view: 'ensureView',

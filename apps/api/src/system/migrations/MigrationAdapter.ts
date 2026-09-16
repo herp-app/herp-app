@@ -57,6 +57,11 @@ export default interface MigrationAdapter {
     ensureLayoutEmbedded?(params: IMigrationOperationParams): Promise<void>;
     removeLayoutEmbedded?(params: IMigrationOperationParams): Promise<void>;
 
+    // --- FieldWidgetType operations (app-provided widget types) ---
+
+    ensureFieldWidgetType?(params: IMigrationOperationParams): Promise<void>;
+    removeFieldWidgetType?(params: IMigrationOperationParams): Promise<void>;
+
     // --- Free-form ---
 
     script?(params: IMigrationOperationParams): Promise<void>;

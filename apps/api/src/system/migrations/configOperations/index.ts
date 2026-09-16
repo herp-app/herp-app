@@ -5,6 +5,7 @@ export { ensureMenu, removeMenu, menuChangeKind } from './menuOperations.js';
 export { ensurePersona, removePersona, personaChangeKind } from './personaOperations.js';
 export { ensureLayout, removeLayout, layoutChangeKind } from './layoutOperations.js';
 export { ensureLayoutEmbedded, removeLayoutEmbedded, layoutEmbeddedChangeKind } from './layoutEmbeddedOperations.js';
+export { ensureFieldWidgetType, removeFieldWidgetType, fieldWidgetTypeChangeKind } from './fieldWidgetTypeOperations.js';
 export { ensureFieldWidget, removeFieldWidget, fieldWidgetChangeKind } from './fieldWidgetOperations.js';
 export { ensureDisplay, removeDisplay, displayChangeKind } from './displayOperations.js';
 export { ensureDashboard, removeDashboard, dashboardChangeKind } from './dashboardOperations.js';

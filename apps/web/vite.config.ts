@@ -1,8 +1,10 @@
+import { fileURLToPath } from "url";
+import * as Path from "path";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import { herpSharedPlugin } from "./vite/herpShared";
 
-
-const API_PORT = Number(process.env.API_PORT ?? 5050);
+const ROOT = Path.dirname(fileURLToPath(import.meta.url));
 
 // The index.html carries a standalone React DevTools script (http://localhost:8097) for local
 // development. It must never ship in a production build, where it would resolve to the visitor's
@@ -16,7 +18,7 @@ const stripDevToolsInBuild = {
 };
 
 export default defineConfig({
-  plugins: [react(), stripDevToolsInBuild],
+  plugins: [react(), stripDevToolsInBuild, herpSharedPlugin({ root: ROOT })],
   optimizeDeps: {
     include: ['use-context-selector'],
   },

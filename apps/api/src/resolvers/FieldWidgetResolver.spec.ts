@@ -6,6 +6,24 @@ import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
 import PermissionError from "../system/permissions/PermissionError.js";
+import AppService from "../system/apps/AppService.js";
+import type App from "../system/apps/model/App.js";
+import type { IFieldWidgetType } from "../system/fieldWidgets/FieldWidgetType.js";
+
+const APP_HID = "App.aa0000000000000000000001";
+const APP_TYPE_HID = "FieldWidgetType.aa0000000000000000000010";
+
+/** An app-provided widget type, as an app delivers it. */
+const appWidgetType: IFieldWidgetType = {
+    _hid: APP_TYPE_HID,
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    name: "priceInput",
+    label: "Price",
+    widgetType: "input",
+    forFieldsOf: "Field__document",
+    source: { app: APP_HID, entry: "widgets/price.js", export: "priceInput" },
+};
 
 
 describe("Test FieldWidgetResolver", () => {
@@ -22,6 +40,7 @@ describe("Test FieldWidgetResolver", () => {
         test.addConfiguration(bundle);
         test.addConfiguration(widget1);
         test.addConfiguration(field1);
+        test.addConfiguration(appWidgetType);
         test.spy(ConfigurationDAO.getInstance(), "set").mockImplementation(async item => {}); 
         await test.beforeAll();
     });
@@ -253,6 +272,64 @@ describe("Test FieldWidgetResolver", () => {
                 expect(e).toBeInstanceOf(Error);
             }
     
+        });
+    });
+
+
+    describe("app-provided widget types", () => {
+        const readUser = () => test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("FieldWidget", ["read"]),
+        ]));
+
+        /** The app record as the registry holds it — only what the source resolution reads. */
+        const appRecord = (installed: boolean): App => ({
+            _hid: APP_HID,
+            name: "pricing.herp.app",
+            installed,
+            values: { host: "10.0.0.5", port: 6300, installationChecksum: "secret" },
+        } as unknown as App);
+
+        it("serves the source with the url the web loads and whether the app can serve it", async () => {
+            const getAppById = test.spy(AppService.getInstance(), "getAppById").mockReturnValue(appRecord(true));
+
+            const type = await fieldWidgetResolver.getFieldWidgetTypeById(APP_TYPE_HID, readUser());
+
+            expect(getAppById).toHaveBeenCalledWith(APP_HID);
+            expect(type.source).toEqual({
+                app: APP_HID,
+                entry: "widgets/price.js",
+                export: "priceInput",
+                url: "/apps/pricing-herp-app/ui/widgets/price.js",
+                available: true,
+            });
+        });
+
+        it("marks the source unavailable when the app is not installed or unknown", async () => {
+            test.spy(AppService.getInstance(), "getAppById").mockReturnValue(appRecord(false));
+            expect((await fieldWidgetResolver.getFieldWidgetTypeById(APP_TYPE_HID, readUser())).source?.available).toBe(false);
+
+            test.spy(AppService.getInstance(), "getAppById").mockReturnValue(undefined);
+            const orphan = await fieldWidgetResolver.getFieldWidgetTypeById(APP_TYPE_HID, readUser());
+            expect(orphan.source?.available).toBe(false);
+            expect(orphan.source?.url).toBe("");
+        });
+
+        it("never populates the App record into the served type", async () => {
+            test.spy(AppService.getInstance(), "getAppById").mockReturnValue(appRecord(true));
+
+            const type = await fieldWidgetResolver.getFieldWidgetTypeById(APP_TYPE_HID, readUser());
+            expect(typeof type.source?.app).toBe("string");
+
+            const list = await fieldWidgetResolver.getFieldWidgetTypes({ user: readUser() });
+            const listed = list.data.find((w) => w._hid?.toString() === APP_TYPE_HID);
+            expect(listed?.source?.url).toBe("/apps/pricing-herp-app/ui/widgets/price.js");
+            expect(typeof listed?.source?.app).toBe("string");
+        });
+
+        it("leaves core widget types without a source and answers an unknown id with nothing", async () => {
+            const core = await fieldWidgetResolver.getFieldWidgetTypeById("FieldWidgetType.61b9e2a62bc24cb4aa9440e7", readUser());
+            expect(core.source).toBeUndefined();
+            expect(await fieldWidgetResolver.getFieldWidgetTypeById("FieldWidgetType.5e464570b8bb5fe826741c97", readUser())).toBeUndefined();
         });
     });
 

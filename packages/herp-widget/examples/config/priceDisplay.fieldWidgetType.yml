@@ -1,0 +1,13 @@
+# The display half of the same bundle. Generate the _hid with `herp-cli hid`.
+_hid: FieldWidgetType.000000000000000000000001
+type: fieldWidgetType
+bundle: Bundle.000000000000000000000000
+name: priceDisplay
+label: Price
+description: Shows a resolved price with its source.
+widgetType: display
+forFieldsOf: Field__document
+source:
+  app: App.000000000000000000000000
+  entry: widgets/widgets.js
+  export: priceDisplay

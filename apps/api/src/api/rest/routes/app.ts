@@ -6,6 +6,7 @@ import { buildQueryParameters } from '../../../system/utils/query/QueryUtils.js'
 import AppError from '../../../system/apps/AppError.js';
 import AppService from '../../../system/apps/AppService.js';
 import UserService from '../../../system/user/UserService.js';
+import { appSafeName } from 'herp-types/utils';
 
 /**
  * Answer a AppError with the status its cause deserves.
@@ -166,11 +167,11 @@ export function routeApps(fastify: FastifyInstance) {
                 await request.jwtVerify({ onlyCookie: true });
 
                 const serviceNameRaw = (request.params as any)?.appName as string;
-                const safeName = serviceNameRaw?.replace(/\./g, "-");
+                const safeName = serviceNameRaw ? appSafeName(serviceNameRaw) : undefined;
 
                 // Ensure app exists (registry)
                 const apps = AppService.getInstance().getApps();
-                const app = apps.data.find((s: any) => s.name === serviceNameRaw || s.name.replace(/\./g, "-") === safeName);
+                const app = apps.data.find((s) => s.name === serviceNameRaw || appSafeName(s.name) === safeName);
                 if (!app) {
                     return reply.status(404).send({ error: "unknown app" });
                 }

@@ -4,6 +4,7 @@ import FieldService from '../../fields/FieldService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
+import type { IFieldWidgetType } from '../../fieldWidgets/FieldWidgetType.js';
 import AppError from '../AppError.js';
 
 type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
@@ -111,13 +112,35 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
         seenHids.add(configuration._hid);
     }
 
+    // A `fieldWidget` resolves its `widgetType` through the registry while it is built. An app that
+    // ships the widget type next to the widget would fail on its own delivery, so the delivered
+    // types are registered for the duration of this validation; the real registration follows the
+    // write. A type that does not build is reported like any other configuration and not registered.
+    const deliveredWidgetTypes: Array<IFieldWidgetType> = [];
     for (const configuration of configurations) {
+        if (configuration.type !== 'fieldWidgetType') {
+            continue;
+        }
         try {
             buildThroughSchema(configuration);
+            deliveredWidgetTypes.push(configuration as unknown as IFieldWidgetType);
         } catch (e) {
             problems.push(`${describe(configuration)}: ${e instanceof Error ? e.message : String(e)}`);
         }
     }
+
+    await FieldWidgetTypeService.getInstance().withPendingTypes(deliveredWidgetTypes, async () => {
+        for (const configuration of configurations) {
+            if (configuration.type === 'fieldWidgetType') {
+                continue;
+            }
+            try {
+                buildThroughSchema(configuration);
+            } catch (e) {
+                problems.push(`${describe(configuration)}: ${e instanceof Error ? e.message : String(e)}`);
+            }
+        }
+    });
 
     // What the app brings along and what this instance already has on disk.
     const delivered = new Set<string>();

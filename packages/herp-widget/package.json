@@ -1,0 +1,76 @@
+{
+  "name": "herp-widget",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "SDK for field widgets an app ships as ESM bundles: the runtime contract the herp web app provides, the shared-module list, an app API client and a Vite build preset.",
+  "files": [
+    "lib"
+  ],
+  "main": "./lib/index.js",
+  "types": "./lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "import": "./lib/index.js"
+    },
+    "./contract": {
+      "types": "./lib/contract.d.ts",
+      "import": "./lib/contract.js"
+    },
+    "./version": {
+      "types": "./lib/version.d.ts",
+      "import": "./lib/version.js"
+    },
+    "./shared": {
+      "types": "./lib/shared.d.ts",
+      "import": "./lib/shared.js"
+    },
+    "./runtime": {
+      "types": "./lib/runtime/index.d.ts",
+      "import": "./lib/runtime/index.js"
+    },
+    "./vite": {
+      "types": "./lib/vite.d.ts",
+      "import": "./lib/vite.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "tsc && vitest run && tsc -p tsconfig.examples.json"
+  },
+  "dependencies": {
+    "axios": "^1.13.2",
+    "herp-types": "workspace:*"
+  },
+  "peerDependencies": {
+    "@mui/material": "^5",
+    "@tanstack/react-query": "^4",
+    "@vitejs/plugin-react": "^5",
+    "react": "^18",
+    "vite": "^7"
+  },
+  "peerDependenciesMeta": {
+    "@vitejs/plugin-react": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    },
+    "@mui/material": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@emotion/react": "^11.10.0",
+    "@emotion/styled": "^11.10.0",
+    "@mui/material": "^5.18.0",
+    "@tanstack/react-query": "^4.41.0",
+    "@types/node": "^24.3.0",
+    "@types/react": "^18.3.15",
+    "@vitejs/plugin-react": "^5.0.4",
+    "react": "^18.3.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.1.11",
+    "vitest": "^4.0.18"
+  }
+}

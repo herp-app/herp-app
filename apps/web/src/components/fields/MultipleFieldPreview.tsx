@@ -5,6 +5,7 @@ import { FormProvider, useFormAllFields } from '../forms/formContext/FormContext
 import { useAtomValue } from 'jotai';
 import { userAtom } from '../user/UserContext';
 import fieldInputWidgets, { getInputWidgetById } from './inputWidgets';
+import { getAppInputWidget } from './appWidgets/AppWidgetInput';
 import { capitalizeFirstLetter, getHid } from '../../utils/helper';
 
 interface MultipleFieldPreviewProps {
@@ -37,8 +38,7 @@ export default function MultipleFieldPreview({ field, itemsField, widget }: Mult
     const InputWidgetComponent = useMemo(() => {
         // Check explicit widget override first
         if (widgetTypeHid) {
-            const comp = getInputWidgetById(widgetTypeHid);
-            if (comp) return comp;
+            return getInputWidgetById(widgetTypeHid) ?? getAppInputWidget(widgetTypeHid);
         }
 
         // Resolve combined widget: FieldMultiple{ItemType}Default

@@ -1,0 +1,33 @@
+# An app-provided widget type, shipped in the app's config folder (config/fieldWidgetTypes/).
+# Generate the _hid with `herp-cli hid`; it is what fieldWidget instances and fields reference.
+_hid: FieldWidgetType.000000000000000000000000
+type: fieldWidgetType
+bundle: Bundle.000000000000000000000000
+name: priceInput
+label: Price
+description: Resolves the unit price of a position through the pricing app.
+widgetType: input
+forFieldsOf: Field__document
+# Where the bundle comes from: the app record's hid, the path under the app's UI root, the export.
+source:
+  app: App.000000000000000000000000
+  entry: widgets/widgets.js
+  export: priceInput
+# Settings the designer offers for every fieldWidget instance of this type.
+configurationSchema:
+  appName:
+    type: field
+    fieldType: string
+    bundle: Bundle.000000000000000000000000
+    name: appName
+    label: App
+    description: Name of the app answering /price (defaults to pricing.herp.app).
+    optional: true
+  quantityField:
+    type: field
+    fieldType: string
+    bundle: Bundle.000000000000000000000000
+    name: quantityField
+    label: Quantity field
+    description: Path of the form field holding the quantity (defaults to qty).
+    optional: true
