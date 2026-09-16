@@ -14,7 +14,7 @@ import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers
 import DisplayLoader from '../../../../displays/DisplayLoader';
 import { getHid, getLabel } from '../../../../../utils/helper';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import useContentById from '../../../../../utils/useContentById';
+import useContentById, { isNotFoundError } from '../../../../../utils/useContentById';
 import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
@@ -72,7 +72,9 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
         [resolvedReferenceFilter, fallbackPaths],
     );
     const [populate, setPopulate] = React.useState<string[]>([]);
-    const {data: loadedOption, refetch: reloadOption, isLoading} = useContentById(value ? value : undefined, {populate});
+    const {data: loadedOption, refetch: reloadOption, isLoading, error: loadError} = useContentById(value ? value : undefined, {populate});
+    // The stored reference points to a record that no longer exists (404).
+    const referenceMissing = isNotFoundError(loadError);
     const fieldValue: ReferenceOption | null = useMemo(() => loadedOption ? {
         name: getLabel(loadedOption, widget.configuration.labelField), 
         value: getHid(loadedOption), 
@@ -93,11 +95,11 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
 
     // When value changes reload
     useEffect(() => {
-        if (fieldValue && fieldValue.value === value) {
+        if ((fieldValue && fieldValue.value === value) || referenceMissing) {
             return;
         }
         reloadOption();
-    }, [value, reloadOption, fieldValue]);
+    }, [value, reloadOption, fieldValue, referenceMissing]);
 
     // `fillFields`: after a selection in the modal, once the selected item is
     // loaded, its configured values go to the sibling fields (the variant's
@@ -146,8 +148,9 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
             <Box sx={{display: "flex", alignItems: "center"}}>
                 <Box sx={{flexGrow: 1 }}>
                     <>
-                    { field.defaultInputWidget?.configuration.display &&  fieldValue?.values && <DisplayLoader displayId={ field.defaultInputWidget.configuration.display as string} values={fieldValue.values} />}
-                    {!field.defaultInputWidget?.configuration.display && <Typography>{fieldValue?.name}</Typography>}
+                    {referenceMissing && <Typography color="warning.main"><T>The referenced record no longer exists.</T> ({value})</Typography>}
+                    {!referenceMissing && field.defaultInputWidget?.configuration.display &&  fieldValue?.values && <DisplayLoader displayId={ field.defaultInputWidget.configuration.display as string} values={fieldValue.values} />}
+                    {!referenceMissing && !field.defaultInputWidget?.configuration.display && <Typography>{fieldValue?.name}</Typography>}
                     </>
                 </Box>
                 {isLoading && value ? <CircularProgress color="inherit" size={20} /> : null}

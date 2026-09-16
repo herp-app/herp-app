@@ -3,7 +3,8 @@ import { Typography, Skeleton } from '@mui/material';
 import { useEffect, useMemo, useState } from 'react';
 import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
-import useContentById from '../../../../utils/useContentById';
+import useContentById, { isNotFoundError } from '../../../../utils/useContentById';
+import T from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { derivePopulatePaths } from '../../../../utils/referenceTemplate';
 import { resolveReferenceLabel, useEntityReferenceLabel } from '../../../../utils/useReferenceLabel';
@@ -26,7 +27,7 @@ function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string 
     // what has to be populated for the nested paths to resolve.
     const entityTemplate = useEntityReferenceLabel(field.reference.type);
     const populate = useMemo(() => derivePopulatePaths(entityTemplate), [entityTemplate]);
-    const { data: content } = useContentById(
+    const { data: content, error: contentError } = useContentById(
         value && typeof value === 'string' ? getHid(value) : undefined,
         populate.length > 0 ? { populate } : undefined,
         { staleTime: 1000 * 60 * 5 },
@@ -52,6 +53,12 @@ function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string 
     );
 
     const hasValue = !!value && !!referenceLabel;
+
+    // The stored reference points to a record that no longer exists (404):
+    // say so in place instead of showing the loading skeleton forever.
+    if (value && !reference && isNotFoundError(contentError)) {
+        return <Typography variant={effectiveVariant} color="warning.main"><T>The referenced record no longer exists.</T></Typography>;
+    }
 
     if (value && !reference) {
         return <Skeleton variant="circular" width={40} height={40} />;

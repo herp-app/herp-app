@@ -4,13 +4,14 @@ import { useEffect, useRef, useState } from "react";
 
 import axios from "axios";
 import Config from "../../../Config";
-import { Box, Grid, Skeleton } from "@mui/material";
+import { Alert, Box, Grid, Skeleton } from "@mui/material";
 import Form from "../../forms/Form";
 import { useAtomValue } from "jotai";
 import { viewConfigAtom } from "../ViewContext";
 import ViewKanbanSidebarActions from "./ViewKanbanSidebarActions";
 import AutoSaveStatus from "../../../ui/components/AutoSaveStatus";
-import useContentById from "../../../utils/useContentById";
+import useContentById, { isNotFoundError } from "../../../utils/useContentById";
+import T from "../../translation/Translation";
 import { getBundleName } from "../../../utils/helper";
 import { DataContextProvider } from "../../../app/dataContext/DataContext";
 
@@ -27,7 +28,7 @@ export default function ViewKanbanSidebar (props: Props) {
     const [saveStatus, setSaveStatus] = useState<"unsaved" | "saving" | "saved">("saved");
     const changeTimeout = useRef<ReturnType<typeof setTimeout>>();
     const viewConfiguration = useAtomValue(viewConfigAtom);
-    const {data: loadedValues} = useContentById(contentId);
+    const {data: loadedValues, error: loadError} = useContentById(contentId);
 
     // Clear timeout when unmounting
     useEffect(() => () => {
@@ -36,8 +37,13 @@ export default function ViewKanbanSidebar (props: Props) {
 
     return <>
 
+        {/* RECORD MISSING / NOT LOADABLE */}
+        {loadError && <Alert severity="warning" variant="outlined">
+            <T>{isNotFoundError(loadError) ? "The record no longer exists." : "The record could not be loaded."}</T>
+        </Alert>}
+
         {/* LOADING FORM SCREEN */}
-        {!loadedValues && <Grid container spacing={3}>
+        {!loadedValues && !loadError && <Grid container spacing={3}>
             {Array.from(Array(10).keys()).map(item => <Grid key={item} item xs={12}>
                 <Skeleton variant="rectangular" width="100%" height={50} />
             </Grid>

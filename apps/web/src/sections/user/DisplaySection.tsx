@@ -7,7 +7,7 @@ import { useDataContextById, useDataContextSet, useDataContextClear } from "../.
 import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
 import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher";
 import useConfiguration from "../../utils/useConfiguration";
-import useContentById from "../../utils/useContentById";
+import useContentById, { isNotFoundError } from "../../utils/useContentById";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import Display from "../../components/displays/Display";
 import HeaderActions from "../../components/menus/HeaderActions";
@@ -60,7 +60,7 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
     const t = useT();
     const { display, contentId } = props;
     const { data: configuration } = useConfiguration<IDisplay>('/displays/' + display._hid);
-    const { data: loadedValues } = useContentById(contentId);
+    const { data: loadedValues, error: loadError } = useContentById(contentId);
 
     // Resolve the optional header-title override against the standard merged
     // data-context chain (contentValues + currentUser + …), matching FormSection.
@@ -80,7 +80,10 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                 actions={<HeaderActions inline actions={configuration?.actions} contentId={contentId} />}
             />
             <SectionContent>
-                {(!configuration || !loadedValues) && <LoadingConfiguration />}
+                {loadError && <Alert severity="warning" variant="outlined">
+                    {t(isNotFoundError(loadError) ? "The record no longer exists." : "The record could not be loaded.")}
+                </Alert>}
+                {!loadError && (!configuration || !loadedValues) && <LoadingConfiguration />}
 
                 {configuration && loadedValues && (
                     <>

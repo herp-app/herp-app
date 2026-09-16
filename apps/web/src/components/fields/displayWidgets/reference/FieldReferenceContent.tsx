@@ -1,10 +1,11 @@
 import type { DisplayLabelMode, IDisplay, IEntity, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
-import { Skeleton } from '@mui/material';
+import { Skeleton, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
-import useContentById from '../../../../utils/useContentById';
+import useContentById, { isNotFoundError } from '../../../../utils/useContentById';
+import T from '../../../translation/Translation';
 import { useAtomValue } from 'jotai';
 import { displayStateAtom } from '../../../displays/DisplayContext';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
@@ -20,7 +21,7 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
     const [reference, setReference] = useState<IValues | undefined>(typeof value === 'string' ? undefined : value);
     const [, bundle, entityName] = field.reference.type.split('__');
     const { data: entity } = useConfiguration<IEntity>(`/entities/${bundle}/${entityName}`);
-    const { data: content } = useContentById(value && typeof value === 'string' ? getHid(value) : undefined, undefined, { staleTime: 1000 * 60 * 5 });
+    const { data: content, error: contentError } = useContentById(value && typeof value === 'string' ? getHid(value) : undefined, undefined, { staleTime: 1000 * 60 * 5 });
     const { layouts: ambientLayouts } = useAtomValue(displayStateAtom);
     // Prefer the layouts of the display chosen in THIS widget's config —
     // that's the whole point of the "Display Content" widget. The
@@ -61,6 +62,19 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
     }, [content, setReference, reference]);
 
     const hasValue = !!value;
+
+    // The stored reference points to a record that no longer exists (404):
+    // say so in place instead of showing the loading skeleton forever.
+    if (hasValue && !reference && isNotFoundError(contentError)) {
+        return (
+            <div>
+                <HtmlComment text="Display Widget: FieldReferenceContent " />
+                <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                    <Typography variant="body2" color="warning.main"><T>The referenced record no longer exists.</T></Typography>
+                </FieldDisplayLabel>
+            </div>
+        );
+    }
 
     if (hasValue && (!entity || !reference)) {
         return <Skeleton width="100%" height={140} />;

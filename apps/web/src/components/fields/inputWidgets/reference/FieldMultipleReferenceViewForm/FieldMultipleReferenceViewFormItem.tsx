@@ -3,7 +3,7 @@ import type { IFieldReference, IFieldWidget } from "herp-types";
 import { Box, Button, CircularProgress, styled, Tooltip, Typography } from "@mui/material";
 import { useMemo } from "react";
 import { getHid, getLabel } from "../../../../../utils/helper";
-import useContentById from "../../../../../utils/useContentById";
+import useContentById, { isNotFoundError } from "../../../../../utils/useContentById";
 import DisplayLoader from "../../../../displays/DisplayLoader";
 import { useT } from "../../../../translation/Translation";
 import EditIcon from '@mui/icons-material/Edit';
@@ -31,7 +31,9 @@ export default function FieldMultipleReferenceViewFormItem(props: Props) {
     const t = useT();
     const {hid, widget, field, isRemovable, onEdit, onRemove} = props;
 
-    const {data: loadedOption, isLoading} = useContentById(hid);
+    const {data: loadedOption, isLoading, error: loadError} = useContentById(hid);
+    // The listed reference points to a record that no longer exists (404).
+    const referenceMissing = isNotFoundError(loadError);
 
     const fieldValue: ReferenceOption | null = useMemo(() => loadedOption ? {
         name: getLabel(loadedOption, widget.configuration.labelField), 
@@ -43,8 +45,9 @@ export default function FieldMultipleReferenceViewFormItem(props: Props) {
     return <EditRow>
         <Box sx={{flexGrow: 1 }}>
             <>
-            { field.defaultInputWidget?.configuration.display &&  fieldValue?.values && <DisplayLoader displayId={ field.defaultInputWidget.configuration.display as string} values={fieldValue.values} />}
-            {!field.defaultInputWidget?.configuration.display && <Typography>{fieldValue?.name}</Typography>}
+            {referenceMissing && <Typography color="warning.main">{t("The referenced record no longer exists.")} ({hid})</Typography>}
+            {!referenceMissing && field.defaultInputWidget?.configuration.display &&  fieldValue?.values && <DisplayLoader displayId={ field.defaultInputWidget.configuration.display as string} values={fieldValue.values} />}
+            {!referenceMissing && !field.defaultInputWidget?.configuration.display && <Typography>{fieldValue?.name}</Typography>}
             </>
         </Box>
         {isLoading ? <CircularProgress color="inherit" size={20} /> : null}

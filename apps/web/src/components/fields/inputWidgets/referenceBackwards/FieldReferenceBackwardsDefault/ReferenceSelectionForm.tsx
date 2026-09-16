@@ -4,12 +4,12 @@ import { FormValidationModes } from "herp-types";
 import { useRef  } from "react";
 import axios from "axios";
 import Config from "../../../../../Config";
-import { DialogContent, Grid, Skeleton } from "@mui/material";
+import { Alert, DialogContent, Grid, Skeleton } from "@mui/material";
 import Form from "../../../../forms/Form";
 import { useT } from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { getBundleName } from "../../../../../utils/helper";
-import useContentById from "../../../../../utils/useContentById";
+import useContentById, { isNotFoundError } from "../../../../../utils/useContentById";
 import { useSystemLogMessage } from "../../../../systemLogMessages/SystemLogMessagesContext";
 import { randomId } from "../../../../systemLogMessages/utils";
 
@@ -37,7 +37,7 @@ export default function ReferenceSelectionForm (props: Props) {
     // widgets down to the deepest document (a block's layout, say). The entity endpoint populates
     // only a few levels, so deep widgets arrive as hid strings and render as the plain default.
     const entity: IEntity | undefined = configuration && typeof configuration.entity === "object" ? configuration.entity : undefined;
-    const {data: loadedValues} = useContentById(contentId);
+    const {data: loadedValues, error: loadError} = useContentById(contentId);
 
     const collaborationId = !configuration ? undefined
         : contentId ? configuration._hid + "__" + contentId
@@ -45,8 +45,13 @@ export default function ReferenceSelectionForm (props: Props) {
 
     return <>
 
+        {/* RECORD MISSING / NOT LOADABLE */}
+        {loadError && <DialogContent><Alert severity="warning" variant="outlined">
+            {t(isNotFoundError(loadError) ? "The record no longer exists." : "The record could not be loaded.")}
+        </Alert></DialogContent>}
+
         {/* LOADING FORM SCREEN */}
-        {(!configuration || !entity || !((contentId && loadedValues) || contentId === undefined)) && <Grid container spacing={3}>
+        {!loadError && (!configuration || !entity || !((contentId && loadedValues) || contentId === undefined)) && <Grid container spacing={3}>
             {Array.from(Array(10).keys()).map(item => <Grid key={item} item xs={6}>
                 <Skeleton variant="rectangular" width="100%" height={50} />
             </Grid>

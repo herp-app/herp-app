@@ -22,7 +22,7 @@ import { HeaderActionButton } from "../../components/menus/HeaderActions";
 import { useSearchParams } from "react-router-dom";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import useConfiguration from "../../utils/useConfiguration";
-import useContentById from "../../utils/useContentById";
+import useContentById, { isNotFoundError } from "../../utils/useContentById";
 import LoadingButton from '@mui/lab/LoadingButton';
 import { getSchemaValidation } from "../../components/forms/SchemaValidator";
 import { getBundleName, getHid } from "../../utils/helper";
@@ -87,7 +87,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const { addMessage } = useSystemLogMessage();
     const {data: configuration} = useConfiguration<IForm>('/forms/' + form._hid);
     const actionRef = useRef<FormActionRef>(null);
-    const {data: loadedValues, refetch: reloadValues, remove: removeValues } = useContentById(contentId ? contentId.toString() : undefined, undefined);
+    const {data: loadedValues, refetch: reloadValues, remove: removeValues, error: loadError } = useContentById(contentId ? contentId.toString() : undefined, undefined);
 
     const [, setContentId] = useDataContextSet<{contentId: string}>("contentId");
     const [saving, setSaving] = useState(false);
@@ -257,8 +257,13 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             />
            <SectionContent>
 
+            {/* RECORD MISSING / NOT LOADABLE */}
+            {loadError && <Alert severity="warning" variant="outlined">
+                {t(isNotFoundError(loadError) ? "The record no longer exists." : "The record could not be loaded.")}
+            </Alert>}
+
             {/* LOADING FORM SCREEN */}
-            {(!configuration || !((contentId && loadedValues) || contentId === undefined)) && <LoadingConfiguration />}
+            {!loadError && (!configuration || !((contentId && loadedValues) || contentId === undefined)) && <LoadingConfiguration />}
 
             {/* DISPLAY FORM */}
             {configuration && ((contentId && loadedValues) || contentId === undefined) && <div>

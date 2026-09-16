@@ -5,7 +5,7 @@ import { Box } from '@mui/system';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
-import useContentById from '../../../../utils/useContentById';
+import useContentById, { isNotFoundError } from '../../../../utils/useContentById';
 import useDebouncedValue from '../../../../utils/useDebouncedValue';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -72,7 +72,8 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
     const initialValueHid = initialValue ? getHid(initialValue) : undefined;
 
     // Load the currently selected content to display a readable label
-    const { data: content, isFetching } = useContentById(initialValueHid);
+    const { data: content, isFetching, error: contentError } = useContentById(initialValueHid);
+    const referenceMissing = isNotFoundError(contentError);
 
     // TODO: this should use entityAggregation feature in future
     // Fetch options from each configured reference type separately, each with
@@ -137,6 +138,12 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
             });
         }
 
+        // The stored reference points to a record that no longer exists (404):
+        // keep it displayable with a "not found" prefix instead of wiping it.
+        if (!touched && referenceMissing && valueHid && !allOptions.some(option => option.value === valueHid)) {
+            allOptions.push({ name: `${t("not found")}: ${valueHid}`, value: valueHid, key: valueHid, typeName: '' });
+        }
+
         let selectedValue: ReferenceOption | null = null;
         if (valueHid) {
             const foundOption = allOptions.find(item => item.value === valueHid);
@@ -146,7 +153,7 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
         }
 
         return [selectedValue, allOptions];
-    }, [content, valueHid, refResults, widget?.configuration?.labelField, touched]);
+    }, [content, referenceMissing, valueHid, refResults, widget?.configuration?.labelField, touched, t]);
 
     // Group options by type name
     const sortedOptions = useMemo(
@@ -213,7 +220,7 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
                         {...params}
                         label={t(field.label)}
                         error={!!(errorShow && error)}
-                        helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
+                        helperText={errorShow && error ? t(error) : referenceMissing ? t("The referenced record no longer exists.") : field.description ? t(field.description) : ""}
                         InputProps={{
                             ...params.InputProps,
                             ...adornments,

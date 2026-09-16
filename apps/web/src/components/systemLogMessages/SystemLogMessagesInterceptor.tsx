@@ -22,6 +22,13 @@ export default function SystemLogMessagesInterceptor() {
                     return Promise.reject(error);
                 }
 
+                // Skip 404s: a missing record is a normal client condition (a dangling
+                // reference to a deleted record), not a fault to announce. The requesting
+                // component embeds the hint where the reference is shown (isNotFoundError).
+                if (error?.response?.status === 404) {
+                    return Promise.reject(error);
+                }
+
                 const responseData = error?.response?.data;
 
                 // Respect the backend's readableOnUi across all statuses (incl. 5xx): the server

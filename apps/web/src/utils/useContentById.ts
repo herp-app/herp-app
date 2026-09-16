@@ -2,8 +2,19 @@ import type { QueryKey, QueryObserverResult, RefetchOptions, UseQueryOptions, Us
 import type { ErrorResponse } from "./queryErrorNotification";
 import type { IQuery, IValues } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { useDataContextHid } from "../app/dataContext/DataContext";
 import getFetchPathById from "./getFetchPathById";
+
+/**
+ * True when a by-id request answered 404: the record no longer exists (a
+ * dangling reference to a deleted record). Callers embed a hint where the
+ * reference is shown instead of raising a global error (see the axios
+ * interceptor, which skips 404s for that reason).
+ */
+export function isNotFoundError(error?: ErrorResponse | null): boolean {
+    return error?.response?.status === 404;
+}
 
 /**
  * Fetches a list of content
@@ -36,6 +47,8 @@ export default function useContentById<R extends IValues = IValues>(contentId?: 
         enabled: !!contentId,
         cacheTime: 1000 * 60 * 60,
         staleTime: 500,
+        // A missing record stays missing — retrying a 404 only multiplies the requests.
+        retry: (failureCount, error) => !isNotFoundError(error) && failureCount < 3,
         meta: {
             headers: {
                 "HerpContextId": contextId,
@@ -44,15 +57,19 @@ export default function useContentById<R extends IValues = IValues>(contentId?: 
         ...options,
     });
 
-    const refetch: (options?: (RefetchOptions) | undefined) => Promise<QueryObserverResult<R, ErrorResponse>> = (options) => {
+    // Stable identity: callers put it into effect deps (e.g. a "reload when the
+    // value changes" effect) — a fresh function per render would re-run them on
+    // every render, and on a failing request that means a refetch loop.
+    const queryRefetch = queryState.refetch;
+    const refetch = useCallback((options?: RefetchOptions): Promise<QueryObserverResult<R, ErrorResponse>> => {
         if (!!contentId) {
-            return queryState.refetch(options);
+            return queryRefetch(options);
         }
-        
+
         return new Promise(() => {
-           
+
         });
-    }
+    }, [contentId, queryRefetch]);
 
     return {...queryState, refetch};
 }

@@ -1,12 +1,12 @@
 import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from 'herp-types';
-import { TextField, InputAdornment, CircularProgress, Button } from '@mui/material';
+import { TextField, InputAdornment, CircularProgress, Button, Typography } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
 import React, { useMemo } from 'react';
 import useDataContextResolver from '../../../../app/dataContext/useDataContextResolver';
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
-import useContentById from '../../../../utils/useContentById';
+import useContentById, { isNotFoundError } from '../../../../utils/useContentById';
 import useDebouncedValue from '../../../../utils/useDebouncedValue';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -58,7 +58,8 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     // valueKey-stored values are plain BC values the by-id endpoints cannot
     // resolve — their display resolves from the options list / raw value.
     const selectedContentHid = !valueKey && (value || initialValue) ? getHid(value || initialValue) : undefined;
-    const {data: content, isFetching} = useContentById(selectedContentHid);
+    const {data: content, isFetching, error: contentError} = useContentById(selectedContentHid);
+    const referenceMissing = isNotFoundError(contentError);
 
     // Where to load all options
     let contentUrl = field.reference?.type ? getFetchPathById(field.reference.type) : undefined;
@@ -170,6 +171,16 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             options.push({name, value: content!._hid.toString(), key: content!._hid.toString(), visible: true});
         }
 
+        // The stored reference points to a record that no longer exists (404):
+        // keep it displayable with a "not found" prefix so the user sees what
+        // was selected and can pick something else; never wipe it silently.
+        if (referenceMissing && value && !valueKey) {
+            const missingHid = getHid(value);
+            if (missingHid && !options.some(o => o.value === missingHid)) {
+                options.push({name: t("not found") + ": " + missingHid, value: missingHid, key: missingHid, visible: true});
+            }
+        }
+
         // valueKey mode: a stored value the loaded options do not contain
         // (legacy/unknown value, narrowed or still-loading list) stays
         // displayable as a raw synthetic option and is never wiped.
@@ -198,7 +209,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         }
 
         return [fieldValue, options, visibleOptions > 0];
-    }, [content, value, optionsList, widget?.configuration?.labelField, formActions, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter, resolvedFilter, debouncedSearchTerm, t, valueKey]);
+    }, [content, referenceMissing, value, optionsList, widget?.configuration?.labelField, formActions, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter, resolvedFilter, debouncedSearchTerm, t, valueKey]);
 
 
 
@@ -265,6 +276,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
                     label={t(field.label)}
                     error={errorShow && error ? true : false}
                     helperText={<>
+                        {referenceMissing && <Typography component="span" variant="caption" color="warning.main" sx={{ display: "block" }}><T>The referenced record no longer exists.</T></Typography>}
                         {errorShow && error ? t(error) : field.description ? t(field.description) : ""} 
                         {hasInvisibleOptions && <Button variant='text' size='small' onClick={() => setShowInvisible(inv => !inv)}><T>{showInvisible ? "Show preselected options" : "Show all options"}</T></Button>}
                     </>}
