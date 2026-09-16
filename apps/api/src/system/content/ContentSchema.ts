@@ -47,6 +47,10 @@ export default class ContentSchema extends Schema {
             ...structure,
             ...systemFields,
         }).fields;
+
+        // How a document of this entity is labelled when referenced (LabelService).
+        const referenceLabel = (entityDefinition?.values as { defaultReferenceLabel?: unknown } | undefined)?.defaultReferenceLabel;
+        this.setReferenceLabel(typeof referenceLabel === "string" ? referenceLabel : undefined);
     }
 
 

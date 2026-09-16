@@ -1,4 +1,5 @@
 import type { ILayout } from "../system/layout/Layout.js";
+import LabelService from "../system/labels/LabelService.js";
 import type { ILayoutEmbedded } from "../system/layout/embedded/LayoutEmbedded.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IFilter } from "../system/filters/Filter.js";
@@ -79,7 +80,7 @@ class LayoutResolver {
         const layouts = LayoutService.getInstance().getLayouts({skip, limit, sort, filter});
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(layouts.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(layouts.data), layouts.data),
             length: layouts.length,
         };
     }
@@ -93,7 +94,7 @@ class LayoutResolver {
             return undefined;
         }
 
-        return permissionReadChecker.applyPermissionOnContent(layout);
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(layout), layout);
     }
 
     public async createLayout(layout: ILayout, user: User, source: string = 'system'): Promise<Partial<ILayout>> {
@@ -160,7 +161,7 @@ class LayoutResolver {
         }
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(populatedItems ),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(populatedItems), embedded.data),
             length: populatedItems.length,
         };
     }
@@ -175,7 +176,7 @@ class LayoutResolver {
         }
 
         const output = await populateByLevel({ maxLevel: 1, data: embedded , exclude: [["parent"], ["bundle"]] }) as ILayoutEmbedded;
-        return permissionReadChecker.applyPermissionOnContent(output );
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), embedded);
     }
 
     public async getLayoutSchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {

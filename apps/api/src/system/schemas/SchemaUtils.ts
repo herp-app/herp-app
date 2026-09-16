@@ -7,6 +7,7 @@ import Field from "../fields/Field.js";
 import Resolver from "../resolver/Resolver.js";
 import SchemaBase from "./SchemaBase.js";
 import _ from 'lodash';
+import { resolveLabelTemplate } from "../labels/referenceLabelTemplate.js";
 import Schema from "./Schema.js";
 
 /**
@@ -225,7 +226,15 @@ function populatedValuesOf(populated: BaseCollection): IValues {
     if (populated instanceof Field) {
         return populated.getDefinition() as unknown as IValues;
     }
-    return populated.cloneValues();
+    const values = populated.cloneValues();
+    // A populated reference carries its label (`_label`) like a resolver
+    // output does — resolved from what is populated here, no deeper lookups.
+    const template = populated.schema.getReferenceLabel();
+    if (template) {
+        const label = resolveLabelTemplate(template, values);
+        if (label) values._label = label;
+    }
+    return values;
 }
 
 async function resolveReference(hid: string): Promise<BaseCollection | undefined> {

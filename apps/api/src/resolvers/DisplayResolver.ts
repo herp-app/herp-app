@@ -1,4 +1,5 @@
 import type { IDisplay } from "../system/displays/Display.js";
+import LabelService from "../system/labels/LabelService.js";
 import type { IEntity } from "../system/entities/Entity.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
@@ -145,7 +146,7 @@ class DisplayResolver {
         }
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(populatedDisplays),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(populatedDisplays), displays.data),
             length: populatedDisplays.length,
         };
     }
@@ -180,7 +181,7 @@ class DisplayResolver {
             }
         }
 
-        return output ? permissionReadChecker.applyPermissionOnContent(output) : undefined;
+        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), display) : undefined;
     }
 
 

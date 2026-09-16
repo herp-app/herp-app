@@ -27,6 +27,7 @@ import { timed, timedSync } from "../system/utils/requestTiming.js";
 import { mapWithConcurrency } from "../system/utils/concurrency.js";
 import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
 import EntityService from "../system/entities/EntityService.js";
+import LabelService from "../system/labels/LabelService.js";
 import SearchService from "../system/search/SearchService.js";
 import { getSearchEngine } from "../system/search/SearchEngineFactory.js";
 import { indexNameFor } from "../system/search/searchDocument.js";
@@ -250,6 +251,11 @@ class ContentResolver {
 
         // Apply permission on content
         outputs = timedSync("permission", () => permissionReadChecker.applyPermissionOnContents(outputs, {populate}));
+
+        // The document's label (`_label`), resolved from the entity's reference
+        // label template — one label for every client, no template resolution
+        // on their side.
+        outputs = await timed("label", () => LabelService.getInstance().attachAll(outputs, contentList.data, validationOptions));
 
         return {
             data: outputs,
@@ -695,7 +701,9 @@ class ContentResolver {
                 roles,
             ).hasAccessStrict(fetchedContent);
             result._can = { update: can("update"), delete: can("delete") };
-            return result;
+
+            // The document's label (`_label`), see getContents.
+            return timed("label", () => LabelService.getInstance().attach(result, fetchedContent, { validationMode: ValidationMode.saveRead }));
         }
         return undefined;
     }

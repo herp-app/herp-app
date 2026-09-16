@@ -1,4 +1,5 @@
 import type { IFieldWidget } from "../system/fieldWidgets/FieldWidget.js";
+import LabelService from "../system/labels/LabelService.js";
 import type { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { IFieldWidgetType } from "../system/fieldWidgets/FieldWidgetType.js";
 import type { IFilter } from "../system/filters/Filter.js";
@@ -139,7 +140,7 @@ class FieldWidgetResolver {
         }));
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(fieldWidgetsList),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(fieldWidgetsList), fieldWidgets.data),
             length: fieldWidgets.length,
         };
     }
@@ -159,7 +160,7 @@ class FieldWidgetResolver {
 
         const fieldWidget = FieldWidgetService.getInstance().getFieldWidgetById(id);
         let populatedFieldWidget = await populateByLevel({data: fieldWidget, maxLevel: 1, exclude: [["bundle"]]});
-        return permissionReadChecker.applyPermissionOnContent(populatedFieldWidget); 
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedFieldWidget), fieldWidget);
     }
 
 
@@ -279,7 +280,7 @@ class FieldWidgetResolver {
         const selectable = fieldWidgetsList.filter(w => !w.systemOnly);
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(selectable),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(selectable), fieldWidgets.data),
             length: selectable.length,
         };
     }
@@ -303,7 +304,7 @@ class FieldWidgetResolver {
             return undefined;
         }
         const populatedFieldWidget = await serveWidgetType(fieldWidget);
-        return permissionReadChecker.applyPermissionOnContent(populatedFieldWidget);
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedFieldWidget), fieldWidget);
     }
 
 }

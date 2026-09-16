@@ -1,4 +1,5 @@
 import type { IDashboard } from "../system/dashboards/Dashboard.js";
+import LabelService from "../system/labels/LabelService.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import Dashboard from "../system/dashboards/Dashboard.js";
@@ -109,7 +110,7 @@ class DashboardResolver {
         }
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(populatedDashboards),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(populatedDashboards), dashboards.data),
             length: dashboards.length,
         };
     }
@@ -127,7 +128,7 @@ class DashboardResolver {
             output = await this._populate({data: dashboard});
         }
 
-        return output ? permissionReadChecker.applyPermissionOnContent(output) : undefined;
+        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), dashboard) : undefined;
     }
 
 

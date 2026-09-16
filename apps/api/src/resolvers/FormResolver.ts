@@ -1,4 +1,5 @@
 import type { IForm } from "../system/forms/Form.js";
+import LabelService from "../system/labels/LabelService.js";
 import type { IEntity } from "../system/entities/Entity.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
@@ -129,7 +130,7 @@ class FormResolver {
         const formsList = await Promise.all(accessibleForms.map(async item => await this._populate({data: item})));
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(formsList),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(formsList), accessibleForms),
             length: formsList.length,
         };
     }
@@ -168,7 +169,7 @@ class FormResolver {
             output = form.cloneValues();
         }
 
-        return permissionReadChecker.applyPermissionOnContent(output);
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), form);
     }
 
 

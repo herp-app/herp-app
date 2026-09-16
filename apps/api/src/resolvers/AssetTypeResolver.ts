@@ -1,4 +1,5 @@
 import type { IAssetType } from "../system/assetTypes/AssetType.js";
+import LabelService from "../system/labels/LabelService.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
@@ -94,7 +95,7 @@ class AssetTypeResolver {
         const raw = assetTypes.data.map((assetType) => assetType.cloneValues());
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(raw),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(raw), assetTypes.data),
             length: assetTypes.length,
         };
     }
@@ -105,7 +106,7 @@ class AssetTypeResolver {
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const assetType = AssetTypeService.getInstance().getAssetTypeById(id);
-        return assetType ? permissionReadChecker.applyPermissionOnContent(assetType.cloneValues()) : undefined;
+        return assetType ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(assetType.cloneValues()), assetType) : undefined;
     }
 
 

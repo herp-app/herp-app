@@ -71,7 +71,21 @@ export const getLabelKey = (item: IValues, labelField?: string, auto: boolean = 
 }
 
 
-export const getLabel = (item: IValues, labelField?: string, separator: string = ", ") => {
+/** Default character limit of `getLabel`: a label is a line, not a document. */
+export const LABEL_MAX_LENGTH = 160;
+
+/**
+ * Human-readable label of a document: the configured `labelField`(s), else the
+ * label the API resolved from the entity's reference label template (`_label`),
+ * else the title/label/name heuristic of `getLabelKey`. `maxLength` caps the result
+ * (default 160 characters, `-1` shows everything) — the last-resort fallback
+ * can land on a long string field (a serialized document, say), and every
+ * caller may override the limit.
+ */
+export const getLabel = (item: IValues, labelField?: string, separator: string = ", ", maxLength: number = LABEL_MAX_LENGTH) => {
+    const limit = (label: string) => maxLength >= 0 && label.length > maxLength
+        ? label.slice(0, maxLength).trimEnd() + "…"
+        : label;
 
     const labelDetector = (object: IValues, labelFragment?: string, auto: boolean = false): string => {
         const foundLabel = getLabelKey(object, labelFragment, auto);
@@ -96,10 +110,14 @@ export const getLabel = (item: IValues, labelField?: string, separator: string =
     }
 
     if (labelParts.length > 0) {
-        return labelParts.join(separator);
+        return limit(labelParts.join(separator));
     }
 
-    return labelDetector(item, undefined, true);
+    if (typeof item._label === "string" && item._label.length > 0) {
+        return limit(item._label);
+    }
+
+    return limit(labelDetector(item, undefined, true));
 }
 
 /**

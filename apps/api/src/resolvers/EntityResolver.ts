@@ -1,4 +1,5 @@
 import type { IFieldMigrationDecision } from "herp-types";
+import LabelService from "../system/labels/LabelService.js";
 import type { IEntity, IEntityPopulated } from "../system/entities/Entity.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
@@ -114,7 +115,7 @@ class EntityResolver {
             return _.merge(entityItemByLevel, entityItemPath);
         }));
         return {
-            data: permissionReadChecker.applyPermissionOnContents(entitiesList),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(entitiesList), accessibleEntities),
             length: entitiesList.length,
         };
     }
@@ -156,7 +157,7 @@ class EntityResolver {
             output = await populateByLevel({data: entity, exclude: [["bundle"]]}) as IEntityPopulated;
         }
 
-        return  output ? permissionReadChecker.applyPermissionOnContent(output) : undefined;
+        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), entity) : undefined;
     }
 
 

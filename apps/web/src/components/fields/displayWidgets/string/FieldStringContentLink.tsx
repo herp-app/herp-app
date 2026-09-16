@@ -18,10 +18,12 @@ interface IFieldStringContentLinkConfiguration extends IValues {
  * column to jump to the changed document).
  *
  * The label is resolved by fetching the content (same per-item, React-Query-
- * cached pattern as reference widgets), so it shows a human-readable title
- * instead of the raw hid. In bounded "latest N" views the request count is
- * capped by the view limit; the hid is the graceful fallback while loading or
- * when the content can't be resolved.
+ * cached pattern as reference widgets); the document arrives with the label
+ * the API resolved from the entity's `defaultReferenceLabel` template
+ * (`_label`), which `getLabel` prefers over its title/label/name heuristic.
+ * In bounded "latest N" views the request count is capped by the view limit;
+ * the hid is the graceful fallback while loading or when the content can't be
+ * resolved.
  */
 function FieldStringContentLink(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IFieldStringContentLinkConfiguration>>) {
     const { value, field, display, widget } = props;

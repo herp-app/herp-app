@@ -1,4 +1,5 @@
 import type { IFieldMigrationDecision } from "herp-types";
+import LabelService from "../system/labels/LabelService.js";
 import type { IFields } from "../system/fields/fields/index.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
@@ -94,7 +95,7 @@ class FieldResolver {
         }));
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(fieldsList),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(fieldsList), fields.data),
             length: fields.length,
         };
     }
@@ -115,7 +116,7 @@ class FieldResolver {
 
         const field = FieldService.getInstance().getFieldById(id);
         const populatedField = await populateByLevel({data: field, exclude: [["bundle"]]});
-        return permissionReadChecker.applyPermissionOnContent(populatedField); 
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedField), field);
     }
 
 

@@ -1,4 +1,5 @@
 import type { IApp } from '../system/apps/model/App.js';
+import LabelService from "../system/labels/LabelService.js";
 import type { IAppPublishedPort } from 'herp-types';
 import type { ISchema } from '../system/schemas/ISchema.js';
 import type { IListResponse, IListSort } from '../system/utils/query/IQuery.js';
@@ -95,7 +96,7 @@ class AppResolver {
         const apps = AppService.getInstance().getApps({ filter, limit, sort, skip });
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(apps.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(apps.data), apps.data),
             length: apps.length,
         };
     }
@@ -116,7 +117,7 @@ class AppResolver {
 
         const app = AppService.getInstance().getAppById(id);
 
-        return  app ? permissionReadChecker.applyPermissionOnContent(app) : undefined;
+        return app ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(app), app) : undefined;
     }
 
     /**

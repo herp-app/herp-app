@@ -5,6 +5,7 @@ import BaseCollection from "../fields/BaseCollection.js";
 import { ValidationMode } from "./ISchema.js";
 import _ from 'lodash';
 import ValidationError from "./ValidationError.js";
+import { isLabelTemplate, LABEL_FIELD_TEMPLATE } from "../labels/referenceLabelTemplate.js";
 
 /**
  *The general schema behavior and base class for the other two schema classes
@@ -24,6 +25,7 @@ export default abstract class SchemaBase {
     protected _fields: {[key: string]: Field} = {};
     public path: FieldPath = [];
     private _name: string;
+    private _referenceLabel: string | undefined;
 
     constructor(name: string, options?: ISchemaOptions) {
         this._name = name;
@@ -31,6 +33,23 @@ export default abstract class SchemaBase {
 
     public get name() {
         return this._name;
+    }
+
+    /**
+     * The template that labels a document of this schema wherever it is
+     * referenced (see LabelService). A content schema takes it from the
+     * entity's `defaultReferenceLabel`; a config schema may declare its own.
+     * Plain text is ignored — it would label every document the same.
+     */
+    public setReferenceLabel(template: string | undefined): this {
+        this._referenceLabel = isLabelTemplate(template) ? template : undefined;
+        return this;
+    }
+
+    /** The declared template, else the `label` field when the schema has one. */
+    public getReferenceLabel(): string | undefined {
+        if (this._referenceLabel) return this._referenceLabel;
+        return this._fields.label ? LABEL_FIELD_TEMPLATE : undefined;
     }
 
 

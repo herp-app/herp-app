@@ -1,4 +1,5 @@
 import type { IView } from "../system/views/View.js";
+import LabelService from "../system/labels/LabelService.js";
 import type { IEntity } from "../system/entities/Entity.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IValues } from "../system/fields/BaseCollection.js";
@@ -161,7 +162,7 @@ class ViewResolver {
         const readable = views.data.filter((item) => !item.entity || userHasEntityContentAccess(item.entity, roles, ["read"]));
         const data: IView[] = await mapWithConcurrency(readable, 5, (item) => this._populate({data: item}));
         return {
-            data: permissionReadChecker.applyPermissionOnContents(data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), readable),
             length: data.length,
         };
     }
@@ -221,7 +222,7 @@ class ViewResolver {
                 }
             }
 
-            return permissionReadChecker.applyPermissionOnContent(populatedView);
+            return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedView), view);
         }
 
         return undefined;

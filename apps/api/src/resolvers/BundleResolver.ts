@@ -1,4 +1,5 @@
 import type { IBundle } from "../system/bundles/Bundle.js";
+import LabelService from "../system/labels/LabelService.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { IFilter } from "../system/filters/Filter.js";
@@ -106,7 +107,7 @@ class BundleResolver {
         const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter});
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(bundles.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(bundles.data), bundles.data),
             length: bundles.length,
         };
     }
@@ -127,7 +128,7 @@ class BundleResolver {
 
         const bundle = BundleService.getInstance().getBundleById(id);
         if (bundle) {
-            return permissionReadChecker.applyPermissionOnContent(bundle);
+            return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(bundle), bundle);
         }
 
         return {};

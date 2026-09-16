@@ -1,4 +1,5 @@
 import type { IPersona } from "../system/personas/Persona.js";
+import LabelService from "../system/labels/LabelService.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
@@ -122,7 +123,7 @@ class PersonaResolver {
         }
         
         return {
-            data: permissionReadChecker.applyPermissionOnContents(data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), personas.data),
             length: data.length,
         };
     }
@@ -147,7 +148,7 @@ class PersonaResolver {
             return undefined;
         }
 
-        return  permissionReadChecker.applyPermissionOnContent(persona);
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(persona), persona);
     }
 
 

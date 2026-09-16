@@ -1,4 +1,5 @@
 import type { IMenu } from "../system/menu/Menu.js";
+import LabelService from "../system/labels/LabelService.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IDisplay } from "../system/displays/Display.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
@@ -200,7 +201,7 @@ class MenuResolver {
         // after another.
         const data: IMenu[] = await mapWithConcurrency(menus.data, 5, (item) => this._populateAction({data: item}));
         
-        const menusWithPermission = permissionReadChecker.applyPermissionOnContents(data);
+        const menusWithPermission = await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), menus.data);
 
         // A menu that opens a create/edit FORM is unusable without the matching
         // content permission — reading the form config is not the same as being
@@ -249,7 +250,7 @@ class MenuResolver {
             return undefined;
         }
         const populated = await this._populateAction({data: menu});
-        const result = permissionReadChecker.applyPermissionOnContent(populated);
+        const result = await LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populated), menu);
 
         // Return undefined if the linked entity was stripped by permissions
         if (populated.action?.link && !result.action?.link) return undefined;
