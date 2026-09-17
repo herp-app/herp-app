@@ -296,6 +296,18 @@ export default class PermissionChecker {
                     if (String(field._hid) === SystemConfigurationService.getInstance().getHid("field", "system", "tenant")) {
                         return;
                     }
+                    // The audit references (createdBy/updatedBy) likewise, as long as they are a
+                    // bare hid: the server stamps them with the acting user, and a caller holding
+                    // the createdFields override names the author deliberately (an app writing in
+                    // the asking user's name). Naming a user needs no read rights on the users
+                    // entity — without this the override lost the author before it was ever
+                    // checked, and the app was stamped instead. A POPULATED author (a read) still
+                    // needs them: the user's data is not the caller's to see.
+                    const system = SystemConfigurationService.getInstance();
+                    const auditReference = String(field._hid) === system.getHid("field", "system", "createdBy") || String(field._hid) === system.getHid("field", "system", "updatedBy");
+                    if (auditReference && typeof _.get(c, fieldPath) !== "object") {
+                        return;
+                    }
                     const newPermissionToCheck = this._permissionToCheck.schema.build({...this._permissionToCheck.cloneValues(), schema: field.reference.type, actions: ["read"]}); // Populated content only needs read permission
                     const childChecker = new PermissionChecker(newPermissionToCheck, this._roles);
                     

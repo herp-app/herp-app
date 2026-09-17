@@ -51,6 +51,19 @@ import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
  * form sends the loaded record back — is no replay. References compare by
  * hid, dates by instant.
  */
+/**
+ * The user a write is attributed to on the content bus: the record's `updatedBy` after the
+ * write — the acting user, unless a caller with the createdFields override named another
+ * author (an app writing in the asking user's name, an import replaying the source's editor).
+ * The versions and the "latest changes" then show that author, like the record itself does.
+ */
+function attributedActor(written: Record<string, unknown>, user: User): string {
+    const author = written.updatedBy ?? written.createdBy;
+    if (typeof author === "string" && author) return author;
+    if (author && typeof author === "object" && "_hid" in author) return String((author as { _hid: unknown })._hid);
+    return user._hid.toString();
+}
+
 function pickReplayedAuditFields(payload: Record<string, unknown>, stored: Record<string, unknown>): Record<string, unknown> {
     // A reference arrives in many shapes (hid string, HerpId, ReferenceValue,
     // bare ObjectId, populated record) — compare the ID part only.
@@ -831,7 +844,7 @@ class ContentResolver {
             entity,
             hid: contentToReturn._hid.toString(),
             after: contentToReturn.cloneValues(),
-            actor: user._hid.toString(),
+            actor: attributedActor(contentCreated.values as unknown as Record<string, unknown>, user),
             tenant,
         });
 
@@ -943,7 +956,7 @@ class ContentResolver {
             hid: updatedContent._hid.toString(),
             before: loadedContent.cloneValues(),
             after: updatedContent.cloneValues(),
-            actor: user._hid.toString(),
+            actor: attributedActor(updatedContent.values as unknown as Record<string, unknown>, user),
             tenant,
         });
         return contentToReturnWithPermission;
@@ -998,7 +1011,7 @@ class ContentResolver {
             hid: updatedContent._hid.toString(),
             before: loadedContent.cloneValues(),
             after: updatedContent.cloneValues(),
-            actor: user._hid.toString(),
+            actor: attributedActor(updatedContent.values as unknown as Record<string, unknown>, user),
             tenant,
         });
         return contentToReturnWithPermission;

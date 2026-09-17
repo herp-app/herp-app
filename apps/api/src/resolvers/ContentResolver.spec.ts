@@ -15,6 +15,8 @@ import type { IValues } from "../system/fields/BaseCollection.js";
 import InMemorySearchAdapter from "../adapters/search/InMemorySearchAdapter.js";
 import { setSearchEngine } from "../system/search/SearchEngineFactory.js";
 import IndexerService from "../system/search/IndexerService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
+import type EventLog from "../system/eventLogs/EventLog.js";
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 
@@ -343,6 +345,50 @@ describe("Test ContentResolver", () => {
             expect(content.updatedBy.toString()).toBe(originalAuthor);
             expect(content.createdAt).toEqual(new Date('2001-02-03T04:05:06.000Z'));
             expect(content.updatedAt).toEqual(new Date('2002-03-04T05:06:07.000Z'));
+        });
+
+
+        it("keeps the replayed author even when the role may not read users", async () => {
+            // An app writing in the asking user's name (the calculator's results) holds the
+            // override but no read permission on the users entity. The field-level filter must
+            // not strip the author reference for the missing read right, or the override never
+            // sees it and the app is stamped instead.
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content__foo", ["read", "create", "update"]),
+                ContentGenerator.users.permission("Special__content__createdFields", ["create", "update"]),
+            ]));
+            const originalAuthor = "Content__system__users.60225da27a5b7d4bff0bf776";
+            const content = await ContentResolver.getInstance().createContent({user, bundle: "foo", entity: "bar", content: {
+                ...exampleContent,
+                createdBy: originalAuthor,
+                updatedBy: originalAuthor,
+            }});
+
+            expect(createMock).toHaveBeenCalled();
+            expect(content.createdBy.toString()).toBe(originalAuthor);
+            expect(content.updatedBy.toString()).toBe(originalAuthor);
+        });
+
+
+        it("attributes the content event to the named author, so versions and the latest changes show that user", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content__foo", ["read", "create", "update"]),
+                ContentGenerator.users.permission("Special__content__createdFields", ["create", "update"]),
+            ]));
+            const originalAuthor = "Content__system__users.60225da27a5b7d4bff0bf776";
+            const actors: Array<string | undefined> = [];
+            const listener = (event: EventLog) => {
+                const data = (event.payload as { data?: { actor?: string } } | undefined)?.data;
+                actors.push(data?.actor);
+            };
+            EventLogService.getInstance().on(["content", "foo", "bar"], listener);
+            try {
+                await ContentResolver.getInstance().createContent({user, bundle: "foo", entity: "bar", content: { ...exampleContent, createdBy: originalAuthor, updatedBy: originalAuthor }});
+                await ContentResolver.getInstance().createContent({user, bundle: "foo", entity: "bar", content: exampleContent});
+            } finally {
+                EventLogService.getInstance().off(listener);
+            }
+            expect(actors).toEqual([originalAuthor, user._hid.toString()]);
         });
 
 
