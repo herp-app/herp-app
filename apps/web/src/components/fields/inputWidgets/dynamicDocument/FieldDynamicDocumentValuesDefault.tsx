@@ -11,6 +11,9 @@ import Form from '../../../forms/Form';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useFormField, useFormInitialValues } from '../../../forms/formContext/FormContext';
 import { getHid } from '../../../../utils/helper';
+import defaultValuesFromSchema from '../../../../utils/defaultValuesFromSchema';
+import pruneUnresolvedDefaults from '../../../../utils/pruneUnresolvedDefaults';
+import useDataContextResolver from '../../../../app/dataContext/useDataContextResolver';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
@@ -322,6 +325,41 @@ function FieldDynamicDocumentValuesDefault(
         // echo, a collaborator's edit); the effect reads the fresher
         // `appliedRef` instead of the prop itself.
     }, [sourceDefaults, prefillSourceHid, isFetching, onChange, path, value]);
+
+    // ------------------------------------------------------------------
+    // Schema defaults: the embedded form seeds them for a NEW record, but a
+    // form reports its values only once the user touches it — so a position
+    // whose attributes were left at their defaults carried none of them in
+    // the outer form (nothing to calculate with, nothing saved). The seeded
+    // defaults are therefore committed upward right away, the same way the
+    // prefill is; a prefill, when configured and available, wins.
+    // ------------------------------------------------------------------
+    const schemaDefaults = useMemo<IValues | undefined>(() => {
+        if (isExistingRecord || !schema) return undefined;
+        const defaults = defaultValuesFromSchema(schema);
+        return Object.keys(withoutHid(defaults)).length > 0 ? defaults : undefined;
+    }, [isExistingRecord, schema]);
+    const { resolved: resolvedSchemaDefaults } = useDataContextResolver(schemaDefaults);
+    /** The schema key the defaults were last committed for — once per schema. */
+    const committedDefaultsRef = useRef<string | undefined>(undefined);
+
+    useEffect(() => {
+        if (!schema || !schemaDefaults) return;
+        // A configured prefill takes precedence: wait for it, and stand back
+        // when it has values to offer.
+        if (prefillUrl && (prefillFetching || sourceDefaults)) return;
+        if (committedDefaultsRef.current === seedKey) return;
+        // Only a still-empty value receives defaults — a value typed, echoed
+        // back or brought by a collaborator stays.
+        if (Object.keys(withoutHid(appliedRef.current)).length > 0 || Object.keys(withoutHid(incoming)).length > 0) return;
+        const defaults = withoutHid(pruneUnresolvedDefaults(resolvedSchemaDefaults ?? schemaDefaults, schema));
+        committedDefaultsRef.current = seedKey;
+        if (Object.keys(defaults).length === 0) return;
+        // The embedded form seeds exactly these values itself, so the commit is
+        // recorded as our own: its echo must not re-seed (remount) the form.
+        appliedRef.current = defaults as IValues;
+        onChange(defaults, path);
+    }, [schema, schemaDefaults, resolvedSchemaDefaults, prefillUrl, prefillFetching, sourceDefaults, seedKey, incoming, onChange, path]);
 
     const showError = !!error && errorShow;
 
