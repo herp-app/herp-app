@@ -28,4 +28,22 @@ describe("recordOfFields", () => {
         expect(documentOfFields(fields, "product")).toBeUndefined();
         expect(documentOfFields(fields, "missing")).toBeUndefined();
     });
+
+    it("writes the leaves into copies, never into the store's frozen values", () => {
+        // The form store freezes its values; a container state's array or object must not be
+        // taken by reference, or the first leaf below it throws "0 is read-only".
+        const tiers = Object.freeze([Object.freeze({ qty: 1, price: { amount: 5, unit: "EUR" } })]);
+        const priceTable = Object.freeze({ tiers, origin: "manual", calculated: Object.freeze({ tiers: Object.freeze([]) }) });
+        const fields = {
+            priceTable: { value: priceTable },
+            "priceTable.tiers": { value: tiers },
+            "priceTable.tiers.0.qty": { value: 10 },
+            "priceTable.calculated.tiers.0": { value: { qty: 1, price: { amount: 7, unit: "EUR" } } },
+        };
+        expect(recordOfFields(fields)).toEqual({
+            priceTable: { tiers: [{ qty: 10, price: { amount: 5, unit: "EUR" } }], origin: "manual", calculated: { tiers: [{ qty: 1, price: { amount: 7, unit: "EUR" } }] } },
+        });
+        expect(Object.isFrozen(tiers)).toBe(true);
+        expect(tiers[0].qty).toBe(1);
+    });
 });

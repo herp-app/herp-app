@@ -110,11 +110,25 @@ function setPath(target: Record<string, unknown>, segments: Array<string>, value
         // A container's own value: keep it as the base, deeper states overwrite its keys.
         const existing = (node as Record<string, unknown>)[last];
         (node as Record<string, unknown>)[last] = existing && typeof existing === "object" && !Array.isArray(existing)
-            ? { ...(value as Record<string, unknown>), ...(existing as Record<string, unknown>) }
-            : { ...(value as Record<string, unknown>) };
+            ? { ...(cloneData(value) as Record<string, unknown>), ...(existing as Record<string, unknown>) }
+            : cloneData(value);
         return;
     }
-    (node as Record<string, unknown>)[last] = value;
+    (node as Record<string, unknown>)[last] = cloneData(value);
+}
+
+/**
+ * A copy of a field state's value that the leaves below it may write into: the form store hands
+ * out frozen values, and a tier row typed into a frozen `tiers` array threw "0 is read-only".
+ */
+function cloneData(value: unknown): unknown {
+    if (Array.isArray(value)) return value.map(cloneData);
+    if (value && typeof value === "object") {
+        const out: Record<string, unknown> = {};
+        for (const [key, entry] of Object.entries(value as Record<string, unknown>)) out[key] = cloneData(entry);
+        return out;
+    }
+    return value;
 }
 
 /** Tiers ascending by quantity; entries without a quantity or price are dropped. */
