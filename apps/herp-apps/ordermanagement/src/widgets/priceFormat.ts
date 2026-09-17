@@ -69,15 +69,52 @@ export function amountOf(value: unknown): number | undefined {
 }
 
 /**
- * The form's record as it stands: the root-level field states' values (container states carry
- * their whole sub-tree). What a provider gets as `target.record`, unsaved changes included.
+ * The form's record as it stands, composed from every field state: a container's own value is
+ * written first and the states below it on top, because the store updates a leaf's state when
+ * the user types (`variationValues.material`) but not the value of the document above it. What a
+ * provider gets as `target.record`, unsaved changes included, attributes typed a moment ago too.
  */
 export function recordOfFields(fields: Record<string, { value: unknown }>): Record<string, unknown> {
     const record: Record<string, unknown> = {};
-    for (const [path, state] of Object.entries(fields)) {
-        if (!path.includes(".") && state.value !== undefined) record[path] = state.value;
+    const paths = Object.keys(fields).sort((a, b) => a.split(".").length - b.split(".").length);
+    for (const path of paths) {
+        const value = fields[path].value;
+        if (value === undefined) continue;
+        setPath(record, path.split("."), value);
     }
     return record;
+}
+
+/** The value of a document field of the form, composed like `recordOfFields` does. */
+export function documentOfFields(fields: Record<string, { value: unknown }>, name: string): Record<string, unknown> | undefined {
+    const value = recordOfFields(fields)[name];
+    return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : undefined;
+}
+
+function setPath(target: Record<string, unknown>, segments: Array<string>, value: unknown): void {
+    let node: Record<string, unknown> | Array<unknown> = target;
+    for (let index = 0; index < segments.length - 1; index += 1) {
+        const segment = segments[index];
+        const nextIsIndex = /^\d+$/.test(segments[index + 1]);
+        const current = (node as Record<string, unknown>)[segment];
+        if (current === undefined || current === null || typeof current !== "object") {
+            (node as Record<string, unknown>)[segment] = nextIsIndex ? [] : {};
+        } else if (Array.isArray(current) !== nextIsIndex) {
+            // A container state's stale value of another shape gives way to the leaves.
+            (node as Record<string, unknown>)[segment] = nextIsIndex ? [] : {};
+        }
+        node = (node as Record<string, unknown>)[segment] as Record<string, unknown> | Array<unknown>;
+    }
+    const last = segments[segments.length - 1];
+    if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+        // A container's own value: keep it as the base, deeper states overwrite its keys.
+        const existing = (node as Record<string, unknown>)[last];
+        (node as Record<string, unknown>)[last] = existing && typeof existing === "object" && !Array.isArray(existing)
+            ? { ...(value as Record<string, unknown>), ...(existing as Record<string, unknown>) }
+            : { ...(value as Record<string, unknown>) };
+        return;
+    }
+    (node as Record<string, unknown>)[last] = value;
 }
 
 /** Tiers ascending by quantity; entries without a quantity or price are dropped. */

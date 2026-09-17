@@ -7,7 +7,7 @@ import { T, useConfiguration, useFormAllFields, useFormField, useFormInitialValu
 import { calculatedFromResponse, deviationPercent, type ProviderBasis, type ProviderConfiguration, type ProviderMessage, type ProviderTarget } from "../pricing/provider.js";
 import { eur, type PriceTable, type PriceTableOrigin, type PriceTier } from "../pricing/types.js";
 import CalculatedPriceView, { DeviationChip } from "./CalculatedPriceView.js";
-import { amountOf, BASIS_LABELS, cleanTiers, formatMoney, hidOf, recordOfFields } from "./priceFormat.js";
+import { amountOf, BASIS_LABELS, cleanTiers, documentOfFields, formatMoney, hidOf, recordOfFields } from "./priceFormat.js";
 import { useProvider } from "./useProvider.js";
 
 type Props = InputWidgetProps<PriceTable | null, ProviderConfiguration>;
@@ -70,8 +70,6 @@ export default function PriceTableInput(props: Props) {
     const product = useFormField("product");
     const variant = useFormField("variant");
     const customer = useFormField("customer");
-    const variationValues = useFormField("variationValues");
-    const specificationValues = useFormField("specificationValues");
     const allFields = useFormAllFields();
     const schema = useFormSchema() as unknown as Record<string, unknown>;
     const unitField = useFormField("unit");
@@ -125,8 +123,11 @@ export default function PriceTableInput(props: Props) {
     };
     const calculatedOnly = calculatedTiers.filter((entry) => !tiers.some((tier) => tier.qty === entry.qty));
 
+    // Attribute documents composed from the leaf states: the document states above them are not
+    // updated when the user types, so reading them would send the values as loaded.
     const target = () => targetOfForm(initialValues ?? {}, {
-        product: product?.value, variant: variant?.value, customer: customer?.value, variationValues: variationValues?.value, specificationValues: specificationValues?.value,
+        product: product?.value, variant: variant?.value, customer: customer?.value,
+        variationValues: documentOfFields(allFields, "variationValues"), specificationValues: documentOfFields(allFields, "specificationValues"),
     }, recordOfFields(allFields));
 
     // The calculations the provider could compute this article with (the variant's own, the

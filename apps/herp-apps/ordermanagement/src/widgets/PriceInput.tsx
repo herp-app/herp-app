@@ -5,7 +5,7 @@ import {
 import { T, useAppApi, useFormActions, useFormAllFields, useFormField, useFormInitialValues, type InputWidgetProps } from "herp-widget";
 import { calculatedFromResponse, type ProviderBasis, type ProviderConfiguration, type ProviderMessage, type ProviderTarget } from "../pricing/provider.js";
 import type { CalculatedPrice, PriceCandidate, PriceChoice, PriceDocument, PriceSource, ResolveRequest, ResolveResult } from "../pricing/types.js";
-import { amountOf, BASIS_LABELS, formatMoney, formatSignedMoney, hidOf, recordOfFields, sourceLabel } from "./priceFormat.js";
+import { amountOf, BASIS_LABELS, documentOfFields, formatMoney, formatSignedMoney, hidOf, recordOfFields, sourceLabel } from "./priceFormat.js";
 import { useProvider } from "./useProvider.js";
 
 export interface PriceWidgetConfiguration extends ProviderConfiguration {
@@ -102,8 +102,6 @@ export default function PriceInput(props: Props) {
     const inquiry = useFormField("inquiry");
     const qty = useFormField("qty");
     const calculatedPrice = useFormField("calculatedPrice");
-    const variationValues = useFormField("variationValues");
-    const specificationValues = useFormField("specificationValues");
     const allFields = useFormAllFields();
     const provider = useProvider(widget?.configuration);
     const [providerMessages, setProviderMessages] = useState<Array<ProviderMessage>>([]);
@@ -178,8 +176,10 @@ export default function PriceInput(props: Props) {
         hid: positionHid,
         product: inline.product,
         variant: inline.variant,
-        variationValues: variationValues?.value && typeof variationValues.value === "object" ? variationValues.value as Record<string, unknown> : undefined,
-        specificationValues: specificationValues?.value && typeof specificationValues.value === "object" ? specificationValues.value as Record<string, unknown> : undefined,
+        // Composed from the leaf states: the document states above them are not updated when
+        // the user types, so reading them would send the values as loaded.
+        variationValues: documentOfFields(allFields, "variationValues"),
+        specificationValues: documentOfFields(allFields, "specificationValues"),
         record: recordOfFields(allFields),
     });
 
