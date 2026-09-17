@@ -178,7 +178,7 @@ describe("App nodes + scheduling e2e", () => {
 
         expect(axiosPost).toHaveBeenCalledTimes(1);
         const [url, body, options] = axiosPost.mock.calls[0] as unknown as
-            [string, IAppNodeRequest, { timeout: number }];
+            [string, IAppNodeRequest, { timeout: number; headers?: Record<string, string> }];
         expect(url).toBe("http://127.0.0.1:9911/render");
         // Stable idempotency key: apps deduplicate re-runs after reclaim.
         expect(body.idempotencyKey).toBe(`${job!._id}:render`);
@@ -189,6 +189,8 @@ describe("App nodes + scheduling e2e", () => {
         expect(body.callback.jobId).toBe(job!._id);
         expect(typeof body.callback.token).toBe("string");
         expect(options.timeout).toBe(5000);
+        // The job's user travels along, so the app can act in that user's name.
+        expect(options.headers).toEqual({ "x-herp-caller": user._hid.toString() });
     });
 
     it("suspends on an async response and completes via the callback resume", async () => {

@@ -6,6 +6,7 @@ import { createHmac } from "crypto";
 import Axios from "axios";
 import * as Configs from "../../../../serverconfig/index.js";
 import { WorkflowNodeType } from "../NodeType.js";
+import { APP_CALLER_HEADER } from "herp-types/utils";
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
@@ -69,7 +70,7 @@ export class AppNode extends WorkflowNodeType {
         this.outputSchema = args.endpoint.outputs;
     }
 
-    public async execute({ jobId, node, config, inputs, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
+    public async execute({ jobId, node, config, inputs, resuming, resumePayload, log, user }: INodeExecuteArgs): Promise<INodeOutcome> {
         if (resuming && resumePayload !== undefined) {
             // Async completion: the app called the resume endpoint with
             // the correlation token; its payload becomes the node's outputs.
@@ -107,7 +108,12 @@ export class AppNode extends WorkflowNodeType {
 
         let response;
         try {
+            // The job's identity (runAs, else the user who triggered it) travels along the way
+            // the proxy forwards a request's user, so the app can act in that name — a
+            // calculation result of a workflow run names the person who saved, not the app.
+            const caller = user?._hid ? String(user._hid) : undefined;
             response = await Axios.post<IAppNodeResponse>(url, body, {
+                ...(caller ? { headers: { [APP_CALLER_HEADER]: caller } } : {}),
                 // axios treats 0 as "no timeout" — non-positive declared
                 // timeouts fall back to the default instead of hanging a
                 // runner slot forever.

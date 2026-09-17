@@ -64,6 +64,17 @@ describe("HerpAppNode", () => {
         expect(response.json()).toEqual({ outputs: { total: 42 } });
     });
 
+    it("hands the handler the user the core forwards, and nothing when it forwards none", async () => {
+        const { instance } = createInstance();
+        const callers: Array<string | undefined> = [];
+        const node = instance.node<{ amount: number }, { seen: number }>({ name: "author", label: "Author", icon: "person" });
+        node.onExecute(async ({ caller }) => { callers.push(caller); return { outputs: { seen: callers.length } }; });
+
+        await instance.fastify.inject({ method: "POST", url: "/nodes/author", payload: engineRequest(), headers: { "x-herp-caller": "Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa" } });
+        await instance.fastify.inject({ method: "POST", url: "/nodes/author", payload: engineRequest() });
+        expect(callers).toEqual(["Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa", undefined]);
+    });
+
     it("answers an async execution with 202 and completes via the resume callback", async () => {
         const { instance, posts } = createInstance();
         const node = instance.node<{ amount: number }, { total: number }>({ name: "slow" });

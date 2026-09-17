@@ -1,4 +1,5 @@
 import type { IAppNodeConfiguration, IAppNodeEndpoint, IAppNodeRequest, IAppNodeResponse } from "herp-types";
+import { callerOf } from "herp-types/utils";
 import type HerpAppInstance from "./HerpAppInstance.js";
 
 /** The engine request as the execute handler sees it — config/inputs typed
@@ -6,6 +7,12 @@ import type HerpAppInstance from "./HerpAppInstance.js";
 export interface IAppNodeExecuteRequest<TConfig, TInputs> extends Omit<IAppNodeRequest, "config" | "inputs"> {
     config: TConfig;
     inputs: TInputs;
+    /**
+     * The user the job runs as (the workflow's runAs, else the one who triggered it), forwarded
+     * by the core under `x-herp-caller`; nothing for a core that does not forward it. An app
+     * that writes on the user's behalf names this user as the author instead of itself.
+     */
+    caller?: string;
 }
 
 export type AppNodeResult<TOutputs> = { outputs: TOutputs } | { async: true };
@@ -46,6 +53,7 @@ export default class HerpAppNode<
                     ...body,
                     config: (body.config ?? {}) as TConfig,
                     inputs: (body.inputs ?? {}) as TInputs,
+                    caller: callerOf(req.headers),
                 });
                 if ("async" in result && result.async) {
                     res.code(202).send({ async: true });
