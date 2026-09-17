@@ -82,6 +82,11 @@ const App = () => {
     useSystemEvents(["entity"], CHANGED, refetchFieldConsumers);
     useSystemEvents(["field"], CHANGED, refetchFieldConsumers);
 
+    // An app that was installed, updated or re-registered delivers its widget types anew — above
+    // all with a new bundle url (the url carries the installed version). Without the refetch a
+    // rendered app widget kept the old url, and so the old bundle, until the page was reloaded.
+    useSystemEvents(["app"], CHANGED, refetchConfig("/fieldWidgets/types"));
+
   return (<>
     <SystemLogMessagesInterceptor />
     <TenantHeaderInterceptor />

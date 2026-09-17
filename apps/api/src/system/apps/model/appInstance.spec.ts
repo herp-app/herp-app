@@ -1,5 +1,8 @@
 import type { IApp } from './App.js';
-import { hasAppInstanceFields, mergeAppRecord, splitAppRecord } from './appInstance.js';
+import type { IValues } from '../../fields/BaseCollection.js';
+import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import EventLogService from '../../eventLogs/EventLogService.js';
+import { hasAppInstanceFields, mergeAppRecord, persistApp, splitAppRecord } from './appInstance.js';
 
 /**
  * The split is what lets a developer commit an app record without carrying their localhost
@@ -48,6 +51,29 @@ describe('appInstance', () => {
         const { instance } = splitAppRecord({ ...record, ...live, deleted: true } as IApp);
 
         expect(instance.deleted).toBe(true);
+    });
+
+
+    it('announces a persisted app under its hid, so a browser refreshes what the app delivers', async () => {
+        const writes: Array<IValues> = [];
+        const dao = ConfigurationDAO.getInstance();
+        const set = dao.set;
+        dao.set = (async (data: IValues) => { writes.push(data); }) as typeof dao.set;
+        // Emitting builds an EventLog through the schema registry, which this unit spec never
+        // boots — the announcement itself is what is under test, so the emit is recorded.
+        const events = EventLogService.getInstance();
+        const emit = events.emit;
+        const seen: Array<Parameters<typeof emit>[0]> = [];
+        events.emit = ((event: Parameters<typeof emit>[0]) => { seen.push(event); }) as typeof emit;
+        try {
+            await persistApp({ ...record, ...live } as IApp);
+        } finally {
+            dao.set = set;
+            events.emit = emit;
+        }
+
+        expect(writes.map((entry) => entry.type)).toEqual(['app', 'appInstance']);
+        expect(seen).toEqual([{ source: ['app', record._hid], action: 'update', name: 'app:update', payload: { content: record._hid } }]);
     });
 
 

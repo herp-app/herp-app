@@ -1,6 +1,7 @@
 import type { IValues } from '../../fields/BaseCollection.js';
 import type { IApp } from './App.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import EventLogService from '../../eventLogs/EventLogService.js';
 
 /**
  * @file Which part of an app record belongs to THIS installation, and which part travels.
@@ -106,10 +107,25 @@ export function mergeAppRecord(record: IValues, instance: IValues | undefined): 
     return merged;
 }
 
-/** Persist an app record as its two configurations — the one write path for app records. */
+/**
+ * Persist an app record as its two configurations — the one write path for app records.
+ *
+ * Every write is announced as `app:update` under `["app", <hid>]` once both documents are on
+ * disk: an install, an update or a registration changes what the app delivers (its version,
+ * so the url of its widget bundles, and its endpoints), and a browser holding those with an
+ * infinite stale time needs the signal to fetch them anew.
+ */
 export async function persistApp(values: IApp): Promise<void> {
     const { record, instance } = splitAppRecord(values);
     const dao = ConfigurationDAO.getInstance();
     await dao.set(record, { directory: APP_CONFIGURATION_DIRECTORY });
     await dao.set(instance, { directory: APP_CONFIGURATION_DIRECTORY });
+    const hid = String(values._hid ?? "");
+    if (!hid) return;
+    EventLogService.getInstance().emit({
+        source: ["app", hid],
+        action: "update",
+        name: "app:update",
+        payload: { content: hid },
+    });
 }
