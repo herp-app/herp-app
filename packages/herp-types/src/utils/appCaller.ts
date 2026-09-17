@@ -1,0 +1,14 @@
+/**
+ * The header the core's app proxy sets on a request it forwards to an app: the hid of the user
+ * the core authenticated for it. An app that writes on the user's behalf (a calculation result
+ * the user asked for, say) names that user as the author instead of itself. The proxy strips
+ * whatever a client sent under this name, so an app may trust it.
+ */
+export const APP_CALLER_HEADER = "x-herp-caller";
+
+/** The user hid the core forwarded with a request, or nothing when no user was authenticated. */
+export function callerOf(headers: Record<string, string | Array<string> | undefined>): string | undefined {
+    const value = headers[APP_CALLER_HEADER];
+    const single = Array.isArray(value) ? value[0] : value;
+    return typeof single === "string" && single !== "" ? single : undefined;
+}

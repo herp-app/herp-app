@@ -3,6 +3,7 @@ import Fastify from 'fastify';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { AppUpstream } from './appProxy.js';
+import type User from '../../../system/user/User.js';
 
 // The proxy's error path logs through the system log service, which needs the whole
 // system up; these specs never hit it, the import alone must not boot anything.
@@ -20,7 +21,7 @@ function startApp(): Promise<{ port: number; close: () => Promise<void> }> {
     return new Promise((resolve) => {
         const server = http.createServer((req, res) => {
             res.setHeader('content-type', 'application/json');
-            res.end(JSON.stringify({ path: req.url, prefix: req.headers['x-forwarded-prefix'] ?? null }));
+            res.end(JSON.stringify({ path: req.url, prefix: req.headers['x-forwarded-prefix'] ?? null, caller: req.headers['x-herp-caller'] ?? null }));
         });
         server.listen(0, '127.0.0.1', () => {
             const { port } = server.address() as AddressInfo;
@@ -36,6 +37,12 @@ describe('app proxy', () => {
 
     beforeAll(async () => {
         app = await startApp();
+        // Stands in for the api's authentication, which sets the verified user on the request.
+        fastify.addHook('onRequest', (request, _reply, done) => {
+            const hid = request.headers['x-test-user'];
+            if (typeof hid === 'string') request.User = { _hid: hid } as unknown as User;
+            done();
+        });
         pluginServiceProxy(fastify, (safeName) => apps.get(safeName));
         await fastify.ready();
     });
@@ -50,11 +57,20 @@ describe('app proxy', () => {
 
         const ui = await fastify.inject({ method: 'GET', url: '/apps/ordermanagement-herp-app/ui/widgets/widgets.js?v=0.1.3' });
         expect(ui.statusCode).toBe(200);
-        expect(ui.json()).toEqual({ path: '/widgets/widgets.js?v=0.1.3', prefix: '/apps/ordermanagement-herp-app/ui' });
+        expect(ui.json()).toEqual({ path: '/widgets/widgets.js?v=0.1.3', prefix: '/apps/ordermanagement-herp-app/ui', caller: null });
 
         const api = await fastify.inject({ method: 'POST', url: '/apps/ordermanagement-herp-app/api/price-provider', payload: { probe: true } });
         expect(api.statusCode).toBe(200);
-        expect(api.json()).toEqual({ path: '/api/price-provider', prefix: '/apps/ordermanagement-herp-app/api' });
+        expect(api.json()).toEqual({ path: '/api/price-provider', prefix: '/apps/ordermanagement-herp-app/api', caller: null });
+    });
+
+    it('forwards the authenticated user under its own header and drops what a client claimed', async () => {
+        apps.set('ordermanagement-herp-app', { name: 'ordermanagement.herp.app', host: '127.0.0.1', port: app.port });
+        const claimed = await fastify.inject({ method: 'POST', url: '/apps/ordermanagement-herp-app/api/price-provider', headers: { 'x-herp-caller': 'Content__system__users.ffffffffffffffffffffffff' } });
+        expect(claimed.json().caller).toBeNull();
+
+        const withUser = await fastify.inject({ method: 'POST', url: '/apps/ordermanagement-herp-app/api/price-provider', headers: { 'x-test-user': 'Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa' } });
+        expect(withUser.json().caller).toBe('Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa');
     });
 
     it('answers 404 for an app the core does not know', async () => {

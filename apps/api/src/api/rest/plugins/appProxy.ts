@@ -4,7 +4,7 @@ import User from "../../../system/user/User.js";
 import AppService from "../../../system/apps/AppService.js";
 import FastifyProxy from '@fastify/http-proxy';
 import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
-import { appSafeName } from "herp-types/utils";
+import { APP_CALLER_HEADER, appSafeName } from "herp-types/utils";
 
 // using declaration merging, add your plugin props to the appropriate fastify interfaces
 declare module 'fastify' {
@@ -107,13 +107,20 @@ export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup =
                     return app ? upstreamOf(app) : "";
                 },
                 onError: proxyErrorHandler(lookup),
-                rewriteRequestHeaders: (req, headers) => ({
-                    ...headers,
-                    "x-forwarded-host": req.headers.host ?? "",
-                    "x-forwarded-proto": req.protocol ?? "http",
-                    "x-forwarded-prefix": `/apps/${(req as AppRequest).params.app}/${kind}`,
-                    host: req.headers.host ?? headers.host,
-                }),
+                rewriteRequestHeaders: (req, headers) => {
+                    // The user the core authenticated travels along under its own header, so an
+                    // app can act in that user's name; whatever a client sent under it is dropped.
+                    const { [APP_CALLER_HEADER]: _claimed, ...forwarded } = headers;
+                    const caller = req.User?._hid ? String(req.User._hid) : undefined;
+                    return {
+                        ...forwarded,
+                        "x-forwarded-host": req.headers.host ?? "",
+                        "x-forwarded-proto": req.protocol ?? "http",
+                        "x-forwarded-prefix": `/apps/${(req as AppRequest).params.app}/${kind}`,
+                        host: req.headers.host ?? headers.host,
+                        ...(caller ? { [APP_CALLER_HEADER]: caller } : {}),
+                    };
+                },
             },
         });
     }
