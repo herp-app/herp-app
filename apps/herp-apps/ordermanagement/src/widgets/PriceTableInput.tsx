@@ -34,10 +34,12 @@ function articleUnit(schema: Record<string, unknown>, fields: { unit?: unknown; 
  * The record the table belongs to, as the provider wants it: product, variant, customer, values —
  * and the record as the form holds it right now, so what was just picked counts before saving.
  */
-function targetOfForm(initial: Record<string, unknown>, fields: { product?: unknown; variant?: unknown; customer?: unknown; variationValues?: unknown; specificationValues?: unknown }, record: Record<string, unknown>): ProviderTarget {
+function targetOfForm(initial: Record<string, unknown>, fields: { product?: unknown; variant?: unknown; customer?: unknown; variationValues?: unknown; specificationValues?: unknown }, record: Record<string, unknown>, variantForm: boolean): ProviderTarget {
     const hid = hidOf(initial._hid);
     const isProduct = hid?.startsWith(PRODUCT_PREFIX);
-    const isVariant = hid?.startsWith(VARIANT_PREFIX);
+    // A variant not saved yet has no hid: the form's shape says what it is, so the attributes
+    // typed into a new variant reach the provider as well.
+    const isVariant = hid?.startsWith(VARIANT_PREFIX) || (!hid && variantForm);
     return {
         hid,
         product: isProduct ? hid : hidOf(fields.product),
@@ -128,7 +130,7 @@ export default function PriceTableInput(props: Props) {
     const target = () => targetOfForm(initialValues ?? {}, {
         product: product?.value, variant: variant?.value, customer: customer?.value,
         variationValues: documentOfFields(allFields, "variationValues"), specificationValues: documentOfFields(allFields, "specificationValues"),
-    }, recordOfFields(allFields));
+    }, recordOfFields(allFields), variantForm);
 
     // The calculations the provider could compute this article with (the variant's own, the
     // product's), asked once per target; every answer refreshes the list.
@@ -157,7 +159,8 @@ export default function PriceTableInput(props: Props) {
             calculation: source,
         });
         if (!response) return;
-        setMessages(response.messages);
+        // An unchanged answer computed nothing: the messages of the last run stay as they are.
+        if (!response.unchanged) setMessages(response.messages);
         if (response.available) setAvailable(response.available);
         const follow = (patch.origin ?? origin) === "calculated";
         // Nothing moved since the last run: the stored tiers stand, the provider computed nothing.

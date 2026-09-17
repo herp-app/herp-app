@@ -194,7 +194,7 @@ export default function PriceInput(props: Props) {
             calculation,
         });
         if (!response) return undefined;
-        setProviderMessages(response.messages);
+        if (!response.unchanged) setProviderMessages(response.messages);
         if (response.unchanged && calculated?.tiers?.length) return calculated;
         const document = response.tiers.length > 0 ? calculatedFromResponse(response) : null;
         const parent = path.slice(0, -1);
