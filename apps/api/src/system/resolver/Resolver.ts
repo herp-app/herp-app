@@ -79,6 +79,20 @@ export interface ResolverOutputs {
 
 
 /**
+ * The hids an event names: a content write (`emitContentEvent`) puts the record's hid into
+ * `payload.content` and the before/after documents as an object into `payload.data`; older
+ * emitters put a hid itself into `data`. Both string slots count.
+ */
+export function hidsOfEventPayload(payload: Record<string, unknown> | undefined): Array<string> {
+    const hids: Array<string> = [];
+    for (const candidate of [payload?.content, payload?.data]) {
+        if (typeof candidate === "string" && candidate !== "" && !hids.includes(candidate)) hids.push(candidate);
+    }
+    return hids;
+}
+
+
+/**
  * Single dispatch table replacing the per-type `switch` that previously
  * lived inside `ReferenceValue._resolveFromService`. Lookups are
  * case-insensitive against the hid prefix; the `Field__<fieldType>`
@@ -128,10 +142,10 @@ class ResolverImpl {
         try {
             const EventLogServiceModule = await import("../eventLogs/EventLogService.js");
             EventLogServiceModule.default.getInstance().on([], ["update", "create", "delete"], (event) => {
-                const payload = event.payload as Record<string, unknown> | undefined;
-                const id = (payload?.data ?? payload?.content) as string | undefined;
-                if (typeof id === "string") {
-                    this.invalidate(id);
+                // Reading `data` first let every content update slip past the cache: a record
+                // once populated (a product's price calculation, say) stayed stale until a restart.
+                for (const hid of hidsOfEventPayload(event.payload as Record<string, unknown> | undefined)) {
+                    this.invalidate(hid);
                 }
             });
         } catch {

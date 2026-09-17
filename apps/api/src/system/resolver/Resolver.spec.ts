@@ -1,4 +1,4 @@
-import Resolver from "./Resolver.js";
+import Resolver, { hidsOfEventPayload } from "./Resolver.js";
 
 
 describe("Resolver", () => {
@@ -48,6 +48,21 @@ describe("Resolver", () => {
             const second = { _hid: fakeHid, cloneValues: () => ({}), values: {}, schema: { name: "View" } as any };
             await Resolver.primeCache(fakeHid, second as any);
             expect(await Resolver.resolve("View", fakeHid)).toBe(second);
+        });
+    });
+
+
+    describe("hidsOfEventPayload", () => {
+        it("names the record of a content write, whose data slot holds the documents", () => {
+            const hid = "Content__ordermanagement__calculation.dddddddddddddddddddddddd";
+            expect(hidsOfEventPayload({ content: hid, data: { before: { _hid: hid }, after: { _hid: hid } } })).toEqual([hid]);
+        });
+
+        it("still takes a hid an older emitter puts into the data slot", () => {
+            expect(hidsOfEventPayload({ data: "FormCollaboration.eeeeeeeeeeeeeeeeeeeeeeee" })).toEqual(["FormCollaboration.eeeeeeeeeeeeeeeeeeeeeeee"]);
+            expect(hidsOfEventPayload({ content: "A.1", data: "A.1" })).toEqual(["A.1"]);
+            expect(hidsOfEventPayload(undefined)).toEqual([]);
+            expect(hidsOfEventPayload({ content: "", data: { after: {} } })).toEqual([]);
         });
     });
 
