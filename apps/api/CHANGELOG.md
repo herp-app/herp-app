@@ -1,5 +1,14 @@
 # api
 
+## 0.8.1
+
+### Patch Changes
+
+-   🔁 App containers started by the core come back after a host or Docker restart; an app stopped through the core stays stopped.
+-   5ecb508: 🛡️ An app record deployed as configuration before the app was installed on this host (no instance, no host or port) no longer crashes the api at boot: the proxy for it is skipped with a warning until the app is installed.
+-   1dc0c50: 🐛 A record populated through a reference (a product's price calculation, say) shows its current values after it was edited: the reference cache took the record's hid from the event slot that a content write fills with the before/after documents, so an edited record kept its old values there until the api restarted.
+-   5ecb508: 🔄 The url of an app widget's bundle carries the app's installed version, so after an app update the browser fetches the new bundle instead of serving the previous one from its cache.
+
 ## 0.8.0
 
 ### Minor Changes
