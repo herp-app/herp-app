@@ -169,6 +169,9 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                     : undefined,
                 // Bind-mount the app's persistent config folder (credentials survive recreation).
                 Binds: spec.configMount ? [`${spec.configMount.hostPath}:${spec.configMount.containerPath}`] : undefined,
+                // Bring the app back after a host or daemon restart. A stop through the core is a
+                // manual stop for docker, so a stopped app stays stopped across reboots.
+                RestartPolicy: { Name: 'unless-stopped' },
             },
             NetworkingConfig: network
                 ? { EndpointsConfig: { [network]: { Aliases: [spec.name] } } }
