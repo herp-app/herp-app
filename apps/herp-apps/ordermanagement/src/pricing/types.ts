@@ -131,6 +131,8 @@ export interface PriceCandidate {
     reason?: string;
     /** For a provider's computation: what it computed from (its level and calculation). */
     basis?: CalculatedBasis;
+    /** The table's tiers, so the widget can show where a price comes from. */
+    tiers?: Array<PriceTier>;
 }
 
 export interface PriceDocument {

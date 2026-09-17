@@ -4,7 +4,7 @@ import {
 } from "@mui/material";
 import { T, useAppApi, useFormActions, useFormAllFields, useFormField, useFormInitialValues, type InputWidgetProps } from "herp-widget";
 import { calculatedFromResponse, type ProviderBasis, type ProviderConfiguration, type ProviderMessage, type ProviderTarget } from "../pricing/provider.js";
-import type { CalculatedPrice, PriceCandidate, PriceChoice, PriceDocument, PriceSource, ResolveRequest, ResolveResult } from "../pricing/types.js";
+import type { CalculatedPrice, PriceCandidate, PriceChoice, PriceDocument, PriceSource, PriceTier, ResolveRequest, ResolveResult } from "../pricing/types.js";
 import { amountOf, BASIS_LABELS, documentOfFields, formatMoney, formatSignedMoney, hidOf, recordOfFields, sourceLabel } from "./priceFormat.js";
 import { useProvider } from "./useProvider.js";
 
@@ -52,21 +52,56 @@ function choiceOf(price: PriceDocument | null | undefined): PriceChoice | undefi
     };
 }
 
-/** The frozen price as a compact summary (also used by the display widget). */
-export function PriceSummary(props: { price: PriceDocument | null | undefined }) {
-    const { price } = props;
+/** The tiers of the frozen price's source in one line, the tier the quantity reached in bold. */
+function SourceTiers(props: { tiers: ReadonlyArray<PriceTier>; tierQty?: number }) {
+    const { tiers, tierQty } = props;
+    return (
+        <Typography variant="body2" color="text.secondary" component="div">
+            {tiers.map((tier, index) => (
+                <Box key={tier.qty} component="span" sx={{ fontWeight: tier.qty === tierQty ? "bold" : undefined, color: tier.qty === tierQty ? "text.primary" : undefined }}>
+                    {index > 0 ? " · " : ""}≥ {tier.qty}: {formatMoney(tier.price)}
+                </Box>
+            ))}
+        </Typography>
+    );
+}
+
+/**
+ * The frozen price as a compact summary (also used by the display widget). With `sourceTiers`
+ * the table the price was taken from can be unfolded next to the source chip — a table source
+ * only, a manual or computed price has no table behind it here.
+ */
+export function PriceSummary(props: { price: PriceDocument | null | undefined; sourceTiers?: () => Promise<Array<PriceTier> | undefined> }) {
+    const { price, sourceTiers } = props;
+    const [tiers, setTiers] = useState<Array<PriceTier> | null | undefined>(undefined);
+    const [open, setOpen] = useState(false);
+    const sourceKey = `${price?.source ?? ""}:${price?.sourceRef ?? ""}`;
+    // Another source: what was unfolded belongs to the previous one.
+    useEffect(() => { setTiers(undefined); setOpen(false); }, [sourceKey]);
     if (!price?.unitPrice) {
         return <Typography variant="body2" color="text.secondary"><T>No price resolved yet</T></Typography>;
     }
+    const unfoldable = Boolean(sourceTiers) && price.source !== MANUAL && price.source !== "calculated";
+    const toggle = async () => {
+        if (open) { setOpen(false); return; }
+        setOpen(true);
+        if (tiers === undefined && sourceTiers) setTiers((await sourceTiers()) ?? null);
+    };
     return (
         <Stack spacing={0.5}>
             {/* The position's total up front; the unit price (per one unit of the article) below it. */}
             <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">
                 <Typography variant="h6">{formatMoney(price.totalPrice)}</Typography>
-                <Chip size="small" label={<T>{sourceLabel(price.source, price.basis)}</T>} color={price.manual ? "warning" : "default"} />
+                <Chip size="small" label={<T>{sourceLabel(price.source, price.basis)}</T>} color={price.manual ? "warning" : "default"}
+                    onClick={unfoldable ? toggle : undefined} />
                 {price.basis?.label && <Chip size="small" variant="outlined" label={price.basis.label} />}
-                {price.tierQty !== undefined && <Chip size="small" variant="outlined" label={`≥ ${price.tierQty}`} />}
+                {price.tierQty !== undefined && <Chip size="small" variant="outlined" label={`≥ ${price.tierQty}`} onClick={unfoldable ? toggle : undefined} />}
             </Stack>
+            {open && (tiers === undefined
+                ? <CircularProgress size={14} />
+                : tiers && tiers.length > 0
+                    ? <SourceTiers tiers={tiers} tierQty={price.tierQty} />
+                    : <Typography variant="body2" color="text.secondary"><T>The source's tiers are not available.</T></Typography>)}
             <Typography variant="body2" color="text.secondary">
                 <T>Unit price</T>: {formatMoney(price.unitPrice)}
                 {price.rulesApplied?.length > 0 && <> · <T>List unit price</T>: {formatMoney(price.listUnitPrice)}</>}
@@ -108,6 +143,9 @@ export default function PriceInput(props: Props) {
 
     const [resolved, setResolved] = useState<Resolved | null>(null);
     const [available, setAvailable] = useState<Array<ProviderBasis>>([]);
+    // The candidates of the last resolution, live or inspected: the summary shows the frozen
+    // source's tiers from them without another call when it can.
+    const candidatesRef = useRef<Array<PriceCandidate> | null>(null);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [selection, setSelection] = useState<string>(AUTOMATIC);
@@ -131,6 +169,7 @@ export default function PriceInput(props: Props) {
         setError(null);
         try {
             const response = await api.post<Resolved>("/price/resolve", body);
+            candidatesRef.current = response.data?.candidates ?? candidatesRef.current;
             return response.data;
         } catch (e) {
             setError(e instanceof Error ? e.message : String(e));
@@ -201,7 +240,31 @@ export default function PriceInput(props: Props) {
         actions.setValue({ fieldPath: [...parent, "calculatedPrice"], value: document });
         return document;
     };
-    const calculate = () => compute();
+    // "Calculate" is the click that prefers the computation: once computed, the source is set to
+    // it exactly as a pick in the chooser would — the ranking of the sources stays as it is, the
+    // frozen choice puts this computation in front of the tables.
+    const calculate = async () => {
+        const document = await compute();
+        if (!document?.tiers?.length) return;
+        const frozen = valueRef.current;
+        const result = await call({
+            ...request,
+            position: { ...request.position, calculatedPrice: document },
+            choice: {
+                source: "calculated",
+                sourceRef: document.basis?.ref ?? document.providerRef ?? document.provider,
+                optionalRules: frozen?.rulesApplied?.map((applied) => applied.rule) ?? [],
+                note: frozen?.note,
+            },
+            force: true,
+        });
+        if (!result?.price) {
+            setError(result?.reason ?? "no price");
+            return;
+        }
+        write(result);
+        setResolved(null);
+    };
 
     // The chooser opens on what the position has: a frozen manual choice stays selected (with its
     // price and optional rules), otherwise the automatic source. A provider adds the sources it
@@ -265,10 +328,21 @@ export default function PriceInput(props: Props) {
 
     const manualInvalid = selection === MANUAL && (Number.isNaN(Number(manualPrice.replace(",", "."))) || manualPrice.trim() === "");
 
+    // The tiers of the frozen source: from the last resolution when it is at hand, else resolved once.
+    const sourceTiers = async (): Promise<Array<PriceTier> | undefined> => {
+        const frozen = valueRef.current;
+        if (!frozen?.source) return undefined;
+        const matches = (candidate: PriceCandidate) => candidate.source === frozen.source && (!frozen.sourceRef || candidate.sourceRef === frozen.sourceRef);
+        const known = candidatesRef.current?.find(matches);
+        if (known) return known.tiers;
+        const result = await call({ ...request, force: true });
+        return result?.candidates.find(matches)?.tiers;
+    };
+
     return (
         <>
                 <Stack spacing={1.5} sx={{ mt: 1 }}>
-                    <PriceSummary price={value} />
+                    <PriceSummary price={value} sourceTiers={sourceTiers} />
                     {warnings.map((warning) => <Alert key={warning} severity="warning" variant="outlined" sx={{ py: 0 }}>{warning}</Alert>)}
                     <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                         <Button size="small" variant="outlined" onClick={inspect} disabled={busy} startIcon={busy ? <CircularProgress size={14} /> : undefined}>

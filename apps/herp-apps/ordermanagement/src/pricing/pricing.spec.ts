@@ -57,6 +57,8 @@ describe("tiers", () => {
         expect(candidates.map((candidate) => candidate.source)).toEqual(["customerProductTable", "variantTable", "productTable"]);
         expect(candidates[1].reason).toBe("replaced by customerProductTable");
         expect(candidates[1].tierQty).toBe(100);
+        // Every candidate carries its table's tiers, so the widget can show where a price comes from.
+        expect(candidates[1].tiers?.map((tier) => tier.qty)).toEqual(context().levels[2].table?.tiers?.map((tier) => tier.qty));
     });
 
     it("an article shows its set tiers, else its calculated ones; the position's resolution keeps them apart", () => {

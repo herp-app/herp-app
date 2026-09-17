@@ -67,6 +67,7 @@ export function chooseTable(levels: ReadonlyArray<TableLevel>, qty: number): { c
             tierQty: tier?.qty,
             listUnitPrice: tier?.price.amount,
             basis: level.basis,
+            tiers,
         };
         if (!chosen) {
             chosen = candidate;
