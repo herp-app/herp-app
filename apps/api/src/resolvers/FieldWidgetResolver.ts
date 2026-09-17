@@ -37,7 +37,9 @@ async function serveWidgetType(widgetType: FieldWidgetType): Promise<Partial<IFi
         const app = AppService.getInstance().getAppById(String(widgetType.source.app));
         const resolved: IFieldWidgetTypeResolvedSource = {
             ...widgetType.source,
-            url: app ? `/apps/${appSafeName(app.name)}/ui/${widgetType.source.entry}` : "",
+            // The installed version in the url: a new app version is a new url, so a browser
+            // never keeps serving the previous bundle from its cache after an app update.
+            url: app ? `/apps/${appSafeName(app.name)}/ui/${widgetType.source.entry}?v=${encodeURIComponent(AppService.getInstance().installedVersionOf(app))}` : "",
             available: app?.installed === true,
         };
         served.source = resolved;

@@ -42,6 +42,14 @@ export function pluginServiceProxy(fastify: FastifyInstance) {
     for (const app of apps.data) {
       const safeName = appSafeName(app.name);
 
+      // An app record without an instance (no host, no port — deployed as configuration
+      // before the app was ever installed here) has nothing to proxy to. Registering a proxy
+      // with `http://undefined:undefined` would throw and take the whole api down at boot.
+      if (!app.host || !app.port) {
+        console.warn(`App "${app.name}" has no host or port yet — no proxy registered until it is installed.`);
+        continue;
+      }
+
       // Public paths (all go through herp API / same origin)
       const uiPath = `/apps/${safeName}/ui`;
       const apiPath = `/apps/${safeName}/api`;

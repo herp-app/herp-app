@@ -286,7 +286,7 @@ describe("Test FieldWidgetResolver", () => {
             _hid: APP_HID,
             name: "pricing.herp.app",
             installed,
-            values: { host: "10.0.0.5", port: 6300, installationChecksum: "secret" },
+            values: { host: "10.0.0.5", port: 6300, installationChecksum: "secret", installedVersion: "1.4.0" },
         } as unknown as App);
 
         it("serves the source with the url the web loads and whether the app can serve it", async () => {
@@ -299,7 +299,7 @@ describe("Test FieldWidgetResolver", () => {
                 app: APP_HID,
                 entry: "widgets/price.js",
                 export: "priceInput",
-                url: "/apps/pricing-herp-app/ui/widgets/price.js",
+                url: "/apps/pricing-herp-app/ui/widgets/price.js?v=1.4.0",
                 available: true,
             });
         });
@@ -322,7 +322,7 @@ describe("Test FieldWidgetResolver", () => {
 
             const list = await fieldWidgetResolver.getFieldWidgetTypes({ user: readUser() });
             const listed = list.data.find((w) => w._hid?.toString() === APP_TYPE_HID);
-            expect(listed?.source?.url).toBe("/apps/pricing-herp-app/ui/widgets/price.js");
+            expect(listed?.source?.url).toBe("/apps/pricing-herp-app/ui/widgets/price.js?v=1.4.0");
             expect(typeof listed?.source?.app).toBe("string");
         });
 
