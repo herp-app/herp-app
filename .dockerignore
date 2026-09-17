@@ -23,3 +23,5 @@ apps/api/logs
 # lshop keeps its SQLite database, article master CSV and pictures below `configuration/data/` —
 # runtime state in the core-mounted folder, several GB in a local checkout.
 apps/his-apps/lshop/configuration/data
+# lshop's local reference files (article master exports, stock samples, supplier PDFs) — never runtime input.
+apps/his-apps/lshop/docs
