@@ -1,5 +1,12 @@
 # api
 
+## 0.8.2
+
+### Patch Changes
+
+-   c9fc12f: 📣 Every write of an app record (install, update, registration) is announced as `app:update` under the source `["app", <hid>]` on the event bus, so a browser can refresh what the app delivers.
+-   99b206a: 🔌 An app installed, re-registered or moved after the api came up is reachable at once: the app proxy is one wildcard route per kind (`/apps/<app>/ui`, `/apps/<app>/api`) that looks the app's address up per request instead of registering a fixed upstream per app at boot. An unknown app answers 404, one without a running instance 503.
+
 ## 0.8.1
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # web
 
+## 0.8.2
+
+### Patch Changes
+
+-   c9fc12f: 🔄 After an app was installed or updated, an open browser fetches the app's widget types anew and loads the new widget bundles, instead of keeping the old ones until the page is reloaded.
+
 ## 0.8.1
 
 ### Patch Changes

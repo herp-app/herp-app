@@ -1,7 +1,7 @@
 {
   "name": "web",
   "description": "hERP",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "type": "module",
   "private": true,
   "main": "index.js",
