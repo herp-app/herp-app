@@ -1,0 +1,79 @@
+import { jest } from '@jest/globals';
+import Fastify from 'fastify';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { AppUpstream } from './appProxy.js';
+
+// The proxy's error path logs through the system log service, which needs the whole
+// system up; these specs never hit it, the import alone must not boot anything.
+jest.unstable_mockModule('../../../system/systemLogMessages/SystemLogMessageService.js', () => ({
+    default: { getInstance: () => ({ log: () => undefined }) },
+}));
+jest.unstable_mockModule('../../../system/apps/AppService.js', () => ({
+    default: { getInstance: () => ({ getApps: () => ({ data: [], length: 0 }) }) },
+}));
+
+const { pluginServiceProxy } = await import('./appProxy.js');
+
+/** A fake app: answers every request with the path it received. */
+function startApp(): Promise<{ port: number; close: () => Promise<void> }> {
+    return new Promise((resolve) => {
+        const server = http.createServer((req, res) => {
+            res.setHeader('content-type', 'application/json');
+            res.end(JSON.stringify({ path: req.url, prefix: req.headers['x-forwarded-prefix'] ?? null }));
+        });
+        server.listen(0, '127.0.0.1', () => {
+            const { port } = server.address() as AddressInfo;
+            resolve({ port, close: () => new Promise((done) => server.close(() => done())) });
+        });
+    });
+}
+
+describe('app proxy', () => {
+    const apps = new Map<string, AppUpstream>();
+    const fastify = Fastify();
+    let app: Awaited<ReturnType<typeof startApp>>;
+
+    beforeAll(async () => {
+        app = await startApp();
+        pluginServiceProxy(fastify, (safeName) => apps.get(safeName));
+        await fastify.ready();
+    });
+
+    afterAll(async () => {
+        await fastify.close();
+        await app.close();
+    });
+
+    it('reaches an app that was installed after the api came up, ui and api alike', async () => {
+        apps.set('ordermanagement-herp-app', { name: 'ordermanagement.herp.app', host: '127.0.0.1', port: app.port });
+
+        const ui = await fastify.inject({ method: 'GET', url: '/apps/ordermanagement-herp-app/ui/widgets/widgets.js?v=0.1.3' });
+        expect(ui.statusCode).toBe(200);
+        expect(ui.json()).toEqual({ path: '/widgets/widgets.js?v=0.1.3', prefix: '/apps/ordermanagement-herp-app/ui' });
+
+        const api = await fastify.inject({ method: 'POST', url: '/apps/ordermanagement-herp-app/api/price-provider', payload: { probe: true } });
+        expect(api.statusCode).toBe(200);
+        expect(api.json()).toEqual({ path: '/api/price-provider', prefix: '/apps/ordermanagement-herp-app/api' });
+    });
+
+    it('answers 404 for an app the core does not know', async () => {
+        const response = await fastify.inject({ method: 'GET', url: '/apps/nobody/ui/widgets.js' });
+        expect(response.statusCode).toBe(404);
+    });
+
+    it('answers 503 for an app record without a running instance', async () => {
+        apps.set('backup-herp-app', { name: 'backup.herp.app' });
+        const response = await fastify.inject({ method: 'GET', url: '/apps/backup-herp-app/api/status' });
+        expect(response.statusCode).toBe(503);
+    });
+
+    it('follows an app that moved to another address', async () => {
+        const moved = await startApp();
+        apps.set('ordermanagement-herp-app', { name: 'ordermanagement.herp.app', host: '127.0.0.1', port: moved.port });
+        const response = await fastify.inject({ method: 'GET', url: '/apps/ordermanagement-herp-app/ui/index.html' });
+        expect(response.statusCode).toBe(200);
+        expect(response.json().path).toBe('/index.html');
+        await moved.close();
+    });
+});

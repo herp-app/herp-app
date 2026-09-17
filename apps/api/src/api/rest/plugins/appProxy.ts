@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyReply } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import * as Configs from '../../../serverconfig/index.js';
 import User from "../../../system/user/User.js";
 import AppService from "../../../system/apps/AppService.js";
@@ -13,16 +13,32 @@ declare module 'fastify' {
     }
   }
 
+/** The address an app is reachable at, when it has one. */
+export interface AppUpstream {
+    name: string;
+    host?: string;
+    port?: number | string;
+}
+
+/** Where the proxy looks an app up — the app service, or a fake in a spec. */
+export type AppLookup = (safeName: string) => AppUpstream | undefined;
+
+type AppRequest = FastifyRequest<{ Params: { app: string } }>;
+
 /**
  * A failed upstream request answers with reply-from's own status (502/503/504)
  * and a log line that names the app, the path and the error code — reply-from's
  * default hands the bare error to the error handler, which logs it without any
  * of that (often with an empty message when the client aborted the request).
  */
-function proxyErrorHandler(appName: string, upstream: string) {
+function proxyErrorHandler(lookup: AppLookup) {
     return (reply: FastifyReply, { error }: { error: Error }) => {
         const failure = error as Error & { code?: string; statusCode?: number };
         const status = failure.statusCode ?? 502;
+        const safeName = (reply.request as AppRequest).params.app;
+        const app = lookup(safeName);
+        const appName = app?.name ?? safeName;
+        const upstream = app ? upstreamOf(app) : "unknown";
         SystemLogMessageService.getInstance().log({
             message: `App proxy to "${appName}" (${upstream}) failed for ${reply.request.method} ${reply.request.url}: ${failure.code ?? failure.name}${failure.message ? ` — ${failure.message}` : ""}`,
             variant: status >= 500 ? "error" : "warning",
@@ -35,65 +51,71 @@ function proxyErrorHandler(appName: string, upstream: string) {
     };
 }
 
-export function pluginServiceProxy(fastify: FastifyInstance) {
+function upstreamOf(app: AppUpstream): string {
+    return `http://${app.host}:${app.port}`;
+}
 
-    const apps = AppService.getInstance().getApps();
+/** The apps as the service holds them NOW — an app installed after boot is in the list. */
+function lookupInAppService(): AppLookup {
+    return (safeName) => {
+        const app = AppService.getInstance().getApps().data.find((entry) => appSafeName(entry.name) === safeName);
+        return app ? { name: app.name, host: app.host, port: app.port } : undefined;
+    };
+}
 
-    for (const app of apps.data) {
-      const safeName = appSafeName(app.name);
+/**
+ * Proxies `/apps/<app>/ui/*` to an app's root and `/apps/<app>/api/*` to its `/api`.
+ *
+ * One route per kind, with the app as a wildcard: the upstream is looked up per request, so
+ * an app installed, re-registered or moved after the api came up is reached without a
+ * restart — registering a fixed upstream per app at boot left a fresh install unreachable
+ * until the next start. An unknown app answers 404, one without an instance yet 503.
+ */
+export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup = lookupInAppService()) {
 
-      // An app record without an instance (no host, no port — deployed as configuration
-      // before the app was ever installed here) has nothing to proxy to. Registering a proxy
-      // with `http://undefined:undefined` would throw and take the whole api down at boot.
-      if (!app.host || !app.port) {
-        console.warn(`App "${app.name}" has no host or port yet — no proxy registered until it is installed.`);
-        continue;
-      }
+    const kinds: Array<{ kind: "ui" | "api"; rewritePrefix: string; websocket: boolean }> = [
+        // UI proxy: maps /apps/<app>/ui/*  ->  http://<app>:<port>/*
+        { kind: "ui", rewritePrefix: "/", websocket: true },
+        // API proxy: maps /apps/<app>/api/*  ->  http://<app>:<port>/api/*
+        { kind: "api", rewritePrefix: "/api", websocket: false },
+    ];
 
-      // Public paths (all go through herp API / same origin)
-      const uiPath = `/apps/${safeName}/ui`;
-      const apiPath = `/apps/${safeName}/api`;
-
-      console.log("App available under", app.name, "UI:", uiPath, "API:", apiPath);
-
-
-      // UI proxy: maps /apps/<app>/ui/*  ->  http://<app>:<port>/*
-      fastify.register(FastifyProxy, {
-        upstream: `http://${app.host}:${app.port}`,
-        prefix: uiPath,
-        rewritePrefix: "/",
-        websocket: true,
-        http2: false,
-        replyOptions: {
-          onError: proxyErrorHandler(app.name, `http://${app.host}:${app.port}`),
-          rewriteRequestHeaders: (req, headers) => ({
-            ...headers,
-            "x-forwarded-host": req.headers.host ?? "",
-            "x-forwarded-proto": req.protocol ?? "http",
-            "x-forwarded-prefix": uiPath,
-            host: req.headers.host ?? headers.host,
-          }),
-        },
-      });
-
-      // API proxy: maps /apps/<app>/api/*  ->  http://<app>:<port>/api/*
-      fastify.register(FastifyProxy, {
-        upstream: `http://${app.host}:${app.port}`,
-        prefix: apiPath,
-        rewritePrefix: "/api",
-        http2: false,
-        replyOptions: {
-          onError: proxyErrorHandler(app.name, `http://${app.host}:${app.port}`),
-          rewriteRequestHeaders: (req, headers) => ({
-            ...headers,
-            "x-forwarded-host": req.headers.host ?? "",
-            "x-forwarded-proto": req.protocol ?? "http",
-            "x-forwarded-prefix": apiPath,
-            host: req.headers.host ?? headers.host,
-          }),
-        },
-      });
-
+    for (const { kind, rewritePrefix, websocket } of kinds) {
+        fastify.register(FastifyProxy, {
+            // No fixed upstream: `getUpstream` names it per request.
+            upstream: "",
+            prefix: `/apps/:app/${kind}`,
+            rewritePrefix,
+            websocket,
+            http2: false,
+            preHandler: (request, reply, done) => {
+                const safeName = (request as AppRequest).params.app;
+                const app = lookup(safeName);
+                if (!app) {
+                    reply.status(404).send({ message: `No app "${safeName}" is installed.` });
+                    return;
+                }
+                if (!app.host || !app.port) {
+                    reply.status(503).send({ message: `App "${app.name}" has no running instance yet.` });
+                    return;
+                }
+                done();
+            },
+            replyOptions: {
+                getUpstream: (request) => {
+                    const app = lookup((request as AppRequest).params.app);
+                    return app ? upstreamOf(app) : "";
+                },
+                onError: proxyErrorHandler(lookup),
+                rewriteRequestHeaders: (req, headers) => ({
+                    ...headers,
+                    "x-forwarded-host": req.headers.host ?? "",
+                    "x-forwarded-proto": req.protocol ?? "http",
+                    "x-forwarded-prefix": `/apps/${(req as AppRequest).params.app}/${kind}`,
+                    host: req.headers.host ?? headers.host,
+                }),
+            },
+        });
     }
 
 }
