@@ -1,5 +1,14 @@
 # api
 
+## 0.8.3
+
+### Patch Changes
+
+-   12ad70c: 👤 A workflow's app node forwards the job's user (its runAs, else the one who triggered it) to the app under `x-herp-caller`, and the app SDK hands it to the node's execute handler as `request.caller` — so what an app stores in a workflow run can name that user as its author instead of the app.
+-   14b0107: 👤 The app proxy forwards the authenticated user to the app under the `x-herp-caller` header (`APP_CALLER_HEADER` / `callerOf` in `herp-types/utils`), dropping whatever a client claimed under that name, so an app can act in the user's name — a calculation result names the user who asked for it as its author instead of the app.
+-   99284c0: 👤 A caller holding the createdFields override keeps the author it names even without read permission on the users entity: the field-level filter no longer strips the createdBy/updatedBy references for the missing read right, so an app writing in the asking user's name is not stamped as the author itself.
+-   99284c0: 👤 The versions and the "latest changes" name the record's author: a write whose author was set through the createdFields override (an app writing in the asking user's name, an import replaying the source's editor) is announced on the content bus with that author as the actor, not the acting account.
+
 ## 0.8.2
 
 ### Patch Changes
