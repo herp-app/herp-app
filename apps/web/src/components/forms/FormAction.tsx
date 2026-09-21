@@ -49,6 +49,12 @@ export type FormActionRef = {
     saved: (callback?: (success: boolean) => void) => void;
     validate: () => void;
     validateSync: () => FormError[];
+    /**
+     * Whether someone TYPED into this form — a field carries an edit mark. Only real input
+     * leaves one: a widget that writes silently (a default, a computed price) does not, so a
+     * form that was merely opened reads as untouched.
+     */
+    hasUserEdits: () => boolean;
 }
 
 const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
@@ -239,6 +245,7 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
         saved,
         validate,
         validateSync,
+        hasUserEdits: () => Object.values(renderedFields).some((field) => (field?.edits?.length ?? 0) > 0),
     }));
 
     if (ref) {

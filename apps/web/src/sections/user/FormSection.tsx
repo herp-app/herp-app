@@ -138,6 +138,14 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
         if (!updateEvent || updateEvent.payload?.content !== contentId) return;
         if (justSavedRef.current) return;
 
+        // Nothing typed here, nothing to lose: take the new data over silently. A workflow started
+        // from this form (an offer, a price run) writes the record it was opened on — prompting
+        // then would be a warning about changes nobody made.
+        if (actionRef.current && !actionRef.current.hasUserEdits()) {
+            void triggerReload();
+            return;
+        }
+
         setIsOutOfSync(true);
         addMessage({
             id: randomId(),
