@@ -311,6 +311,19 @@ export default class HerpApp<AppConfiguration = {}> {
         return this._app.node<TInputs, TOutputs, TConfig>(nodeConfiguration);
     }
 
+    /**
+     * Park a produced file and return the reference a node publishes as its
+     * output — the core's Add-asset node fetches the bytes from here, so a
+     * document never travels through the persisted job context and the app
+     * needs no asset permissions (see HerpAppFiles).
+     */
+    public file(
+        data: Parameters<HerpAppInstance["file"]>[0],
+        options: Parameters<HerpAppInstance["file"]>[1],
+    ): ReturnType<HerpAppInstance["file"]> {
+        return this._app.file(data, options);
+    }
+
     public async addon(addon: HerpAppAddon, options?: any) {
         this._addons.set(addon.constructor.name, addon);
         await addon.register(this, options);

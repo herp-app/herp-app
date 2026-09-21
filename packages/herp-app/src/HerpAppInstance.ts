@@ -3,6 +3,7 @@ import HerpConnect from "herp-connect";
 import HerpAppConfiguration from "./HerpAppConfiguration.js";
 import HerpAppTask from "./HerpAppTask.js";
 import HerpAppNode from "./HerpAppNode.js";
+import HerpAppFiles from "./HerpAppFiles.js";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyTypeProviderDefault } from "fastify";
 import type { IncomingMessage, Server, ServerResponse } from "http";
 
@@ -65,6 +66,13 @@ export default class HerpAppInstance {
 
     private _nodes: HerpAppNode[] = [];
 
+    private _files: HerpAppFiles;
+
+    /** Park files for the core to fetch — see {@link HerpAppFiles}. */
+    get files(): HerpAppFiles {
+        return this._files;
+    }
+
     get config() {
         return this._config;
     }
@@ -81,6 +89,10 @@ export default class HerpAppInstance {
             logger: false,
             pluginTimeout: 60000,
         });
+
+        // Before anything can start the server: the file route has to exist
+        // when fastify freezes its routing (see HerpAppFiles).
+        this._files = new HerpAppFiles(this);
 
         this._fastify.get('/install', (req, res) => {
             res.send(this._installationData);
@@ -206,6 +218,16 @@ export default class HerpAppInstance {
         const node = new HerpAppNode<TInputs, TOutputs, TConfig>(nodeConfiguration, this);
         this._nodes.push(node as unknown as HerpAppNode);
         return node;
+    }
+
+    /**
+     * Park a produced file and return the reference a node publishes as its
+     * output — `return { outputs: { pdf: await app.file(buffer, {...}) } }`.
+     * The bytes stay here until the core's Add-asset node fetches them, so
+     * the job context carries a handle instead of a document.
+     */
+    public file(data: Parameters<HerpAppFiles["park"]>[0], options: Parameters<HerpAppFiles["park"]>[1]) {
+        return this.files.park(data, options);
     }
 
     /** Signed resume POST completing an async node execution (see

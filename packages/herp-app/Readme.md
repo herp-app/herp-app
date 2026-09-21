@@ -151,6 +151,34 @@ underlying fastify instance for your own routes, `app.configuration` the config 
 by the mounted `configuration/config.json` — which is also where the core writes your credentials
 at install. Never commit that file with real values.
 
+## Handing a produced file to the core
+
+A node that produces a file (a rendered document, an export) parks it and publishes a small
+reference instead of the bytes:
+
+```ts
+const node = app.node({ name: "render", label: "Render document" });
+
+node.onExecute(async ({ inputs }) => {
+    const pdf = await renderSomething(inputs);          // Buffer or Readable
+    return { outputs: { pdf: await app.file(pdf, { filename: "offer.pdf", contentType: "application/pdf" }) } };
+});
+```
+
+The workflow then wires that output into the core's **Add asset** node
+(`workflow/data/addAsset`), which fetches the bytes from the app, stores them as an asset under
+the job's identity and optionally attaches the asset to a record's field. Two consequences worth
+knowing:
+
+- **The job context stays small.** It carries a handle, not a document, so a batch of renders does
+  not bloat job storage.
+- **The app needs no asset permissions.** The core does the writing, so nothing in the manifest has
+  to ask for `Asset` create.
+
+Parked files live on disk for 15 minutes by default (`ttlMs` to change it) and are served on the
+core-facing listener only, gated by a per-file token. They are dropped by expiry, never on read —
+the engine may re-execute a node after a runner reclaim, and that re-run has to find the same file.
+
 ## The Dockerfile contract
 
 `WORKDIR` is where the core looks: it reads `manifest.yml` and the shipped folders out of the
