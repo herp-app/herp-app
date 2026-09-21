@@ -96,6 +96,9 @@ export function documentTotals(positions: ReadonlyArray<IPositionForTotals>, pri
     let counted = 0;
 
     positions.forEach((position, index) => {
+        // A deleted position is still in the list when the document was loaded right after the
+        // delete — it left the document, so it leaves the sum.
+        if (position.deleted === true) return;
         // A position without a type is a plain line item (the widget's default).
         const type = typeof position.type === "string" && position.type.length > 0 ? position.type : "primary";
         if (!SUMMED_TYPES.has(type)) return;

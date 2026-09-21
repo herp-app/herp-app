@@ -68,6 +68,14 @@ describe("documentTotals", () => {
         ]);
     });
 
+    it("leaves a deleted position out of the totals", () => {
+        const totals = documentTotals([position(100, 0.19), { ...position(50, 0.19), deleted: true }]);
+
+        expect(totals.netTotal).toEqual({ amount: 100, unit: "EUR" });
+        expect(totals.counted).toBe(1);
+        expect(totals.warnings).toEqual([]);
+    });
+
     it("yields zero totals for an empty document", () => {
         expect(documentTotals([])).toEqual({
             priceMode: "net",
