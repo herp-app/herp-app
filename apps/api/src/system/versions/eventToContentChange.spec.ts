@@ -26,6 +26,18 @@ describe("eventToContentChange", () => {
         });
     });
 
+    it("yields no version for a write that asked for none", () => {
+        const input = eventToContentChange({
+            action: "update",
+            source: ["content", "om", "inquiry", "Content__om__inquiry.1"],
+            payload: {
+                content: "Content__om__inquiry.1",
+                data: { before: { offerTexts: null }, after: { offerTexts: "{}" }, actor: "User.7", skipVersion: true },
+            },
+        });
+        expect(input).toBeNull();
+    });
+
     it("maps a create event (no before)", () => {
         const input = eventToContentChange({
             action: "create",

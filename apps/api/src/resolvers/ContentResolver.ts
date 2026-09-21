@@ -859,8 +859,13 @@ class ContentResolver {
      * @return {*}  {Promise<Content>}
      * @memberof ContentResolver
      */
-    public async updateContent(args: {user: User, bundle: string, entity: string, id: string, content: Partial<IContent>, tenant?: string}): Promise<IValues> {
-        const {user, bundle, entity, id, content, tenant} = args;
+    public async updateContent(args: {
+        user: User, bundle: string, entity: string, id: string, content: Partial<IContent>, tenant?: string,
+        /** Record no version for this write (see IContentEvent.skipVersion) — for bookkeeping a
+         *  workflow writes back, never for an edit a user made. */
+        skipVersion?: boolean,
+    }): Promise<IValues> {
+        const {user, bundle, entity, id, content, tenant, skipVersion} = args;
         const bundleName = this._getBundleName(bundle);
         const permissionUpdate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
@@ -958,6 +963,7 @@ class ContentResolver {
             after: updatedContent.cloneValues(),
             actor: attributedActor(updatedContent.values as unknown as Record<string, unknown>, user),
             tenant,
+            ...(skipVersion ? { skipVersion: true } : {}),
         });
         return contentToReturnWithPermission;
     }

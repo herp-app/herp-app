@@ -29,6 +29,11 @@ export class UpdateContentNode extends WorkflowNodeType {
     public override readonly configurationSchema = {
         bundle: bundleBindingField(),
         entity: entityBindingField(),
+        skipVersion: field("skipVersion", "boolean", "Record no version", {
+            optional: true,
+            description: "The write leaves no version in the record's history — for bookkeeping the workflow "
+                + "writes back (totals, kept texts), not for changes a user should be able to trace",
+        }),
     };
 
     public override readonly inputSchema = {
@@ -58,6 +63,7 @@ export class UpdateContentNode extends WorkflowNodeType {
             user, bundle, entity, id,
             content: values as IValues,
             tenant: ambientTenant(context),
+            ...((config as { skipVersion?: unknown }).skipVersion === true ? { skipVersion: true } : {}),
         });
         // The resolver's tenant guard refuses silently (returns undefined).
         if (!content) {

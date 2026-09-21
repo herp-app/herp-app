@@ -20,6 +20,12 @@ export interface IContentEvent {
     actor?: string;
     /** Tenant of the content, when tenant-scoped. */
     tenant?: string;
+    /**
+     * The write asked for no version: bookkeeping a workflow writes back (texts it keeps, totals
+     * it restates) is not an edit anyone wants in the record's history. Only the Versions
+     * module reads it — triggers, sockets and search see the change as always.
+     */
+    skipVersion?: boolean;
 }
 
 /**
@@ -44,6 +50,7 @@ export function emitContentEvent(event: IContentEvent): void {
                 after: event.after,
                 actor: event.actor,
                 tenant: event.tenant,
+                ...(event.skipVersion ? { skipVersion: true } : {}),
             },
         },
     });

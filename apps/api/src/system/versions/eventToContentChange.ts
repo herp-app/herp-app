@@ -13,6 +13,8 @@ export interface IContentChangeData {
     actor?: string;
     /** Tenant of the changed content, when tenant-scoped. */
     tenant?: string;
+    /** The write asked for no version (see IContentEvent.skipVersion). */
+    skipVersion?: boolean;
 }
 
 /** A minimal, transport-agnostic view of the EventLog shape we consume. */
@@ -45,6 +47,8 @@ export function eventToContentChange(event: IContentEventLike): IContentChangeIn
     if (!parentHid) return null;
 
     const data = (event.payload?.data ?? {}) as IContentChangeData;
+    // A write that asked for no version leaves no trace in the history.
+    if (data.skipVersion === true) return null;
 
     return {
         action: action as VersionAction,
