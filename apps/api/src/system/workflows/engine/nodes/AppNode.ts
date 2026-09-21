@@ -13,6 +13,25 @@ const DEFAULT_TIMEOUT_MS = 30_000;
 const isPlainObject = (v: unknown): v is Record<string, unknown> =>
     typeof v === "object" && v !== null && !Array.isArray(v);
 
+/** Longest app error text carried into a job's failure — the job error is a
+ *  one-line summary, not a log. */
+const MAX_REASON_LENGTH = 300;
+
+/**
+ * The reason an app gave for a failed node request: fastify's error body
+ * (`{ message }`), an `{ error }` body, or a plain-text answer. Undefined when
+ * the body says nothing readable.
+ */
+export function appErrorReason(body: unknown): string | undefined {
+    let reason: unknown;
+    if (isPlainObject(body)) reason = body.message ?? body.error;
+    else if (typeof body === "string") reason = body;
+    if (typeof reason !== "string") return undefined;
+    const trimmed = reason.trim();
+    if (trimmed.length === 0) return undefined;
+    return trimmed.length > MAX_REASON_LENGTH ? `${trimmed.slice(0, MAX_REASON_LENGTH)}…` : trimmed;
+}
+
 /**
  * Generic executor for app-provided node types: one instance per
  * app `node` endpoint, registered dynamically from the app
@@ -125,8 +144,12 @@ export class AppNode extends WorkflowNodeType {
             // HTTP error or timeout → the node fails with a clear message.
             if (Axios.isAxiosError(e)) {
                 const status = e.response?.status;
+                // The app's own reason ("Gotenberg is not reachable", "template has no blocks")
+                // is the part an author can act on — a bare status code sends them to the
+                // app's container logs instead.
+                const reason = appErrorReason(e.response?.data);
                 throw new Error(status !== undefined
-                    ? `App node request to ${url} failed with HTTP ${status}`
+                    ? `App node request to ${url} failed with HTTP ${status}${reason ? `: ${reason}` : ""}`
                     : `App node request to ${url} failed: ${e.message}`);
             }
             throw e;
