@@ -35,7 +35,7 @@ RUN pnpm --filter herp-app-ordermanagement... build
 # is removed first and relinked from the store.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     find . -name node_modules -type d -prune -exec rm -rf {} + \
- && pnpm install --prod --offline --no-frozen-lockfile --filter herp-app-ordermanagement...
+ && pnpm install --prod --no-frozen-lockfile --filter herp-app-ordermanagement...
 
 FROM node:24-alpine AS runtime
 

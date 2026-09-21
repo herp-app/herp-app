@@ -1,5 +1,19 @@
 # api
 
+## 0.8.4
+
+### Patch Changes
+
+-   🧯 A failed app node names the reason the app gave ("Gotenberg is not reachable") instead of only its status code, so a job error says what to fix.
+-   🪟 An ask-user node chooses how wide its dialog opens — small, medium, large or full width, each still yielding to a smaller screen — so a form with wide content stops scrolling sideways.
+-   def7b59: 🔐 An app's consent digest no longer depends on the order the package's keys arrive in, so an app installed from its own endpoint and deployed as a managed container verifies against its image instead of being refused with "does not hash to the recorded consent". A consent recorded under the previous digest no longer verifies: install or update the app once through the UI, which records the current one.
+-   🔤 The machine-name widget can be told which field it derives from (`sourceField`, `label` as before), so an entity that names its readable title differently fills its key field too.
+-   📎 A workflow can file a produced document: the new Add-asset node stores a file as an asset and attaches it to a record's field, taking an app node's file reference, an inline payload or an existing asset — and an app hands its document over without the bytes travelling through the persisted job context.
+-   📎 `app.file()` parks a produced file and returns the reference a node publishes, so the core's Add-asset node fetches the bytes and the app needs no asset permissions of its own.
+-   🏢 Reads can name a tenant (`X-Tenant`), cache key included, so an app acting for a job looks up that job's records instead of the default tenant's.
+-   🧰 A new "Setup" persona holds what admins set up — document templates, stationery, carriers, AI tasks — with its own menu and dashboard, so apps dock their configuration areas there and the Administration menu stays about running the installation.
+-   🕰️ The update node can write without recording a version, so totals and texts a workflow writes back stay out of a record's history while triggers, clients and search still see the change.
+
 ## 0.8.3
 
 ### Patch Changes

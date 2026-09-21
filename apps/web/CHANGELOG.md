@@ -1,5 +1,15 @@
 # web
 
+## 0.8.4
+
+### Patch Changes
+
+-   🪟 An ask-user node chooses how wide its dialog opens — small, medium, large or full width, each still yielding to a smaller screen — so a form with wide content stops scrolling sideways.
+-   🔄 A form nobody typed into takes an outside change over silently instead of warning that local changes will be lost — a workflow started from the open record no longer warns about changes nobody made.
+-   🔤 The machine-name widget can be told which field it derives from (`sourceField`, `label` as before), so an entity that names its readable title differently fills its key field too.
+-   📎 A workflow can file a produced document: the new Add-asset node stores a file as an asset and attaches it to a record's field, taking an app node's file reference, an inline payload or an existing asset — and an app hands its document over without the bytes travelling through the persisted job context.
+-   🧰 A new "Setup" persona holds what admins set up — document templates, stationery, carriers, AI tasks — with its own menu and dashboard, so apps dock their configuration areas there and the Administration menu stays about running the installation.
+
 ## 0.8.3
 
 ## 0.8.2

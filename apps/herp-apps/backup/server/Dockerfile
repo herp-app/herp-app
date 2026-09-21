@@ -34,7 +34,7 @@ RUN pnpm --filter herp-app-backup... build
 # is removed first and relinked from the store.
 RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     find . -name node_modules -type d -prune -exec rm -rf {} + \
- && pnpm install --prod --offline --no-frozen-lockfile --filter herp-app-backup...
+ && pnpm install --prod --no-frozen-lockfile --filter herp-app-backup...
 
 FROM node:24-alpine AS runtime
 
