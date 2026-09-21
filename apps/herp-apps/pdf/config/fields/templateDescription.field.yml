@@ -1,0 +1,8 @@
+_hid: Field__string.6aacee821a9b0686fc61bfdb
+type: field
+fieldType: string
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: templateDescription
+label: Description
+optional: true
+defaultInputWidget: FieldWidget.6aacee83c86fdce17dcd0b51

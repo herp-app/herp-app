@@ -1,0 +1,19 @@
+_hid: Entity.6aaceb5a2e8a7c9838be9b99
+type: entity
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: pdfTemplate
+label: PDF Template
+description: A document template the createPdf workflow node renders
+defaultReferenceLabel: '{{context(referencedContent:/templateName;defaultValue:-)}}'
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  templateName: Field__string.6aacee81c93ee2054f7924a9
+  templateKey: Field__string.6ab0b6ce26a0fe7ee5b79b4b
+  templateDescription: Field__string.6aacee821a9b0686fc61bfdb
+  templateDocument: Field__string.6aacee82824ccefcc08fffab
+  templateActive: Field__boolean.6aacee826a97754200f4462e
+  templateStationery: Field__string.6ab0dd9fa6ee3a7ff779bab4

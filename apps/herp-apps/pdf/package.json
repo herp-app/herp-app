@@ -1,0 +1,46 @@
+{
+    "name": "herp-app-pdf",
+    "version": "0.1.5",
+    "description": "Renders documents from JSON templates to PDF (html via Chromium) and hands the file to the workflow.",
+    "main": "build/index.js",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "dev": "tsx watch src/index.ts",
+        "build": "tsc -p tsconfig.json && pnpm run build:widgets",
+        "start": "node build/index.js",
+        "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
+        "type-check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.widgets.json --noEmit",
+        "dev:widgets": "vite build --watch -c vite.widgets.config.ts",
+        "build:widgets": "vite build -c vite.widgets.config.ts"
+    },
+    "author": "Johannes Hoffmann",
+    "license": "",
+    "devDependencies": {
+        "@emotion/react": "^11.10.0",
+        "@emotion/styled": "^11.10.0",
+        "@jest/globals": "^30.4.1",
+        "@mui/material": "^5.18.0",
+        "@types/jest": "^30.0.0",
+        "@types/node": "^24.1.0",
+        "@types/react": "^18.3.15",
+        "@vitejs/plugin-react": "^5.0.4",
+        "jest": "^30.2.0",
+        "react": "^18.3.1",
+        "ts-jest": "^29.4.0",
+        "tsx": "^4.21.0",
+        "typescript": "~5.9.2",
+        "vite": "^7.1.11"
+    },
+    "dependencies": {
+        "@napi-rs/canvas": "^1.0.2",
+        "fastify": "^5.5.0",
+        "herp-app": "workspace:*",
+        "herp-connect": "workspace:*",
+        "herp-expressions": "workspace:*",
+        "herp-types": "workspace:*",
+        "herp-widget": "workspace:*",
+        "pdf-lib": "^1.17.1",
+        "pdfjs-dist": "^6.1.200"
+    }
+}

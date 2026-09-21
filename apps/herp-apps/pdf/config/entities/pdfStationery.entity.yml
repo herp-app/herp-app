@@ -1,0 +1,20 @@
+_hid: Entity.6ab0b6cdc431e5c3ab9880c4
+type: entity
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: pdfStationery
+label: Stationery
+description: What every page of a document is printed on — designed here, or an uploaded PDF
+defaultReferenceLabel: '{{context(referencedContent:/stationeryName;defaultValue:-)}}'
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  stationeryName: Field__string.6ab0b6ce56bdf5474558a1cf
+  stationeryKey: Field__string.6ab0b6cebe92ca130bc97f7c
+  stationeryFirstDocument: Field__string.6ab0b6ce76ae27b6ff9422ba
+  stationeryFollowingDocument: Field__string.6ab0b6cf97e593f7e609b568
+  stationeryLetterheadFirst: Field__asset.6ab0b6cf934f133a4693a9ad
+  stationeryLetterheadFollowing: Field__asset.6ab0b6cfaf89b655bd7576ae
+  stationeryActive: Field__boolean.6ab0b6cf49cbab6654999a58

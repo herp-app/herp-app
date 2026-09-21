@@ -1,0 +1,77 @@
+# Stationery: what is printed UNDER every document — logo, sender line, footer, fold marks. Its own
+# record so several templates share one, and so each tenant keeps its own under the same key.
+---
+_hid: Field__string.6ab0b6ce56bdf5474558a1cf
+type: field
+fieldType: string
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: stationeryName
+label: Name
+optional: false
+
+---
+_hid: Field__string.6ab0b6cebe92ca130bc97f7c
+type: field
+fieldType: string
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: stationeryKey
+label: Key
+description: Machine name a template refers to this stationery by (e.g. "default"); unique per tenant.
+optional: false
+defaultInputWidget: FieldWidget.6ab0dd9f6ee0208c1eb880a1
+
+---
+# Designed rather than uploaded: the same block model as a document template, rendered to the pages
+# the document is printed on. An uploaded PDF below wins when there is one.
+_hid: Field__string.6ab0b6ce76ae27b6ff9422ba
+type: field
+fieldType: string
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: stationeryFirstDocument
+label: First page
+description: The first page as JSON (page, styles, blocks, css) — where the logo and the address window are.
+optional: true
+defaultInputWidget: FieldWidget.6aacee83c86fdce17dcd0b51
+
+---
+_hid: Field__string.6ab0b6cf97e593f7e609b568
+type: field
+fieldType: string
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: stationeryFollowingDocument
+label: Following pages
+description: Pages 2ff as JSON; empty means the first page's stationery is used throughout.
+optional: true
+defaultInputWidget: FieldWidget.6aacee83c86fdce17dcd0b51
+
+---
+_hid: Field__asset.6ab0b6cf934f133a4693a9ad
+type: field
+fieldType: asset
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: stationeryLetterheadFirst
+label: First page (PDF)
+description: An uploaded stationery PDF for page 1; it wins over the designed first page.
+optional: true
+assetType: AssetType.6b0000000000000000000121
+
+---
+_hid: Field__asset.6ab0b6cfaf89b655bd7576ae
+type: field
+fieldType: asset
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: stationeryLetterheadFollowing
+label: Following pages (PDF)
+description: An uploaded stationery PDF for pages 2ff; it wins over the designed following pages.
+optional: true
+assetType: AssetType.6b0000000000000000000121
+
+---
+_hid: Field__boolean.6ab0b6cf49cbab6654999a58
+type: field
+fieldType: boolean
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: stationeryActive
+label: Active
+optional: false
+defaultValue: true

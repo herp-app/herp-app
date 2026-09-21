@@ -1,0 +1,11 @@
+# Which stationery this template prints on. By KEY, not by record: stationery is tenant-scoped, and
+# the same template serves every tenant. Several templates share one key — an installation usually
+# has a single "default" per tenant, and only a document that needs different paper names another.
+_hid: Field__string.6ab0dd9fa6ee3a7ff779bab4
+type: field
+fieldType: string
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: templateStationery
+label: Stationery key
+description: Key of the stationery to print on (e.g. "default"); empty means plain white paper.
+optional: true

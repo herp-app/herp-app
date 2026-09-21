@@ -1,0 +1,51 @@
+---
+_hid: Menu.6ab0b6d1a143c8c299176f9c
+type: menu
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: pdfStationery
+label: Stationery
+tooltip: The pages documents are printed on
+icon: description
+parent: Menu.6ab0bc48bef18e1be76c2720
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6ab0b6d0bb2329593a249f13
+  link: View.6ab0b6d05dc4321726641c63
+
+---
+_hid: Menu.6ab0b6d0bb2329593a249f12
+type: menu
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: add_pdf_stationery
+label: Add
+icon: add
+parent: Menu.6ab0b6d1a143c8c299176f9c
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6ab0b6d03af539523ae23e19
+  link: Form.6ab0b6cfb606597f5748ab98
+
+---
+_hid: Menu.6ab0b6d03af539523ae23e18
+type: menu
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: edit_pdf_stationery
+label: Edit
+icon: edit
+parent: Menu.6ab0b6d1a143c8c299176f9c
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6ab0b6d0d1d93a4971e6bde2
+  edit: Form.6ab0b6cfb606597f5748ab98
+
+---
+_hid: Menu.6ab0b6d0d1d93a4971e6bde1
+type: menu
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: delete_pdf_stationery
+label: Delete
+icon: delete
+parent: Menu.6ab0b6d1a143c8c299176f9c
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6ab0b6d1a143c8c299176f9d
+  delete: Entity.6ab0b6cdc431e5c3ab9880c4

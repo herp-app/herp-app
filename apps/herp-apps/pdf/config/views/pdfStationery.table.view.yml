@@ -1,0 +1,20 @@
+_hid: View.6ab0b6d05dc4321726641c63
+type: view
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: pdfStationery
+label: Stationery
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6ab0b6ce56bdf5474558a1cf
+      - sortable: true
+        field: Field__string.6ab0b6cebe92ca130bc97f7c
+      - sortable: true
+        field: Field__boolean.6ab0b6cf49cbab6654999a58
+    rowActions:
+      - Menu.6ab0b6d03af539523ae23e18
+      - Menu.6ab0b6d0d1d93a4971e6bde1
+entity: Entity.6ab0b6cdc431e5c3ab9880c4
+actions:
+  - Menu.6ab0b6d0bb2329593a249f12

@@ -1,0 +1,14 @@
+# The template itself: the JSON block model (page, styles, blocks, css).
+#
+# Stored as text until the block designer exists — a string field with a textarea is honest about
+# that, and it keeps the document diffable and hand-editable in the meantime. The renderer parses
+# it, so a broken document fails at render time with its own message.
+_hid: Field__string.6aacee82824ccefcc08fffab
+type: field
+fieldType: string
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: templateDocument
+label: Template document
+optional: false
+description: The template as JSON (page, styles, blocks, css)
+defaultInputWidget: FieldWidget.6aacee83c86fdce17dcd0b51

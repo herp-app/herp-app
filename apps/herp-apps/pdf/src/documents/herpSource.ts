@@ -1,0 +1,170 @@
+import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
+import type { IDocumentSource, IStationery, ITemplateRef } from "./documentService.js";
+import type { IPdfTemplate } from "../template/types.js";
+
+/**
+ * The herp side of the document service: template and stationery documents out
+ * of this app's own bundle, asset bytes for the images and letterheads it
+ * inlines.
+ *
+ * Deliberately the ONLY thing this app reads. Record data arrives as a node
+ * input from the workflow's fetch node, so the app needs no permission on
+ * anyone's business data and stays free of domain knowledge.
+ *
+ * Everything is read IN THE JOB'S TENANT. Templates and stationery are normal
+ * tenant-scoped records, and a template is selected by KEY: one workflow then
+ * serves every tenant, each with its own layout, texts and letterhead under
+ * the same key. A tenant without one falls back to the default tenant's, so a
+ * shared template stays possible.
+ */
+
+/** Read options of a tenant-scoped read. */
+interface IReadOptions {
+    tenant?: string;
+}
+
+/** The slices of herp-connect this source needs (mockable in specs). */
+export interface ITemplateClient {
+    getRaw<T extends IValues>(id: string, query?: RestApiQueryString, options?: IReadOptions): Promise<T>;
+    listRaw<T extends IValues>(bundle: string, entity: string, params?: RestApiQueryString, options?: IReadOptions): Promise<IListResponse<T>>;
+}
+export interface IBinaryClient {
+    getBinary(path: string, options?: IReadOptions): Promise<{ data: Buffer; contentType?: string }>;
+}
+
+const BUNDLE = "pdf";
+const TEMPLATE_ENTITY = "pdfTemplate";
+const STATIONERY_ENTITY = "pdfStationery";
+
+/** Fields of `pdfTemplate` (see config/fields/). */
+const TEMPLATE_FIELD = "templateDocument";
+const TEMPLATE_KEY_FIELD = "templateKey";
+const TEMPLATE_ACTIVE_FIELD = "templateActive";
+const TEMPLATE_STATIONERY_FIELD = "templateStationery";
+
+/** Fields of `pdfStationery`. */
+const STATIONERY_KEY_FIELD = "stationeryKey";
+const STATIONERY_ACTIVE_FIELD = "stationeryActive";
+const STATIONERY_FIRST_DOCUMENT = "stationeryFirstDocument";
+const STATIONERY_FOLLOWING_DOCUMENT = "stationeryFollowingDocument";
+const STATIONERY_FIRST_ASSET = "stationeryLetterheadFirst";
+const STATIONERY_FOLLOWING_ASSET = "stationeryLetterheadFollowing";
+
+const ASSET_PREFIX = "Content__system__assets.";
+
+/** An asset field's value as a hid — populated or not. */
+function assetHidOf(value: unknown): string | undefined {
+    if (typeof value === "string" && value.length > 0) return value;
+    if (value && typeof value === "object") {
+        const hid = (value as { _hid?: unknown })._hid;
+        if (typeof hid === "string" && hid.length > 0) return hid;
+    }
+    return undefined;
+}
+
+function safeParse(value: string): unknown {
+    try {
+        return JSON.parse(value);
+    } catch {
+        return undefined;
+    }
+}
+
+/** A stored document: parsed when it travelled as text (hand-edited yml, an import). */
+function readDocument(value: unknown): IPdfTemplate | undefined {
+    const parsed = typeof value === "string" ? safeParse(value) : value;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
+    return parsed as IPdfTemplate;
+}
+
+/** One page kind of a stationery record: an upload, a designed document, or nothing. */
+function stationeryPage(asset: unknown, document: unknown): { asset?: string; document?: IPdfTemplate } {
+    const hid = assetHidOf(asset);
+    const parsed = readDocument(document);
+    return {
+        ...(hid ? { asset: hid } : {}),
+        ...(parsed && Array.isArray(parsed.blocks) ? { document: parsed } : {}),
+    };
+}
+
+export class HerpDocumentSource implements IDocumentSource {
+
+    constructor(private readonly _content: ITemplateClient, private readonly _rest: IBinaryClient) {}
+
+    public async template(ref: ITemplateRef, tenant?: string): Promise<IPdfTemplate> {
+        const record = ref.hid
+            ? await this._content.getRaw(ref.hid, undefined, { tenant })
+            : await this._byKey(TEMPLATE_ENTITY, TEMPLATE_KEY_FIELD, TEMPLATE_ACTIVE_FIELD, ref.key ?? "", tenant);
+        const name = ref.hid ?? `${TEMPLATE_KEY_FIELD} "${ref.key}"`;
+        if (!record) throw new Error(`No active template ${name} in this tenant`);
+        const template = readDocument(record[TEMPLATE_FIELD]);
+        if (!template) throw new Error(`Template ${name} carries no readable template document`);
+        // Told apart on purpose: broken JSON is a different mistake from a
+        // document that parses but has nothing to print.
+        if (!Array.isArray(template.blocks)) throw new Error(`Template ${name} has no blocks`);
+        return withRecordStationery(template, record);
+    }
+
+    public async stationery(key: string, tenant?: string): Promise<IStationery | undefined> {
+        const record = await this._byKey(STATIONERY_ENTITY, STATIONERY_KEY_FIELD, STATIONERY_ACTIVE_FIELD, key, tenant);
+        if (!record) return undefined;
+        return {
+            first: stationeryPage(record[STATIONERY_FIRST_ASSET], record[STATIONERY_FIRST_DOCUMENT]),
+            // Empty means "same as the first page" — the service falls back to it.
+            following: stationeryPage(record[STATIONERY_FOLLOWING_ASSET], record[STATIONERY_FOLLOWING_DOCUMENT]),
+        };
+    }
+
+    public async asset(hid: string, preview: boolean, tenant?: string): Promise<{ data: Buffer; contentType: string } | undefined> {
+        const id = hid.startsWith(ASSET_PREFIX) ? hid.slice(ASSET_PREFIX.length) : hid;
+        try {
+            const result = await this._rest.getBinary(`/assets/${id}/${preview ? "preview" : "blob"}`, { tenant });
+            return { data: result.data, contentType: result.contentType ?? "application/octet-stream" };
+        } catch {
+            // A single unreadable image must not cost the document; the
+            // renderer leaves it out. The letterhead is the exception and
+            // fails in the document service, where that decision belongs.
+            return undefined;
+        }
+    }
+
+
+    /**
+     * The active record of `key` in this tenant, else the default tenant's.
+     *
+     * The fallback is what makes a shared template possible: an installation keeps one "offer" in
+     * its default tenant, and only a tenant that wants a different one creates its own.
+     */
+    private async _byKey(
+        entity: string,
+        keyField: string,
+        activeField: string,
+        key: string,
+        tenant?: string,
+    ): Promise<IValues | undefined> {
+        if (key.length === 0) return undefined;
+        const params: RestApiQueryString = {
+            filter: JSON.stringify({ fields: { [keyField]: { $eq: key }, [activeField]: { $ne: false } } }),
+            limit: 1,
+        };
+        const own = await this._content.listRaw(BUNDLE, entity, params, { tenant });
+        if (own.data[0]) return own.data[0];
+        if (!tenant) return undefined;
+        const shared = await this._content.listRaw(BUNDLE, entity, params);
+        return shared.data[0];
+    }
+}
+
+
+/**
+ * What the RECORD says about the paper wins over what the JSON says: the
+ * stationery key is what an author picks in the form, so a stale key in the
+ * document must not shadow it.
+ */
+function withRecordStationery(template: IPdfTemplate, record: IValues): IPdfTemplate {
+    const key = typeof record[TEMPLATE_STATIONERY_FIELD] === "string"
+        ? (record[TEMPLATE_STATIONERY_FIELD] as string).trim()
+        : "";
+    if (key.length === 0) return template;
+    return { ...template, page: { ...template.page, stationery: key } };
+}

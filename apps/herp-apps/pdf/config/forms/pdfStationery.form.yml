@@ -1,0 +1,54 @@
+_hid: Form.6ab0b6cfb606597f5748ab98
+type: form
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: pdfStationeryForm
+label: Stationery
+description: Design the pages documents are printed on, or upload them as PDF
+entity: Entity.6ab0b6cdc431e5c3ab9880c4
+layouts:
+  - layout: Layout.69bbb7886e7748fad098bdf1
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ab0b6ce56bdf5474558a1cf
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ab0b6cebe92ca130bc97f7c
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ab0b6ce76ae27b6ff9422ba
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6ab0b6cf97e593f7e609b568
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__boolean.6ab0b6cf49cbab6654999a58
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__asset.6ab0b6cf934f133a4693a9ad
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__asset.6ab0b6cfaf89b655bd7576ae
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671

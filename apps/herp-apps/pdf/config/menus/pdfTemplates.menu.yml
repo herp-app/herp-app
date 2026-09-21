@@ -1,0 +1,52 @@
+# The sidebar entry of the app and the row actions of its table.
+---
+_hid: Menu.6aaceec48a9a8b43d3207168
+type: menu
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: pdfTemplates
+label: PDF Templates
+tooltip: Document templates the createPdf workflow node renders
+icon: picture_as_pdf
+parent: Menu.6ab0bc48bef18e1be76c2720
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6aaceec465dfb789257c49b7
+  link: View.6aacee82d270f48372460b52
+
+---
+_hid: Menu.6aacee83b02e3caa4cbc064e
+type: menu
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: add_pdf_template
+label: Add
+icon: add
+parent: Menu.6aaceec48a9a8b43d3207168
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6aaceec5669a4981bfa1d62a
+  link: Form.6aacee82c2ead54f623189c4
+
+---
+_hid: Menu.6aacee837bc8dc2d4a32390f
+type: menu
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: edit_pdf_template
+label: Edit
+icon: edit
+parent: Menu.6aaceec48a9a8b43d3207168
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6aaceec5258e24da2fc2a0bb
+  edit: Form.6aacee82c2ead54f623189c4
+
+---
+_hid: Menu.6aacee83ee5638c390dc06b9
+type: menu
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: delete_pdf_template
+label: Delete
+icon: delete
+parent: Menu.6aaceec48a9a8b43d3207168
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.6aaceec5a41eb078475cfecd
+  delete: Entity.6aaceb5a2e8a7c9838be9b99

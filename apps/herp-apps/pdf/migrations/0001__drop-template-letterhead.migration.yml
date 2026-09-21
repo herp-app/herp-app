@@ -1,0 +1,20 @@
+# 0.1.5 took the letterhead uploads off the template: what a document is printed on is the
+# stationery's business now. Shipped config is merged, never deleted — a removed field would
+# otherwise stay in every installation that once had it — so the removal travels as a migration.
+#
+# The version places this in the update path: the core applies what lies above the installed
+# version up to the new one. A fresh installation never runs it, there is nothing to remove.
+bundle: pdf
+version: 0.1.5
+label: Drop the letterhead uploads from PDF templates
+operations:
+  - action: removeField
+    params:
+      entity: pdfTemplate
+      bundle: pdf
+      name: templateLetterheadFirst
+  - action: removeField
+    params:
+      entity: pdfTemplate
+      bundle: pdf
+      name: templateLetterheadFollowing

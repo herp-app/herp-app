@@ -1,0 +1,22 @@
+_hid: View.6aacee82d270f48372460b52
+type: view
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: pdfTemplates
+label: PDF Templates
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6aacee81c93ee2054f7924a9
+      - sortable: true
+        field: Field__string.6ab0b6ce26a0fe7ee5b79b4b
+      - sortable: true
+        field: Field__string.6aacee821a9b0686fc61bfdb
+      - sortable: true
+        field: Field__boolean.6aacee826a97754200f4462e
+    rowActions:
+      - Menu.6aacee837bc8dc2d4a32390f
+      - Menu.6aacee83ee5638c390dc06b9
+entity: Entity.6aaceb5a2e8a7c9838be9b99
+actions:
+  - Menu.6aacee83b02e3caa4cbc064e

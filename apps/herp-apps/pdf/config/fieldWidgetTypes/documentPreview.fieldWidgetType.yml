@@ -1,0 +1,59 @@
+# App-provided widget type: the web app loads the component from this app's bundle (see
+# packages/herp-widget). Meant for an ask-user step before "Create PDF": it shows the document with the
+# slots its template marks as editable, and stores what is typed there as the field value (a JSON
+# object of slot → text) for the createPdf node's `overrides` input.
+#
+# Besides the settings below, a workflow puts the RECORD into the widget's configuration as `data`
+# (`data: '{{context(nodes:/<fetch>/content;)}}'`) — the ask-user step resolves it per run, so the
+# preview shows exactly what the pdf will get.
+_hid: FieldWidgetType.6aad2fe9c2d8d202fd6368f5
+type: fieldWidgetType
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: documentPreview
+label: Document preview
+description: "Preview of a PDF template with its editable texts; the edits become the field's value."
+widgetType: input
+forFieldsOf: Field__string
+source:
+  app: App.6aaceb5911d9cad223cae548
+  entry: widgets/widgets.js
+  export: documentPreview
+configurationSchema:
+  templateKey:
+    _hid: Field__string.6ab0b7d85c15f284cee78520
+    type: field
+    fieldType: string
+    bundle: Bundle.6aaceb5a06354c0158ed3599
+    name: templateKey
+    label: Template key
+    description: Machine name of the template; it is read in the tenant given below.
+    optional: true
+  tenant:
+    _hid: Field__string.6ab0b7d846c2e769cb72ff31
+    type: field
+    fieldType: string
+    bundle: Bundle.6aaceb5a06354c0158ed3599
+    name: tenant
+    label: Tenant
+    description: "Tenant the template and its stationery are read in (a workflow passes {{context(trigger:/tenant;)}})."
+    optional: true
+  template:
+    _hid: Field__reference.6aad2feae8562b4081270e89
+    type: field
+    fieldType: reference
+    bundle: Bundle.6aaceb5a06354c0158ed3599
+    name: template
+    label: Template (pinned)
+    optional: true
+    description: One exact template record instead of the key — it belongs to a single tenant.
+    reference:
+      type: Content__pdf__pdfTemplate
+  appName:
+    _hid: Field__string.6aad2fe982e30dfb6c20621c
+    type: field
+    fieldType: string
+    bundle: Bundle.6aaceb5a06354c0158ed3599
+    name: appName
+    label: App
+    description: Name of the rendering app (defaults to pdf.herp.app).
+    optional: true

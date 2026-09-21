@@ -1,0 +1,8 @@
+_hid: Field__string.6aacee81c93ee2054f7924a9
+type: field
+fieldType: string
+bundle: Bundle.6aaceb5a06354c0158ed3599
+name: templateName
+label: Name
+optional: false
+description: What this template produces, e.g. "Offer" or "Order confirmation"
