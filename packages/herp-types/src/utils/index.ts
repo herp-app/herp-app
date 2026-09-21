@@ -2,7 +2,7 @@ export { generateFieldState } from "./generateFieldState.js";
 export type { GenerateFieldStateConfig } from "./generateFieldState.js";
 export { schemaRunner } from "./schemaRunner.js";
 export { appSafeName } from "./appSafeName.js";
-export { APP_CALLER_HEADER, callerOf } from "./appCaller.js";
+export { APP_CALLER_HEADER, TENANT_HEADER, callerOf } from "./appCaller.js";
 export { ITEM_HID_TYPE, itemHidOf, newItemHid } from "./itemHid.js";
 export { decodeDataUri, isAppFileReference, isFileReference, isInlineFileReference } from "./fileReference.js";
 

@@ -12,3 +12,6 @@ export function callerOf(headers: Record<string, string | Array<string> | undefi
     const single = Array.isArray(value) ? value[0] : value;
     return typeof single === "string" && single !== "" ? single : undefined;
 }
+
+/** Header naming the tenant a request reads or writes in; absent = the installation's default. */
+export const TENANT_HEADER = "x-tenant";

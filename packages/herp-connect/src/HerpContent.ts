@@ -1,4 +1,5 @@
 import { IBulkDryRunResult, IBulkOperationRequest, IBulkOperationStartResponse, IListResponse, IValues, RestApiQueryString } from "herp-types";
+import type { RestReadOptions } from "./api/HerpRestApi.js";
 import HerpConnect from "./HerpConnect.js";
 import { getHidData } from "./utils.js";
 import BaseCollection from "./sdk/BaseCollection.js";
@@ -38,17 +39,17 @@ export default class HerpContent {
        /**
      * Get a List of Content
      */
-    public async listRaw<T extends IValues>(bundle: string, entity: string, params?: RestApiQueryString): Promise<IListResponse<T>> {
+    public async listRaw<T extends IValues>(bundle: string, entity: string, params?: RestApiQueryString, options?: RestReadOptions): Promise<IListResponse<T>> {
         const path = `/content/${bundle}/${entity}`;
-        const result = await this._connector.rest.get<IListResponse<T>>(path, params);
+        const result = await this._connector.rest.get<IListResponse<T>>(path, params, options);
         return result.data;
     }
 
     
-    public async getRaw<T extends IValues>(id: string, querySettings?: RestApiQueryString): Promise<T> {
+    public async getRaw<T extends IValues>(id: string, querySettings?: RestApiQueryString, options?: RestReadOptions): Promise<T> {
         const {bundle, entity} = getHidData(id);
         const path = `/content/${bundle}/${entity}/${id}`;
-        const result = await this._connector.rest.get<T>(path, querySettings);
+        const result = await this._connector.rest.get<T>(path, querySettings, options);
         return result.data;
     }
 

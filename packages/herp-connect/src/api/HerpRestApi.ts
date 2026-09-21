@@ -2,7 +2,19 @@ import { ConnectionDetails } from "../HerpConnect.js";
 import axios, { type AxiosResponse } from "axios";
 import * as Crypto from "node:crypto";
 import { RestApiQueryString } from "herp-types";
+import { TENANT_HEADER } from "herp-types/utils";
 import NodeCache from "node-cache";
+
+/** Read options shared by the fetching calls. */
+export type RestReadOptions = {
+    /** Read in this tenant instead of the installation's default one. */
+    tenant?: string;
+};
+
+/** The tenant header of a read, or nothing when it reads the default tenant. */
+function tenantHeader(options?: RestReadOptions): Record<string, string> {
+    return options?.tenant ? { [TENANT_HEADER]: options.tenant } : {};
+}
 
 type RestOptions = {
     authentication?: boolean;
@@ -86,11 +98,17 @@ export default class HerpRestApi {
 
 
     /**
-     * Generic get method to fetch any endpoint
+     * Generic get method to fetch any endpoint.
+     *
+     * `options.tenant` reads in that tenant (the `X-Tenant` header) instead of the installation's
+     * default one — what an app needs whenever it acts for a job: the templates, settings or
+     * records it looks up are the tenant's, not the first one that was created.
      */
-    public async get<T>(path: string, params?: RestApiQueryString) {
+    public async get<T>(path: string, params?: RestApiQueryString, options?: RestReadOptions) {
         const queryString = this._toQueryString(params ?? {});
-        const cacheKey = path + queryString;
+        // The tenant belongs in the cache key: the same path answers differently per tenant, and a
+        // shared entry would hand one tenant's records to another.
+        const cacheKey = (options?.tenant ? `${options.tenant}|` : "") + path + queryString;
 
         if (this._cacheEnabled) {
             const cached = this._cache.get<AxiosResponse<T>>(cacheKey);
@@ -102,6 +120,7 @@ export default class HerpRestApi {
         const result = await axios.get<T>(this._uri + path + queryString, {
             headers: {
                 Authorization: this._apiSignature("get", this._config.routePrefix + path + queryString),
+                ...tenantHeader(options),
             },
         });
 
@@ -117,11 +136,12 @@ export default class HerpRestApi {
      * Unlike {@link get} the response is returned as a Buffer with its content
      * type rather than parsed JSON, and it is never cached.
      */
-    public async getBinary(path: string): Promise<{ data: Buffer; contentType?: string }> {
+    public async getBinary(path: string, options?: RestReadOptions): Promise<{ data: Buffer; contentType?: string }> {
         const result = await axios.get<ArrayBuffer>(this._uri + path, {
             responseType: "arraybuffer",
             headers: {
                 Authorization: this._apiSignature("get", this._config.routePrefix + path),
+                ...tenantHeader(options),
             },
         });
 
