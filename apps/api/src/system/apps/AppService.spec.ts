@@ -4,7 +4,9 @@ import { isolateAppService, setupApps } from '../../../test/appsHarness.js';
 import App, { type IApp } from './model/App.js';
 import AppSchema from './model/AppSchema.js';
 import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
-import AppService from './AppService.js';
+import AppService, { type IAppInstallation } from './AppService.js';
+import type { IPermission } from '../permissions/Permission.js';
+import { createHash } from 'crypto';
 
 /**
  * The service itself: the list of apps it owns, and how it answers for them.
@@ -62,5 +64,48 @@ describe('AppService', () => {
         expect(appService.getApps().data[0].label).toEqual(app1.label);
         // Two apps, each persisted as record + instance.
         expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(4);
+    });
+
+    /**
+     * The consent digest is what a deployed record and a package are compared through, and the two
+     * sources assemble that package with their keys in a different order: the app's own `/install`
+     * answer as the SDK builds it, the image read as the core reassembles it.
+     */
+    describe('installation checksum', () => {
+        const installation: IAppInstallation = {
+            configurations: [{ type: 'menu', name: 'a' }],
+            permissions: [{ label: 'Masterdata', type: 'allow', schema: 'Content__masterdata', actions: ['read'] } as IPermission],
+            migrations: [],
+            releases: [],
+        };
+        // The same package as the other source hands it over: same content, keys in another order.
+        const reordered = {
+            permissions: installation.permissions,
+            configurations: installation.configurations,
+            releases: installation.releases,
+            migrations: installation.migrations,
+        } as IAppInstallation;
+
+        it('is the same for the same package whatever order its keys arrive in', () => {
+            const service = AppService.getInstance();
+
+            expect(service.installationChecksum(reordered, '1.0.0')).toBe(service.installationChecksum(installation, '1.0.0'));
+            expect(service.installationChecksum(installation, '1.0.1')).not.toBe(service.installationChecksum(installation, '1.0.0'));
+        });
+
+        it('covers a package only under the consent recorded for it', () => {
+            const service = AppService.getInstance();
+            const recorded = service.installationChecksum(installation, '1.0.0');
+
+            expect(service.matchesInstallationChecksum(reordered, '1.0.0', recorded)).toBe(true);
+            // A consent from before the payload was sorted no longer verifies — the app is
+            // installed or updated once through the UI, which records the current digest.
+            const unsorted = createHash('sha256')
+                .update(JSON.stringify({ version: '1.0.0', installation: reordered }))
+                .digest('hex');
+            expect(service.matchesInstallationChecksum(installation, '1.0.0', unsorted)).toBe(false);
+            expect(service.matchesInstallationChecksum(installation, '1.0.0', '')).toBe(false);
+            expect(service.matchesInstallationChecksum(installation, '2.0.0', recorded)).toBe(false);
+        });
     });
 });

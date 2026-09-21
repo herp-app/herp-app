@@ -123,7 +123,7 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
 
     const { data: response, configurationPath, icon } = await service.readInstallation(app);
     const consent = reconcile ? app.values.installationChecksum : app.values.updateChecksum;
-    if (service.installationChecksum(response, pending.version) !== String(consent)) {
+    if (!service.matchesInstallationChecksum(response, pending.version, String(consent ?? ''))) {
         throw new AppError('invalidChecksum', reconcile
             ? 'The image does not hash to the consent the deployed record carries — review and update through the UI instead.'
             : 'The update changed since it was reviewed. Please review it again.');

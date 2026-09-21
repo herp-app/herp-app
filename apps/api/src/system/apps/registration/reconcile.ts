@@ -173,7 +173,7 @@ async function ensureContainerPresent(service: AppService, id: string): Promise<
         return;
     }
     const read = await service.readInstallation(app).catch(() => undefined);
-    if (!read || service.installationChecksum(read.data, target) !== String(app.values.installationChecksum ?? '')) {
+    if (!read || !service.matchesInstallationChecksum(read.data, target, String(app.values.installationChecksum ?? ''))) {
         reconcileLog('warning', `Reconcile of "${app.name}": its container is gone, but the image on this host no longer hashes to the recorded consent — not starting it. Review the update through the UI.`);
         return;
     }

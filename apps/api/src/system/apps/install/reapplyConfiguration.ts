@@ -40,7 +40,7 @@ export async function reapplyConfiguration(service: AppService, id: string): Pro
     }
 
     const { data: response } = await service.readInstallation(app);
-    if (service.installationChecksum(response, String(app.values.version ?? '')) !== recorded) {
+    if (!service.matchesInstallationChecksum(response, String(app.values.version ?? ''), recorded)) {
         throw new AppError(
             'invalidChecksum',
             'The package no longer matches what was installed. Raise the version and go through the update — '

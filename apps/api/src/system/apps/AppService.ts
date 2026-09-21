@@ -58,6 +58,7 @@ import { getTaskStatus, startTask } from './process/appTasks.js';
 import { checkHealth } from './process/appHealth.js';
 import { hasAppCredentials, internalApiAddress, removeAppCredentials, appConfigDirectory, writeAppCredentials } from './package/appCredentials.js';
 import { DEFAULT_CONFIGURATION_PATH, MANIFEST_FILE, releaseImageRefsOf, APP_NAME_PATTERN } from 'herp-types/app';
+import { stableStringify } from 'herp-types/utils';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { ContainerSpec, IContainerRuntime } from './runtime/ContainerRuntime.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
@@ -275,9 +276,10 @@ class AppService {
      */
     private _installationChecksum(configuration: IAppInstallation, version: string): string {
         return createHash('sha256')
-            .update(JSON.stringify({ version, installation: configuration }))
+            .update(stableStringify({ version, installation: configuration }))
             .digest('hex');
     }
+
 
     private _getAppById(id: string): App {
         const result = this._apps.find((appOfList) => appOfList._hid.toString() === id.toString());
@@ -330,6 +332,15 @@ class AppService {
     /** @internal The consent digest over a package — see the private one for why it is a digest. */
     public installationChecksum(configuration: IAppInstallation, version: string): string {
         return this._installationChecksum(configuration, version);
+    }
+
+    /**
+     * @internal Whether a package IS what a recorded consent covers — the one way to check one.
+     *
+     * An empty consent covers nothing: a record without one is never treated as reviewed.
+     */
+    public matchesInstallationChecksum(configuration: IAppInstallation, version: string, recorded: string): boolean {
+        return Boolean(recorded) && this._installationChecksum(configuration, version) === recorded;
     }
 
     /** @internal The version the configuration on record is at. */

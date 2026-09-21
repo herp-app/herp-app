@@ -57,7 +57,7 @@ export async function performInstall(service: AppService, id: string, reconcile?
         : String(app.values.version ?? '');
 
     // Check if installation configuration is still the same
-    if (service.installationChecksum(response, targetVersion) !== String(app.installationChecksum)) {
+    if (!service.matchesInstallationChecksum(response, targetVersion, String(app.installationChecksum ?? ''))) {
         throw new AppError('invalidChecksum', 'The installation configuration is not the same transmitted via getInstallInfo');
     }
 
