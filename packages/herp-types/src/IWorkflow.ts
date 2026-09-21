@@ -111,6 +111,7 @@ export const WORKFLOW_NODE_TYPES = {
     create: 'workflow/data/create',
     update: 'workflow/data/update',
     delete: 'workflow/data/delete',
+    addAsset: 'workflow/data/addAsset',
     notify: 'workflow/data/notify',
     askUser: 'workflow/data/askUser',
     if: 'workflow/logic/if',

@@ -4,6 +4,7 @@ export { schemaRunner } from "./schemaRunner.js";
 export { appSafeName } from "./appSafeName.js";
 export { APP_CALLER_HEADER, callerOf } from "./appCaller.js";
 export { ITEM_HID_TYPE, itemHidOf, newItemHid } from "./itemHid.js";
+export { decodeDataUri, isAppFileReference, isFileReference, isInlineFileReference } from "./fileReference.js";
 
 export function stableStringify(value: unknown): string {
   const seen = new WeakSet<object>();

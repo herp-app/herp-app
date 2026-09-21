@@ -72,6 +72,7 @@ export * from './IUser.js';
 export * from './ITranslation.js';
 export * from './IFormCollaboration.js';
 export * from './ISharedDocument.js';
+export * from './IFileReference.js';
 export * from './IWorkflow.js';
 export * from './IWorkflowUserForm.js';
 export * from "./api.js";

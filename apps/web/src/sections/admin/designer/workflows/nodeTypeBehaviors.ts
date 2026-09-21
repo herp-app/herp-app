@@ -46,6 +46,10 @@ const BEHAVIORS: Readonly<Partial<Record<string, INodeTypeBehavior>>> = {
     [WORKFLOW_NODE_TYPES.fetchList]: { entityBound: true, entityFilterStorage: 'filter' },
     [WORKFLOW_NODE_TYPES.create]: { entityBound: true, contentEditMode: 'create' },
     [WORKFLOW_NODE_TYPES.update]: { entityBound: true, contentEditMode: 'update' },
+    // Entity-bound for the TARGET record the asset is attached to — the
+    // binding is optional here (an asset may be created without a target),
+    // the schema fetching stays the same.
+    [WORKFLOW_NODE_TYPES.addAsset]: { entityBound: true },
     [WORKFLOW_NODE_TYPES.triggerScheduledQuery]: { entityFilterStorage: 'conditions' },
     [WORKFLOW_NODE_TYPES.if]: { conditionsBuilder: true },
     [WORKFLOW_NODE_TYPES.while]: { conditionsBuilder: true },

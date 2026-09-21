@@ -14,6 +14,7 @@ import { FetchListNode } from "./nodes/FetchListNode.js";
 import { CreateContentNode } from "./nodes/CreateContentNode.js";
 import { UpdateContentNode } from "./nodes/UpdateContentNode.js";
 import { DeleteContentNode } from "./nodes/DeleteContentNode.js";
+import { AddAssetNode } from "./nodes/AddAssetNode.js";
 import { NotifyNode } from "./nodes/NotifyNode.js";
 import { NavigateUserNode } from "./nodes/NavigateUserNode.js";
 import { EndWorkflowNode } from "./nodes/EndWorkflowNode.js";
@@ -69,6 +70,7 @@ class NodeTypeService {
             new CreateContentNode(),
             new UpdateContentNode(),
             new DeleteContentNode(),
+            new AddAssetNode(),
             new NotifyNode(),
             new NavigateUserNode(),
             new EndWorkflowNode(),
