@@ -9,6 +9,18 @@ const InputStringMachineName: IFieldWidgetType = {
     name: "stringMachineName",
     label: "Machine readable name",
     description: "System specific widget that auto generates machine readable names for internal usage",
+    configurationSchema: {
+        sourceField: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "sourceField",
+            label: "Generated from",
+            description: "Name of the field the machine name is derived from. Empty = \"label\", "
+                + "the name most entities give their readable title.",
+            optional: true,
+        },
+    },
 };
 
 export default InputStringMachineName;

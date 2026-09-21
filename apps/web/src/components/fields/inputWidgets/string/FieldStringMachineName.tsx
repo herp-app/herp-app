@@ -45,8 +45,12 @@ function sanitizeMachineName(value: string): string {
 
 function FieldStringMachineName(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IValues>>) {
     const t = useT();
-    const { value, onChange, onBlur, field } = props;
-    const labelField = useFormField('label');
+    const { value, onChange, onBlur, field, widget } = props;
+    // Which field the name is derived from. Most entities call their readable title `label`, so
+    // that stays the default; an entity that names it otherwise (a template's `templateName`) says
+    // so on the widget instead of being renamed for the widget's sake.
+    const sourceField = (widget?.configuration?.sourceField as string | undefined)?.trim() || 'label';
+    const labelField = useFormField(sourceField);
     const [manualMode, setManualMode] = useState(false);
     const lastAutoValue = useRef<string>('');
 
