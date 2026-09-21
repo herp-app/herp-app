@@ -1,7 +1,8 @@
 import { jest } from '@jest/globals';
+import { SETUP_PERSONA_HID } from "herp-types";
 import type { IPersona } from "../system/personas/Persona.js";
 import ValidationError from "../system/schemas/ValidationError.js";
-import PersonaResolver from "./PersonaResolver.js";
+import PersonaResolver, { isAdminOnlyPersona } from "./PersonaResolver.js";
 import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
@@ -64,6 +65,19 @@ describe("Test PersonaResolver", () => {
 
     afterAll(async () => {
         await test.afterAll();
+    });
+
+    describe("isAdminOnlyPersona", () => {
+
+        it("names Administration and Setup as the admin's areas", () => {
+            expect(isAdminOnlyPersona("Persona.6391eb3bca5c6aff4902e155")).toBe(true);
+            expect(isAdminOnlyPersona(SETUP_PERSONA_HID)).toBe(true);
+        });
+
+        it("leaves every other persona to the permission filter", () => {
+            expect(isAdminOnlyPersona("Persona.6391ea3b2c579172bc2cc640")).toBe(false);
+            expect(isAdminOnlyPersona("Persona.6ab0bc840d2cdb056e302723")).toBe(false);
+        });
     });
 
     it('smoke test', () => {

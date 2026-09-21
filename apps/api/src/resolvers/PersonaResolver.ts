@@ -6,6 +6,7 @@ import type { ISchema } from "../system/schemas/ISchema.js";
 import Persona from "../system/personas/Persona.js";
 import PersonaSchema from "../system/personas/PersonaSchema.js";
 import PersonaService from "../system/personas/PersonaService.js";
+import { SETUP_PERSONA_HID } from "herp-types";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
@@ -42,6 +43,16 @@ const permissionCreate = PermissionService.getInstance().createPermission({
  *
  * @class PersonaService
  */
+/**
+ * The two personas that belong to the admin: Administration runs the installation, Setup is where
+ * apps dock what an admin sets up (templates, stationery, carriers). Both are hidden from everyone
+ * else — an empty persona in the switcher is worse than none, and what hangs below them is admin
+ * work either way.
+ */
+export function isAdminOnlyPersona(hid: string): boolean {
+    return hid === SystemMenusHid.Admin || hid === SETUP_PERSONA_HID;
+}
+
 class PersonaResolver {
     private static instance: PersonaResolver;
     
@@ -115,7 +126,7 @@ class PersonaResolver {
                 fields: ["admin"],
                 actions: ["all"]
             });
-            if (item._hid.toString() === SystemMenusHid.Admin && !PermissionService.getInstance().permission(adminPermission, roles).hasAccess()) {
+            if (isAdminOnlyPersona(item._hid.toString()) && !PermissionService.getInstance().permission(adminPermission, roles).hasAccess()) {
                 continue;
             }
             

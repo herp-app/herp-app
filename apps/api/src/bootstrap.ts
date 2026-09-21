@@ -37,6 +37,7 @@ import vocabularySystemConfiguration from "./system/vocabularies/VocabularySyste
 import assetTypeSystemConfiguration from "./system/assetTypes/AssetTypeSystemConfigurations.js";
 import systemDashboardConfiguration from "./system/coreUpdate/systemDashboardConfiguration.js";
 import adminDashboardConfiguration from "./system/adminDashboard/adminDashboardConfiguration.js";
+import setupDashboardConfiguration from "./system/configurations/setupDashboardConfiguration.js";
 import homeDashboardConfiguration from "./system/configurations/homeDashboardConfiguration.js";
 import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations.js";
 import PersonaService from "./system/personas/PersonaService.js";
@@ -115,6 +116,7 @@ export const bootstrapSystem = async (): Promise<void> => {
     // The Admin Overview: the admin landing dashboard (replaces the old "Welcome" page).
     adminDashboardConfiguration();
     homeDashboardConfiguration();
+    setupDashboardConfiguration();
 
     SystemConfigurationService.getInstance().init();
     MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter());

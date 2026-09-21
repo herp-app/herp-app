@@ -54,6 +54,24 @@ export const HOME_DASHBOARD_HID = 'Dashboard.6b0000000000000000000401';
 /** The layout the Home dashboard mounts (code-registered like the dashboard). */
 export const HOME_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000402';
 
+/**
+ * The Setup area — where ADMINS set things up that are not system operation: document templates and
+ * the stationery they print on, carriers, AI tasks. Its own persona, so the Administration menu
+ * stays about running the installation, and apps have one place to dock their configuration areas
+ * (`SETUP_MENU_HID`) instead of reaching into a customer's menu tree.
+ */
+export const SETUP_DASHBOARD_HID = 'Dashboard.6b0000000000000000000501';
+/** The layout the Setup dashboard mounts (code-registered like the dashboard). */
+export const SETUP_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000502';
+/**
+ * The Setup menu — the persona's primary menu. An APP parents its own collapsing group here
+ * (one group per app, its entries below it), never an entry directly: a first-level entry only
+ * collapses, the level below it is where a menu becomes clickable.
+ */
+export const SETUP_MENU_HID = 'Menu.6b0000000000000000000503';
+/** The Setup persona (see SETUP_DASHBOARD_HID). */
+export const SETUP_PERSONA_HID = 'Persona.6b0000000000000000000504';
+
 /** What the running core knows about itself. */
 export interface ICoreVersionInfo {
     /**

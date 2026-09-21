@@ -1,3 +1,4 @@
+import { SETUP_MENU_HID, SETUP_PERSONA_HID } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 export enum SystemMenusHid {
@@ -19,6 +20,34 @@ export default function personaSystemConfiguration() {
             icon: "home",
             color: "primary",
             primaryMenu: "Menu.6058c25d2b7824c9382005c7"
+        },
+        protectedFields: [
+            "name",
+            "type",
+            "bundle",
+            "_hid",
+            "primaryMenu",
+        ],
+    });
+
+    /**
+     * Setup persona — what ADMINS set up, as opposed to running the installation: document
+     * templates, the stationery they print on, carriers, AI tasks. It exists so apps have one
+     * place to dock their configuration areas, and so the Administration menu does not grow one
+     * entry per installed app.
+     */
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: SETUP_PERSONA_HID,
+            type: "persona",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "setup",
+            label: "Setup",
+            icon: "tune",
+            color: "info",
+            primaryMenu: SETUP_MENU_HID,
+            // Between an installation's own personas and Administration.
+            weight: 900,
         },
         protectedFields: [
             "name",
