@@ -6,7 +6,7 @@ import WorkflowUserFormSchema from "./WorkflowUserFormSchema.js";
 import type { ISchema } from "../../schemas/ISchema.js";
 import type { IValues } from "../../fields/BaseCollection.js";
 import type { IFilter } from "../../filters/Filter.js";
-import type { Hid, IWorkflowTaskButton, IWorkflowTaskWire as IWorkflowTaskBase, IWorkflowUserForm, WorkflowTaskStatus } from "herp-types";
+import type { Hid, IWorkflowTaskButton, IWorkflowTaskWire as IWorkflowTaskBase, IWorkflowUserForm, WorkflowTaskDialogSize, WorkflowTaskStatus } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import { WORKFLOW_TASK_SUBMIT_KEY } from "herp-types";
 
@@ -42,6 +42,8 @@ export interface IWorkflowTaskInput extends Pick<IWorkflowTaskRecord,
     /** Ordered dialog buttons (the node's effective list) — required here,
      *  the node always passes the normalized list. */
     buttons: IWorkflowTaskButton[];
+    /** How wide the dialog opens (the node's normalized setting). */
+    dialogSize: WorkflowTaskDialogSize;
     /** User hid recorded as createdBy/updatedBy (the job's execution identity). */
     author: string;
 }
@@ -108,6 +110,7 @@ class WorkflowTaskService {
             ...(input.description ? { description: input.description } : {}),
             ...(input.due ? { due: input.due } : {}),
             buttons: input.buttons,
+            dialogSize: input.dialogSize,
             ...(input.initialValues && Object.keys(input.initialValues).length > 0
                 ? { initialValues: input.initialValues } : {}),
             createdBy: input.author,

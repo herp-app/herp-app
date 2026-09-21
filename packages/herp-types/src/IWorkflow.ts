@@ -320,6 +320,8 @@ export interface IWorkflowTaskWire {
     buttons?: IWorkflowTaskButton[];
     /** Prefill of the fill-in form (resolved against the job context). */
     initialValues?: Record<string, unknown>;
+    /** How wide the fill-in dialog opens — read it with `workflowTaskDialogSize`. */
+    dialogSize?: WorkflowTaskDialogSize;
     values?: Record<string, unknown>;
     submittedBy?: string;
     /** Key of the button that completed the task. */
@@ -349,6 +351,20 @@ export interface IWorkflowTaskButton {
 
 /** Reserved key of the standard submit button (fires the default branch). */
 export const WORKFLOW_TASK_SUBMIT_KEY = 'submit';
+
+/**
+ * Widths of an Ask-user-input dialog. Steps, not pixels: an author picks how
+ * much room the form needs, and every step still yields to a smaller screen
+ * (the dialog never grows past the viewport). `small` is the classic form
+ * dialog; `full` spans the viewport for wide content like a document preview.
+ */
+export const WORKFLOW_TASK_DIALOG_SIZES = ['small', 'medium', 'large', 'full'] as const;
+export type WorkflowTaskDialogSize = (typeof WORKFLOW_TASK_DIALOG_SIZES)[number];
+
+/** The dialog size of a task/node config; anything unknown is `small`. */
+export function workflowTaskDialogSize(raw: unknown): WorkflowTaskDialogSize {
+    return (WORKFLOW_TASK_DIALOG_SIZES as ReadonlyArray<unknown>).includes(raw) ? raw as WorkflowTaskDialogSize : 'small';
+}
 
 /** The effective ordered button list of a task/node config: invalid entries
  *  drop, an absent/empty list falls back to the standard submit button —

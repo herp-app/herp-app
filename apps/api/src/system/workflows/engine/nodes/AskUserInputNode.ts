@@ -3,7 +3,7 @@ import type { IWorkflowUserForm } from "herp-types";
 import type { ISchema } from "../../../schemas/ISchema.js";
 import type { JobContext } from "../JobContext.js";
 import { randomUUID } from "crypto";
-import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons, WORKFLOW_NODE_TYPES } from "herp-types";
+import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons, workflowTaskDialogSize, WORKFLOW_NODE_TYPES } from "herp-types";
 import { WorkflowNodeType } from "../NodeType.js";
 import NotificationResolver from "../../../../resolvers/NotificationResolver.js";
 import WorkflowTaskService from "../../tasks/WorkflowTaskService.js";
@@ -78,6 +78,12 @@ export class AskUserInputNode extends WorkflowNodeType {
             items: { inbox: "Task inbox + notification", direct: "Open directly" },
             description: "inbox (default): task appears in the assignees' inbox and the role is notified. "
                 + "direct: the form opens immediately for online assignees (no notification; the task still lists in the inbox)",
+        }),
+        dialogSize: field("dialogSize", "enumeration", "Dialog size", {
+            optional: true,
+            items: { small: "Small (default)", medium: "Medium", large: "Large", full: "Full width" },
+            description: "How wide the fill-in dialog opens. Every size still fits a smaller screen; "
+                + "\"Full width\" suits wide content like a document preview",
         }),
         // The designer derives extra branch handles from the custom keys.
         buttons: field("buttons", "multiple", "Buttons", {
@@ -168,6 +174,7 @@ export class AskUserInputNode extends WorkflowNodeType {
             // The EFFECTIVE ordered list (invalid entries dropped, standard
             // submit ensured) — dialog and submit validation share it.
             buttons: workflowTaskButtons(config.buttons),
+            dialogSize: workflowTaskDialogSize(config.dialogSize),
             initialValues,
             author: user._hid.toString(),
         });

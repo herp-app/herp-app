@@ -165,6 +165,26 @@ export default function workflowTaskSystemConfiguration() {
 
     sysConf.setConfiguration({
         configuration: {
+            _hid: "Field__enumeration.6aad8d00b22bd70e4171ae88",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskDialogSize",
+            fieldType: "enumeration",
+            label: "Dialog size",
+            description: "How wide the fill-in dialog opens (the node's setting).",
+            optional: true,
+            items: {
+                small: "Small",
+                medium: "Medium",
+                large: "Large",
+                full: "Full width",
+            },
+        },
+        protectedFields: [],
+    });
+
+    sysConf.setConfiguration({
+        configuration: {
             _hid: "Field__string.6a000000000000000000006d",
             type: "field",
             bundle: SYSTEM_BUNDLE,
@@ -255,6 +275,7 @@ export default function workflowTaskSystemConfiguration() {
                 nodeId: sysConf.getHid("field", "system", "workflowTaskNodeId"),
                 due: sysConf.getHid("field", "system", "workflowTaskDue"),
                 buttons: sysConf.getHid("field", "system", "workflowTaskButtons"),
+                dialogSize: sysConf.getHid("field", "system", "workflowTaskDialogSize"),
                 initialValues: sysConf.getHid("field", "system", "workflowTaskInitialValues"),
                 values: sysConf.getHid("field", "system", "workflowTaskValues"),
                 submittedBy: sysConf.getHid("field", "system", "workflowTaskSubmittedBy"),

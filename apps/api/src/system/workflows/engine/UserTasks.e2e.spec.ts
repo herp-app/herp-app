@@ -301,6 +301,20 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(1);
     });
 
+    it("carries the node's dialog size onto the task, small when unset or unknown", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        const wide = await suspendOnAskNode(user, "blob", { config: { dialogSize: "full" } });
+        const plain = await suspendOnAskNode(user, "blob");
+        const odd = await suspendOnAskNode(user, "blob", { config: { dialogSize: "gigantic" } });
+
+        const sizeOf = async (jobId: string) => (await WorkflowTaskService.getInstance().listForJob(jobId))[0]?.dialogSize;
+        expect(await sizeOf(wide)).toBe("full");
+        expect(await sizeOf(plain)).toBe("small");
+        expect(await sizeOf(odd)).toBe("small");
+    });
+
     it("resolves {{…}} expressions inside the formSchema at task-create time", async () => {
         const user = privilegedUser();
         test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);

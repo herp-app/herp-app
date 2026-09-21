@@ -1,7 +1,8 @@
 import React from "react";
 import { useAtom, useAtomValue } from "jotai";
-import type { IWorkflowTaskButton } from "herp-types";
-import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons } from "herp-types";
+import type { IWorkflowTaskButton, WorkflowTaskDialogSize } from "herp-types";
+import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons, workflowTaskDialogSize } from "herp-types";
+import type { DialogProps } from "@mui/material";
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Icon, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import type { FormActionRef } from "../forms/FormAction";
@@ -23,6 +24,15 @@ type ButtonColor = typeof BUTTON_COLORS[number];
 function buttonColor(button: IWorkflowTaskButton): ButtonColor {
     return BUTTON_COLORS.includes(button.color as ButtonColor) ? button.color as ButtonColor : "primary";
 }
+
+/** The node's size step as MUI dialog widths. `full` drops the breakpoint cap —
+ *  MUI still keeps its margin to the viewport, so no step outgrows a screen. */
+const DIALOG_WIDTHS: Record<WorkflowTaskDialogSize, DialogProps["maxWidth"]> = {
+    small: "sm",
+    medium: "md",
+    large: "lg",
+    full: false,
+};
 
 function errorMessage(error: unknown): string {
     const response = (error as { response?: { data?: { error?: string; message?: string } } }).response;
@@ -89,7 +99,7 @@ export default function TaskFormDialog() {
     };
 
     return (
-        <Dialog open fullWidth maxWidth="sm" onClose={close}>
+        <Dialog open fullWidth maxWidth={DIALOG_WIDTHS[workflowTaskDialogSize(task.dialogSize)]} onClose={close}>
             <DialogTitle sx={{ pr: 6 }}>
                 {task.title}
                 <IconButton onClick={close} sx={{ position: "absolute", right: 8, top: 8 }} size="small">
