@@ -30,8 +30,22 @@ export interface ResolutionContext {
     taxRates: Array<TaxRate>;
     /** The position's current frozen price, if any. */
     existing?: Partial<PriceDocument> | null;
+    /** The position's current frozen tax, if any. */
+    existingTax?: Partial<TaxDocument> | null;
     /** Names of what the log should know about (conflicts, missing matrix rows). */
     warnings?: Array<string>;
+}
+
+/** Whether the frozen tax is the one just resolved — both absent counts as the same. */
+function sameTax(frozen: Partial<TaxDocument> | null | undefined, resolved: TaxDocument | null): boolean {
+    // No frozen tax, or an empty document: the same only while none is resolved either.
+    if (!frozen || typeof frozen.rate !== "number") return resolved === null;
+    if (!resolved) return false;
+    return frozen.taxClass === resolved.taxClass
+        && frozen.taxScheme === resolved.taxScheme
+        && frozen.rate === resolved.rate
+        && frozen.taxKey === resolved.taxKey
+        && frozen.amount?.amount === resolved.amount.amount;
 }
 
 function existingChoice(existing: Partial<PriceDocument> | null | undefined): PriceChoice | undefined {
@@ -55,7 +69,8 @@ function existingChoice(existing: Partial<PriceDocument> | null | undefined): Pr
  * - A manual choice (`existing.manual` or `choice`) wins as long as its source is still a
  *   candidate; `force` drops it.
  * - `changed` compares the context hash with the existing one, so the workflow writes only when
- *   variant, quantity, customer, document date, rule state or the choice moved.
+ *   variant, quantity, customer, document date, rule state or the choice moved — or when the TAX
+ *   came out different from the frozen one (see `sameTax`).
  */
 export function resolvePrice(context: ResolutionContext, choice?: PriceChoice, force = false): ResolveResult {
     const warnings = context.warnings ?? [];
@@ -152,7 +167,11 @@ export function resolvePrice(context: ResolutionContext, choice?: PriceChoice, f
     }
 
     return {
-        changed: !unchanged,
+        // The hash covers what the PRICE depends on, not the tax: a position frozen before its
+        // article had a tax class — or before the matrix had its row, or the customer its scheme —
+        // would otherwise keep its missing or stale tax forever. So a tax that comes out
+        // different is a change of its own.
+        changed: !unchanged || !sameTax(context.existingTax, tax),
         price,
         tax,
         candidates,

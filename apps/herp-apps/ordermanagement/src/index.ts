@@ -1,6 +1,7 @@
 import HerpApp from "herp-app";
 import { registerResolvePriceNode } from "./pricing/resolvePriceNode.js";
 import { registerPriceRoutes } from "./routes/priceRoutes.js";
+import { registerDocumentTotalsNode } from "./documents/documentTotalsNode.js";
 
 export interface IConfiguration {
 }
@@ -12,6 +13,7 @@ const app = new HerpApp<IConfiguration>();
 // Routes and nodes must exist before the first request: fastify freezes routing once it serves.
 const client = app.connector.content;
 registerResolvePriceNode(app, client);
+registerDocumentTotalsNode(app);
 app.routes((fastify) => registerPriceRoutes(fastify, client));
 
 try {

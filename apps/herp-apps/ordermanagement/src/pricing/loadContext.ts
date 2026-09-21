@@ -1,6 +1,6 @@
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 import type { ResolutionContext } from "./resolve.js";
-import type { CalculatedPrice, InlinePosition, Measure, PriceDocument, PriceRule, PriceTable, ResolveRequest, TableLevel, TaxRate, TaxScheme } from "./types.js";
+import type { CalculatedPrice, InlinePosition, Measure, PriceDocument, PriceRule, PriceTable, ResolveRequest, TableLevel, TaxDocument, TaxRate, TaxScheme } from "./types.js";
 
 /** The slice of herp-connect's content client the loader needs (mockable in specs). */
 export interface PricingClient {
@@ -42,6 +42,7 @@ interface PositionRecord extends IValues {
     product?: Ref | ProductRecord;
     qty?: Measure | number;
     price?: Partial<PriceDocument> | null;
+    tax?: Partial<TaxDocument> | null;
     calculatedPrice?: CalculatedPrice | null;
 }
 interface CustomerArticleInfo extends IValues {
@@ -221,6 +222,7 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
         taxScheme: customer?.taxScheme,
         taxRates,
         existing: position.price ?? undefined,
+        existingTax: position.tax ?? undefined,
         warnings,
     };
 }

@@ -188,6 +188,51 @@ describe("resolvePrice", () => {
         expect(result.totalPrice).toBe(264);
     });
 
+    describe("a tax that came out different is a change", () => {
+        const withTax = () => context({
+            taxClass: "class-std",
+            taxScheme: "domestic",
+            taxRates: [{ _hid: "t2", taxClass: "class-std", taxScheme: "domestic", validFrom: "2021-01-01", rate: 0.19, taxKey: "19%" }],
+        });
+
+        it("writes the tax a position frozen WITHOUT one now resolves", () => {
+            const frozen = resolvePrice(context());
+            // Same price context, but the article meanwhile has a tax class and the matrix a row.
+            const again = resolvePrice({ ...withTax(), existing: frozen.price, existingTax: null });
+
+            expect(again.price?.contextHash).toBe(frozen.price?.contextHash);
+            expect(again.tax?.rate).toBe(0.19);
+            expect(again.changed).toBe(true);
+        });
+
+        it("stays unchanged when the frozen tax is the resolved one", () => {
+            const first = resolvePrice(withTax());
+            const again = resolvePrice({ ...withTax(), existing: first.price, existingTax: first.tax });
+
+            expect(again.changed).toBe(false);
+        });
+
+        it("writes a new rate from the matrix", () => {
+            const first = resolvePrice(withTax());
+            const raised = resolvePrice({
+                ...withTax(),
+                taxRates: [{ _hid: "t9", taxClass: "class-std", taxScheme: "domestic", validFrom: "2021-01-01", rate: 0.2, taxKey: "20%" }],
+                existing: first.price,
+                existingTax: first.tax,
+            });
+
+            expect(raised.changed).toBe(true);
+            expect(raised.tax?.rate).toBe(0.2);
+        });
+
+        it("stays unchanged while neither a frozen nor a resolved tax exists", () => {
+            const first = resolvePrice(context());
+            const again = resolvePrice(context({ existing: first.price, existingTax: null }));
+
+            expect(again.changed).toBe(false);
+        });
+    });
+
     it("reports no change while the context hash is the existing one", () => {
         const first = resolvePrice(context());
         const again = resolvePrice(context({ existing: first.price }));
