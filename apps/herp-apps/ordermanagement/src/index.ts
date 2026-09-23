@@ -2,6 +2,7 @@ import HerpApp from "herp-app";
 import { registerResolvePriceNode } from "./pricing/resolvePriceNode.js";
 import { registerPriceRoutes } from "./routes/priceRoutes.js";
 import { registerDocumentTotalsNode } from "./documents/documentTotalsNode.js";
+import { registerDeriveTaxSchemeNode } from "./pricing/deriveTaxSchemeNode.js";
 
 export interface IConfiguration {
 }
@@ -14,6 +15,7 @@ const app = new HerpApp<IConfiguration>();
 const client = app.connector.content;
 registerResolvePriceNode(app, client);
 registerDocumentTotalsNode(app);
+registerDeriveTaxSchemeNode(app);
 app.routes((fastify) => registerPriceRoutes(fastify, client));
 
 try {

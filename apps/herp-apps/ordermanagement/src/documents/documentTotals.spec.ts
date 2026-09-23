@@ -125,6 +125,14 @@ describe("display prices", () => {
         expect(totals.positions[0]?.display.counted).toBe(false);
     });
 
+    it("states no mode on a position taxed at 0 %, where net and gross are the same", () => {
+        const totals = documentTotals([position(10, 10, 0)], "gross");
+
+        expect(totals.positions[0]?.display).toEqual(expect.objectContaining({ totalPrice: { amount: 10, unit: "EUR" }, priceMode: "" }));
+        // Nothing to say is not something to warn about.
+        expect(totals.warnings).toEqual([]);
+    });
+
     it("shows a position without tax net even for a private customer, and says so", () => {
         const totals = documentTotals([position(10, 10, undefined)], "gross");
 

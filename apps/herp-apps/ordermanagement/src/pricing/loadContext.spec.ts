@@ -32,7 +32,8 @@ const lists: Record<string, Array<IValues>> = {
             filter: JSON.stringify({ _hid: "", fields: { "order.customer.name": { $eq: "Daimler" } } }) },
     ],
     "masterdata/taxRate": [
-        { _hid: "rate-eu", taxClass: TAX_CLASS, taxScheme: "euB2b", validFrom: "2021-01-01", rate: 0, taxKey: "EU0" },
+        // No class: applies to every article, the way an EU business is tax-free whatever it buys.
+        { _hid: "rate-eu", taxScheme: "euB2b", validFrom: "2021-01-01", rate: 0, taxKey: "EU0" },
         { _hid: "rate-dom", taxClass: TAX_CLASS, taxScheme: "domestic", validFrom: "2021-01-01", rate: 0.19, taxKey: "19%" },
     ],
 };
@@ -131,6 +132,15 @@ describe("inquiry positions", () => {
         expect(context.customer).toBe(CUSTOMER);
         expect(context.documentDate.toISOString()).toBe("2026-08-15T08:00:00.000Z");
         expect(resolvePrice(context).price?.source).toBe("customerProductTable");
+    });
+
+    it("derives the tax scheme of an unsaved customer from its details", async () => {
+        const client = fakeClient();
+        records["Content__ordermanagement__inquiry.i3"] = { _hid: "Content__ordermanagement__inquiry.i3", customer: { customerDetails: { name: "Nuevo", type: "business", country: "ES", vatId: "ESB12345678" } } };
+        const context = await loadContext(client, { position: { inquiry: "Content__ordermanagement__inquiry.i3", variant: VARIANT, qty: 120 } });
+        expect(context.customer).toBeUndefined();
+        expect(context.taxScheme).toBe("euB2b");
+        expect(resolvePrice(context).tax?.taxKey).toBe("EU0");
     });
 
     it("resolves an inquiry with a new, unsaved customer from the article tables", async () => {

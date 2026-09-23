@@ -155,7 +155,8 @@ export type TaxScheme = "domestic" | "euB2b" | "euB2c" | "thirdCountry";
 
 export interface TaxRate {
     _hid: string;
-    taxClass: string;
+    /** Absent on a row that applies to every class (EU business, third country). */
+    taxClass?: string | null;
     taxScheme: TaxScheme;
     validFrom: string;
     rate: number;

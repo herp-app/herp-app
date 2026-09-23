@@ -1,6 +1,6 @@
 {
     "name": "herp-app-ordermanagement",
-    "version": "0.1.3",
+    "version": "0.2.0",
     "description": "Resolves position prices from price tables, price rules and the tax matrix, and provides the price widgets.",
     "main": "build/index.js",
     "type": "module",

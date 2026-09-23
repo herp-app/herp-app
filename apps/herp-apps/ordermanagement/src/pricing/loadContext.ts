@@ -1,5 +1,6 @@
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 import type { ResolutionContext } from "./resolve.js";
+import { taxSchemeOf, type TaxSchemeFacts } from "./tax.js";
 import type { CalculatedPrice, InlinePosition, Measure, PriceDocument, PriceRule, PriceTable, ResolveRequest, TableLevel, TaxDocument, TaxRate, TaxScheme } from "./types.js";
 
 /** The slice of herp-connect's content client the loader needs (mockable in specs). */
@@ -32,7 +33,7 @@ interface OrderRecord extends IValues {
 }
 /** An inquiry names its customer inside a block: an existing record, or details of a new one. */
 interface InquiryRecord extends IValues {
-    customer?: { existingCustomer?: Ref | CustomerRecord } | null;
+    customer?: { existingCustomer?: Ref | CustomerRecord; customerDetails?: TaxSchemeFacts | null } | null;
     createdAt?: string;
 }
 interface PositionRecord extends IValues {
@@ -133,6 +134,10 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
     const order = await record<OrderRecord>(client, position.order, 2, warnings);
     const inquiry = order ? undefined : await record<InquiryRecord>(client, position.inquiry, 2, warnings);
     const customer = await record<CustomerRecord>(client, order?.customer ?? inquiry?.customer?.existingCustomer, 1, warnings);
+    // An inquiry for a customer who is not a record yet: the scheme follows from the details the
+    // same way the customer workflow will derive it once the record exists.
+    const details = customer ? undefined : inquiry?.customer?.customerDetails ?? undefined;
+    const taxScheme = customer?.taxScheme ?? (details ? taxSchemeOf(details) : undefined);
     const variant = await record<ArticleRecord>(client, position.variant, 2, warnings);
     const product = await record<ProductRecord>(client, variant?.product ?? position.product, 1, warnings);
 
@@ -189,9 +194,9 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
     })).data;
 
     const taxClass = hidOf(variant?.tax) ?? hidOf(product?.tax);
-    const taxRates = taxClass
-        ? (await client.listRaw<TaxRate & IValues>("masterdata", "taxRate", { filter: filterOf({ taxClass: { $eq: taxClass } }), limit: 200 })).data
-        : [];
+    // The whole matrix: rows for this class and rows for every class (no class named) both count,
+    // and it is a handful of records.
+    const taxRates = (await client.listRaw<TaxRate & IValues>("masterdata", "taxRate", { limit: 500 })).data;
     if (!taxClass && (variantHid || productHid)) {
         warnings.push("article has no tax class");
     }
@@ -219,7 +224,7 @@ export async function loadContext(client: PricingClient, request: ResolveRequest
             product: product ? { ...product, productType: productType ?? product.productType } : position.product,
         },
         taxClass,
-        taxScheme: customer?.taxScheme,
+        taxScheme,
         taxRates,
         existing: position.price ?? undefined,
         existingTax: position.tax ?? undefined,

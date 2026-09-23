@@ -156,14 +156,13 @@ export function resolvePrice(context: ResolutionContext, choice?: PriceChoice, f
         warnings.push("manual price without a note");
     }
 
-    let tax: TaxDocument | null = null;
-    if (context.taxClass) {
-        const rate = lookupTaxRate(context.taxRates, context.taxClass, context.taxScheme ?? DEFAULT_TAX_SCHEME, context.documentDate);
-        if (rate) {
-            tax = taxDocument(rate, total);
-        } else {
-            warnings.push(`no tax rate for class ${context.taxClass}, scheme ${context.taxScheme ?? DEFAULT_TAX_SCHEME}`);
-        }
+    // Without a class only a row for every class can match (an EU business stays tax-free whatever
+    // the article); the missing class itself is already on the warnings.
+    const scheme = context.taxScheme ?? DEFAULT_TAX_SCHEME;
+    const rate = lookupTaxRate(context.taxRates, context.taxClass, scheme, context.documentDate);
+    const tax: TaxDocument | null = rate ? taxDocument(rate, total, context.taxClass) : null;
+    if (!rate) {
+        warnings.push(`no tax rate for class ${context.taxClass ?? "(none)"}, scheme ${scheme}`);
     }
 
     return {

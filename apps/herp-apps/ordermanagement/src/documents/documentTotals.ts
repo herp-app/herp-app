@@ -26,11 +26,18 @@ export interface IPositionForTotals {
 /** Which prices a document shows its reader: gross for a private customer, net for a business. */
 export type PriceMode = "gross" | "net";
 
+/**
+ * How a position's price reads on the document. Empty when the position is
+ * taxed at 0 % (reverse charge, export): net and gross are then the same
+ * number, and naming a mode would claim a distinction the price does not have.
+ */
+export type DisplayedPriceMode = PriceMode | "";
+
 /** What a position shows in the document — chosen here, so a template never calculates. */
 export interface IPositionDisplay {
     unitPrice: Measure | null;
     totalPrice: Measure | null;
-    priceMode: PriceMode;
+    priceMode: DisplayedPriceMode;
     /** Whether the position counts towards the totals (primary, optional). */
     counted: boolean;
 }
@@ -132,12 +139,15 @@ export function documentTotals(positions: ReadonlyArray<IPositionForTotals>, pri
             warnings.push(`Position ${nameOf(position, index)} has no tax — its prices are shown net`);
         }
         const gross = priceMode === "gross" && rate !== undefined;
+        // A rate of 0 is stated as nothing, an UNKNOWN rate as "net": the first
+        // says the two prices are equal, the second that tax is still to come.
+        const mode: DisplayedPriceMode = rate === 0 ? "" : gross ? "gross" : "net";
         return {
             ...position,
             display: {
                 unitPrice: gross ? grossOf(position.price?.unitPrice, rate) : netOf(position.price?.unitPrice),
                 totalPrice: gross ? grossOf(position.price?.totalPrice, rate) : netOf(position.price?.totalPrice),
-                priceMode: gross ? "gross" : "net",
+                priceMode: mode,
                 counted: SUMMED_TYPES.has(type),
             },
         };

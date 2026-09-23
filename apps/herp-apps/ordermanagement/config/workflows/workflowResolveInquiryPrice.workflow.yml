@@ -4,12 +4,19 @@ bundle: Bundle.6179165c20b32aa362bfba11
 name: workflowResolveInquiryPrice
 label: Resolve inquiry position price
 description: >-
-  Freezes price and tax of an inquiry position whenever it is created or changed — the same resolution as for order positions (price tables, rules, tax matrix, a calculated price first), with the customer taken from the inquiry. The app node answers changed=false when nothing moved, so the write this workflow performs does not start a second resolution.
+  Freezes price and tax of an inquiry position. Two triggers, one per branch: a
+  position created or changed resolves that position; an inquiry changed (its
+  customer block — an existing customer, or the country and VAT id of a new one
+  — and with it the tax scheme and the customer tables) resolves every position
+  of the inquiry. The app node answers changed=false when nothing moved, so the
+  writes this workflow performs — and the totals workflow's write to the inquiry
+  header — do not start a second resolution.
 icon: sell
 concurrency:
   policy: queue
   key: '{{context(trigger:/contentHid;)}}'
 nodes:
+  # ── Branch 1: one position ─────────────────────────────────────────────────────────────
   - id: trigger
     nodeType: workflow/trigger/contentEvent
     label: Inquiry position created or changed
@@ -63,6 +70,84 @@ nodes:
       'y': 200
     config:
       status: success
+  # ── Branch 2: every position of a changed inquiry ──────────────────────────────────────
+  - id: triggerInquiry
+    nodeType: workflow/trigger/contentEvent
+    label: Inquiry changed
+    position:
+      x: -300
+      'y': 400
+    config:
+      bundle: ordermanagement
+      entity: inquiry
+      actions:
+        - update
+  - id: positions
+    nodeType: workflow/data/fetchList
+    label: Positions of the inquiry
+    position:
+      x: 0
+      'y': 400
+    config:
+      bundle: ordermanagement
+      entity: inquiryPosition
+      limit: 500
+    inputs:
+      filter:
+        _hid: ''
+        fields:
+          inquiry:
+            $eq: '{{context(trigger:/contentHid;)}}'
+  - id: each
+    nodeType: workflow/logic/forEach
+    label: For each position
+    position:
+      x: 300
+      'y': 400
+    width: 1000
+    height: 260
+    config:
+      maxIterations: 500
+    inputs:
+      items: '{{context(nodes:/positions/items;)}}'
+  - id: resolveEach
+    nodeType: workflow/app/ordermanagement.herp.app/nodes/resolvePrice
+    label: Resolve price
+    parent: each
+    position:
+      x: 50
+      'y': 60
+    inputs:
+      positionHid: '{{context(loop:/item._hid;)}}'
+      force: false
+  - id: changedEach
+    nodeType: workflow/logic/if
+    label: Changed?
+    parent: each
+    position:
+      x: 350
+      'y': 60
+    config:
+      conditions:
+        nodes.resolveEach.changed:
+          $eq: true
+  # No end node inside the loop: an end would stop the whole job, the false branch simply
+  # finishes the iteration.
+  - id: writeEach
+    nodeType: workflow/data/update
+    label: Freeze price
+    parent: each
+    position:
+      x: 650
+      'y': 60
+    config:
+      bundle: ordermanagement
+      entity: inquiryPosition
+    inputs:
+      id: '{{context(loop:/item._hid;)}}'
+      content:
+        price: '{{context(nodes:/resolveEach/price;)}}'
+        tax: '{{context(nodes:/resolveEach/tax;)}}'
 edges:
   - from: trigger
     to: resolve
@@ -74,3 +159,12 @@ edges:
   - from: changed
     fromBranch: 'false'
     to: skip
+  - from: triggerInquiry
+    to: positions
+  - from: positions
+    to: each
+  - from: resolveEach
+    to: changedEach
+  - from: changedEach
+    fromBranch: 'true'
+    to: writeEach
