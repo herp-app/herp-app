@@ -1,0 +1,9 @@
+_hid: Field__string.0586521a9d9032e8cf7ec14a
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskLabel
+label: Label
+optional: false
+options: {}
+description: Readable title shown to users in the LLM client

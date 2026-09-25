@@ -1,0 +1,9 @@
+_hid: Field__string.608e6d68294c65bc6d6c150d
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskTargetBundle
+label: Target Bundle
+optional: false
+options: {}
+description: Machine name of the bundle the task works on (e.g. shipping)

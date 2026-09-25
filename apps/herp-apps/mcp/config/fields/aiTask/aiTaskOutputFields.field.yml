@@ -1,0 +1,19 @@
+---
+_hid: Field__multiple.9829e16f03ede4d17b82d23e
+type: field
+fieldType: multiple
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskOutputFields
+label: Output Fields
+optional: true
+items: Field__string.6a39068a8d40a822d736c9c4
+description: Field paths returned to the LLM (e.g. title, notes, responsible). Empty returns the whole document.
+
+---
+_hid: Field__string.6a39068a8d40a822d736c9c4
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskOutputField
+label: Field Path
+options: {}

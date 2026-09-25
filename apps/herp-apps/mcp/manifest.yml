@@ -1,0 +1,29 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: mcp.herp.app
+label: MCP Server
+description: Exposes admin-defined AI tasks as MCP tools, so LLM clients (LM Studio, Claude, …) can search and read herp content with the caller's own permissions.
+
+# Identity the core registers the app under.
+hid: App.045f2a845fa392b31e0688c5
+bundle: Bundle.f49adb913c5b5c7696d529eb
+
+# The version the core compares against what is installed: it decides whether an update is pending
+# and which migrations that update covers. Raise it in the same commit that adds the release notes.
+version: 1.1.3
+
+# What the app asks to be allowed to do. The operator sees this list before installing and may
+# revoke anything marked `required: false` without disabling the app.
+permissions:
+  # The app itself only reads its task definitions. Content access happens with the
+  # calling user's api key, so their own permissions apply — never the app's.
+  - label: AI Tasks
+    type: allow
+    schema: Content__mcp
+    actions: [read]
+
+# Ports this app needs reachable from outside herp. Asking, not taking: nothing is published until
+# the operator maps it, and they decide the host port and the interface.
+ingress:
+  - port: 7100
+    label: MCP endpoint
+    description: The Streamable-HTTP MCP endpoint LLM clients connect to (POST /mcp). Callers authenticate with their herp api key headers. Without a mapping the app runs, but no client can reach it.

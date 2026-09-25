@@ -1,0 +1,19 @@
+---
+_hid: Field__multiple.e8b90441055d2f14f2188078
+type: field
+fieldType: multiple
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskFilterFields
+label: Filter Fields
+optional: true
+items: Field__string.b9786100c6256aaa617d9040
+description: For list tasks — field paths the LLM may filter on exactly (e.g. machineName, inUse). Each becomes an optional tool parameter.
+
+---
+_hid: Field__string.b9786100c6256aaa617d9040
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskFilterField
+label: Field Path
+options: {}

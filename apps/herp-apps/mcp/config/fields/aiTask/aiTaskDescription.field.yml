@@ -1,0 +1,9 @@
+_hid: Field__string.b7b3d27b3c549c55628a444e
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskDescription
+label: Description
+optional: false
+options: {}
+description: Tells the LLM what the tool does and when to use it — written for the model, not for humans

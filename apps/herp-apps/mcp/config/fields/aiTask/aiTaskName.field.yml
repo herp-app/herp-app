@@ -1,0 +1,9 @@
+_hid: Field__string.bd71986834dbeafb43f94589
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskName
+label: Tool Name
+optional: false
+options: {}
+description: Machine name the LLM calls the tool by (e.g. searchParcels) — unique, no spaces

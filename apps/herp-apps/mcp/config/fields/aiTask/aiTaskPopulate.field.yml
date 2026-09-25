@@ -1,0 +1,19 @@
+---
+_hid: Field__multiple.11d981888bbec6c8ffd21c5e
+type: field
+fieldType: multiple
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskPopulate
+label: Populate
+optional: true
+items: Field__string.99e4d467458ef23b00e4dd73
+description: Reference fields resolved before the result is returned (e.g. responsible)
+
+---
+_hid: Field__string.99e4d467458ef23b00e4dd73
+type: field
+fieldType: string
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskPopulatePath
+label: Reference Path
+options: {}

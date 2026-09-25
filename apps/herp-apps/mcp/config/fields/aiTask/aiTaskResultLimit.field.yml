@@ -1,0 +1,9 @@
+_hid: Field__number.2cf47176af98a582154f099c
+type: field
+fieldType: number
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskResultLimit
+label: Result Limit
+optional: true
+defaultValue: 3
+description: Maximum number of documents a search task returns

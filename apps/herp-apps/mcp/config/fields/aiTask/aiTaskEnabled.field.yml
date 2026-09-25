@@ -1,0 +1,9 @@
+_hid: Field__boolean.f7876a7785e6137de2154345
+type: field
+fieldType: boolean
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskEnabled
+label: Enabled
+optional: false
+defaultValue: true
+description: Only enabled tasks are offered to LLM clients

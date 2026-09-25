@@ -1,0 +1,51 @@
+---
+_hid: Menu.b777b644a027cb7b2d20fc18
+type: menu
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTasks
+label: AI Tasks
+tooltip: Tools offered to LLM clients over MCP
+icon: smart_toy
+parent: Menu.6ab0bc498fa341ae3fc0bbf9
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.c6fb49069bd7feff0c78216a
+  link: View.269f498f244da225db4fefef
+
+---
+_hid: Menu.670b8e211e683f0f8f618f2d
+type: menu
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: add_ai_task
+label: Add
+icon: add
+parent: Menu.b777b644a027cb7b2d20fc18
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.831118e6cf77c4193e746167
+  link: Form.c15c858136997b65bda52771
+
+---
+_hid: Menu.44adb9cdf48a0b86927f6aa8
+type: menu
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: edit_ai_task
+label: Edit
+icon: edit
+parent: Menu.b777b644a027cb7b2d20fc18
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.e7cfdfc3440074f45bb71e0a
+  edit: Form.c15c858136997b65bda52771
+
+---
+_hid: Menu.70d6e807451ba6ecfca9af07
+type: menu
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: delete_ai_task
+label: Delete
+icon: delete
+parent: Menu.b777b644a027cb7b2d20fc18
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_delete.e422b9633b199638803c0bfa
+  delete: Entity.79337daa1c33e690124cab99

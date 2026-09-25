@@ -1,0 +1,70 @@
+_hid: Form.c15c858136997b65bda52771
+type: form
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskForm
+label: AI Task
+description: Define a tool offered to LLM clients over MCP
+entity: Entity.79337daa1c33e690124cab99
+layouts:
+  - layout: Layout.69bbb7886e7748fad098bdf1
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.bd71986834dbeafb43f94589
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.0586521a9d9032e8cf7ec14a
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.b7b3d27b3c549c55628a444e
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__enumeration.f5898d97b883654e5fa88a94
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.608e6d68294c65bc6d6c150d
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.a7fe0ab443f0b2668bb014f2
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.9829e16f03ede4d17b82d23e
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.11d981888bbec6c8ffd21c5e
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.e8b90441055d2f14f2188078
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__number.2cf47176af98a582154f099c
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__boolean.f7876a7785e6137de2154345
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671
