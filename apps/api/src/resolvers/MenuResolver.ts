@@ -89,7 +89,11 @@ class MenuResolver {
     private async _populateAction (props: {data: Menu}): Promise<IMenu> {
         const {data} = props;
 
-        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parent"]]}) as IMenu;
+        // The workflow of a trigger arm stays a bare hid: the button only needs the hid and the
+        // trigger key (it asks `trigger-info` for the rest, gated by `execute`), and a populated
+        // workflow is a read of its configuration — the permission filter would strip it from
+        // every role holding `Workflow: execute` without `read`, and the button went dead.
+        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parent"], ["action", "workflow", "workflow"]]}) as IMenu;
 
         // Populate action references manually. FieldBlock stores them as
         // primitive hid strings in _values; the Resolver dispatches per-hid.

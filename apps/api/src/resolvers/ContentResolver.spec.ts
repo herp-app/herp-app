@@ -108,7 +108,8 @@ describe("Test ContentResolver", () => {
         ContentResolver.getInstance();
         const permissions = PermissionService.getInstance().getPermissions().filter(perm => perm.schemaName.startsWith("Content__foo"));
         // foo (10) + bar (12) + scoped (9: entity, its `text` field, the system fields incl. tenant)
-        expect(permissions).toHaveLength(31);
+        // + the bundle level `Content__foo` shared by all three
+        expect(permissions).toHaveLength(32);
     });
 
     

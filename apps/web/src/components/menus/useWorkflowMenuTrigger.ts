@@ -25,7 +25,15 @@ type RunState =
     | { kind: "watching"; jobId: string }
     | { kind: "finished"; status: string; error?: string };
 
-export type WorkflowMenuTriggerStatus = "idle" | "starting" | "running" | "suspended" | "done" | "failed" | "dropped";
+export type WorkflowMenuTriggerStatus =
+    | "idle"
+    /** The trigger metadata is still loading — the entry is locked meanwhile. */
+    | "preparing"
+    /** The trigger metadata could not be loaded (anything but a 403). */
+    | "unavailable"
+    /** The workflow itself is switched off. */
+    | "disabled"
+    | "starting" | "running" | "suspended" | "done" | "failed" | "dropped";
 
 export interface WorkflowMenuTriggerState {
     /** The menu carries a workflow arm at all. */
@@ -56,6 +64,9 @@ export default function useWorkflowMenuTrigger(menu: IMenu | undefined, recordHi
     const workflowAction = menu?.action?.workflow;
     // The reference may arrive populated (object) or raw (hid string).
     const workflowHid = getHid(workflowAction?.workflow);
+    // An arm without a target (the api left the reference out): the entry stays, locked,
+    // so a dead button reads as what it is instead of navigating nowhere.
+    const targetMissing = Boolean(workflowAction) && !workflowHid;
     const triggerKey = typeof workflowAction?.trigger === "string" && workflowAction.trigger.trim().length > 0
         ? workflowAction.trigger.trim()
         : undefined;
@@ -133,7 +144,11 @@ export default function useWorkflowMenuTrigger(menu: IMenu | undefined, recordHi
 
     let status: WorkflowMenuTriggerStatus = "idle";
     let error: string | undefined;
-    if (run.kind === "starting") status = "starting";
+    if (targetMissing) status = "unavailable";
+    else if (run.kind === "idle" && !info && infoError && !forbidden) status = "unavailable";
+    else if (run.kind === "idle" && !info) status = "preparing";
+    else if (run.kind === "idle" && info?.disabled) status = "disabled";
+    else if (run.kind === "starting") status = "starting";
     else if (run.kind === "watching") status = liveStatus === "suspended" ? "suspended" : "running";
     else if (run.kind === "finished") {
         error = run.error;
@@ -144,8 +159,18 @@ export default function useWorkflowMenuTrigger(menu: IMenu | undefined, recordHi
     // refetched the info) — only an active run keeps its own status text.
     const alreadyRan = info?.alreadyRan === true && !running;
 
+    // Every locked state names its reason: a button that does nothing on a
+    // click and says nothing on hover reads as broken.
+    const infoErrorMessage = infoError
+        ? (infoError as unknown as { response?: { data?: { message?: string } }; message?: string }).response?.data?.message
+            ?? (infoError as unknown as { message?: string }).message
+        : undefined;
     let tooltip = "";
-    if (!gateOk && info) tooltip = `${t("Requires a record of")} ${gateLabel(info.gate)}`;
+    if (targetMissing) tooltip = t("The menu names no workflow this role can see");
+    else if (!info && infoError && !forbidden) tooltip = `${t("The trigger could not be prepared")}: ${infoErrorMessage ?? ""}`;
+    else if (!info) tooltip = t("Preparing the trigger");
+    else if (info.disabled) tooltip = t("The workflow is disabled");
+    else if (!gateOk) tooltip = `${t("Requires a record of")} ${gateLabel(info.gate)}`;
     else if (alreadyRan) tooltip = t("Already executed for this record");
     else if (status === "suspended") tooltip = t("Waiting for user input");
     else if (status === "starting" || status === "running") tooltip = t("Running");
@@ -154,8 +179,10 @@ export default function useWorkflowMenuTrigger(menu: IMenu | undefined, recordHi
     else if (status === "failed") tooltip = error ? `${t("Failed")}: ${error}` : t("Failed");
 
     return {
-        isWorkflowAction: Boolean(workflowHid),
-        visible: Boolean(workflowHid) && !forbidden,
+        // The arm decides what the entry IS; a missing hid (stripped by the api) locks it
+        // rather than turning it into a navigation entry with no target.
+        isWorkflowAction: Boolean(workflowAction),
+        visible: Boolean(workflowAction) && !forbidden,
         disabled: !info || info.disabled || !gateOk || running || alreadyRan,
         running,
         status,

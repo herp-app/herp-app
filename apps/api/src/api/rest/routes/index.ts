@@ -33,11 +33,13 @@ import { routeUsages } from "./usages.js";
 import { routeConfiguration } from "./configuration.js";
 import { routeSystemUpdate } from "./systemUpdate.js";
 import { routeSystemSearch } from "./systemSearch.js";
+import { routePermissions } from "./permissions.js";
 
 export function registerRoutes(fastify: FastifyInstance) {
     routeHealth(fastify);
     routeSystemUpdate(fastify);
     routeUsers(fastify);
+    routePermissions(fastify);
     routeInstall(fastify);
     routeBundles(fastify);
     routeFields(fastify);

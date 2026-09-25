@@ -70,6 +70,22 @@ import CoreIdentityService from "./system/coreUpdate/CoreIdentityService.js";
 import CoreUpdateService from "./system/coreUpdate/CoreUpdateService.js";
 import CoreUpdateResolver from "./resolvers/CoreUpdateResolver.js";
 import SearchIndexResolver from "./resolvers/SearchIndexResolver.js";
+import AppResolver from "./resolvers/AppResolver.js";
+import BundleResolver from "./resolvers/BundleResolver.js";
+import ConfigurationResolver from "./resolvers/ConfigurationResolver.js";
+import ContextResolver from "./resolvers/ContextResolver.js";
+import DashboardResolver from "./resolvers/DashboardResolver.js";
+import DisplayResolver from "./resolvers/DisplayResolver.js";
+import EntityResolver from "./resolvers/EntityResolver.js";
+import FieldResolver from "./resolvers/FieldResolver.js";
+import FieldWidgetResolver from "./resolvers/FieldWidgetResolver.js";
+import FormResolver from "./resolvers/FormResolver.js";
+import FormCollaborationResolver from "./resolvers/FormCollaborationResolver.js";
+import LayoutResolver from "./resolvers/LayoutResolver.js";
+import MenuResolver from "./resolvers/MenuResolver.js";
+import PersonaResolver from "./resolvers/PersonaResolver.js";
+import ViewResolver from "./resolvers/ViewResolver.js";
+import VocabularyResolver from "./resolvers/VocabularyResolver.js";
 import { applyCoreMigrations } from "./system/coreUpdate/coreMigrations.js";
 import { isUpdateCandidateBoot } from "./system/coreUpdate/coreBoot.js";
 import Schema from "./system/schemas/Schema.js";
@@ -220,4 +236,23 @@ export const bootstrapSystem = async (): Promise<void> => {
     IndexerService.getInstance().init();
     // Register the SearchIndex/manage permission behind the reindex/repair endpoints.
     SearchIndexResolver.getInstance();
+    // The remaining resolvers register their permissions in the constructor too. Primed here so
+    // the catalogue (GET /permissions) is complete from the start and not only after each
+    // resolver's first request.
+    AppResolver.getInstance();
+    BundleResolver.getInstance();
+    ConfigurationResolver.getInstance();
+    ContextResolver.getInstance();
+    DashboardResolver.getInstance();
+    DisplayResolver.getInstance();
+    EntityResolver.getInstance();
+    FieldResolver.getInstance();
+    FieldWidgetResolver.getInstance();
+    FormResolver.getInstance();
+    FormCollaborationResolver.getInstance();
+    LayoutResolver.getInstance();
+    MenuResolver.getInstance();
+    PersonaResolver.getInstance();
+    ViewResolver.getInstance();
+    VocabularyResolver.getInstance();
 };

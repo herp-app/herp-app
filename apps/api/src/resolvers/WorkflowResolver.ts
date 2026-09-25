@@ -23,8 +23,11 @@ import type { IWorkflowJobRecord, JobStatus } from "../system/workflows/engine/t
 import BundleService from "../system/bundles/BundleService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import User from "../system/user/User.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 const WORKFLOW_SCHEMA = "Workflow";
+/** Trigger node types a role can be granted `execute` on per trigger key. */
+const EXECUTE_TRIGGER_NODE_TYPES: ReadonlyArray<string> = [WORKFLOW_NODE_TYPES.triggerManual, WORKFLOW_NODE_TYPES.triggerMenu];
 
 /**
  * Resolver for workflow configurations: CRUD on workflow documents, gated by
@@ -45,6 +48,53 @@ class WorkflowResolver {
                 type: "allow",
                 schema: WORKFLOW_SCHEMA,
                 actions: [action],
+            }));
+        }
+        // The execute chain (see _checkExecute): the root covers every workflow,
+        // the workflows loaded at boot register their own levels below it.
+        permissionService.register(permissionService.createPermission({
+            label: "Permission to execute all Workflows",
+            type: "allow",
+            schema: WORKFLOW_SCHEMA,
+            actions: ["execute"],
+        }));
+        for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
+            this._registerExecutePermissions(workflow);
+        }
+    }
+
+    /**
+     * Registers the execute permissions a workflow can be granted on:
+     * `Workflow__<bundle>__<name>` for all its triggers, plus one per keyed
+     * external trigger. Called at boot and whenever a workflow is saved, so
+     * the role editor's catalogue follows the designer.
+     */
+    private _registerExecutePermissions(workflow: Workflow): void {
+        const bundle = BundleService.getInstance().getBundleById(workflow.bundle.toString());
+        if (!bundle) return;
+        const permissionService = PermissionService.getInstance();
+        permissionService.register(permissionService.createPermission({
+            label: `Permission to execute all workflows of bundle {{t(${bundle.name}}}`,
+            type: "allow",
+            schema: `${WORKFLOW_SCHEMA}__${bundle.name}`,
+            actions: ["execute"],
+        }));
+        const base = `${WORKFLOW_SCHEMA}__${bundle.name}__${workflow.name}`;
+        permissionService.register(permissionService.createPermission({
+            label: `Permission to execute the workflow {{t(${workflow.label})}}`,
+            type: "allow",
+            schema: base,
+            actions: ["execute"],
+        }));
+        for (const node of workflow.nodes) {
+            if (!EXECUTE_TRIGGER_NODE_TYPES.includes(node.nodeType)) continue;
+            const key = this._nodeKey(node);
+            if (!key) continue;
+            permissionService.register(permissionService.createPermission({
+                label: `Permission to execute the trigger ${key} of the workflow {{t(${workflow.label})}}`,
+                type: "allow",
+                schema: `${base}__${key}`,
+                actions: ["execute"],
             }));
         }
     }
@@ -83,6 +133,7 @@ class WorkflowResolver {
         const schema = SchemaService.getInstance().getSchema("workflow");
         const toCreate = schema.build({ ...workflow, type: "workflow", _hid: undefined } as IWorkflow);
         const created = await WorkflowConfigService.getInstance().createWorkflow(toCreate.values as IWorkflow, source);
+        this._registerExecutePermissions(created);
         return created.cloneValues();
     }
 
@@ -93,6 +144,7 @@ class WorkflowResolver {
         const schema = SchemaService.getInstance().getSchema("workflow");
         const toUpdate = schema.build({ ...existing.values, ...workflow } as IWorkflow, existing.values);
         const updated = await WorkflowConfigService.getInstance().updateWorkflow(id, toUpdate.values as IWorkflow, source);
+        this._registerExecutePermissions(updated);
         return updated.cloneValues();
     }
 

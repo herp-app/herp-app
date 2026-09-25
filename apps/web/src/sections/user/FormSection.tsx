@@ -28,6 +28,7 @@ import { getSchemaValidation } from "../../components/forms/SchemaValidator";
 import { getBundleName, getHid } from "../../utils/helper";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
+import { getEntityFormOverrides } from "./entityFormOverrides";
 
 type Props = {
     form: {
@@ -287,6 +288,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                         name={configuration.name}
                         schema={configuration.entity.fields}
                         layouts={configuration.layouts}
+                        overrides={getEntityFormOverrides(getHid(configuration.entity._hid))}
                         actionRef={actionRef}
                         values={{...prefilledValues, ...loadedValues}}
                         onSubmit={async (values, dispatch) => {

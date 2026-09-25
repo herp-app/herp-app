@@ -129,6 +129,24 @@ class ContentResolver {
             fields: ["content", "createdFields"],
             actions: ["create"]
         }));
+
+        // The flat literal app manifests declare for the same override (see the check in create).
+        permissionService.register(permissionService.createPermission({
+            label: `Permissions to override createdBy and createdAt`,
+            type: "allow",
+            schema: "Special__content__createdFields",
+            actions: ["create"]
+        }));
+
+        // The administrator grant the installation seeds on the Admin role: PermissionChecker
+        // treats it as access to everything, so a role editor must know it by name.
+        permissionService.register(permissionService.createPermission({
+            label: `Administrator: full access to everything`,
+            type: "allow",
+            schema: "Special",
+            fields: ["admin"],
+            actions: ["all"]
+        }));
     }
 
     public static getInstance(): ContentResolver {
@@ -169,6 +187,15 @@ class ContentResolver {
         });
 
         permissionService.register(permission);
+
+        // The bundle level of the chain: PermissionChecker matches a role's schema as a prefix,
+        // so `Content__<bundle>` covers every entity of the bundle.
+        permissionService.register(PermissionService.getInstance().createPermission({
+            label: `Permissions for all content of bundle {{t(${bundle.name}}}`,
+            type: "allow",
+            schema: `Content__${bundle.name}`,
+            actions: ["all", "read", "update", "create", "delete", "bulkOperations"]
+        }));
 
         eachFieldDeep(schema, (path, fieldName, field) => {
             const permissionPerField = PermissionService.getInstance().createPermission({

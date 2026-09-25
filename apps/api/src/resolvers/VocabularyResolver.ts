@@ -81,6 +81,14 @@ class VocabularyResolver {
 
     private static instance: VocabularyResolver;
 
+    private constructor() {
+        // `permissionRead` is the content permission of the vocabulary entity,
+        // registered by ContentResolver like every other entity's.
+        const permissionService = PermissionService.getInstance();
+        permissionService.register(permissionExtend);
+        permissionService.register(permissionManage);
+    }
+
     public static getInstance(): VocabularyResolver {
         if (!VocabularyResolver.instance) {
             VocabularyResolver.instance = new VocabularyResolver();

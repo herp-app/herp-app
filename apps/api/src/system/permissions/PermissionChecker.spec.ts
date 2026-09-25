@@ -589,7 +589,7 @@ describe("PermissionChecker tests", () => {
                 expect(paths).toEqual([["child", "name"]]);
             });
 
-            it("never strips the injected system tenant reference, even without read rights on tenants", async () => {
+            it("keeps bare reference hids without read rights on their type, the tenant included", async () => {
                 // Registers the system tenant field in the configuration registry
                 // (bootstrap does the same) so the checker can recognise it by hid.
                 tenantSystemConfiguration();
@@ -621,8 +621,9 @@ describe("PermissionChecker tests", () => {
                 const checker = new PermissionChecker(permission, [role]);
                 const paths = checker.getNotPermittedFieldPaths(content);
 
-                // owner IS stripped (no read on users) — the request-context tenant is NOT.
-                expect(paths).toEqual([["owner"]]);
+                // Neither the owner hid (no read on users) nor the request-context tenant is
+                // stripped: a bare hid is an address, only a populated record is a read.
+                expect(paths).toEqual([]);
             });
 
             it("should check populated content overall permission", async () => {

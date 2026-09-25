@@ -296,16 +296,16 @@ export default class PermissionChecker {
                     if (String(field._hid) === SystemConfigurationService.getInstance().getHid("field", "system", "tenant")) {
                         return;
                     }
-                    // The audit references (createdBy/updatedBy) likewise, as long as they are a
-                    // bare hid: the server stamps them with the acting user, and a caller holding
-                    // the createdFields override names the author deliberately (an app writing in
-                    // the asking user's name). Naming a user needs no read rights on the users
-                    // entity — without this the override lost the author before it was ever
-                    // checked, and the app was stamped instead. A POPULATED author (a read) still
-                    // needs them: the user's data is not the caller's to see.
-                    const system = SystemConfigurationService.getInstance();
-                    const auditReference = String(field._hid) === system.getHid("field", "system", "createdBy") || String(field._hid) === system.getHid("field", "system", "updatedBy");
-                    if (auditReference && typeof _.get(c, fieldPath) !== "object") {
+                    // A bare hid is an address, not the referenced record's data: whoever may
+                    // read the document it sits in may see it, and the gate on following it
+                    // (read, execute, open) is checked where it is followed. So an order names
+                    // its customer to a role without customer rights, the audit fields name
+                    // the author a caller with the createdFields override set deliberately (an
+                    // app writing in the asking user's name), and a menu names the workflow it
+                    // triggers to a role holding `execute` but no `read` — that last case lost
+                    // the hid and left the trigger button dead. A POPULATED reference is a read
+                    // of the referenced record and still needs read rights on its type.
+                    if (typeof _.get(c, fieldPath) !== "object") {
                         return;
                     }
                     const newPermissionToCheck = this._permissionToCheck.schema.build({...this._permissionToCheck.cloneValues(), schema: field.reference.type, actions: ["read"]}); // Populated content only needs read permission
@@ -345,6 +345,10 @@ export default class PermissionChecker {
                         : (typeof firstItem === "string" ? firstItem : undefined);
                     const referenceType = referenceHid?.split(".")[0];
                     if (!referenceType) {
+                        return;
+                    }
+                    // Same rule as for a single reference: bare hids stay.
+                    if (Array.isArray(childContent) && childContent.every((item) => typeof item !== "object")) {
                         return;
                     }
 
