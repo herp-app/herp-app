@@ -103,6 +103,37 @@ export function routeSystemUpdate(fastify: FastifyInstance) {
         },
     });
 
+    fastify.route<{ Params: { mid: string } }>({
+        method: 'POST',
+        url: '/api/system/migrations/:mid/run',
+        schema: {
+            description: 'Run one migration from disk now, by its _mid — for an operator sequence that owns the order',
+            tags: ['system'],
+            params: {
+                type: 'object',
+                properties: { mid: { type: 'string' } },
+            },
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await CoreUpdateResolver.getInstance().runMigration(request.params.mid, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
     fastify.route({
         method: 'POST',
         url: '/api/system/restart',

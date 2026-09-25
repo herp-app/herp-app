@@ -3,6 +3,7 @@ import * as Fs from 'fs';
 import * as yaml from 'js-yaml';
 import { fileURLToPath } from 'node:url';
 import type { IMigration, IVersionManifest } from 'herp-types';
+import AppError from '../apps/AppError.js';
 import MigrationLoader from './MigrationLoader.js';
 import MigrationTracker from './MigrationTracker.js';
 import MigrationExecutor from './MigrationExecutor.js';
@@ -106,6 +107,34 @@ class MigrationService {
 
         // 5. Check for version bumps and cleanup
         await this._handleVersionBumps(this._configurationsPath);
+    }
+
+
+    /**
+     * Runs one migration from disk now, by its _mid, whatever its bookkeeping says.
+     *
+     * For an operator sequence that owns the order — a rebuild that must run some data
+     * migrations only after an external sync — instead of a boot that replays whatever is
+     * pending. Success marks the migration applied; a failure is returned, not recorded, so
+     * a row the operator keeps as applied does not turn into a boot-killing retry.
+     */
+    public async runMigration(mid: string): Promise<{ mid: string; label: string; applied: boolean; error?: string }> {
+        this._tracker.init();
+        const configurationsPath = this._configurationsPath
+            ?? Path.join(__dirname, '/../../../', configs.getConfigurationManagement().path);
+        const migration = (await this._loader.loadMigrations(configurationsPath)).find((m) => m._mid === mid);
+        if (!migration) {
+            throw new AppError('badData', `No migration "${mid}" on disk.`);
+        }
+        try {
+            await this._executor.applyOperations(migration.operations, undefined, migration._sourcePath);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            consoleError(`Migration ${mid} failed on demand: ${message}`);
+            return { mid, label: migration.label, applied: false, error: message };
+        }
+        await this._tracker.markApplied(migration);
+        return { mid, label: migration.label, applied: true };
     }
 
 

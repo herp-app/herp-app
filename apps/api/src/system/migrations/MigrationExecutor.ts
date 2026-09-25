@@ -153,8 +153,8 @@ class MigrationExecutor {
      * information twice, in a file that then competes with the config tree for being the truth.
      * Nothing to track either: without a file on disk there is nothing a later boot could re-apply.
      */
-    public async applyOperations(operations: IMigration['operations'], onOperation?: MigrationProgress): Promise<void> {
-        await this._runOperations(operations, undefined, onOperation);
+    public async applyOperations(operations: IMigration['operations'], onOperation?: MigrationProgress, sourcePath?: string): Promise<void> {
+        await this._runOperations(operations, sourcePath, onOperation);
     }
 
 

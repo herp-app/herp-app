@@ -1,4 +1,5 @@
 import PermissionService from '../system/permissions/PermissionService.js';
+import MigrationService from '../system/migrations/MigrationService.js';
 import type User from '../system/user/User.js';
 import type { ICoreUpdateReview, ICoreUpdateStatus, ICoreVersionInfo } from 'herp-types';
 import { CORE_APP_HID } from 'herp-types';
@@ -98,6 +99,14 @@ class CoreUpdateResolver {
     }
 
     /** Restart the core's container — update-tier: it takes the whole instance down for a beat. */
+    /** Run one migration by _mid now — gated like a restart, it changes the data the same way. */
+    public async runMigration(mid: string, user: User): Promise<{ mid: string; label: string; applied: boolean; error?: string }> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionUpdate, roles);
+
+        return MigrationService.getInstance().runMigration(mid);
+    }
+
     public async restartCore(user: User): Promise<{ restarting: boolean }> {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionUpdate, roles);
