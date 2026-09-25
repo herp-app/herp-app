@@ -84,44 +84,51 @@ clearHashesTask.onStart(async () => {
 const registerTableTasks = () => {
     for (const table of sync.tables) {
         const tableName = table.name;
-        const task = app.task<ISyncTableStatus | undefined>({
-            name: `sync-${tableName}`,
-            title: `Sync ${tableName}`,
-            path: `/sync/table/${tableName}`,
-            confirmDialogText: `Do you really want to sync the "${tableName}" table?`,
-            confirmDialogTitle: `Sync ${tableName}`,
-            confirmDialogButtonText: "Start",
-        });
+        // Tasks are parameterless, so the dry-run variant is its own task: full
+        // mapping/hook/report pipeline, but no writes and no hash updates.
+        for (const dryRun of [false, true]) {
+            const suffix = dryRun ? "-dry-run" : "";
+            const task = app.task<ISyncTableStatus | undefined>({
+                name: `sync-${tableName}${suffix}`,
+                title: dryRun ? `Sync ${tableName} (dry run)` : `Sync ${tableName}`,
+                path: `/sync/table/${tableName}${suffix}`,
+                confirmDialogText: dryRun
+                    ? `Dry-run the "${tableName}" sync? Nothing is written; reports are produced.`
+                    : `Do you really want to sync the "${tableName}" table?`,
+                confirmDialogTitle: dryRun ? `Sync ${tableName} (dry run)` : `Sync ${tableName}`,
+                confirmDialogButtonText: "Start",
+            });
 
-        // Per-task in-flight guard: Sync.isRunning only tracks syncAll, so a
-        // single-table run tracks its own promise for the done flag. A second
-        // start while a run is in flight reports status instead of stacking
-        // another run.
-        let running: Promise<void> | undefined;
+            // Per-task in-flight guard: Sync.isRunning only tracks syncAll, so a
+            // single-table run tracks its own promise for the done flag. A second
+            // start while a run is in flight reports status instead of stacking
+            // another run.
+            let running: Promise<void> | undefined;
 
-        task.onStart(async () => {
-            if (!running) {
-                running = sync
-                    .syncByTable(tableName)
-                    .then(() => undefined)
-                    .catch((e: unknown) =>
-                        console.error(`sync-${tableName} crashed:`, (e as Error).message),
-                    )
-                    .finally(() => {
-                        running = undefined;
-                    });
-            }
-            return { done: false, data: await sync.statusByTable(tableName) };
-        });
+            task.onStart(async () => {
+                if (!running) {
+                    running = sync
+                        .syncByTable(tableName, { dryRun })
+                        .then(() => undefined)
+                        .catch((e: unknown) =>
+                            console.error(`sync-${tableName}${suffix} crashed:`, (e as Error).message),
+                        )
+                        .finally(() => {
+                            running = undefined;
+                        });
+                }
+                return { done: false, data: await sync.statusByTable(tableName) };
+            });
 
-        task.onStatus(async () => {
-            const status = await sync.statusByTable(tableName);
-            return {
-                done: running === undefined,
-                percentage: status?.donePercentage,
-                data: status,
-            };
-        });
+            task.onStatus(async () => {
+                const status = await sync.statusByTable(tableName);
+                return {
+                    done: running === undefined,
+                    percentage: status?.donePercentage,
+                    data: status,
+                };
+            });
+        }
     }
 };
 

@@ -2,7 +2,7 @@ import Fs from "node:fs";
 import Path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { IClusterRow, IClusterRules } from "./clusterEngine.js";
-import { clusterRows, SAMPLE_COUNT, UNCLASSIFIABLE_KEY } from "./clusterEngine.js";
+import { clusterKeyForLabel, clusterRows, SAMPLE_COUNT, UNCLASSIFIABLE_KEY } from "./clusterEngine.js";
 import type { IClusterSource } from "./clusterRun.js";
 import {
     clusterTaskPath,
@@ -299,6 +299,36 @@ describe("clusterRows", () => {
         expect(result.totalRows).toBe(3);
         expect(result.clusters[0].key).toBe("hinweisschild");
         expect(result.singleMemberClusters).toBe(1);
+    });
+});
+
+describe("clusterKeyForLabel", () => {
+    it("computes the same per-row keys clusterRows assigns", () => {
+        // generic first token -> two-token key; compound stays one token;
+        // umlauts folded in the key
+        expect(clusterKeyForLabel("Schild Alu 130x130 mm", fixtureRules)).toBe("schild alu");
+        expect(clusterKeyForLabel("Hinweisschild Türöffner", fixtureRules)).toBe("hinweisschild");
+        expect(clusterKeyForLabel("Schübe Spezial", fixtureRules)).toBe("schuebe");
+        expect(clusterKeyForLabel("42 %", fixtureRules)).toBe(UNCLASSIFIABLE_KEY);
+    });
+
+    it("matches the key clusterRows files the same label under (non-collapsed clusters)", () => {
+        // Two members: the two-token generic cluster survives the merge pass.
+        // (A SINGLE-member "<generic> x" cluster would collapse into the bare
+        // generic bucket — the documented divergence per-row keys cannot see.)
+        const label = "Schild Aluminium eloxiert";
+        const row = (id: number): IClusterRow => ({
+            id,
+            sourceKey: `A-${id}`,
+            label,
+            attributeA: null,
+            attributeB: null,
+            unit: null,
+            active: true,
+        });
+        const result = clusterRows([row(1), row(2)], fixtureRules);
+        expect(result.clusters[0].key).toBe(clusterKeyForLabel(label, fixtureRules));
+        expect(clusterKeyForLabel(label, fixtureRules)).toBe("schild aluminium");
     });
 });
 

@@ -37,7 +37,7 @@ export function buildRunId(date: Date = new Date()): string {
     return date.toISOString().replace(/[:.]/g, "-");
 }
 
-const CSV_HEADER = ["timestamp", "table", "direction", "rowId", "kind", "field", "value", "message"];
+const CSV_HEADER = ["timestamp", "table", "direction", "rowId", "kind", "field", "value", "message", "count"];
 
 /** Escape one CSV cell (quotes on `",\n\r;`). Shared with the cluster report. */
 export function csvEscape(value: unknown): string {
@@ -78,19 +78,33 @@ export default class RunReport {
     private _entries: IReportEntry[] = [];
     private _countByTable = new Map<string, number>();
     private _droppedByTable = new Map<string, number>();
+    // Identical events (same table/direction/kind/field/value/message) collapse
+    // into ONE entry with a count — a value that fails on thousands of rows is
+    // one line of signal, not a flood that eats the retention cap. rowId keeps
+    // the first occurrence as the sample.
+    private _byDedupeKey = new Map<string, IReportEntry & { count: number }>();
 
     constructor(runId: string = buildRunId()) {
         this.runId = runId;
     }
 
     public add(entry: Omit<IReportEntry, "timestamp">): void {
+        const dedupeKey = [entry.table, entry.direction, entry.kind, entry.field ?? "", JSON.stringify(entry.value ?? null), entry.message].join("");
+        const existing = this._byDedupeKey.get(dedupeKey);
+        if (existing) {
+            existing.count++;
+            return;
+        }
+
         const count = this._countByTable.get(entry.table) ?? 0;
         if (count >= MAX_ENTRIES_PER_TABLE) {
             this._droppedByTable.set(entry.table, (this._droppedByTable.get(entry.table) ?? 0) + 1);
             return;
         }
         this._countByTable.set(entry.table, count + 1);
-        this._entries.push({ timestamp: new Date().toISOString(), ...entry });
+        const stored = { timestamp: new Date().toISOString(), ...entry, count: 1 };
+        this._byDedupeKey.set(dedupeKey, stored);
+        this._entries.push(stored);
     }
 
     /** A sink with table / direction / rowId pre-bound, for per-row use. */
@@ -122,7 +136,7 @@ export default class RunReport {
             const lines = [CSV_HEADER.join(",")];
             for (const e of entries) {
                 lines.push(
-                    [e.timestamp, e.table, e.direction, e.rowId, e.kind, e.field, e.value, e.message]
+                    [e.timestamp, e.table, e.direction, e.rowId, e.kind, e.field, e.value, e.message, (e as IReportEntry & { count?: number }).count ?? 1]
                         .map(csvEscape)
                         .join(","),
                 );

@@ -31,6 +31,10 @@ export interface ITransformerToDataType extends ITransformer {
 
 export interface ITransformerResolve extends ITransformer {
     type: "resolve";
+    /** false silences the resolveFallback report rows for this transform —
+     *  for lookups where falling back is routine (e.g. former employees'
+     *  usernames), not a data problem worth surfacing per run. Default true. */
+    reportFallback?: boolean;
     toHerp?: {
         entity: string;
         fieldName: string;
@@ -48,6 +52,8 @@ export interface ITransformerResolve extends ITransformer {
 
 export interface ITransformerResolveMultiple extends ITransformer {
     type: "resolveMultiple";
+    /** See ITransformerResolve.reportFallback. */
+    reportFallback?: boolean;
     toHerp?: {
         entity: string;
         fieldName: string;
@@ -71,6 +77,17 @@ export interface ITransformerResolveMultiple extends ITransformer {
         fallBackValue?: unknown;
         valueFnc?: string;
     };
+}
+
+export interface ITransformerRtfToText extends ITransformer {
+    /**
+     * Converts an RTF document string (as legacy Windows applications store
+     * rich text in database BLOBs, e.g. `{\rtf1\ansi...}`) into plain text:
+     * `\par`/`\line` become newlines, `\'hh` (cp1252) and `\uN` escapes are
+     * decoded, header/destination groups (fonttbl, colortbl, ...) are dropped.
+     * Non-RTF strings pass through unchanged (trimmed of trailing NULs).
+     */
+    type: "rtfToText";
 }
 
 export interface ITransformerMeasure extends ITransformer {
@@ -99,6 +116,7 @@ export type Transformers =
     | ITransformerMeasure
     | ITransformerResolve
     | ITransformerResolveMultiple
+    | ITransformerRtfToText
     | ITransformerToDataType;
 
 export interface IMappingEntry {
@@ -129,6 +147,15 @@ export interface ISyncTableAggregate {
      * key is coerced with `String(key).trim()`.
      */
     keyFnc?: string;
+    /**
+     * Concat mode: when set, the mapped items are reduced to strings (see
+     * {@link itemField}) and joined with this separator — `keys.herpField`
+     * then receives ONE string instead of an array. For 1:n child texts that
+     * land in a single parent text field.
+     */
+    join?: string;
+    /** Concat mode: the mapped item key whose value becomes the joined element. Required with `join`. */
+    itemField?: string;
     /** Mapping entries applied to each child row to build one array item. */
     item: Array<IMappingEntry>;
 }
@@ -160,12 +187,37 @@ export interface ISyncTableToHerp {
         };
     };
     keys: {
-        herp: string;
+        /**
+         * Herp field the sync key is stored in (row lookup / parent lookup).
+         * Required unless `createOnly` is set — an append-only target has no
+         * herp-side key to look existing documents up by.
+         */
+        herp?: string;
         column: string;
         /** Aggregation only: parent field (path) replaced by the aggregated array. */
         herpField?: string;
     };
     defaultData?: { [key: string]: unknown };
+    /**
+     * Append-only mode for targets WITHOUT a herp-side sync key field (e.g.
+     * comments): the engine never looks up or updates an existing document —
+     * every unseen/changed source row CREATES one. Idempotency rests SOLELY on
+     * the hash table: unchanged source rows skip; clearing the hash table (or
+     * editing a source row) creates additional documents. Incompatible with
+     * `aggregate`.
+     */
+    createOnly?: boolean;
+    /**
+     * Manual-curation guard: rows (or aggregate groups) whose EXISTING herp
+     * record matches this herp filter are never written — hand-maintained
+     * records survive full re-derivation runs (cache clear). herp evaluates
+     * the filter (e.g. `{ fields: { syncProtected: { $eq: true } } }`); bulk
+     * runs prefetch the matching key values once, single-row (CDC) syncs ask
+     * per row. Skipped rows get NO hash baseline, so clearing the flag makes
+     * them sync again on the next run. Counted as `filterSkips`. Needs
+     * `keys.herp`, hence incompatible with `createOnly`.
+     */
+    skip?: { filter: Record<string, unknown> };
     /** Row-level mapping; may be omitted when `aggregate` is set. */
     mapping?: Array<IMappingEntry>;
     aggregate?: ISyncTableAggregate;
@@ -201,6 +253,18 @@ export interface ISyncTable {
     table: string;
     entity: string;
     syncOrder?: number;
+    /**
+     * `false` keeps the table out of the run entirely (no task, no change feed,
+     * not part of syncAll) while its yml stays in place — for a table whose
+     * mapping is parked. Default true.
+     */
+    enabled?: boolean;
+    /**
+     * Filename of a hooks module inside `configuration/` (e.g.
+     * `articleImport.cjs`) supplying per-run/per-row derivation logic —
+     * see `adapterTable/tableHooks.ts` for the contract. toHerp row-path only.
+     */
+    hooks?: string;
     sync: {
         toHerp?: ISyncTableToHerp;
         fromHerp?: ISyncTableFromHerp;
@@ -217,6 +281,13 @@ export interface IServiceFirebird {
     database: string;
     user: string;
     password: string;
+    /**
+     * Whether the adapter watches the source for changes (HERPSYNC triggers +
+     * polling). Default true. `false` makes the source task-driven only: no
+     * triggers are installed, nothing is polled, and a pending change queue in
+     * the source is left untouched — for runs that must be deterministic.
+     */
+    changeFeed?: boolean;
 }
 
 export interface IServiceCsv {

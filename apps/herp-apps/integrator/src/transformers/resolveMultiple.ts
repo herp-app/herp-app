@@ -53,12 +53,14 @@ export default async function resolveMultiple(
     const resolved = results.flatMap((r) => (r.resolved ? [r.value] : []));
 
     if (resolved.length === 0) {
-        ctx.report?.add({
-            kind: "resolveFallback",
-            field: cfg.columnName,
-            value: valueToHandle,
-            message: "no element resolved, fallback used",
-        });
+        if (transformer.reportFallback !== false) {
+            ctx.report?.add({
+                kind: "resolveFallback",
+                field: cfg.columnName,
+                value: valueToHandle,
+                message: "no element resolved, fallback used",
+            });
+        }
         return cfg.fallBackValue;
     }
     // The toTable target is a scalar SQL bind / CSV cell — a JS array must

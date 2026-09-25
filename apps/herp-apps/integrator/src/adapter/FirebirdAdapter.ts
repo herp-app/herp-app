@@ -6,6 +6,53 @@ import Adapter, { type AdapterCapabilities, type AdapterChangeEvent } from "./Ad
 type Update = { ID: number; FTABLE: string; FID: number; DONE: number };
 
 /**
+ * node-firebird does not deliver BLOB columns inline: the cell value is a
+ * reader FUNCTION (`fetch_blob_async`) that must be called with a callback
+ * receiving `(err, columnName, eventEmitter)`; the emitter then streams the
+ * blob content as Buffer chunks ("data"/"end"/"error"). See
+ * node-firebird/lib/wire/connection.js.
+ */
+type FirebirdBlobReader = (
+    callback: (err: Error | undefined, name: string, emitter: NodeJS.EventEmitter) => void,
+) => void;
+
+/** Stream one blob to completion and decode it as UTF-8 text. */
+function readBlobAsString(reader: FirebirdBlobReader): Promise<string> {
+    return new Promise<string>((resolve, reject) => {
+        reader((err, _name, emitter) => {
+            if (err) return reject(err);
+            const chunks: Buffer[] = [];
+            emitter.on("data", (chunk: Buffer | string) => {
+                chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+            });
+            emitter.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+            emitter.on("error", (e: Error) => reject(e));
+        });
+    });
+}
+
+/**
+ * Materialise every BLOB cell of a query result into a UTF-8 string, so the
+ * engine and transformers only ever see plain values. Legacy C-string NUL
+ * terminators (common in ERP blobs) are stripped from the end. Only text
+ * blobs should be selected by sync queries — a binary blob would decode to
+ * garbage, materialising it differently is the caller's responsibility.
+ */
+async function materializeBlobColumns(result: unknown): Promise<unknown> {
+    if (!Array.isArray(result)) return result;
+    for (const row of result) {
+        if (row === null || typeof row !== "object") continue;
+        const record = row as Record<string, unknown>;
+        for (const [key, value] of Object.entries(record)) {
+            if (typeof value !== "function") continue;
+            const text = await readBlobAsString(value as FirebirdBlobReader);
+            record[key] = text.replace(/\u0000+$/g, "");
+        }
+    }
+    return result;
+}
+
+/**
  * Firebird-specific adapter.
  *
  * Uses the legacy `HERPSYNC` trigger table for change-detection, but the
@@ -14,11 +61,7 @@ type Update = { ID: number; FTABLE: string; FID: number; DONE: number };
  * value is bound through the parameter array.
  */
 export default class FirebirdAdapter extends Adapter {
-    public readonly capabilities: AdapterCapabilities = {
-        read: true,
-        write: true,
-        changeFeed: true,
-    };
+    public readonly capabilities: AdapterCapabilities;
 
     private _pool: ConnectionPool;
     private _poll?: NodeJS.Timeout;
@@ -29,6 +72,9 @@ export default class FirebirdAdapter extends Adapter {
         super(config);
         this._pool = Fb.pool(5, this.config as IServiceFirebird);
         this.pollIntervalMs = opts.pollIntervalMs ?? 3000;
+        // `changeFeed: false` in the service config turns the source task-driven:
+        // AdapterTable then neither installs triggers nor subscribes, and init() does not poll.
+        this.capabilities = { read: true, write: true, changeFeed: config.changeFeed !== false };
     }
 
     public async install(): Promise<void> {
@@ -96,6 +142,7 @@ export default class FirebirdAdapter extends Adapter {
     }
 
     public async init(): Promise<void> {
+        if (!this.capabilities.changeFeed) return;
         this._poll = setInterval(() => this._tick().catch((e) => console.error(e)), this.pollIntervalMs);
     }
 
@@ -227,16 +274,27 @@ export default class FirebirdAdapter extends Adapter {
      */
     private async _query<T>(q: string, params: unknown[] = [], opts?: { silent?: boolean }): Promise<T | undefined> {
         try {
-            return await new Promise<T | undefined>((resolve, reject) => {
+            const result = await new Promise<T | undefined>((resolve, reject) => {
                 this._pool.get((err, db) => {
                     if (err) return reject(err);
-                    db.query(q, params, (qerr, result) => {
-                        db.detach();
-                        if (qerr) return reject(qerr);
-                        resolve(result as T);
+                    db.query(q, params, (qerr, queryResult) => {
+                        // BLOB cells are async readers bound to this statement —
+                        // they must be drained BEFORE detach releases the
+                        // connection back to the pool.
+                        void materializeBlobColumns(queryResult)
+                            .then((materialized) => {
+                                db.detach();
+                                if (qerr) return reject(qerr);
+                                resolve(materialized as T);
+                            })
+                            .catch((blobErr) => {
+                                db.detach();
+                                reject(qerr ?? blobErr);
+                            });
                     });
                 });
             });
+            return result;
         } catch (e) {
             if (!opts?.silent) console.error("Firebird query error", q, params, e);
             throw e;

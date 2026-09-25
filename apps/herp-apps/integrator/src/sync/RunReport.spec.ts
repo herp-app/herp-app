@@ -69,4 +69,23 @@ describe("RunReport", () => {
         const report = new RunReport("run-3");
         expect(await report.write(dir)).toEqual([]);
     });
+
+    it("collapses identical events into one entry with a count", async () => {
+        const report = new RunReport("run-dedupe");
+        const sink = report.scoped("t", "toHerp", "1");
+        for (let i = 0; i < 5; i++) {
+            sink.add({ kind: "resolveFallback", field: "username", value: "ghost", message: "no match" });
+        }
+        report.scoped("t", "toHerp", "2").add({ kind: "resolveFallback", field: "username", value: "other", message: "no match" });
+
+        const dir = await Fs.mkdtemp(Path.join(Os.tmpdir(), "runreport-dedupe-"));
+        const written = await report.write(dir);
+        expect(written).toHaveLength(1);
+        expect(written[0].rows).toBe(2);
+        const lines = (await Fs.readFile(written[0].path, "utf8")).trim().split("\n");
+        expect(lines).toHaveLength(3);
+        expect(lines[1].endsWith(",5")).toBe(true);
+        expect(lines[2].endsWith(",1")).toBe(true);
+        await Fs.rm(dir, { recursive: true, force: true });
+    });
 });

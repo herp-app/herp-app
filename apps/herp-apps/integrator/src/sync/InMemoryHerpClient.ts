@@ -1,4 +1,4 @@
-import type { HerpContent, HerpValues, IHerpClient, IHerpRest } from "./HerpClient.js";
+import type { HerpContent, HerpValues, IHerpClient, IHerpListOptions, IHerpRest } from "./HerpClient.js";
 
 interface StoredEntity {
     bundle: string;
@@ -58,21 +58,56 @@ export class InMemoryHerpClient implements IHerpClient {
         return doc;
     }
 
-    async list(bundle: string, entity: string, opts: { filter?: string }): Promise<{ data: HerpContent[] }> {
-        const key = entityKey(bundle, entity);
-        const filter: Filter | undefined = opts.filter ? JSON.parse(opts.filter) : undefined;
-        const docs = Array.from(this.store.get(key)?.values() ?? []).filter((d) =>
-            matchesFilter(d.values, filter),
-        );
-        return { data: docs.map((d) => ({ _hid: d._hid, values: d.values })) };
+    async list(bundle: string, entity: string, opts: IHerpListOptions): Promise<{ data: HerpContent[] }> {
+        return this._query(bundle, entity, opts);
     }
 
+    /**
+     * Raw list. Deliberately NOT routed through `this.list`: tests simulate the
+     * real connector by overriding `list` with POPULATED documents, and the raw
+     * list must stay raw in that case (the engine's key lookups, bulk prefetch
+     * and hash baselines all read the raw representation).
+     */
     async listRaw(
         bundle: string,
         entity: string,
-        opts: { filter?: string },
+        opts: IHerpListOptions,
     ): Promise<{ data: HerpContent[] }> {
-        return this.list(bundle, entity, opts);
+        return this._query(bundle, entity, opts);
+    }
+
+    private async _query(bundle: string, entity: string, opts: IHerpListOptions): Promise<{ data: HerpContent[] }> {
+        const key = entityKey(bundle, entity);
+        const filter: Filter | undefined = opts.filter ? JSON.parse(opts.filter) : undefined;
+        // Mirror the api's list default: soft-deleted documents are hidden
+        // unless the caller's filter names `deleted` itself (then the caller's
+        // condition wins). Engine code that must find soft-deleted records
+        // (key lookups) relies on exactly this contract.
+        const callerMentionsDeleted = filter?.fields !== undefined && "deleted" in filter.fields;
+        let docs = Array.from(this.store.get(key)?.values() ?? []).filter(
+            (d) => matchesFilter(d.values, filter) && (callerMentionsDeleted || d.values.deleted !== true),
+        );
+        // sort/skip/limit mirror the api's paging contract so hooks that walk
+        // collections page by page are testable against this client.
+        if (opts.sort) {
+            const parsed = JSON.parse(opts.sort) as Record<string, 1 | -1>;
+            const [field, direction] = Object.entries(parsed)[0] ?? [];
+            if (field) {
+                docs = [...docs].sort((a, b) => {
+                    const av = a.values[field];
+                    const bv = b.values[field];
+                    const cmp =
+                        typeof av === "number" && typeof bv === "number"
+                            ? av - bv
+                            : String(av ?? "").localeCompare(String(bv ?? ""));
+                    return direction === -1 ? -cmp : cmp;
+                });
+            }
+        }
+        const skip = opts.skip ?? 0;
+        const end = opts.limit !== undefined ? skip + opts.limit : undefined;
+        docs = docs.slice(skip, end);
+        return { data: docs.map((d) => ({ _hid: d._hid, values: d.values })) };
     }
 
     async get(hid: string): Promise<HerpContent | undefined> {

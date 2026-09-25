@@ -19,6 +19,7 @@ const TRANSFORMER_TYPES = new Set([
     "measure",
     "resolve",
     "resolveMultiple",
+    "rtfToText",
     "toDataType",
 ]);
 
@@ -121,6 +122,9 @@ function validateTransformer(t: unknown, path: string, issues: ValidationIssue[]
             // "direction: both" needs AT LEAST one side defined. "toHerp" and
             // "toTable" each require that exact side. Whichever side IS defined
             // must be well-shaped.
+            if (t.reportFallback !== undefined && typeof t.reportFallback !== "boolean") {
+                issues.push({ path: `${path}.reportFallback`, message: "must be boolean when set" });
+            }
             if (t.direction === "toHerp" && !isObject(t.toHerp)) {
                 issues.push({ path: `${path}.toHerp`, message: "required for direction toHerp" });
             }
@@ -151,6 +155,9 @@ function validateTransformer(t: unknown, path: string, issues: ValidationIssue[]
             break;
         }
         case "resolveMultiple": {
+            if (t.reportFallback !== undefined && typeof t.reportFallback !== "boolean") {
+                issues.push({ path: `${path}.reportFallback`, message: "must be boolean when set" });
+            }
             if (wantsToHerp) {
                 if (!isObject(t.toHerp))
                     issues.push({ path: `${path}.toHerp`, message: "required when direction includes toHerp" });
@@ -292,6 +299,22 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
 
     if (input.syncOrder !== undefined && typeof input.syncOrder !== "number")
         issues.push({ path: "syncOrder", message: "must be number" });
+    if (input.enabled !== undefined && typeof input.enabled !== "boolean")
+        issues.push({ path: "enabled", message: "must be boolean" });
+
+    // Hooks module: a bare filename inside configuration/ (no paths — the
+    // orchestrator resolves it against the config dir), loaded like
+    // cluster.cjs. Only meaningful for the toHerp row path.
+    if (input.hooks !== undefined) {
+        if (!isString(input.hooks) || !/^[A-Za-z0-9][A-Za-z0-9._-]*\.c?js$/.test(input.hooks)) {
+            issues.push({
+                path: "hooks",
+                message: "must be a plain .cjs/.js filename inside configuration/ (no path separators)",
+            });
+        } else if (!isObject(input.sync) || !(input.sync as Record<string, unknown>).toHerp) {
+            issues.push({ path: "hooks", message: "requires a sync.toHerp block (hooks run in the toHerp row path)" });
+        }
+    }
 
     if (!isObject(input.sync)) {
         issues.push({ path: "sync", message: "must be object with toHerp/fromHerp" });
@@ -326,8 +349,37 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
                         message: "must be string when set",
                     });
             }
-            if (!isObject(th.keys) || !isString(th.keys?.herp) || !isString(th.keys?.column))
-                issues.push({ path: "sync.toHerp.keys", message: "must have herp and column" });
+            if (th.createOnly !== undefined && typeof th.createOnly !== "boolean")
+                issues.push({ path: "sync.toHerp.createOnly", message: "must be boolean when set" });
+            // keys.column is always required (row id for the hash table);
+            // keys.herp only when documents are looked up by it — createOnly
+            // targets (append-only, no herp-side key field) may omit it.
+            if (!isObject(th.keys) || !isString(th.keys?.column)) {
+                issues.push({ path: "sync.toHerp.keys", message: "must have column (and herp unless createOnly)" });
+            } else if (!isString(th.keys?.herp) && th.createOnly !== true) {
+                issues.push({ path: "sync.toHerp.keys.herp", message: "required unless createOnly is set" });
+            }
+            if (th.createOnly === true && th.aggregate !== undefined)
+                issues.push({
+                    path: "sync.toHerp.createOnly",
+                    message: "incompatible with aggregate (groups need a parent lookup key)",
+                });
+
+            // Manual-curation guard: rows whose EXISTING herp record matches
+            // the filter are never written. Matching needs the herp-side key.
+            if (th.skip !== undefined) {
+                if (!isObject(th.skip) || !isObject(th.skip.filter)) {
+                    issues.push({
+                        path: "sync.toHerp.skip",
+                        message: "must be an object with a `filter` object (herp filter, e.g. { fields: { syncProtected: { $eq: true } } })",
+                    });
+                } else if (th.createOnly === true) {
+                    issues.push({
+                        path: "sync.toHerp.skip",
+                        message: "incompatible with createOnly (no herp-side key to match records by)",
+                    });
+                }
+            }
 
             // Child-table aggregation: rows GROUP into an array field on a
             // parent herp record; the row-level `mapping` may then be omitted.
@@ -347,6 +399,21 @@ export function validateSyncTable(input: unknown, filename?: string): ISyncTable
                         issues.push({ path: "sync.toHerp.aggregate.sort", message: "must be string when set" });
                     if (agg.keyFnc !== undefined && !isString(agg.keyFnc))
                         issues.push({ path: "sync.toHerp.aggregate.keyFnc", message: "must be string when set" });
+                    // Concat mode: join + itemField come as a pair.
+                    if (agg.join !== undefined && !isString(agg.join))
+                        issues.push({ path: "sync.toHerp.aggregate.join", message: "must be string when set" });
+                    if (agg.itemField !== undefined && !isString(agg.itemField))
+                        issues.push({ path: "sync.toHerp.aggregate.itemField", message: "must be string when set" });
+                    if (isString(agg.join) && !isString(agg.itemField))
+                        issues.push({
+                            path: "sync.toHerp.aggregate.itemField",
+                            message: "required when join is set (names the item key that becomes the joined element)",
+                        });
+                    if (agg.itemField !== undefined && agg.join === undefined)
+                        issues.push({
+                            path: "sync.toHerp.aggregate.itemField",
+                            message: "only meaningful together with join",
+                        });
                     // The engine fetches each group through byGroup — the old
                     // full-table-scan fallback is gone, so the query is now
                     // mandatory for aggregated tables.

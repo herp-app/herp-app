@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import { describe, it, expect } from "@jest/globals";
+import { loadTableHooks } from "../adapterTable/tableHooks.js";
 import { validateSyncTable } from "./validateSyncTable.js";
 
 /**
@@ -67,6 +68,18 @@ describe("configuration yml files", () => {
                 );
             }
         }
+    });
+
+    it.each(files)("%s: a declared hooks module exists and loads cleanly", (file) => {
+        const raw = yaml.load(Fs.readFileSync(Path.join(configurationDir, file), "utf8"));
+        const table = validateSyncTable(raw, file);
+        if (!table.hooks) return;
+        // Boot only warns on a MISSING hooks file (unversioned domain config),
+        // but on a machine that has the config dir the module must be there
+        // and pass the shape validation — a broken module would silently drop
+        // the table at boot.
+        const hooks = loadTableHooks(Path.join(configurationDir, table.hooks));
+        expect(hooks).toBeDefined();
     });
 
     it("every table has a unique name", () => {

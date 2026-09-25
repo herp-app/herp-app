@@ -13,6 +13,7 @@ import adapterFactory from "../adapter/adapterFactory.js";
 import adapterTableFactory from "../adapterTable/adapterTableFactory.js";
 import { describeError } from "../adapterTable/AdapterTable.js";
 import DeadLetterStore, { type IDeadLetter } from "./DeadLetters.js";
+import { loadTableHooks } from "../adapterTable/tableHooks.js";
 import HashTable from "./HashTable.js";
 import RunReport from "./RunReport.js";
 import { retryWithBackoff, type RetryOptions } from "../utils/utils.js";
@@ -31,6 +32,12 @@ export interface SyncAllOptions {
      * carry the would-be creates / updates / skips / conflicts counts.
      */
     dryRun?: boolean;
+    /**
+     * Parameters for table-hooks `prepareRun` (see adapterTable/tableHooks.ts).
+     * Nothing populates this yet — task payloads are parameterless — so hook
+     * defaults apply; a future task-parameter protocol threads through here.
+     */
+    hookParams?: Record<string, unknown>;
 }
 
 export interface SyncOptions {
@@ -105,7 +112,22 @@ export default class Sync {
         const adapters = Array.from(this._adapters.values());
         for (const def of definitions) {
             try {
-                const t = adapterTableFactory(def, adapters, this._herp, this._hashTable, this._valueFns);
+                // Declared hooks module (domain configuration, next to the
+                // ymls). A missing file only warns — the table then runs
+                // without hooks; a broken module is a boot validation error
+                // (thrown by loadTableHooks, naming the file) and the table
+                // is not registered.
+                let hooks;
+                if (def.hooks) {
+                    const hooksPath = Path.join(this._configDir(), def.hooks);
+                    hooks = loadTableHooks(hooksPath);
+                    if (!hooks) {
+                        console.warn(
+                            `SyncTable "${def.name}": declared hooks module ${hooksPath} does not exist — table runs without hooks`,
+                        );
+                    }
+                }
+                const t = adapterTableFactory(def, adapters, this._herp, this._hashTable, this._valueFns, { hooks });
                 this._tables.push(t);
             } catch (e) {
                 console.error(`SyncTable "${def.name}" init failed:`, (e as Error).message);
@@ -154,7 +176,12 @@ export default class Sync {
         for (const file of files) {
             try {
                 const raw = yaml.load(Fs.readFileSync(Path.join(dir, file), "utf8"));
-                out.push(validateSyncTable(raw, file));
+                const definition = validateSyncTable(raw, file);
+                if (definition.enabled === false) {
+                    console.log(`Sync: table "${definition.name}" (${file}) is disabled — skipped`);
+                    continue;
+                }
+                out.push(definition);
             } catch (e) {
                 console.error(`Sync: failed to load ${file}:`, (e as Error).message);
             }
@@ -208,7 +235,7 @@ export default class Sync {
         for (const t of tables) {
             try {
                 await t.syncAllToHerpEnqueue();
-                await t.syncAllToHerpStart({ dryRun: opts.dryRun, report });
+                await t.syncAllToHerpStart({ dryRun: opts.dryRun, report, hookParams: opts.hookParams });
             } catch (e) {
                 console.error(`sync: ${t.name} crashed:`, (e as Error).message);
             }

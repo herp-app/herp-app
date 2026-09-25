@@ -9,6 +9,7 @@ import customFunction from "./customFunction.js";
 import measure from "./measure.js";
 import resolve from "./resolve.js";
 import resolveMultiple from "./resolveMultiple.js";
+import rtfToText from "./rtfToText.js";
 import toDataType from "./toDataType.js";
 
 export interface TransformContext {
@@ -54,6 +55,8 @@ export default async function transform<T extends Transformers>(
             return toDataType(transformer, ctx, valueToHandle);
         case "measure":
             return measure(transformer, ctx, valueToHandle, row);
+        case "rtfToText":
+            return rtfToText(transformer, valueToHandle);
         case "customFunction":
             return customFunction(transformer, ctx, valueToHandle, row);
         default:

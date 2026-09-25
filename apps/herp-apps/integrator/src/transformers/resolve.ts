@@ -14,7 +14,7 @@ export default async function resolve(
             ctx.direction === "toHerp"
                 ? transformer.toHerp?.fallBackValue
                 : transformer.toTable?.fallBackValue;
-        if (fallBack !== undefined) {
+        if (fallBack !== undefined && transformer.reportFallback !== false) {
             ctx.report?.add({
                 kind: "resolveFallback",
                 message: "mandatory value missing, fallback used",
@@ -43,12 +43,14 @@ export default async function resolve(
                 (e as Error).message,
             );
         }
-        ctx.report?.add({
-            kind: "resolveFallback",
-            field: cfg.fieldName,
-            value: valueToSearch,
-            message: `no ${cfg.entity} match, fallback used`,
-        });
+        if (transformer.reportFallback !== false) {
+            ctx.report?.add({
+                kind: "resolveFallback",
+                field: cfg.fieldName,
+                value: valueToSearch,
+                message: `no ${cfg.entity} match, fallback used`,
+            });
+        }
         return cfg.fallBackValue;
     }
 
@@ -63,11 +65,13 @@ export default async function resolve(
     // An empty value after dereference is not a lookup miss — fall back
     // without a report entry (pre-helper behavior).
     if (result.reason === "empty") return cfg.fallBackValue;
-    ctx.report?.add({
-        kind: "resolveFallback",
-        field: cfg.columnName,
-        value: result.valueSearched ?? valueToHandle,
-        message: "lookup found no match, fallback used",
-    });
+    if (transformer.reportFallback !== false) {
+        ctx.report?.add({
+            kind: "resolveFallback",
+            field: cfg.columnName,
+            value: result.valueSearched ?? valueToHandle,
+            message: "lookup found no match, fallback used",
+        });
+    }
     return cfg.fallBackValue;
 }

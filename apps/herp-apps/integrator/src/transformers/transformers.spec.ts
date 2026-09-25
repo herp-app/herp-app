@@ -455,3 +455,54 @@ describe("measure", () => {
         ]);
     });
 });
+
+describe("rtfToText", () => {
+    const run = (value: unknown) =>
+        transform({ type: "rtfToText", direction: "toHerp" }, makeCtx(), value);
+
+    it("converts a classic cp1252 RTF blob (real AvERP sample shape)", async () => {
+        // Verbatim structure of BSAKTX/BARTIN blobs in the demo DB, including
+        // the trailing NUL terminator.
+        const rtf =
+            "{\\rtf1\\ansi\\ansicpg1252\\deff0\\deflang1031{\\fonttbl{\\f0\\fnil\\fcharset0 Arial;}}\r\n" +
+            "\\viewkind4\\uc1\\pard\\fs16 ma\\'dfliche Anpassung \r\n" +
+            "\\par qualitative Aufbereitung\r\n" +
+            "\\par }\r\n ";
+        await expect(run(rtf)).resolves.toBe("maßliche Anpassung\nqualitative Aufbereitung");
+    });
+
+    it("decodes unicode escapes with their cp1252 fallback skipped", async () => {
+        // Second real shape: \uc1 + \u252 followed by the ANSI fallback \'fc.
+        const rtf =
+            "{\\rtf1\\fbidis\\ansi\\ansicpg0\\uc1\\deff0\\deflang0\\deflangfe0\\notvatxbx" +
+            "{\\fonttbl{\\f0\\fnil Arial;}{\\f1\\fnil\\fcharset0 Arial;}}{\\colortbl;}{\\stylesheet}\r\n\r\n\r\n" +
+            "\\pard\\fi0\\li0\\ql\\ri0\\sb0\\sa0\\itap0 \\plain \\f1\\fs16 Satzkosten f\\u252 \\'fcr Neuteil\\par}";
+        await expect(run(rtf)).resolves.toBe("Satzkosten für Neuteil");
+    });
+
+    it("keeps umlauts, escaped braces and tabs", async () => {
+        const rtf =
+            "{\\rtf1\\ansi\\ansicpg1252 Kleber\\'fccken \\{schwarz\\}\\tab EDGE\\line zweite Zeile\\par}";
+        await expect(run(rtf)).resolves.toBe("Kleberücken {schwarz}\tEDGE\nzweite Zeile");
+    });
+
+    it("drops \\*-destinations and known header groups", async () => {
+        const rtf =
+            "{\\rtf1\\ansi{\\*\\generator Riched20;}{\\colortbl;\\red0\\green0\\blue0;}Sichtbarer Text\\par}";
+        await expect(run(rtf)).resolves.toBe("Sichtbarer Text");
+    });
+
+    it("passes non-RTF strings through (NUL-stripped, trimmed)", async () => {
+        await expect(run("plain text ")).resolves.toBe("plain text");
+    });
+
+    it("passes non-strings through untouched", async () => {
+        await expect(run(null)).resolves.toBeNull();
+        await expect(run(42)).resolves.toBe(42);
+    });
+
+    it("collapses runs of blank lines left by formatting-only paragraphs", async () => {
+        const rtf = "{\\rtf1\\ansi erste\\par\\par\\par\\par letzte\\par}";
+        await expect(run(rtf)).resolves.toBe("erste\n\nletzte");
+    });
+});

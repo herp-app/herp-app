@@ -26,6 +26,11 @@ describe("validateSyncTable", () => {
         expect(validateSyncTable(validToHerpOnly).name).toBe("articles");
     });
 
+    it("accepts enabled: false and rejects a non-boolean enabled", () => {
+        expect(validateSyncTable({ ...validToHerpOnly, enabled: false }).enabled).toBe(false);
+        expect(() => validateSyncTable({ ...validToHerpOnly, enabled: "no" })).toThrow(/enabled/);
+    });
+
     it("rejects entity without bundle__entity format", () => {
         const bad = { ...validToHerpOnly, entity: "masterdata" };
         expect(() => validateSyncTable(bad)).toThrow(ValidationError);
@@ -291,5 +296,150 @@ describe("validateSyncTable byKey / legacy shapes / emit collisions", () => {
             ],
         };
         expect(() => validateSyncTable(bad)).toThrow(/collides with a mapping entry/);
+    });
+
+    it("accepts a hooks module filename", () => {
+        const cfg = { ...validToHerpOnly, hooks: "articleImport.cjs" };
+        expect(validateSyncTable(cfg).hooks).toBe("articleImport.cjs");
+    });
+
+    it("rejects hooks with path separators or wrong extension", () => {
+        expect(() => validateSyncTable({ ...validToHerpOnly, hooks: "../evil.cjs" })).toThrow(/hooks/);
+        expect(() => validateSyncTable({ ...validToHerpOnly, hooks: "sub/dir.cjs" })).toThrow(/hooks/);
+        expect(() => validateSyncTable({ ...validToHerpOnly, hooks: "notAModule.yml" })).toThrow(/hooks/);
+        expect(() => validateSyncTable({ ...validToHerpOnly, hooks: 42 })).toThrow(/hooks/);
+    });
+
+    it("rejects hooks on a table without a toHerp block", () => {
+        const bad = {
+            ...validToHerpOnly,
+            hooks: "articleImport.cjs",
+            sync: {
+                fromHerp: {
+                    destination: {
+                        update: "UPDATE V_BSA SET %fields% WHERE id = %id%",
+                        insert: "INSERT INTO V_BSA (%fields%) VALUES (%fieldValues%)",
+                        exists: "SELECT * FROM V_BSA WHERE id = %id%",
+                    },
+                    sources: { main: { entity: "masterdata__products" } },
+                    keys: { herp: "sku", column: "MASKENKEY" },
+                    mapping: [{ herp: "sku", column: "MASKENKEY", mandatory: true }],
+                },
+            },
+        };
+        expect(() => validateSyncTable(bad)).toThrow(/requires a sync\.toHerp block/);
+    });
+});
+
+describe("validateSyncTable createOnly (append-only targets)", () => {
+    const createOnlyConfig = () => {
+        const cfg = JSON.parse(JSON.stringify(validToHerpOnly)) as TestToHerpConfig & Record<string, unknown>;
+        cfg.sync.toHerp.keys = { column: "ID" };
+        (cfg.sync.toHerp as Record<string, unknown>).createOnly = true;
+        return cfg;
+    };
+
+    it("accepts a createOnly table without keys.herp", () => {
+        expect(() => validateSyncTable(createOnlyConfig())).not.toThrow();
+    });
+
+    it("requires keys.herp when createOnly is not set", () => {
+        const bad = createOnlyConfig();
+        delete (bad.sync.toHerp as Record<string, unknown>).createOnly;
+        expect(() => validateSyncTable(bad)).toThrow(/keys\.herp.*required unless createOnly/);
+    });
+
+    it("rejects a non-boolean createOnly", () => {
+        const bad = createOnlyConfig();
+        (bad.sync.toHerp as Record<string, unknown>).createOnly = "yes";
+        expect(() => validateSyncTable(bad)).toThrow(/createOnly.*boolean/);
+    });
+
+    it("rejects createOnly combined with aggregate", () => {
+        const bad = createOnlyConfig();
+        bad.sync.toHerp.keys = { herp: "averpId", column: "ID", herpField: "fixedPrices" };
+        bad.sync.toHerp.sources.main.byGroup = "SELECT * FROM V_BSA WHERE ID = %value%";
+        bad.sync.toHerp.aggregate = {
+            groupBy: "ID",
+            item: [{ herp: "qty", column: "QTY", mandatory: true }],
+        };
+        expect(() => validateSyncTable(bad)).toThrow(/incompatible with aggregate/);
+    });
+});
+
+describe("validateSyncTable concat aggregation (join/itemField)", () => {
+    const joined = () => {
+        const cfg = JSON.parse(JSON.stringify(validToHerpOnly)) as TestToHerpConfig;
+        cfg.sync.toHerp.keys = { herp: "averpId", column: "BSA_ID", herpField: "manufacturingText" };
+        cfg.sync.toHerp.sources.main.byGroup = "SELECT * FROM T WHERE BSA_ID = %value%";
+        delete cfg.sync.toHerp.mapping;
+        cfg.sync.toHerp.aggregate = {
+            groupBy: "BSA_ID",
+            sort: "ID",
+            join: "\n\n",
+            itemField: "text",
+            item: [{ herp: "text", column: "TEXT", mandatory: true }],
+        };
+        return cfg;
+    };
+
+    it("accepts join together with itemField", () => {
+        expect(() => validateSyncTable(joined())).not.toThrow();
+    });
+
+    it("requires itemField when join is set", () => {
+        const bad = joined();
+        delete bad.sync.toHerp.aggregate!.itemField;
+        expect(() => validateSyncTable(bad)).toThrow(/itemField.*required when join/);
+    });
+
+    it("rejects itemField without join", () => {
+        const bad = joined();
+        delete bad.sync.toHerp.aggregate!.join;
+        expect(() => validateSyncTable(bad)).toThrow(/only meaningful together with join/);
+    });
+
+    it("rejects a non-string join", () => {
+        const bad = joined();
+        bad.sync.toHerp.aggregate!.join = 7;
+        expect(() => validateSyncTable(bad)).toThrow(/join.*must be string/);
+    });
+
+    it("accepts an rtfToText transformer in the item mapping", () => {
+        const ok = joined();
+        ok.sync.toHerp.aggregate!.item = [
+            {
+                herp: "text",
+                column: "TEXT",
+                mandatory: true,
+                transform: [{ type: "rtfToText", direction: "toHerp" }],
+            },
+        ];
+        expect(() => validateSyncTable(ok)).not.toThrow();
+    });
+});
+
+describe("validateSyncTable skip.filter (manual-curation guard)", () => {
+    const withSkip = (skip: unknown) => {
+        const cfg = JSON.parse(JSON.stringify(validToHerpOnly)) as typeof validToHerpOnly & { sync: { toHerp: Record<string, unknown> } };
+        cfg.sync.toHerp.skip = skip;
+        return cfg;
+    };
+
+    it("accepts a skip block with a herp filter", () => {
+        expect(() => validateSyncTable(withSkip({ filter: { fields: { syncProtected: { $eq: true } } } }))).not.toThrow();
+    });
+
+    it("rejects a skip block without a filter object", () => {
+        expect(() => validateSyncTable(withSkip({}))).toThrow(/sync\.toHerp\.skip.*filter/);
+        expect(() => validateSyncTable(withSkip({ filter: "syncProtected" }))).toThrow(/sync\.toHerp\.skip.*filter/);
+    });
+
+    it("rejects skip combined with createOnly (no herp-side key to match by)", () => {
+        const cfg = withSkip({ filter: { fields: { syncProtected: { $eq: true } } } });
+        // the validator, not the type, decides that herp may be missing for createOnly
+        cfg.sync.toHerp.keys = { column: "MASKENKEY" } as typeof cfg.sync.toHerp.keys;
+        cfg.sync.toHerp.createOnly = true;
+        expect(() => validateSyncTable(cfg)).toThrow(/skip.*incompatible with createOnly/);
     });
 });

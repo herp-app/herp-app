@@ -32,11 +32,24 @@ function buildFakeConnector(): { connector: IHerpConnectorLike; calls: RecordedC
             async list() {
                 return { data: [] };
             },
-            async listRaw() {
-                return { data: [] };
+            // Mirrors the REAL api: raw lists deliver FLAT documents
+            // ({_hid, ...fields}), NOT {_hid, values} envelopes.
+            async listRaw(bundle, entity, opts) {
+                calls.push({ method: "content.listRaw", path: `${bundle}/${entity}`, body: opts });
+                return {
+                    data: [
+                        { _hid: `Content__${bundle}__${entity}.1`, averpId: 7, title: "Flat Doc" },
+                    ],
+                };
             },
             async get(hid) {
+                calls.push({ method: "content.get", path: hid });
                 return { _hid: hid, values: { name: "x" }, async save() {} };
+            },
+            // Mirrors the REAL api: the PUT answers with the stored FLAT document.
+            async updateRaw(hid, values) {
+                calls.push({ method: "content.updateRaw", path: hid, body: values });
+                return { _hid: hid, ...values, computed: "by-server" };
             },
             async create(bundle, entity, values) {
                 return { _hid: `Content__${bundle}__${entity}.1`, values, async save() {} };
@@ -65,6 +78,38 @@ describe("createHerpClientFromApp", () => {
         ]);
     });
 
+    it("re-shapes flat raw api documents into the {_hid, values} envelope", async () => {
+        // The api's raw list returns flat docs; without this normalization
+        // every `.values` read in the engine was silently undefined against
+        // the live api (merges degraded to overwrites, hooks saw nothing).
+        const { connector } = buildFakeConnector();
+        const client = createHerpClientFromApp({ connector });
+        const result = await client.listRaw("masterdata", "productVariant", {});
+        expect(result.data).toEqual([
+            {
+                _hid: "Content__masterdata__productVariant.1",
+                values: { averpId: 7, title: "Flat Doc" },
+            },
+        ]);
+    });
+
+    it("passes paging options through to the connector's raw list", async () => {
+        const { connector, calls } = buildFakeConnector();
+        const client = createHerpClientFromApp({ connector });
+        await client.listRaw("masterdata", "productVariant", {
+            limit: 500,
+            skip: 1000,
+            sort: '{"averpId":1}',
+        });
+        expect(calls).toEqual([
+            {
+                method: "content.listRaw",
+                path: "masterdata/productVariant",
+                body: { limit: 500, skip: 1000, sort: '{"averpId":1}' },
+            },
+        ]);
+    });
+
     it("surfaces generic signed REST access without extra wrapping", async () => {
         const { connector, calls } = buildFakeConnector();
         const client = createHerpClientFromApp({ connector });
@@ -83,4 +128,22 @@ describe("createHerpClientFromApp", () => {
             { method: "rest.delete", path: "/vocabularies/colors/terms/teal" },
         ]);
     });
+
+    it("updates through one raw PUT and hands the STORED document back (no read before, no re-fetch)", async () => {
+        const { connector, calls } = buildFakeConnector();
+        const client = createHerpClientFromApp({ connector });
+        const saved = await client.update("Content__masterdata__things.1", { name: "new" });
+        expect(calls.map((c) => c.method)).toEqual(["content.updateRaw"]);
+        expect(saved).toEqual({ _hid: "Content__masterdata__things.1", values: { name: "new", computed: "by-server" } });
+    });
+
+    it("falls back to get + save when the connector has no updateRaw", async () => {
+        const { connector, calls } = buildFakeConnector();
+        delete (connector.content as { updateRaw?: unknown }).updateRaw;
+        const client = createHerpClientFromApp({ connector });
+        const saved = await client.update("Content__masterdata__things.1", { name: "new" });
+        expect(calls.map((c) => c.method)).toEqual(["content.get"]);
+        expect(saved.values).toEqual({ name: "new" });
+    });
 });
+

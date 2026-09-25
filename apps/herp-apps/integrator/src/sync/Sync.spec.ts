@@ -673,11 +673,14 @@ describe("Sync run reports & dry runs", () => {
         // … and the CSV holds one resolveFallback row per source row.
         const csv = await Fs.readFile(results[0].reportPath!, "utf8");
         const lines = csv.trim().split("\n");
-        expect(lines[0]).toBe("timestamp,table,direction,rowId,kind,field,value,message");
+        expect(lines[0]).toBe("timestamp,table,direction,rowId,kind,field,value,message,count");
+        // Distinct offending values stay distinct rows (count 1 each);
+        // identical events would collapse into one row with a higher count.
         expect(lines).toHaveLength(3);
         expect(lines[1]).toContain("resolveFallback");
         expect(lines[1]).toContain("people,toHerp,1");
         expect(lines[2]).toContain("people,toHerp,2");
+        expect(lines[1].endsWith(",1")).toBe(true);
 
         await sync.dispose();
         await cleanup();

@@ -141,6 +141,24 @@ export const UNCLASSIFIABLE_KEY = "(unclassifiable)";
 
 const identity = (token: string): string => token;
 
+/**
+ * Cluster key of ONE label, using the exact same mechanics as
+ * {@link clusterRows} (tokenize via the rules, fold, generic two-token keys).
+ * Exposed so other engine consumers (e.g. table hooks, see
+ * `adapterTable/tableHooks.ts`) compute keys identically to the cluster
+ * dry-run report instead of duplicating the algorithm. Note: the dataset-wide
+ * merge passes of {@link clusterRows} (plural-suffix fold, generic collapse)
+ * cannot apply to a single label — callers matching against a cluster REPORT
+ * key set have to mirror those folds against their own key set.
+ */
+export function clusterKeyForLabel(
+    label: string,
+    rules: Pick<IClusterRules, "normalizeLabel" | "genericKeyTokens" | "foldKeyToken">,
+): string {
+    const tokens = rules.normalizeLabel(label ?? "");
+    return buildKey(tokens, new Set(rules.genericKeyTokens), rules.foldKeyToken ?? identity).key;
+}
+
 /** Build the (canonical key, display spelling) pair for one row. */
 function buildKey(
     tokens: string[],

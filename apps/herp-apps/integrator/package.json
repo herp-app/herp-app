@@ -1,13 +1,14 @@
 {
     "name": "herp-app-integrator",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "type": "module",
     "description": "An App that integrates other systems by database synchronization",
     "private": true,
-  "main": "index.js",
+    "main": "index.js",
     "scripts": {
         "dev": "tsx watch src/index.ts",
         "build": "tsc -p tsconfig.json",
+        "prestart": "tsc -p tsconfig.json",
         "start": "node build/index.js",
         "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
         "typecheck": "tsc -p tsconfig.jest.json --noEmit"

@@ -476,6 +476,82 @@ describe("AdapterTable chained transformers", () => {
         expect(partial?.phone).toBe("0521/");
         await hashTable.close();
     });
+
+    it("an explicit null from a transform clears the field, undefined leaves it alone", async () => {
+        // A stale value in the stored herp document (or an earlier chained entry) can only be
+        // overridden by sending null; a transform that merely returns undefined must not.
+        const definition: ISyncTable = {
+            name: "customers",
+            serviceName: "memory",
+            table: "CUSTOMERS",
+            entity: "masterdata__customers",
+            sync: {
+                toHerp: {
+                    sources: {
+                        main: {
+                            all: "SELECT * FROM CUSTOMERS",
+                            count: "SELECT COUNT(*) FROM CUSTOMERS",
+                            id: "SELECT * FROM CUSTOMERS WHERE id = %id%",
+                        },
+                    },
+                    keys: { herp: "externalId", column: "ID" },
+                    mapping: [
+                        { herp: "externalId", column: "ID", mandatory: true },
+                        {
+                            herp: "phone",
+                            column: "PHONE_PREFIX",
+                            transform: [{ type: "addStrings", direction: "toHerp", suffix: "/" }],
+                        },
+                        {
+                            herp: "phone",
+                            column: "PHONE_LOCAL",
+                            transform: [
+                                { type: "addStrings", direction: "toHerp" },
+                                { type: "customFunction", direction: "toHerp", toHerp: { valueFnc: "phoneOrClear" } },
+                            ],
+                        },
+                        {
+                            herp: "website",
+                            column: "WEBSITE",
+                            transform: [{ type: "customFunction", direction: "toHerp", toHerp: { valueFnc: "leaveAlone" } }],
+                        },
+                        {
+                            herp: "name",
+                            column: "NAME",
+                            mandatory: true,
+                            transform: [{ type: "customFunction", direction: "toHerp", toHerp: { valueFnc: "clearAlways" } }],
+                        },
+                    ],
+                },
+            },
+        };
+        const valueFns = ValueFunctions.fromObject({
+            phoneOrClear: (value: unknown) => (typeof value === "string" && value.replace(/\D/g, "").length >= 6 ? value : null),
+            leaveAlone: () => undefined,
+            clearAlways: () => null,
+        });
+        const adapter = new InMemoryAdapter();
+        const herp = new InMemoryHerpClient();
+        const hashTable = buildHashTable();
+        await hashTable.init();
+        const table = new AdapterTable(definition, adapter, herp, hashTable, valueFns);
+        await table.init();
+
+        // a mandatory field cleared to null counts as missing
+        await expect(table.mapRowToHerp({ ID: 1, PHONE_PREFIX: "0521", PHONE_LOCAL: "12345", NAME: "x" })).rejects.toThrow(/name/);
+
+        const relaxed: ISyncTable = JSON.parse(JSON.stringify(definition));
+        relaxed.sync.toHerp!.mapping = relaxed.sync.toHerp!.mapping.filter((m) => m.herp !== "name");
+        const table2 = new AdapterTable(relaxed, adapter, herp, hashTable, valueFns);
+        await table2.init();
+        const kept = await table2.mapRowToHerp({ ID: 1, PHONE_PREFIX: "0521", PHONE_LOCAL: "12345", WEBSITE: "www.x.de" });
+        expect(kept?.phone).toBe("0521/12345");
+        expect("website" in (kept ?? {})).toBe(false);
+        // an area code alone: the chained value is cleared, not left as "0521/"
+        const cleared = await table2.mapRowToHerp({ ID: 2, PHONE_PREFIX: "0521" });
+        expect(cleared).toHaveProperty("phone", null);
+        await hashTable.close();
+    });
 });
 
 describe("AdapterTable conflict policies", () => {
