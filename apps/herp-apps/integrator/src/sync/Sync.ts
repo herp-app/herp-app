@@ -73,7 +73,16 @@ export default class Sync {
         this._configPath = opts.configurationPath;
         this._valueFns = opts.valueFns ?? ValueFunctions.fromDefaults();
         this._retry = opts.retry ?? {};
-        this._hashTable = new HashTable(config.hashTable as unknown as Options);
+        // Without a hashTable block the digests live in a sqlite file next to the ymls — the
+        // shape every deployment used so far; a config.json that only carries the connection
+        // the core wrote at install must not crash the app on a Sequelize dialect error.
+        let hashTable = config?.hashTable;
+        if (!hashTable || Object.keys(hashTable).length === 0) {
+            const storage = Path.join(Path.dirname(opts.configurationPath ?? "configuration/config.json"), "hashes.sqlite");
+            console.warn(`Sync: no hashTable in the configuration — using sqlite ${storage}`);
+            hashTable = { dialect: "sqlite", storage };
+        }
+        this._hashTable = new HashTable(hashTable as unknown as Options);
         // Dead letters ride on the hash table's connection — no extra DB config.
         this._deadLetters = new DeadLetterStore(this._hashTable.connection);
     }
@@ -108,6 +117,9 @@ export default class Sync {
             this._adapters.set(adapter.name, adapter);
         }
 
+        if (!Array.isArray(this._config?.services) || this._config.services.length === 0) {
+            console.error("Sync: no services in the configuration (app.app.services) — nothing to sync; tables load but every source is missing");
+        }
         const definitions = await this._loadDefinitions();
         const adapters = Array.from(this._adapters.values());
         for (const def of definitions) {

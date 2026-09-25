@@ -39,6 +39,11 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     find . -name node_modules -type d -prune -exec rm -rf {} + \
  && pnpm install --prod --no-frozen-lockfile --filter herp-app-integrator...
 
+# sqlite3 sits on the workspace's ignoredBuiltDependencies, so pnpm never runs its install
+# script and no binding exists for this node/musl — the hash table needs one. Built here,
+# after the prod install, with the toolchain of this stage; the runtime stage inherits it.
+RUN cd node_modules/.pnpm/sqlite3@*/node_modules/sqlite3 && npm run install
+
 FROM node:24-alpine AS runtime
 
 ENV NODE_ENV=production
