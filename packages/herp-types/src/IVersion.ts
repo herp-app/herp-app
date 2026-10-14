@@ -13,6 +13,13 @@ export interface IFieldChange {
     path: string;
     before?: unknown;
     after?: unknown;
+    /**
+     * The change is recorded without its values: the field holds a credential
+     * (a password, an api-key secret), or the reader may not see it on that
+     * record (another user's roles). The history still says that the field
+     * changed and who changed it; `before` and `after` are absent.
+     */
+    redacted?: boolean;
 }
 
 /**

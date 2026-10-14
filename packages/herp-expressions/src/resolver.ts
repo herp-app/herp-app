@@ -123,11 +123,7 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
     }
 
     case 'generate': {
-      let result = '';
-      for (let i = 0; i < expr.length; i++) {
-        result += expr.characters.charAt(Math.floor(Math.random() * expr.characters.length));
-      }
-      return { value: result };
+      return { value: randomString(expr.characters, expr.length) };
     }
 
     case 'user': {
@@ -232,6 +228,46 @@ function applyContextTransform(transform: 'count', value: unknown): unknown {
       return String(value).length;
     }
   }
+}
+
+/** The part of Web Crypto that `generate` draws from; declared here because this package compiles
+ *  without DOM or Node typings. */
+interface RandomValuesSource {
+  getRandomValues(array: Uint32Array): Uint32Array;
+}
+
+/** Web Crypto fills at most 65,536 bytes per call: 16,384 draws of 32 bits. */
+const MAX_DRAWS_PER_CALL = 16_384;
+
+/**
+ * `length` characters drawn from `characters` with the platform's cryptographic random source, Web
+ * Crypto, which browsers and Node both provide. Generated values serve as secrets (an api key's
+ * secret is one), and `Math.random` can be predicted from a handful of its outputs.
+ *
+ * Every character is equally likely: where the alphabet does not fit the 32-bit range a whole number
+ * of times, a draw from the remainder at the top would favour the first characters, so it is drawn
+ * again (rejection sampling). Characters are UTF-16 code units, as `charAt` sees them.
+ */
+function randomString(characters: string, length: number): string {
+  const size = characters.length;
+  if (size === 0 || !(length > 0)) return '';
+  const source = (globalThis as { crypto?: Partial<RandomValuesSource> }).crypto;
+  if (!source || typeof source.getRandomValues !== 'function') {
+    throw new Error('generate needs a cryptographic random source (crypto.getRandomValues), and this runtime has none');
+  }
+  const range = 2 ** 32;
+  const limit = range - (range % size);
+  const draws = new Uint32Array(Math.min(Math.ceil(length), MAX_DRAWS_PER_CALL));
+  let result = '';
+  while (result.length < length) {
+    source.getRandomValues(draws);
+    for (const draw of draws) {
+      if (draw >= limit) continue;
+      result += characters.charAt(draw % size);
+      if (result.length >= length) break;
+    }
+  }
+  return result;
 }
 
 function getNestedValue(obj: Record<string, unknown>, path: string): unknown {

@@ -20,3 +20,10 @@ export interface IUser extends IValues {
     avatar?: string | IValues;
     userType?: Array<string>;
 }
+
+/**
+ * A user as the other participants of a live document see them: presence on a shared document and
+ * the collaborators of a form. Identity and display fields only, never roles or a credential;
+ * `_hid` is the plain hid string.
+ */
+export type IPresentUser = Pick<IUser, "_hid" | "realName" | "username" | "email" | "avatar" | "userType" | "language">;

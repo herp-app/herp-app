@@ -5,6 +5,7 @@ export { appSafeName } from "./appSafeName.js";
 export { APP_CALLER_HEADER, TENANT_HEADER, callerOf } from "./appCaller.js";
 export { ITEM_HID_TYPE, itemHidOf, newItemHid } from "./itemHid.js";
 export { decodeDataUri, isAppFileReference, isFileReference, isInlineFileReference } from "./fileReference.js";
+export { IDENTITY_PERMISSION_SCHEMA, isAdministratorEntry, isAdministratorGrant, isIdentityEntry, isIdentityGrant, specialFlagSchema } from "./permissionSchema.js";
 
 export function stableStringify(value: unknown): string {
   const seen = new WeakSet<object>();

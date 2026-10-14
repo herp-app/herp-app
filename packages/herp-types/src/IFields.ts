@@ -32,6 +32,13 @@ export interface IField<Options = IFieldOptions> extends IValues {
     protected?: boolean;
     defaultValue?: unknown;
     forbidden?: boolean;
+    /**
+     * The value is a credential: a password hash, an api-key secret, a refresh-token hash. The core
+     * never hands it out, neither on a read nor on the content bus nor in a version diff. Unlike
+     * `forbidden`, it does not keep the core from setting the value: a serial still generates it, a
+     * password still hashes it.
+     */
+    sensitive?: boolean;
     options?: Options;
     defaultInputWidget?: IFieldWidget;
     defaultDisplayWidget?: IFieldWidget;

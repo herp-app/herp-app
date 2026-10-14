@@ -16,7 +16,8 @@
     "date-fns": "^2.29.1"
   },
   "scripts": {
-    "build": "tsc"
+    "build": "tsc",
+    "test": "tsx --test \"src/**/*.test.ts\""
   },
   "devDependencies": {
     "typescript": "~5.9.3"

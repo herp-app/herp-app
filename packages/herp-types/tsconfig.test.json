@@ -1,0 +1,12 @@
+{
+  // The node:test files, which the build leaves out, type-checked strictly and never emitted.
+  // `pnpm --filter herp-types test` runs it before the tests, so type errors and `@ts-expect-error`
+  // compile-time cases in any *.test.ts fail the test run.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "strict": true
+  },
+  "include": ["src/**/*.test.ts"],
+  "exclude": []
+}
