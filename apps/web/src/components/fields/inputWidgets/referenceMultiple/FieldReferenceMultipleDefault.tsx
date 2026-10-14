@@ -10,7 +10,7 @@ import useDebouncedValue from '../../../../utils/useDebouncedValue';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import getFetchPathById from '../../../../utils/getFetchPathById';
 import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
 
@@ -33,7 +33,7 @@ function useReferenceTypeContent(type: string | undefined, filter?: IFilter) {
 
 function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IFieldReferenceMultiple, IFieldWidget<IFieldReferenceMultipleDefaultConfiguration>>) {
     const t = useT();
-    const { value, initialValue, field, onChange, touched, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget, updating } = props;
+    const { value, initialValue, field, onChange, touched, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget } = props;
     const overrideProps = getOverrides("TextField", overrides, path);
     const [open, setOpen] = React.useState(false);
     const normalizedRef = useRef(false);
@@ -248,7 +248,7 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
                     onBlur(newValue ? newValue.value : null);
                     onChange(newValue ? getHid(newValue.value) : null);
                 }}
-                disabled={((updating && field.protected) || !!field.options?.disabled) && formConfiguration.mode !== "search"}
+                disabled={isFieldInputDisabled(field, formConfiguration)}
             />
         </FieldEditedUsersDefaultWrapper>
     );

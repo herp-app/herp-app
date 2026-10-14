@@ -129,6 +129,138 @@ describe("rowStates", () => {
     });
 });
 
+describe("Special flags", () => {
+    // The catalogue as the core registers it: the createdFields override in the Special
+    // shape (create and update) and as the flat manifest literal, plus the administrator.
+    const special = buildMatrix([
+        { label: "Order", type: "allow", schema: "Content__his__order", actions: ["read", "create", "update", "delete", "all"] },
+        { label: "Version history", type: "allow", schema: "Version__his__order", actions: ["read", "reconstruct"] },
+        { label: "Created fields", type: "allow", schema: "Special", fields: ["content", "createdFields"], actions: ["create", "update"] },
+        { label: "Created fields (flat)", type: "allow", schema: "Special__content__createdFields", actions: ["create"] },
+        { label: "Administrator", type: "allow", schema: "Special", fields: ["admin"], actions: ["all"] },
+    ]);
+    const row = (schema: string, fields: Array<string> = []) => {
+        const found = allRows(special).find((r) => r.schema === schema && r.fields.join(".") === fields.join("."));
+        if (!found) throw new Error(`row ${schema} ${fields.join(".")} missing`);
+        return found;
+    };
+    const createdFields = row("Special", ["content", "createdFields"]);
+    const createdFieldsFlat = row("Special__content__createdFields");
+    const admin = row("Special", ["admin"]);
+    const order = row("Content__his__order");
+    const states = (permissions: Array<IRolePermission>, target: typeof order) => rowStates(permissions, target, special.columns);
+
+    it("offers create and update on the createdFields override", () => {
+        expect(createdFields.actions).toEqual(["create", "update"]);
+        expect(createdFieldsFlat.actions).toEqual(["create"]);
+    });
+
+    it("lets a flag cover only its own flag, never other schemas", () => {
+        const flag: Array<IRolePermission> = [{ label: "x", type: "allow", schema: "Special", fields: ["content", "createdFields"], actions: ["create", "update"] }];
+        expect(states(flag, createdFields).create.state).toBe("direct");
+        expect(states(flag, createdFieldsFlat).create.state).toBe("inherited");
+        expect(Object.values(states(flag, order)).every((cell) => cell.state === "none")).toBe(true);
+        expect(Object.values(states(flag, row("Version__his__order"))).every((cell) => cell.state === "none")).toBe(true);
+        expect(states(flag, admin).all.state).toBe("none");
+    });
+
+    it("reads the dotted and the flat form as the same flag", () => {
+        const dotted: Array<IRolePermission> = [{ label: "x", type: "allow", schema: "Special", fields: ["content.createdFields"], actions: ["create"] }];
+        expect(states(dotted, createdFields).create.state).toBe("direct");
+        expect(states(dotted, createdFields).update.state).toBe("none");
+        expect(states(dotted, createdFieldsFlat).create.state).toBe("inherited");
+        expect(unmatchedPermissions(dotted, special)).toEqual([]);
+
+        const flat: Array<IRolePermission> = [{ label: "x", type: "allow", schema: "Special__content__createdFields", actions: ["create"] }];
+        expect(states(flat, createdFields).create.state).toBe("inherited");
+        expect(states(flat, createdFields).update.state).toBe("none");
+        expect(Object.values(states(flat, order)).every((cell) => cell.state === "none")).toBe(true);
+    });
+
+    it("does not let a partial Special entry reach a flag", () => {
+        const partial: Array<IRolePermission> = [{ label: "x", type: "allow", schema: "Special", fields: ["content"], actions: ["all"] }];
+        expect(states(partial, createdFields).create.state).toBe("none");
+        expect(states(partial, createdFieldsFlat).create.state).toBe("none");
+        expect(states(partial, order).read.state).toBe("none");
+    });
+
+    it("lets a denied flag deny only its own flag", () => {
+        const denied: Array<IRolePermission> = [
+            { label: "x", type: "allow", schema: "Content__his__order", actions: ["create"] },
+            { label: "x", type: "disallow", schema: "Special", fields: ["content", "createdFields"], actions: ["create"] },
+        ];
+        expect(states(denied, createdFields).create.state).toBe("denied");
+        expect(states(denied, createdFieldsFlat).create.state).toBe("inheritedDenied");
+        expect(states(denied, order).create.state).toBe("direct");
+    });
+
+    it("makes only an allowed administrator grant cover everything", () => {
+        const allowed: Array<IRolePermission> = [{ label: "x", type: "allow", schema: "Special", fields: ["admin"], actions: ["all"] }];
+        expect(states(allowed, admin).all.state).toBe("direct");
+        expect(states(allowed, createdFields).update.state).toBe("inherited");
+        expect(states(allowed, order).delete.state).toBe("inherited");
+
+        const denied: Array<IRolePermission> = [{ label: "x", type: "disallow", schema: "Special", fields: ["admin"], actions: ["all"] }];
+        expect(states(denied, admin).all.state).toBe("denied");
+        expect(Object.values(states(denied, order)).every((cell) => cell.state === "none")).toBe(true);
+        expect(states(denied, createdFields).create.state).toBe("none");
+    });
+
+    it("ignores a filter on the administrator grant, as the core does", () => {
+        const filtered: Array<IRolePermission> = [{ label: "x", type: "allow", schema: "Special", fields: ["admin"], actions: ["all"], filter: "{\"a\":1}" }];
+        expect(states(filtered, order).delete.state).toBe("inherited");
+        expect(states(filtered, createdFields).update.state).toBe("inherited");
+
+        const deniedFiltered: Array<IRolePermission> = [{ ...filtered[0], type: "disallow" }];
+        expect(Object.values(states(deniedFiltered, order)).every((cell) => cell.state === "none")).toBe(true);
+    });
+
+    it("never shows a pattern as the administrator grant", () => {
+        const pattern: Array<IRolePermission> = [{ label: "x", type: "allow", schema: ".*", actions: ["all"] }];
+        expect(states(pattern, admin).all.state).toBe("none");
+        expect(states(pattern, order).read.state).toBe("inherited");
+        expect(states(pattern, createdFields).create.state).toBe("inherited");
+    });
+});
+
+describe("identity management", () => {
+    // The catalogue as the core registers it: System read and update, and the delegable
+    // permission to manage users, roles and tenants on its own schema.
+    const catalogue = buildMatrix([
+        { label: "Read the system", type: "allow", schema: "System", actions: ["read"] },
+        { label: "Update the system", type: "allow", schema: "System", actions: ["update"] },
+        { label: "Manage users, roles and tenants", type: "allow", schema: "System__identity", actions: ["manage"] },
+    ]);
+    const row = (schema: string) => {
+        const found = allRows(catalogue).find((r) => r.schema === schema && r.fields.length === 0);
+        if (!found) throw new Error(`row ${schema} missing`);
+        return found;
+    };
+    const identityRow = row("System__identity");
+    const manage = (permissions: Array<IRolePermission>) => rowStates(permissions, identityRow, catalogue.columns).manage.state;
+    const exact: IRolePermission = { label: "x", type: "allow", schema: "System__identity", actions: ["manage"] };
+
+    it("derives no level above it, so the System row keeps its own actions", () => {
+        expect(row("System").actions).toEqual(["read", "update"]);
+        expect(row("System").covering).toBe(false);
+    });
+
+    it("is granted only by an entry on exactly its schema", () => {
+        expect(manage([exact])).toBe("direct");
+        expect(manage([{ ...exact, schema: "System", actions: ["all"] }])).toBe("none");
+        expect(manage([{ ...exact, schema: "System", actions: ["manage"] }])).toBe("none");
+        expect(manage([{ ...exact, schema: ".*", actions: ["all"] }])).toBe("none");
+        expect(manage([{ ...exact, actions: ["all"], filter: "{\"a\":1}" }])).toBe("inherited");
+        expect(manage([{ label: "x", type: "allow", schema: "Special", fields: ["admin"], actions: ["all"] }])).toBe("inherited");
+    });
+
+    it("is denied only by an entry on exactly its schema, whatever its fields", () => {
+        expect(manage([exact, { ...exact, type: "disallow", schema: "System", actions: ["all"] }])).toBe("direct");
+        expect(manage([exact, { ...exact, type: "disallow", fields: ["roles"] }])).toBe("inheritedDenied");
+        expect(manage([exact, { ...exact, type: "disallow" }])).toBe("denied");
+    });
+});
+
 describe("toggleAction / setRowActions", () => {
     const row = find("Content__his__order");
 

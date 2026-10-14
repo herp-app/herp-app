@@ -6,7 +6,7 @@ import Autocomplete from '@mui/material/Autocomplete';
 import Chip from '@mui/material/Chip';
 import { useT } from '../../../translation/Translation';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { enumerationItemText } from '../../enumerationItemText';
 
@@ -21,12 +21,13 @@ interface IFieldEnumerationTagsWidgetConfiguration extends IValues {
 
 function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<string>, IFieldMultiple, IFieldWidget<IFieldEnumerationTagsWidgetConfiguration>>) {
     const t = useT();
-    const {  value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, widget, overrides } = props;
+    const {  value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, widget, overrides, formConfiguration } = props;
     const fieldValue: Array<string> = useMemo(() => (value === undefined || value === null) ? [] : value, [value]);
     const path = props.path ? props.path : [];
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
     const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
+    const disabled = isFieldInputDisabled(field, formConfiguration);
 
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
 
@@ -79,6 +80,7 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
             getOptionLabel={(option) => enumerationItemText(itemField, option.key, t)}
             value={values}
             disableCloseOnSelect
+            disabled={disabled}
             renderOption={(props, option, { selected }) => (
                 <li {...props}>
                   <Chip 
@@ -98,7 +100,7 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
                     key={key}
                     label={enumerationItemText(itemField, option.key, t)}
                     {...tagProps}
-                    onDelete={() => { removeElement(index)}}
+                    onDelete={disabled ? undefined : () => { removeElement(index)}}
                     color="default"
                     sx={{
                         backgroundColor: getChipBg(option),

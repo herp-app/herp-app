@@ -1,4 +1,5 @@
-import type { FieldPath } from "herp-types";
+import type { FieldPath, IField, IFormState } from "herp-types";
+import { FormValidationModes } from "herp-types";
 import type { IFormOverrides } from "../forms/FormInterfaces";
 
 type variants = Exclude<IFormOverrides["props"], undefined>;
@@ -26,4 +27,13 @@ export function getOverrides<K extends Keys>(type: K, overrides: IFormOverrides 
     }
     
     return props;
+}
+
+/**
+ * Whether an input widget renders its field read-only: the field is flagged `options.disabled`,
+ * by its configuration or by the loaded record for a viewer who may read but not change it
+ * (see `withReadOnlyFields`). A search form keeps the field usable.
+ */
+export function isFieldInputDisabled(field: Pick<IField, "options">, formConfiguration: IFormState["formConfiguration"] | undefined): boolean {
+    return !!field.options?.disabled && formConfiguration?.mode !== FormValidationModes.search;
 }

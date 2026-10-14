@@ -32,12 +32,9 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
     const formActions = useFormActions();
     const showOnlyHumanUsers = useAtomValue(showOnlyHumanUsersAtom);
-    const {data: rawOptions, isLoading} = useContent<IUser>(
-        "/content/system/users",
-        {
-            populate: ["roles"]
-        }
-    );
+    // The picker reads only _hid, realName, avatar and userType, so the roles are
+    // not populated (the server leaves them out of other users' records anyway).
+    const {data: rawOptions, isLoading} = useContent<IUser>("/content/system/users");
     const options = React.useMemo(() => {
         if (!rawOptions || !showOnlyHumanUsers) return rawOptions;
         return { ...rawOptions, data: rawOptions.data.filter(isHumanUser) };

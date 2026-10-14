@@ -27,6 +27,7 @@ import { herpPillsPlugin } from './FieldStringMarkdown/herpPillsPlugin';
 import HerpPillsToolbarButton from './FieldStringMarkdown/HerpPillsToolbarButton';
 import MentionTypeahead from '../../dataInputField/mention/MentionTypeahead';
 import { normalizeEditorMarkdown } from '../../../../utils/markdownText';
+import { isFieldInputDisabled } from '../../FieldUtils';
 
 interface IFieldStringMarkdownConfiguration extends IValues {}
 
@@ -48,6 +49,9 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
     const fieldValue = (value === null || value === undefined) ? '' : String(value);
     const path = props.path ? props.path : [];
     const editorRef = useRef<MDXEditorMethods>(null);
+    // The editor edits in a contenteditable, which a disabled frame around it does not switch
+    // off, so it reads the flag itself; the toolbar follows it.
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     // `@`-mention is opt-in per field: enabled when the field allows the
     // `mention` expression (e.g. the comment widget). Default off.
     const allowMention = !!field.expressions?.allowed?.includes('mention');
@@ -157,6 +161,7 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
                     onChange={handleChange}
                     onBlur={handleBlur}
                     plugins={plugins}
+                    readOnly={disabled}
                     contentEditableClassName="mdxeditor-rich-text-editor"
                 />
             </Box>

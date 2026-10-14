@@ -4,13 +4,23 @@ import { TextField } from '@mui/material';
 import { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 import FieldStringDefault from '../string/FieldStringDefault';
+import { useFormInitialValues } from '../../../forms/formContext/FormContext';
+import { getHid } from '../../../../utils/helper';
 
 function FieldSerialNumberDefaultCreate(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringDefaultConfiguration>>) {
     const t = useT();
     const { field, error, errorShow, initialValue, overrides, path} = props;
-    const fieldValue = (initialValue === null || initialValue === undefined) ? t("will be created after document is saved") : initialValue;
+    const recordHid = getHid(useFormInitialValues());
+    const hasValue = initialValue !== null && initialValue !== undefined;
+    // A sensitive serial (an api-key secret) is handed out once, in the response that
+    // creates the record; no later read carries it. On a saved record a missing value
+    // is therefore hidden, not one that is still to be generated.
+    const hidden = !hasValue && field.sensitive === true && recordHid !== "";
+    const fieldValue = hasValue
+        ? initialValue
+        : t(hidden ? "hidden — shown once at creation" : "will be created after document is saved");
     const overrideProps = getOverrides("TextField", overrides, path);
-    
+
     return <TextField
         id={field._hid.toString()}
         label={t(field.label)}
@@ -28,7 +38,7 @@ function FieldSerialNumberDefault(props: IFieldsInputWidgetProps<string, IFieldS
     const { formConfiguration } = props;
 
     if (formConfiguration.mode === "search") {
-        return <FieldStringDefault {...props} />    
+        return <FieldStringDefault {...props} />
     }
 
     return <FieldSerialNumberDefaultCreate {...props} />;

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import type { IField, IFieldDocument, IFieldMultiple, ISchema } from 'herp-types';
-import { splitFieldChange, resolveChangeField, compactChangeText, isDocumentValue } from './fieldChanges';
+import { splitFieldChange, resolveChangeField, compactChangeText, isDocumentValue, changeKind } from './fieldChanges';
 
 // ── Fixtures ──────────────────────────────────────────────────────────
 
@@ -189,5 +189,19 @@ describe('isDocumentValue', () => {
         expect(isDocumentValue('001')).toBe(false);
         expect(isDocumentValue(['a', 'b'])).toBe(false);
         expect(isDocumentValue({ _hid: 'User.1', realName: 'A' })).toBe(false);
+    });
+});
+
+describe('changeKind', () => {
+    it('classifies set, cleared and changed by the sides present', () => {
+        expect(changeKind({ path: 'name', after: 'a' })).toBe('set');
+        expect(changeKind({ path: 'name', before: 'a' })).toBe('cleared');
+        expect(changeKind({ path: 'name', before: 'a', after: 'b' })).toBe('changed');
+    });
+
+    it('marks a redacted change hidden: it carries neither side', () => {
+        const change = { path: 'password', redacted: true };
+        expect(changeKind(change)).toBe('hidden');
+        expect(splitFieldChange(change)).toEqual([change]);
     });
 });

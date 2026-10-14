@@ -1,4 +1,11 @@
 import type { IPermission } from "herp-types";
+import {
+    IDENTITY_PERMISSION_SCHEMA,
+    isAdministratorEntry,
+    isAdministratorGrant,
+    isIdentityEntry,
+    specialFlagSchema,
+} from "herp-types/utils";
 
 /** A role's permission item: stored documents carry a hid, ones added in the widget do not yet. */
 export interface IRolePermission {
@@ -25,7 +32,8 @@ export interface IRolePermission {
  * every level of a registered chain is grantable whether or not a resolver
  * registered it: `Content__his__order` implies the rows `Content` and
  * `Content__his`. Missing levels are derived, with the union of the actions
- * below them.
+ * below them. A `Special` flag and identity management (`System__identity`)
+ * have no levels above them: the core honours them only by their own name.
  */
 
 export interface IRegisteredPermission {
@@ -144,6 +152,9 @@ export function buildMatrix(registered: Array<IRegisteredPermission>): IPermissi
         // `Special` is a flag namespace, not a hierarchy: a bare `Special` grant would be
         // relevant to every check, so no level above a special flag is offered.
         if (row.segments[0] === "Special") continue;
+        // Identity management is granted only by an entry on exactly its schema (see
+        // `covers`), so a level above it would offer a grant that does not confer it.
+        if (row.schema === IDENTITY_PERMISSION_SCHEMA) continue;
         for (let depth = 1; depth < row.segments.length; depth++) {
             const prefix = row.segments.slice(0, depth);
             const prefixSchema = prefix.join("__");
@@ -204,8 +215,25 @@ function sameFields(a: Array<string> | undefined, b: Array<string> | undefined):
     return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
-/** The permission names this row: same schema and field chain, any filter. */
+/**
+ * The name PermissionChecker checks a row by. A `Special` row is a flag whose
+ * fields spell the name (`["content", "createdFields"]` is
+ * `Special__content__createdFields`, the literal app manifests declare); any
+ * other row is checked by its schema.
+ */
+function checkedName(row: IMatrixRow): string {
+    return row.schema === "Special" ? specialFlagSchema(row.fields) : row.schema;
+}
+
+/**
+ * The permission names this row: same schema and field chain, any filter. A
+ * `Special` flag is named by the flag its fields spell, so the stored shapes
+ * `["content", "createdFields"]` and `["content.createdFields"]` are one line.
+ */
 export function namesRow(permission: IRolePermission, row: IMatrixRow): boolean {
+    if (permission.schema === "Special" && row.schema === "Special") {
+        return specialFlagSchema(permission.fields) === specialFlagSchema(row.fields);
+    }
     return permission.schema === row.schema && sameFields(permission.fields, row.fields);
 }
 
@@ -219,24 +247,41 @@ export function isDirectFor(permission: IRolePermission, row: IMatrixRow, filter
 }
 
 /**
- * Mirrors PermissionChecker's relevance rule: the role's schema is a regex
- * against the row's schema, a field-restricted permission only reaches rows
- * that share a field, and `all` covers every action. The admin special grant
- * covers everything. Filtered permissions are conditional and never cover.
+ * Mirrors PermissionChecker's relevance rule. The administrator grant covers
+ * everything while it is allowed and nothing once it is denied; like the
+ * core, it ignores a filter stored on it. Any other `Special` permission is a
+ * flag: it covers only the rows checked by the same flag name (the `Special`
+ * row and the flat `Special__…` row of one override) and is never a pattern
+ * for other schemas. Every other permission's schema is an unanchored regex
+ * against the row's checked name; a field-restricted one only reaches rows
+ * that share a field, and `all` covers every action. The administrator row
+ * itself is held directly or not at all, and every other filtered permission
+ * is conditional and never covers. The identity row follows the core's
+ * identity check instead of the pattern rule: only an entry on exactly
+ * `System__identity` with `manage` or `all` covers it, whatever its fields or
+ * filter, and a broader schema such as `System` never does.
  */
 function covers(permission: IRolePermission, row: IMatrixRow, action: string): boolean {
+    if (isAdministratorEntry(permission)) return isAdministratorGrant(permission);
+    if (row.schema === IDENTITY_PERMISSION_SCHEMA) return isIdentityEntry(permission);
     if (permission.filter) return false;
-    if (permission.type === "allow" && permission.schema === "Special" && permission.fields?.[0] === "admin") return true;
+    if (isAdministratorEntry(row)) return false;
+    const actionMatches = permission.actions.includes("all") || permission.actions.includes(action);
+    if (permission.schema === "Special") {
+        return specialFlagSchema(permission.fields) === checkedName(row) && actionMatches;
+    }
     let matches = false;
     try {
-        matches = new RegExp(permission.schema).test(row.schema);
+        matches = new RegExp(permission.schema).test(checkedName(row));
     } catch {
         return false;
     }
     if (!matches) return false;
     const fields = permission.fields ?? [];
-    if (fields.length > 0 && !fields.some((field) => row.fields.includes(field))) return false;
-    return permission.actions.includes("all") || permission.actions.includes(action);
+    // A `Special` row's fields are part of its flag name, not field paths.
+    const rowFields = row.schema === "Special" ? [] : row.fields;
+    if (fields.length > 0 && !fields.some((field) => rowFields.includes(field))) return false;
+    return actionMatches;
 }
 
 /** State of every column for a row (or one of its filter lines), with the permissions that produce it. */

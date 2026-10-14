@@ -13,6 +13,7 @@ import { getBundleName } from "../../../../../utils/helper";
 import useContentById, { isNotFoundError } from "../../../../../utils/useContentById";
 import { useSystemLogMessage } from "../../../../systemLogMessages/SystemLogMessagesContext";
 import { randomId } from "../../../../systemLogMessages/utils";
+import { useRevealOnce } from "../../../../forms/SensitiveValueRevealDialog";
 
 type Props = {
     formId: string;
@@ -36,6 +37,7 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
     // only a few levels, so deep widgets arrive as hid strings and render as the plain default.
     const entity: IEntity | undefined = configuration && typeof configuration.entity === "object" ? configuration.entity : undefined;
     const {data: loadedValues, error: loadError} = useContentById(contentId);
+    const { reveal, revealDialog } = useRevealOnce();
 
     const collaborationId = !configuration ? undefined
         : contentId ? configuration._hid + "__" + contentId
@@ -86,6 +88,9 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                                  // Create Content
                                  if (!contentId) {
                                     const result = await axios.post(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}`, valuesToSend);
+                                    // Show values the server reveals this one time (a generated api-key secret) before
+                                    // selecting the new record ends this create tab.
+                                    await reveal(result.data, entity.fields, entity.label);
                                     if (result.data._hid) {
                                         onChange(result.data._hid);
                                     }
@@ -144,6 +149,7 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
             </DialogContent>
             </>}
 
+        {revealDialog}
     </>
 });
 

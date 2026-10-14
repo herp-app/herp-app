@@ -1,5 +1,6 @@
 import type { IDataInputScope, IField } from 'herp-types';
 import { IconButton, Popover, Tooltip } from '@mui/material';
+import { readOnly$, useCellValue } from '@mdxeditor/editor';
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import { useRef, useState } from 'react';
 import PillSelector from '../../../dataInputField/pillSelector/PillSelector';
@@ -14,6 +15,8 @@ import PillSelector from '../../../dataInputField/pillSelector/PillSelector';
  * Pass an `acceptData` so the pill picker's `isDataCompatible` gate
  * knows the target field shape. For a generic markdown body that
  * accepts any string, the host can synthesize a `Field__string` shape.
+ * Like the editor's own toolbar buttons, it is disabled while the editor
+ * is read-only.
  */
 export interface HerpPillsToolbarButtonProps {
     acceptData: IField;
@@ -25,18 +28,22 @@ export interface HerpPillsToolbarButtonProps {
 export default function HerpPillsToolbarButton({ acceptData, scope }: HerpPillsToolbarButtonProps) {
     const anchorRef = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(false);
+    const readOnly = useCellValue(readOnly$);
 
     return (
         <>
             <Tooltip title="Insert data pill">
-                <IconButton
-                    ref={anchorRef}
-                    size="small"
-                    onClick={() => setOpen(true)}
-                    sx={{ p: 0.5 }}
-                >
-                    <DataObjectIcon fontSize="small" />
-                </IconButton>
+                <span>
+                    <IconButton
+                        ref={anchorRef}
+                        size="small"
+                        disabled={readOnly}
+                        onClick={() => setOpen(true)}
+                        sx={{ p: 0.5 }}
+                    >
+                        <DataObjectIcon fontSize="small" />
+                    </IconButton>
+                </span>
             </Tooltip>
             <Popover
                 open={open}

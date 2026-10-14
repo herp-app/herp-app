@@ -29,6 +29,8 @@ import { getBundleName, getHid } from "../../utils/helper";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { getEntityFormOverrides } from "./entityFormOverrides";
+import { useRevealOnce } from "../../components/forms/SensitiveValueRevealDialog";
+import { recordCapabilities, useReadOnlyFields } from "../../components/forms/readOnlyFields";
 
 type Props = {
     form: {
@@ -100,6 +102,9 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     // backHistory, so the following back would return to the empty create
     // instead of the screen the user came from).
     const saveBackInFlightRef = useRef(false);
+    // Values a create response reveals once (a generated api-key secret),
+    // shown until the user closes the dialog.
+    const { reveal, revealDialog } = useRevealOnce();
     const { backOne, promoteToEdit } = useTabNavigate();
     let [searchParams] = useSearchParams();
 
@@ -182,8 +187,16 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     // per-record `_can` (incl. filter-based denies, e.g. "no edit once done").
     // Grey out the save + disable the fields instead of only failing on submit.
     const updateForbidden = !!contentId
-        && (loadedValues?._can as { update?: boolean } | undefined)?.update === false;
+        && recordCapabilities(loadedValues)?.update === false;
     const readonlyReason = t("You don't have permission to update this record in its current state.");
+
+    // A record the user may update can still hold fields they may only read (`_can.readOnlyFields`:
+    // a role's field-level update deny, or the profile fields only on their own user record).
+    // The form renders them read-only rather than dropping the change silently on save.
+    const { schema: formSchema, fieldWrapper: readOnlyFieldWrapper } = useReadOnlyFields(
+        configuration?.entity.fields as ISchema | undefined,
+        contentId ? loadedValues : undefined,
+    );
 
     // Built-in save buttons. They are standard actions but participate in the
     // sortable header-action layout, so they are rendered as named tokens.
@@ -286,7 +299,8 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                     <Form
                         hid={configuration._hid}
                         name={configuration.name}
-                        schema={configuration.entity.fields}
+                        schema={formSchema ?? configuration.entity.fields}
+                        fieldWrapper={readOnlyFieldWrapper}
                         layouts={configuration.layouts}
                         overrides={getEntityFormOverrides(getHid(configuration.entity._hid))}
                         actionRef={actionRef}
@@ -310,8 +324,18 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                         source: "client",
                                         timestamp: new Date().toISOString(),
                                     });
-                                    const newHid = result.data._hid.toString();
-                                    setContentId({contentId: newHid});
+                                    // Empty when the role may create but not read: the server
+                                    // returns only what the user may see, so there is no
+                                    // record to switch to.
+                                    const newHid = getHid(result.data);
+                                    if (newHid) {
+                                        setContentId({contentId: newHid});
+                                    }
+                                    // The response may carry values the server reveals this one
+                                    // time only (a generated api-key secret). Show them before
+                                    // anything navigates away — promoting the tab or "Save & Back"
+                                    // would unmount this section — and continue once they are closed.
+                                    await reveal(result.data, configuration.entity.fields as ISchema, configuration.entity.label || form.label);
                                     // Promote this "create" tab to the edit of the
                                     // just-saved record: rewrites the tab entry to
                                     // the entity's edit menu + new hid, so the URL
@@ -320,8 +344,15 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                     // Skipped for "Save & Back": that flow leaves
                                     // the screen entirely, so promoting (and its
                                     // backHistory snapshot) would only get in the way.
+                                    // Without a readable record the create form stays,
+                                    // emptied for the next entry instead of offering
+                                    // the saved values for a second, duplicate create.
                                     if (!saveBackInFlightRef.current) {
-                                        promoteToEdit(String(form._hid), newHid);
+                                        if (newHid) {
+                                            promoteToEdit(String(form._hid), newHid);
+                                        } else {
+                                            setResetSignal(s => s + 1);
+                                        }
                                     }
                                 }
 
@@ -375,6 +406,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                     </fieldset>
             </div>}
             </SectionContent>
+            {revealDialog}
         </Section>
     );
 

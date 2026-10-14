@@ -20,10 +20,12 @@ export function parseChanges(version: Pick<IVersion, "changes">): IFieldChange[]
     }
 }
 
-export type ChangeKind = "changed" | "set" | "cleared";
+export type ChangeKind = "changed" | "set" | "cleared" | "hidden";
 
-/** Classify a change for phrasing: set (new), cleared (removed), or changed. */
+/** Classify a change for phrasing: set (new), cleared (removed), changed, or
+ *  hidden (the change is recorded without its values, see `IFieldChange.redacted`). */
 export function changeKind(change: IFieldChange): ChangeKind {
+    if (change.redacted === true) return "hidden";
     const hasBefore = change.before !== undefined && change.before !== null;
     const hasAfter = change.after !== undefined && change.after !== null;
     if (!hasBefore && hasAfter) return "set";

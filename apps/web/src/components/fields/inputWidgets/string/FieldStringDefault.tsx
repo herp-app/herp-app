@@ -5,7 +5,7 @@ import MailOutlineIcon from '@mui/icons-material/MailOutline';
 import React from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { isOfType } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import HtmlComment from '../../../../utils/HtmlComment';
@@ -18,7 +18,7 @@ export interface IFieldStringDefaultConfiguration extends IValues {
 
 function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringDefaultConfiguration>>) {
     const t = useT();
-    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, widget, updating, formConfiguration } = props;
+    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, widget, formConfiguration } = props;
     const fieldValue: string = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];
     const overrideProps = getOverrides("TextField", overrides, path);
@@ -27,6 +27,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
 
     const hideLabel = isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration?.hideLabel;
     const maxLength: number = isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration?.maxLength ? widget.configuration.maxLength : -1;
+    const disabled = isFieldInputDisabled(field, formConfiguration);
 
     const helperText = errorShow && error ? t(error, {"$max": maxLength}) :
         maxLength >= 0 ? t("$currentLength of $maxLength characters, $leftCharacters left", {"$maxLength": maxLength, "$currentLength": fieldValue.length, "$leftCharacters": maxLength - fieldValue.length})
@@ -84,7 +85,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
                 expressions={field.expressions}
                 error={errorShow && !!error}
                 required={!field.optional}
-                disabled={updating && field.protected}
+                disabled={disabled}
                 scope={formConfiguration?.dataInputScope}
                 endAdornment={<React.Fragment>
                     {adornments.endAdornment}
@@ -100,7 +101,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
             id={field._hid.toString()}
             label={hideLabel ? null : t(field.label)}
             required={!field.optional}
-            disabled={updating && field.protected}
+            disabled={disabled}
             error={errorShow && !!error}
             helperText={helperText}
             margin="normal"

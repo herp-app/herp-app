@@ -12,7 +12,7 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormActions } from '../../../forms/formContext/FormContext';
 import T, { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import getFetchPathById from '../../../../utils/getFetchPathById';
 import { Query } from "mingo";
 import { has } from 'lodash';
@@ -27,7 +27,7 @@ export interface IFieldReferenceDefaultConfiguration extends IValues {
 
 function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceDefaultConfiguration>>) {
     const t = useT();
-    const {value, initialValue, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget, updating } = props;
+    const {value, initialValue, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget } = props;
     const overrideProps = getOverrides("TextField", overrides, path);
     const [open, setOpen] = React.useState(false);
     const [showInvisible, setShowInvisible] = React.useState(false);
@@ -307,7 +307,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             // `values[valueKey]`, e.g. a name); hid mode keeps unwrapping
             // through getHid.
             onChange={(e, newValue) => { onBlur(newValue ? newValue.value : null); onChange(newValue ? (valueKey ? newValue.value : getHid(newValue.value)) : null); }}
-            disabled={((updating && field.protected) || !!field.options?.disabled) && formConfiguration.mode !== "search"}
+            disabled={isFieldInputDisabled(field, formConfiguration)}
         />
     </FieldEditedUsersDefaultWrapper>
 }

@@ -3,7 +3,7 @@ import { InputAdornment, FormControl, InputLabel, Select, MenuItem, FormHelperTe
 import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import T, { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { enumerationItemText } from '../../enumerationItemText';
 export interface IFieldEnumerationDefaultConfiguration extends IValues {
 
@@ -11,10 +11,11 @@ export interface IFieldEnumerationDefaultConfiguration extends IValues {
 
 function FieldEnumerationDefault(props: IFieldsInputWidgetProps<string, IFieldEnumeration, IFieldWidget<IFieldEnumerationDefaultConfiguration>>) {
     const t = useT();
-    const { value, field, onChange, error, errorShow, editedUsers, overrides } = props;
+    const { value, field, onChange, error, errorShow, editedUsers, overrides, formConfiguration } = props;
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];
     const overrideProps = getOverrides("SelectField", overrides, path);
+    const disabled = isFieldInputDisabled(field, formConfiguration);
 
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
 
@@ -42,6 +43,7 @@ function FieldEnumerationDefault(props: IFieldsInputWidgetProps<string, IFieldEn
                 getOptionLabel={(key) => enumerationItemText(field, key, t)}
                 onChange={(_, newValue) => { onChange(newValue ?? null, path); }}
                 onBlur={() => { props.onBlur(fieldValue); }}
+                disabled={disabled}
                 renderInput={(params) => (
                     <TextField
                         {...params}
@@ -61,6 +63,7 @@ function FieldEnumerationDefault(props: IFieldsInputWidgetProps<string, IFieldEn
         <FormControl 
             fullWidth={true} 
             margin="normal"
+            disabled={disabled}
         >
             <InputLabel 
                 id={`${field.name}-label`}

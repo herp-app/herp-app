@@ -109,6 +109,7 @@ function ChangeRow({ version, ts, resolveChange, dateKey }: { version: IVersion;
                             <b>{label}</b>:
                             {kind === "set" && <ChangeValue field={field} value={change.after} />}
                             {kind === "cleared" && <Box component="em" sx={{ opacity: 0.6 }}><T>cleared</T></Box>}
+                            {kind === "hidden" && <Box component="em" sx={{ opacity: 0.6 }}><T>changed (hidden)</T></Box>}
                             {kind === "changed" && (
                                 <>
                                     <ChangeValue field={field} value={change.before} />
