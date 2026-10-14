@@ -13,7 +13,7 @@ import { ValidationMode } from "../../system/schemas/ISchema.js";
 import Permission from "../../system/permissions/Permission.js";
 import ValidationError from "../../system/schemas/ValidationError.js";
 import SystemLogMessageService from "../../system/systemLogMessages/SystemLogMessageService.js";
-import { presentUserValues } from "../../system/utils/sensitiveValues.js";
+import { presentUserValues } from "../user/userProjections.js";
 
 
 export type { ISyncDocumentPresent };

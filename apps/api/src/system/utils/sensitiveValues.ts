@@ -2,8 +2,6 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { IField } from "../fields/Field.js";
 import type { FieldPath } from "../schemas/ISchema.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
-import type User from "../user/User.js";
-import type { IPresentUser } from "herp-types";
 import { hidType } from "herp-types";
 import SchemaService from "../schemas/SchemaService.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
@@ -18,8 +16,8 @@ import _ from "lodash";
  * reference, not the content bus, not a version diff, and not for administrators either. The flag
  * alone decides what is stripped. The only field names listed here are the core's own credential
  * fields (`CORE_CREDENTIAL_FIELDS`), which the boot check requires to carry the flag — update that
- * list when such a field is renamed or a core credential entity is added — and the allowlist of the
- * user projections at the end.
+ * list when such a field is renamed or a core credential entity is added. The user projections for
+ * presence and `/api/users/info` live in user/userProjections.
  *
  * The read mask (PermissionChecker.getNotPermittedFieldPaths) strips these values on every content
  * read. The helpers below serve the exits that do not pass through that mask. The internal loads
@@ -200,61 +198,6 @@ export function omitGeneratedSensitive<T extends IValues>(schema: SchemaBase, pa
     const walk = walkFor(true);
     collect(payload as Record<string, unknown>, schema, 0, walk);
     return walk.out.length === 0 ? payload : withoutPaths(payload, walk.out);
-}
-
-/**
- * The user fields shown to other users outside the content API (presence, form collaborators: the
- * shared contract IPresentUser) and, with the roles added, to the caller in `/api/users/info`: a
- * fixed allowlist of identity and display fields. What the content API answers about user rows is
- * decided by the guarded-entity rules (guardedEntities: every row, the roles restricted) and the
- * `sensitive` flag.
- */
-const PUBLIC_USER_KEYS = ["_hid", "realName", "username", "email", "avatar", "userType", "language"] as const satisfies ReadonlyArray<keyof IPresentUser>;
-
-type PublicUserKey = typeof PUBLIC_USER_KEYS[number];
-
-export type IPublicUserValues = Partial<Record<PublicUserKey, unknown>>;
-
-export interface ISelfUserValues extends IPublicUserValues {
-    /** The caller's role hids in stored order: the personal role comes first. */
-    roles?: unknown;
-}
-
-function userValues(user: User | IValues): IValues {
-    return typeof (user as User).cloneValues === "function" ? (user as User).cloneValues() : { ...(user as IValues) };
-}
-
-function pickPublic(values: IValues): IPublicUserValues {
-    const output: IPublicUserValues = {};
-    for (const key of PUBLIC_USER_KEYS) {
-        if (values[key] !== undefined) {
-            output[key] = values[key];
-        }
-    }
-    return output;
-}
-
-/**
- * A participant as every other participant of a live document sees them (presence, form
- * collaborators): the directory view of the user — identity, display and language fields — with
- * the plain hid string. No roles, no credentials.
- */
-export function presentUserValues(user: User): IPresentUser {
-    return { ..._.pick(user.cloneValues(), PUBLIC_USER_KEYS), _hid: user._hid.toString() };
-}
-
-/**
- * The caller's own view of themselves, for `/api/users/info` only: the public fields plus `roles` in
- * stored order (the personal role first; notifications, tasks and WebDAV rely on that). Never a
- * credential.
- */
-export function selfUserValues(user: User | IValues): ISelfUserValues {
-    const values = userValues(user);
-    const output: ISelfUserValues = pickPublic(values);
-    if (values.roles !== undefined) {
-        output.roles = values.roles;
-    }
-    return output;
 }
 
 /** The credential fields the core itself defines; each must carry the flag. */

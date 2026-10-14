@@ -2,7 +2,7 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { IFormCollaborationData } from "./FormCollaborationData.js";
 import type { FormFieldStates, IValues as IValuesBase } from "herp-types";
 import type FormCollaboration from "./FormCollaboration.js";
-import { presentUserValues } from "../utils/sensitiveValues.js";
+import { presentUserValues } from "../user/userProjections.js";
 import SharedDocumentUser from "../sharedDocument/SharedDocumentUser.js";
 import Permission from "../permissions/Permission.js";
 import { forEachValueDeep } from "../utils/helper.js";
