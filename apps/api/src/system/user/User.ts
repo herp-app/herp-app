@@ -28,7 +28,10 @@ export default class User extends Content {
     public language: IUser["language"];
     public roles: Array<Hid>;
 
-    private _roles: Array<Role> = [];
+    /** The roles once loaded (see getRoles). */
+    private _roles?: Array<Role>;
+    /** The load in flight, shared by the calls that arrive while it runs. */
+    private _rolesLoading?: Promise<Array<Role>>;
 
     constructor(values: IUser, schema: ContentSchema) {
         super({
@@ -43,15 +46,34 @@ export default class User extends Content {
         this.roles = values.roles.map(role => String(role) as Hid);
     }
 
+    /**
+     * The user's roles, loaded on first use and kept for the life of this instance. Calls that
+     * arrive while the load runs share it: each used to append its own copy, after which the count
+     * never matched again and every later call appended the roles once more. A failed load is not
+     * kept, so the next call loads again.
+     */
     public async getRoles(): Promise<Array<Role>> {
-        if (this._roles.length !== this.roles.length) {
-            for (const roleId of this.roles) {
-                const role = await Resolver.resolve("BaseCollection", roleId);
-                this._roles.push(UserService.getInstance().getRoleByData(role.values));
-            }
+        if (this._roles) {
+            return this._roles;
         }
+        this._rolesLoading ??= this._loadRoles()
+            .then((roles) => {
+                this._roles = roles;
+                return roles;
+            })
+            .finally(() => {
+                this._rolesLoading = undefined;
+            });
+        return this._rolesLoading;
+    }
 
-        return this._roles;
+    private async _loadRoles(): Promise<Array<Role>> {
+        const roles: Array<Role> = [];
+        for (const roleId of this.roles) {
+            const role = await Resolver.resolve("BaseCollection", roleId);
+            roles.push(UserService.getInstance().getRoleByData(role.values));
+        }
+        return roles;
     }
 
     cloneValues(): IUser {
