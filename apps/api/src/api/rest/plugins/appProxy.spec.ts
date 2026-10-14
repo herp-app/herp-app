@@ -21,7 +21,13 @@ function startApp(): Promise<{ port: number; close: () => Promise<void> }> {
     return new Promise((resolve) => {
         const server = http.createServer((req, res) => {
             res.setHeader('content-type', 'application/json');
-            res.end(JSON.stringify({ path: req.url, prefix: req.headers['x-forwarded-prefix'] ?? null, caller: req.headers['x-herp-caller'] ?? null }));
+            res.end(JSON.stringify({
+                path: req.url,
+                prefix: req.headers['x-forwarded-prefix'] ?? null,
+                caller: req.headers['x-herp-caller'] ?? null,
+                ...(req.headers.cookie ? { cookie: req.headers.cookie } : {}),
+                ...(req.headers.authorization ? { authorization: req.headers.authorization } : {}),
+            }));
         });
         server.listen(0, '127.0.0.1', () => {
             const { port } = server.address() as AddressInfo;
@@ -71,6 +77,29 @@ describe('app proxy', () => {
 
         const withUser = await fastify.inject({ method: 'POST', url: '/apps/ordermanagement-herp-app/api/price-provider', headers: { 'x-test-user': 'Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa' } });
         expect(withUser.json().caller).toBe('Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa');
+    });
+
+    it('keeps the user\'s core credentials from the app: no login cookie, no bearer token', async () => {
+        apps.set('ordermanagement-herp-app', { name: 'ordermanagement.herp.app', host: '127.0.0.1', port: app.port });
+        const response = await fastify.inject({
+            method: 'GET',
+            url: '/apps/ordermanagement-herp-app/api/orders',
+            headers: {
+                authorization: 'Bearer eyJhbGciOiJIUzI1NiJ9.e30.signature',
+                cookie: 'x-refreshToken=refresh; app-session=own; x-accessToken=access',
+            },
+        });
+        expect(response.json().cookie).toBe('app-session=own');
+        expect(response.json().authorization).toBeUndefined();
+
+        const onlyCore = await fastify.inject({ method: 'GET', url: '/apps/ordermanagement-herp-app/ui/index.html', headers: { cookie: 'x-refreshToken=refresh' } });
+        expect(onlyCore.json().cookie).toBeUndefined();
+    });
+
+    it('passes an authorization the app checks itself, such as Basic', async () => {
+        apps.set('webdav-herp-app', { name: 'webdav.herp.app', host: '127.0.0.1', port: app.port });
+        const response = await fastify.inject({ method: 'GET', url: '/apps/webdav-herp-app/api/files', headers: { authorization: 'Basic dXNlcjprZXk=' } });
+        expect(response.json().authorization).toBe('Basic dXNlcjprZXk=');
     });
 
     it('answers 404 for an app the core does not know', async () => {

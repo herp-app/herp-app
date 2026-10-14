@@ -68,6 +68,14 @@ function authenticateWithToken(
         .catch((err) => done(err));
 }
 
+/**
+ * Whether a token may authenticate a core route: an embedded token is bound to one app's api
+ * (`sid`) and reaches no core route, so an app that obtains it cannot act as the user elsewhere.
+ */
+function isCoreToken(claims: IAccessTokenClaims): boolean {
+    return !claims.sid;
+}
+
 export function pluginJwt(fastify: FastifyInstance) {
 
     fastify.register(FastifyJwt, {
@@ -82,7 +90,7 @@ export function pluginJwt(fastify: FastifyInstance) {
     });
 
     fastify.decorate("authenticate", function (request, reply, done) {
-        authenticateWithToken(bearerToken(request), request, reply, done);
+        authenticateWithToken(bearerToken(request), request, reply, done, isCoreToken);
     });
 
 
@@ -100,7 +108,7 @@ export function pluginJwt(fastify: FastifyInstance) {
         const token = request.headers.authorization
             ? bearerToken(request)
             : request.cookies?.["x-accessToken"];
-        authenticateWithToken(token, request, reply, done);
+        authenticateWithToken(token, request, reply, done, isCoreToken);
     });
 
 

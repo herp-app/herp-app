@@ -1,4 +1,5 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { IncomingHttpHeaders } from "node:http";
 import * as Configs from '../../../serverconfig/index.js';
 import User from "../../../system/user/User.js";
 import AppService from "../../../system/apps/AppService.js";
@@ -51,6 +52,32 @@ function proxyErrorHandler(lookup: AppLookup) {
     };
 }
 
+/** The cookies that carry a user's login. The core sets them on `/`, so the browser sends them to every app route too. */
+const CORE_CREDENTIAL_COOKIES = new Set(["x-refreshToken", "x-accessToken"]);
+
+/**
+ * The request headers without the user's core credentials: the login cookies and a bearer token
+ * (the app-bound token of the widget client). Forwarded, they would let an app act as the user on
+ * the core api — with the refresh cookie for as long as the login lasts. An app learns who calls
+ * from APP_CALLER_HEADER instead. Its own cookies and other authorization schemes (Basic, which an
+ * app checks itself) pass.
+ */
+export function withoutCoreCredentials(headers: IncomingHttpHeaders): IncomingHttpHeaders {
+    const { cookie, authorization, ...rest } = headers;
+    const kept: IncomingHttpHeaders = { ...rest };
+    if (authorization && !/^Bearer\s/i.test(authorization)) {
+        kept.authorization = authorization;
+    }
+    const cookies = (cookie ?? "")
+        .split(";")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry !== "" && !CORE_CREDENTIAL_COOKIES.has(entry.split("=")[0].trim()));
+    if (cookies.length > 0) {
+        kept.cookie = cookies.join("; ");
+    }
+    return kept;
+}
+
 function upstreamOf(app: AppUpstream): string {
     return `http://${app.host}:${app.port}`;
 }
@@ -88,6 +115,11 @@ export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup =
             rewritePrefix,
             websocket,
             http2: false,
+            // The ui proxy upgrades websockets as well: the upgrade request goes without the
+            // credentials too (the default rewrite would copy every cookie).
+            wsClientOptions: {
+                rewriteRequestHeaders: (headers, request) => withoutCoreCredentials({ ...headers, cookie: request.headers.cookie }),
+            },
             preHandler: (request, reply, done) => {
                 const safeName = (request as AppRequest).params.app;
                 const app = lookup(safeName);
@@ -109,8 +141,9 @@ export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup =
                 onError: proxyErrorHandler(lookup),
                 rewriteRequestHeaders: (req, headers) => {
                     // The user the core authenticated travels along under its own header, so an
-                    // app can act in that user's name; whatever a client sent under it is dropped.
-                    const { [APP_CALLER_HEADER]: _claimed, ...forwarded } = headers;
+                    // app can act in that user's name; whatever a client sent under it is dropped,
+                    // and so are the user's core credentials.
+                    const { [APP_CALLER_HEADER]: _claimed, ...forwarded } = withoutCoreCredentials(headers);
                     const caller = req.User?._hid ? String(req.User._hid) : undefined;
                     return {
                         ...forwarded,

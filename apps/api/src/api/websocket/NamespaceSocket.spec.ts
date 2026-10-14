@@ -13,8 +13,8 @@ import NamespaceSocket from "./NamespaceSocket.js";
 class ProbeNamespace extends NamespaceSocket {}
 
 /** Signed the way UserService signs the tokens it hands out at login. */
-function accessToken(user: User): string {
-    return jwt.sign({ id: user._hid.toString(), access: true }, Configs.getServerConfigs().jwtSecret, { expiresIn: 60 });
+function accessToken(user: User, claims: Record<string, unknown> = {}): string {
+    return jwt.sign({ id: user._hid.toString(), access: true, ...claims }, Configs.getServerConfigs().jwtSecret, { expiresIn: 60 });
 }
 
 function refreshToken(user: User): string {
@@ -78,6 +78,17 @@ describe("NamespaceSocket: a socket authenticates with an access token", () => {
 
         expect(socket.User).toBeUndefined();
         expect(socket.received("unauthenticated")).toEqual([[], ["presence-ping"]]);
+        expect(lookup).not.toHaveBeenCalled();
+    });
+
+    it("does not take an embedded token, which is bound to one app's api", async () => {
+        const user = test.createUser(ContentGenerator.users.user());
+        const lookup = jest.spyOn(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        const socket = await connect({ token: `Bearer ${accessToken(user, { embedded: true, sid: "shop" })}` });
+
+        expect(socket.User).toBeUndefined();
+        expect(socket.received("unauthenticated")).toEqual([[]]);
         expect(lookup).not.toHaveBeenCalled();
     });
 

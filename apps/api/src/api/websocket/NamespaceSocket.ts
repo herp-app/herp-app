@@ -204,11 +204,16 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
     /**
      * The id of the user an access token names. The token (with or without its `Bearer ` prefix) is
      * checked through UserService.verifyAccessToken, as REST checks it: signature, expiry and the
-     * `access` claim. Throws for anything else — a refresh token included.
+     * `access` claim. Throws for anything else — a refresh token included, and an embedded token,
+     * which is bound to one app's api (`sid`) and signs no socket in.
      */
     private _verifyAccessToken(token: unknown): string {
         const raw = typeof token === "string" ? token.replace("Bearer ", "") : "";
-        return UserService.getInstance().verifyAccessToken(raw).id;
+        const claims = UserService.getInstance().verifyAccessToken(raw);
+        if (claims.sid) {
+            throw new Error("unauthorized");
+        }
+        return claims.id;
     }
 
     /**

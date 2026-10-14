@@ -136,4 +136,18 @@ describe("pluginJwt: a request authenticates with an access token", () => {
         expect(other.statusCode).toBe(403);
         expect(other.json()).toEqual({ reason: "forbidden" });
     });
+
+    it("refuses an embedded token on every core route, media and the auth chain included", async () => {
+        const { user } = knownUser();
+        const embedded = accessToken(user, { embedded: true, sid: "shop" });
+        const headers = { authorization: `Bearer ${embedded}` };
+
+        const core = await fastify.inject({ method: "GET", url: "/api/probe", headers });
+        const chain = await fastify.inject({ method: "GET", url: "/api/chain", headers });
+        const media = await fastify.inject({ method: "GET", url: "/api/assets/Asset.6ace024668df96107d6dd0a6/blob", cookies: { "x-accessToken": embedded } });
+
+        expect(core.statusCode).toBe(403);
+        expect(chain.statusCode).toBe(403);
+        expect(media.statusCode).toBe(403);
+    });
 });
