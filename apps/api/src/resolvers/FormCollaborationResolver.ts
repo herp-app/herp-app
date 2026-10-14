@@ -15,6 +15,7 @@ import { isPrivileged, ruleFor, viewerOf } from "../system/permissions/guardedEn
 import type { IGuardRule, IGuardViewer } from "../system/permissions/guardedEntities.js";
 import EventLogResolver from "./EventLogResolver.js";
 import type { IEventLog } from "../system/eventLogs/EventLog.js";
+import type { IListResponse } from "../system/utils/query/IQuery.js";
 
 /**
  * A HOSTED collaboration room: rooms whose id does not belong to a
@@ -269,7 +270,8 @@ class FormCollaborationResolver {
         return this._sharesRoom(bundleName && entityName ? ruleFor(bundleName, entityName) : undefined, viewer);
     }
 
-    public async getCollaborationsIdsByBundleAndEntityNames(params: {bundleName: string, entityName: string, user: User}): Promise<string[]> {
+    /** The ids of the shared live rooms of a content type the user would work in, as a list response. */
+    public async getCollaborationsIdsByBundleAndEntityNames(params: {bundleName: string, entityName: string, user: User}): Promise<IListResponse<string>> {
         const {bundleName, entityName, user} = params;
         const roles = await user.getRoles();
 
@@ -279,7 +281,7 @@ class FormCollaborationResolver {
         // edited. A viewer who is not privileged for a guarded type shares none of its rooms.
         const viewer = viewerOf(user, roles);
         if (!this._sharesRoom(ruleFor(bundleName, entityName), viewer)) {
-            return [];
+            return { data: [], length: 0 };
         }
 
         const bundle = await BundleService.getInstance().getBundleByName(bundleName);
@@ -305,7 +307,7 @@ class FormCollaborationResolver {
                 ids.push(room.name);
             }
         }
-        return ids;
+        return { data: ids, length: ids.length };
     }
 
 }

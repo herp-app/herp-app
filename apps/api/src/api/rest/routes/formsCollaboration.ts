@@ -1,6 +1,5 @@
 import type { FastifyInstance } from "fastify";
 import type { IValues } from "../../../system/fields/BaseCollection.js";
-import FormCollaborationService from "../../../system/formsCollaboration/FormCollaborationService.js";
 import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver.js";
 
 export function routeFormsCollaboration(fastify: FastifyInstance) {

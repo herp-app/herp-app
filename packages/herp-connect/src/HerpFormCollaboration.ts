@@ -1,4 +1,4 @@
-import { IEventLog } from "herp-types";
+import { IEventLog, IListResponse } from "herp-types";
 import HerpConnect from "./HerpConnect.js";
 import FormCollaboration from "./sdk/FormCollaboration.js";
 
@@ -38,8 +38,8 @@ export default class HerpFormCollaboration {
     }
 
     public async joinExisting<F = unknown>(callback: (collaboration: FormCollaboration<F>) => void, namespace: string, ) {
-        const openCollaborations = await this._connector.rest.get<string[]>("/formsCollaboration" + namespace);
-        for (const collaborationId of openCollaborations.data) {
+        const openCollaborations = await this._connector.rest.get<IListResponse<string>>("/formsCollaboration" + namespace);
+        for (const collaborationId of openCollaborations.data.data) {
             const collaboration = this.join<F>(collaborationId);
             callback(collaboration);
         }

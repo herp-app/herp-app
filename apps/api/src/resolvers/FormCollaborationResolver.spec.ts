@@ -10,6 +10,13 @@ import EventLogService from "../system/eventLogs/EventLogService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import type { IForm } from "../system/forms/Form.js";
 
+/** The room ids the resolver lists: the `data` of its list response, whose `length` must agree. */
+async function listRoomIds(params: Parameters<FormCollaborationResolver["getCollaborationsIdsByBundleAndEntityNames"]>[0]): Promise<string[]> {
+    const listed = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames(params);
+    expect(listed.length).toBe(listed.data.length);
+    return listed.data;
+}
+
 
 /**
  * The fixture form edits users, so its rooms are rooms of an identity form: a viewer who is not
@@ -323,7 +330,7 @@ describe("FormCollaborationResolver", () => {
                 user,
             });
 
-            const ids = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({
+            const ids = await listRoomIds({
                 bundleName: "system",
                 entityName: "users",
                 user,
@@ -340,7 +347,7 @@ describe("FormCollaborationResolver", () => {
                 IDENTITY_MANAGER,
             ]));
 
-            const ids = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({
+            const ids = await listRoomIds({
                 bundleName: "system",
                 entityName: "users",
                 user,
@@ -356,7 +363,7 @@ describe("FormCollaborationResolver", () => {
             ]));
 
             await expect(
-                FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({
+                listRoomIds({
                     bundleName: "system",
                     entityName: "users",
                     user,
@@ -384,7 +391,7 @@ describe("FormCollaborationResolver", () => {
                 user,
             });
 
-            const ids = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({
+            const ids = await listRoomIds({
                 bundleName: "system",
                 entityName: "users",
                 user,
@@ -410,7 +417,7 @@ describe("FormCollaborationResolver", () => {
                 user,
             });
 
-            const ids = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({
+            const ids = await listRoomIds({
                 bundleName: "system",
                 entityName: "roles",
                 user,
@@ -493,7 +500,7 @@ describe("FormCollaborationResolver", () => {
             emitSpy.mockRestore();
 
             // … nor listed to anyone.
-            const managerIds = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({ bundleName: "system", entityName: "users", user: test.createUser(manager()) });
+            const managerIds = await listRoomIds({ bundleName: "system", entityName: "users", user: test.createUser(manager()) });
             expect(managerIds).not.toContain(collaborationId);
 
             own.delete();
@@ -565,10 +572,10 @@ describe("FormCollaborationResolver", () => {
             await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId: unguardedId, user: identityManager });
 
             const byType = { bundleName: "system", entityName: entity.name };
-            const managerIds = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({ ...byType, user: identityManager });
+            const managerIds = await listRoomIds({ ...byType, user: identityManager });
             expect(managerIds).toEqual(expect.arrayContaining([collaborationId, unguardedId]));
 
-            const viewerIds = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({ ...byType, user: test.createUser(joinOnly()) });
+            const viewerIds = await listRoomIds({ ...byType, user: test.createUser(joinOnly()) });
             expect(viewerIds).toEqual([unguardedId]);
         });
 
@@ -577,11 +584,11 @@ describe("FormCollaborationResolver", () => {
             const collaborationId = `${form._hid}__Content__system__users.6512bd43d9caa6e02c990b0d`;
             await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: identityManager });
 
-            const managerIds = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({ bundleName: "system", entityName: "users", user: identityManager });
+            const managerIds = await listRoomIds({ bundleName: "system", entityName: "users", user: identityManager });
             expect(managerIds).toContain(collaborationId);
 
             const viewer = test.createUser(joinOnly());
-            const viewerIds = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({ bundleName: "system", entityName: "users", user: viewer });
+            const viewerIds = await listRoomIds({ bundleName: "system", entityName: "users", user: viewer });
             expect(viewerIds).toEqual([]);
         });
     });
