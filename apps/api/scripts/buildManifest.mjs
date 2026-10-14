@@ -3,8 +3,8 @@
  *
  * `build/` is what the Dockerfile ships, so everything the running core must know about itself
  * has to land there: `manifest.yml` (the template with the release version from package.json)
- * and, when present, the `releases/` notes folder. Plain node on purpose — this runs inside the
- * build chain before workspace packages are guaranteed to be built.
+ * and, when present, the `releases/` notes folder and the core's `migrations/` folder. Plain node
+ * on purpose — this runs inside the build chain before workspace packages are guaranteed to be built.
  */
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
@@ -39,4 +39,11 @@ console.log(`build/manifest.yml written (version ${version})`);
 if (existsSync('releases')) {
     cpSync('releases', 'build/releases', { recursive: true });
     console.log('build/releases copied');
+}
+
+// The core's own shipped migrations (applyCoreMigrations reads build/migrations next to the compiled
+// code). The scripts stay TypeScript: the image runs them through Node's type stripping.
+if (existsSync('migrations')) {
+    cpSync('migrations', 'build/migrations', { recursive: true });
+    console.log('build/migrations copied');
 }

@@ -117,6 +117,10 @@ class MigrationService {
      * migrations only after an external sync — instead of a boot that replays whatever is
      * pending. Success marks the migration applied; a failure is returned, not recorded, so
      * a row the operator keeps as applied does not turn into a boot-killing retry.
+     *
+     * A boot runs its migrations before anything is cached; this run happens on a live server.
+     * A script writes the database directly and emits no change event, so the role and user
+     * caches are dropped afterwards — a role the script changed takes effect on the next request.
      */
     public async runMigration(mid: string): Promise<{ mid: string; label: string; applied: boolean; error?: string }> {
         this._tracker.init();
@@ -134,7 +138,23 @@ class MigrationService {
             return { mid, label: migration.label, applied: false, error: message };
         }
         await this._tracker.markApplied(migration);
+        await this._dropPermissionCaches();
         return { mid, label: migration.label, applied: true };
+    }
+
+
+    /**
+     * Forget every cached role, user and record: the Resolver cache has no expiry and the user
+     * cache would serve the old roles for its lifetime. Imported on use — both sit far above the
+     * migration layer.
+     */
+    private async _dropPermissionCaches(): Promise<void> {
+        const [{ default: Resolver }, { default: UserService }] = await Promise.all([
+            import('../resolver/Resolver.js'),
+            import('../user/UserService.js'),
+        ]);
+        Resolver.clearCache();
+        UserService.getInstance().clearUserCache();
     }
 
 

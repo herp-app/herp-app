@@ -127,11 +127,20 @@ class MongoAdapter implements StorageAdapter {
     }
 
     /**
-     * The native (driver-level) main database handle. Used for low-level
+     * The native (driver-level) database handle of a store. Used for low-level
      * operations that bypass the schema/model layer — e.g. CronService's
-     * atomic lock collection (unique insert + TTL index).
+     * atomic lock collection (unique insert + TTL index), or a migration
+     * script that rewrites the version history on both stores.
+     *
+     * The main store is always connected. The versions store is connected
+     * best-effort (see {@link init}), so asking for it can yield undefined.
      */
-    public getNativeDb(): Mongoose.mongo.Db {
+    public getNativeDb(): Mongoose.mongo.Db;
+    public getNativeDb(store: StorageTarget): Mongoose.mongo.Db | undefined;
+    public getNativeDb(store: StorageTarget = "main"): Mongoose.mongo.Db | undefined {
+        if (store === "versions") {
+            return this._dbPatch?.db;
+        }
         return this._db.connection.db;
     }
 

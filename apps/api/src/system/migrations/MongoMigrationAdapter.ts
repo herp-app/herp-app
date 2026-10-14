@@ -1,9 +1,9 @@
 import Mongoose from 'mongoose';
 import * as Path from 'path';
-import { pathToFileURL } from 'node:url';
 import type MigrationAdapter from './MigrationAdapter.js';
 import type { ConfigChangeKind, IMigrationOperationParams, MigrationAction } from 'herp-types';
 import { consoleLog } from '../utils/helper.js';
+import { runDatabaseScript } from './runDatabaseScript.js';
 
 
 /**
@@ -293,9 +293,14 @@ class MongoMigrationAdapter implements MigrationAdapter {
      *   params:
      *     scriptPath: ./<relative path to the .ts/.js file>
      *
-     * The script's default export is awaited and called with the live `Db`:
+     * The script's default export is awaited and called with the live `Db`
+     * and the native handles of the other stores:
      *
-     *   export default async function (db) { ... }
+     *   export default async function (db, stores) { ... }
+     *
+     * `stores.versions` is the versions store (version snapshots), undefined
+     * when it is not connected. Scripts that only touch the main database
+     * ignore the second argument. What the script returns is ignored here.
      */
     public async databaseScript(params: IMigrationOperationParams): Promise<void> {
         const scriptPath = params.scriptPath;
@@ -312,15 +317,7 @@ class MongoMigrationAdapter implements MigrationAdapter {
             ? scriptPath
             : Path.resolve(Path.dirname(sourcePath), scriptPath);
 
-        const moduleUrl = pathToFileURL(resolved).href;
-        const mod = await import(moduleUrl);
-        const fn = mod?.default;
-        if (typeof fn !== 'function') {
-            throw new Error(`databaseScript ${resolved} has no default export function`);
-        }
-
-        const db = this._getDb();
-        await fn(db);
+        await runDatabaseScript(resolved, this._getDb());
 
         consoleLog(`databaseScript executed: ${resolved}`);
     }

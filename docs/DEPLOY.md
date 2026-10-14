@@ -16,12 +16,13 @@ Run from the repo root. Nothing below should be skipped for a release build.
 | Install | `pnpm install --frozen-lockfile` | lockfile unchanged |
 | Type-check (api, web) | `pnpm --filter api --filter web run type-check` | 0 errors |
 | Type-check (packages) | `pnpm --filter herp-types --filter herp-context --filter herp-expressions exec tsc --noEmit` | 0 errors |
-| Unit tests | `pnpm turbo run test --filter=api --filter=web --filter=herp-app` | all pass |
+| Unit tests | `pnpm turbo run test --filter=api --filter=web --filter=herp-app --filter=herp-types --filter=herp-expressions` | all pass |
 
 Notes:
 - The test gate is **api + web + herp-app**. `herp-connect` ships integration tests that need a
   live herp server (`pnpm --filter herp-connect test:integration`), run separately, not in this gate.
-- `herp-context` / `herp-expressions` have no unit tests.
+- `herp-context` has no unit tests. `herp-types` type-checks its node:test files strictly
+  (`tsconfig.test.json`) and runs them with tsx; `herp-expressions` runs its node:test files with tsx.
 
 ## 2. Version & release notes
 

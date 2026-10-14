@@ -92,6 +92,9 @@ import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
 import { initSearchEngine } from "./system/search/SearchEngineFactory.js";
 import IndexerService from "./system/search/IndexerService.js";
+import SecurityReconciliation from "./system/security/SecurityReconciliation.js";
+import { assertCoreCredentialsSensitive } from "./system/utils/sensitiveValues.js";
+import { consoleError } from "./system/utils/helper.js";
 
 /**
  * Boots the herp system layer: database connection, system configurations,
@@ -163,11 +166,29 @@ export const bootstrapSystem = async (): Promise<void> => {
 
     // ContentResolver registers all permissions
     await ContentResolver.getInstance();
+    // The credential fields are never handed out because their schema flags them sensitive. A
+    // configuration that drops the flag would expose them again, so the boot refuses it outright.
+    assertCoreCredentialsSensitive();
 
     // Versions module — register the snapshot store on the versions DB, then
     // subscribe to content changes (light history requires the system__versions
     // collection from ContentService.init above).
     await VersionSnapshotService.getInstance().init();
+    // First normal boot of a release (run() skips an update candidate itself): redact credential
+    // history the old core may still have written during the update window; an installation
+    // updated past 0.8.6 also gets the review.
+    try {
+        await SecurityReconciliation.getInstance().run();
+    } catch (error) {
+        consoleError("Security reconciliation failed", error);
+        SystemLogMessageService.getInstance().log({
+            message: `Security reconciliation failed: ${error instanceof Error ? error.message : String(error)}`,
+            variant: "error",
+            source: "server",
+            category: "administration",
+            details: error instanceof Error ? error.stack : undefined,
+        });
+    }
     VersionService.getInstance().init();
     // Register the version read/reconstruct permissions.
     VersionResolver.getInstance();
