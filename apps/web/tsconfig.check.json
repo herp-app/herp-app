@@ -1,11 +1,13 @@
 {
   // Type-check gate: checks src AND test together with a common rootDir, so a spec importing
   // a test helper no longer trips TS6059. Emits nothing — the build still uses tsconfig.json.
+  // `.tsx` is listed on its own: `*.ts` does not match it, and a component no `.ts` file imports
+  // would go unchecked.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "rootDir": ".",
     "noEmit": true
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "vite/**/*.ts"],
+  "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx", "vite/**/*.ts"],
   "exclude": ["node_modules"]
 }
