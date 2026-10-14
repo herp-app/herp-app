@@ -7,6 +7,7 @@ import RunnerHost from "../system/workflows/engine/RunnerHost.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import User from "../system/user/User.js";
+import EventLogResolver from "./EventLogResolver.js";
 
 /** Inbox view of a task. The correlation token lives only in the job's
  *  waitState and is never part of the task record. */
@@ -25,7 +26,11 @@ export type IWorkflowTaskInboxRecord = IWorkflowTaskRecord;
 class WorkflowTaskResolver {
     private static instance: WorkflowTaskResolver;
 
-    private constructor() {}
+    private constructor() {
+        // A task event (source `["workflowTask", <assignee role>]`) reaches the members of the
+        // assignee role only, as the inbox does.
+        EventLogResolver.getInstance().registerEventGuard("workflowTask", (_viewer, event, roleHids) => roleHids.has(String(event.source?.[1] ?? "")));
+    }
 
     public static getInstance(): WorkflowTaskResolver {
         if (!WorkflowTaskResolver.instance) {

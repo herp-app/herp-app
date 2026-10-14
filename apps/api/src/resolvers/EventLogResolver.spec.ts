@@ -8,6 +8,8 @@ import EventLogService from "../system/eventLogs/EventLogService.js";
 import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
 import EventLogResolver, { socketEventValues } from "./EventLogResolver.js";
 import FormCollaborationResolver from "./FormCollaborationResolver.js";
+import WorkflowResolver from "./WorkflowResolver.js";
+import WorkflowTaskResolver from "./WorkflowTaskResolver.js";
 
 /** Lets deliveries that wait for a user's roles settle. */
 async function settle(): Promise<void> {
@@ -221,6 +223,60 @@ describe("EventLogResolver: what a subscriber of the event bus hears", () => {
         // Users rooms reach the identity manager; api-key rooms are for administrators only.
         expect(managerHears.map((event) => event.source[2]).sort()).toEqual(["orders", "users"]);
         expect(plainHears.map((event) => event.source[2])).toEqual(["orders"]);
+    });
+
+    it("announces a change of an api key or a device session only to its owner and the privileged", async () => {
+        const owner = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+        ]));
+        const other = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+        ]));
+        const admin = test.createUser(ContentGenerator.users.user());
+        const ownerHears = listen(["content"], owner);
+        const otherHears = listen(["content"], other);
+        const adminHears = listen(["content"], admin);
+
+        const key = "Content__system__userApiKeys.6512bd43d9caa6e02c990b20";
+        const session = "Content__system__userDevicesLoggedIn.6512bd43d9caa6e02c990b21";
+        const row = (hid: string) => ({ _hid: hid, createdBy: owner._hid.toString() });
+        emitContentEvent({ action: "create", bundle: "system", entity: "userApiKeys", hid: key, after: row(key), actor: owner._hid.toString() });
+        emitContentEvent({ action: "delete", bundle: "system", entity: "userDevicesLoggedIn", hid: session, before: row(session), after: row(session), actor: owner._hid.toString() });
+        writeContent("shop", "orders", "Content__shop__orders.6512bd43d9caa6e02c990b22");
+        await settle();
+
+        expect(ownerHears.map((event) => event.source[2])).toEqual(["userApiKeys", "userDevicesLoggedIn", "orders"]);
+        expect(adminHears.map((event) => event.source[2])).toEqual(["userApiKeys", "userDevicesLoggedIn", "orders"]);
+        expect(otherHears.map((event) => event.source[2])).toEqual(["orders"]);
+    });
+
+    it("delivers a workflow message, navigation or task signal only to the addressed users and role members", async () => {
+        // The workflow resolvers register the guards of their signals.
+        WorkflowResolver.getInstance();
+        WorkflowTaskResolver.getInstance();
+        const addressed = test.createUser(ContentGenerator.users.user());
+        const member = test.createUser(ContentGenerator.users.user());
+        const bystander = test.createUser(ContentGenerator.users.user());
+        const role = String(member.roles[0]);
+        const hears = (user: User) => listen([], user);
+        const [addressedHears, memberHears, bystanderHears] = [hears(addressed), hears(member), hears(bystander)];
+
+        const signal = (kind: string, recipient: string) => EventLogService.getInstance().emit({
+            source: [kind, recipient],
+            action: kind === "workflowNavigate" ? "navigate" : "message",
+            name: `${kind}:signal`,
+            payload: { content: recipient, data: { recipient } },
+        });
+        signal("workflowMessage", addressed._hid.toString());
+        signal("workflowMessage", role);
+        signal("workflowNavigate", addressed._hid.toString());
+        signal("workflowTask", role);
+        await settle();
+
+        const kinds = (events: IEventLog[]) => events.map((event) => `${event.source[0]}:${event.source[1] === role ? "role" : "user"}`);
+        expect(kinds(addressedHears)).toEqual(["workflowMessage:user", "workflowNavigate:user"]);
+        expect(kinds(memberHears)).toEqual(["workflowMessage:role", "workflowTask:role"]);
+        expect(bystanderHears).toHaveLength(0);
     });
 
     it("hears nothing after unsubscribing", async () => {

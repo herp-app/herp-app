@@ -3,7 +3,7 @@ import EventLogService from "../system/eventLogs/EventLogService.js";
 import type EventLog from "../system/eventLogs/EventLog.js";
 import type { IEventLog } from "../system/eventLogs/EventLog.js";
 import PermissionService from "../system/permissions/PermissionService.js";
-import { viewerOf } from "../system/permissions/guardedEntities.js";
+import { canSeeRow, ruleFor, viewerOf } from "../system/permissions/guardedEntities.js";
 import type { IGuardViewer } from "../system/permissions/guardedEntities.js";
 import SystemLogMessageService from "../system/systemLogMessages/SystemLogMessageService.js";
 import type Role from "../system/user/Role.js";
@@ -13,13 +13,15 @@ import { memoizePerKey } from "../system/utils/memoizePerKey.js";
 /**
  * Whether a viewer may hear of a bus event of one source (its first source segment). A feature that
  * emits such events and knows who may learn of them registers one (see `registerEventGuard`).
+ * `roleHids` are the hids of the viewer's roles, for events addressed to a role.
  */
-export type EventGuard = (viewer: IGuardViewer, event: IEventLog) => boolean;
+export type EventGuard = (viewer: IGuardViewer, event: IEventLog, roleHids: ReadonlySet<string>) => boolean;
 
 /** A user as the delivery rules see them, worked out once per user instance. */
 interface IEventAudience {
     readonly roles: Array<Role>;
     readonly viewer: IGuardViewer;
+    readonly roleHids: ReadonlySet<string>;
     /** Whether the user may read a content type (`Content__<bundle>__<entity>`), decided on first use. */
     readonly readableTypes: Map<string, boolean>;
 }
@@ -54,8 +56,9 @@ export function socketEventValues(event: IEventLog): IEventLog {
 /**
  * Permission layer over the event bus for its socket subscribers (`/events`). A subscriber hears an
  * event only while its socket has a user, and only what that user may know of:
- * - a content event when the user may read the content type (`Content__<bundle>__<entity>` read),
- *   without the written documents (see `socketEventValues`);
+ * - a content event when the user may read the content type (`Content__<bundle>__<entity>` read)
+ *   and, on an owner-scoped guarded entity (api keys, device sessions), the row is theirs or they
+ *   are privileged — without the written documents (see `socketEventValues`);
  * - an event of a source a feature guards (see `registerEventGuard`) when its guard lets the user
  *   hear of it, e.g. the live rooms of identity forms (FormCollaborationResolver);
  * - any other event as it is.
@@ -151,13 +154,30 @@ class EventLogResolver {
     private _mayHear(event: IEventLog, audience: IEventAudience | undefined): boolean {
         const [kind, bundleName, entityName] = event.source ?? [];
         if (kind === "content") {
-            return audience !== undefined && this._mayReadType(audience, bundleName, entityName);
+            return audience !== undefined && this._mayReadType(audience, bundleName, entityName) && this._maySeeRow(audience, event, bundleName, entityName);
         }
         const guard = this._guards.get(kind);
         if (guard) {
-            return audience !== undefined && guard(audience.viewer, event);
+            return audience !== undefined && guard(audience.viewer, event, audience.roleHids);
         }
         return true;
+    }
+
+    /**
+     * Whether the audience may learn of the written row: another user's api key or device session
+     * does not exist for a viewer who is not privileged (see guardedEntities), so neither does its
+     * change. Judged on the row as written (after, or before for a removal), before the socket copy
+     * drops the documents; a row that cannot be judged is not announced.
+     */
+    private _maySeeRow(audience: IEventAudience, event: IEventLog, bundleName: string, entityName: string): boolean {
+        const rule = ruleFor(bundleName, entityName);
+        if (!rule || rule.rows !== "own") {
+            return true;
+        }
+        const data = event.payload?.data;
+        const meta = _.isPlainObject(data) ? data as Record<string, unknown> : {};
+        const row = [meta.after, meta.before].find((values) => _.isPlainObject(values)) as Record<string, unknown> | undefined;
+        return row !== undefined && canSeeRow(rule, audience.viewer, row);
     }
 
     private _mayReadType(audience: IEventAudience, bundleName: string | undefined, entityName: string | undefined): boolean {
@@ -182,7 +202,12 @@ class EventLogResolver {
     private _audienceOf(user: User): Promise<IEventAudience | undefined> {
         return memoizePerKey(this._audiences, user, async () => {
             const roles = await user.getRoles();
-            const audience: IEventAudience = { roles, viewer: viewerOf(user, roles), readableTypes: new Map() };
+            const audience: IEventAudience = {
+                roles,
+                viewer: viewerOf(user, roles),
+                roleHids: new Set(user.roles.map((role) => String(role))),
+                readableTypes: new Map(),
+            };
             this._loaded.set(user, audience);
             return audience;
         }, undefined);

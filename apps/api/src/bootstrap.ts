@@ -59,6 +59,7 @@ import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
 import TimelineResolver from "./resolvers/TimelineResolver.js";
 import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
 import WorkflowResolver from "./resolvers/WorkflowResolver.js";
+import WorkflowTaskResolver from "./resolvers/WorkflowTaskResolver.js";
 import NodeTypeService from "./system/workflows/engine/NodeTypeService.js";
 import { registerWorkflowTaskCollaborationHost } from "./system/workflows/tasks/WorkflowTaskCollaborationHost.js";
 import JobStore from "./system/workflows/engine/JobStore.js";
@@ -209,6 +210,8 @@ export const bootstrapSystem = async (): Promise<void> => {
     // Workflow configs — load (read), register permissions.
     await WorkflowConfigService.getInstance().init();
     WorkflowResolver.getInstance();
+    // Registers the guard of its task events before the first task is opened.
+    WorkflowTaskResolver.getInstance();
     // Workflow engine: node registry, job collection (indexes), trigger
     // subscription on the content-change bus. The RunnerHost itself is armed
     // in index.ts next to CronService — non-server entry points must not

@@ -23,6 +23,7 @@ import type { IWorkflowJobRecord, JobStatus } from "../system/workflows/engine/t
 import BundleService from "../system/bundles/BundleService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import User from "../system/user/User.js";
+import EventLogResolver from "./EventLogResolver.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 const WORKFLOW_SCHEMA = "Workflow";
@@ -61,6 +62,15 @@ class WorkflowResolver {
         for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
             this._registerExecutePermissions(workflow);
         }
+        // The Show-message and Navigate nodes address their signals (source `[kind, recipient]`):
+        // a message to a user or a role, a navigation to one user. Only the addressed clients hear
+        // of them on `/events` — a message carries its text, a navigation the record it opens.
+        const eventLog = EventLogResolver.getInstance();
+        eventLog.registerEventGuard("workflowMessage", (viewer, event, roleHids) => {
+            const recipient = String(event.source?.[1] ?? "");
+            return recipient !== "" && (recipient === viewer.userHid || roleHids.has(recipient));
+        });
+        eventLog.registerEventGuard("workflowNavigate", (viewer, event) => String(event.source?.[1] ?? "") === viewer.userHid);
     }
 
     /**
