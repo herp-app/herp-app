@@ -29,6 +29,11 @@
       "types": "./lib/appFiles/index.d.ts",
       "import": "./lib/appFiles/index.js",
       "require": "./lib/appFiles/index.js"
+    },
+    "./cloud": {
+      "types": "./lib/cloud/index.d.ts",
+      "import": "./lib/cloud/index.js",
+      "require": "./lib/cloud/index.js"
     }
   },
   "devDependencies": {

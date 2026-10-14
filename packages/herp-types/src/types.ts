@@ -11,6 +11,7 @@ export * from './general.js';
 export * from './uiState.js';
 export * from './IApp.js';
 export * from './ICore.js';
+export * from './ICloudConnect.js';
 export * from './IAppManifest.js';
 export * from './IAppInstallRun.js';
 export * from './IAppRelease.js';
