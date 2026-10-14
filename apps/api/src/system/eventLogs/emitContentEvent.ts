@@ -1,5 +1,9 @@
+import { hidType } from "herp-types";
 import EventLogService from "./EventLogService.js";
+import SchemaService from "../schemas/SchemaService.js";
+import { changedSensitivePaths, stripSensitive } from "../utils/sensitiveValues.js";
 import type { IValues } from "../fields/BaseCollection.js";
+import type SchemaBase from "../schemas/SchemaBase.js";
 
 /** The three generic content-change actions the content bus knows. */
 export type ContentEventAction = "create" | "update" | "delete";
@@ -34,11 +38,23 @@ export interface IContentEvent {
  * tenant meta consumed by the Versions module, ContentEventTrigger workflows
  * and the `/events` websocket namespace.
  *
+ * No credential rides the bus: the values of fields flagged `sensitive` (a
+ * password hash, an api-key secret, a refresh-token digest) are removed from
+ * before and after, populated documents included. So that the history can
+ * still say that a credential changed, `payload.data.redactedPaths` lists the
+ * record's own sensitive paths whose value the write changed — names only,
+ * never a value; the key is absent when there are none.
+ *
  * Every write path that bypasses ContentResolver (system-layer writes like
  * comments or vocabulary terms) must emit through this helper so its writes
  * look exactly like resolver-side ones on the bus.
  */
 export function emitContentEvent(event: IContentEvent): void {
+    const schema = schemaOfContent(event.hid);
+    const redactedPaths = changedSensitivePaths(schema, event.before, event.after);
+    const before = event.before !== undefined ? stripSensitive(schema, event.before) : undefined;
+    const after = stripSensitive(schema, event.after);
+
     EventLogService.getInstance().emit({
         source: ["content", event.bundle, event.entity, event.hid],
         action: event.action,
@@ -46,12 +62,29 @@ export function emitContentEvent(event: IContentEvent): void {
         payload: {
             content: event.hid,
             data: {
-                ...(event.before !== undefined ? { before: event.before } : {}),
-                after: event.after,
+                ...(before !== undefined ? { before } : {}),
+                after,
                 actor: event.actor,
                 tenant: event.tenant,
                 ...(event.skipVersion ? { skipVersion: true } : {}),
+                ...(redactedPaths.length > 0 ? { redactedPaths } : {}),
             },
         },
     });
+}
+
+/**
+ * The schema of a content record, from the type prefix of its hid (a hid without an id part is taken
+ * as the type name itself); undefined when unknown.
+ */
+function schemaOfContent(hid: string): SchemaBase | undefined {
+    const type = hidType(hid) || hid;
+    if (!type) {
+        return undefined;
+    }
+    try {
+        return SchemaService.getInstance().getSchemaGeneric(type);
+    } catch {
+        return undefined;
+    }
 }

@@ -25,6 +25,8 @@ export interface IContentChangeInput {
     actor?: string;
     /** Tenant of the changed content, when tenant-scoped. */
     tenant?: string;
+    /** Sensitive paths whose value changed; recorded as redacted entries, never with a value. */
+    redactedPaths?: string[];
 }
 
 /**
@@ -53,7 +55,7 @@ export interface IVersionValues extends IValues {
  */
 export function changesForAction(input: IContentChangeInput): IFieldChange[] {
     if (input.action !== "update") return [];
-    return computeFieldChanges(input.before, input.after);
+    return computeFieldChanges(input.before, input.after, { redactedPaths: input.redactedPaths });
 }
 
 /**

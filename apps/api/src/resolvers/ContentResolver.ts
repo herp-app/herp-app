@@ -1,20 +1,24 @@
+import type Content from "../system/content/Content.js";
 import type { IContent } from "../system/content/Content.js";
 import type { IUser } from "../system/user/User.js";
+import type BaseCollection from "../system/fields/BaseCollection.js";
 import type { IValues } from "../system/fields/BaseCollection.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { Populate } from "../system/schemas/Population.js";
 import ContentService from "../system/content/ContentService.js";
 import { composeEffectiveSchema } from "herp-types";
-import type { IDynamicSchemaSource, ISchema as ISchemaBase } from "herp-types";
+import type { IDynamicSchemaSource, IRecordCapabilities, ISchema as ISchemaBase } from "herp-types";
 import { toRuntimeSchemaDefinition } from "../system/fields/fields/runtimeSchemaDefinition.js";
 import SchemaCache from "../system/schemas/SchemaCache.js";
 import DynamicFilterSchemaService from "../system/filters/DynamicFilterSchemaService.js";
+import SchemaService from "../system/schemas/SchemaService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import { getHid } from "../system/utils/helper.js";
 import PermissionService from "../system/permissions/PermissionService.js";
-import PermissionChecker from "../system/permissions/PermissionChecker.js";
+import type PermissionChecker from "../system/permissions/PermissionChecker.js";
 import User from "../system/user/User.js";
+import type Role from "../system/user/Role.js";
 import _ from 'lodash';
 import ContentSchema from "../system/content/ContentSchema.js";
 import { eachFieldDeep, populateByLevel, populateByPath, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
@@ -38,12 +42,66 @@ import type { ISchemaSearchConfig, BulkOperationAction, IBulkDryRunResult, IBulk
 import type SharedDocumentUser from "../system/sharedDocument/SharedDocumentUser.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { BulkOperationDocument } from "../system/bulkOperations/BulkOperationDocument.js";
+import type SchemaBase from "../system/schemas/SchemaBase.js";
+import type { IGuardRule, IGuardViewer } from "../system/permissions/guardedEntities.js";
 import { randomUUID } from "crypto";
 import BulkOperationService, { BULK_MAX_HIDS } from "../system/bulkOperations/BulkOperationService.js";
 import BulkOperationDocumentService from "../system/bulkOperations/BulkOperationDocument.js";
 import { BULK_PATH_DELIMITER } from "../system/bulkOperations/BulkOperationFormSchema.js";
 import SystemLogMessageError from "../system/systemLogMessages/SystemLogMessageError.js";
 import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+import { omitGeneratedSensitive } from "../system/utils/sensitiveValues.js";
+import {
+    assertOwnCreate,
+    assertQueryableFilter,
+    assertWrite,
+    canSeeRow,
+    identityManagePermission,
+    isPrivileged,
+    isQueryablePath,
+    logIssuedForAnother,
+    mayWrite,
+    nestedHiddenFieldNames,
+    ownerWritablePayload,
+    presentablePaths,
+    queryableSort,
+    readOnlyFields,
+    readView,
+    revealOnce,
+    rowScope,
+    ruleFor,
+    unqueryablePaths,
+    viewerOf,
+} from "../system/permissions/guardedEntities.js";
+
+/**
+ * How one user reads the records of one content type (see `ContentResolver.readerFor`): the read
+ * permission of their roles together with the guarded-entity rules, so every read exit — a list, a
+ * single read, the answer of a write, a preview, a timeline entry — shows a record alike.
+ */
+export interface IContentReader {
+    /** The read checker of the type for the user's roles. */
+    readonly checker: PermissionChecker;
+    /** The user as a viewer of guarded entities (see `viewerOf`). */
+    readonly viewer: IGuardViewer;
+    /** The guard rule of the type, when it is a guarded system entity. */
+    readonly rule: IGuardRule | undefined;
+    /**
+     * The conditions that keep a query to the rows the user may read: the role's read filter, then
+     * the owner scope of a guarded entity (`rowScope`). Merge them LAST into a query, so a client
+     * condition can only narrow them.
+     */
+    scope(): Record<string, unknown>;
+    /** Whether the user may read the row at all: the role's record filters and the guard's row rule. */
+    canSee(values: IValues): boolean;
+    /**
+     * What the user reads of a loaded record (see `readView`): the field mask of their roles,
+     * credentials included, then the guarded-entity projection. A fresh top level, so `_label` and
+     * `_can` can be written onto it.
+     */
+    project(content: IValues | BaseCollection, args?: { populate: Populate }): IValues;
+}
 
 /**
  * Audit fields the payload REPLAYS from a source system: present in the
@@ -122,12 +180,14 @@ class ContentResolver {
             actions: ["create", "read", "update", "delete", "bulkOperations", "all"],
         }));
 
+        // Offered for create AND update: the update path replays an editor with the same
+        // override (checked with the `update` action there).
         permissionService.register(permissionService.createPermission({
             label: `Permissions to override createdBy and createdAt`,
             type: "allow",
             schema: "Special",
             fields: ["content", "createdFields"],
-            actions: ["create"]
+            actions: ["create", "update"]
         }));
 
         // The flat literal app manifests declare for the same override (see the check in create).
@@ -147,6 +207,10 @@ class ContentResolver {
             fields: ["admin"],
             actions: ["all"]
         }));
+
+        // The delegable part of administration: create, edit and delete users, roles and tenants
+        // (see guardedEntities). Seeded on no role — an administrator hands it out.
+        permissionService.register(identityManagePermission());
     }
 
     public static getInstance(): ContentResolver {
@@ -242,27 +306,25 @@ class ContentResolver {
 
         const bundleName = this._getBundleName(bundle);
 
-        // Check has permission in general
-        const permissionRead = PermissionService.getInstance().createPermission({
-            label: `Read Content {{t(${entity}}}`,
-            type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
-            actions: ["read"]
-        });
-
         const roles = await user.getRoles();
 
-        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+        // Check has permission in general
+        PermissionService.getInstance().checkPermission(this._readPermission(bundleName, entity), roles);
 
-        const filter = await this._buildListFilter({ bundle, bundleName, entity, filter: args.filter, q: args.q, tenant, permissionReadChecker });
-        if (!filter) {
+        // Guarded system entities (users, roles, keys, sessions, tenants): a viewer who is not
+        // privileged lists only their own keys and sessions, and loses the fields reserved for
+        // the privileged on every document of the page (see readerFor).
+        const reader = this.readerFor({ roles, viewer: viewerOf(user, roles), bundleName, entity });
+
+        const listed = await this._buildListFilter({ bundle, bundleName, entity, filter: args.filter, q: args.q, sort: args.sort, tenant, reader });
+        if (!listed) {
             return { data: [], length: 0 };
         }
 
         // get all data
         const validationOptions = { validationMode: ValidationMode.saveLoad};
         const populate: Populate = {level: args.populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
-        const contentList = await ContentService.getInstance().get(bundle, entity, {...args, filter, validationOptions, populate});
+        const contentList = await ContentService.getInstance().get(bundle, entity, {...args, sort: listed.sort, filter: listed.filter, validationOptions, populate});
 
         let outputs: IValues[] = contentList.data.map(d => d.cloneValues());
 
@@ -290,7 +352,7 @@ class ContentResolver {
         }
 
         // Apply permission on content
-        outputs = timedSync("permission", () => permissionReadChecker.applyPermissionOnContents(outputs, {populate}));
+        outputs = timedSync("permission", () => outputs.map((output) => reader.project(output, { populate })));
 
         // The document's label (`_label`), resolved from the entity's reference
         // label template — one label for every client, no template resolution
@@ -305,12 +367,14 @@ class ContentResolver {
 
 
     /**
-     * The composed filter of a content list read: the caller's filter plus the
-     * system scopes (not deleted, the active tenant, the role's read filter)
-     * and — with a free-text `q` — the search engine's hid restriction.
-     * Undefined when the text search matched nothing: the list is empty then.
-     * Shared by the list itself and the hid-only variant, so both see exactly
-     * the same records.
+     * The composed query of a content list read: the caller's filter plus the
+     * system scopes (not deleted, the active tenant, the caller's read scope —
+     * the role's read filter and the owner scope of a guarded entity) and —
+     * with a free-text `q` — the search engine's hid restriction, together with
+     * the caller's sort without the keys they may not sort by. Undefined when
+     * the text search matched nothing: the list is empty then. Shared by the
+     * list itself and the hid-only variant, so both see exactly the same
+     * records in the same order.
      */
     private async _buildListFilter(args: {
         bundle: string;
@@ -318,13 +382,19 @@ class ContentResolver {
         entity: string;
         filter?: IFilter;
         q?: string;
+        sort?: IListSort;
         tenant?: string;
-        permissionReadChecker: PermissionChecker;
-    }): Promise<Filter | undefined> {
-        const { bundle, bundleName, entity, tenant, permissionReadChecker } = args;
-        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
-
+        /** How the caller reads the type (`readerFor`). */
+        reader: IContentReader;
+    }): Promise<{ filter: Filter; sort?: IListSort } | undefined> {
+        const { bundle, bundleName, entity, tenant, reader } = args;
         const schemaWithUser = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+
+        // Before anything runs the filter (the search engine included): which rows match a
+        // condition, or how they are ordered, would reveal the values the caller cannot read.
+        const unqueryable = unqueryablePaths(reader.rule, reader.viewer, schemaWithUser);
+        assertQueryableFilter(args.filter?.fields, unqueryable, `Content__${bundleName}__${entity}`);
+
         // Inject tenant filter for tenant-scoped entities. The tenants entity itself
         // has no `tenant` field (avoids self-cycles) and must be queryable across all tenants.
         const isTenantsEntity = bundleName === "system" && entity === "tenants";
@@ -335,7 +405,9 @@ class ContentResolver {
                 deleted: {$ne: true},
                 ...tenantFilterAddition,
                 ...args.filter?.fields ? args.filter.fields : {},
-                ...permissionFilterAddition.fields,
+                // Last, so a client condition can only narrow what the caller may read (one on the
+                // owner field cannot widen the owner scope).
+                ...reader.scope(),
             }
         };
         let filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
@@ -357,7 +429,23 @@ class ContentResolver {
             filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
         }
 
-        return filter;
+        return { filter, sort: queryableSort(args.sort, unqueryable) };
+    }
+
+    /**
+     * The paths of a type the viewer may neither filter nor sort by (see `unqueryablePaths`): the
+     * read-restricted fields of a guarded type and every `sensitive` field. For the reads that do
+     * not load the content schema themselves (search, the filter form); without one, only the
+     * guarded rule counts.
+     */
+    private _unqueryablePaths(bundle: string, bundleName: string, entity: string, viewer: IGuardViewer): ReadonlyArray<string> {
+        let schema: SchemaBase | undefined;
+        try {
+            schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        } catch {
+            schema = undefined;
+        }
+        return unqueryablePaths(ruleFor(bundleName, entity), viewer, schema);
     }
 
     /**
@@ -378,22 +466,52 @@ class ContentResolver {
         const { user, bundle, entity, tenant } = args;
         const bundleName = this._getBundleName(bundle);
 
-        const permissionRead = PermissionService.getInstance().createPermission({
-            label: `Read Content {{t(${entity}}}`,
-            type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
-            actions: ["read"]
-        });
         const roles = await user.getRoles();
-        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+        PermissionService.getInstance().checkPermission(this._readPermission(bundleName, entity), roles);
+        const reader = this.readerFor({ roles, viewer: viewerOf(user, roles), bundleName, entity });
 
-        const filter = await this._buildListFilter({ bundle, bundleName, entity, filter: args.filter, q: args.q, tenant, permissionReadChecker });
-        if (!filter) {
+        const listed = await this._buildListFilter({ bundle, bundleName, entity, filter: args.filter, q: args.q, sort: args.sort, tenant, reader });
+        if (!listed) {
             return { data: [], length: 0 };
         }
 
         const limit = Math.min(Math.max(1, args.limit ?? BULK_MAX_HIDS), BULK_MAX_HIDS);
-        return ContentService.getInstance().getHids(bundle, entity, { filter, sort: args.sort, limit });
+        return ContentService.getInstance().getHids(bundle, entity, { filter: listed.filter, sort: listed.sort, limit });
+    }
+
+    /**
+     * How a user reads the records of a type: the read permission of their roles (field masks and
+     * record filters) together with the rules of a guarded system entity — users, roles, api keys,
+     * device sessions and tenants (see guardedEntities). The content API reads through it, and so do
+     * the resolvers that answer with content records of their own (timeline plug-ins, the kanban
+     * card), so one place decides what a read shows. The version history is judged by the Version
+     * permissions instead (see VersionResolver).
+     *
+     * It decides nothing by throwing. The permission gates stay with the callers (`checkPermission`,
+     * `checkPermissionStrict`, `assertWrite`), since what a refusal means differs per call.
+     */
+    public readerFor(args: { roles: Array<Role>; viewer: IGuardViewer; bundleName: string; entity: string }): IContentReader {
+        const { roles, viewer, bundleName, entity } = args;
+        const checker = PermissionService.getInstance().permission(this._readPermission(bundleName, entity), roles);
+        const rule = ruleFor(bundleName, entity);
+        return {
+            checker,
+            viewer,
+            rule,
+            scope: () => ({ ...checker.getFilter().fields, ...rowScope(rule, viewer) }),
+            canSee: (values) => checker.hasAccessStrict(values) && (!rule || canSeeRow(rule, viewer, values)),
+            project: (content, projectArgs) => readView(checker, viewer, content, projectArgs),
+        };
+    }
+
+    /** Reading the entries of a type. */
+    private _readPermission(bundleName: string, entity: string) {
+        return PermissionService.getInstance().createPermission({
+            label: `Read Content {{t(${entity}}}`,
+            type: "allow",
+            schema: `Content__${bundleName}__${entity}`,
+            actions: ["read"],
+        });
     }
 
     /** Editing (deleting) many entries at once needs `update` (`delete`) AND
@@ -462,6 +580,14 @@ class ContentResolver {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(this._bulkPermission(bundleName, entity, action), roles);
 
+        // Editing many users, roles, keys, sessions or tenants at once is administration: a
+        // viewer who is not privileged for the type is refused before any preview (the per-record
+        // path of a real run would refuse each foreign record anyway).
+        const reader = this.readerFor({ roles, viewer: viewerOf(user, roles), bundleName, entity });
+        if (reader.rule && !isPrivileged(reader.rule, reader.viewer)) {
+            throw new PermissionError(this._bulkPermission(bundleName, entity, action));
+        }
+
         const service = BulkOperationService.getInstance();
         service.assertRequest(request);
 
@@ -475,7 +601,12 @@ class ContentResolver {
         const hids = [...new Set(request.hids)];
 
         if (request.dryRun) {
-            return service.dryRun({ bundle, entity, hids, action, operations: request.operations, sample: request.sample });
+            // The preview shows the records as the caller reads them (see readerFor); credentials
+            // the service strips itself.
+            return service.dryRun({
+                bundle, entity, hids, action, operations: request.operations, sample: request.sample,
+                project: (values) => reader.project(values),
+            });
         }
 
         // updateContent / deleteContent answer undefined (instead of throwing) for an entry of another tenant.
@@ -550,10 +681,14 @@ class ContentResolver {
         perType?: number;
     }): Promise<SearchResult & { displays?: Record<string, string> }> {
         const roles = await args.user.getRoles();
+        const viewer = viewerOf(args.user, roles);
         const targets = args.types?.length ? args.types.map(this._parseTypeKey) : this._allSearchEnabledTypes();
 
         const typeQueries: SearchTypeQuery[] = [];
         const displays: Record<string, string> = {};
+        // Every path the viewer may not query on one of the searched types: highlight, facets and
+        // sort apply to all of them alike.
+        const blocked: string[] = [];
         for (const target of targets) {
             if (!target) {
                 continue;
@@ -565,17 +700,11 @@ class ContentResolver {
             if (resultDisplay) {
                 displays[`${bundle}__${entity}`] = String(resultDisplay);
             }
-            const permissionRead = PermissionService.getInstance().createPermission({
-                label: `Read Content {{t(${entity}}}`,
-                type: "allow",
-                schema: `Content__${bundle}__${entity}`,
-                actions: ["read"],
-            });
-            // Use the checker directly (not PermissionService.checkPermission,
+            // Ask the reader's checker (not PermissionService.checkPermission,
             // which throws on no access): a type the user cannot read is silently
             // skipped so a cross-type search never leaks which types exist.
-            const checker = new PermissionChecker(permissionRead, roles);
-            if (!checker.hasAccess()) {
+            const reader = this.readerFor({ roles, viewer, bundleName: bundle, entity });
+            if (!reader.checker.hasAccess()) {
                 continue;
             }
 
@@ -586,23 +715,34 @@ class ContentResolver {
             // the schema and silently removes the unknown field.
             const tenantScoped = (entityDefinition?.values as { disableTenantScope?: boolean } | undefined)?.disableTenantScope !== true;
             const tenantAddition = (args.tenant && tenantScoped) ? { tenant: { $eq: args.tenant } } : {};
+            // Same as a list read: no condition on a value the viewer cannot read of this type.
+            const unqueryable = this._unqueryablePaths(bundle, bundle, entity, viewer);
+            assertQueryableFilter(args.filter?.fields, unqueryable, `Content__${bundle}__${entity}`);
+            blocked.push(...unqueryable);
             const filter = {
                 fields: {
                     ...tenantAddition,
                     ...(args.filter?.fields ?? {}),
-                    ...checker.getFilter().fields,
+                    // The role's read filter and, on owner-scoped guarded entities, only the
+                    // viewer's own rows (see readerFor).
+                    ...reader.scope(),
                 },
             };
             typeQueries.push({ bundle, entity, filter: filter as unknown as SearchTypeQuery["filter"] });
         }
 
+        // A highlight returns the indexed text of its path and a facet its values, so neither may
+        // reach a value the viewer cannot read; nor may the order (see `presentablePaths`).
+        const nestedHidden = nestedHiddenFieldNames(viewer, (type) => SchemaService.getInstance().getSchemaGeneric(type));
+        const sortable = new Set(presentablePaths(args.sort?.map((entry) => entry.field), blocked, nestedHidden));
+        const sort = args.sort?.filter((entry) => sortable.has(entry.field));
         const result = await SearchService.getInstance().search(typeQueries, {
             q: args.q,
-            sort: args.sort,
+            sort: sort?.length ? sort : undefined,
             page: args.page,
             limit: args.limit,
-            highlight: args.highlight,
-            facets: args.facets,
+            highlight: presentablePaths(args.highlight, blocked, nestedHidden),
+            facets: presentablePaths(args.facets, blocked, nestedHidden),
             perType: args.perType,
         });
         return Object.keys(displays).length > 0 ? { ...result, displays } : result;
@@ -693,7 +833,7 @@ class ContentResolver {
         const fetchedContent = await ContentService.getInstance().getByNameAndId({bundle: bundleName, entity, id});
 
         // Check has permission in general
-        const permissionReadChecker = PermissionService.getInstance().checkPermissionStrict(permissionRead, roles, fetchedContent);
+        PermissionService.getInstance().checkPermissionStrict(permissionRead, roles, fetchedContent);
 
         // Tenant scope check — content must belong to the request's tenant.
         // Skip for the tenants entity itself (no tenant field there).
@@ -703,6 +843,13 @@ class ContentResolver {
             if (contentTenant && contentTenant !== tenant) {
                 return undefined as unknown as IValues;
             }
+        }
+
+        // Guarded system entities: another user's key or session does not exist for a viewer who
+        // is not privileged (see guardedEntities).
+        const reader = this.readerFor({ roles, viewer: viewerOf(user, roles), bundleName, entity });
+        if (fetchedContent && reader.rule && !canSeeRow(reader.rule, reader.viewer, fetchedContent.values)) {
+            return undefined;
         }
 
         if (fetchedContent) {
@@ -724,28 +871,57 @@ class ContentResolver {
             }
 
 
-            // Apply permission on content
-            const result = timedSync("permission", () => permissionReadChecker.applyPermissionOnContent(output, {populate}) as IValues);
-
-            // Per-record capabilities for the client (button/field gating).
-            // Evaluated against the record's CURRENT state via hasAccessStrict, so
-            // a filter-based disallow (e.g. no update once done==true) is reflected
-            // before the user even edits — matching the server-side update gate.
-            const can = (action: string): boolean => PermissionService.getInstance().permission(
-                PermissionService.getInstance().createPermission({
-                    label: `Content ${action}`,
-                    type: "allow",
-                    schema: `Content__${bundleName}__${entity}`,
-                    actions: [action],
-                }),
-                roles,
-            ).hasAccessStrict(fetchedContent);
-            result._can = { update: can("update"), delete: can("delete") };
+            // Apply permission on content: the role's field mask, then what the viewer may not read
+            // of guarded entities (other users' roles, role permissions) at any depth.
+            const result = timedSync("permission", () => reader.project(output, { populate }));
+            result._can = this._capabilities({ record: fetchedContent, roles, bundleName, entity, reader });
 
             // The document's label (`_label`), see getContents.
             return timed("label", () => LabelService.getInstance().attach(result, fetchedContent, { validationMode: ValidationMode.saveRead }));
         }
         return undefined;
+    }
+
+    /**
+     * The per-record capabilities of a read (`_can`), for button and field gating in the client.
+     * Evaluated against the record's CURRENT state via hasAccessStrict, so a filter-based disallow
+     * (e.g. no update once done==true) is reflected before the user even edits — matching the
+     * server-side update gate — and against the rule of a guarded entity (see guardedEntities).
+     *
+     * `readOnlyFields` lists the fields of a record the viewer may change but whose change an update
+     * would drop: the field-level update denies of the roles (the paths updateContent omits from a
+     * payload) and what a guarded rule keeps from the viewer (on their own user record, everything
+     * but the profile fields). A form renders them read-only. Absent when nothing applies, and when
+     * the whole record is read-only anyway. updateContent judges a deny's filter on the payload, and
+     * a form sends back the record as the viewer reads it — so the denies are judged on that readable
+     * record here too, never on the stored one: a filter on a value the viewer cannot read must
+     * neither show through this list nor mark a field the server would accept.
+     */
+    private _capabilities(args: { record: Content; roles: Array<Role>; bundleName: string; entity: string; reader: IContentReader }): IRecordCapabilities {
+        const { record, roles, bundleName, entity, reader } = args;
+        const checkerFor = (action: "update" | "delete"): PermissionChecker => PermissionService.getInstance().permission(
+            PermissionService.getInstance().createPermission({
+                label: `Content ${action}`,
+                type: "allow",
+                schema: `Content__${bundleName}__${entity}`,
+                actions: [action],
+            }),
+            roles,
+        );
+        const updateChecker = checkerFor("update");
+        const canUpdate = updateChecker.hasAccessStrict(record) && mayWrite(reader.rule, reader.viewer, "update", record.values);
+        const canDelete = checkerFor("delete").hasAccessStrict(record) && mayWrite(reader.rule, reader.viewer, "delete", record.values);
+        const capabilities: IRecordCapabilities = { update: canUpdate, delete: canDelete };
+
+        if (canUpdate) {
+            const denied = updateChecker.getNotPermittedFieldPaths(reader.project(record)).map((path) => path.join("."));
+            const guarded = readOnlyFields(reader.rule, reader.viewer, record.values, Object.keys(record.schema?.fields ?? {}));
+            const readOnly = _.uniq([...denied, ...guarded]);
+            if (readOnly.length > 0) {
+                capabilities.readOnlyFields = readOnly;
+            }
+        }
+        return capabilities;
     }
 
 
@@ -777,11 +953,14 @@ class ContentResolver {
         });
 
         // The audit-field override is granted by either role-permission shape:
-        // the canonical `{schema: "Special", fields: [...]}` (Special
-        // permissions are always relevant to a checker) and the flat schema
-        // literal `Special__content__createdFields` that app manifests declare
-        // (matched via the checker's schema-prefix regex, like
-        // `Content__<bundle>` matches `Content__<bundle>__<entity>`).
+        // the canonical `{schema: "Special", fields: ["content", "createdFields"]}`,
+        // which the checker reads as its flag `Special__content__createdFields`
+        // (specialFlagSchema) and counts only for this exact check with a matching
+        // action, never as a wildcard for other checks (only an allowed admin
+        // grant covers everything), and the flat schema literal
+        // `Special__content__createdFields` that app manifests declare (matched
+        // via the checker's schema-prefix regex, like `Content__<bundle>` matches
+        // `Content__<bundle>__<entity>`).
         const permissionOverrideCreatedFields = PermissionService.getInstance().createPermission({
             label: `Permissions to override the audit fields (createdBy/createdAt/updatedBy/updatedAt)`,
             type: "allow",
@@ -789,25 +968,27 @@ class ContentResolver {
             actions: ["create"]
         });
 
-        const permissionRead = PermissionService.getInstance().createPermission({
-            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
-            type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
-            actions: ["read"]
-        });
-
-
         const roles = await user.getRoles();
         
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, content);
 
+        // Guarded system entities: only the privileged create users, roles and tenants — checked
+        // here, before the users proxy below creates a personal role — and an api key belongs to
+        // its creator (a payload naming another owner is refused; administrators may issue one).
+        // A generated credential is never chosen by the client: a supplied value is dropped and
+        // the field generates it (see sensitiveValues).
+        const rule = ruleFor(bundleName, entity);
+        const viewer = viewerOf(user, roles);
+        assertWrite(rule, viewer, "create");
+
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        const guardedContent = omitGeneratedSensitive(schema, assertOwnCreate(rule, viewer, content));
 
         // Enforce field-level create permissions for every user: strip fields
         // the user may not write. If a stripped field is required, the
         // schema.build below throws — that is the intended "partial write
         // access" error.
-        const permittedContent = permissionChecker.applyPermissionOnContent(content);
+        const permittedContent = permissionChecker.applyPermissionOnContent(guardedContent);
         // Re-apply the tenant AFTER field-level permission stripping: the injected
         // `tenant` field is protected, so a plain (non-admin) role loses it in
         // applyPermissionOnContent — but it is request context set by the server,
@@ -875,7 +1056,11 @@ class ContentResolver {
             tenant,
         });
 
-        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(contentToReturn);
+        // An api key issued for another user is recorded; the creator receives the generated
+        // secret this one time (`_revealOnce`), every later read masks it.
+        logIssuedForAnother(rule, viewer, contentCreated.values);
+        const output = this.readerFor({ roles, viewer, bundleName, entity }).project(contentToReturn);
+        return revealOnce(rule, output, contentCreated.values);
     }
 
     /**
@@ -901,15 +1086,9 @@ class ContentResolver {
             actions: ["update"]
         });
 
-        const permissionRead = PermissionService.getInstance().createPermission({
-            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
-            type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
-            actions: ["read"]
-        });
-
         // Same override as in createContent (both role-permission shapes, see
-        // there): holders replay the original editor/timestamps from a source
+        // there), checked with `update`: a grant holding only `create` does not
+        // cover it. Holders replay the original editor/timestamps from a source
         // system instead of being stamped as `updatedBy`.
         const permissionOverrideCreatedFields = PermissionService.getInstance().createPermission({
             label: `Permissions to override the audit fields (createdBy/createdAt/updatedBy/updatedAt)`,
@@ -937,6 +1116,12 @@ class ContentResolver {
             }
         }
 
+        // Guarded system entities: a viewer who is not privileged writes only their own row, and
+        // on it only the owner-writable fields (on users: realName, password, language, avatar).
+        const rule = ruleFor(bundleName, entity);
+        const viewer = viewerOf(user, roles);
+        assertWrite(rule, viewer, "update", loadedContent?.values);
+
         // Field-level masking stays on the PAYLOAD (which fields the user may
         // write) but must NOT re-run the record-state gate above — otherwise
         // legitimately transitioning the record into the filtered state (e.g.
@@ -944,7 +1129,7 @@ class ContentResolver {
         // ignores field-less filter permissions, so only true field-level
         // disallows mask here; the record-state deny is enforced by the gate above.
         const forbiddenPaths = permissionChecker.getNotPermittedFieldPaths(content);
-        const contentToUpdateWithPermission = _.omit(content, forbiddenPaths.map(p => p.join("."))) as Partial<IContent>;
+        const contentToUpdateWithPermission = ownerWritablePayload(rule, viewer, _.omit(content, forbiddenPaths.map(p => p.join("."))) as Partial<IContent>);
 
         // Generate content to update
         let contentToUpdate = {...contentToUpdateWithPermission as IContent, updatedBy: user.values, updatedAt: new Date()};
@@ -977,7 +1162,7 @@ class ContentResolver {
 
         // perform the update and getting the complete data without handling permission back
         const updatedContent = await ContentService.getInstance().update(id, contentUpdateData, { prepared, schemaCache });
-        const contentToReturnWithPermission = PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(updatedContent);
+        const contentToReturnWithPermission = this.readerFor({ roles, viewer, bundleName, entity }).project(updatedContent);
 
         // Trigger events over Socket. `payload.data` carries before/after so
         // the Versions module can compute the field-level diff.
@@ -1006,17 +1191,16 @@ class ContentResolver {
             actions: ["delete"]
         });
 
-        const permissionRead = PermissionService.getInstance().createPermission({
-            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
-            type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
-            actions: ["read"]
-        });
-
         const roles = await user.getRoles();
 
         const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id, validationOptions: { validationMode: ValidationMode.saveLoad}});
         PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, loadedContent);
+
+        // Guarded system entities: users, roles and tenants are deleted by the privileged only,
+        // keys and sessions also by their owner (see guardedEntities).
+        const rule = ruleFor(bundleName, entity);
+        const viewer = viewerOf(user, roles);
+        assertWrite(rule, viewer, "delete", loadedContent?.values);
 
         // Tenant scope check — only content from the active tenant may be deleted.
         const isTenantsEntity = bundleName === "system" && entity === "tenants";
@@ -1032,7 +1216,7 @@ class ContentResolver {
 
         // perform the update and getting the complete data without handling permission back
         const updatedContent = await ContentService.getInstance().update(id, contentUpdateData);
-        const contentToReturnWithPermission = PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(updatedContent);
+        const contentToReturnWithPermission = this.readerFor({ roles, viewer, bundleName, entity }).project(updatedContent);
 
 
         // Trigger events over Socket. `payload.data` carries before/after so
@@ -1073,6 +1257,17 @@ class ContentResolver {
             ? await DynamicFilterSchemaService.getInstance().getScopedEntries(user, bundle, entity, source)
             : await DynamicFilterSchemaService.getInstance().getAggregateEntries(bundle, entity);
         DynamicFilterSchemaService.getInstance().mergeIntoFilterFormDefinition(filterFormSchemaDefinition, dynamicEntries);
+
+        // The form offers no field the list would refuse a condition on (`unqueryablePaths`):
+        // other users' roles and role permissions for a viewer who is not privileged, and
+        // credentials for everyone. Entry keys use `/` for nested paths.
+        const unqueryable = this._unqueryablePaths(bundle, this._getBundleName(bundle), entity, viewerOf(user, roles));
+        const definition = filterFormSchemaDefinition as Record<string, { items?: { fields?: ISchema } }>;
+        const offered = definition.filters?.items?.fields;
+        if (offered && unqueryable.length > 0) {
+            const kept = _.pickBy(offered, (_entry, key) => isQueryablePath(key.split("/").join("."), unqueryable)) as ISchema;
+            definition.filters = { ...definition.filters, items: { ...definition.filters.items, fields: kept } };
+        }
 
         return populateSchemaWidgets(filterFormSchemaDefinition);
     }

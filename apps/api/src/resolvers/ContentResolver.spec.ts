@@ -394,9 +394,9 @@ describe("Test ContentResolver", () => {
 
 
         it("should create a user but should proxy information to UserService", async () => {
-            const user = test.createUser(ContentGenerator.users.user([
-                ContentGenerator.users.permission("Content", ["all"]),
-            ]));
+            // Creating users is administration (guardedEntities): the default generated user is
+            // an administrator. A `Content: all` role alone is refused, see guarded-entities.e2e.spec.ts.
+            const user = test.createUser(ContentGenerator.users.user());
             // Stub the real createUser: this test only asserts that
             // createContent delegates user creation to UserService. Calling
             // through would re-build a structuredClone'd date that fails

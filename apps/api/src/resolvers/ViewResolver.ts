@@ -23,10 +23,13 @@ import HerpId from "../system/utils/idProvider/IdProvider.js";
 import IndexProvider from "../system/utils/indexProvider/index.js";
 import { parse } from "herp-expressions";
 import SchemaService from "../system/schemas/SchemaService.js";
-import EventLogService from "../system/eventLogs/EventLogService.js";
+import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import { isPrivileged, ruleFor, viewerOf } from "../system/permissions/guardedEntities.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import { mapWithConcurrency } from "../system/utils/concurrency.js";
+import ContentResolver from "./ContentResolver.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -309,7 +312,32 @@ class ViewResolver {
             roles
         ).hasAccess();
 
+        // The card must be a record of the view's entity: the move writes it through that
+        // entity's schema and answers with it, so a foreign hid (a user, an api key) is refused
+        // before anything is loaded or written.
+        const contentSchemaName = `Content__${bundleOfEntity.name}__${entityOfView.name}`;
+        const cardHid = String(update?._hid ?? "");
+        if (!cardHid.startsWith(`${contentSchemaName}.`)) {
+            throw new ValidationError({
+                path: ["_hid"],
+                message: `The card ${cardHid} is not an entry of ${bundleOfEntity.name}/${entityOfView.name}`,
+                errorText: "This card does not belong to the view",
+            });
+        }
+
         const contentToUpdate = await ContentService.getInstance().getByHerpId(update._hid);
+
+        // Moving a card is an update of that record: the same strict check (the role's record
+        // filters included) a form save passes. The field checks above only decide which of the
+        // two fields the move may set. Users, roles, keys, sessions and tenants are administration.
+        const permissionUpdateContent = PermissionService.getInstance().createPermission({actions: ["update"], schema: contentSchemaName, type: "allow", label: `Update the entries of ${bundleOfEntity.name}/${entityOfView.name}`});
+        PermissionService.getInstance().checkPermissionStrict(permissionUpdateContent, roles, contentToUpdate);
+        const viewer = viewerOf(user, roles);
+        const guardRule = ruleFor(bundleOfEntity.name, entityOfView.name);
+        if (guardRule && !isPrivileged(guardRule, viewer)) {
+            throw new PermissionError(permissionUpdateContent);
+        }
+
         const initialContent = contentToUpdate.cloneValues();
         const contentSchema = ContentService.getInstance().getContentSchemaByName(bundleOfEntity.name, entityOfView.name);
 
@@ -403,22 +431,31 @@ class ViewResolver {
         // cross-column move is excluded from the diff (by aligning it on
         // `before`) so the timeline shows only the meaningful column change.
         // `after` stays the full persisted state for an accurate snapshot.
+        //
+        // Through the content bus helper, like every other write: the bundle segment is the
+        // bundle's name, so content-event workflows, the search indexer and the user cache see the
+        // move like any update.
         const columnChanged = hasColumnPermission && updateObject[columnKey] !== undefined;
         if (columnChanged) {
             const after = contentToReturn.cloneValues();
             const before = {...initialContent, [indexKey]: after[indexKey]};
-            EventLogService.getInstance().emit({
-                source: ["content", updateContent.bundle.toString(), updateContent.entity, updateContent._hid.toString()],
+            emitContentEvent({
                 action: "update",
-                name: "content:update",
-                payload: {
-                    content: updateContent._hid.toString(),
-                    data: { before, after, actor: user._hid.toString(), tenant },
-                },
+                bundle: bundleOfEntity.name,
+                entity: entityOfView.name,
+                hid: updateContent._hid.toString(),
+                before,
+                after,
+                actor: user._hid.toString(),
+                tenant,
             });
         }
 
-        return contentToReturn.cloneValues();
+        // The answer is a read of the moved record, as on the content API (see
+        // ContentResolver.readerFor): the caller's read mask, credentials included, and the
+        // guarded-entity projection apply.
+        const reader = ContentResolver.getInstance().readerFor({ roles, viewer, bundleName: bundleOfEntity.name, entity: entityOfView.name });
+        return reader.project(contentToReturn.cloneValues()) as IContent;
     }
 
     /**

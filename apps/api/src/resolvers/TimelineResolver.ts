@@ -1,4 +1,4 @@
-import type { ITimelineEntry, ITimelinePage, ITimelineSources } from "herp-types";
+import type { ITimelineEntry, ITimelinePage, ITimelineSources, IValues as IValuesEntry } from "herp-types";
 import type { ITimeline } from "../system/timelines/Timeline.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IFilter } from "../system/filters/Filter.js";
@@ -9,6 +9,7 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import TimelineSchema from "../system/timelines/TimelineSchema.js";
 import TimelineConfigService from "../system/timelines/TimelineConfigService.js";
 import TimelineService from "../system/timelines/TimelineService.js";
+import type { ITimelineFetch, ITimelinePluginAccess } from "../system/timelines/TimelineService.js";
 import EntityService from "../system/entities/EntityService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
@@ -17,6 +18,9 @@ import PermissionError from "../system/permissions/PermissionError.js";
 import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
+import { viewerOf } from "../system/permissions/guardedEntities.js";
+import { canSeeRowByHid, projectVersionFor } from "../system/permissions/guardedHistory.js";
+import ContentResolver from "./ContentResolver.js";
 
 const TIMELINE_SCHEMA = "Timeline";
 
@@ -134,6 +138,7 @@ class TimelineResolver {
         const config = TimelineConfigService.getInstance().getTimelineById(args.timelineId);
         if (!config || !args.parentHid) return { entries: [], hasMore: false };
         const fetch = await this._buildFetch(args.user, config.values.sources as ITimelineSources | undefined, args.parentHid);
+        if (!fetch) return { entries: [], hasMore: false };
         const pageSize = typeof config.values.pageSize === "number" ? config.values.pageSize : undefined;
         return TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, before: args.before, pageSize });
     }
@@ -167,6 +172,7 @@ class TimelineResolver {
         }
 
         const fetch = await this._buildFetch(args.user, sources, args.parentHid);
+        if (!fetch) return [];
         const page = await TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, limitPerSource: args.limitPerSource ?? 2 });
         return page.entries;
     }
@@ -175,9 +181,19 @@ class TimelineResolver {
      * Turn a timeline's `sources` config into the permission-filtered fetch set:
      * each source is enabled only if the caller may read it (versions/comments by
      * the parent's type, plug-ins by their entity's Content permission).
+     *
+     * Plug-in rows are read like a content list (ContentResolver.readerFor): the
+     * role's read filter and the owner scope of a guarded entity narrow the
+     * query, and each row loses the fields the caller may not read (field
+     * denies, other users' roles). The parent's history follows the parent
+     * (see guardedHistory). Undefined when the parent is a guarded row the
+     * caller may not see (another user's api key or device session): there is
+     * no feed then.
      */
-    private async _buildFetch(user: User, sources: ITimelineSources | undefined, parentHid: string) {
+    private async _buildFetch(user: User, sources: ITimelineSources | undefined, parentHid: string): Promise<ITimelineFetch | undefined> {
         const roles = await user.getRoles();
+        const viewer = viewerOf(user, roles);
+        if (!(await canSeeRowByHid(parentHid, viewer))) return undefined;
         // Permission schemas derive from the parent content's type.
         const [, bundleName, entityName] = new HerpId(parentHid).getType().split("__");
 
@@ -187,17 +203,27 @@ class TimelineResolver {
                 roles as Role[],
             ).hasAccess();
 
-        const allowedPlugins = (sources?.plugins ?? []).filter((p) => {
+        const allowedPlugins: ITimelineFetch["plugins"] = [];
+        const pluginAccess: Record<string, ITimelinePluginAccess> = {};
+        for (const p of sources?.plugins ?? []) {
             const e = EntityService.getInstance().getEntityById(String(p.entity));
-            if (!e) return false;
+            if (!e) continue;
             const bundle = BundleService.getInstance().getBundleById(String(e.bundle));
-            return can(`Content__${bundle.name}__${e.name}`, "read");
-        });
+            const reader = ContentResolver.getInstance().readerFor({ roles, viewer, bundleName: bundle.name, entity: e.name });
+            if (!reader.checker.hasAccess()) continue;
+            allowedPlugins.push(p);
+            pluginAccess[String(p.entity)] = {
+                scope: reader.scope(),
+                project: (values) => reader.canSee(values) ? reader.project(values) as IValuesEntry : undefined,
+            };
+        }
 
         return {
             versions: Boolean(sources?.versions === true && can(`Version__${bundleName}__${entityName}`, "read")),
             comments: Boolean(sources?.comments === true && can(`Comment__${bundleName}__${entityName}`, "read")),
             plugins: allowedPlugins,
+            pluginAccess,
+            projectVersion: (version) => projectVersionFor(version, viewer),
         };
     }
 }

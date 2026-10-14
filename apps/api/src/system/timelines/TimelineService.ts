@@ -6,12 +6,28 @@ import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
 import BundleService from "../bundles/BundleService.js";
 import FilterService from "../filters/FilterService.js";
+import { stripSensitive } from "../utils/sensitiveValues.js";
+
+/**
+ * The caller's read access to the rows of one plug-in entity, decided by the resolver: the filter
+ * conditions merged LAST into the source's query (the role's read filter, the owner scope of a
+ * guarded entity), so the page is cut from the rows the caller may see, and the projection of each
+ * row (field masks), which leaves a row out by returning undefined.
+ */
+export interface ITimelinePluginAccess {
+    scope: Record<string, unknown>;
+    project: (values: IValuesEntry) => IValuesEntry | undefined;
+}
 
 /** Which sources to aggregate (already permission-filtered by the resolver). */
 export interface ITimelineFetch {
     versions: boolean;
     comments: boolean;
     plugins: ITimelineSource[];
+    /** Per plug-in entity id: how the caller may read its rows (see {@link ITimelinePluginAccess}). */
+    pluginAccess?: Record<string, ITimelinePluginAccess>;
+    /** The projection of each version entry (what the caller may see of the parent's history). */
+    projectVersion?: (version: IValuesEntry) => IValuesEntry;
     /** Cap entries per source (designer preview keeps it concise). Unset = all. */
     limitPerSource?: number;
     /** ISO timestamp cursor — only entries strictly older than this are returned
@@ -60,7 +76,8 @@ class TimelineService {
         if (fetch.versions) {
             const versions = cap(await VersionService.getInstance().list(builtinFilter as IFilter["fields"]));
             for (const v of versions) {
-                entries.push({ source: "version", hid: String(v._hid ?? ""), ts: toIso(v.createdAt), data: v as IValuesEntry });
+                const data = fetch.projectVersion ? fetch.projectVersion(v as IValuesEntry) : v as IValuesEntry;
+                entries.push({ source: "version", hid: String(v._hid ?? ""), ts: toIso(v.createdAt), data });
             }
         }
 
@@ -98,9 +115,12 @@ class TimelineService {
             const pluginSchema = ContentService.getInstance().getContentSchemaByName(bundleName, entity.name);
             // buildResolved so a configured filter value may be a herp-expression
             // (e.g. `{{date(now-5y)}}`), resolved before the filter schema validates it.
-            const filter = FilterService.getInstance().buildResolved(pluginSchema, {
-                _hid: "", fields: { [plugin.parentReferenceField]: { $eq: parentHid }, ...configuredFields, ...cursorField },
-            });
+            const access = fetch.pluginAccess?.[String(plugin.entity)];
+            const sourceFields = { [plugin.parentReferenceField]: { $eq: parentHid }, ...configuredFields, ...cursorField };
+            // The caller's scope narrows the source as a whole (`$and`): merged key by key, an owner
+            // condition on the parent reference field would replace the parent condition.
+            const fields = access && Object.keys(access.scope).length > 0 ? { $and: [sourceFields, access.scope] } : sourceFields;
+            const filter = FilterService.getInstance().buildResolved(pluginSchema, { _hid: "", fields });
             const perSourceLimit = plugin.limit && plugin.limit > 0 ? plugin.limit : pageSize;
             const result = await ContentService.getInstance().get(bundleName, entity.name, {
                 filter,
@@ -108,12 +128,20 @@ class TimelineService {
                 limit: perSourceLimit,
             });
             for (const doc of cap(result.data)) {
-                const v = doc.cloneValues();
+                // A plug-in source can be any entity, an api key or a device session included:
+                // its entries go out without credentials (fields flagged `sensitive`).
+                const stripped = stripSensitive(pluginSchema, doc.cloneValues()) as IValuesEntry;
+                // Then the caller's view of the row: a row they may not read is left out.
+                const v = access ? access.project(stripped) : stripped;
+                if (!v) continue;
+                // The entry is placed by the row's datetime field: hidden from the caller, the entry is too.
+                const ts = toIso(v[plugin.datetimeField]);
+                if (!ts && toIso(stripped[plugin.datetimeField])) continue;
                 entries.push({
                     source: String(plugin.entity),
                     hid: String(v._hid ?? ""),
-                    ts: toIso(v[plugin.datetimeField]),
-                    data: v as IValuesEntry,
+                    ts,
+                    data: v,
                 });
             }
         }

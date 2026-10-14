@@ -15,6 +15,8 @@ export interface IContentChangeData {
     tenant?: string;
     /** The write asked for no version (see IContentEvent.skipVersion). */
     skipVersion?: boolean;
+    /** Sensitive paths whose value the write changed; the values themselves were removed (emitContentEvent). */
+    redactedPaths?: string[];
 }
 
 /** A minimal, transport-agnostic view of the EventLog shape we consume. */
@@ -57,5 +59,6 @@ export function eventToContentChange(event: IContentEventLike): IContentChangeIn
         after: data.after,
         actor: data.actor,
         tenant: data.tenant,
+        ...(Array.isArray(data.redactedPaths) && data.redactedPaths.length > 0 ? { redactedPaths: data.redactedPaths } : {}),
     };
 }

@@ -32,6 +32,14 @@ export interface IComputeFieldChangesOptions {
      * whole subtree.
      */
     ignoredPaths?: ReadonlySet<string>;
+    /**
+     * Dotted paths of sensitive values the write changed. The content bus
+     * removes such values from before and after and names them here instead
+     * (see emitContentEvent); each becomes a value-free change
+     * `{ path, redacted: true }`, so a password-only update still leaves a
+     * version that says the password changed.
+     */
+    redactedPaths?: ReadonlyArray<string>;
 }
 
 /**
@@ -132,6 +140,11 @@ function walk(before: unknown, after: unknown, path: string, out: IFieldChange[]
     out.push(makeChange(path, beforeVal, afterVal));
 }
 
+/** Whether `path` is `parent` itself or lies below it. */
+function isAtOrBelow(path: string, parent: string): boolean {
+    return path === parent || path.startsWith(`${parent}.`);
+}
+
 /**
  * Compute the per-leaf diff between the old and new values of a content
  * document. One {@link IFieldChange} per changed leaf.
@@ -141,6 +154,8 @@ function walk(before: unknown, after: unknown, path: string, out: IFieldChange[]
  * - Nested objects → recursed, one entry per changed leaf
  *   (so "address.city changed", not "address changed").
  * - Arrays → treated as a scalar leaf for v1 (whole-array before/after).
+ * - Changed sensitive values (`options.redactedPaths`) → `{path, redacted: true}`,
+ *   replacing any value entry at or below that path.
  *
  * System/identity fields ({@link DEFAULT_IGNORED_PATHS}) are skipped.
  */
@@ -159,5 +174,14 @@ export function computeFieldChanges(
         if (ignored.has(key)) continue;
         walk(beforeObj[key], afterObj[key], key, out);
     }
-    return out;
+
+    const redacted = _.uniq(options?.redactedPaths ?? []).filter((path) => !ignored.has(path.split(".")[0]));
+    if (redacted.length === 0) {
+        return out;
+    }
+    // The values are stripped before they get here; should one still be present, the redacted
+    // entry replaces it, so no value of a sensitive field is ever written into the history.
+    const withoutValues = out.filter((change) => !redacted.some((path) => isAtOrBelow(change.path, path)));
+    const redactedChanges: IFieldChange[] = redacted.map((path) => ({ path, redacted: true }));
+    return [...withoutValues, ...redactedChanges];
 }

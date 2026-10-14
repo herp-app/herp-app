@@ -3,6 +3,7 @@ import UserService from "../../../system/user/UserService.js";
 import Bcrypt from "bcryptjs";
 import * as Configs from "../../../serverconfig/index.js";
 import { addSeconds } from "date-fns";
+import { selfUserValues } from "../../../system/utils/sensitiveValues.js";
 
 /**
  * Mirror of the short-lived access token as an httpOnly cookie. Read ONLY by
@@ -141,8 +142,10 @@ export function routeUsers(fastify: FastifyInstance) {
         },
         
         handler: async function (request, reply) {
+            // The caller's own projection: identity, language and roles in stored order (the
+            // personal role first), never the password hash the authenticated User carries.
             reply.status(200).send({
-                user: request.User.cloneValues(),
+                user: selfUserValues(request.User),
             });
         }
     });

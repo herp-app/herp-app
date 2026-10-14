@@ -2,14 +2,16 @@ import type { BulkOperationAction, IBulkDryRunResult, IBulkFieldOperation, IBulk
 import type { IValues } from "../fields/BaseCollection.js";
 import type ContentSchema from "../content/ContentSchema.js";
 import ContentService from "../content/ContentService.js";
+import _ from "lodash";
 import SchemaCache from "../schemas/SchemaCache.js";
 import { ValidationMode } from "../schemas/ISchema.js";
 import ValidationError from "../schemas/ValidationError.js";
 import SystemLogMessageError from "../systemLogMessages/SystemLogMessageError.js";
 import { consoleError } from "../utils/helper.js";
-import BulkOperationFormSchema from "./BulkOperationFormSchema.js";
+import BulkOperationFormSchema, { BULK_PATH_DELIMITER } from "./BulkOperationFormSchema.js";
 import BulkOperationDocumentService from "./BulkOperationDocument.js";
 import { computeBulkPatch } from "./bulkOperationAppliers.js";
+import { sensitivePaths, stripSensitive } from "../utils/sensitiveValues.js";
 
 /** Upper bound of records one run may touch. */
 export const BULK_MAX_HIDS = 5000;
@@ -25,6 +27,12 @@ const BULK_MAX_SAMPLE = 100;
 export type BulkRunAction =
     | { kind: "update"; operations: IBulkFieldOperation[]; update: (id: string, patch: IValues) => Promise<unknown> }
     | { kind: "delete"; remove: (id: string) => Promise<unknown> };
+
+/**
+ * The caller's view of a read — field mask and guarded-entity projection — handed in by the
+ * resolver for the dry-run preview. Credentials are stripped by the service itself, before it.
+ */
+export type BulkPreviewProjection = (values: IValues) => IValues;
 
 export interface BulkRunArgs {
     runId: string;
@@ -99,14 +107,27 @@ class BulkOperationService {
      * Preview: the first `sample` records — with the operations applied and
      * validated exactly like an update would, or (delete) as they are, so the
      * user sees what goes. Nothing is written.
+     *
+     * The preview is a read and leaves the core like one: no credential (a field
+     * flagged `sensitive`) is in a record or in a change's before/after, and the
+     * caller's own read view applies through `project` when the resolver hands it in —
+     * to the records and to the changes alike: a change on a field the caller cannot
+     * read shows that the field changes, never its values.
      */
-    public async dryRun(args: { bundle: string; entity: string; hids: string[]; action: BulkOperationAction; operations?: IBulkFieldOperation[]; sample?: number }): Promise<IBulkDryRunResult> {
+    public async dryRun(args: { bundle: string; entity: string; hids: string[]; action: BulkOperationAction; operations?: IBulkFieldOperation[]; sample?: number; project?: BulkPreviewProjection }): Promise<IBulkDryRunResult> {
         const { bundle, entity, hids, action } = args;
         const operations = args.operations ?? [];
         const sample = Math.min(Math.max(1, args.sample ?? BULK_DEFAULT_SAMPLE), BULK_MAX_SAMPLE);
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const definition = schema.getDefinition();
         const schemaCache = new SchemaCache();
+        const preview = (values: IValues): IValuesBase => {
+            const stripped = stripSensitive(schema, values);
+            return (args.project ? args.project(stripped) : stripped) as IValuesBase;
+        };
+        // Operation fields are delimiter-joined schema paths; a change on a credential shows that
+        // the field changes, never its values.
+        const sensitiveFields = new Set(sensitivePaths(schema).map((path) => path.join(BULK_PATH_DELIMITER)));
 
         const result: IBulkDryRunResult = { data: [], length: hids.length, changes: {}, errors: [] };
 
@@ -115,14 +136,23 @@ class BulkOperationService {
                 const loaded = await ContentService.getInstance().getByNameAndId({ bundle, entity, id: hid, validationOptions: { validationMode: ValidationMode.saveLoad } });
                 const current = loaded.cloneValues();
                 if (action === "delete") {
-                    result.data.push(current as IValuesBase);
+                    result.data.push(preview(current));
                     continue;
                 }
                 const { patch, changes } = computeBulkPatch(definition, current, operations);
                 const prepared = await schema.prepare(patch, current);
                 const built = schema.build(patch, current, { prepared, schemaCache });
-                result.data.push(built.cloneValues() as IValuesBase);
-                result.changes[hid] = changes;
+                const shownAfter = preview(built.cloneValues());
+                // The caller's view of the record before the change: a field it shows neither
+                // before nor after is one the caller cannot read (or one that stays empty).
+                const shownBefore = args.project ? preview(current) : undefined;
+                result.data.push(shownAfter);
+                result.changes[hid] = _.mapValues(changes, (change, field) => {
+                    const path = field.split(BULK_PATH_DELIMITER).filter(Boolean);
+                    const hidden = sensitiveFields.has(path.join(BULK_PATH_DELIMITER))
+                        || (shownBefore !== undefined && !_.has(shownBefore, path) && !_.has(shownAfter, path));
+                    return hidden ? { before: null, after: null } : change;
+                });
             } catch (e) {
                 result.errors.push(errorOf(hid, e));
             }
