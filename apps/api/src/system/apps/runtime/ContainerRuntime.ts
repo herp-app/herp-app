@@ -60,6 +60,20 @@ export interface ContainerInfo {
     image?: string;
 }
 
+/** What a registry says a reference points at right now — see {@link IContainerRuntime.remoteDigest}. */
+export type RemoteDigest =
+    /** The tag's manifest digest; `remaining` is the pull allowance the registry reports for this
+     *  host, when it reports one (Docker Hub). */
+    | { kind: "found"; digest: string; remaining?: number }
+    /** No such tag or repository. */
+    | { kind: "notFound" }
+    /** 401/403 — the repository is private or gone, out of reach of an anonymous pull. */
+    | { kind: "denied"; status: number }
+    /** 429. */
+    | { kind: "rateLimited" }
+    /** No answer — unreachable, untrusted certificate, timeout, unexpected status, no digest header. */
+    | { kind: "unknown"; reason: string };
+
 /**
  * The lifecycle operations the core needs to manage an app container. Implementations must be
  * safe to call in any state the UI can reach; callers guard on `available` before offering actions.
@@ -69,6 +83,23 @@ export interface IContainerRuntime {
     readonly available: boolean;
     /** Pull an image so a subsequent {@link run} starts without a cold fetch. */
     pull(image: string): Promise<void>;
+    /**
+     * The registry digests this host holds `image` under — Docker's `RepoDigests`:
+     * `<repository>@<digest>` in familiar form, one per repository the local copy came from.
+     *
+     * Empty when the image is not here, or never came from a registry (built or loaded locally).
+     * Local only; never contacts a registry.
+     */
+    localDigests(image: string): Promise<Array<string>>;
+    /**
+     * What the tag points at in its registry right now, asked anonymously with one manifest HEAD.
+     * Docker Hub does not count a HEAD as a pull, unlike the GET that a pull or the daemon's
+     * distribution inspect makes.
+     *
+     * Resolves for every registry answer, `unknown` included. Only a runtime that manages no
+     * containers rejects.
+     */
+    remoteDigest(image: string): Promise<RemoteDigest>;
     /**
      * The image's `WORKDIR` — where an app keeps its manifest, the folders it names and the
      * config folder it writes to. Reading it off the image is what lets the core find those without

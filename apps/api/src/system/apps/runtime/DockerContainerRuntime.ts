@@ -1,12 +1,15 @@
 import Docker from "dockerode";
 import type { IAppFile } from "herp-types/app";
-import type { ContainerInfo, ContainerSpec, IContainerRuntime } from "./ContainerRuntime.js";
+import type { ContainerInfo, ContainerSpec, IContainerRuntime, RemoteDigest } from "./ContainerRuntime.js";
 import { ContainerState } from "./ContainerRuntime.js";
 import AppError from "../AppError.js";
 import { readImageArchive } from "./readImageArchive.js";
 import type { IContainerCloneOverrides } from "./containerClone.js";
 import { deriveCreateOptions } from "./containerClone.js";
 import { connectExtraNetworks } from "./containerNetworks.js";
+import type { IImageReference } from "./imageReference.js";
+import { parseImageReference } from "./imageReference.js";
+import { headManifestDigest } from "./registryClient.js";
 
 /** Docker `State.Status` strings that do NOT map 1:1 onto our vocabulary. Any status that already
  *  matches a {@link ContainerState} value is used verbatim; anything unrecognized falls back to Unknown. */
@@ -104,6 +107,37 @@ export default class DockerContainerRuntime implements IContainerRuntime {
             // falls back to a convention, and a genuinely missing image fails loudly one step later.
             return undefined;
         }
+    }
+
+    public async localDigests(image: string): Promise<Array<string>> {
+        try {
+            return (await this._docker.getImage(image).inspect()).RepoDigests ?? [];
+        } catch {
+            // The image is not on this host, or the daemon cannot say — either way there is nothing
+            // local to compare against.
+            return [];
+        }
+    }
+
+    /**
+     * What the tag points at in its registry, asked anonymously by this process with one manifest HEAD.
+     *
+     * The question goes to the registry, not to `getImage(image).distribution()`: moby's
+     * `/distribution/{name}/json` resolves the tag with a HEAD and then GETs the manifest by digest,
+     * and Docker Hub counts that GET as a pull — the very thing this question exists to avoid.
+     *
+     * Asking from this process has a price: a registry the daemon trusts through
+     * `/etc/docker/certs.d` is not trusted here unless `NODE_EXTRA_CA_CERTS` names its CA. Such a
+     * registry answers `unknown`, and the caller pulls as it did before.
+     */
+    public async remoteDigest(image: string): Promise<RemoteDigest> {
+        let reference: IImageReference;
+        try {
+            reference = parseImageReference(image);
+        } catch (error) {
+            return { kind: "unknown", reason: error instanceof Error ? error.message : String(error) };
+        }
+        return headManifestDigest(reference);
     }
 
     /**

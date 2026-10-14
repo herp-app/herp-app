@@ -38,6 +38,7 @@ import AppInstallDocumentService, { UNINSTALL_STEPS, UPDATE_STEPS } from './mode
 import { validateAppConfigurations } from './configuration/validateAppConfigurations.js';
 import { appConfigurationChanges } from './configuration/appConfigurationChanges.js';
 import type { IInstallationRead } from './package/installationSource.js';
+import type { PullNoteKey } from './update/pullDecision.js';
 import { readFromEndpoint, readFromImage, readManifestFromImage } from './package/installationSource.js';
 import { storeAppIcon, discardIconAsset, syncAppUserAvatar } from './package/appIcon.js';
 import { getIngress, setPublishedPorts } from './container/publishedPorts.js';
@@ -113,6 +114,10 @@ class AppService {
      *  its pre-change answer over a fresher one (last-writer-wins race). */
     /** @internal Bumped whenever something invalidates that answer mid-flight. */
     public pendingUpdatesGeneration = 0;
+    /** @internal What the discovery sweep last reported per registry (`registry:<host>`) or image
+     *  (`image:<ref>`) — a lasting condition is logged when it starts, not every hour; see
+     *  `update/pendingUpdates.ts`. */
+    public sweepNotes: Map<string, PullNoteKey> = new Map();
 
     /** Drop the aggregate answer AND outdate every recompute already in flight. */
     private _invalidatePendingUpdates(): void {
@@ -185,8 +190,9 @@ class AppService {
         // says installed IS what this environment completed.
         await seedLocalVersions(this);
 
-        // The hourly discovery: without it a managed app never learns about a newer version
-        // unless the operator asks by hand. `updateCheckIntervalMs: 0` turns it off.
+        // The hourly discovery — a registry HEAD per app, a pull only for the images that moved.
+        // Without it a managed app never learns about a newer version unless the operator asks
+        // by hand. `updateCheckIntervalMs: 0` turns it off.
         const interval = Number(getContainerRuntimeConfig().updateCheckIntervalMs ?? 3_600_000);
         if (this._updateCheckTimer) {
             clearInterval(this._updateCheckTimer);
@@ -249,7 +255,7 @@ class AppService {
         return getPendingUpdates(this);
     }
 
-    /** Pull every managed app's image and see what arrived — the hourly discovery. */
+    /** Ask every managed app's registry whether its image moved, pull the ones that did — the hourly discovery. */
     public checkAllForUpdates(): Promise<void> {
         return checkAllForUpdates(this);
     }

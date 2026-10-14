@@ -37,3 +37,10 @@ bundled web SPA. This folder holds everything needed to run it on herp-live with
 - Persistent state lives in the `herp-data` (blobs + assets), `mongo-data` and `meili-data` volumes;
   back these up together with `configurations/`.
 - Updating: bump `HERP_TAG` in `.env`, then `docker compose … pull && docker compose … up -d`.
+- **The hourly app update check asks before it pulls.** It sends each managed app's registry one
+  manifest HEAD to learn whether the tag moved, and pulls only the images that did; Docker Hub
+  does not count a HEAD against its pull limit. The check and every pull are anonymous, so a
+  managed app's image has to be pullable without a login. The check runs in the api process, not
+  in the daemon: a registry behind a private CA such as `registry.his` needs that CA mounted into
+  the api container and `NODE_EXTRA_CA_CERTS=/path/ca.pem` set on it. Without it the check logs
+  one warning per restart and falls back to pulling.

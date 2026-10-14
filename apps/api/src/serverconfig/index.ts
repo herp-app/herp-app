@@ -138,11 +138,12 @@ export interface IContainerRuntimeConfiguration {
    */
   updateConfirmTimeoutMs?: number;
   /**
-   * How often the core pulls every installed managed app's image to discover new versions
-   * (milliseconds, default 3600000 — hourly). `0` turns the sweep off; updates are then only
-   * discovered when the operator checks by hand. Discovery pulls, but never installs: a found
-   * version becomes a pending update the operator still reviews. The core's own update discovery
-   * shares this knob.
+   * How often the core asks the registry of every installed managed app whether the image's tag
+   * moved — one anonymous manifest HEAD per app, which Docker Hub does not count as a pull — and
+   * pulls the images that did (milliseconds, default 3600000 — hourly). An image whose registry
+   * cannot be asked is pulled. `0` turns the sweep off; updates are then only discovered
+   * when the operator checks by hand. Discovery pulls, but never installs: a found version becomes
+   * a pending update the operator still reviews. The core's own update discovery shares this knob.
    */
   updateCheckIntervalMs?: number;
   /**

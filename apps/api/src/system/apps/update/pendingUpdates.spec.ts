@@ -11,6 +11,7 @@ import {
     useFakeRuntime, writeCredentialsFile,
 } from '../../../../test/appsHarness.js';
 import type { IApp } from '../model/App.js';
+import type { RemoteDigest } from '../runtime/ContainerRuntime.js';
 import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
 import AppService from '../AppService.js';
 import AppError from '../AppError.js';
@@ -139,5 +140,177 @@ describe('pending updates', () => {
         const external = await app.registerApp(registration('127.0.0.1:6100'));
 
         await expect(app.checkForUpdate(external._hid.toString())).rejects.toBeInstanceOf(AppError);
+    });
+
+    // One manifest HEAD per app, which Docker Hub does not count — a pull only for a tag that
+    // moved, and the old pull whenever the registry cannot be asked.
+    describe('the discovery sweep asks the registry before it pulls', () => {
+        const DIGEST_A = `sha256:${'a'.repeat(64)}`;
+        const DIGEST_B = `sha256:${'b'.repeat(64)}`;
+        const BILLING_IMAGE = 'registry.his/acme/billing:latest';
+        const BILLING_HID = 'App.6accccb33d7ac8fb45eb0a91';
+        const UNREACHABLE: RemoteDigest = { kind: 'unknown', reason: 'getaddrinfo ENOTFOUND ghcr.io' };
+
+        const watchSystemLog = () => jest.spyOn(SystemLogMessageService.getInstance(), 'log').mockImplementation(() => ({} as never));
+        let systemLog: ReturnType<typeof watchSystemLog>;
+        beforeEach(() => {
+            systemLog = watchSystemLog();
+        });
+        afterEach(() => {
+            systemLog.mockRestore();
+        });
+
+        /** What the sweep itself wrote — the reconcile it rides on logs its own skips there too. */
+        const sweepLines = () => systemLog.mock.calls
+            .map(([entry]) => entry)
+            .filter((entry) => entry.details === 'app update check');
+
+        /** A second app beside shipping, in the same service. */
+        const billing = (app: AppService, image = BILLING_IMAGE) =>
+            installedApp(runtime, { service: app, image, name: 'billing-svc', manifest: { hid: BILLING_HID, label: 'Billing' } });
+
+        it('does not pull a tag that still points at what this host holds', async () => {
+            // The add's pull leaves A on this host.
+            runtime.registry.set(IMAGE, { kind: 'found', digest: DIGEST_A });
+            const { app } = await installed();
+            runtime.pulled.length = 0;
+
+            await app.checkAllForUpdates();
+
+            expect(runtime.digestChecks).toEqual([IMAGE]);
+            expect(runtime.pulled).toEqual([]);
+            expect(sweepLines()).toEqual([]);
+        });
+
+        it('pulls a tag that moved once, and shows the version it brings', async () => {
+            runtime.registry.set(IMAGE, { kind: 'found', digest: DIGEST_A });
+            const { app, id } = await installed();
+            runtime.pulled.length = 0;
+
+            runtime.registry.set(IMAGE, { kind: 'found', digest: DIGEST_B });
+            packaged({ version: '1.4.0' });
+            await app.checkAllForUpdates();
+            // Quiet: the first pull brought B.
+            await app.checkAllForUpdates();
+
+            expect(runtime.pulled).toEqual([IMAGE]);
+            expect((await app.getPendingUpdates()).updates).toEqual([{ appHid: id, version: '1.4.0' }]);
+        });
+
+        // The daemon may reach what the api cannot — not knowing is never worse than before.
+        it('pulls when the registry cannot be asked, says so once, and carries on', async () => {
+            const { app } = await installed();
+            runtime.registry.set(BILLING_IMAGE, { kind: 'found', digest: DIGEST_A });
+            await billing(app);
+            runtime.registry.set(BILLING_IMAGE, { kind: 'found', digest: DIGEST_B });
+            runtime.registry.set(IMAGE, UNREACHABLE);
+
+            const attempts: Array<string> = [];
+            const originalPull = runtime.pull.bind(runtime);
+            runtime.pull = async (image: string) => {
+                attempts.push(image);
+                if (image === IMAGE) {
+                    throw new AppError('runtimeError', 'the daemon could not reach ghcr.io either');
+                }
+                await originalPull(image);
+            };
+            runtime.pulled.length = 0;
+
+            await expect(app.checkAllForUpdates()).resolves.toBeUndefined();
+            await expect(app.checkAllForUpdates()).resolves.toBeUndefined();
+
+            expect(attempts).toEqual([IMAGE, BILLING_IMAGE, IMAGE]);
+            expect(runtime.pulled).toEqual([BILLING_IMAGE]);
+            expect(sweepLines()).toHaveLength(1);
+            expect(sweepLines()[0]).toMatchObject({ variant: 'warning', readableOnUi: false });
+            expect(sweepLines()[0].message).toContain('ghcr.io');
+        });
+
+        it('notes an unreachable registry once, however many images it holds', async () => {
+            const { app } = await installed();
+            await billing(app, 'ghcr.io/acme/billing:latest');
+            runtime.registry.set(IMAGE, UNREACHABLE);
+            runtime.registry.set('ghcr.io/acme/billing:latest', UNREACHABLE);
+
+            await app.checkAllForUpdates();
+
+            expect(sweepLines()).toHaveLength(1);
+        });
+
+        it.each<[string, RemoteDigest]>([
+            ['is rate-limiting', { kind: 'rateLimited' }],
+            ['grants no further pulls for a moved tag', { kind: 'found', digest: DIGEST_B, remaining: 0 }],
+            ['no longer has the tag', { kind: 'notFound' }],
+            ['refuses to answer', { kind: 'denied', status: 401 }],
+        ])('does not pull while the registry %s, and says so once', async (_label, answer) => {
+            runtime.registry.set(IMAGE, { kind: 'found', digest: DIGEST_A });
+            const { app } = await installed();
+            runtime.registry.set(IMAGE, answer);
+            runtime.pulled.length = 0;
+
+            await app.checkAllForUpdates();
+            await app.checkAllForUpdates();
+
+            expect(runtime.pulled).toEqual([]);
+            expect(sweepLines()).toHaveLength(1);
+        });
+
+        // A quiet answer ends the condition — so when it comes back, it is worth a line again.
+        it('reports a condition again once the registry answered in between', async () => {
+            runtime.registry.set(IMAGE, { kind: 'found', digest: DIGEST_A });
+            const { app } = await installed();
+
+            runtime.registry.set(IMAGE, UNREACHABLE);
+            await app.checkAllForUpdates();
+            runtime.registry.set(IMAGE, { kind: 'found', digest: DIGEST_A });
+            await app.checkAllForUpdates();
+            runtime.registry.set(IMAGE, UNREACHABLE);
+            await app.checkAllForUpdates();
+
+            expect(sweepLines()).toHaveLength(2);
+        });
+
+        // A 404 is an answer too: the registry was reachable, so its next outage is news again.
+        it('reports an unreachable registry again after it answered that the image is gone', async () => {
+            runtime.registry.set(IMAGE, { kind: 'found', digest: DIGEST_A });
+            const { app } = await installed();
+
+            runtime.registry.set(IMAGE, UNREACHABLE);
+            await app.checkAllForUpdates();
+            runtime.registry.set(IMAGE, { kind: 'notFound' });
+            await app.checkAllForUpdates();
+            runtime.registry.set(IMAGE, UNREACHABLE);
+            await app.checkAllForUpdates();
+
+            expect(sweepLines()).toHaveLength(3);
+        });
+
+        // One image answering does not end what its neighbour on the same registry still runs into.
+        it('keeps quiet about a lasting condition while another image of that registry answers', async () => {
+            const neighbour = 'ghcr.io/acme/billing:latest';
+            const { app } = await installed();
+            runtime.registry.set(neighbour, { kind: 'found', digest: DIGEST_A });
+            await billing(app, neighbour);
+            runtime.registry.set(IMAGE, UNREACHABLE);
+
+            await app.checkAllForUpdates();
+            await app.checkAllForUpdates();
+
+            expect(runtime.digestChecks.filter((image) => image === neighbour)).toHaveLength(2);
+            expect(sweepLines()).toHaveLength(1);
+        });
+
+        // A digest never moves: there is nothing to ask, and nothing to pull while it is here.
+        it('never asks about a digest-pinned image', async () => {
+            const pinned = `ghcr.io/acme/shipping@${DIGEST_A}`;
+            runtime.repoDigests.set(pinned, [pinned]);
+            const { app } = await installedApp(runtime, { image: pinned });
+            runtime.pulled.length = 0;
+
+            await app.checkAllForUpdates();
+
+            expect(runtime.digestChecks).toEqual([]);
+            expect(runtime.pulled).toEqual([]);
+        });
     });
 });

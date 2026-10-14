@@ -1,16 +1,22 @@
 import type AppService from '../AppService.js';
+import type App from '../model/App.js';
+import type { SystemLogVariant } from '../../systemLogMessages/SystemLogMessageError.js';
+import type { IPullDecision, PullNoteKey } from './pullDecision.js';
 import AppError from '../AppError.js';
 import Semver from 'semver';
 import { getContainerRuntimeConfig } from '../../../serverconfig/index.js';
 import { readManifestFromImage } from '../package/installationSource.js';
-import { consoleWarn } from '../../utils/helper.js';
+import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
+import { consoleLog, consoleWarn } from '../../utils/helper.js';
+import { decidePull } from './pullDecision.js';
 
 /**
  * @file Is there a newer version? — asked of one app, of all of them, and of the list badge.
  *
  * Three questions that look alike and are not. Reading the manifest of the image as it lies on this
  * host is cheap and commits to nothing; pulling first is discovery and changes what the host holds;
- * arming a consent is the operator's review. Only the first two live here.
+ * arming a consent is the operator's review. Only the first two live here — and discovery asks the
+ * registry whether a tag moved before it pulls.
  */
 
 import { reconcileApps } from '../registration/reconcile.js';
@@ -55,27 +61,41 @@ export async function getPendingUpdates(service: AppService): Promise<{ updates:
 
 
 /**
- * The discovery sweep: pull every installed managed app's image, then refresh the pending
- * answer. Per-app failures are logged and never take the sweep down — a registry being
+ * The discovery sweep: ask every installed managed app's registry whether the image's tag moved,
+ * pull the images that did, then refresh the pending answer.
+ *
+ * Asking is one manifest HEAD, which Docker Hub does not count as a pull, so an unchanged tag costs
+ * none of the pull allowance. An image whose registry cannot be asked is pulled — see
+ * `pullDecision.ts`. Per-app failures are logged and never take the sweep down: a registry being
  * unreachable is a fact to note, not a reason to stop asking about the others.
  */
 export async function checkAllForUpdates(service: AppService): Promise<void> {
+    const heard: ISweepHearing = { raised: new Map(), answered: new Set() };
     for (const app of [...service.allApps]) {
         if (!app.values.managed || !app.values.installed || !app.values.image) {
             continue;
         }
+        const appHid = app._hid.toString();
         // Never move the tag under a running install or update: the candidate and the swap
         // re-resolve it at container-run time, and a sweep landing inside that window would
         // boot bytes nobody reviewed — or fail the update late with half of it applied.
-        if (service.isRunning(app._hid.toString())) {
+        if (service.isRunning(appHid)) {
+            continue;
+        }
+        const image = String(app.values.image);
+        const decision = await decidePull(service.containerRuntime, image);
+        noteOnce(service, heard, app, image, decision);
+        // Asked again: the registry took a moment to answer, and a run may have started meanwhile.
+        if (!decision.pull || service.isRunning(appHid)) {
             continue;
         }
         try {
-            await service.containerRuntime.pull(String(app.values.image));
+            await service.containerRuntime.pull(image);
         } catch (e) {
-            consoleWarn(`Update check: pulling ${app.values.image} failed — ${e instanceof Error ? e.message : String(e)}`);
+            consoleWarn(`Update check: pulling ${image} failed — ${e instanceof Error ? e.message : String(e)}`);
         }
     }
+    settleNotes(service, heard);
 
     service.forgetPendingUpdates();
     await getPendingUpdates(service);
@@ -84,6 +104,86 @@ export async function checkAllForUpdates(service: AppService): Promise<void> {
     // still starting) gets another chance every sweep. In-sync apps cost three local
     // reads and no pull.
     await reconcileApps(service).catch(() => undefined);
+}
+
+
+/** What one sweep heard, by subject (`registry:<host>`, `image:<ref>`) — settled once it is over. */
+interface ISweepHearing {
+    /** The conditions the sweep ran into; the last one heard per subject. */
+    raised: Map<string, PullNoteKey>;
+    /** The subjects the registry answered for — their earlier condition is over, unless raised again. */
+    answered: Set<string>;
+}
+
+/**
+ * Report what the registry said about one image — once, when the condition starts.
+ *
+ * The sweep runs hourly, and the same warning every hour buries the log it is meant to be found
+ * in. A condition of the whole registry (unreachable, rate-limited) is remembered per registry, so
+ * ten images on one unreachable host make one line; one image's own (gone, refused) per image. Any
+ * answer from the registry ends what kept it from answering — a digest, and an image's own 404 or
+ * refusal alike — and an image's quiet answer ends its own condition, so a recurrence is reported
+ * again. What ends is only settled once the sweep is over ({@link settleNotes}): a condition
+ * another image of the same registry still runs into in this very sweep outlives a neighbour's
+ * answer, or one quiet image would clear every hour what the next one then reports again.
+ */
+function noteOnce(service: AppService, heard: ISweepHearing, app: App, image: string, decision: IPullDecision): void {
+    const imageSubject = `image:${image}`;
+    const registrySubject = decision.registry ? `registry:${decision.registry}` : undefined;
+    const { note } = decision;
+
+    if (!note) {
+        heard.answered.add(imageSubject);
+    }
+    // The registry answered — whatever kept it from answering before is over.
+    if (registrySubject && note?.scope !== 'registry') {
+        heard.answered.add(registrySubject);
+    }
+    if (!note) {
+        return;
+    }
+
+    const subject = note.scope === 'registry' && registrySubject ? registrySubject : imageSubject;
+    // Known already: from an earlier image of this sweep, or else from the sweeps before.
+    const known = heard.raised.get(subject) ?? service.sweepNotes.get(subject);
+    heard.raised.set(subject, note.key);
+    if (known === note.key) {
+        return;
+    }
+    sweepLog(note.variant, `Update check of "${app.name}": ${note.message}`);
+}
+
+/** Remember what the sweep ran into, and forget what it saw end without running into it again. */
+function settleNotes(service: AppService, heard: ISweepHearing): void {
+    for (const subject of heard.answered) {
+        if (!heard.raised.has(subject)) {
+            service.sweepNotes.delete(subject);
+        }
+    }
+    for (const [subject, key] of heard.raised) {
+        service.sweepNotes.set(subject, key);
+    }
+}
+
+/**
+ * The sweep speaks through the system log, like the reconcile it rides on — nobody watches the
+ * console of an hourly background job. Pull failures stay on the console: the registry note is the
+ * signal, and a pull failing every hour would only repeat it.
+ */
+function sweepLog(variant: SystemLogVariant, message: string): void {
+    (variant === 'warning' ? consoleWarn : consoleLog)(message);
+    try {
+        SystemLogMessageService.getInstance().log({
+            message,
+            variant,
+            source: 'server',
+            category: 'administration',
+            readableOnUi: false,
+            details: 'app update check',
+        });
+    } catch {
+        // Logging is bookkeeping.
+    }
 }
 
 
@@ -139,6 +239,9 @@ export async function packagedVersion(service: AppService, image: string): Promi
  * This is the "check for updates" button, and it is now the whole of it: pull, then read the
  * manifest of what arrived. Nothing is started, so asking the question costs the operator
  * nothing and commits them to nothing — which is what it should have cost all along.
+ *
+ * It always pulls: this is the operator's way past the sweep's registry check, for a registry
+ * that answers a HEAD differently from a pull, or a tag that moved while the sweep held back.
  *
  * An explicit `image` moves the app to a different reference (another tag, another
  * registry). That is a decision about what this app *should* be, so it is recorded straight

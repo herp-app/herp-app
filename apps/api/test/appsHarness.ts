@@ -145,22 +145,39 @@ export function registration(host: string): IApp {
     } as IApp;
 }
 
+/** How {@link addApp} adds its app — every option defaults to the one shipping app all specs share. */
+export interface IAddAppOptions {
+    /** `false` adds without filling the image first, for specs that package it themselves. */
+    package?: boolean;
+    /** The image reference; {@link IMAGE} by default. */
+    image?: string;
+    /** The app's name, in the package manifest and in the add request; `shipping-svc` by default. */
+    name?: string;
+    /** Manifest fields over the default package's — a second app needs its own `hid` and `label`. */
+    manifest?: Record<string, unknown>;
+    /** The service to add to. A second app must go through the first one's: `isolateAppService`
+     *  hands out a new service on every `getInstance()`. */
+    service?: AppService;
+}
+
 /** Add the app the way an operator does — pull, read, record — and wait for the background job. */
-export async function addApp(runtime: FakeContainerRuntime, options: { package?: boolean } = {}): Promise<{ app: AppService; id: string }> {
+export async function addApp(runtime: FakeContainerRuntime, options: IAddAppOptions = {}): Promise<{ app: AppService; id: string }> {
+    const image = options.image ?? IMAGE;
+    const name = options.name ?? 'shipping-svc';
     if (options.package !== false) {
-        packageImage(runtime);
+        packageImage(runtime, { name, ...options.manifest }, {}, image);
     }
-    const app = AppService.getInstance();
-    const { provisioningId } = app.addManagedApp({ image: IMAGE, name: 'shipping-svc' });
+    const app = options.service ?? AppService.getInstance();
+    const { provisioningId } = app.addManagedApp({ image, name });
     await app.awaitProvisioning(provisioningId);
 
-    const added = app.getApps().data.find((entry) => entry.name === 'shipping-svc')!;
+    const added = app.getApps().data.find((entry) => entry.name === name)!;
     return { app, id: added._hid.toString() };
 }
 
 /** An added managed app sitting at 1.0.0 as if it had been installed — without running one. */
-export async function installedApp(runtime: FakeContainerRuntime): Promise<{ app: AppService; id: string }> {
-    const { app, id } = await addApp(runtime);
+export async function installedApp(runtime: FakeContainerRuntime, options: IAddAppOptions = {}): Promise<{ app: AppService; id: string }> {
+    const { app, id } = await addApp(runtime, options);
     const added = app.getAppById(id)!;
     added.values.installed = true;
     added.values.installedVersion = '1.0.0';

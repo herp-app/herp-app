@@ -5,6 +5,8 @@ import ContainerRuntimeService, { createContainerRuntime } from "./ContainerRunt
 import AppError from "../AppError.js";
 import type { ContainerSpec } from "./ContainerRuntime.js";
 
+const DIGEST = `sha256:${"a".repeat(64)}`;
+
 const SPEC: ContainerSpec = {
     image: "ghcr.io/acme/shipping:1.0.0",
     name: "shipping-herp-app",
@@ -46,6 +48,31 @@ describe("FakeContainerRuntime", () => {
         await runtime.remove(containerId);
         await expect(runtime.inspect(containerId)).rejects.toBeInstanceOf(AppError);
     });
+
+    // The default is what keeps every sweep spec that never sets a registry pulling.
+    it("records every registry question and answers unknown by default", async () => {
+        const runtime = new FakeContainerRuntime();
+
+        expect(await runtime.remoteDigest(SPEC.image)).toMatchObject({ kind: "unknown" });
+        expect(runtime.digestChecks).toEqual([SPEC.image]);
+    });
+
+    it("adopts what the registry holds when it pulls, in Docker's normalised form", async () => {
+        const runtime = new FakeContainerRuntime();
+        runtime.registry.set("nginx", { kind: "found", digest: DIGEST });
+
+        await runtime.pull("nginx");
+
+        expect(await runtime.localDigests("nginx")).toEqual([`docker.io/library/nginx@${DIGEST}`]);
+    });
+
+    it("holds no digest for a pull the registry knows nothing about", async () => {
+        const runtime = new FakeContainerRuntime();
+
+        await runtime.pull(SPEC.image);
+
+        expect(await runtime.localDigests(SPEC.image)).toEqual([]);
+    });
 });
 
 describe("NoneContainerRuntime", () => {
@@ -60,6 +87,11 @@ describe("NoneContainerRuntime", () => {
         await expect(runtime.restart("x")).rejects.toMatchObject({ status: "runtimeUnavailable" });
         await expect(runtime.remove("x")).rejects.toMatchObject({ status: "runtimeUnavailable" });
         await expect(runtime.inspect("x")).rejects.toMatchObject({ status: "runtimeUnavailable" });
+        await expect(runtime.remoteDigest(SPEC.image)).rejects.toMatchObject({ status: "runtimeUnavailable" });
+    });
+
+    it("holds no image digests, without complaining", async () => {
+        expect(await new NoneContainerRuntime().localDigests(SPEC.image)).toEqual([]);
     });
 });
 

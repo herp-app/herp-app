@@ -1,5 +1,5 @@
 import type { IAppFile } from "herp-types/app";
-import type { ContainerInfo, ContainerSpec, IContainerRuntime } from "./ContainerRuntime.js";
+import type { ContainerInfo, ContainerSpec, IContainerRuntime, RemoteDigest } from "./ContainerRuntime.js";
 import type { IContainerCloneOverrides } from "./containerClone.js";
 import AppError from "../AppError.js";
 
@@ -26,6 +26,15 @@ export default class NoneContainerRuntime implements IContainerRuntime {
     /** Asking about an image is harmless — there is nothing to run it with, and no answer to give. */
     public async workingDirectory(_image: string): Promise<string | undefined> {
         return undefined;
+    }
+
+    /** Asking about an image is harmless — there is nothing to run it with, and no answer to give. */
+    public async localDigests(_image: string): Promise<Array<string>> {
+        return [];
+    }
+
+    public async remoteDigest(_image: string): Promise<RemoteDigest> {
+        return this._disabled();
     }
 
     public async readFiles(_image: string, _paths: Array<string>): Promise<Map<string, Array<IAppFile>>> {

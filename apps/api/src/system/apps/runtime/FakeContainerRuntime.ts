@@ -1,7 +1,8 @@
 import type { IAppFile } from "herp-types/app";
-import type { ContainerInfo, ContainerSpec, IContainerRuntime } from "./ContainerRuntime.js";
+import type { ContainerInfo, ContainerSpec, IContainerRuntime, RemoteDigest } from "./ContainerRuntime.js";
 import type { IContainerCloneOverrides } from "./containerClone.js";
 import { ContainerState } from "./ContainerRuntime.js";
+import { parseImageReference } from "./imageReference.js";
 import AppError from "../AppError.js";
 
 interface FakeContainer {
@@ -52,6 +53,29 @@ export default class FakeContainerRuntime implements IContainerRuntime {
 
     public async pull(image: string): Promise<void> {
         this.pulled.push(image);
+        // What a pull brings is what the registry holds right now.
+        const remote = this.registry.get(image);
+        if (remote?.kind === "found") {
+            const { registry, repository } = parseImageReference(image);
+            this.repoDigests.set(image, [`${registry}/${repository}@${remote.digest}`]);
+        }
+    }
+
+    /** What each reference's tag points at in the fake registry. Unset means the registry gives no
+     *  answer — which is why a spec that never sets it sees every sweep pull. */
+    public readonly registry = new Map<string, RemoteDigest>();
+    /** Docker's `RepoDigests` per image, as this host holds it. */
+    public readonly repoDigests = new Map<string, Array<string>>();
+    /** Every reference asked of the registry, in order. */
+    public readonly digestChecks: Array<string> = [];
+
+    public async localDigests(image: string): Promise<Array<string>> {
+        return this.repoDigests.get(image) ?? [];
+    }
+
+    public async remoteDigest(image: string): Promise<RemoteDigest> {
+        this.digestChecks.push(image);
+        return this.registry.get(image) ?? { kind: "unknown", reason: "the fake registry knows nothing about this image" };
     }
 
     /** What an image reports as its WORKDIR; set per image to exercise the derived mount path. */
