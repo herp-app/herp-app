@@ -1,5 +1,5 @@
 import type { IValues } from "./general.js";
-import type { IUser } from "./IUser.js";
+import type { IPresentUser } from "./IUser.js";
 
 // Shared Types
 export interface IPatchClient {
@@ -28,8 +28,12 @@ export interface ISyncDocumentServer {
     document: IValues;
 }
 
+/**
+ * A participant of a shared document as every other participant sees them: the public user
+ * projection, never roles or a credential.
+ */
 export interface ISyncDocumentPresent {
-    user: IUser;
+    user: IPresentUser;
     lastSeen: Date;
 }
 

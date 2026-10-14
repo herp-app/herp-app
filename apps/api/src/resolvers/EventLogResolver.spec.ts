@@ -1,0 +1,238 @@
+import { jest } from "@jest/globals";
+import type { IEventLog } from "../system/eventLogs/EventLog.js";
+import type Role from "../system/user/Role.js";
+import type User from "../system/user/User.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
+import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
+import EventLogResolver, { socketEventValues } from "./EventLogResolver.js";
+import FormCollaborationResolver from "./FormCollaborationResolver.js";
+
+/** Lets deliveries that wait for a user's roles settle. */
+async function settle(): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
+function writeContent(bundle: string, entity: string, hid: string): void {
+    emitContentEvent({
+        action: "update",
+        bundle,
+        entity,
+        hid,
+        before: { _hid: hid, title: "Before" },
+        after: { _hid: hid, title: "After" },
+        actor: "Content__system__users.6512bd43d9caa6e02c990b01",
+    });
+}
+
+function announceApp(hid: string): void {
+    EventLogService.getInstance().emit({ source: ["app", hid], action: "update", name: "app:update", payload: { content: hid } });
+}
+
+describe("EventLogResolver: what a subscriber of the event bus hears", () => {
+
+    const test = new TestSetup();
+    const unsubscribes: Array<() => void> = [];
+
+    beforeAll(async () => {
+        await test.beforeAll();
+    });
+
+    beforeEach(async () => {
+        await test.beforeEach();
+    });
+
+    afterEach(async () => {
+        for (const unsubscribe of unsubscribes.splice(0)) {
+            unsubscribe();
+        }
+        jest.restoreAllMocks();
+        await test.afterEach();
+    });
+
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+    function listen(source: string[], user: User | undefined): IEventLog[] {
+        const received: IEventLog[] = [];
+        unsubscribes.push(EventLogResolver.getInstance().subscribe(source, () => user, (event) => received.push(event)));
+        return received;
+    }
+
+    describe("socketEventValues", () => {
+
+        it("keeps the envelope of a content event and drops the documents and the redacted paths", () => {
+            const event = {
+                _hid: "EventLog.6512bd43d9caa6e02c990b0a",
+                source: ["content", "system", "users", "Content__system__users.6512bd43d9caa6e02c990b0b"],
+                action: "update",
+                name: "content:update",
+                payload: {
+                    content: "Content__system__users.6512bd43d9caa6e02c990b0b",
+                    data: {
+                        before: { realName: "Ada" },
+                        after: { realName: "Ada Lovelace" },
+                        redactedPaths: ["password"],
+                        actor: "Content__system__users.6512bd43d9caa6e02c990b0c",
+                        tenant: "t",
+                    },
+                },
+            } as IEventLog;
+
+            const sent = socketEventValues(event);
+
+            expect(sent.source).toEqual(event.source);
+            expect(sent.name).toBe("content:update");
+            expect(sent.payload.content).toBe(event.payload.content);
+            expect(sent.payload.data).toEqual({ actor: "Content__system__users.6512bd43d9caa6e02c990b0c", tenant: "t" });
+            // The bus event itself is not touched.
+            expect((event.payload.data as Record<string, unknown>).before).toEqual({ realName: "Ada" });
+        });
+
+        it("leaves events of other sources as they are", () => {
+            const event = {
+                _hid: "EventLog.6512bd43d9caa6e02c990b0d",
+                source: ["workflowMessage", "Content__system__users.6512bd43d9caa6e02c990b0e"],
+                action: "create",
+                name: "workflow:message",
+                payload: { content: "x", data: { after: "shown", message: "Hello" } },
+            } as IEventLog;
+
+            expect(socketEventValues(event)).toBe(event);
+        });
+    });
+
+    it("hears nothing while there is no user", async () => {
+        const received = listen([], undefined);
+
+        writeContent("shop", "orders", "Content__shop__orders.6512bd43d9caa6e02c990b10");
+        announceApp("App.6512bd43d9caa6e02c990b11");
+        await settle();
+
+        expect(received).toHaveLength(0);
+    });
+
+    it("hands a content event to a user who may read the type, without the written documents", async () => {
+        const user = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content__shop__orders", ["read"]),
+        ]));
+        const received = listen(["content"], user);
+        const hid = "Content__shop__orders.6512bd43d9caa6e02c990b12";
+
+        writeContent("shop", "orders", hid);
+        await settle();
+
+        expect(received).toHaveLength(1);
+        expect(received[0].source).toEqual(["content", "shop", "orders", hid]);
+        expect(received[0].payload.content).toBe(hid);
+        expect(received[0].payload.data).not.toHaveProperty("before");
+        expect(received[0].payload.data).not.toHaveProperty("after");
+    });
+
+    it("withholds the content events of a type the user may not read", async () => {
+        const user = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content__shop__orders", ["read"]),
+        ]));
+        const received = listen([], user);
+
+        writeContent("shop", "invoices", "Content__shop__invoices.6512bd43d9caa6e02c990b13");
+        writeContent("shop", "orders", "Content__shop__orders.6512bd43d9caa6e02c990b14");
+        announceApp("App.6512bd43d9caa6e02c990b15");
+        await settle();
+
+        expect(received.map((event) => event.source[0] === "content" ? event.source[2] : event.source[0])).toEqual(["orders", "app"]);
+    });
+
+    it("loads the roles once per user and keeps the bus order while they load", async () => {
+        const user = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["read"]),
+        ]));
+        let release: () => void = () => undefined;
+        const loaded = new Promise<void>((resolve) => { release = resolve; });
+        const getRoles: () => Promise<Array<Role>> = user.getRoles.bind(user);
+        const lookup = jest.spyOn(user, "getRoles").mockImplementation(async () => {
+            await loaded;
+            return getRoles();
+        });
+        const received = listen([], user);
+
+        writeContent("shop", "orders", "Content__shop__orders.6512bd43d9caa6e02c990b16");
+        announceApp("App.6512bd43d9caa6e02c990b17");
+        writeContent("shop", "orders", "Content__shop__orders.6512bd43d9caa6e02c990b18");
+        await settle();
+        expect(received).toHaveLength(0);
+
+        release();
+        await settle();
+        expect(received.map((event) => event.payload.content)).toEqual([
+            "Content__shop__orders.6512bd43d9caa6e02c990b16",
+            "App.6512bd43d9caa6e02c990b17",
+            "Content__shop__orders.6512bd43d9caa6e02c990b18",
+        ]);
+
+        // Once the roles are known, an event goes out as it is emitted.
+        writeContent("shop", "orders", "Content__shop__orders.6512bd43d9caa6e02c990b19");
+        expect(received).toHaveLength(4);
+        expect(lookup).toHaveBeenCalledTimes(1);
+    });
+
+    it("holds back the judged events while the roles cannot be loaded and asks again on the next one", async () => {
+        const user = test.createUser(ContentGenerator.users.user());
+        jest.spyOn(user, "getRoles").mockRejectedValueOnce(new Error("database unavailable"));
+        const received = listen([], user);
+
+        writeContent("shop", "orders", "Content__shop__orders.6512bd43d9caa6e02c990b1a");
+        await settle();
+        announceApp("App.6512bd43d9caa6e02c990b1b");
+        writeContent("shop", "orders", "Content__shop__orders.6512bd43d9caa6e02c990b1c");
+        await settle();
+
+        expect(received.map((event) => event.payload.content)).toEqual([
+            "App.6512bd43d9caa6e02c990b1b",
+            "Content__shop__orders.6512bd43d9caa6e02c990b1c",
+        ]);
+    });
+
+    it("announces a live room of an identity form only to a viewer privileged for the type", async () => {
+        // The collaboration resolver registers the guard of its room announcements.
+        FormCollaborationResolver.getInstance();
+        const manager = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("System__identity", ["manage"]),
+        ]));
+        const plain = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+        ]));
+        const managerHears = listen(["formCollaboration"], manager);
+        const plainHears = listen(["formCollaboration"], plain);
+
+        const announce = (bundle: string, entity: string, id: string) => EventLogService.getInstance().emit({
+            source: ["formCollaboration", bundle, entity, id],
+            action: "create",
+            name: "formCollaboration:create",
+            payload: { data: id },
+        });
+        announce("system", "users", "Form.6512bd43d9caa6e02c990b15__Content__system__users.6512bd43d9caa6e02c990b16");
+        announce("system", "userApiKeys", "Form.6512bd43d9caa6e02c990b15__Content__system__userApiKeys.6512bd43d9caa6e02c990b17");
+        announce("shop", "orders", "Form.6512bd43d9caa6e02c990b18__Content__shop__orders.6512bd43d9caa6e02c990b19");
+        await settle();
+
+        // Users rooms reach the identity manager; api-key rooms are for administrators only.
+        expect(managerHears.map((event) => event.source[2]).sort()).toEqual(["orders", "users"]);
+        expect(plainHears.map((event) => event.source[2])).toEqual(["orders"]);
+    });
+
+    it("hears nothing after unsubscribing", async () => {
+        const user = test.createUser(ContentGenerator.users.user());
+        const received: IEventLog[] = [];
+        const unsubscribe = EventLogResolver.getInstance().subscribe([], () => user, (event) => received.push(event));
+
+        writeContent("shop", "orders", "Content__shop__orders.6512bd43d9caa6e02c990b1d");
+        unsubscribe();
+        writeContent("shop", "orders", "Content__shop__orders.6512bd43d9caa6e02c990b1e");
+        await settle();
+
+        expect(received).toHaveLength(0);
+    });
+});

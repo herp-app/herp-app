@@ -1,6 +1,6 @@
 import type { IValues } from "../system/fields/BaseCollection.js";
 import type { ISchema } from "herp-types";
-import FormCollaboration from "../system/formsCollaboration/FormCollaboration.js";
+import type FormCollaboration from "../system/formsCollaboration/FormCollaboration.js";
 import FormCollaborationService from "../system/formsCollaboration/FormCollaborationService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
@@ -11,6 +11,10 @@ import BundleService from "../system/bundles/BundleService.js";
 import EntityService from "../system/entities/EntityService.js";
 import ContentService from "../system/content/ContentService.js";
 import Resolver from "../system/resolver/Resolver.js";
+import { isPrivileged, ruleFor, viewerOf } from "../system/permissions/guardedEntities.js";
+import type { IGuardRule, IGuardViewer } from "../system/permissions/guardedEntities.js";
+import EventLogResolver from "./EventLogResolver.js";
+import type { IEventLog } from "../system/eventLogs/EventLog.js";
 
 /**
  * A HOSTED collaboration room: rooms whose id does not belong to a
@@ -62,6 +66,8 @@ class FormCollaborationResolver {
         permissionService.register(this.permissionJoin);
         permissionService.register(this.permissionRead);
         permissionService.register(this.permissionChange);
+
+        EventLogResolver.getInstance().registerEventGuard("formCollaboration", (viewer, event) => this._mayHearOfRoom(viewer, event));
     }
 
     private _parseContentScopeFromCollaborationId(collaborationId: string): {bundleName?: string; entityName?: string} {
@@ -115,16 +121,35 @@ class FormCollaborationResolver {
             return this._getHostedCollaboration(host, collaborationId, user);
         }
 
-        let collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
-        
-        
+        // The room's entity: an open room's own, otherwise its form's. The guard below decides by
+        // it, not by the id text alone — a create form's room (`<form>__<time>`) names no record,
+        // and any id can be made up.
+        const service = FormCollaborationService.getInstance();
+        const open = service.getCollaboration(collaborationId);
+        const form = open ? undefined : FormService.getInstance().getFormById(collaborationId.split("__")[0]);
+        const roomBundle = await Resolver.resolve("Bundle", open ? open.bundle : form.bundle);
+        const roomEntity = await Resolver.resolve("Entity", open ? open.entity : form.entity);
+
+        // A viewer who is not privileged for a guarded room works in a room of their own, shared
+        // with nobody else. Whatever a participant writes into a shared room lands in what the next
+        // participant saves, and the first opener's document becomes the room's starting state; so
+        // a participant who is not privileged could hand an administrator editing a user, or
+        // creating one, a role of their choosing. In their own room the form works as it always does
+        // (the same protocol, their own tabs in sync) and saves through the content API, which
+        // applies the owner rules (a user's own profile, a user's own key). The joiner is not
+        // refused: a refused join ends the socket's whole connection, and the client would
+        // reconnect at once. Such a room is neither listed nor announced on the event bus.
+        const scope = this._roomScope(collaborationId, roomBundle.name, roomEntity.name);
+        const shared = this._sharesRoom(scope.rule, viewerOf(user, roles));
+
+        let collaboration: FormCollaboration;
         let isNew = false;
-        if (!collaboration) {
-            const [formId] = collaborationId.split("__");
-            const form = FormService.getInstance().getFormById(formId);
-            const formBundle = await Resolver.resolve("Bundle", form.bundle);
-            const formEntity = await Resolver.resolve("Entity", form.entity);
-            collaboration = FormCollaborationService.getInstance().createCollaboration(collaborationId, formBundle._hid, formEntity._hid);
+        if (!shared) {
+            collaboration = service.getOrCreatePrivateCollaboration(collaborationId, user._hid.toString(), roomBundle._hid, roomEntity._hid);
+        } else if (open) {
+            collaboration = open;
+        } else {
+            collaboration = service.createCollaboration(collaborationId, roomBundle._hid, roomEntity._hid);
             isNew = true;
         }
 
@@ -137,14 +162,11 @@ class FormCollaborationResolver {
         }
 
         // get permissions for content of collaboration
-        const formEntity = await Resolver.resolve("Entity", collaboration.entity);
-        const formBundle = await Resolver.resolve("Bundle", collaboration.bundle);
-
         if (!collaboration.permissionContentRead) {
             const contentReadPermission  = PermissionService.getInstance().createPermission({
                 label: "Content Permission",
                 type: "allow",
-                schema: `Content__${formBundle.name}__${formEntity.name}`,
+                schema: `Content__${roomBundle.name}__${roomEntity.name}`,
                 actions: ["read"]
             });
 
@@ -155,7 +177,7 @@ class FormCollaborationResolver {
             const contentUpdatePermission  = PermissionService.getInstance().createPermission({
                 label: "Content Permission",
                 type: "allow",
-                schema: `Content__${formBundle.name}__${formEntity.name}`,
+                schema: `Content__${roomBundle.name}__${roomEntity.name}`,
                 actions: ["update"]
             });
             collaboration.setPermissionContentChange(contentUpdatePermission);
@@ -164,21 +186,18 @@ class FormCollaborationResolver {
         if (!collaboration.contentFieldSchema) {
             try {
                 const contentSchema = ContentService.getInstance()
-                    .getContentSchemaByName(formBundle.name, formEntity.name);
+                    .getContentSchemaByName(roomBundle.name, roomEntity.name);
                 collaboration.setContentFieldSchema(contentSchema.getDefinition() as unknown as ISchema);
             } catch (e) {
                 // Content schema not available — setValues will fall back to forEachValueDeep
             }
         }
 
-        // Trigger Collaboration Events:
+        // Trigger Collaboration Events: announced under the room's scope type, which the /events
+        // guard reads back (see _mayHearOfRoom).
         if (isNew) {
-            const parsedScope = this._parseContentScopeFromCollaborationId(collaborationId);
-            const eventBundleName = parsedScope.bundleName ?? formBundle.name;
-            const eventEntityName = parsedScope.entityName ?? formEntity.name;
-
             EventLogService.getInstance().emit({
-                source: ["formCollaboration", eventBundleName, eventEntityName, collaborationId], 
+                source: ["formCollaboration", scope.bundleName, scope.entityName, collaborationId], 
                 action: "create", 
                 name: "formCollaboration:create", 
                 payload: {data: collaborationId},
@@ -186,7 +205,7 @@ class FormCollaborationResolver {
 
             collaboration.onDelete(() => {
                 EventLogService.getInstance().emit({
-                    source: ["formCollaboration", eventBundleName, eventEntityName, collaborationId], 
+                    source: ["formCollaboration", scope.bundleName, scope.entityName, collaborationId], 
                     action: "delete", 
                     name: "formCollaboration:delete", 
                     payload: {data: collaborationId},
@@ -215,11 +234,53 @@ class FormCollaborationResolver {
         return collaboration;
     }
 
+    /**
+     * The type a room is guarded and announced under: its form's own type when that is guarded,
+     * otherwise the record type its id names, otherwise its form's. A room of a user, a role, a
+     * tenant, an api key or a device session is administration. Joining, listing and the /events
+     * guard all decide by this one type; the guard reads it back from the announcement's source.
+     */
+    private _roomScope(collaborationId: string, formBundleName: string, formEntityName: string): { bundleName: string; entityName: string; rule: IGuardRule | undefined } {
+        const byForm = ruleFor(formBundleName, formEntityName) !== undefined;
+        const named = byForm ? {} : this._parseContentScopeFromCollaborationId(collaborationId);
+        const bundleName = named.bundleName ?? formBundleName;
+        const entityName = named.entityName ?? formEntityName;
+        return { bundleName, entityName, rule: ruleFor(bundleName, entityName) };
+    }
+
+    /** Whether a viewer works in the shared room of a scope: where no guard rule applies, or when privileged for it. */
+    private _sharesRoom(rule: IGuardRule | undefined, viewer: IGuardViewer): boolean {
+        return !rule || isPrivileged(rule, viewer);
+    }
+
+    /** Whether an open room is listed to a viewer: when they would share it (see _roomScope). */
+    private async _listsRoom(room: FormCollaboration, viewer: IGuardViewer): Promise<boolean> {
+        const roomBundle = await Resolver.resolve("Bundle", room.bundle);
+        const roomEntity = await Resolver.resolve("Entity", room.entity);
+        return this._sharesRoom(this._roomScope(room.name, roomBundle.name, roomEntity.name).rule, viewer);
+    }
+
+    /**
+     * Who hears of a room on /events: whoever would share it, judged by the scope type it is
+     * announced under (`source` is `["formCollaboration", <bundle>, <entity>, <room id>]`).
+     */
+    private _mayHearOfRoom(viewer: IGuardViewer, event: IEventLog): boolean {
+        const [, bundleName, entityName] = event.source;
+        return this._sharesRoom(bundleName && entityName ? ruleFor(bundleName, entityName) : undefined, viewer);
+    }
+
     public async getCollaborationsIdsByBundleAndEntityNames(params: {bundleName: string, entityName: string, user: User}): Promise<string[]> {
         const {bundleName, entityName, user} = params;
         const roles = await user.getRoles();
 
         PermissionService.getInstance().checkPermission(this.permissionRead, roles);
+
+        // Only the shared rooms a viewer would work in are listed: their ids name the records being
+        // edited. A viewer who is not privileged for a guarded type shares none of its rooms.
+        const viewer = viewerOf(user, roles);
+        if (!this._sharesRoom(ruleFor(bundleName, entityName), viewer)) {
+            return [];
+        }
 
         const bundle = await BundleService.getInstance().getBundleByName(bundleName);
         const entity = await EntityService.getInstance().getEntities().data.find(e => e.name === entityName);
@@ -227,16 +288,24 @@ class FormCollaborationResolver {
         const result = await FormCollaborationService.getInstance().getCollaborations();
         const expectedPrefix = `__Content__${bundleName}__${entityName}.`;
 
-        return result
-            .filter(c => {
-                if (c.entity.toString() === entity._hid.toString() && c.bundle.toString() === bundle._hid.toString()) {
-                    return true;
-                }
+        const candidates = result.filter(c => {
+            if (c.entity.toString() === entity._hid.toString() && c.bundle.toString() === bundle._hid.toString()) {
+                return true;
+            }
 
-                // Backward-compatible fallback: derive scope from collaboration id itself.
-                return c.name.includes(expectedPrefix);
-            })
-            .map(c => c.name);
+            // Backward-compatible fallback: derive scope from collaboration id itself.
+            return c.name.includes(expectedPrefix);
+        });
+
+        // Each room by its own scope (see _roomScope): a room of another form can be guarded where
+        // the requested type is not.
+        const ids: string[] = [];
+        for (const room of candidates) {
+            if (await this._listsRoom(room, viewer)) {
+                ids.push(room.name);
+            }
+        }
+        return ids;
     }
 
 }

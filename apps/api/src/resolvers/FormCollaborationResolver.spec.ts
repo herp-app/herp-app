@@ -7,22 +7,43 @@ import LayoutService from "../system/layout/LayoutService.js";
 import FormCollaborationResolver from "./FormCollaborationResolver.js";
 import FormCollaborationService from "../system/formsCollaboration/FormCollaborationService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
+import HerpId from "../system/utils/idProvider/IdProvider.js";
+import type { IForm } from "../system/forms/Form.js";
 
+
+/**
+ * The fixture form edits users, so its rooms are rooms of an identity form: a viewer who is not
+ * privileged for users works in a room of their own (see FormCollaborationResolver.getCollaboration).
+ * The shared-room mechanics tested here run as a holder of the delegable identity permission.
+ */
+const IDENTITY_MANAGER = ContentGenerator.users.permission("System__identity", ["manage"]);
 
 describe("FormCollaborationResolver", () => {
 
     const test = new TestSetup();
 
-    let form;
+    let form: IForm;
+    /** A form of an unguarded test entity. */
+    let entityForm: IForm;
+    const entity = ConfigurationGenerator.entities.entity();
 
     beforeAll(async () => {
-        const entity = ConfigurationGenerator.entities.entity();
         test.addConfiguration(entity);
 
         await test.beforeAll();
 
         form = ConfigurationGenerator.forms.user();
         test.configurations.push(form);
+        entityForm = {
+            _hid: new HerpId("Form").toString(),
+            type: "form",
+            name: "entity_form",
+            bundle: entity.bundle,
+            label: "Entity",
+            entity: entity._hid.toString(),
+            layouts: [],
+        };
+        test.configurations.push(entityForm);
 
         await LayoutService.getInstance().init();
         await FormService.getInstance().init();
@@ -56,6 +77,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -89,6 +111,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -110,6 +133,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -128,6 +152,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -148,6 +173,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -173,6 +199,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -207,6 +234,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -236,6 +264,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -259,6 +288,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -282,6 +312,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -306,6 +337,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const ids = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({
@@ -337,6 +369,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId1 = `${form._hid}__Content__system__users.111111`;
@@ -367,6 +400,7 @@ describe("FormCollaborationResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
                 ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+                IDENTITY_MANAGER,
             ]));
 
             const collaborationId = `${form._hid}__Content__system__users.123456`;
@@ -385,6 +419,171 @@ describe("FormCollaborationResolver", () => {
             expect(ids).not.toContain(collaborationId);
         });
 
+    });
+
+    describe("rooms of identity records", () => {
+
+        const joinOnly = () => ContentGenerator.users.user([
+            ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
+            ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+        ]);
+
+        const manager = () => ContentGenerator.users.user([
+            ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
+            ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+            IDENTITY_MANAGER,
+        ]);
+
+        afterAll(() => {
+            // The shared rooms of the last case would keep their presence timers running.
+            for (const collaboration of FormCollaborationService.getInstance().getCollaborations()) {
+                collaboration.delete();
+            }
+        });
+
+        it("gives a viewer who is not privileged for users a room of their own on a user record", async () => {
+            const user = test.createUser(joinOnly());
+            const collaborationId = `${form._hid}__Content__system__users.${user._hid.toString().split(".")[1]}`;
+
+            // Not even their own record is shared: the first opener's document and every
+            // participant's changes end up in what an administrator editing that user saves.
+            const own = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user });
+            expect(own.name).toBe(collaborationId);
+            expect(FormCollaborationService.getInstance().getCollaboration(collaborationId)).toBeUndefined();
+
+            // The viewer's own tabs share it; an identity manager opening the same id does not.
+            const again = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user });
+            expect(again).toBe(own);
+            const shared = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: test.createUser(manager()) });
+            expect(shared).not.toBe(own);
+            expect(FormCollaborationService.getInstance().getCollaboration(collaborationId)).toBe(shared);
+
+            own.delete();
+        });
+
+        it("keeps what a viewer who is not privileged writes out of the shared room", async () => {
+            const admin = test.createUser(manager());
+            const viewer = test.createUser(joinOnly());
+            const collaborationId = `${form._hid}__Content__system__users.6512bd43d9caa6e02c990b0e`;
+
+            const shared = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: admin });
+            const own = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: viewer });
+            await shared.join(admin);
+            await own.join(viewer);
+
+            // The viewer edits, opens and pings in their own room only; the administrator's room
+            // never has them as a participant whose patches or starting document it would take.
+            expect(own.users.has(viewer._hid.toString())).toBe(true);
+            expect(shared.users.has(viewer._hid.toString())).toBe(false);
+            expect(own.users.has(admin._hid.toString())).toBe(false);
+
+            own.delete();
+        });
+
+        it("keeps the create-form room of a user form private for a viewer who is not privileged", async () => {
+            const emitSpy = jest.spyOn(EventLogService.getInstance(), "emit");
+            const collaborationId = `${form._hid}__1697000000`;
+
+            // The id names no record; the room's entity — users — comes from its form.
+            const own = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: test.createUser(joinOnly()) });
+            expect(own.name).toBe(collaborationId);
+            expect(FormCollaborationService.getInstance().getCollaboration(collaborationId)).toBeUndefined();
+            // Neither announced on the event bus …
+            expect(emitSpy).not.toHaveBeenCalledWith(expect.objectContaining({ name: "formCollaboration:create" }));
+            emitSpy.mockRestore();
+
+            // … nor listed to anyone.
+            const managerIds = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({ bundleName: "system", entityName: "users", user: test.createUser(manager()) });
+            expect(managerIds).not.toContain(collaborationId);
+
+            own.delete();
+        });
+
+        it("keeps a viewer who is not privileged out of the shared rooms of ids naming api keys or roles", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            for (const collaborationId of [
+                `${form._hid}__Content__system__userApiKeys.6512bd43d9caa6e02c990b0a`,
+                `${form._hid}__Content__system__roles.6512bd43d9caa6e02c990b0b`,
+            ]) {
+                const own = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user });
+                expect(FormCollaborationService.getInstance().getCollaboration(collaborationId)).toBeUndefined();
+                own.delete();
+            }
+        });
+
+        it("lets an identity manager open the shared room of a user record and announces it under users", async () => {
+            const emitSpy = jest.spyOn(EventLogService.getInstance(), "emit");
+            const collaborationId = `${form._hid}__Content__shop__orders.6512bd43d9caa6e02c990b0c`;
+            const collaboration = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: test.createUser(manager()) });
+            expect(collaboration.name).toBe(collaborationId);
+            expect(FormCollaborationService.getInstance().getCollaboration(collaborationId)).toBe(collaboration);
+
+            // Announced under the form's own type, whatever the id names, so /events withholds it
+            // from viewers who could not join it.
+            expect(emitSpy).toHaveBeenCalledWith(expect.objectContaining({
+                name: "formCollaboration:create",
+                source: ["formCollaboration", "system", "users", collaborationId],
+            }));
+            emitSpy.mockRestore();
+        });
+
+        it("starts a fresh room of their own once the old one is deleted", async () => {
+            const user = test.createUser(joinOnly());
+            const collaborationId = `${form._hid}__Content__system__users.6512bd43d9caa6e02c990b0f`;
+            const first = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user });
+            first.delete();
+            const second = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user });
+            expect(second).not.toBe(first);
+            second.delete();
+        });
+
+        it("guards the room of another form by the user record its id names and announces it under users", async () => {
+            const emitSpy = jest.spyOn(EventLogService.getInstance(), "emit");
+            const collaborationId = `${entityForm._hid}__Content__system__users.6512bd43d9caa6e02c990b20`;
+
+            const shared = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: test.createUser(manager()) });
+            expect(FormCollaborationService.getInstance().getCollaboration(collaborationId)).toBe(shared);
+            expect(emitSpy).toHaveBeenCalledWith(expect.objectContaining({
+                name: "formCollaboration:create",
+                source: ["formCollaboration", "system", "users", collaborationId],
+            }));
+            emitSpy.mockRestore();
+
+            const own = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: test.createUser(joinOnly()) });
+            expect(own).not.toBe(shared);
+            own.delete();
+        });
+
+        it("lists such a room under its form's type only to a viewer who would share it", async () => {
+            const identityManager = test.createUser(manager());
+            const collaborationId = `${entityForm._hid}__Content__system__users.6512bd43d9caa6e02c990b21`;
+            const unguardedId = `${entityForm._hid}__1697000001`;
+            await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: identityManager });
+            await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId: unguardedId, user: identityManager });
+
+            const byType = { bundleName: "system", entityName: entity.name };
+            const managerIds = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({ ...byType, user: identityManager });
+            expect(managerIds).toEqual(expect.arrayContaining([collaborationId, unguardedId]));
+
+            const viewerIds = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({ ...byType, user: test.createUser(joinOnly()) });
+            expect(viewerIds).toEqual([unguardedId]);
+        });
+
+        it("does not list the room ids of user records to a viewer who is not privileged", async () => {
+            const identityManager = test.createUser(manager());
+            const collaborationId = `${form._hid}__Content__system__users.6512bd43d9caa6e02c990b0d`;
+            await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: identityManager });
+
+            const managerIds = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({ bundleName: "system", entityName: "users", user: identityManager });
+            expect(managerIds).toContain(collaborationId);
+
+            const viewer = test.createUser(joinOnly());
+            const viewerIds = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({ bundleName: "system", entityName: "users", user: viewer });
+            expect(viewerIds).toEqual([]);
+        });
     });
 
 });

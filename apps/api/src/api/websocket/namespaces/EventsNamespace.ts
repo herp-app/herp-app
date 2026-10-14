@@ -1,6 +1,5 @@
 import NamespaceSocket from "../NamespaceSocket.js";
-import EventLogService from "../../../system/eventLogs/EventLogService.js";
-import type EventLog from "../../../system/eventLogs/EventLog.js";
+import EventLogResolver from "../../../resolvers/EventLogResolver.js";
 import type { IEventLog } from "../../../system/eventLogs/EventLog.js";
 import type { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp-types";
 import type { Socket, DefaultEventsMap } from "socket.io";
@@ -8,6 +7,11 @@ import type { Socket, DefaultEventsMap } from "socket.io";
 
 /**
  * Class to send herp system events over the socket server under the /events namespace
+ *
+ * What a socket receives, and whether at all, EventLogResolver decides. Events reach authenticated
+ * sockets only; the user is asked when an event is delivered, not when the socket subscribes, so a
+ * socket whose handshake token had expired gets its user with the next `update_token` (see
+ * NamespaceSocket) and receives from then on.
  *
  * @export
  * @class EventNamespace
@@ -23,15 +27,9 @@ export default class EventNamespace extends NamespaceSocket<{log: IEventLog}, {l
         const nspName = socket.nsp.name;
         const parts = nspName.split("/").filter(Boolean);
         const source = parts.slice(1);
-        const callback = (event: EventLog) => {
-            const e = event.cloneValues();
-            this.emit("log", e, socket);
-        }
-        EventLogService.getInstance().on(source, callback);
+        const unsubscribe = EventLogResolver.getInstance().subscribe(source, () => socket.User, (event) => this.emit("log", event, socket));
 
-        socket.on("disconnect", async () => {
-            EventLogService.getInstance().off(callback);
-        });
+        socket.on("disconnect", () => unsubscribe());
     }
 
 

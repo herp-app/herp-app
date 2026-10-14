@@ -3,7 +3,6 @@ import type { DefaultEventsMap } from "socket.io";
 import type SharedDocumentInstance from "../../system/sharedDocument/SharedDocumentInstance.js";
 import type SharedDocumentUser from "../../system/sharedDocument/SharedDocumentUser.js";
 import { Socket, Server, Namespace } from "socket.io";
-import jwt from "jsonwebtoken";
 import * as Configs from '../../serverconfig/index.js';
 import User from "../../system/user/User.js";
 import UserService from "../../system/user/UserService.js";
@@ -45,11 +44,8 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
 
 
             if (socket.handshake.auth.token) {
-                const token = socket.handshake.auth.token.replace("Bearer ", "");
                 try {
-                    await jwt.verify(token, Configs.getServerConfigs().jwtSecret);
-    
-                    await this._loadUser(socket, token);
+                    await this._loadUser(socket, this._verifyAccessToken(socket.handshake.auth.token));
 
                     this._checkTokenValidity(socket);
                 } catch (e) {
@@ -62,6 +58,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             if (socket.signature) {
                 try {
                     await this._validateApiKey(socket);
+                    this._watchApiKey(socket);
                 } catch (e) {
                     socket.disconnect();
                 }
@@ -85,9 +82,11 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
 
                 // When authenticate via jwt token
                 try {
-                    const token = socket.token.replace("Bearer ", "");
-                    await jwt.verify(token, Configs.getServerConfigs().jwtSecret);
-                    await this._loadUser(socket, token);
+                    const userId = this._verifyAccessToken(socket.token);
+                    await this._loadUser(socket, userId);
+                    if (this._staleUsers.has(socket)) {
+                        await this._reloadUser(socket, userId);
+                    }
 
                     if (socket.checkDisconnect) {
                         clearTimeout(socket.checkDisconnect);
@@ -107,31 +106,10 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
 
 
             // @ts-ignore
-            socket.on("update_token", (token: string) => {
-                try {
-                    jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
-                    socket.token = token;
-
-                    // Add a check reauthenticate after validity 
-                    this._checkTokenValidity(socket);
-                } catch (e) {
-                    socket.disconnect();
-                }
-            });
+            socket.on("update_token", (token: string) => this._acceptToken(socket, token));
 
             // @ts-ignore
-            socket.on("token", (token: string) => {
-                try {
-                    jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
-                    socket.token = token;
-
-                    // Add a check reauthenticate after validity 
-                    this._checkTokenValidity(socket);
-                } catch (e) {
-
-                    socket.disconnect();
-                }
-            });
+            socket.on("token", (token: string) => this._acceptToken(socket, token));
 
             // Apply all listener
             this._socket(socket);
@@ -223,11 +201,86 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         });
     }
 
-    protected async _loadUser(socket: Socket, token: string) {
-        if (!socket.User) {
-            const decodedToken = jwt.decode(token);
-            socket.User = await UserService.getInstance().getUserById(decodedToken["id"]);
+    /**
+     * The id of the user an access token names. The token (with or without its `Bearer ` prefix) is
+     * checked through UserService.verifyAccessToken, as REST checks it: signature, expiry and the
+     * `access` claim. Throws for anything else — a refresh token included.
+     */
+    private _verifyAccessToken(token: unknown): string {
+        const raw = typeof token === "string" ? token.replace("Bearer ", "") : "";
+        return UserService.getInstance().verifyAccessToken(raw).id;
+    }
+
+    /**
+     * Loads the user a verified token names onto the socket. `reload` replaces a user already
+     * there: a refreshed token names the user afresh (role changes apply from the next refresh on,
+     * and a different account signed in on the same client takes over the socket).
+     */
+    protected async _loadUser(socket: Socket, userId: string, options: { reload?: boolean } = {}) {
+        if (!socket.User || options.reload) {
+            socket.User = await UserService.getInstance().getUserById(userId);
         }
+    }
+
+    /**
+     * A token the client sends after the handshake (`update_token` after the access-token refresh,
+     * `token` after a reconnect). An invalid one ends the connection. A valid one also (re)loads the
+     * socket's user: a socket whose handshake token had already expired has no user yet, and the
+     * namespaces that deliver only to an authenticated socket (`/events`, `/system-log-messages`)
+     * would otherwise stay silent for its whole lifetime.
+     */
+    private async _acceptToken(socket: Socket, token: string): Promise<void> {
+        let userId: string;
+        try {
+            userId = this._verifyAccessToken(token);
+        } catch (e) {
+            socket.disconnect();
+            return;
+        }
+        socket.token = token;
+
+        // Add a check reauthenticate after validity
+        this._checkTokenValidity(socket);
+
+        await this._reloadUser(socket, userId);
+    }
+
+    /** Sockets whose user could not be reloaded after a token refresh (see _reloadUser). */
+    private _staleUsers = new WeakSet<Socket>();
+
+    /**
+     * Loads the user afresh. A load that fails right now (database unavailable) leaves the socket
+     * with the user it has and marks it, so the next inbound event tries again — at the latest the
+     * next refresh does; a successful load clears the mark.
+     */
+    private async _reloadUser(socket: Socket, userId: string): Promise<void> {
+        try {
+            await this._loadUser(socket, userId, { reload: true });
+            this._staleUsers.delete(socket);
+        } catch (e) {
+            this._staleUsers.add(socket);
+        }
+    }
+
+    /**
+     * A socket signed with an api key is verified again when the client sends something. The
+     * namespaces that push on their own (`/events`, `/system-log-messages`) would otherwise keep
+     * delivering to a socket whose key was revoked after it connected, so the key is also checked
+     * in the background, and the connection of a key that no longer verifies ends.
+     */
+    private _watchApiKey(socket: Socket): void {
+        if (socket.disconnected) {
+            return;
+        }
+        const timer = setInterval(() => {
+            socket.apiKeyValidUntil = 0;
+            this._validateApiKey(socket).catch(() => {
+                clearInterval(timer);
+                socket.disconnect();
+            });
+        }, NamespaceSocket.API_KEY_REVALIDATE_MS);
+        timer.unref();
+        socket.on("disconnect", () => clearInterval(timer));
     }
 
     public emit<K extends keyof EmitEventMap, T extends EmitEventMap[K]>(name: K, message: T, socket?: Socket): void {
@@ -243,8 +296,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         clearTimeout(socket.checkValidity);
         socket.checkValidity = setTimeout(() => {
             try {
-                const token = socket.token;
-                jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
+                this._verifyAccessToken(socket.token);
             } catch (e) {
                 socket.emit("unauthenticated", []);
 
@@ -257,9 +309,8 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         clearTimeout(socket.checkDisconnect);
         socket.checkDisconnect = setTimeout(() => {
             try {
-                const token = socket.token;
-                jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
-                
+                this._verifyAccessToken(socket.token);
+
                 if (socket.checkDisconnect) {
                     clearTimeout(socket.checkDisconnect);
                     delete socket.checkDisconnect;

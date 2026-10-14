@@ -86,6 +86,7 @@ import MenuResolver from "./resolvers/MenuResolver.js";
 import PersonaResolver from "./resolvers/PersonaResolver.js";
 import ViewResolver from "./resolvers/ViewResolver.js";
 import VocabularyResolver from "./resolvers/VocabularyResolver.js";
+import SystemLogMessageResolver from "./resolvers/SystemLogMessageResolver.js";
 import { applyCoreMigrations } from "./system/coreUpdate/coreMigrations.js";
 import { isUpdateCandidateBoot } from "./system/coreUpdate/coreBoot.js";
 import Schema from "./system/schemas/Schema.js";
@@ -276,4 +277,5 @@ export const bootstrapSystem = async (): Promise<void> => {
     PersonaResolver.getInstance();
     ViewResolver.getInstance();
     VocabularyResolver.getInstance();
+    SystemLogMessageResolver.getInstance();
 };

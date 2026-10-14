@@ -5,7 +5,8 @@ import { getHid } from '../../utils/helper';
 import { assetPreviewUrl } from '../assets/assetUtils';
 
 type Props = {
-    user: IUser;
+    /** Any user projection that carries the avatar and the real name, such as a present user. */
+    user: Pick<IUser, "avatar" | "realName">;
     className?: string;
     sx?: SxProps;
 };

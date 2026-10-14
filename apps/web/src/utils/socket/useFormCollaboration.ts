@@ -1,5 +1,4 @@
-import type { IValues, FormFieldStates, ISyncDocumentPresent } from "herp-types";
-import type { IUser } from "herp-types";
+import type { IValues, FormFieldStates, IFormCollaborator, ISyncDocumentPresent } from "herp-types";
 import { useStore } from "jotai";
 import { useFormActions, useFormOnChange, useFormId } from "../../components/forms/formContext/FormContext";
 import { useFormComputeBarrier } from "../../components/forms/formContext/FormComputeBarrier";
@@ -17,10 +16,7 @@ import { useSharedDocumentVersionPublisher } from "../sharedDocumentVersionConte
 export interface IFormCollaborationDocument {
     _hid?: string;
     renderedFields: FormFieldStates;
-    collaborators: Array<{
-        user: IUser;
-        lastSeen?: Date;
-    }>;
+    collaborators: Array<IFormCollaborator>;
     initialContent?: IValues;
 }
 

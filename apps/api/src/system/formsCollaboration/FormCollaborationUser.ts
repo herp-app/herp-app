@@ -2,6 +2,7 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { IFormCollaborationData } from "./FormCollaborationData.js";
 import type { FormFieldStates, IValues as IValuesBase } from "herp-types";
 import type FormCollaboration from "./FormCollaboration.js";
+import { presentUserValues } from "../utils/sensitiveValues.js";
 import SharedDocumentUser from "../sharedDocument/SharedDocumentUser.js";
 import Permission from "../permissions/Permission.js";
 import { forEachValueDeep } from "../utils/helper.js";
@@ -93,8 +94,10 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
 
         const userInCollaborators = newDocument.collaborators.find(u => u.user._hid === this.user._hid.toString());
         if (!userInCollaborators) {
+            // The collaborators list is shared with every participant: the directory view of the
+            // user only, never their roles or password hash.
             newDocument.collaborators.push({
-                user: this.user.cloneValues(),
+                user: presentUserValues(this.user),
                 lastSeen: new Date(),
             });
         }

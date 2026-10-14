@@ -3,6 +3,7 @@ import NamespaceSocket from "../NamespaceSocket.js";
 import { Socket } from "socket.io";
 import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver.js";
 import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
+import PermissionError from "../../../system/permissions/PermissionError.js";
 
 
 /**
@@ -117,10 +118,14 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
             });
         }).catch((error: unknown) => {
             // Permission denied or an unresolvable room id — the socket can
-            // never turn functional without its room, so log and drop it
-            // instead of leaving an unhandled rejection.
-            SystemLogMessageService.getInstance().logFromUnknownError(error);
-            socket.disconnect(true);
+            // never turn functional without its room, so drop it instead of
+            // leaving an unhandled rejection. A refusal is an expected answer
+            // and stays out of the log. Only this namespace is dropped: the
+            // transport carries every other namespace of the browser tab too.
+            if (!(error instanceof PermissionError)) {
+                SystemLogMessageService.getInstance().logFromUnknownError(error);
+            }
+            socket.disconnect();
         });
 
 

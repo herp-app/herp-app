@@ -1,7 +1,7 @@
 import type { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp-types";
 import type { Socket, DefaultEventsMap } from "socket.io";
 import NamespaceSocket from "../NamespaceSocket.js";
-import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
+import SystemLogMessageResolver from "../../../resolvers/SystemLogMessageResolver.js";
 import type { ISystemLogMessage } from "../../../system/systemLogMessages/SystemLogMessageService.js";
 
 type SystemLogEventsServer = {
@@ -9,6 +9,10 @@ type SystemLogEventsServer = {
     initialLogs: ISystemLogMessage[];
 };
 
+/**
+ * Streams the server and client log to the admin log viewer: the recent entries on connection,
+ * then each new one. Who receives anything SystemLogMessageResolver decides (`System` read).
+ */
 export default class SystemLogMessagesNamespace extends NamespaceSocket<{}, SystemLogEventsServer> {
 
     constructor(ws) {
@@ -16,23 +20,15 @@ export default class SystemLogMessagesNamespace extends NamespaceSocket<{}, Syst
     }
 
     protected _socket(socket: Socket<EventListenerMap<{} & ISocketEventsClient>, EventListenerMap<SystemLogEventsServer & ISocketEventsServer>, DefaultEventsMap, any>): void {
-        // Send recent logs on connection
-        const serverLogs = SystemLogMessageService.getInstance().readLogs("server", 100);
-        const clientLogs = SystemLogMessageService.getInstance().readLogs("client", 100);
-        const allLogs = [...serverLogs, ...clientLogs]
-            .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+        const resolver = SystemLogMessageResolver.getInstance();
 
-        this.emit("initialLogs", allLogs, socket);
+        resolver.readRecentLogs(socket.User)
+            .then((logs) => this.emit("initialLogs", logs, socket))
+            .catch(() => {
+                // Refused, or the roles could not be loaded right now: nothing is sent.
+            });
 
-        // Listen for new logs and forward to connected clients
-        const onNewLog = (log: ISystemLogMessage) => {
-            this.emit("log", log, socket);
-        };
-
-        SystemLogMessageService.getInstance().onLog(onNewLog);
-
-        socket.on("disconnect", () => {
-            SystemLogMessageService.getInstance().offLog(onNewLog);
-        });
+        const unsubscribe = resolver.subscribe(() => socket.User, (log) => this.emit("log", log, socket));
+        socket.on("disconnect", () => unsubscribe());
     }
 }

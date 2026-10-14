@@ -1,4 +1,4 @@
-import type { ISystemLogMessage } from "herp-types";
+import type { IListResponse, ISystemLogMessage } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
 import { Box, Typography } from "@mui/material";
 import { AdminCard, AdminMenuLink, EmptyLine, ListSkeleton, StatusDot } from "./AdminCard";
@@ -23,11 +23,11 @@ const VARIANT_COLOR: Record<string, string> = {
  */
 export default function AdminLatestLogsCard() {
     const t = useT();
-    const { data, isLoading } = useQuery<ISystemLogMessage[]>(
+    const { data, isLoading } = useQuery<IListResponse<ISystemLogMessage>>(
         ["/system-log-messages", "source=server", "lines=6"],
         { staleTime: 20_000, retry: false, refetchOnWindowFocus: false },
     );
-    const logs = data ?? [];
+    const logs = data?.data ?? [];
 
     return (
         <AdminCard

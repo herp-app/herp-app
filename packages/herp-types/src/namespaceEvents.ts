@@ -1,7 +1,3 @@
-import type { IValues } from "./general.js";
-import type { FormFieldStates } from "./IForm.js";
-import type { IUser } from "./IUser.js";
-
 // GENERIC HELPER
 
 export interface ISocketEventsClient {
@@ -20,19 +16,6 @@ export type EventListenerMap<T> = {
 
 
 // COLLABORATION
-
-export interface IFormCollaborationState {
-    [member: string]: {};
-    meta: {        
-        collaborationId?: string;
-        formId: string;
-    }
-    renderedFields: FormFieldStates;
-    collaborators: Array<{
-        user: IUser;
-    }>;
-    initialValues: IValues;
-}
 
 export interface IFormStateCollaborationActionPatchClient {
     fromVersion: number;

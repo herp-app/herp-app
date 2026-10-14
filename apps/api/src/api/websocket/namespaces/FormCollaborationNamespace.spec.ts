@@ -233,10 +233,14 @@ describe("FormCollaborationNamespace", () => {
     });
 
 
+    // The fixture form edits users, and the room of a user record opens only for a viewer
+    // privileged for users (FormCollaborationResolver): the participants hold the delegable
+    // identity permission.
     function createUser() {
         return test.createUser(ContentGenerator.users.user([
             ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
             ContentGenerator.users.permission("Content__system__users", ["read", "update"]),
+            ContentGenerator.users.permission("System__identity", ["manage"]),
         ]));
     }
 

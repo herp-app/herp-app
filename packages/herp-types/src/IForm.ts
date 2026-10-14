@@ -1,6 +1,7 @@
 import type { ExpressionType } from "herp-expressions";
 import type { FieldPath, HerpId, IValues } from "./general.js";
-import type { IUser } from "./IUser.js";
+import type { IPresentUser, IUser } from "./IUser.js";
+import type { IFormCollaborator } from "./IFormCollaboration.js";
 import type { LayoutField } from "./ILayout.js";
 import type { ISchema } from "./ISchema.js";
 import type { IEntity } from "./IEntity.js";
@@ -70,11 +71,9 @@ export interface IFormState {
         time: Date;
     }>;
     presence: Array<{
-        user: IUser;
+        user: IPresentUser;
     }>;
-    collaborators: Array<{
-        user: IUser;
-    }>;
+    collaborators: Array<IFormCollaborator>;
     user: IUser;
     name: string;
     _hid: HerpId;

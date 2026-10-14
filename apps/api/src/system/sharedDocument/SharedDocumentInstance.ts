@@ -1,6 +1,5 @@
-import type { IUser } from "../../system/user/User.js";
 import type { IValues } from "../../system/fields/BaseCollection.js";
-import type { IPatchClient, IPatchServer, ISyncDocumentPresent as ISyncDocumentPresentBase, ISyncDocumentServer as ISyncDocumentServerBase, PatchResult } from "herp-types";
+import type { IPatchClient, IPatchServer, ISyncDocumentPresent, ISyncDocumentServer as ISyncDocumentServerBase, PatchResult } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import Schema from "../../system/schemas/Schema.js";
 import SchemaService from "../../system/schemas/SchemaService.js";
@@ -14,11 +13,10 @@ import { ValidationMode } from "../../system/schemas/ISchema.js";
 import Permission from "../../system/permissions/Permission.js";
 import ValidationError from "../../system/schemas/ValidationError.js";
 import SystemLogMessageService from "../../system/systemLogMessages/SystemLogMessageService.js";
+import { presentUserValues } from "../../system/utils/sensitiveValues.js";
 
 
-export interface ISyncDocumentPresent extends OverrideKeys<ISyncDocumentPresentBase, {
-    user: IUser;
-}> {}
+export type { ISyncDocumentPresent };
 
 export interface ISyncDocumentServer extends OverrideKeys<ISyncDocumentServerBase, {
     document: IValues,
@@ -393,7 +391,8 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
         
         if (alreadyPresentIndex < 0) {
             this._presence.push({
-               user: user.cloneValues(),
+               // Presence goes to every participant: the directory view only, no roles, no password hash.
+               user: presentUserValues(user),
                lastSeen: new Date(),
             });
 

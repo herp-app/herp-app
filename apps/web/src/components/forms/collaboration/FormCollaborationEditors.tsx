@@ -7,6 +7,7 @@ import { useFormAllFields, useFormInitialValues } from "../formContext/FormConte
 import { useAtomValue } from "jotai";
 import { showOnlyHumanUsersAtom } from "../../../app/AppContext";
 import { isHumanUser } from "../../../utils/userTypes";
+import { getHid } from "../../../utils/helper";
 
 type Props = {
     collaborationId: string;
@@ -37,8 +38,10 @@ export default memo(function FormCollaborationEditors (props: Props) {
         ? presence.filter(p => isHumanUser(p.user))
         : presence;
 
+    // Keyed by the user's hid: every presence entry carries it, whereas the email
+    // is a directory field the payload need not include.
     return <div>
-        {visiblePresence.map(({user}) => <React.Fragment key={user.email}>
+        {visiblePresence.map(({user}) => <React.Fragment key={getHid(user)}>
             <Grow in={true}>
                 <Chip avatar={<UserAvatar user={user} />} label={user.realName} />
             </Grow>

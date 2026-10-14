@@ -1,13 +1,12 @@
 import type { IValues } from "../fields/BaseCollection.js";
-import type { FormFieldStates } from "herp-types";
-import type { IUser } from "../user/User.js";
+import type { FormFieldStates, IPresentUser } from "herp-types";
 import BaseCollection from "../fields/BaseCollection.js";
 import FormCollaborationDataSchema from "./FormCollaborationDataSchema.js";
 
 
 export interface IFormCollaborationData extends IValues {
     initialContent?: IValues;
-    collaborators: Array<{ user: IUser; lastSeen: Date; }>;
+    collaborators: Array<{ user: IPresentUser; lastSeen: Date; }>;
     renderedFields: FormFieldStates;
 }
 

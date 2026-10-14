@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
+import SystemLogMessageResolver from "../../../resolvers/SystemLogMessageResolver.js";
 import type { SystemLogVariant, SystemLogErrorCategory } from "../../../system/systemLogMessages/SystemLogMessageError.js";
 
 type SystemLogSource = "server" | "client";
@@ -36,19 +36,17 @@ export function routeSystemLogMessages(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const body = request.body;
-            const logEntry = SystemLogMessageService.getInstance().log({
+            reply.send(SystemLogMessageResolver.getInstance().logClientEntry({
                 message: body.message,
                 variant: body.variant,
-                source: body.source ?? "client",
+                source: body.source,
                 category: body.category,
                 details: body.details,
-                readableOnUi: false,
-            });
-            reply.send(logEntry);
+            }));
         },
     });
 
-    // Read logs (admin endpoint)
+    // Read logs (admin endpoint): `System` read, like the live log socket; answers { data, length }
     fastify.route<{Querystring: {source?: SystemLogSource, lines?: number}}>({
         method: 'GET',
         url: '/api/system-log-messages',
@@ -64,11 +62,11 @@ export function routeSystemLogMessages(fastify: FastifyInstance) {
             },
         },
         handler: async function (request, reply) {
-            const logs = SystemLogMessageService.getInstance().readLogs(
+            reply.send(await SystemLogMessageResolver.getInstance().readLogs(
+                request.User,
                 request.query.source,
                 request.query.lines ?? 200,
-            );
-            reply.send(logs);
+            ));
         },
     });
 }
