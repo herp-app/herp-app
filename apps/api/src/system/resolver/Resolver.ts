@@ -49,6 +49,7 @@ import type User from "../user/User.js";
 import type ContentSchema from "../content/ContentSchema.js";
 import type { IUser } from "herp-types";
 import { ValidationMode } from "../schemas/ISchema.js";
+import { namesGuardedType } from "../permissions/guardedTypes.js";
 
 
 /**
@@ -75,6 +76,21 @@ export interface ResolverOutputs {
     "Dashboard": { value: Dashboard; schema: SchemaBase; obj: IValues; };
     "Menu": { value: Menu; schema: MenuSchema; obj: IMenu; };
     "Persona": { value: Persona; schema: PersonaSchema; obj: IPersona; };
+}
+
+
+/**
+ * Whether a hid (or the schema name it is primed under) names a guarded system type
+ * (`GUARDED_TYPES`): users and their roles, api keys, logged-in device sessions and tenants decide
+ * who a caller is and what it may do, so their records enter the cache only from the database. A
+ * request may embed a populated `{_hid, …}` of any type in a payload or a filter, and the
+ * reference fields stage such an object for the next `resolve` (`primeRaw`, `primeCache` with
+ * plain values) — a forged role staged that way would answer `User.getRoles()` for every real
+ * holder of that role until its hid is invalidated. Built instances primed by server code are not
+ * affected.
+ */
+function isAuthoritativeSystemType(hid: string, schemaName?: string): boolean {
+    return namesGuardedType(hid) || (schemaName !== undefined && namesGuardedType(schemaName));
 }
 
 
@@ -183,10 +199,13 @@ class ResolverImpl {
      * Synchronously stage an already-populated raw value (embedded `{_hid, …}`)
      * so the next `resolve(hid)` builds it instead of hitting the app. The
      * synchronous counterpart to `primeCache` for `validate`, which can't await.
+     * Users, roles, api keys, device sessions and tenants are never staged from such a value:
+     * their next `resolve` reads the database (see `isAuthoritativeSystemType`).
      */
     public primeRaw(hid: string, raw: IValues, schemaName?: string): void {
         const id = String(hid);
         if (this._cache.has(id)) return;
+        if (isAuthoritativeSystemType(id, schemaName)) return;
         this._pendingRaw.set(id, { raw, schemaName });
     }
 
@@ -302,7 +321,10 @@ class ResolverImpl {
      *
      * `raw` may be either a fully-built BaseCollection or a plain
      * IValues — for plain values we run the schema through `build` to
-     * produce a real instance.
+     * produce a real instance. Plain values of users, roles, api keys,
+     * device sessions and tenants are ignored: they may come from a
+     * request (see `isAuthoritativeSystemType`). A built instance is
+     * server-made and is cached for every type.
      */
     public async primeCache(hid: string, raw: BaseCollection | IValues, schemaName?: string): Promise<void> {
         const id = String(hid);
@@ -312,6 +334,8 @@ class ResolverImpl {
             this._cache.set(id, raw as BaseCollection);
             return;
         }
+
+        if (isAuthoritativeSystemType(id, schemaName)) return;
 
         const typePrefix = schemaName ?? id.split(".")[0];
         const schema = await this.getSchema(typePrefix as keyof ResolverOutputs);

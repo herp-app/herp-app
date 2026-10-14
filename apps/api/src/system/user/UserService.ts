@@ -19,6 +19,14 @@ import EventLogService from "../eventLogs/EventLogService.js";
 const userCollectionName = 'system__users';
 const rolesCollectionName = 'system__roles';
 
+/** What a verified access token says (see UserService.verifyAccessToken). */
+export interface IAccessTokenClaims {
+    /** The id of the user the token authenticates. */
+    id: string;
+    /** Set on an embedded token: the app whose api (`/apps/<sid>/api`) the token is bound to. */
+    sid?: string;
+}
+
 /**
  * Service singleton to work with content
  *
@@ -403,6 +411,22 @@ class UserService {
                 return {accessToken, refreshToken};
             }
         }
+    }
+
+    /**
+     * Checks a token the way every authenticated entry point does — the REST authenticators
+     * (plugins/jwt.ts) and the websocket namespaces (NamespaceSocket): the signature must hold, the
+     * token must not have expired, and it must be an access token. The refresh token is signed
+     * without `access`; it only buys a new access token at /api/users/refresh and authenticates
+     * nothing on its own. Throws when the token does not qualify; the caller loads the user the
+     * claims name (getUserById), so a failed load stays apart from a refused token.
+     */
+    public verifyAccessToken(token: string): IAccessTokenClaims {
+        const claims = jwt.verify(token, Configs.getServerConfigs().jwtSecret) as string | { id?: unknown; access?: unknown; sid?: unknown };
+        if (typeof claims === "string" || claims.access !== true || typeof claims.id !== "string") {
+            throw new Error("unauthorized");
+        }
+        return { id: claims.id, sid: typeof claims.sid === "string" ? claims.sid : undefined };
     }
 
     public async logoutRefreshToken(data: {refreshToken: string, user: User}) {

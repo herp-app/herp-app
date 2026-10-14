@@ -18,8 +18,12 @@ export default function userApiKeysSystemConfiguration() {
             fieldType: "serial",
             label: "Secret",
             description: "Use this secret to sign a request with api key",
-            format: "{{generate(12;abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456789$%&/?!)}}",
+            // 32 characters from a cryptographic random source (herp-expressions `generate`). The
+            // signature check needs the raw value, so it is stored as is; `sensitive` keeps every
+            // read from handing it out, and the create response reveals it once to its owner.
+            format: "{{generate(32;abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456789$%&/?!)}}",
             protected: true,
+            sensitive: true,
         },
         protectedFields: [],
     });

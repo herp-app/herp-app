@@ -4,6 +4,8 @@ import type BaseCollection from "../fields/BaseCollection.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
 import type { SearchDocument, SearchIndexSchema } from "./SearchEngine.js";
 import { eachFieldDeep, populateByLevel, populateByPath } from "../schemas/SchemaUtils.js";
+import { projectForEveryone } from "../permissions/guardedEntities.js";
+import { stripSensitive } from "../utils/sensitiveValues.js";
 
 /**
  * Exact attributes (`as: exact` in the entity's search config) hold identifiers
@@ -239,16 +241,21 @@ export async function buildSearchDocument(
         _.unset(values as object, path);
     }
 
+    // One index document serves every viewer, so it holds only what everyone may see:
+    // no credential of the record or of an inlined reference, and no inlined user's
+    // roles or role's permissions (the guarded identity fields).
+    const shown = projectForEveryone(stripSensitive(content.schema, values));
+
     const doc: SearchDocument = {
-        ...values,
-        _hid: String(values._hid),
+        ...shown,
+        _hid: String(shown._hid),
         _type: type,
     };
 
     // Numeric epoch companions for date-typed paths, so range filters work
     // (Meilisearch compares `>`/`<` numerically only).
     for (const path of dateFieldPaths(content.schema)) {
-        const value = _.get(values, path);
+        const value = _.get(shown, path);
         const epoch = epochOf(value);
         if (epoch !== undefined) {
             _.set(doc, companionSegments(path, DATE_TS_SUFFIX), epoch);
@@ -262,7 +269,7 @@ export async function buildSearchDocument(
     // Tenant is a scoping reference, not search content. Collapse it to its hid
     // (it would otherwise be inlined as a full object — bloating the doc and
     // breaking the `tenant`/`_tenant` equality filter the resolver applies).
-    const tenantHid = hidOf(values.tenant);
+    const tenantHid = hidOf(shown.tenant);
     if (tenantHid) {
         doc.tenant = tenantHid;
         doc._tenant = tenantHid;

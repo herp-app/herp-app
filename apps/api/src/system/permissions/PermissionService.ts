@@ -20,6 +20,7 @@ import SchemaService from "../schemas/SchemaService.js";
 import PermissionError from "./PermissionError.js";
 import PermissionChecker from "./PermissionChecker.js";
 import Resolver from "../resolver/Resolver.js";
+import { isAdministratorGrant } from "herp-types/utils";
 
 /**
  * Service singleton to work with content
@@ -168,6 +169,22 @@ class PermissionService {
      */
     public permission(permission: Permission, roles: Array<Role>): PermissionChecker {
         return new PermissionChecker(permission, roles);
+    }
+
+
+    /**
+     * Whether the roles make their holder an administrator: one of them holds the administrator
+     * grant (`isAdministratorGrant`), an `allow` entry of the `Special` schema whose first field is
+     * `admin` — the grant the installation seeds on its Admin role. Matched exactly, so neither
+     * another Special entry nor an administrator grant set to `disallow` counts. Use it wherever
+     * "is this an administrator" is the question, instead of probing a checker with the admin
+     * permission.
+     *
+     * @param {ReadonlyArray<Role>} roles the roles of the user in question
+     * @memberof PermissionService
+     */
+    public isAdministrator(roles: ReadonlyArray<Role>): boolean {
+        return roles.some((role) => (role?.permissions ?? []).some(isAdministratorGrant));
     }
 
 

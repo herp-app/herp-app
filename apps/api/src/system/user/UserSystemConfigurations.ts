@@ -56,6 +56,8 @@ export default function userSystemConfiguration() {
             name: "userPassword",
             fieldType: "password",
             label: "Password",
+            // The bcrypt hash: no read, list, event or version diff hands it out.
+            sensitive: true,
         },
         protectedFields: [],
     });
@@ -398,6 +400,64 @@ export default function userSystemConfiguration() {
                         // roles
                         {
                             element: { field: { fieldReference: "Field__multiple.607445fcb2cf1a15b3ca6daa" } },
+                            slotId: "middle"
+                        },
+                    ]
+                }
+            ]
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+            "entity",
+        ],
+    });
+
+    // Profile Form: the self-service subset of the user form. A user edits their own name,
+    // password, language and avatar here and sees their username and email, which only the
+    // privileged change: the record's `_can.readOnlyFields` (guardedEntities) renders them
+    // read-only for everyone else. User type and roles stay on the admin user form above.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Form.6acdd5204fe4aa0578ddd6aa",
+            type: "form",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userProfileForm",
+            label: "Profile",
+            entity: "Entity.60225caf44a0b4492923d4f3",
+            layouts: [
+                {
+                    layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
+                    slots: [
+                        // avatar field
+                        {
+                            element: { field: { fieldReference: "Field__asset.627a11e389e02ee60d83c5ef" } },
+                            slotId: "middle"
+                        },
+                        // real name field
+                        {
+                            element: { field: { fieldReference: "Field__string.613731682a4f572e33758d22" } },
+                            slotId: "middle"
+                        },
+                        // username field
+                        {
+                            element: { field: { fieldReference: "Field__string.61372d863a3ab42bcec801a5" } },
+                            slotId: "middle"
+                        },
+                        // email field
+                        {
+                            element: { field: { fieldReference: "Field__string.607440215a461512f98b1a3c" } },
+                            slotId: "middle"
+                        },
+                        // password field
+                        {
+                            element: { field: { fieldReference: "Field__password.60744519c1ee1614c73199e6" } },
+                            slotId: "middle"
+                        },
+                        // language
+                        {
+                            element: { field: { fieldReference: "Field__enumeration.60744674d910fa1620a17eb7" } },
                             slotId: "middle"
                         },
                     ]

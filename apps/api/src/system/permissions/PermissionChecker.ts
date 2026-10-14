@@ -4,16 +4,60 @@ import type { IFilter } from "../filters/Filter.js";
 import type { IPermission } from "./Permission.js";
 import type { Populate } from "../schemas/Population.js";
 import type { IFieldReference } from "../fields/fields/FieldReference.js";
-import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
+import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
+import type { IField } from "../fields/Field.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import SchemaService from "../schemas/SchemaService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import Role from "../user/Role.js";
 import { isOfType } from "../utils/helper.js";
+import { sensitiveValuePaths } from "../utils/sensitiveValues.js";
+import { withoutPaths, withValueAt } from "../utils/valuePaths.js";
 import Permission from "./Permission.js";
 import _ from 'lodash';
 import { Query } from "mingo";
+import { hidType } from "herp-types";
+import { isAdministratorEntry, isAdministratorGrant, specialFlagSchema } from "herp-types/utils";
+
+/**
+ * Whether a field holds references item by item: a referenceMultiple (one reference that may name
+ * one of several types; older values are arrays) or a multiple field whose items are references,
+ * like `users.roles`. eachFieldDeep never hands a multiple's items to its adjuster, so such a list
+ * is recognised at the multiple field itself.
+ */
+function holdsReferenceItems(field: IField): boolean {
+    if (field.fieldType === "referenceMultiple") {
+        return true;
+    }
+    if (field.fieldType !== "multiple" || !isOfType<IFieldMultiple>(field, "items")) {
+        return false;
+    }
+    const items = field.items;
+    return typeof items === "object" && items !== null && (items.fieldType === "reference" || items.fieldType === "referenceMultiple");
+}
+
+/**
+ * The type a populated reference names by its own `_hid` (`Content__shop__orders.<id>` →
+ * `Content__shop__orders`). A `_hid` without an id part is taken as the type name itself, so such
+ * an item is judged like any other — collapsed for a role that cannot read that name — and never
+ * passes unjudged.
+ */
+function typeOfPopulated(item: IValues): string | undefined {
+    if (!item._hid) {
+        return undefined;
+    }
+    const hid = String(item._hid);
+    return hidType(hid) || hid;
+}
+
+/** A populated item of a reference, with the read checker of the type its own `_hid` names. */
+interface IPopulatedItem {
+    readonly record: IValues;
+    readonly reader: PermissionChecker;
+    /** Whether the roles may read the item's type at all. */
+    readonly readable: boolean;
+}
 
 export default class PermissionChecker {
 
@@ -40,6 +84,11 @@ export default class PermissionChecker {
      * @returns 
      */
     private _getRelevantPermissions() {
+        // A check written in the `Special` shape names its flag like a grant does.
+        const checkedFlag = this._permissionToCheck.values.schema === "Special"
+            ? specialFlagSchema(this._permissionToCheck.values.fields)
+            : this._permissionToCheck.values.schema;
+
         for (const [index, role] of this._roles.entries()) {
             this._relevantPermissionsPerRole[index] = [];
             if (!role.permissions) {
@@ -47,9 +96,29 @@ export default class PermissionChecker {
             }
 
             for (const p of role.permissions) {
-                // special permissions are always relevant
                 if (p.schema === "Special") {
-                    this._relevantPermissionsPerRole[index].push(p);
+                    // The administrator grant is relevant to every check — when it is allowed.
+                    // Set to `disallow` in the role editor it makes nobody an administrator, and
+                    // it denies nothing either: it never named anything else.
+                    if (isAdministratorEntry(p)) {
+                        if (isAdministratorGrant(p)) {
+                            this._relevantPermissionsPerRole[index].push(p);
+                        }
+                        continue;
+                    }
+
+                    // Every other Special entry is a flag, `Special__<fields>` (the createdFields
+                    // override stored as ["content", "createdFields"] or ["content.createdFields"]).
+                    // It counts for a check of exactly that flag with matching actions and is never
+                    // a wildcard for other checks. Its fields are part of the name, not field paths,
+                    // so it joins the checker in the flat shape app manifests declare
+                    // (`Special__content__createdFields`) — a `disallow` then denies the flag.
+                    const flag = specialFlagSchema(p.fields);
+                    if (flag === checkedFlag && this._actionsMatch(p)) {
+                        const flagGrant: IPermission = { ...p, schema: flag };
+                        delete flagGrant.fields;
+                        this._relevantPermissionsPerRole[index].push(flagGrant);
+                    }
                     continue;
                 }
 
@@ -59,17 +128,9 @@ export default class PermissionChecker {
                     if (this._permissionToCheck.values.fields && p.fields && _.intersection(this._permissionToCheck.values.fields, p.fields).length <= 0) {
                         continue;
                     }
-                    
-                    
-                    if (p.actions.includes("all")) {
-                        this._relevantPermissionsPerRole[index].push(p);
-                        continue;
-                    }
 
-                    // only permissions with all actions are relevant. The permission to check normally have one action so it is almost an include. But in case developers give 2 actions all should match
-                    if (_.intersection(this._permissionToCheck.values.actions, p.actions).length === this._permissionToCheck.values.actions.length) {
+                    if (this._actionsMatch(p)) {
                         this._relevantPermissionsPerRole[index].push(p);
-                        continue;
                     }
                 }
             }
@@ -93,6 +154,18 @@ export default class PermissionChecker {
 
     }
 
+    /**
+     * Whether a role permission holds every action of the check, or `all`. A check normally names
+     * one action, so this is almost an include; a check naming several needs all of them.
+     */
+    private _actionsMatch(p: IPermission): boolean {
+        if (p.actions.includes("all")) {
+            return true;
+        }
+        const checked = this._permissionToCheck.values.actions;
+        return _.intersection(checked, p.actions).length === checked.length;
+    }
+
 
     /**
      * Tells access loose without checking filter permissions on a given content.
@@ -113,8 +186,8 @@ export default class PermissionChecker {
             let fullAccessInThisRole = true;
 
             for (const p of relevantPermissions) {
-                // Admin role special case
-                if (p.schema === "Special" && p.fields && p.fields[0] === "admin") {
+                // The administrator grant (only an allowed one is relevant, see _getRelevantPermissions)
+                if (isAdministratorGrant(p)) {
                     accessInThisRole = true;
                     continue;
                 }
@@ -163,8 +236,8 @@ export default class PermissionChecker {
 
         for (const relevantPermissions of this._relevantPermissionsPerRole) {
             for (const p of relevantPermissions) {
-                // Admin role special case
-                if (p.schema === "Special" && p.fields && p.fields[0] === "admin") {
+                // The administrator grant (only an allowed one is relevant, see _getRelevantPermissions)
+                if (isAdministratorGrant(p)) {
                     access = true;
                     return true;
                 }
@@ -282,6 +355,7 @@ export default class PermissionChecker {
         // Handle population
         const schema = SchemaService.getInstance().getSchemaGeneric(this._permissionToCheck.values.schema);
         if (schema) {
+            const readers = new Map<string, PermissionChecker>();
             eachFieldDeep(schema, (fieldPath, fieldName, field, schemaPath) => {
                 if (
                     isOfType<IFieldReference>(field, "reference") &&
@@ -308,10 +382,9 @@ export default class PermissionChecker {
                     if (typeof _.get(c, fieldPath) !== "object") {
                         return;
                     }
-                    const newPermissionToCheck = this._permissionToCheck.schema.build({...this._permissionToCheck.cloneValues(), schema: field.reference.type, actions: ["read"]}); // Populated content only needs read permission
-                    const childChecker = new PermissionChecker(newPermissionToCheck, this._roles);
-                    
-                    if (!childChecker.hasAccess()) {
+                    // Populated content only needs read permission
+                    const childChecker = this._readCheckerFor(field.reference.type, readers);
+                    if (!childChecker?.hasAccess()) {
                         paths = [...paths, fieldPath];
                         return;
                     }
@@ -326,52 +399,129 @@ export default class PermissionChecker {
                     paths = [...paths, ...childForbiddenPaths.map(p => [...fieldPath, ...p])];
                 }
                 
-                if (
-                    isOfType<IFieldReferenceMultiple>(field, "references") && 
-                    field.fieldType === "referenceMultiple" &&
-                    _.has(c, fieldPath)
-                ) {
+                if (holdsReferenceItems(field) && _.has(c, fieldPath)) {
+                    // References item by item (a list of references, or one referenceMultiple):
+                    // bare hid strings until populated, objects once populated. Each populated
+                    // item is judged by `_populatedItem`. Of an unreadable list item every key but
+                    // its `_hid` is listed here, as callers omit these paths (the update payload
+                    // included); applyPermissionOnContent shows the bare hid.
                     const childContent = _.get(c, fieldPath);
-
-                    // A referenceMultiple value is an array of references —
-                    // bare hid strings until populated, objects once
-                    // populated. Derive the referenced TYPE NAME from a hid
-                    // ("Entity.123" -> "Entity"); never feed the raw hid into
-                    // Permission.schema, which expects a type-name string and
-                    // rejects a hid.
-                    const firstItem = Array.isArray(childContent) ? childContent[0] : childContent;
-                    const referenceHid = isOfType<IValues>(firstItem, "_hid") && firstItem._hid
-                        ? firstItem._hid.toString()
-                        : (typeof firstItem === "string" ? firstItem : undefined);
-                    const referenceType = referenceHid?.split(".")[0];
-                    if (!referenceType) {
-                        return;
-                    }
-                    // Same rule as for a single reference: bare hids stay.
-                    if (Array.isArray(childContent) && childContent.every((item) => typeof item !== "object")) {
-                        return;
-                    }
-
-                    const newPermissionToCheck = this._permissionToCheck.schema.build({...this._permissionToCheck.cloneValues(), schema: referenceType});
-                    const childChecker = new PermissionChecker(newPermissionToCheck, this._roles);
-                    
-                    if (!childChecker.hasAccess()) {
-                        paths = [...paths, fieldPath];
-                        return;
-                    }
-                    
-                    if (!isOfType<IValues>(childContent, "_hid")) {
-                        // skip further processing if content is not an populated object
-                        return;
-                    }
-
-                    const childForbiddenPaths = childChecker.getNotPermittedFieldPaths(childContent);
-                    paths = [...paths, ...childForbiddenPaths.map(p => [...fieldPath, ...p])];
+                    const isList = Array.isArray(childContent);
+                    const items: Array<unknown> = isList ? childContent : [childContent];
+                    items.forEach((item, itemIndex) => {
+                        const populated = this._populatedItem(item, readers);
+                        if (!populated) {
+                            return;
+                        }
+                        const itemPath: FieldPath = isList ? [...fieldPath, String(itemIndex)] : fieldPath;
+                        if (populated.readable) {
+                            paths.push(...populated.reader.getNotPermittedFieldPaths(populated.record).map((p) => [...itemPath, ...p]));
+                        } else if (isList) {
+                            paths.push(...Object.keys(populated.record).filter((key) => key !== "_hid").map((key) => [...itemPath, key]));
+                        } else {
+                            paths.push(fieldPath);
+                        }
+                    });
                 }
             });
         }
 
-        return paths;
+        // Credentials (fields flagged `sensitive`) never leave on a read, for administrators
+        // neither: no role grants them. Populated documents nested in the content are judged by
+        // their own type. Only reads: a create or update check must keep a new password in the
+        // payload it filters.
+        if (this._permissionToCheck.values.actions?.includes("read")) {
+            paths = [...paths, ...sensitiveValuePaths(schema, c)];
+        }
+
+        // A nested path can be reached twice (a populated document's own check and the
+        // sensitive walk); callers turn each path into an operation, so list it once. Keyed by
+        // the joined path, so a long list of unreadable items stays linear.
+        const unique = new Map<string, FieldPath>();
+        for (const path of paths) {
+            unique.set(path.join("\u0000"), path);
+        }
+        return [...unique.values()];
+    }
+
+    /**
+     * The read checker for a type a reference names, built once per type and call. Undefined when
+     * there is no type (a bare hid or an empty item).
+     */
+    private _readCheckerFor(type: string | undefined, readers: Map<string, PermissionChecker>): PermissionChecker | undefined {
+        if (!type) {
+            return undefined;
+        }
+        let reader = readers.get(type);
+        if (!reader) {
+            const permission = this._permissionToCheck.schema.build({...this._permissionToCheck.cloneValues(), schema: type, actions: ["read"]});
+            reader = new PermissionChecker(permission, this._roles);
+            readers.set(type, reader);
+        }
+        return reader;
+    }
+
+    /**
+     * A populated item of a reference with its read verdict, asked once: undefined for a bare hid
+     * or an item without a type. A populated item is a read of the record it names, so it needs
+     * read rights on the type its own `_hid` names — one list may mix types, and the type name,
+     * never the raw hid, goes into Permission.schema. Of an unreadable item, a single reference
+     * value (a reference, or one referenceMultiple) is omitted as a whole, as callers rely on the
+     * missing field (MenuResolver hides a menu whose link it lost); an item of a list keeps its
+     * `_hid`, an address and never a hole in the list.
+     */
+    private _populatedItem(item: unknown, readers: Map<string, PermissionChecker>): IPopulatedItem | undefined {
+        if (!isOfType<IValues>(item, "_hid")) {
+            return undefined;
+        }
+        const reader = this._readCheckerFor(typeOfPopulated(item), readers);
+        return reader ? { record: item, reader, readable: reader.hasAccess() } : undefined;
+    }
+
+    /**
+     * The content as it may be shown: every populated item of a list of references the roles may
+     * not read becomes its bare hid — the address stays, the record does not, never a hole or
+     * null. A single reference value is left to getNotPermittedFieldPaths, which omits it as a
+     * whole (see `_populatedItem`). Readable populated items and references are walked with their
+     * own type's checker, so an unreadable item deeper down collapses too. Copy-on-write: the
+     * input is never mutated and comes back as is when nothing collapses.
+     */
+    private _collapseUnreadableReferences(content: IValues): IValues {
+        const schema = SchemaService.getInstance().getSchemaGeneric(this._permissionToCheck.values.schema);
+        if (!schema) {
+            return content;
+        }
+        let shown = content;
+        const readers = new Map<string, PermissionChecker>();
+        eachFieldDeep(schema, (fieldPath, fieldName, field) => {
+            const isMultiple = holdsReferenceItems(field);
+            const isSingle = isOfType<IFieldReference>(field, "reference") && field.fieldType === "reference";
+            if (!isMultiple && !isSingle) {
+                return;
+            }
+            const value = _.get(shown, fieldPath);
+            const showItem = (item: unknown, collapse: boolean): unknown => {
+                const populated = this._populatedItem(item, readers);
+                if (!populated) {
+                    return item;
+                }
+                if (!populated.readable) {
+                    return collapse ? String(populated.record._hid) : item;
+                }
+                return populated.reader._collapseUnreadableReferences(populated.record);
+            };
+            let next: unknown = value;
+            if (isMultiple && Array.isArray(value)) {
+                const items = value.map((item) => showItem(item, true));
+                next = items.some((item, itemIndex) => item !== value[itemIndex]) ? items : value;
+            } else if (value && typeof value === "object" && !Array.isArray(value)) {
+                next = showItem(value, false);
+            }
+            if (next !== value) {
+                shown = withValueAt(shown, fieldPath, next) as IValues;
+            }
+        });
+        return shown;
     }
 
     
@@ -387,8 +537,11 @@ export default class PermissionChecker {
             return {} as T;
         }
 
-       const pathsToOmit = this.getNotPermittedFieldPaths(c, args);
-       return _.omit(c, pathsToOmit.map(p => p.join("."))) as Partial<T>;
+       const shown = this._collapseUnreadableReferences(c);
+       const pathsToOmit = this.getNotPermittedFieldPaths(shown, args);
+       // A fresh top level whatever is omitted: callers write `_label` and `_can` onto the result,
+       // which must not reach a values object the caller passed in.
+       return withoutPaths({ ...shown }, pathsToOmit) as Partial<T>;
     }
 
     /**

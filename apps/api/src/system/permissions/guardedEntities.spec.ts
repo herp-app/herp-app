@@ -1,0 +1,138 @@
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IGuardViewer } from "./guardedEntities.js";
+import type { IPermission } from "./Permission.js";
+import type Role from "../user/Role.js";
+import type User from "../user/User.js";
+import TestSetup from "../../../test/TestSetup.js";
+import SchemaService from "../schemas/SchemaService.js";
+import userDevicesLoggedInSystemConfiguration from "../user/UserDevicesLoggedInSystemConfigurations.js";
+import {
+    hiddenFieldsByHid,
+    nestedHiddenFieldNames,
+    presentablePaths,
+    projectOutbound,
+    readOnlyFields,
+    ruleFor,
+    viewerOf,
+} from "./guardedEntities.js";
+import { redactHistoryChanges } from "./guardedHistory.js";
+
+const ALICE = "Content__system__users.6ace02129dfd2ab0d4abfe30";
+const BOB = "Content__system__users.6ace0212819074c0b71ffdf7";
+const ROLE = "Content__system__roles.6ace0212f91ae307b315a583";
+const VARIANT = "Content__his__variant.6ace0212eb0c22d277a99950";
+const ORDER = "Content__his__order.6ace02123af550b0a7846545";
+
+const alice: IGuardViewer = { userHid: ALICE, isAdmin: false, canManageIdentity: false };
+const admin: IGuardViewer = { userHid: "Content__system__users.6ace02130754e3d9010463fc", isAdmin: true, canManageIdentity: true };
+
+/**
+ * The outbound shapes of guarded system rows (guardedEntities.ts) that need no store: what a
+ * viewer receives of a nested row, of a row's history and of a search's presentation paths.
+ */
+describe("guardedEntities: outbound shapes", () => {
+
+    const test = new TestSetup();
+
+    beforeAll(async () => {
+        // The test setup leaves out the device sessions; bootstrap registers them like this.
+        userDevicesLoggedInSystemConfiguration();
+        await test.beforeAll();
+    });
+
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+    it("judges a field by the type of its document: a `roles` field elsewhere stays", () => {
+        const variant = { _hid: VARIANT, roles: ["buyer"], label: "v" } as unknown as IValues;
+        expect(projectOutbound(variant, alice)).toBe(variant);
+
+        const order = {
+            _hid: ORDER,
+            roles: ["seller"],
+            manager: { _hid: BOB, realName: "bob", roles: [ROLE] },
+            author: { _hid: ALICE, realName: "alice", roles: [ROLE] },
+        } as unknown as IValues;
+        const shaped = projectOutbound(order, alice) as Record<string, Record<string, unknown>>;
+        expect(shaped.roles).toEqual(["seller"]);
+        expect(shaped.manager).toEqual({ _hid: BOB, realName: "bob" });
+        expect(shaped.author.roles).toEqual([ROLE]);
+        expect(order.manager).toEqual({ _hid: BOB, realName: "bob", roles: [ROLE] });
+        expect(projectOutbound(order, admin)).toBe(order);
+    });
+
+    it("hides the history of a hidden field: path kept, values gone", () => {
+        expect(hiddenFieldsByHid(BOB, alice)).toEqual(["roles"]);
+        expect(hiddenFieldsByHid(ALICE, alice)).toEqual([]);
+        expect(hiddenFieldsByHid(ROLE, alice)).toEqual(["permissions"]);
+        expect(hiddenFieldsByHid(ROLE, admin)).toEqual([]);
+        expect(hiddenFieldsByHid(VARIANT, alice)).toEqual([]);
+
+        const changes = JSON.stringify([
+            { path: "roles", before: [ROLE], after: [] },
+            { path: "roles.0", after: ROLE },
+            { path: "rolesNote", before: "a", after: "b" },
+            { path: "realName", before: "bob", after: "Robert" },
+        ]);
+        expect(JSON.parse(String(redactHistoryChanges(changes, ["roles"])))).toEqual([
+            { path: "roles", redacted: true },
+            { path: "roles.0", redacted: true },
+            { path: "rolesNote", before: "a", after: "b" },
+            { path: "realName", before: "bob", after: "Robert" },
+        ]);
+        expect(redactHistoryChanges(changes, [])).toBe(changes);
+        expect(redactHistoryChanges("not json", ["roles"])).toBe("not json");
+    });
+
+    it("keeps search presentation paths off credentials and, for the unprivileged, off nested roles", () => {
+        const schemaOf = (type: string) => SchemaService.getInstance().getSchemaGeneric(type);
+        const forAlice = nestedHiddenFieldNames(alice, schemaOf);
+        expect([...forAlice].sort()).toEqual(["password", "permissions", "refreshToken", "roles", "secret"]);
+        const forAdmin = nestedHiddenFieldNames(admin, schemaOf);
+        expect([...forAdmin].sort()).toEqual(["password", "refreshToken", "secret"]);
+
+        const asked = ["title", "password", "roles", "roles.0", "author.password", "author.roles", "author.realName"];
+        expect(presentablePaths(asked, ["password", "roles"], forAlice)).toEqual(["title", "author.realName"]);
+        expect(presentablePaths(asked, ["password"], forAdmin)).toEqual(["title", "roles", "roles.0", "author.roles", "author.realName"]);
+        expect(presentablePaths(undefined, [], forAlice)).toBeUndefined();
+    });
+});
+
+/**
+ * The write side of the same rules as a form sees it: which fields of a stored row stay
+ * read-only for a viewer, and who manages identity at all.
+ */
+describe("guardedEntities: read-only fields and identity grants", () => {
+
+    const USER_FIELDS = ["_hid", "realName", "password", "language", "avatar", "email", "username", "roles", "userType"];
+    const identityManager: IGuardViewer = { userHid: BOB, isAdmin: false, canManageIdentity: true };
+
+    it("leaves a user only the profile fields of their own record, nothing of another's, and the privileged everything", () => {
+        const users = ruleFor("system", "users");
+        expect(readOnlyFields(users, alice, { _hid: ALICE }, USER_FIELDS)).toEqual(["email", "username", "roles", "userType"]);
+        expect(readOnlyFields(users, alice, { _hid: BOB }, USER_FIELDS)).toEqual(USER_FIELDS.slice(1));
+        expect(readOnlyFields(users, admin, { _hid: ALICE }, USER_FIELDS)).toEqual([]);
+        expect(readOnlyFields(users, identityManager, { _hid: ALICE }, USER_FIELDS)).toEqual([]);
+        // Roles are the privileged's alone; unguarded types are not judged here.
+        expect(readOnlyFields(ruleFor("system", "roles"), alice, { _hid: ROLE }, ["title", "permissions"])).toEqual(["title", "permissions"]);
+        expect(readOnlyFields(undefined, alice, { _hid: ORDER }, ["number"])).toEqual([]);
+        // Device sessions are written by the system only, for administrators too.
+        expect(readOnlyFields(ruleFor("system", "userDevicesLoggedIn"), admin, { _hid: "x", createdBy: ALICE }, ["device"])).toEqual(["device"]);
+    });
+
+    it("makes an identity manager of an explicit System__identity grant only, unless the same role denies it", () => {
+        const user = { _hid: ALICE } as unknown as User;
+        const role = (...permissions: Array<Partial<IPermission>>) => ({ permissions } as unknown as Role);
+        const manage: Partial<IPermission> = { type: "allow", schema: "System__identity", actions: ["manage"] };
+
+        expect(viewerOf(user, [role(manage)])).toEqual({ userHid: ALICE, isAdmin: false, canManageIdentity: true });
+        expect(viewerOf(user, [role({ type: "allow", schema: "System", actions: ["all"] })]).canManageIdentity).toBe(false);
+        expect(viewerOf(user, [role({ type: "allow", schema: "System__identity", actions: ["read"] })]).canManageIdentity).toBe(false);
+        // A deny narrowed to fields still names the permission, which has none.
+        expect(viewerOf(user, [role(manage, { type: "disallow", schema: "System__identity", fields: ["roles"], actions: ["all"] })]).canManageIdentity).toBe(false);
+        // A deny in one role does not take back the grant of another.
+        expect(viewerOf(user, [role(manage), role({ type: "disallow", schema: "System__identity", actions: ["manage"] })]).canManageIdentity).toBe(true);
+        expect(viewerOf(user, [role({ type: "allow", schema: "Special", fields: ["admin"], actions: ["all"] })])).toMatchObject({ isAdmin: true, canManageIdentity: true });
+    });
+});

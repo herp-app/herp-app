@@ -41,6 +41,7 @@ export default abstract class Field extends BaseCollection {
     public readonly  defaultValue: unknown;
     protected  _path: FieldPath = [];
     protected  _forbidden: boolean = false;
+    protected  _sensitive: boolean = false;
     public readonly unique: boolean = false;
     /** Storage index requested for this field (see IField.index); `unique` implies its own. */
     public readonly index: boolean = false;
@@ -89,6 +90,7 @@ export default abstract class Field extends BaseCollection {
         optional: Joi.boolean().optional().label("Optional"),
         protected: Joi.boolean().optional().label("Protected").description("Once this field has a value it can not be overwritten anymore"),
         forbidden: Joi.boolean().optional().label("Forbidden").description("The value of the field is not readable by anyone"),
+        sensitive: Joi.boolean().optional().label("Sensitive").description("The value is a credential: it is stored and set as usual, but no read hands it out, not even to administrators"),
         defaultValue: Joi.string().optional().label("Default Value"),
         options: Field.schemaOptions,
         defaultInputWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default Input Widget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
@@ -126,6 +128,7 @@ export default abstract class Field extends BaseCollection {
         this._protected = data?.protected ? data.protected as boolean : false;
         this.defaultValue = data?.defaultValue ? data.defaultValue : undefined;
         this._forbidden = data?.forbidden ? data.forbidden as boolean : undefined;
+        this._sensitive = data?.sensitive ? data.sensitive as boolean : undefined;
         this.unique = data?.unique ? data.unique as boolean : undefined;
         this.index = data?.index ? data.index as boolean : undefined;
         this.options = data?.options ? data.options as IField["options"] : undefined;
@@ -145,6 +148,17 @@ export default abstract class Field extends BaseCollection {
 
     public get forbidden() {
         return this._forbidden;
+    }
+
+    /**
+     * Whether the value is a credential (a password hash, an api-key secret, a refresh-token hash).
+     * It is a declaration only, read by the read mask (PermissionChecker.getNotPermittedFieldPaths)
+     * and by `stripSensitive` for the exits that skip the mask. `validate` deliberately ignores it:
+     * unlike `forbidden`, a sensitive serial must still be generated and a sensitive password still
+     * hashed, and a load for an update must keep the stored value.
+     */
+    public get sensitive() {
+        return this._sensitive;
     }
 
 
@@ -214,6 +228,7 @@ export default abstract class Field extends BaseCollection {
             unique: this.unique,
             index: this.index,
             forbidden: this._forbidden,
+            sensitive: this._sensitive,
             options: this.options,
             defaultDisplayWidget: this.defaultDisplayWidget,
             defaultInputWidget: this.defaultInputWidget,

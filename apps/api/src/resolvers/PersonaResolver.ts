@@ -116,17 +116,13 @@ class PersonaResolver {
         const personas = PersonaService.getInstance().getPersonas({skip, limit, sort, filter});
 
         // Populate
+        // The admin-only personas are for holders of the administrator grant alone
+        // (PermissionService.isAdministrator): no other Special entry stands in for it.
+        const isAdministrator = PermissionService.getInstance().isAdministrator(roles);
         const data: Array<IPersona> = [];
         for (const item of personas.data) {
             // Strip off admin persona when no permissions are set
-            const adminPermission = PermissionService.getInstance().createPermission({
-                label:"Admin", 
-                type: "allow",
-                schema: `Special`,
-                fields: ["admin"],
-                actions: ["all"]
-            });
-            if (isAdminOnlyPersona(item._hid.toString()) && !PermissionService.getInstance().permission(adminPermission, roles).hasAccess()) {
+            if (isAdminOnlyPersona(item._hid.toString()) && !isAdministrator) {
                 continue;
             }
             

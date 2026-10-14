@@ -59,6 +59,22 @@ describe('FieldSerial Tests', () => {
         expect(valid).toBeUndefined();
     });
 
+    it('draws generated secrets from Web Crypto, never from Math.random', () => {
+        const randomSpy = jest.spyOn(Math, 'random');
+        const cryptoSpy = jest.spyOn(globalThis.crypto, 'getRandomValues');
+        const field = new FieldSerial({
+            ...fieldConfiguration,
+            format: '{{generate(32;abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456789$%&/?!)}}',
+        });
+        const secret = field.validate({validationMode: ValidationMode.create});
+
+        expect(String(secret)).toMatch(/^[a-zA-Z1-9$%&/?!]{32}$/);
+        expect(cryptoSpy).toHaveBeenCalled();
+        expect(randomSpy).not.toHaveBeenCalled();
+        randomSpy.mockRestore();
+        cryptoSpy.mockRestore();
+    });
+
     it('required field should be optional on update', async () => {
         const field = new FieldSerial(fieldConfiguration);
         const valid = field.validate({validationMode: ValidationMode.update}, undefined, '100-02-22');

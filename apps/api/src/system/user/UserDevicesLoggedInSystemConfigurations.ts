@@ -31,6 +31,8 @@ export default function userDevicesLoggedInSystemConfiguration() {
             fieldType: "password",
             label: "Refresh Token",
             protected: true,
+            // A digest of the refresh token; list reads would otherwise return it.
+            sensitive: true,
         },
         protectedFields: [],
     });

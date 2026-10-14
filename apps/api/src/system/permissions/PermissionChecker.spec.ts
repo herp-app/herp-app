@@ -2,6 +2,9 @@ import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../test/ContentGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
+import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
 import PermissionChecker from "./PermissionChecker.js";
 import PermissionService from "./PermissionService.js";
 import SchemaService from "../schemas/SchemaService.js";
@@ -851,6 +854,203 @@ describe("PermissionChecker tests", () => {
             const filter = checker.getFilter();
 
             expect(filter).toEqual({fields: {status: {"$not": {$in: ["open"]}}}});
+        });
+    });
+
+    describe("Special grants", () => {
+        const flagCheck = (actions: Array<string>) => ps.schema.build(ContentGenerator.users.permission("Special__content__createdFields", actions));
+        const otherChecks = () => [
+            ps.schema.build(ContentGenerator.users.permission("System", ["read"])),
+            ps.schema.build(ContentGenerator.users.permission("App", ["install"])),
+            ps.schema.build(ContentGenerator.users.permission("Content__shop__orders", ["create"])),
+            ps.schema.build(ContentGenerator.users.permission("System__cloud", ["read"])),
+        ];
+
+        it("a non-admin Special grant counts only for its own flag with matching actions", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Special", ["create", "update"], {fields: ["content", "createdFields"]}),
+            ]));
+
+            expect(new PermissionChecker(flagCheck(["create"]), [role]).hasAccess()).toBeTruthy();
+            expect(new PermissionChecker(flagCheck(["update"]), [role]).hasAccess()).toBeTruthy();
+            expect(new PermissionChecker(flagCheck(["delete"]), [role]).hasAccess()).toBeFalsy();
+            for (const check of otherChecks()) {
+                const checker = new PermissionChecker(check, [role]);
+                expect([check.values.schema, checker.hasAccess() === true, checker.hasAccessStrict({_hid: "x"})]).toEqual([check.values.schema, false, false]);
+            }
+        });
+
+        it("the dotted field shape and a check in the Special shape name the same flag", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Special", ["create"], {fields: ["content.createdFields"]}),
+            ]));
+            const specialShapeCheck = ps.schema.build(ContentGenerator.users.permission("Special", ["create"], {fields: ["content", "createdFields"]}));
+
+            expect(new PermissionChecker(flagCheck(["create"]), [role]).hasAccess()).toBeTruthy();
+            expect(new PermissionChecker(specialShapeCheck, [role]).hasAccess()).toBeTruthy();
+            expect(new PermissionChecker(ps.schema.build(ContentGenerator.users.permission("Special__content", ["create"])), [role]).hasAccess()).toBeFalsy();
+        });
+
+        it("a denied flag denies the flag and opens nothing else", async () => {
+            const plain = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            const denied = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Special", ["create"], {type: "disallow", fields: ["content", "createdFields"]}),
+            ]));
+
+            expect(new PermissionChecker(flagCheck(["create"]), [plain, denied]).hasAccess()).toBeFalsy();
+            expect(new PermissionChecker(ps.schema.build(ContentGenerator.users.permission("System", ["read"])), [plain, denied]).hasAccess()).toBeFalsy();
+            // The other role's own rights are untouched by the denied flag.
+            expect(new PermissionChecker(ps.schema.build(ContentGenerator.users.permission("Content__shop__orders", ["create"])), [plain, denied]).hasAccess()).toBeTruthy();
+        });
+
+        it("the flat literal app manifests declare keeps working", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Special__content__createdFields", ["create"]),
+            ]));
+
+            expect(new PermissionChecker(flagCheck(["create"]), [role]).hasAccess()).toBeTruthy();
+            expect(new PermissionChecker(ps.schema.build(ContentGenerator.users.permission("Content__shop__orders", ["create"])), [role]).hasAccess()).toBeFalsy();
+        });
+
+        it("an administrator grant set to disallow makes nobody an administrator", async () => {
+            const deniedAdmin = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Special", ["all"], {type: "disallow", fields: ["admin"]}),
+            ]));
+            const admin = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
+            ]));
+
+            for (const check of otherChecks()) {
+                const checker = new PermissionChecker(check, [deniedAdmin]);
+                expect([check.values.schema, checker.hasAccess() === true, checker.hasAccessStrict({_hid: "x"})]).toEqual([check.values.schema, false, false]);
+                expect(new PermissionChecker(check, [deniedAdmin, admin]).hasAccessStrict({_hid: "x"})).toBeTruthy();
+            }
+            expect(ps.isAdministrator([deniedAdmin])).toBe(false);
+        });
+    });
+
+    describe("populated multiple references", () => {
+        const holderType = "Content__refm__holder";
+        const itemType = "Content__refm__item";
+        const secretType = "Content__refm__secret";
+
+        // One reference that may name either type (referenceMultiple) …
+        const either = (name: string): IFieldReferenceMultiple => ({
+            _hid: new HerpId("Field__referenceMultiple").toString(),
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "referenceMultiple",
+            type: "field",
+            name,
+            label: name,
+            references: [{type: itemType}, {type: secretType}],
+        });
+
+        beforeAll(() => {
+            for (const type of [itemType, secretType]) {
+                SchemaService.getInstance().setSchemaGeneric(new Schema(type).load({
+                    name: ConfigurationGenerator.fields.fieldString(),
+                    note: ConfigurationGenerator.fields.fieldString(),
+                }));
+            }
+            // … and a list of them, modelled like users.roles (a multiple with reference items).
+            const items: IFieldMultiple = {
+                _hid: new HerpId("Field__multiple").toString(),
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "multiple",
+                type: "field",
+                name: "items",
+                label: "Items",
+                items: either("items"),
+            };
+            SchemaService.getInstance().setSchemaGeneric(new Schema(holderType).load({
+                name: ConfigurationGenerator.fields.fieldString(),
+                items,
+                pick: either("pick"),
+            }));
+        });
+
+        const holder = (): IValues => ({
+            _hid: `${holderType}.1`,
+            name: "Holder",
+            items: [
+                `${itemType}.0`,
+                {_hid: `${itemType}.1`, name: "Readable", note: "visible"},
+                {_hid: `${secretType}.2`, name: "Unreadable", note: "hidden"},
+            ],
+            pick: {_hid: `${secretType}.3`, name: "Picked", note: "hidden"},
+        });
+
+        // Read rights on the holder and on items (but not their notes), none on the secret type.
+        const reader = () => test.createRole(ContentGenerator.users.role([
+            ContentGenerator.users.permission(holderType, ["all"]),
+            ContentGenerator.users.permission(itemType, ["read"]),
+            ContentGenerator.users.permission(itemType, ["read"], {type: "disallow", fields: ["note"]}),
+        ]));
+
+        const expectedPaths = [
+            ["items", "1", "note"],
+            ["items", "2", "name"],
+            ["items", "2", "note"],
+            ["pick"],
+        ];
+
+        it("checks each populated item by its own type with read; an unreadable list item keeps only its hid, an unreadable single value goes", async () => {
+            const checker = new PermissionChecker(ps.schema.build(ContentGenerator.users.permission(holderType, ["read"])), [reader()]);
+
+            expect(checker.getNotPermittedFieldPaths(holder())).toEqual(expectedPaths);
+        });
+
+        it("shows an unreadable list item as its bare hid, never null, omits an unreadable single value and leaves the input untouched", async () => {
+            const checker = new PermissionChecker(ps.schema.build(ContentGenerator.users.permission(holderType, ["read"])), [reader()]);
+            const input = holder();
+            const before = JSON.parse(JSON.stringify(input));
+
+            // The single referenceMultiple keeps the single-reference rule (MenuResolver hides a
+            // menu whose populated link was removed), so `pick` is gone rather than collapsed.
+            expect(checker.applyPermissionOnContent(input)).toEqual({
+                _hid: `${holderType}.1`,
+                name: "Holder",
+                items: [`${itemType}.0`, {_hid: `${itemType}.1`, name: "Readable"}, `${secretType}.2`],
+            });
+            expect(input).toEqual(before);
+        });
+
+        it("a write check needs only read rights on the populated items, not the write action", async () => {
+            const checker = new PermissionChecker(ps.schema.build(ContentGenerator.users.permission(holderType, ["create"])), [reader()]);
+
+            expect(checker.getNotPermittedFieldPaths(holder())).toEqual(expectedPaths);
+        });
+
+        it("judges a populated item whose _hid carries no id by that name, so an unreadable one keeps only its _hid", async () => {
+            const checker = new PermissionChecker(ps.schema.build(ContentGenerator.users.permission(holderType, ["read"])), [reader()]);
+            const content: IValues = {
+                _hid: `${holderType}.1`,
+                name: "Holder",
+                items: [
+                    {_hid: itemType, name: "Readable", note: "hidden"},
+                    {_hid: secretType, name: "Unreadable", note: "hidden"},
+                    {_hid: "6accc3dd773729725eac7894", name: "Unreadable", note: "hidden"},
+                ],
+            };
+
+            expect(checker.applyPermissionOnContent(content)).toEqual({
+                _hid: `${holderType}.1`,
+                name: "Holder",
+                items: [{_hid: itemType, name: "Readable"}, secretType, "6accc3dd773729725eac7894"],
+            });
+        });
+
+        it("bare hids stay without any rights on their types", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission(holderType, ["all"]),
+            ]));
+            const checker = new PermissionChecker(ps.schema.build(ContentGenerator.users.permission(holderType, ["read"])), [role]);
+            const content: IValues = {_hid: `${holderType}.1`, name: "Holder", items: [`${itemType}.0`, `${secretType}.2`], pick: `${secretType}.3`};
+
+            expect(checker.getNotPermittedFieldPaths(content)).toEqual([]);
+            expect(checker.applyPermissionOnContent(content)).toEqual(content);
         });
     });
 
