@@ -19,6 +19,7 @@ import useDebouncedValue from '../../../../utils/useDebouncedValue';
 import { useT } from '../../../translation/Translation';
 import getFetchPathById from '../../../../utils/getFetchPathById';
 import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
+import { isFieldInputDisabled } from '../../FieldUtils';
 
 interface IFieldReferenceMultipleModalConfiguration extends IValues {
     labelField?: string;
@@ -42,7 +43,7 @@ interface IFieldReferenceMultipleModalConfiguration extends IValues {
  */
 function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFieldReferenceMultiple, IFieldWidget<IFieldReferenceMultipleModalConfiguration>>) {
     const t = useT();
-    const { value, initialValue, field, onChange, onBlur, widget } = props;
+    const { value, initialValue, field, onChange, onBlur, widget, formConfiguration } = props;
 
     const references = (field as IFieldReferenceMultiple).references ?? [];
     const labelField = widget?.configuration?.labelField;
@@ -138,6 +139,7 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
             <Button
                 variant="outlined"
                 size="small"
+                disabled={isFieldInputDisabled(field, formConfiguration)}
                 onClick={() => setOpen(true)}
                 sx={{ textTransform: 'none', justifyContent: 'flex-start', maxWidth: '100%' }}
                 fullWidth

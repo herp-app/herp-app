@@ -6,6 +6,7 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import { getHid } from '../../../../utils/helper';
 import { useT } from '../../../translation/Translation';
 import MenuChooser from '../../../menus/MenuChooser';
+import { isFieldInputDisabled } from '../../FieldUtils';
 
 /**
  * Input widget for a `reference: { type: 'Menu' }` field. Renders the selected
@@ -17,7 +18,8 @@ import MenuChooser from '../../../menus/MenuChooser';
 export default function FieldReferenceMenu(
     props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget>,
 ) {
-    const { value, onChange, field, error, errorShow } = props;
+    const { value, onChange, field, error, errorShow, formConfiguration } = props;
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const t = useT();
     const [open, setOpen] = React.useState(false);
     const { data: menus } = useConfiguration<IMenu[]>('/menus');
@@ -35,10 +37,11 @@ export default function FieldReferenceMenu(
                 placeholder={t('No menu selected')}
                 error={!!error && errorShow}
                 helperText={errorShow ? error : undefined}
-                onClick={() => setOpen(true)}
+                disabled={disabled}
+                onClick={disabled ? undefined : () => setOpen(true)}
                 InputProps={{
                     readOnly: true,
-                    endAdornment: (
+                    endAdornment: disabled ? undefined : (
                         <InputAdornment position="end">
                             {selectedHid && (
                                 <IconButton

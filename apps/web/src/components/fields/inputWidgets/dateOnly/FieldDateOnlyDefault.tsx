@@ -5,7 +5,7 @@ import { TextField, InputAdornment } from '@mui/material';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import T, { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { isCompleteInput, useDateInputFormat } from '../../../../utils/dateFormats';
 
@@ -106,7 +106,7 @@ function FieldDateOnlyDefault(props: IFieldsInputWidgetProps<string, IFieldDateO
                     </InputAdornment>
                 )
             }}
-            disabled={(field.protected || !!field.options?.disabled) && formConfiguration.mode !== "search"}
+            disabled={isFieldInputDisabled(field, formConfiguration)}
         />
     </FieldEditedUsersDefaultWrapper>;
 }

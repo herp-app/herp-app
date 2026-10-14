@@ -206,10 +206,10 @@ export default function FieldEdit({
         const out: ISchema = {};
         for (const [k, sub] of Object.entries(fieldTypeInfo.schema)) {
             if (!allow.has(k)) continue;
-            // Display mode flags `label` / `description` as read-only context-only inputs; in
-            // 'all' mode those stay editable.
+            // Display mode shows `label` / `description` as read-only context (`options.disabled`,
+            // the flag the input widgets read); in 'all' mode those stay editable.
             if (designerMode === 'display' && DISPLAY_DISABLED_FIELDS.has(k)) {
-                out[k] = { ...sub, disabled: true } as IField;
+                out[k] = { ...sub, options: { ...(sub.options ?? {}), disabled: true } } as IField;
             } else {
                 out[k] = sub;
             }

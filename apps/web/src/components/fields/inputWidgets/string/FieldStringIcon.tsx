@@ -6,7 +6,7 @@ import ClearIcon from '@mui/icons-material/Clear';
 import React, { useState, useMemo } from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import MATERIAL_ICON_NAMES from './iconNames';
 import HtmlComment from '../../../../utils/HtmlComment';
@@ -17,7 +17,7 @@ interface IFieldStringIconConfiguration extends IValues {
 
 function FieldStringIcon(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringIconConfiguration>>) {
     const t = useT();
-    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, widget, updating } = props;
+    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, widget, formConfiguration } = props;
     const path = props.path ?? [];
     const overrideProps = getOverrides("TextField", overrides, path);
 
@@ -49,7 +49,7 @@ function FieldStringIcon(props: IFieldsInputWidgetProps<string, IFieldString, IF
             id={field._hid.toString()}
             label={widget?.configuration?.hideLabel ? null : t(field.label)}
             required={!field.optional}
-            disabled={updating && field.protected}
+            disabled={isFieldInputDisabled(field, formConfiguration)}
             error={!!(errorShow && error)}
             helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
             margin="normal"

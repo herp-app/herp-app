@@ -19,6 +19,7 @@ import { FormProvider } from "./formContext/FormContext"
 import FormWindowCloseHandler from "./formHelper/FormWindowCloseHandler"
 import { SharedDocumentVersionProvider } from "../../utils/sharedDocumentVersionContext"
 import { FormComputeBarrierProvider } from "./formContext/FormComputeBarrier"
+import { FieldReadOnlyContext } from "./fieldsLayer/FieldReadOnlyContext"
 
 type Props = {
     schema: ISchema;
@@ -133,7 +134,11 @@ export default function Form(props: Props) {
                 {collaborationId && <FormCollaborationEditorsWrapper>
                     <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
                 </FormCollaborationEditorsWrapper>}
-                <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
+                {/* A form of its own — say, a record edited from a read-only field's widget — does not
+                    inherit that field's lock (FieldReadOnlyContext): the lock is per form. */}
+                <FieldReadOnlyContext.Provider value={false}>
+                    <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
+                </FieldReadOnlyContext.Provider>
                 <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={showSaveButton} />
             </FormComputeBarrierProvider>
         </SharedDocumentVersionProvider>

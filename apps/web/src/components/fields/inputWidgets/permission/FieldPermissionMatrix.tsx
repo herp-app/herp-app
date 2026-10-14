@@ -29,6 +29,7 @@ import useConfiguration from "../../../../utils/useConfiguration";
 import useDebouncedValue from "../../../../utils/useDebouncedValue";
 import HtmlComment from "../../../../utils/HtmlComment";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
+import { isFieldInputDisabled } from "../../FieldUtils";
 import {
     applyTarget, buildMatrix, canFilter, cycleAction, cycleRow, cycleTarget, filterConditions,
     removeRowFilter, rowFilters, rowStatesCached, setRowFilter, visibleGroups,
@@ -103,7 +104,9 @@ function lineHeld(states: ReturnType<typeof rowStatesCached>): boolean {
  * controls.
  */
 export default function FieldPermissionMatrix(props: Props) {
-    const { value, onChange, field, error, errorShow } = props;
+    const { value, onChange, field, error, errorShow, formConfiguration } = props;
+    // A read-only role still shows its grants: the table stays searchable, its cells take no click.
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const t = useT();
     const { data: registered, isLoading, error: loadError } = useConfiguration<IListResponse<IRegisteredPermission>>("/permissions");
 
@@ -168,7 +171,9 @@ export default function FieldPermissionMatrix(props: Props) {
         };
     }), [columns, visibleRows, permissions]);
 
-    const commit = useCallback((next: Array<IRolePermission>) => onChange(next), [onChange]);
+    const commit = useCallback((next: Array<IRolePermission>) => {
+        if (!disabled) onChange(next);
+    }, [onChange, disabled]);
 
     const cycleCell = useCallback((row: IMatrixRow, action: string, filter: string) => {
         commit(cycleAction(permissions, row, action, filter));
@@ -354,7 +359,7 @@ export default function FieldPermissionMatrix(props: Props) {
                                     <Typography variant="caption" sx={{ fontWeight: 600 }}>{t(column.action)}</Typography>
                                     <MatrixToggle
                                         face={column.face}
-                                        disabled={!column.enabled}
+                                        disabled={disabled || !column.enabled}
                                         title={t("Apply to all visible rows")}
                                         ariaLabel={`${t(column.action)}: ${t("Apply to all visible rows")}`}
                                         onClick={() => cycleColumn(column.action)}
@@ -384,13 +389,14 @@ export default function FieldPermissionMatrix(props: Props) {
                                 states={rowStatesCached(permissions, row, columns)}
                                 onCycleCell={cycleCell}
                                 onCycleLine={cycleLine}
+                                disabled={disabled}
                                 title={<RowTitle
                                     row={row}
                                     expanded={line.expanded}
                                     fieldCount={row.fieldRows.length}
                                     visibleFieldCount={line.entry.fieldRows.length}
                                     onToggleExpanded={toggleExpanded}
-                                    onAddFilter={addFilter}
+                                    onAddFilter={disabled ? undefined : addFilter}
                                 />}
                             />;
                         }
@@ -403,7 +409,8 @@ export default function FieldPermissionMatrix(props: Props) {
                                 states={rowStatesCached(permissions, line.row, columns, line.filter)}
                                 onCycleCell={cycleCell}
                                 onCycleLine={cycleLine}
-                                title={<FilterTitle row={line.row} filter={line.filter} onEdit={editFilter} onRemove={removeFilter} />}
+                                disabled={disabled}
+                                title={<FilterTitle row={line.row} filter={line.filter} onEdit={disabled ? undefined : editFilter} onRemove={disabled ? undefined : removeFilter} />}
                             />;
                         }
                         return <MatrixLine
@@ -414,6 +421,7 @@ export default function FieldPermissionMatrix(props: Props) {
                             states={rowStatesCached(permissions, line.row, columns)}
                             onCycleCell={cycleCell}
                             onCycleLine={cycleLine}
+                            disabled={disabled}
                             title={<FieldTitle row={line.row} />}
                         />;
                     })}
@@ -529,7 +537,8 @@ const RowTitle = memo(function RowTitle(props: {
     fieldCount: number;
     visibleFieldCount: number;
     onToggleExpanded: (key: string) => void;
-    onAddFilter: (row: IMatrixRow) => void;
+    /** Absent on a read-only matrix. */
+    onAddFilter?: (row: IMatrixRow) => void;
 }) {
     const { row, expanded, fieldCount, visibleFieldCount, onToggleExpanded, onAddFilter } = props;
     const t = useT();
@@ -546,7 +555,7 @@ const RowTitle = memo(function RowTitle(props: {
             label={visibleFieldCount === fieldCount ? `${fieldCount} ${t("fields")}` : `${visibleFieldCount} / ${fieldCount} ${t("fields")}`}
             onClick={() => onToggleExpanded(row.key)}
         />}
-        {canFilter(row) && <IconButton
+        {onAddFilter && canFilter(row) && <IconButton
             size="small"
             title={t("Add a filter line: the grants on it hold for matching records only")}
             aria-label={t("Add filter")}
@@ -574,8 +583,9 @@ const FieldTitle = memo(function FieldTitle(props: { row: IMatrixRow }) {
 const FilterTitle = memo(function FilterTitle(props: {
     row: IMatrixRow;
     filter: string;
-    onEdit: (row: IMatrixRow, filter: string) => void;
-    onRemove: (row: IMatrixRow, filter: string) => void;
+    /** Absent on a read-only matrix, like onRemove. */
+    onEdit?: (row: IMatrixRow, filter: string) => void;
+    onRemove?: (row: IMatrixRow, filter: string) => void;
 }) {
     const { row, filter, onEdit, onRemove } = props;
     const t = useT();
@@ -587,8 +597,8 @@ const FilterTitle = memo(function FilterTitle(props: {
         {shown.map((condition, index) => <Chip key={index} size="small" label={condition} />)}
         {hidden > 0 && <Chip size="small" variant="outlined" label={`+${hidden}`} />}
         {conditions.length === 0 && <Chip size="small" variant="outlined" label={t("No filters")} />}
-        <IconButton size="small" onClick={() => onEdit(row, filter)} aria-label={t("Edit filter")}><EditIcon fontSize="small" /></IconButton>
-        <IconButton size="small" onClick={() => onRemove(row, filter)} aria-label={t("Remove filter line")}><DeleteOutlineIcon fontSize="small" /></IconButton>
+        {onEdit && <IconButton size="small" onClick={() => onEdit(row, filter)} aria-label={t("Edit filter")}><EditIcon fontSize="small" /></IconButton>}
+        {onRemove && <IconButton size="small" onClick={() => onRemove(row, filter)} aria-label={t("Remove filter line")}><DeleteOutlineIcon fontSize="small" /></IconButton>}
     </Stack>;
 });
 
@@ -601,8 +611,9 @@ const MatrixLine = memo(function MatrixLine(props: {
     title: ReactNode;
     onCycleCell: (row: IMatrixRow, action: string, filter: string) => void;
     onCycleLine: (row: IMatrixRow, filter: string) => void;
+    disabled: boolean;
 }) {
-    const { row, filter, columns, states, title, onCycleCell, onCycleLine } = props;
+    const { row, filter, columns, states, title, onCycleCell, onCycleLine, disabled } = props;
     const t = useT();
     const face = summaryFace(row.actions.map((action) => directOf(states[action].state)));
     const held = lineHeld(states);
@@ -614,7 +625,7 @@ const MatrixLine = memo(function MatrixLine(props: {
             <Box component="span" sx={{ display: "inline-flex", alignItems: "center", fontWeight: "inherit" }}>{title}</Box>
         </TableCell>
         <TableCell align="center" padding="checkbox">
-            <MatrixToggle face={face} ariaLabel={`${name}: ${t("Every action of the row")}`} onClick={() => onCycleLine(row, filter)} />
+            <MatrixToggle face={face} ariaLabel={`${name}: ${t("Every action of the row")}`} disabled={disabled} onClick={() => onCycleLine(row, filter)} />
         </TableCell>
         {columns.map((action) => {
             const cell = states[action];
@@ -627,6 +638,7 @@ const MatrixLine = memo(function MatrixLine(props: {
                     face={supported ? faceOfCell(cell.state) : "unsupported"}
                     title={sources}
                     ariaLabel={`${name}: ${t(action)}`}
+                    disabled={disabled}
                     onClick={() => onCycleCell(row, action, filter)}
                 />
             </TableCell>;

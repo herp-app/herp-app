@@ -8,7 +8,7 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import AddIcon from '@mui/icons-material/Add';
 import T, { useT } from '../../../translation/Translation';
 import { useCallback, useMemo, useState } from 'react';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { capitalizeFirstLetter } from '../../../../utils/helper';
 import fieldInputWidgets from '../index';
@@ -45,7 +45,8 @@ function FieldKeyValueDefault(
     props: IFieldsInputWidgetProps<KeyValueMap, IFieldKeyValue, IFieldWidget<IFieldKeyValueDefaultConfiguration>>,
 ) {
     const t = useT();
-    const { field, path, value, error, errorShow, overrides, widget, onChange } = props;
+    const { field, path, value, error, errorShow, overrides, widget, onChange, formConfiguration } = props;
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const items = (typeof field.items === 'string' ? undefined : field.items) as IField | undefined;
     const overrideProps = getOverrides('TextField', overrides, path);
 
@@ -142,6 +143,7 @@ function FieldKeyValueDefault(
                                 <TextField
                                     label={t('Key')}
                                     value={entry.key}
+                                    disabled={disabled}
                                     onChange={(e) => updateKey(index, e.target.value)}
                                     margin="normal"
                                     size="small"
@@ -154,6 +156,8 @@ function FieldKeyValueDefault(
                                         id={`${field._hid}-value-${index}`}
                                         field={{
                                             ...items,
+                                            // A read-only map hands its values read-only to their widget.
+                                            ...(disabled ? { options: { ...(items.options ?? {}), disabled: true } } : {}),
                                             label: 'Value',
                                             _hid: `${field._hid}-value-${index}`,
                                         }}
@@ -170,6 +174,7 @@ function FieldKeyValueDefault(
                                     <TextField
                                         label={t('Value')}
                                         value={entry.value ?? ''}
+                                        disabled={disabled}
                                         onChange={(e) => updateValue(index, e.target.value || null)}
                                         margin="normal"
                                         size="small"
@@ -178,7 +183,7 @@ function FieldKeyValueDefault(
                                 )}
                             </Grid>
                             <Grid item xs={1} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                {isItemRemovable(index) && (
+                                {!disabled && isItemRemovable(index) && (
                                     <IconButton
                                         className="remove-btn"
                                         data-testid="button-remove"
@@ -202,7 +207,7 @@ function FieldKeyValueDefault(
                             </Grid>
                         </Grid>
                     ))}
-                    {isAddable() && (
+                    {!disabled && isAddable() && (
                         <Button variant="outlined" startIcon={<AddIcon />} onClick={addEntry} sx={{ mt: 1 }}>
                             <T>Add entry</T>
                         </Button>

@@ -5,7 +5,8 @@ import { red } from "@mui/material/colors";
 import FieldsLayer from "../../../../forms/fieldsLayer/FieldsLayer";
 import { useFormActions, useFormField } from "../../../../forms/formContext/FormContext";
 import RemoveIcon from '@mui/icons-material/Remove';
-import { memo } from "react";
+import { memo, useContext } from "react";
+import { FieldReadOnlyContext } from '../../../../forms/fieldsLayer/FieldReadOnlyContext';
 
 type Props = {
     blockSchema : ISchema;
@@ -20,8 +21,13 @@ function FieldMultipleBlockDefaultItem(props: Props) {
     const formActions = useFormActions();
     const itemField = useFormField(pathOfItem);
     const selectedBlock = (itemField?.value as string) ?? "";
+    // Rendered by the list's own widget, so the context says whether the list is read-only.
+    const readOnly = useContext(FieldReadOnlyContext);
 
     const isItemRemovable = (index: number): boolean => {
+        if (readOnly) {
+            return false;
+        }
         if (field?.options?.min && index < field.options.min) {
             return false;
         }

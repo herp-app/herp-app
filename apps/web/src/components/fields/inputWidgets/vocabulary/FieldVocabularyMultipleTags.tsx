@@ -7,6 +7,7 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormActions } from '../../../forms/formContext/FormContext';
 import { useVocabularyTerms, type IVocabularyOption } from './useVocabularyTerms';
+import { isFieldInputDisabled } from '../../FieldUtils';
 
 interface IConfiguration extends IValues {
     /** Wording of the entry that creates a new value. */
@@ -28,9 +29,10 @@ function FieldVocabularyMultipleTags(
     const t = useT();
     const {
         field, value, schemaPath, onBlur, onFocus,
-        error, errorShow, focusingUsers, editedUsers, widget,
+        error, errorShow, focusingUsers, editedUsers, widget, formConfiguration,
     } = props;
     const path = props.path ? props.path : [];
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const formActions = useFormActions();
     const fieldValue = useMemo<Array<string>>(() => (Array.isArray(value) ? value : []), [value]);
     const [, setNumberOfElements] = useState<number>(fieldValue.length);
@@ -72,6 +74,7 @@ function FieldVocabularyMultipleTags(
                 value={values}
                 options={options}
                 loading={creating}
+                disabled={disabled}
                 disableCloseOnSelect
                 getOptionLabel={(option) => option.label}
                 isOptionEqualToValue={(option, chosen) => option.key === chosen.key}
@@ -124,7 +127,7 @@ function FieldVocabularyMultipleTags(
                         {...tagProps}
                         color="default"
                         size="small"
-                        onDelete={() => removeElement(index)}
+                        onDelete={disabled ? undefined : () => removeElement(index)}
                     />;
                 })}
                 renderInput={(params) => (

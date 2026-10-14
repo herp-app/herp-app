@@ -4,12 +4,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { evaluateNumberExpression, isPlainNumber } from './numberExpression';
 
 function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>) {
     const t = useT();
-    const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides } = props;
+    const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides, formConfiguration } = props;
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ? t("decimalSeparator") : ".";
     const path = props.path ? props.path : [];
     const overrideProps = getOverrides("TextField", overrides, path);
@@ -68,6 +68,7 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
             id={field._hid.toString()}
             label={t(field.label)}
             type="text"
+            disabled={isFieldInputDisabled(field, formConfiguration)}
             required={field.optional ? false : true}
             error={errorShow && error ? true : false}
             helperText={(errorShow && error) ? t(error, {"$min": field?.options?.min ? field.options.min : 0, "$max": field?.options?.max ? field.options.max : 9999999999}) : field.description ? t(field.description) : ""}

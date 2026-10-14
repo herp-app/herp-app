@@ -10,7 +10,7 @@ import AddIcon from "@mui/icons-material/Add";
 import T,  { useT } from '../../../translation/Translation';
 import { useCallback } from 'react';
 import { useMemo } from 'react';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { Masonry } from '@mui/lab';
 
@@ -26,7 +26,9 @@ interface IFieldMultipleDefaultConfiguration extends IValues {
 
 export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Array<unknown>, IFieldMultiple, IFieldWidget<IFieldMultipleDefaultConfiguration>>) {
     const t = useT();
-    const { field, path, value, schemaPath, error, errorShow, overrides, widget } = props;
+    const { field, path, value, schemaPath, error, errorShow, overrides, widget, formConfiguration } = props;
+    // A read-only list keeps its items; they are read-only themselves (FieldReadOnlyContext).
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const items = field.items as IField;
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);
     const formActions = useFormActions();
@@ -53,6 +55,9 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
     };
 
     const isItemRemovable = (index: number): boolean => {
+        if (disabled) {
+            return false;
+        }
         if (field?.options?.min && index < field.options.min) {
             return false;
         }
@@ -61,6 +66,9 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
     }
 
     const isAddable = (): boolean => {
+        if (disabled) {
+            return false;
+        }
         if (field?.options?.max && field.options.max === numberOfElements) {
             return false;
         }

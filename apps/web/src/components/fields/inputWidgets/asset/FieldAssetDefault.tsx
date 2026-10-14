@@ -15,6 +15,7 @@ import AssetThumb from "../../../assets/AssetThumb";
 import AssetBrowserModal from "../../../assets/AssetBrowserModal";
 import AssetViewer from "../../../assets/AssetViewer";
 import { tileSizePx, uploadAsset } from "../../../assets/assetUtils";
+import { isFieldInputDisabled } from "../../FieldUtils";
 
 type AssetValue = string | IValues | null | undefined;
 
@@ -26,7 +27,9 @@ type AssetValue = string | IValues | null | undefined;
  * — rendered by `FieldMultipleAssetDefault`, not by this widget.
  */
 function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsset, IFieldWidget>) {
-    const { value, field, onChange, onBlur, error, errorShow, editedUsers, widget } = props;
+    const { value, field, onChange, onBlur, error, errorShow, editedUsers, widget, formConfiguration } = props;
+    // A read-only field shows its file, which still opens; uploading, linking and removing go.
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const t = useT();
     const inputRef = useRef<HTMLInputElement>(null);
     const [uploadProgress, setUploadProgress] = useState<{ name: string; percent: number } | undefined>(undefined);
@@ -73,18 +76,18 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
                     <Box sx={{ position: "relative" }}>
                         <AssetThumb asset={typeof value === "object" && value ? value : hid} size={size} onClick={() => setViewerOpen(true)} />
                         {/* Top-left — the top-right corner belongs to the file-type flag. */}
-                        <IconButton
+                        {!disabled && <IconButton
                             size="small"
                             aria-label={t("Remove file")}
                             onClick={() => commit(null)}
                             sx={{ position: "absolute", top: -8, left: -8, backgroundColor: "background.paper", boxShadow: 1, zIndex: 1 }}
                         >
                             <CloseIcon fontSize="inherit" />
-                        </IconButton>
+                        </IconButton>}
                     </Box>
                 )}
 
-                {!hid && (
+                {!hid && !disabled && (
                     <Box
                         onClick={() => inputRef.current?.click()}
                         onDragOver={(event) => event.preventDefault()}
@@ -112,7 +115,7 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
                         <Typography variant="caption"><T>Upload</T></Typography>
                     </Box>
                 )}
-                {!hid && (
+                {!hid && !disabled && (
                     <Tooltip title={t("Link existing asset")}>
                         <Box
                             onClick={() => setPickerOpen(true)}

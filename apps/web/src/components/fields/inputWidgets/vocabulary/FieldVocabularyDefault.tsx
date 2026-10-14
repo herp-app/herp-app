@@ -5,6 +5,7 @@ import { useT } from '../../../translation/Translation';
 import HtmlComment from '../../../../utils/HtmlComment';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
+import { isFieldInputDisabled } from '../../FieldUtils';
 import { useVocabularyTerms, type IVocabularyOption } from './useVocabularyTerms';
 
 interface IConfiguration extends IValues {
@@ -28,7 +29,7 @@ function FieldVocabularyDefault(
     const t = useT();
     const {
         field, path, value, onChange, onBlur, onFocus,
-        error, errorShow, focusingUsers, editedUsers, widget, updating,
+        error, errorShow, focusingUsers, editedUsers, widget, formConfiguration,
     } = props;
 
     const selectedKeys = useMemo(() => (value ? [value] : []), [value]);
@@ -52,7 +53,7 @@ function FieldVocabularyDefault(
                 value={selected}
                 options={options}
                 loading={creating}
-                disabled={updating && field.protected}
+                disabled={isFieldInputDisabled(field, formConfiguration)}
                 onFocus={onFocus}
                 onBlur={() => onBlur(value, path)}
                 getOptionLabel={(option) => option.label}

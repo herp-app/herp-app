@@ -104,6 +104,7 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
             TranslateNode,
         ],
         editorState: herpStringToLexical(value),
+        editable: !disabled,
       };
 
       const fieldRef = useRef<HTMLDivElement>(null);
@@ -199,8 +200,22 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
 
                 <HistoryPlugin />
                 <OnChangePlugin onChange={onChangeTransformer} />
+                <EditablePlugin editable={!disabled} />
         </LexicalComposer>
       );
+}
+
+/**
+ * Switches the editor off while the field is disabled. The disabled FormControl only greys the
+ * frame: a contenteditable inside it keeps taking input unless the editor itself is read-only.
+ */
+function EditablePlugin({ editable }: { editable: boolean }) {
+    const [editor] = useLexicalComposerContext();
+    useEffect(() => {
+        editor.setEditable(editable);
+    }, [editor, editable]);
+
+    return null;
 }
 
 function OnChangePlugin({ onChange }: {onChange: (editorState: EditorState) => void}) {

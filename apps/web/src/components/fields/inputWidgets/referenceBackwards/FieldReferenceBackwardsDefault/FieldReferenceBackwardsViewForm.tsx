@@ -21,6 +21,7 @@ import { randomId } from '../../../../systemLogMessages/utils';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
+import { isFieldInputDisabled } from '../../../FieldUtils';
 
 
 
@@ -56,6 +57,9 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     const { addMessage } = useSystemLogMessage();
     const initialValues = useFormInitialValues();
     const formConfiguration = useFormConfiguration();
+    // A read-only list keeps the records that refer here, which still open for editing; adding,
+    // creating and removing go.
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const hid = initialValues._hid;
     const multipleField = isOfType<IFieldMultiple>(field, "items") ? field : undefined;
     const referenceField = isOfType<IFieldMultiple>(field, "items") ? field.items : field;
@@ -217,7 +221,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
                             }}
                             field={referenceField}
                             widget={widget}
-                            onRemove={(id) => {
+                            onRemove={disabled ? undefined : (id) => {
                                 saveContent(id, "remove");
                             }}
                             onEdit={widget?.configuration.editForm ? (id) => {
@@ -230,7 +234,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
                 {isLoading ? <CircularProgress color="inherit" size={20} /> : null}
             </Box>
             <FormGroup aria-label="position" row>
-                {isAddable() && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+                {!disabled && isAddable() && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
                     {widget?.configuration.selectView && <Button
                         variant="outlined"
                         size="small"

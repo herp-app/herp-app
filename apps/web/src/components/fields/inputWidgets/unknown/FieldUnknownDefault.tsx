@@ -6,6 +6,7 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import { useT } from '../../../translation/Translation';
 import HtmlComment from '../../../../utils/HtmlComment';
 import DataInput from '../../dataInputField/DataInput';
+import { isFieldInputDisabled } from '../../FieldUtils';
 
 /** Render an `unknown` value as editable text. */
 function toText(value: unknown, pretty: boolean): string {
@@ -39,7 +40,7 @@ function parseText(text: string): unknown {
  */
 function FieldUnknownDefault(props: IFieldsInputWidgetProps<unknown>) {
     const t = useT();
-    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, updating, formConfiguration } = props;
+    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, formConfiguration } = props;
     const path = props.path ? props.path : [];
 
     // Keep the raw text locally while editing so intermediate invalid JSON
@@ -48,6 +49,7 @@ function FieldUnknownDefault(props: IFieldsInputWidgetProps<unknown>) {
     const [draft, setDraft] = useState<string | null>(null);
 
     const allowDataInput = formConfiguration?.allowDataInput;
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const helperText = errorShow && error
         ? t(error)
         : field.description
@@ -72,7 +74,7 @@ function FieldUnknownDefault(props: IFieldsInputWidgetProps<unknown>) {
                 expressions={field.expressions}
                 error={errorShow && !!error}
                 required={!field.optional}
-                disabled={updating && field.protected}
+                disabled={disabled}
                 scope={formConfiguration?.dataInputScope}
                 endAdornment={focusingAdornment}
             />
@@ -85,7 +87,7 @@ function FieldUnknownDefault(props: IFieldsInputWidgetProps<unknown>) {
             id={String(field._hid)}
             label={t(field.label)}
             required={!field.optional}
-            disabled={updating && field.protected}
+            disabled={disabled}
             error={errorShow && !!error}
             helperText={helperText}
             margin="normal"

@@ -1,8 +1,9 @@
 import type { IFieldBlock, IFieldMultiple } from 'herp-types';
 import { Button, Modal, Typography, MenuList, MenuItem, ListItemText, Paper } from '@mui/material';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useContext, useState } from 'react';
 import AddIcon from "@mui/icons-material/Add";
 import T,  { useT } from '../../../../translation/Translation';
+import { FieldReadOnlyContext } from '../../../../forms/fieldsLayer/FieldReadOnlyContext';
 
 type BlockSelectorProps = {
     open?: boolean;
@@ -58,8 +59,13 @@ export default function FieldMultipleBlockDefaultSelector(props: Props) {
     const t = useT();
     const {children, field, numberOfElements, onBlockAdd} = props;
     const [openBlockSelector, setOpenBlockSelector] = useState<boolean>(false);
+    // Rendered by the list's own widget, so the context says whether the list is read-only.
+    const readOnly = useContext(FieldReadOnlyContext);
 
     const isAddable = (): boolean => {
+        if (readOnly) {
+            return false;
+        }
         if (field?.options?.max && field.options.max === numberOfElements) {
             return false;
         }
@@ -80,14 +86,14 @@ export default function FieldMultipleBlockDefaultSelector(props: Props) {
     }
 
     React.useEffect(() => {
-        // Prefill elements when minimum is set
-        if (field?.options?.min && field.options.min > numberOfElements) {
+        // Prefill elements when minimum is set (a read-only list stays as it is)
+        if (!readOnly && field?.options?.min && field.options.min > numberOfElements) {
             const differenceToFillWithElements =  field.options.min - numberOfElements;
             for (let i: number = 0; i < differenceToFillWithElements; i++) {
                 addElement();
             }
         }
-    }, [field.options?.min, numberOfElements, addElement]);
+    }, [readOnly, field.options?.min, numberOfElements, addElement]);
 
 
     return <>

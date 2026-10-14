@@ -1,6 +1,7 @@
 import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldReference, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
+import { FormValidationModes } from "herp-types";
 import type { IFormOverrides } from "../FormInterfaces";
-import React, { useCallback, useMemo } from "react";
+import React, { useCallback, useContext, useMemo } from "react";
 import { useFormActions, useFormField, useFormConfiguration, useFormDebug, useFormSchema } from "../formContext/FormContext";
 import { capitalizeFirstLetter, getHid, isOfType } from "../../../utils/helper";
 import fieldInputWidgets, { getInputWidgetById } from "../../fields/inputWidgets";
@@ -15,6 +16,8 @@ import DataInputWrapper from "./DataInputWrapper";
 import { getFieldSettingsBySchemaPath } from "../formContext/getFieldSettings";
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../../sections/admin/designer/_shared/field/useResolved";
 import resolveDataInputScope from "../../fields/dataInputField/resolveDataInputScope";
+import { isFieldInputDisabled } from "../../fields/FieldUtils";
+import { FieldReadOnlyContext } from "./FieldReadOnlyContext";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean };
@@ -98,10 +101,19 @@ type PropsRenderer = {
         ? (itemsCandidate as IField)
         : undefined;
     const resolvedItems = useResolvedField(itemsHidForResolve, itemsLoaded);
-    const field = useMemo<IField>(() => {
+    const resolvedField = useMemo<IField>(() => {
         if (!resolvedItems || !itemsHidForResolve) return baseField;
         return { ...baseField, items: resolvedItems } as IField;
     }, [baseField, resolvedItems, itemsHidForResolve]);
+    // A field inside a read-only container is read-only as well (see FieldReadOnlyContext): its
+    // widget sees the flag it reads, `options.disabled`.
+    const insideReadOnly = useContext(FieldReadOnlyContext);
+    const field = useMemo<IField>(
+        () => insideReadOnly && resolvedField && !resolvedField.options?.disabled
+            ? { ...resolvedField, options: { ...(resolvedField.options ?? {}), disabled: true } } as IField
+            : resolvedField,
+        [resolvedField, insideReadOnly],
+    );
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
     const formActions = useFormActions();
     const addPath = useSetAtom(addPathAtom);
@@ -265,6 +277,9 @@ type PropsRenderer = {
     </div>
     : null;
 
+    // The widget contract's `updating`: the form edits a saved record (see isFieldInputDisabled).
+    const updating = fieldFormConfiguration?.mode === FormValidationModes.edit;
+
     const inputWidget = <InputWidgetComponent
         {...fieldState}
         id={field._hid}
@@ -280,6 +295,7 @@ type PropsRenderer = {
         widget={effectiveWidget}
         formConfiguration={fieldFormConfiguration}
         overrides={overrides}
+        updating={updating}
     />;
 
     // Dynamic-branch content for a combined multiple widget: the decomposed
@@ -303,6 +319,7 @@ type PropsRenderer = {
                 widget={effectiveWidget}
                 formConfiguration={fieldFormConfiguration}
                 overrides={overrides}
+                updating={updating}
             />
         </DataInputWrapper>
         : undefined;
@@ -311,7 +328,10 @@ type PropsRenderer = {
 
     // `data-field-path` marks the rendered field for tools that let the user point at a field
     // (an app widget's pick mode): the path is unique per instance, the field hid is not.
-    return <Box data-field-path={path.join(".")}>
+    // The fields a read-only container holds are read-only too.
+    const subtreeReadOnly = isFieldInputDisabled(field, fieldFormConfiguration);
+
+    return <FieldReadOnlyContext.Provider value={subtreeReadOnly}><Box data-field-path={path.join(".")}>
         {useWrapper
             ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope} dynamicContent={dynamicContent}>
                 {inputWidget}
@@ -319,7 +339,7 @@ type PropsRenderer = {
             : inputWidget
         }
         {debugging}
-    </Box>
+    </Box></FieldReadOnlyContext.Provider>
 })
 
 export default React.memo(Field);

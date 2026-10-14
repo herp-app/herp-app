@@ -1,6 +1,7 @@
 import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import React, { useEffect, useRef } from 'react';
 import FieldReferenceDefault from './FieldReferenceDefault';
+import { isFieldInputDisabled } from '../../FieldUtils';
 
 const STORAGE_PREFIX = 'herp:sticky:';
 
@@ -18,13 +19,14 @@ function getStorageKey(field: IFieldReference, widget?: IFieldWidget<IFieldRefer
 }
 
 function FieldReferenceValueSticky(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceValueStickyConfiguration>>) {
-    const { value, field, onChange, widget, updating } = props;
+    const { value, field, onChange, widget, updating, formConfiguration } = props;
     const didApplySticky = useRef(false);
     const storageKey = getStorageKey(field, widget);
 
     // On mount: if no value is set and we have a sticky value, prefill it
     useEffect(() => {
-        if (didApplySticky.current || updating) return;
+        // A saved record keeps its value, and a read-only field takes no remembered one.
+        if (didApplySticky.current || updating || isFieldInputDisabled(field, formConfiguration)) return;
         didApplySticky.current = true;
 
         if (value) return;

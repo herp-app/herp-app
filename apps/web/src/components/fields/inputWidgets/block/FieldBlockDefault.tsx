@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 import T from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { applyBlockVariantInputWidgets } from './blockVariantOverrides';
 
 interface IFieldBlockDefaultConfiguration extends IValues {
@@ -16,7 +16,7 @@ interface IFieldBlockDefaultConfiguration extends IValues {
 type Props = IFieldsInputWidgetProps<string , IFieldBlock, IFieldWidget<IFieldBlockDefaultConfiguration>>;
 
 export default function FieldBlockDefault (props: Props) {
-    const { field, path, errorShow, error, onChange, onBlur, onFocus, value, editedUsers, overrides, widget} = props;
+    const { field, path, errorShow, error, onChange, onBlur, onFocus, value, editedUsers, overrides, widget, formConfiguration} = props;
     const effectiveFields = useMemo(
         () => applyBlockVariantInputWidgets(field.fields, widget?.configuration?.variants),
         [field.fields, widget?.configuration?.variants],
@@ -53,6 +53,7 @@ export default function FieldBlockDefault (props: Props) {
                 </InputLabel>
                 <Select
                     value={value ? value : ""}
+                    disabled={isFieldInputDisabled(field, formConfiguration)}
                     labelId={`${field.name}-label`}
                     onChange={changeSelectedBlock}
                     error={!!error}

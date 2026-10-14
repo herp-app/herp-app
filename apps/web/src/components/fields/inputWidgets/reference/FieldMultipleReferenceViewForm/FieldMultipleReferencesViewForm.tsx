@@ -11,7 +11,7 @@ import T,  { useT } from '../../../../translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { useCallback } from 'react';
 import { useMemo } from 'react';
-import { getOverrides } from '../../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../../FieldUtils';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import FieldMultipleReferenceViewFormItem from './FieldMultipleReferenceViewFormItem';
@@ -20,7 +20,10 @@ import ReferenceSelectionModal from '../FieldReferenceViewForm/ReferenceSelectio
 
 export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidgetProps<string[], IFieldMultiple, IFieldWidget<IFieldReferenceViewFormConfiguration>>) {
     const t = useT();
-    const { field, path, value, schemaPath, error, errorShow, overrides, widget, editedUsers } = props;
+    const { field, path, value, schemaPath, error, errorShow, overrides, widget, editedUsers, formConfiguration } = props;
+    // A read-only list keeps its records, which still open for editing; adding, replacing and
+    // removing go.
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const items = field.items as IField;
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);
     const formActions = useFormActions();
@@ -123,8 +126,8 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
                                 hid={item}
                                 widget={widget}
                                 field={field.items as IFieldReference}
-                                isRemovable={isItemRemovable(index)}
-                                onEdit={(hid) => {
+                                isRemovable={!disabled && isItemRemovable(index)}
+                                onEdit={disabled && !widget.configuration.editForm ? undefined : (hid) => {
                                     setEditHid(hid);
                                     // Editing an entry means changing it in place — open the
                                     // edit form when configured, otherwise pick a replacement.
@@ -137,7 +140,7 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
                         ))}
                     </Box>
 
-                {isAddable() && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+                {!disabled && isAddable() && <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
                     {widget.configuration.selectView && <Button
                         variant="outlined"
                         size="small"

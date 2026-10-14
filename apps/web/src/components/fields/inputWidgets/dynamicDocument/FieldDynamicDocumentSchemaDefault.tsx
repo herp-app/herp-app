@@ -23,6 +23,8 @@ import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 import { copyHerpClipboard, payloadFromPasteEvent } from '../../../../utils/herpClipboard';
 import { useSystemLogMessage } from '../../../systemLogMessages/SystemLogMessagesContext';
 import { clientMessage } from '../../../systemLogMessages/utils';
+import { isFieldInputDisabled } from '../../FieldUtils';
+import { ReadOnlyField } from '../../../forms/readOnlyFields';
 
 interface IConfiguration extends IValues {
     /** Wording of the add button, e.g. "Add attribute". */
@@ -48,6 +50,8 @@ function FieldDynamicDocumentSchemaDefault(
 ) {
     const t = useT();
     const { field, path, value, widget, onChange, onFocus, onBlur, focusingUsers, editedUsers, error, errorShow, formConfiguration } = props;
+    // A read-only manager shows its entries and their settings, and changes nothing.
+    const disabled = isFieldInputDisabled(field, formConfiguration);
 
     const schema = useMemo<ISchema>(() => (value && typeof value === 'object' ? value : {}), [value]);
     // Listed in the EXPLICIT order (`order` per entry) — never by key order,
@@ -156,8 +160,9 @@ function FieldDynamicDocumentSchemaDefault(
      * the key in place; the backend field treats it as no value anyway.
      */
     const commit = useCallback((next: ISchema) => {
+        if (disabled) return;
         onChange(next, path);
-    }, [onChange, path]);
+    }, [disabled, onChange, path]);
 
     const addEntry = useCallback((fieldType: string, label: string) => {
         const key = toKey(label, [...Object.keys(schema), ...inheritedEntries.map(([k]) => k)]);
@@ -245,6 +250,7 @@ function FieldDynamicDocumentSchemaDefault(
      * record), and what the gate refuses is reported, not silently dropped.
      */
     const handlePaste = useCallback((event: React.ClipboardEvent) => {
+        if (disabled) return;
         const payload = payloadFromPasteEvent(SCHEMA_CLIPBOARD_KIND, event);
         if (payload === undefined) return;
         event.preventDefault();
@@ -290,7 +296,7 @@ function FieldDynamicDocumentSchemaDefault(
                 variant: 'warning',
             }));
         }
-    }, [schema, allowedFieldTypes, maxFields, inheritedEntries, inheritedKeys, field.bundle, commit, addMessage, t]);
+    }, [disabled, schema, allowedFieldTypes, maxFields, inheritedEntries, inheritedKeys, field.bundle, commit, addMessage, t]);
 
     const showError = !!error && errorShow;
     const atLimit = maxFields !== undefined && entries.length >= maxFields;
@@ -377,7 +383,7 @@ function FieldDynamicDocumentSchemaDefault(
                                 row={row}
                                 selected={row.key === selectedKey}
                                 onSelect={setSelectedKey}
-                                onRemove={removeEntry}
+                                onRemove={disabled ? undefined : removeEntry}
                             />
                         ))}
                         <SortableList
@@ -390,8 +396,8 @@ function FieldDynamicDocumentSchemaDefault(
                                     row={row}
                                     selected={row.key === selectedKey}
                                     onSelect={setSelectedKey}
-                                    onRemove={removeEntry}
-                                    dragHandleProps={dragHandleProps}
+                                    onRemove={disabled ? undefined : removeEntry}
+                                    dragHandleProps={disabled ? undefined : dragHandleProps}
                                     rowRef={rowProps.ref}
                                     rowStyle={rowProps.style}
                                 />
@@ -412,7 +418,7 @@ function FieldDynamicDocumentSchemaDefault(
                             size="small"
                             startIcon={<AddIcon />}
                             onClick={() => setPickerOpen(true)}
-                            disabled={atLimit}
+                            disabled={disabled || atLimit}
                         >
                             {addLabel}
                         </Button>
@@ -431,7 +437,9 @@ function FieldDynamicDocumentSchemaDefault(
                 </Box>
 
                 <Box sx={{ flex: 1, minWidth: 260 }}>
-                    {pane}
+                    {/* The settings pane is a form of its own: it does not inherit the lock, so it
+                        sits in the read-only frame instead. */}
+                    {disabled ? <ReadOnlyField>{pane}</ReadOnlyField> : pane}
                 </Box>
             </Box>
             </TranslationProvider>

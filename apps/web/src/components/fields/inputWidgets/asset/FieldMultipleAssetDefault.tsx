@@ -16,6 +16,7 @@ import AssetThumb from "../../../assets/AssetThumb";
 import AssetBrowserModal from "../../../assets/AssetBrowserModal";
 import AssetViewer from "../../../assets/AssetViewer";
 import { tileSizePx, uploadAsset } from "../../../assets/assetUtils";
+import { isFieldInputDisabled } from "../../FieldUtils";
 
 /** The items definition rides on the multiple field — embedded IFieldAsset. */
 function itemsAssetType(field: IFieldMultiple): string {
@@ -33,7 +34,9 @@ function itemsAssetType(field: IFieldMultiple): string {
  * the multiple form actions, removal drops by index.
  */
 function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string | IValues>, IFieldMultiple, IFieldWidget>) {
-    const { value, field, error, errorShow, schemaPath, onFocus, editedUsers, widget } = props;
+    const { value, field, error, errorShow, schemaPath, onFocus, editedUsers, widget, formConfiguration } = props;
+    // A read-only list shows its files, which still open; uploading, linking and removing go.
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const t = useT();
     const path = props.path ? props.path : [];
     const formActions = useFormActions();
@@ -90,17 +93,18 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
                     <Box key={`${getHid(item)}-${index}`} sx={{ position: "relative" }}>
                         <AssetThumb asset={item} size={size} onClick={() => setViewer(item)} />
                         {/* Top-left — the top-right corner belongs to the file-type flag. */}
-                        <IconButton
+                        {!disabled && <IconButton
                             size="small"
                             aria-label={t("Remove file")}
                             onClick={() => removeElement(index)}
                             sx={{ position: "absolute", top: -8, left: -8, backgroundColor: "background.paper", boxShadow: 1, zIndex: 1 }}
                         >
                             <CloseIcon fontSize="inherit" />
-                        </IconButton>
+                        </IconButton>}
                     </Box>
                 ))}
 
+                {!disabled && <>
                 <Box
                     onClick={() => inputRef.current?.click()}
                     onDragOver={(event) => event.preventDefault()}
@@ -148,6 +152,7 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
                         <Typography variant="caption"><T>Link</T></Typography>
                     </Box>
                 </Tooltip>
+                </>}
             </Box>
 
             {active.length > 0 && (

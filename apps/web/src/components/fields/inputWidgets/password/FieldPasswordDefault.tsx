@@ -6,7 +6,7 @@ import T, { useT } from '../../../translation/Translation';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 
 interface IFieldPasswordDefaultConfiguration extends IValues {
@@ -17,6 +17,7 @@ function FieldPasswordDefault(props: IFieldsInputWidgetProps<string, IFieldStrin
     const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides } = props;
     const formConfiguration = useFormConfiguration();
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];
     const [inputOpen, setInputOpen] = useState(false);
@@ -36,6 +37,7 @@ function FieldPasswordDefault(props: IFieldsInputWidgetProps<string, IFieldStrin
             <TextField
                 id={field._hid.toString()}
                 label={t(field.label)}
+                disabled={disabled}
                 required={field.optional ? false : true}
                 error={errorShow && error ? true : false}
                 helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
@@ -80,6 +82,7 @@ function FieldPasswordDefault(props: IFieldsInputWidgetProps<string, IFieldStrin
             InputProps={{
                 endAdornment: (<React.Fragment>
                     <Button
+                        disabled={disabled}
                         onClick={() => setInputOpen(true)}
                     >
                         <T>Change</T>

@@ -10,8 +10,9 @@ interface Props {
     selected: boolean;
     onSelect: (key: string) => void;
     /** Deletes an own entry — for a refined row that MEANS reset to inherited
-     *  (the own entry under the shared key goes, the inherited one shows again). */
-    onRemove: (key: string) => void;
+     *  (the own entry under the shared key goes, the inherited one shows again).
+     *  Absent on a read-only manager. */
+    onRemove?: (key: string) => void;
     /** Set for SORTABLE rows (own entries): spread onto the drag handle so
      *  the rest of the row stays freely clickable. */
     dragHandleProps?: HTMLAttributes<HTMLElement>;
@@ -25,7 +26,7 @@ interface Props {
  *  nothing of its own to delete). */
 function EntryRow({ row, selected, onSelect, onRemove, dragHandleProps, rowRef, rowStyle }: Props) {
     const t = useT();
-    const removable = !row.inherited || row.refined;
+    const removable = !!onRemove && (!row.inherited || row.refined);
 
     return (
         <ListItemButton ref={rowRef} style={rowStyle} selected={selected} onClick={() => onSelect(row.key)}>
@@ -54,7 +55,7 @@ function EntryRow({ row, selected, onSelect, onRemove, dragHandleProps, rowRef, 
                 <Tooltip title={row.inherited ? t('Reset to inherited') : t('Remove')}>
                     <IconButton
                         size="small"
-                        onClick={(event) => { event.stopPropagation(); onRemove(row.key); }}
+                        onClick={(event) => { event.stopPropagation(); onRemove?.(row.key); }}
                     >
                         <DeleteIcon fontSize="small" />
                     </IconButton>

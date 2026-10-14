@@ -4,7 +4,7 @@ import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 
 interface IFieldStringMultilineConfiguration extends IValues {
     minRows?: number;
@@ -14,7 +14,7 @@ interface IFieldStringMultilineConfiguration extends IValues {
 
 function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringMultilineConfiguration>>) {
     const t = useT();
-    const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, widget, overrides } = props;
+    const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, widget, overrides, formConfiguration } = props;
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];
     const overrideProps = getOverrides("TextField", overrides, path);
@@ -36,6 +36,7 @@ function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldStrin
     
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <TextField
+            disabled={isFieldInputDisabled(field, formConfiguration)}
             id={field._hid.toString()}
             label={t(field.label)}
             required={field.optional ? false : true}

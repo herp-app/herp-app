@@ -9,7 +9,7 @@ import { useTheme } from '@mui/material/styles';
 import * as Colors from '@mui/material/colors';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import HtmlComment from '../../../../utils/HtmlComment';
 
@@ -55,7 +55,7 @@ function resolveColorToHex(color: string | undefined | null, palette: { primary:
 
 function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringColorConfiguration>>) {
     const t = useT();
-    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, widget, updating } = props;
+    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, widget, formConfiguration } = props;
     const path = props.path ?? [];
     const overrideProps = getOverrides("TextField", overrides, path);
     const theme = useTheme();
@@ -115,7 +115,7 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
             id={field._hid.toString()}
             label={widget?.configuration?.hideLabel ? null : t(field.label)}
             required={!field.optional}
-            disabled={updating && field.protected}
+            disabled={isFieldInputDisabled(field, formConfiguration)}
             error={!!(errorShow && error)}
             helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
             margin="normal"

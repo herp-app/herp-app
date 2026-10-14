@@ -3,7 +3,7 @@ import { InputAdornment, MenuItem, Select, TextField, Typography } from '@mui/ma
 import React, { useRef, useState } from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { enumerationItemText } from '../../enumerationItemText';
 import { evaluateNumberExpression, isPlainNumber } from '../number/numberExpression';
 
@@ -11,7 +11,8 @@ type MeasureField = IFieldMeasure & { fields?: { unit?: IFieldEnumeration } };
 
 function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, MeasureField, IFieldWidget<IValues>>) {
     const t = useT();
-    const { value, field, onChange, error, errorShow, editedUsers, overrides } = props;
+    const { value, field, onChange, error, errorShow, editedUsers, overrides, formConfiguration } = props;
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const path = props.path ? props.path : [];
     const overrideProps = getOverrides("TextField", overrides, path);
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ? t("decimalSeparator") : ".";
@@ -137,6 +138,7 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
             ) : (
                 <Select
                     variant="standard"
+                    disabled={disabled}
                     disableUnderline
                     displayEmpty
                     inputProps={{ tabIndex: -1 }}
@@ -164,6 +166,7 @@ function FieldMeasureDefault(props: IFieldsInputWidgetProps<IMeasureValue, Measu
             fullWidth
             label={t(field.label)}
             value={amountText}
+            disabled={disabled}
             required={field.optional ? false : true}
             error={errorShow && error ? true : false}
             helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}

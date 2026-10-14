@@ -19,6 +19,7 @@ import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
 import { fillValuesFromItem, parseFillFields, withoutFallbackConditions } from '../referenceWidgetHelpers';
+import { isFieldInputDisabled } from '../../../FieldUtils';
 
 export interface ReferenceOption {
     name: string;
@@ -39,7 +40,10 @@ export interface IFieldReferenceViewFormConfiguration extends IValues {
 
 function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceViewFormConfiguration>>) {
     const t = useT();
-    const {value, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, widget, path } = props;
+    const {value, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, widget, path, formConfiguration } = props;
+    // A read-only reference keeps its record, which still opens for editing; picking another or
+    // creating one goes.
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     // Which configured action the modal opens on; undefined keeps it closed.
     // Set directly by the per-action buttons so the modal's chooser step is skipped.
     const [openAction, setOpenAction] = React.useState<"selectView" | "createForm" | "editForm" | undefined>(undefined);
@@ -158,7 +162,7 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
             </Box>
 
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 1 }}>
-                {widget.configuration.selectView && <Button
+                {!disabled && widget.configuration.selectView && <Button
                     variant="outlined"
                     size="small"
                     startIcon={<PlaylistAddCheckIcon />}
@@ -176,7 +180,7 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
                 >
                     <T replace={{"%title%": t(entityLabel)}}>Edit %title%</T>
                 </Button>}
-                {widget.configuration.createForm && <Button
+                {!disabled && widget.configuration.createForm && <Button
                     variant="outlined"
                     size="small"
                     startIcon={<NoteAddIcon />}

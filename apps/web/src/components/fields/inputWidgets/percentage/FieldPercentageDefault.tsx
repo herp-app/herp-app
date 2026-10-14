@@ -3,7 +3,7 @@ import { InputAdornment, TextField } from '@mui/material';
 import React, { useRef, useState } from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { evaluateNumberExpression, isPlainNumber } from '../number/numberExpression';
 
 /** Fraction (stored) → percent (typed), trimmed of binary-float noise. */
@@ -18,7 +18,7 @@ function toFraction(percent: number): number {
 
 function FieldPercentageDefault(props: IFieldsInputWidgetProps<number, IFieldPercentage, IFieldWidget<IValues>>) {
     const t = useT();
-    const { value, field, onChange, error, errorShow, editedUsers, overrides } = props;
+    const { value, field, onChange, error, errorShow, editedUsers, overrides, formConfiguration } = props;
     const path = props.path ? props.path : [];
     const overrideProps = getOverrides("TextField", overrides, path);
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ? t("decimalSeparator") : ".";
@@ -70,6 +70,7 @@ function FieldPercentageDefault(props: IFieldsInputWidgetProps<number, IFieldPer
             fullWidth
             label={t(field.label)}
             value={percentText}
+            disabled={isFieldInputDisabled(field, formConfiguration)}
             required={field.optional ? false : true}
             error={errorShow && error ? true : false}
             helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}

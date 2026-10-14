@@ -7,7 +7,7 @@ import { widgetsAtom, setWidgetAtom } from '../../../../app/AppContext';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { evaluate } from 'mathjs';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { evaluateNumberExpression } from './numberExpression';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 
@@ -25,7 +25,8 @@ interface IFieldNumberUnitsConfiguration extends IValues {
 
 function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, IFieldWidget<IFieldNumberUnitsConfiguration>>) {
     const t = useT();
-    const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, widget, overrides } = props;
+    const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, widget, overrides, formConfiguration } = props;
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ?  t("decimalSeparator") : ".";
     const defaultDecimalPlaces = 4;
     const [fieldValue, setFieldValue] = useState<string>((value === null || value === undefined) ? "" : value.toString().replace(".", decimalSeparator));
@@ -152,6 +153,7 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
     if (widget?.configuration?.default) {
         adornments.endAdornment = <InputAdornment position="end">
             <Select
+                disabled={disabled}
                 value={selectedUnit.label}
                 label="Age"
                 onChange={changeUnit}
@@ -169,6 +171,7 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
         <TextField
             id={field._hid.toString()}
             label={t(field.label)}
+            disabled={disabled}
             required={field.optional ? false : true}
             error={errorShow && error ? true : false}
             helperText={errorShow && error ? t(error, {"$min": field?.options?.min ? field.options.min : 0, "$max": field?.options?.max ? field.options.max : 9999999999}) : field.description}

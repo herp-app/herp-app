@@ -6,6 +6,7 @@ import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import T, { useT } from '../../../translation/Translation';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 import { applyBlockVariantInputWidgets } from './blockVariantOverrides';
+import { isFieldInputDisabled } from '../../FieldUtils';
 
 interface IFieldBlockButtonGroupConfiguration extends IValues {
     /** Per-variant input-widget override. See `blockVariantOverrides.ts`. */
@@ -31,7 +32,7 @@ type TooltipToggleButtonProps = ToggleButtonProps & {
 
 export default function FieldBlockButtonGroup (props: Props) {
     const t = useT();
-    const { field, path, errorShow, error, onChange, value, editedUsers, overrides, widget} = props;
+    const { field, path, errorShow, error, onChange, value, editedUsers, overrides, widget, formConfiguration} = props;
     const effectiveFields = useMemo(
         () => applyBlockVariantInputWidgets(field.fields, widget?.configuration?.variants),
         [field.fields, widget?.configuration?.variants],
@@ -47,6 +48,7 @@ export default function FieldBlockButtonGroup (props: Props) {
                     <ToggleButtonGroup
                         color="primary"
                         value={value ? value : ""}
+                        disabled={isFieldInputDisabled(field, formConfiguration)}
                         exclusive
                         onChange={changeSelectedBlock}
                         size="small"

@@ -11,6 +11,7 @@ import T, { useT } from "../../../translation/Translation";
 import { getHid, isValidHid, parseContentType } from "../../../../utils/helper";
 import useConfiguration from "../../../../utils/useConfiguration";
 import HtmlComment from "../../../../utils/HtmlComment";
+import { isFieldInputDisabled } from "../../FieldUtils";
 
 interface IFieldFilterChipsConfiguration extends IValues {
     _hid: "";
@@ -25,6 +26,7 @@ type Props = IFieldsInputWidgetProps<string | null, IFieldFilter, IFieldWidget<I
  */
 function FieldFilterChips(props: Props) {
     const { value, field, onChange, path, formConfiguration } = props;
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const t = useT();
     const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -178,7 +180,7 @@ function FieldFilterChips(props: Props) {
                     key={chip.key}
                     label={chip.label}
                     size="small"
-                    {...(chip.deletable ? { onDelete: () => handleRemoveChip(chip.key) } : {})}
+                    {...(chip.deletable && !disabled ? { onDelete: () => handleRemoveChip(chip.key) } : {})}
                 />
             ))}
 
@@ -186,9 +188,9 @@ function FieldFilterChips(props: Props) {
                 <Chip label={<T>{"No filters"}</T>} size="small" variant="outlined" />
             )}
 
-            <IconButton size="small" onClick={() => setDialogOpen(true)}>
+            {!disabled && <IconButton size="small" onClick={() => setDialogOpen(true)}>
                 <Edit fontSize="small" />
-            </IconButton>
+            </IconButton>}
 
             <Modal
                 open={dialogOpen}

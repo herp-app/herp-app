@@ -6,12 +6,13 @@ import Autocomplete from '@mui/material/Autocomplete';
 import Chip from '@mui/material/Chip';
 import { useT } from '../../../translation/Translation';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 
 function FieldMultipleStringDefault(props: IFieldsInputWidgetProps<Array<string>, IFieldString>) {
     const t = useT();
-    const {  value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, overrides } = props;
+    const {  value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, overrides, formConfiguration } = props;
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const fieldValue: Array<string> = useMemo(() => (value === undefined || value === null) ? [] : value, [value]);
     const path = props.path ? props.path : [];
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
@@ -50,9 +51,10 @@ function FieldMultipleStringDefault(props: IFieldsInputWidgetProps<Array<string>
             options={emptyOptions}
             value={fieldValue}
             freeSolo
+            disabled={disabled}
             renderTags={(value: readonly string[], getTagProps) => value.map((option: string, index: number) => {
                 const { key, ...tagProps } = getTagProps({ index });
-                return <Chip key={key} {...tagProps} variant="outlined" label={option} onDelete={() => { removeElement(index)}} />;
+                return <Chip key={key} {...tagProps} variant="outlined" label={option} onDelete={disabled ? undefined : () => { removeElement(index)}} />;
             })}
             renderInput={(params) => (
                 <TextField 

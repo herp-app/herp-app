@@ -67,7 +67,7 @@ function stopInput(event: React.SyntheticEvent): void {
  * override, a field design) to the element it places, which is this frame; they are passed on
  * to the field inside.
  */
-function ReadOnlyField({ children, ...placement }: { children: React.ReactElement } & Record<string, unknown>): React.ReactElement {
+export function ReadOnlyField({ children, ...placement }: { children: React.ReactElement } & Record<string, unknown>): React.ReactElement {
     return <Box
         component="fieldset"
         disabled

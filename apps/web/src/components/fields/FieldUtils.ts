@@ -32,8 +32,12 @@ export function getOverrides<K extends Keys>(type: K, overrides: IFormOverrides 
 /**
  * Whether an input widget renders its field read-only: the field is flagged `options.disabled`,
  * by its configuration or by the loaded record for a viewer who may read but not change it
- * (see `withReadOnlyFields`). A search form keeps the field usable.
+ * (see `withReadOnlyFields`), or it is write-once (`protected`) and the form edits a saved record
+ * — the server keeps a protected value once it is set, a create form still sets it. A search form
+ * keeps the field usable.
  */
-export function isFieldInputDisabled(field: Pick<IField, "options">, formConfiguration: IFormState["formConfiguration"] | undefined): boolean {
-    return !!field.options?.disabled && formConfiguration?.mode !== FormValidationModes.search;
+export function isFieldInputDisabled(field: Pick<IField, "options" | "protected">, formConfiguration: IFormState["formConfiguration"] | undefined): boolean {
+    const mode = formConfiguration?.mode;
+    if (mode === FormValidationModes.search) return false;
+    return !!field.options?.disabled || (!!field.protected && mode === FormValidationModes.edit);
 }

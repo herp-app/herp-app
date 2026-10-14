@@ -4,13 +4,13 @@ import { InputAdornment, FormControl, InputLabel, Select, MenuItem, FormHelperTe
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 import T from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 
 
 type Props = IFieldsInputWidgetProps<string , IFieldBlock>;
 
 export default function FieldBlockDropDown (props: Props) {
-    const { field, path, errorShow, error, onChange, onBlur, onFocus, value, editedUsers, overrides} = props;
+    const { field, path, errorShow, error, onChange, onBlur, onFocus, value, editedUsers, overrides, formConfiguration} = props;
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
     const overrideProps = getOverrides("SelectField", overrides, path);
 
@@ -49,6 +49,7 @@ export default function FieldBlockDropDown (props: Props) {
                     </InputLabel>
                     <Select
                         value={value ? value : overrideProps?.placeholder ? overrideProps.placeholder : ""}
+                        disabled={isFieldInputDisabled(field, formConfiguration)}
                         labelId={`${field.name}-label`}
                         onChange={changeSelectedBlock}
                         error={!!error}

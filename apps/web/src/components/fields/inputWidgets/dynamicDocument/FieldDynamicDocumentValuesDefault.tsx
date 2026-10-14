@@ -18,6 +18,7 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
+import { isFieldInputDisabled } from '../../FieldUtils';
 
 interface IConfiguration extends IValues {
     /** Shown while the reference that carries the schema is still empty. */
@@ -64,6 +65,8 @@ function FieldDynamicDocumentValuesDefault(
 ) {
     const t = useT();
     const { field, path, value, widget, onChange, onFocus, onBlur, focusingUsers, editedUsers, error, errorShow, formConfiguration } = props;
+    // A read-only map shows its values read-only and writes nothing itself: no prefill, no restore.
+    const disabled = isFieldInputDisabled(field, formConfiguration);
 
     const { referenceField, schemaField } = field.schemaSource ?? { referenceField: '', schemaField: '' };
 
@@ -120,6 +123,11 @@ function FieldDynamicDocumentValuesDefault(
         // endpoint already sorts, but key order is not something to rely on.
         return Object.keys(effective).length > 0 ? sortSchema(effective) : undefined;
     }, [resolved]);
+    /** The embedded form's schema: every field read-only while this map is (a form of its own does not inherit it). */
+    const formSchema = useMemo<ISchema | undefined>(() => {
+        if (!schema || !disabled) return schema;
+        return Object.fromEntries(Object.entries(schema).map(([key, entry]) => [key, { ...entry, options: { ...(entry.options ?? {}), disabled: true } }])) as ISchema;
+    }, [schema, disabled]);
 
     /**
      * What the embedded form currently reflects — set when we seed it and again
@@ -148,7 +156,7 @@ function FieldDynamicDocumentValuesDefault(
     }
 
     const handleChange = useCallback((values: IValues) => {
-        if (!schema) return;
+        if (!schema || disabled) return;
         // Only keys the resolved schema declares — the form echoes seeded keys
         // (`_hid` among them), which have no business in the stored values.
         const next: Record<string, unknown> = {};
@@ -162,7 +170,7 @@ function FieldDynamicDocumentValuesDefault(
         // collaboration document re-validates, which drops the key and
         // desynchronises every client from then on.
         onChange(next, path);
-    }, [schema, onChange, path]);
+    }, [disabled, schema, onChange, path]);
 
     // ------------------------------------------------------------------
     // Prefill: while this field is still empty, a second sibling reference
@@ -249,7 +257,7 @@ function FieldDynamicDocumentValuesDefault(
      *  Without a key: all of them (the fieldset chain); with one: just that
      *  attribute (the per-row chain). */
     const restoreFromSource = useCallback((key?: string) => {
-        if (!sourceDefaults) return;
+        if (!sourceDefaults || disabled) return;
         const next = { ...withoutHid(value ?? ({ _hid: '' } as IValues)) };
         for (const [entryKey, entry] of Object.entries(sourceDefaults)) {
             if (key !== undefined && entryKey !== key) continue;
@@ -258,7 +266,7 @@ function FieldDynamicDocumentValuesDefault(
         // Committed like the prefill: up through the outer form, echoed back,
         // re-seeding the embedded form (see the seed block above).
         onChange(next, path);
-    }, [sourceDefaults, value, onChange, path]);
+    }, [disabled, sourceDefaults, value, onChange, path]);
 
     /**
      * Wraps each embedded form row with ITS chain state, so a deviation is
@@ -281,7 +289,7 @@ function FieldDynamicDocumentValuesDefault(
                     </Tooltip>
                 ) : (
                     <Tooltip title={t('Deviates from the referenced record — click to restore this value.')}>
-                        <IconButton size="small" sx={{ p: 0.25 }} onClick={() => restoreFromSource(key)}>
+                        <IconButton size="small" sx={{ p: 0.25 }} disabled={disabled} onClick={() => restoreFromSource(key)}>
                             <LinkOffIcon fontSize="small" sx={{ color: 'action.active' }} />
                         </IconButton>
                     </Tooltip>
@@ -292,6 +300,7 @@ function FieldDynamicDocumentValuesDefault(
     }, [sourceDefaults, value, restoreFromSource, t]);
 
     useEffect(() => {
+        if (disabled) return;
         // Only settled, fresh data: a failed fetch simply skips the prefill
         // (never degrades the widget), an in-flight one may still serve a
         // stale cache entry — both leave `sourceDefaults` undefined.
@@ -324,7 +333,7 @@ function FieldDynamicDocumentValuesDefault(
         // `value` re-runs the guards when the outer value changes (the commit
         // echo, a collaborator's edit); the effect reads the fresher
         // `appliedRef` instead of the prop itself.
-    }, [sourceDefaults, prefillSourceHid, isFetching, onChange, path, value]);
+    }, [disabled, sourceDefaults, prefillSourceHid, isFetching, onChange, path, value]);
 
     // ------------------------------------------------------------------
     // Schema defaults: the embedded form seeds them for a NEW record, but a
@@ -344,6 +353,7 @@ function FieldDynamicDocumentValuesDefault(
     const committedDefaultsRef = useRef<string | undefined>(undefined);
 
     useEffect(() => {
+        if (disabled) return;
         if (!schema || !schemaDefaults) return;
         // A configured prefill takes precedence: wait for it, and stand back
         // when it has values to offer.
@@ -359,7 +369,7 @@ function FieldDynamicDocumentValuesDefault(
         // recorded as our own: its echo must not re-seed (remount) the form.
         appliedRef.current = defaults as IValues;
         onChange(defaults, path);
-    }, [schema, schemaDefaults, resolvedSchemaDefaults, prefillUrl, prefillFetching, sourceDefaults, seedKey, incoming, onChange, path]);
+    }, [disabled, schema, schemaDefaults, resolvedSchemaDefaults, prefillUrl, prefillFetching, sourceDefaults, seedKey, incoming, onChange, path]);
 
     const showError = !!error && errorShow;
 
@@ -385,7 +395,7 @@ function FieldDynamicDocumentValuesDefault(
                     )}
                     {linkedToSource === false && (
                         <Tooltip title={t('Deviating from the referenced record — click to restore its values.')}>
-                            <IconButton size="small" sx={{ p: 0.25 }} onClick={() => restoreFromSource()}>
+                            <IconButton size="small" sx={{ p: 0.25 }} disabled={disabled} onClick={() => restoreFromSource()}>
                                 <LinkOffIcon fontSize="small" sx={{ color: 'action.active' }} />
                             </IconButton>
                         </Tooltip>
@@ -430,7 +440,7 @@ function FieldDynamicDocumentValuesDefault(
                         key={`${seedKey}#${seedRef.current.revision}`}
                         name={`dynamicValues_${path.join('_')}`}
                         hid={`Field__dynamicDocumentValues.values.${path.join('_')}`}
-                        schema={schema}
+                        schema={formSchema ?? schema}
                         values={seedRef.current.values}
                         applySchemaDefaults={!isExistingRecord}
                         onChange={handleChange}

@@ -4,6 +4,7 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormField } from '../../../forms/formContext/FormContext';
 import { useT } from '../../../translation/Translation';
+import { isFieldInputDisabled } from '../../FieldUtils';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { getHid, isValidHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
@@ -26,7 +27,7 @@ interface IFieldSelectorConfiguration extends IValues {
  */
 function FieldStringFieldSelector(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldSelectorConfiguration>>) {
     const t = useT();
-    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, widget, updating } = props;
+    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, widget, formConfiguration } = props;
     const path = props.path ?? [];
 
     // `entityField` (widget config) names the field holding the entity reference.
@@ -44,7 +45,7 @@ function FieldStringFieldSelector(props: IFieldsInputWidgetProps<string, IFieldS
         ? Object.entries(entity.fields).map(([key, f]) => ({ key, label: (f as IField)?.label || key }))
         : [];
 
-    const disabled = (updating && field.protected) || !isValidHid(entityHid);
+    const disabled = isFieldInputDisabled(field, formConfiguration) || !isValidHid(entityHid);
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldStringFieldSelector" />

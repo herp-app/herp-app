@@ -3,7 +3,7 @@ import { InputAdornment, FormControl, FormLabel, FormControlLabel, FormGroup, Ch
 import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import T,  { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 
 interface IFieldBooleanDefaultConfiguration extends IValues {
     hideLabel?: boolean;
@@ -11,7 +11,8 @@ interface IFieldBooleanDefaultConfiguration extends IValues {
 
 function FieldBooleanDefault(props: IFieldsInputWidgetProps<boolean, IFieldBoolean, IFieldWidget<IFieldBooleanDefaultConfiguration>>) {
     const t = useT();
-    const {  value, field, onChange, error, errorShow, onBlur, editedUsers, overrides, path, widget } = props;
+    const {  value, field, onChange, error, errorShow, onBlur, editedUsers, overrides, path, widget, formConfiguration } = props;
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const fieldValue: boolean = (value === null || value === undefined) ? field.defaultValue ? !!field.defaultValue : false : value;
     const overrideProps = getOverrides("TextField", overrides, path);
     
@@ -37,6 +38,7 @@ function FieldBooleanDefault(props: IFieldsInputWidgetProps<boolean, IFieldBoole
                 value="end"
                 control={<Checkbox 
                     color="primary" 
+                    disabled={disabled}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) => { onChange(!fieldValue); onBlur(!fieldValue) }}
                     checked={fieldValue}
                     {...overrides?.props?.CheckBox ? overrides.props.CheckBox : {}}

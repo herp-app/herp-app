@@ -60,10 +60,10 @@ export default function ReferenceBackwardsItem(props: Props) {
             <EditIcon />
         </IconButton>}
 
-        <IconButton
+        {onRemove && <IconButton
             data-testid="button-remove"
             aria-label="Remove"
-            onClick={() => { if(onRemove) onRemove(item.value); }}
+            onClick={() => onRemove(item.value)}
             size="small"
             sx={{
                 fontSize: 2,
@@ -79,6 +79,6 @@ export default function ReferenceBackwardsItem(props: Props) {
             }}
         >
             <DeleteIcon />
-        </IconButton>
+        </IconButton>}
     </Box>
 }

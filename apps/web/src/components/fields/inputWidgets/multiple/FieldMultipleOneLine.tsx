@@ -10,7 +10,7 @@ import AddIcon from "@mui/icons-material/Add";
 import T,  { useT } from '../../../translation/Translation';
 import { useCallback } from 'react';
 import { useMemo } from 'react';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { styled } from "@mui/material/styles";
 
 
@@ -40,7 +40,9 @@ interface IFieldMultipleOneLineConfiguration extends IValues {
 
 export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Array<unknown>, IFieldMultiple, IFieldWidget<IFieldMultipleOneLineConfiguration>>) {
     const t = useT();
-    const { field, path, value, schemaPath, error, errorShow, overrides } = props;
+    const { field, path, value, schemaPath, error, errorShow, overrides, formConfiguration } = props;
+    // A read-only list keeps its items; they are read-only themselves (FieldReadOnlyContext).
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const items = field.items as IField;
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);
     const [multipleSchema, setMultipleSchema] = useState<ISchema>({});
@@ -67,16 +69,19 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
 
 
     React.useEffect(() => {
-        // Prefill elements when minimum is set
-        if (field?.options?.min && field.options.min > numberOfElements) {
+        // Prefill elements when minimum is set (a read-only list stays as it is)
+        if (!disabled && field?.options?.min && field.options.min > numberOfElements) {
             const differenceToFillWithElements =  field.options.min - numberOfElements;
             for (let i: number = 0; i < differenceToFillWithElements; i++) {
                 addElement();
             }
         }
-    }, [field.options?.min, numberOfElements, addElement]);
+    }, [disabled, field.options?.min, numberOfElements, addElement]);
 
     const isItemRemovable = (index: number): boolean => {
+        if (disabled) {
+            return false;
+        }
         if (field?.options?.min && index < field.options.min) {
             return false;
         }
@@ -85,6 +90,9 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
     }
 
     const isAddable = (): boolean => {
+        if (disabled) {
+            return false;
+        }
         if (field?.options?.max && field.options.max === numberOfElements) {
             return false;
         }

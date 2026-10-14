@@ -4,13 +4,13 @@ import LocalPhoneOutlinedIcon from '@mui/icons-material/LocalPhoneOutlined';
 import React from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import HtmlComment from '../../../../utils/HtmlComment';
 
 function FieldPhoneDefault(props: IFieldsInputWidgetProps<string, IFieldPhone, IFieldWidget<IValues>>) {
     const t = useT();
-    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, updating } = props;
+    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, formConfiguration } = props;
     const fieldValue: string = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];
     const overrideProps = getOverrides("TextField", overrides, path);
@@ -21,7 +21,7 @@ function FieldPhoneDefault(props: IFieldsInputWidgetProps<string, IFieldPhone, I
             id={field._hid.toString()}
             label={t(field.label)}
             required={!field.optional}
-            disabled={updating && field.protected}
+            disabled={isFieldInputDisabled(field, formConfiguration)}
             error={errorShow && !!error}
             helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}
             margin="normal"

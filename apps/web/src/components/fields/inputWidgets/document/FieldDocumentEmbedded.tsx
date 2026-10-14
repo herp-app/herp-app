@@ -5,6 +5,7 @@ import React, { useEffect, useMemo, useRef } from 'react';
 import LayoutEmbedded from '../../../layout/LayoutEmbedded';
 import { getHid } from '../../../../utils/helper';
 import _ from 'lodash';
+import { isFieldInputDisabled } from '../../FieldUtils';
 
 type MessageDataChange = {id: string, type: "dataChange", values: [{value: IValues, path: FieldPath}], };
 type MessageDataRequest = { id: string, type: "dataRequest"}
@@ -19,7 +20,9 @@ type Props = IFieldsInputWidgetProps<{[key: string]: unknown}, IFieldDocument, I
 
 
 function FieldDocumentEmbedded (props: Props) {
-    const { field, path, widget, onChange, value } = props;
+    const { field, path, widget, onChange, value, formConfiguration } = props;
+    // The embedded page cannot be switched off; what it reports for a read-only document is ignored.
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const layoutEmbeddedId = useMemo<string>(() => getHid(widget.configuration.layoutEmbedded), [widget.configuration.layoutEmbedded]);
     const iframe = useRef<HTMLIFrameElement>(null);
 
@@ -47,6 +50,7 @@ function FieldDocumentEmbedded (props: Props) {
             
             switch (e.data.type) {
                 case "dataChange":
+                    if (disabled) break;
                     let documentValue = {};
                     for (const fieldValue of e.data.values) {
                         if (fieldValue) {

@@ -14,7 +14,7 @@ import { useT } from '../../../translation/Translation';
 import UserAvatar from '../../../user/UserAvatar';
 import { useAtomValue } from 'jotai';
 import { userAtom } from '../../../user/UserContext';
-import { getOverrides } from '../../FieldUtils';
+import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { showOnlyHumanUsersAtom } from '../../../../app/AppContext';
 import { isHumanUser } from '../../../../utils/userTypes';
 
@@ -25,6 +25,7 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     const t = useT();
     const {value, field, schemaPath, error, errorShow, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration } = props;
     const isMultiple = props.field.fieldType === "multiple";
+    const disabled = isFieldInputDisabled(field, formConfiguration);
     const [open, setOpen] = React.useState(false);
     const [fieldValue, setFieldValue] = React.useState<Array<IUser>>([]);
     const overrideProps = getOverrides("TextField", overrides, path);
@@ -168,7 +169,7 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
                                 <FieldFocusingUsers focusing={focusingUsers} />
                             </InputAdornment>
                             {adornments.endAdornment}
-                            {!fieldValue.find(values => values._hid === getHid(currentUser)) && !(field.protected || !!field.options?.disabled) && <Chip size="small" label={t("Assign Me")} onClick={assignMe} />}
+                            {!fieldValue.find(values => values._hid === getHid(currentUser)) && !disabled && <Chip size="small" label={t("Assign Me")} onClick={assignMe} />}
                             {isLoading ? <CircularProgress color="inherit" size={20} /> : null}
                             {params.InputProps.endAdornment}
                         </React.Fragment>
@@ -190,12 +191,12 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
                         key={key}
                         avatar={<UserAvatar user={option} />}
                         label={option.realName}
-                        onDelete={isMultiple && !(field.protected || !!field.options?.disabled) ? () => { removeElement(index)} : undefined}
+                        onDelete={isMultiple && !disabled ? () => { removeElement(index)} : undefined}
                     />;
                 })
               }
             onChange={(e, newValue) => onChangeHandler(newValue)} 
-            disabled={(field.protected || !!field.options?.disabled) && formConfiguration.mode !== "search"}
+            disabled={disabled}
         />
     </FieldEditedUsersDefaultWrapper>
 }
