@@ -27,13 +27,16 @@ describe("VersionResolver", () => {
         jest.restoreAllMocks();
     });
 
+    // The history follows the record (ContentResolver.historyReaderFor): besides the
+    // Version grant, the caller reads the orders themselves.
     const grantHistory = (perm: { schema: string; actions: string[] }) =>
         test.createUser(ContentGenerator.users.user([
             ContentGenerator.users.permission(perm.schema, perm.actions),
+            ContentGenerator.users.permission("Content__his__order", ["read"]),
         ]));
 
     // The list is broad and filterable; permission is enforced per result — each
-    // record is dropped unless the caller may read its content type.
+    // record is dropped unless the caller may read its type's history and the record.
     const orderFilter = { _hid: "", fields: { parent: { $eq: "Content__his__order.1" } } } as any;
 
     it("list: entity-level read keeps the entity's records", async () => {
@@ -73,6 +76,18 @@ describe("VersionResolver", () => {
         jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([{ parent: "Content__his__order.1" }] as any);
         const result = await VersionResolver.getInstance().list({ user, filter: orderFilter });
         expect(result).toEqual({ data: [], length: 0 });
+    });
+
+    it("list: a Version grant alone shows nothing of a type the caller may not read", async () => {
+        const user = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Version__his__order", ["read", "reconstruct"]),
+        ]));
+        jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([{ parent: "Content__his__order.1" }] as any);
+        const reconstruct = jest.spyOn(VersionService.getInstance(), "reconstruct");
+
+        expect(await VersionResolver.getInstance().list({ user, filter: orderFilter })).toEqual({ data: [], length: 0 });
+        expect(await VersionResolver.getInstance().reconstruct({ user, parentHid: "Content__his__order.1" })).toBeUndefined();
+        expect(reconstruct).not.toHaveBeenCalled();
     });
 
     it("reconstruct requires the reconstruct action, not just read", async () => {

@@ -7,8 +7,9 @@ import PermissionError from "../system/permissions/PermissionError.js";
 import VersionService from "../system/versions/VersionService.js";
 import type { IVersion } from "../system/versions/VersionService.js";
 import User from "../system/user/User.js";
-import { projectOutbound, viewerOf } from "../system/permissions/guardedEntities.js";
-import { canSeeRowByHid, projectVersionFor, visibleRowHids } from "../system/permissions/guardedHistory.js";
+import { viewerOf } from "../system/permissions/guardedEntities.js";
+import ContentResolver from "./ContentResolver.js";
+import type { IHistoryReader } from "./ContentResolver.js";
 import ModulePermissionResolver from "./ModulePermissionResolver.js";
 
 /**
@@ -43,24 +44,30 @@ class VersionResolver extends ModulePermissionResolver<VersionAction> {
 
     /**
      * Filterable version list. Each record is kept only if the caller may read
-     * its content type (per-result permission filtering). The filter is the
-     * generic herp filter (e.g. `{ fields: { parent: { $eq: hid } } }`).
+     * its content type's history (per-result permission filtering). The filter is
+     * the generic herp filter (e.g. `{ fields: { parent: { $eq: hid } } }`).
      *
-     * The history of a guarded system row follows the row (see guardedEntities):
-     * the versions of another user's api key or device session are left out for
-     * a viewer who is not privileged, and a change to a field the viewer may not
-     * read on the row (another user's roles, the permissions of a role) keeps
+     * The history follows the record as the caller reads it (see
+     * ContentResolver.historyReaderFor): the versions of a record they may not
+     * read are left out, and a change to a field they may not read on it keeps
      * its path but not its values.
      */
     public async list(args: { user: User; filter?: IFilter }): Promise<IListResponse<IVersion>> {
         const roles = await args.user.getRoles();
         const viewer = viewerOf(args.user, roles);
         const versions = await VersionService.getInstance().list(args.filter?.fields ?? {});
-        const readable = versions.filter((v) => this.can(roles, String(v.parent ?? ""), "read"));
-        const visible = await visibleRowHids(readable.map((v) => String(v.parent ?? "")), viewer);
-        const data = readable
-            .filter((v) => visible.has(String(v.parent ?? "")))
-            .map((v) => projectVersionFor(v, viewer));
+        const readers = new Map<string, IHistoryReader | undefined>();
+        const data: IVersion[] = [];
+        for (const version of versions) {
+            const parent = String(version.parent ?? "");
+            if (!this.can(roles, parent, "read")) continue;
+            if (!readers.has(parent)) {
+                readers.set(parent, await ContentResolver.getInstance().historyReaderFor({ roles, viewer, parentHid: parent }));
+            }
+            const history = readers.get(parent);
+            if (!history?.visible) continue;
+            data.push(history.projectVersion(version));
+        }
         return { data, length: data.length };
     }
 
@@ -75,11 +82,12 @@ class VersionResolver extends ModulePermissionResolver<VersionAction> {
                 label: "reconstruct", type: "allow", schema: this.schemaFor(args.parentHid), actions: ["reconstruct"],
             }));
         }
-        // A snapshot is the row as it was. The guarded fields are projected as on a read of the
-        // row today (other users' roles, the permissions of roles); the field denies of the Content
-        // permissions do not apply: the Version permissions decide, as for the change list.
+        // A snapshot is the record as it was, read as the caller reads the record today (see
+        // ContentResolver.historyReaderFor): no snapshot of a record they may not read, and the
+        // field mask of their roles, credentials and other users' roles left out.
         const viewer = viewerOf(args.user, roles);
-        if (!(await canSeeRowByHid(args.parentHid, viewer))) {
+        const history = await ContentResolver.getInstance().historyReaderFor({ roles, viewer, parentHid: args.parentHid });
+        if (!history?.visible) {
             return undefined;
         }
         const snapshot = await VersionService.getInstance().reconstruct(args.parentHid, args.versionHid);
@@ -88,9 +96,9 @@ class VersionResolver extends ModulePermissionResolver<VersionAction> {
         }
         // Judged as the parent's type even where the stored snapshot carries no `_hid`.
         if (snapshot._hid) {
-            return projectOutbound(snapshot, viewer);
+            return history.projectSnapshot(snapshot);
         }
-        return _.omit(projectOutbound({ ...snapshot, _hid: args.parentHid } as IValues, viewer), ["_hid"]) as IValues;
+        return _.omit(history.projectSnapshot({ ...snapshot, _hid: args.parentHid } as IValues), ["_hid"]) as IValues;
     }
 }
 

@@ -543,6 +543,61 @@ describe("Guarded system entities on the content API", () => {
         expect(foreignKey.json<{ data?: IValues }>().data).toBeUndefined();
     });
 
+    it("the change history follows the record: none of a record the role may not read, no values of a field it may not read", async () => {
+        const createTenant = async (name: string): Promise<string> => {
+            const created = await signed(admin.key, "POST", "/api/content/system/tenants", { name, title: `${name} title`, timezone: "Europe/Berlin" });
+            expect(created.statusCode).toBe(200);
+            return getHid(created.json<IValues>());
+        };
+        const open = await createTenant("open");
+        const closed = await createTenant("closed");
+        const historian = await createRole("Historian", [
+            { label: "Open tenants", type: "allow", schema: "Content__system__tenants", filter: JSON.stringify({ name: { $eq: "open" } }), actions: ["read"] },
+            { label: "No time zones", type: "disallow", schema: "Content__system__tenants", fields: ["timezone"], actions: ["read"] },
+            { label: "History", type: "allow", schema: "Version", actions: ["read", "reconstruct"] },
+        ]);
+        const fiona = await createUserWithRoles("fiona", [historian]);
+
+        const now = new Date();
+        const version = (parent: string, changes: Array<Record<string, unknown>>): IVersion => ({
+            _hid: new HerpId("Content__system__versions").toString(),
+            parent,
+            action: "update",
+            changes: JSON.stringify(changes),
+            createdBy: admin.hid,
+            updatedBy: admin.hid,
+            createdAt: now,
+            updatedAt: now,
+        }) as unknown as IVersion;
+        jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([
+            version(open, [{ path: "title", before: "Open", after: "Open Ltd" }, { path: "timezone", before: "UTC", after: "Europe/Berlin" }]),
+            version(closed, [{ path: "title", before: "Closed", after: "Closed Ltd" }]),
+        ]);
+        const read = async (key: IApiKeyPair) => {
+            const response = await signed(key, "GET", "/api/versions");
+            expect(response.statusCode).toBe(200);
+            return new Map(response.json<IListResponse<IVersion>>().data.map((entry) => [entry.parent, JSON.parse(entry.changes) as Array<Record<string, unknown>>]));
+        };
+
+        const forFiona = await read(fiona.key);
+        expect([...forFiona.keys()]).toEqual([open]);
+        expect(forFiona.get(open)).toEqual([{ path: "title", before: "Open", after: "Open Ltd" }, { path: "timezone", redacted: true }]);
+        const forAdmin = await read(admin.key);
+        expect(forAdmin.size).toBe(2);
+        expect(forAdmin.get(open)?.[1]).toEqual({ path: "timezone", before: "UTC", after: "Europe/Berlin" });
+
+        // A reconstructed record reads like the record today: no snapshot of a record outside the
+        // role's filter, and no value of a field it may not read.
+        jest.spyOn(VersionService.getInstance(), "reconstruct").mockImplementation(async (parent: string) => ({ _hid: parent, name: parent === open ? "open" : "closed", title: "Then", timezone: "UTC" }) as unknown as IValues);
+        const openSnapshot = await signed(fiona.key, "GET", `/api/versions/${open}/reconstruct`);
+        expect(openSnapshot.statusCode).toBe(200);
+        expect(openSnapshot.json<{ data: IValues }>().data.title).toBe("Then");
+        expect(openSnapshot.json<{ data: IValues }>().data.timezone).toBeUndefined();
+        const closedSnapshot = await signed(fiona.key, "GET", `/api/versions/${closed}/reconstruct`);
+        expect(closedSnapshot.statusCode).toBe(200);
+        expect(closedSnapshot.json<{ data?: IValues }>().data).toBeUndefined();
+    });
+
     it("a search highlights, facets and sorts by no value the viewer cannot read", async () => {
         const engine = jest.spyOn(SearchService.getInstance(), "search").mockResolvedValue({ hits: [], total: 0, page: 1 });
         const search = async (key: IApiKeyPair): Promise<SearchCommonQuery> => {

@@ -19,8 +19,12 @@ describe("TimelineResolver", () => {
     beforeEach(async () => { await test.beforeEach(); });
     afterEach(async () => { await test.afterEach(); jest.restoreAllMocks(); });
 
+    // The feed follows its record (ContentResolver.historyReaderFor): every user here reads the orders.
     const userWith = (schema: string, actions: string[]) =>
-        test.createUser(ContentGenerator.users.user([ContentGenerator.users.permission(schema, actions)]));
+        test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission(schema, actions),
+            ContentGenerator.users.permission("Content__his__order", ["read"]),
+        ]));
 
     describe("feed", () => {
         const bothSourcesConfig = { values: { sources: { versions: true, comments: true } } };

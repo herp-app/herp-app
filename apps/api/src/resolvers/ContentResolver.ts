@@ -57,6 +57,7 @@ import {
     assertQueryableFilter,
     assertWrite,
     canSeeRow,
+    hiddenFieldsByHid,
     identityManagePermission,
     isPrivileged,
     isQueryablePath,
@@ -74,6 +75,7 @@ import {
     unqueryablePaths,
     viewerOf,
 } from "../system/permissions/guardedEntities.js";
+import { redactHistoryChanges } from "../system/permissions/guardedHistory.js";
 
 /**
  * How one user reads the records of one content type (see `ContentResolver.readerFor`): the read
@@ -101,6 +103,19 @@ export interface IContentReader {
      * `_can` can be written onto it.
      */
     project(content: IValues | BaseCollection, args?: { populate: Populate }): IValues;
+}
+
+/**
+ * How one user reads the history of one record — its version list, a reconstructed snapshot and
+ * its timeline (see `ContentResolver.historyReaderFor`): as they read the record itself.
+ */
+export interface IHistoryReader {
+    /** Whether the record's history exists for the user: they may read the record. */
+    readonly visible: boolean;
+    /** A version record with every change to a field the user may not read redacted: its path stays, its values go. */
+    projectVersion<T extends object>(version: T): T;
+    /** A reconstructed snapshot as the user reads the record (field mask, credentials, guarded fields). */
+    projectSnapshot(values: IValues): IValues;
 }
 
 /**
@@ -501,6 +516,48 @@ class ContentResolver {
             scope: () => ({ ...checker.getFilter().fields, ...rowScope(rule, viewer) }),
             canSee: (values) => checker.hasAccessStrict(values) && (!rule || canSeeRow(rule, viewer, values)),
             project: (content, projectArgs) => readView(checker, viewer, content, projectArgs),
+        };
+    }
+
+    /**
+     * How a user reads the history of the record a hid names (see `IHistoryReader`): with the read
+     * permission of their roles and the rules of a guarded entity, as a read of the record shows it
+     * (see readerFor). The history of a record they may not read — a type they may not read, the
+     * role's record filters, another user's api key or device session — does not exist for them,
+     * and a change to a field they may not read keeps its path and loses its values. Judged on the
+     * record as it is now: a record that is gone counts as readable only where reading the type sets
+     * no condition on the row. The Version permissions still decide whether the history is offered
+     * at all. Undefined when the hid names no content type: such a history exists for nobody.
+     */
+    public async historyReaderFor(args: { roles: Array<Role>; viewer: IGuardViewer; parentHid: string }): Promise<IHistoryReader | undefined> {
+        const { roles, viewer, parentHid } = args;
+        const [root, bundleName, entity] = parentHid.split(".")[0].split("__");
+        if (root !== "Content" || !bundleName || !entity) {
+            return undefined;
+        }
+        const reader = this.readerFor({ roles, viewer, bundleName, entity });
+        let row: IValues | undefined;
+        try {
+            const loaded = await ContentService.getInstance().getByNameAndId({ bundle: bundleName, entity, id: parentHid });
+            row = loaded?.values?._hid ? loaded.cloneValues() : undefined;
+        } catch {
+            row = undefined;
+        }
+        const visible = row
+            ? reader.canSee(row)
+            : reader.checker.hasAccess() === true && Object.keys(reader.scope()).length === 0;
+        const hidden = [
+            ...reader.checker.getNotPermittedFieldPaths(row ?? { _hid: parentHid }).map((path) => path.join(".")),
+            ...hiddenFieldsByHid(parentHid, viewer),
+        ];
+        return {
+            visible,
+            projectVersion: (version) => {
+                const record = version as { changes?: unknown };
+                const changes = redactHistoryChanges(record.changes, hidden);
+                return changes === record.changes ? version : { ...version, changes };
+            },
+            projectSnapshot: (values) => reader.project(values),
         };
     }
 

@@ -19,7 +19,6 @@ import { userHasEntityContentAccess } from "../system/permissions/entityConfigAc
 import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
 import { viewerOf } from "../system/permissions/guardedEntities.js";
-import { canSeeRowByHid, projectVersionFor } from "../system/permissions/guardedHistory.js";
 import ContentResolver from "./ContentResolver.js";
 
 const TIMELINE_SCHEMA = "Timeline";
@@ -185,15 +184,16 @@ class TimelineResolver {
      * Plug-in rows are read like a content list (ContentResolver.readerFor): the
      * role's read filter and the owner scope of a guarded entity narrow the
      * query, and each row loses the fields the caller may not read (field
-     * denies, other users' roles). The parent's history follows the parent
-     * (see guardedHistory). Undefined when the parent is a guarded row the
-     * caller may not see (another user's api key or device session): there is
-     * no feed then.
+     * denies, other users' roles). The parent's history follows the parent as
+     * the caller reads it (see ContentResolver.historyReaderFor). Undefined when
+     * the caller may not read the parent (its type, the role's record filters,
+     * another user's api key or device session): there is no feed then.
      */
     private async _buildFetch(user: User, sources: ITimelineSources | undefined, parentHid: string): Promise<ITimelineFetch | undefined> {
         const roles = await user.getRoles();
         const viewer = viewerOf(user, roles);
-        if (!(await canSeeRowByHid(parentHid, viewer))) return undefined;
+        const history = await ContentResolver.getInstance().historyReaderFor({ roles, viewer, parentHid });
+        if (!history?.visible) return undefined;
         // Permission schemas derive from the parent content's type.
         const [, bundleName, entityName] = new HerpId(parentHid).getType().split("__");
 
@@ -223,7 +223,7 @@ class TimelineResolver {
             comments: Boolean(sources?.comments === true && can(`Comment__${bundleName}__${entityName}`, "read")),
             plugins: allowedPlugins,
             pluginAccess,
-            projectVersion: (version) => projectVersionFor(version, viewer),
+            projectVersion: (version) => history.projectVersion(version),
         };
     }
 }
