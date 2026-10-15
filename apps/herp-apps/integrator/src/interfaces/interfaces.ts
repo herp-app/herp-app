@@ -288,6 +288,13 @@ export interface IServiceFirebird {
      * the source is left untouched — for runs that must be deterministic.
      */
     changeFeed?: boolean;
+    /** Connections in the pool. Default 5. */
+    poolSize?: number;
+    /**
+     * A query that has not answered within this many milliseconds counts as a
+     * lost connection: the pool is rebuilt and the query retried. Default 60000.
+     */
+    queryTimeoutMs?: number;
 }
 
 export interface IServiceCsv {

@@ -67,11 +67,19 @@ export default class FirebirdAdapter extends Adapter {
     private _poll?: NodeJS.Timeout;
     private listeners: Map<string, Array<(ev: AdapterChangeEvent) => void>> = new Map();
     private pollIntervalMs: number;
+    /** A query that has not answered within this is treated as a lost connection. */
+    private queryTimeoutMs: number;
+    private readonly _poolFactory: () => ConnectionPool;
 
-    constructor(config: IServiceFirebird, opts: { pollIntervalMs?: number } = {}) {
+    private readonly _retryDelayMs: number;
+
+    constructor(config: IServiceFirebird, opts: { pollIntervalMs?: number; queryTimeoutMs?: number; retryDelayMs?: number; poolFactory?: () => ConnectionPool } = {}) {
         super(config);
-        this._pool = Fb.pool(5, this.config as IServiceFirebird);
+        this._poolFactory = opts.poolFactory ?? (() => Fb.pool(config.poolSize ?? 5, this.config as IServiceFirebird));
+        this._pool = this._poolFactory();
         this.pollIntervalMs = opts.pollIntervalMs ?? 3000;
+        this.queryTimeoutMs = config.queryTimeoutMs ?? opts.queryTimeoutMs ?? 60_000;
+        this._retryDelayMs = opts.retryDelayMs ?? 1000;
         // `changeFeed: false` in the service config turns the source task-driven:
         // AdapterTable then neither installs triggers nor subscribes, and init() does not poll.
         this.capabilities = { read: true, write: true, changeFeed: config.changeFeed !== false };
@@ -272,32 +280,89 @@ export default class FirebirdAdapter extends Adapter {
      * from "no rows" — an exists-check would then report "row absent" and the
      * engine attempted a wrong INSERT. `silent` only controls logging.
      */
+    /**
+     * Runs one query with a timeout; a lost connection (socket error or a query that never
+     * answers — the pool does not notice a peer that went away while the machine slept)
+     * rebuilds the pool and retries, so an unattended run does not hang until its own
+     * timeout. Other errors propagate untouched.
+     */
     private async _query<T>(q: string, params: unknown[] = [], opts?: { silent?: boolean }): Promise<T | undefined> {
-        try {
-            const result = await new Promise<T | undefined>((resolve, reject) => {
-                this._pool.get((err, db) => {
-                    if (err) return reject(err);
-                    db.query(q, params, (qerr, queryResult) => {
-                        // BLOB cells are async readers bound to this statement —
-                        // they must be drained BEFORE detach releases the
-                        // connection back to the pool.
-                        void materializeBlobColumns(queryResult)
-                            .then((materialized) => {
-                                db.detach();
-                                if (qerr) return reject(qerr);
-                                resolve(materialized as T);
-                            })
-                            .catch((blobErr) => {
-                                db.detach();
-                                reject(qerr ?? blobErr);
-                            });
-                    });
-                });
-            });
-            return result;
-        } catch (e) {
-            if (!opts?.silent) console.error("Firebird query error", q, params, e);
-            throw e;
+        const attempts = 3;
+        for (let attempt = 1; ; attempt++) {
+            try {
+                return await this._queryOnce<T>(q, params);
+            } catch (e) {
+                if (!isConnectionError(e) || attempt >= attempts) {
+                    if (!opts?.silent) console.error("Firebird query error", q, params, e);
+                    throw e;
+                }
+                console.warn(`FirebirdAdapter (${this.name}): ${(e as Error).message} — rebuilding the connection pool, retry ${attempt}/${attempts - 1}`);
+                this._rebuildPool();
+                await new Promise((resolve) => setTimeout(resolve, this._retryDelayMs * attempt));
+            }
         }
     }
+
+    private _rebuildPool(): void {
+        try {
+            (this._pool as unknown as { destroy?: () => void }).destroy?.();
+        } catch {
+            /* a pool that is already gone */
+        }
+        this._pool = this._poolFactory();
+    }
+
+    private _queryOnce<T>(q: string, params: unknown[]): Promise<T | undefined> {
+        return new Promise<T | undefined>((resolve, reject) => {
+            let settled = false;
+            let attached: { detach(): void } | undefined;
+            const timer = setTimeout(() => {
+                if (settled) return;
+                settled = true;
+                // the hung connection must not go back into the pool
+                try {
+                    attached?.detach();
+                } catch {
+                    /* ignore */
+                }
+                reject(new FirebirdTimeoutError(`query did not answer within ${this.queryTimeoutMs} ms`));
+            }, this.queryTimeoutMs);
+            const finish = (fn: () => void) => {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timer);
+                fn();
+            };
+            this._pool.get((err, db) => {
+                if (err) return finish(() => reject(err));
+                attached = db;
+                db.query(q, params, (qerr, queryResult) => {
+                    // BLOB cells are async readers bound to this statement —
+                    // they must be drained BEFORE detach releases the
+                    // connection back to the pool.
+                    void materializeBlobColumns(queryResult)
+                        .then((materialized) => {
+                            db.detach();
+                            finish(() => (qerr ? reject(qerr) : resolve(materialized as T)));
+                        })
+                        .catch((blobErr) => {
+                            db.detach();
+                            finish(() => reject(qerr ?? blobErr));
+                        });
+                });
+            });
+        });
+    }
+}
+
+export class FirebirdTimeoutError extends Error {}
+
+const CONNECTION_ERROR = /ECONNRESET|EPIPE|ETIMEDOUT|ENOTCONN|ECONNREFUSED|EHOSTUNREACH|socket|connection (closed|lost|refused|reset)|not connected|unavailable database/i;
+
+/** Whether an error means the connection is gone — worth a new pool and a retry. */
+export function isConnectionError(error: unknown): boolean {
+    if (error instanceof FirebirdTimeoutError) return true;
+    const code = (error as { code?: unknown })?.code;
+    if (typeof code === "string" && CONNECTION_ERROR.test(code)) return true;
+    return error instanceof Error && CONNECTION_ERROR.test(error.message);
 }
