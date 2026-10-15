@@ -121,3 +121,11 @@ describe("compact companions for exact attributes", () => {
         expect(schema.searchableAttributes).toEqual(["sku", "title", "sku" + COMPACT_SUFFIX]);
     });
 });
+
+describe("owner attribute", () => {
+
+    it("keeps the creator filterable on every index, so an own grant can narrow a search", () => {
+        expect(buildIndexSchema(undefined).filterableAttributes).toEqual(expect.arrayContaining(["_hid", "tenant", "createdBy"]));
+        expect(buildIndexSchema({ enabled: true, fields: [{ path: "createdBy", indexed: false }] } as never).filterableAttributes).toContain("createdBy");
+    });
+});

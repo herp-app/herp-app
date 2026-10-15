@@ -23,9 +23,17 @@ import { stripSensitive } from "../utils/sensitiveValues.js";
 /**
  * Reference fields excluded from population by default. The audit fields point
  * to full user records whose populated data would bloat every document.
- * They are kept out of the index entirely.
+ * They are kept out of the index, but for the creator's bare hid (see
+ * {@link OWNER_ATTRIBUTE}).
  */
 const DEFAULT_EXCLUDE_PATHS = ["createdBy", "updatedBy"];
+
+/**
+ * The record's creator, indexed as a bare hid and always filterable: an own
+ * grant (`readOwn`) narrows a search to the records whose `createdBy` names the
+ * searching user, a condition the engine must be able to filter on.
+ */
+const OWNER_ATTRIBUTE = "createdBy";
 
 /** Meilisearch index name for a content type, e.g. `content__system__products`. */
 export function indexNameFor(bundle: string, entity: string): string {
@@ -66,7 +74,7 @@ export function parseContentHid(hid: string): { bundle: string; entity: string }
  * `searchable` defaults to all attributes (`["*"]`) unless specific paths opt in.
  * `filterable`/`sortable` must be declared explicitly (a Meilisearch requirement),
  * so they come from the per-path `fields` entries; the identity/tenant meta
- * attributes are always filterable so ACL/tenant filters work.
+ * attributes and the owner are always filterable so ACL/tenant filters work.
  */
 export function buildIndexSchema(search: ISchemaSearchConfig | undefined, datePaths: Array<string> = []): SearchIndexSchema {
     const fields = search?.fields ?? [];
@@ -86,7 +94,7 @@ export function buildIndexSchema(search: ISchemaSearchConfig | undefined, datePa
         : ["*"];
     return {
         searchableAttributes: searchable,
-        filterableAttributes: _.uniq(["_hid", "_type", "_tenant", "tenant", ...filterable, ...dateCompanions]),
+        filterableAttributes: _.uniq(["_hid", "_type", "_tenant", "tenant", OWNER_ATTRIBUTE, ...filterable, ...dateCompanions]),
         sortableAttributes: _.uniq([...sortable, ...sortable.filter((path) => datePaths.includes(path)).map((path) => path + DATE_TS_SUFFIX)]),
         exactAttributes: _.uniq([...exact, ...compactCompanions]),
     };
@@ -275,6 +283,13 @@ export async function buildSearchDocument(
         doc._tenant = tenantHid;
     } else {
         delete (doc as Record<string, unknown>).tenant;
+    }
+
+    // The creator as its bare hid, for the owner filter of own grants (see
+    // OWNER_ATTRIBUTE); the populated user stays out like every audit reference.
+    const ownerHid = hidOf(content.values[OWNER_ATTRIBUTE]);
+    if (ownerHid) {
+        doc[OWNER_ATTRIBUTE] = ownerHid;
     }
     return doc;
 }

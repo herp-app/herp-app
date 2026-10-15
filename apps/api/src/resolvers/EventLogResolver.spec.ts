@@ -147,6 +147,31 @@ describe("EventLogResolver: what a subscriber of the event bus hears", () => {
         expect(received.map((event) => event.source[0] === "content" ? event.source[2] : event.source[0])).toEqual(["orders", "app"]);
     });
 
+    it("hands a reader holding only own grants the events of their own rows, and a plain reader all", async () => {
+        const owner = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content__shop__orders", ["readOwn"]),
+        ]));
+        const reader = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content__shop__orders", ["read"]),
+        ]));
+        const ownerHears = listen(["content"], owner);
+        const readerHears = listen(["content"], reader);
+
+        const order = (id: string, createdBy: string) => ({ _hid: `Content__shop__orders.${id}`, createdBy });
+        const someoneElse = "Content__system__users.6512bd43d9caa6e02c990b30";
+        const own = order("6512bd43d9caa6e02c990b31", owner._hid.toString());
+        const foreign = order("6512bd43d9caa6e02c990b32", someoneElse);
+        const handedOver = order("6512bd43d9caa6e02c990b33", owner._hid.toString());
+        emitContentEvent({ action: "update", bundle: "shop", entity: "orders", hid: own._hid, before: own, after: own, actor: someoneElse });
+        emitContentEvent({ action: "update", bundle: "shop", entity: "orders", hid: foreign._hid, before: foreign, after: foreign, actor: someoneElse });
+        // A row that leaves the owner's reach is still announced to them, so their list refetches.
+        emitContentEvent({ action: "update", bundle: "shop", entity: "orders", hid: handedOver._hid, before: handedOver, after: { ...handedOver, createdBy: someoneElse }, actor: someoneElse });
+        await settle();
+
+        expect(ownerHears.map((event) => event.payload.content)).toEqual([own._hid, handedOver._hid]);
+        expect(readerHears.map((event) => event.payload.content)).toEqual([own._hid, foreign._hid, handedOver._hid]);
+    });
+
     it("loads the roles once per user and keeps the bus order while they load", async () => {
         const user = test.createUser(ContentGenerator.users.user([
             ContentGenerator.users.permission("Content", ["read"]),

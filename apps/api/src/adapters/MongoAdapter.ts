@@ -51,6 +51,22 @@ function indexOptionsOf(spec: IStorageIndexSpec): Mongoose.IndexOptions {
     };
 }
 
+/** Whether a value is a filter condition, an object of operators only (`{ $eq: … }`, `{ $in: [...] }`). */
+function isOperatorCondition(value: unknown): boolean {
+    return _.isPlainObject(value)
+        && Object.keys(value as object).length > 0
+        && Object.keys(value as object).every((key) => key.startsWith("$"));
+}
+
+/**
+ * A filter value without the `_id`/`_hid` leftovers of the hid conversion (see `_addMongoId`) at
+ * any depth. An `_id` holding a condition is no leftover but a `_hid` condition inside a logical
+ * operator (`$or: [{ _hid: { $eq: … } }]`, as an own grant on users produces), and it stays.
+ */
+function withoutIdLeftovers(value: IValues): IValues {
+    return deepOmit(value, ["_id", "_hid"], (key, condition) => !(key === "_id" && isOperatorCondition(condition)));
+}
+
 /** The BSON type alias of a mongoose schema type — what a partial unique index filters on. */
 function bsonTypeOf(type: unknown): IStorageIndexSpec["bsonType"] {
     if (type === String) return "string";
@@ -413,9 +429,11 @@ class MongoAdapter implements StorageAdapter {
                 // Inside a filter operator (e.g. _hid: {$in: [...]}, _hid: {$eq: "..."},
                 // _hid: {$not: {$in: [...]}}) we must rename _hid -> _id at the field-name
                 // segment and write the ObjectId to the original path so array operators
-                // like $in / $nin keep their array shape.
-                const operatorIdx = path.findIndex(seg => typeof seg === "string" && seg.startsWith("$"));
-                if (operatorIdx > 0 && path[operatorIdx - 1] === "_hid") {
+                // like $in / $nin keep their array shape. At any depth: a `_hid` condition
+                // inside `$or`/`$and` (several roles' own grants on users) is renamed the same
+                // way, where it used to become an empty branch that matched every record.
+                const operatorIdx = path.findIndex((seg, index) => index > 0 && path[index - 1] === "_hid" && typeof seg === "string" && seg.startsWith("$"));
+                if (operatorIdx > 0) {
                     const renamedPath = [...path];
                     renamedPath[operatorIdx - 1] = "_id";
                     _.set(data, renamedPath, mongoDb);
@@ -885,7 +903,7 @@ class MongoAdapter implements StorageAdapter {
         const filterValues: IValues = {};
         if (filterValuesChanged.fields) {
             for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
-                const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
+                const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? withoutIdLeftovers(value as IValues) : value;
                 if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
                     continue;
                 }
@@ -916,7 +934,7 @@ class MongoAdapter implements StorageAdapter {
             if (filterValuesChanged.fields) {
                 for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
 
-                    const omittedValue = typeof value === "object" ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
+                    const omittedValue = typeof value === "object" ? withoutIdLeftovers(value as IValues) : value;
                     if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
                         continue;
                     }
@@ -1024,7 +1042,7 @@ class MongoAdapter implements StorageAdapter {
             const filterValuesChanged: IValues = this._addMongoId(filterSet);
             let filterValues: IValues = {};
             for (const [key, value] of Object.entries(filterValuesChanged.fields ?? {})) {
-                const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
+                const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? withoutIdLeftovers(value as IValues) : value;
                 if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
                     continue;
                 }

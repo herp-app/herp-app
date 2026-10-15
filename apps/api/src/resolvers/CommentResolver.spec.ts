@@ -4,6 +4,7 @@ import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import CommentResolver from "./CommentResolver.js";
 import CommentService from "../system/comments/CommentService.js";
+import type { IComment } from "../system/comments/CommentService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 
 void ConfigurationGenerator;
@@ -17,8 +18,12 @@ describe("CommentResolver", () => {
     beforeEach(async () => { await test.beforeEach(); });
     afterEach(async () => { await test.afterEach(); jest.restoreAllMocks(); });
 
+    /** A user with `actions` on the Comment `schema`, who may read the commented orders. */
     const userWith = (schema: string, actions: string[]) =>
-        test.createUser(ContentGenerator.users.user([ContentGenerator.users.permission(schema, actions)]));
+        test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission(schema, actions),
+            ContentGenerator.users.permission("Content__his__order", ["read"]),
+        ]));
 
     // The list is broad and filterable; permission is enforced per result.
     const orderFilter = { _hid: "", fields: { parent: { $eq: "Content__his__order.1" } } } as any;
@@ -46,6 +51,23 @@ describe("CommentResolver", () => {
             .mockResolvedValue([{ parent: "Content__his__order.1", body: "hi" }] as any);
         const result = await CommentResolver.getInstance().list({ user, filter: orderFilter });
         expect(result).toEqual({ data: [], length: 0 });
+    });
+
+    it("list leaves out the comments of a record the caller may not read", async () => {
+        const user = test.createUser(ContentGenerator.users.user([ContentGenerator.users.permission("Comment__his__order", ["read"])]));
+        jest.spyOn(CommentService.getInstance(), "list")
+            .mockResolvedValue([{ parent: "Content__his__order.1", body: "hi" }] as Array<IComment>);
+        const result = await CommentResolver.getInstance().list({ user, filter: orderFilter });
+        expect(result).toEqual({ data: [], length: 0 });
+    });
+
+    it("createComment refuses a record the caller may not read", async () => {
+        const user = test.createUser(ContentGenerator.users.user([ContentGenerator.users.permission("Comment__his__order", ["create"])]));
+        const mock = jest.spyOn(CommentService.getInstance(), "create");
+        await expect(
+            CommentResolver.getInstance().createComment({ user, parentHid: "Content__his__order.1", body: "new" }),
+        ).rejects.toBeInstanceOf(PermissionError);
+        expect(mock).not.toHaveBeenCalled();
     });
 
     it("createComment sets the caller as author", async () => {

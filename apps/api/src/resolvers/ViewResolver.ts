@@ -28,6 +28,7 @@ import ValidationError from "../system/schemas/ValidationError.js";
 import { isPrivileged, ruleFor, viewerOf } from "../system/permissions/guardedEntities.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
+import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import { mapWithConcurrency } from "../system/utils/concurrency.js";
 import ContentResolver from "./ContentResolver.js";
 
@@ -162,7 +163,7 @@ class ViewResolver {
 
         // Skip views whose entity the user has no read right on; populate the
         // rest side by side — each one walks its own reference graph.
-        const readable = views.data.filter((item) => !item.entity || userHasEntityContentAccess(item.entity, roles, ["read"]));
+        const readable = views.data.filter((item) => !item.entity || userHasEntityContentAccess(item.entity, roles, ["read"], subjectOf(user)));
         const data: IView[] = await mapWithConcurrency(readable, 5, (item) => this._populate({data: item}));
         return {
             data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), readable),
@@ -189,7 +190,7 @@ class ViewResolver {
 
         if (view) {
             // Reading a view's fields requires read on its entity's content.
-            if (view.entity && !userHasEntityContentAccess(view.entity, roles, ["read"])) {
+            if (view.entity && !userHasEntityContentAccess(view.entity, roles, ["read"], subjectOf(user))) {
                 throw new PermissionError(permissionRead);
             }
 
@@ -289,6 +290,7 @@ class ViewResolver {
      */
     public async updateViewKanbanCard(id: string, update: {_hid: HerpId, toIndex?: number, toColumn: string, place?: string}, user: User, tenant?: string): Promise<IContent> {
         const roles = await user.getRoles();
+        const subject = subjectOf(user);
 
         const loadedView = await ViewService.getInstance().getViewById(id);
         if (!loadedView.viewType.kanban) {
@@ -304,12 +306,14 @@ class ViewResolver {
         
         const hasColumnPermission = PermissionService.getInstance().permission(
             PermissionService.getInstance().createPermission({actions: ["update"], fields: [columnKey], schema: `Content__${bundleOfEntity.name}__${entityOfView.name}`, type: "allow", label: "Update Column"}), 
-            roles
+            roles,
+            subject,
         ).hasAccess();
 
         const hasIndexPermission = PermissionService.getInstance().permission(
             PermissionService.getInstance().createPermission({actions: ["update"], fields: [indexKey], schema: `Content__${bundleOfEntity.name}__${entityOfView.name}`, type: "allow", label: "Update Index"}), 
-            roles
+            roles,
+            subject,
         ).hasAccess();
 
         // The card must be a record of the view's entity: the move writes it through that
@@ -328,10 +332,11 @@ class ViewResolver {
         const contentToUpdate = await ContentService.getInstance().getByHerpId(update._hid);
 
         // Moving a card is an update of that record: the same strict check (the role's record
-        // filters included) a form save passes. The field checks above only decide which of the
-        // two fields the move may set. Users, roles, keys, sessions and tenants are administration.
+        // filters and own grants included) a form save passes. The field checks above only decide
+        // which of the two fields the move may set. Users, roles, keys, sessions and tenants are
+        // administration.
         const permissionUpdateContent = PermissionService.getInstance().createPermission({actions: ["update"], schema: contentSchemaName, type: "allow", label: `Update the entries of ${bundleOfEntity.name}/${entityOfView.name}`});
-        PermissionService.getInstance().checkPermissionStrict(permissionUpdateContent, roles, contentToUpdate);
+        PermissionService.getInstance().checkPermissionStrict(permissionUpdateContent, roles, contentToUpdate, subject);
         const viewer = viewerOf(user, roles);
         const guardRule = ruleFor(bundleOfEntity.name, entityOfView.name);
         if (guardRule && !isPrivileged(guardRule, viewer)) {

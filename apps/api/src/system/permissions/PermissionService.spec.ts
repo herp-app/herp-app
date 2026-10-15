@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 
 import TestSetup from "../../../test/TestSetup.js";
+import ContentGenerator from "../../../test/ContentGenerator.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import PermissionService from "./PermissionService.js";
 
@@ -62,6 +63,21 @@ describe("PermissionService tests", () => {
         }));
 
         expect(ps.getPermissions()).toHaveLength(1);
+    });
+
+    it ("hands the subject on, so an own grant reaches the subject's records", () => {
+        const ps = PermissionService.getInstance();
+        const me = "Content__system__users.0000000000000000000000aa";
+        const other = "Content__system__users.0000000000000000000000bb";
+        const role = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content__crm__notes", ["updateOwn"])]));
+        const update = ps.schema.build(ContentGenerator.users.permission("Content__crm__notes", ["update"]));
+
+        expect(ps.permission(update, [role], {userHid: me}).hasAccessStrict({_hid: "x", createdBy: me})).toBe(true);
+        expect(ps.checkPermission(update, [role], {userHid: me}).getFilter()).toEqual({fields: {createdBy: {$eq: me}}});
+        expect(() => ps.checkPermissionStrict(update, [role], {_hid: "x", createdBy: me}, {userHid: me})).not.toThrow();
+        expect(() => ps.checkPermissionStrict(update, [role], {_hid: "x", createdBy: other}, {userHid: me})).toThrow();
+        // Made for nobody, the own grant reaches no record.
+        expect(() => ps.checkPermission(update, [role])).toThrow();
     });
 
 

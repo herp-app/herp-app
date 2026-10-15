@@ -1,9 +1,13 @@
 import type { IPermission } from "herp-types";
+import type { OwnAction } from "herp-types/utils";
 import {
     IDENTITY_PERMISSION_SCHEMA,
+    OWN_ACTIONS,
     isAdministratorEntry,
     isAdministratorGrant,
     isIdentityEntry,
+    isOwnAction,
+    ownActionOf,
     specialFlagSchema,
 } from "herp-types/utils";
 
@@ -34,6 +38,15 @@ export interface IRolePermission {
  * `Content__his`. Missing levels are derived, with the union of the actions
  * below them. A `Special` flag and identity management (`System__identity`)
  * have no levels above them: the core honours them only by their own name.
+ *
+ * The own actions (`readOwn`, `updateOwn`, `deleteOwn`) narrow their base
+ * action to the records the user owns. The core judges them by a content
+ * record's owner and expands them on allow entries only, so they are columns
+ * of Content rows alone and are granted, never denied: a grant of the base
+ * action or `all` covers them, a deny of the base action or `all` denies
+ * them, and an own grant never covers its base action. Which of these decides
+ * an own cell follows the order the core reads the entries in (see
+ * `coreOrder`), and a base cell an own grant narrows says so (`narrowedBy`).
  */
 
 export interface IRegisteredPermission {
@@ -97,8 +110,48 @@ export interface ICellSource {
     actions: Array<string>;
 }
 
-/** Well-known actions first, everything else alphabetically behind them. */
-const ACTION_ORDER = ["all", "create", "read", "update", "delete"];
+/** A cell of a line: its state and the permissions that produce it. */
+export interface IMatrixCell {
+    state: CellState;
+    sources: Array<ICellSource>;
+    /**
+     * The own grant that limits a granted base action to the user's own
+     * records, as the core reads it after the grant (see `coreOrder`): the
+     * `Content: all` of the installation's User role next to its own grant
+     * `Update own` on Users grants update on the user's own record only.
+     */
+    narrowedBy?: Array<ICellSource>;
+}
+
+/** Well-known actions first, each own action right behind the action it narrows, everything else alphabetically behind them. */
+const ACTION_ORDER: Array<string> = ["all", "create", "read", "update", "delete"].flatMap((action) => {
+    const own = ownActionOf(action);
+    return own ? [action, own] : [action];
+});
+
+/** How the matrix names the own actions; keyed by OwnAction, so a new one cannot go unlabelled. */
+const OWN_ACTION_LABELS: Record<OwnAction, string> = {
+    readOwn: "Read own",
+    updateOwn: "Update own",
+    deleteOwn: "Delete own",
+};
+
+/**
+ * The translation key of an action's column: an own action by its label,
+ * every other action by its name (the keys the translations already carry).
+ */
+export function actionLabel(action: string): string {
+    return isOwnAction(action) ? OWN_ACTION_LABELS[action] : action;
+}
+
+/**
+ * Whether a row offers the own actions. The core finds a record's owner on
+ * content only, so a Content schema level carries them; a field row, a
+ * `Special` flag or a schema of another group never does.
+ */
+export function offersOwnActions(row: Pick<IMatrixRow, "segments" | "fields">): boolean {
+    return row.segments[0] === "Content" && row.fields.length === 0;
+}
 
 export function rowKey(schema: string, fields: Array<string> | undefined): string {
     return `${schema}|${(fields ?? []).join(".")}`;
@@ -121,24 +174,27 @@ export function buildMatrix(registered: Array<IRegisteredPermission>): IPermissi
 
     for (const permission of registered) {
         if (permission.type !== "allow") continue;
-        permission.actions.forEach((action) => columns.add(action));
         const fields = permission.fields ?? [];
+        const segments = permission.schema.split("__");
+        // An own action registered where the core cannot judge it would offer a grant that confers nothing.
+        const actions = permission.actions.filter((action) => !isOwnAction(action) || offersOwnActions({ segments, fields }));
+        actions.forEach((action) => columns.add(action));
         const key = rowKey(permission.schema, fields);
         const existing = rows.get(key);
         if (existing) {
             // The same pair registered twice (per action, or by two resolvers) merges its
             // actions; the label of one registration would misname the merged line.
-            existing.actions = sortActions(new Set([...existing.actions, ...permission.actions]));
+            existing.actions = sortActions(new Set([...existing.actions, ...actions]));
             if (existing.label !== permission.label) existing.label = `Permissions for ${permission.schema}`;
             continue;
         }
         rows.set(key, {
             key,
             schema: permission.schema,
-            segments: permission.schema.split("__"),
+            segments,
             fields,
             label: permission.label,
-            actions: sortActions(permission.actions),
+            actions: sortActions(actions),
             fieldRows: [],
             covering: false,
         });
@@ -259,14 +315,15 @@ export function isDirectFor(permission: IRolePermission, row: IMatrixRow, filter
  * is conditional and never covers. The identity row follows the core's
  * identity check instead of the pattern rule: only an entry on exactly
  * `System__identity` with `manage` or `all` covers it, whatever its fields or
- * filter, and a broader schema such as `System` never does.
+ * filter, and a broader schema such as `System` never does. `actions` are the
+ * ones that count for the cell: any of them, or `all`, is enough.
  */
-function covers(permission: IRolePermission, row: IMatrixRow, action: string): boolean {
+function covers(permission: IRolePermission, row: IMatrixRow, actions: Array<string>): boolean {
     if (isAdministratorEntry(permission)) return isAdministratorGrant(permission);
     if (row.schema === IDENTITY_PERMISSION_SCHEMA) return isIdentityEntry(permission);
     if (permission.filter) return false;
     if (isAdministratorEntry(row)) return false;
-    const actionMatches = permission.actions.includes("all") || permission.actions.includes(action);
+    const actionMatches = permission.actions.includes("all") || actions.some((action) => permission.actions.includes(action));
     if (permission.schema === "Special") {
         return specialFlagSchema(permission.fields) === checkedName(row) && actionMatches;
     }
@@ -284,40 +341,128 @@ function covers(permission: IRolePermission, row: IMatrixRow, action: string): b
     return actionMatches;
 }
 
+function sourceOf(permission: IRolePermission): ICellSource {
+    return { schema: permission.schema, actions: permission.actions };
+}
+
+/**
+ * An own grant of `base` as the core reads it: an allow holding the own
+ * action of `base` but neither `base` nor `all`, which grants its base action
+ * on the user's own records only.
+ */
+function isOwnGrantOf(permission: IRolePermission, base: string): boolean {
+    const own = ownActionOf(base);
+    return own !== undefined && permission.type === "allow" && permission.actions.includes(own)
+        && !permission.actions.includes(base) && !permission.actions.includes("all");
+}
+
+/**
+ * The entries that decide a check of the `base` action on a line, in the
+ * order PermissionChecker reads them; the last one decides. Taken are the
+ * line's own entries and the broader ones covering it that grant `base`,
+ * `all` or the own action of `base`, or deny `base` or `all` (a deny naming an
+ * own action denies nothing). The core reads every entry holding `all` first,
+ * the broadest first, then every other entry from the narrowest schema to the
+ * broadest, the entries of one schema in list order. An own grant on a
+ * broader schema gives way to a grant of `base` on a narrower one, as in the
+ * core. Field-restricted entries are left out.
+ */
+function coreOrder(permissions: Array<IRolePermission>, row: IMatrixRow, base: string, filter: string): Array<IRolePermission> {
+    const own = ownActionOf(base);
+    const relevant = permissions.filter((permission) => {
+        const actions = permission.type === "allow" && own ? [base, own] : [base];
+        if (isDirectFor(permission, row, filter)) {
+            return permission.actions.includes("all") || actions.some((action) => permission.actions.includes(action));
+        }
+        return covers(permission, row, actions);
+    });
+    const kept = relevant.filter((permission) => !isOwnGrantOf(permission, base) || !relevant.some((other) =>
+        other.type === "allow" && !isOwnGrantOf(other, base) && !other.fields?.length && other.schema.length > permission.schema.length
+    ));
+    const position = new Map(permissions.map((permission, index) => [permission, index]));
+    const at = (permission: IRolePermission) => position.get(permission) ?? 0;
+    const holdsAll = (permission: IRolePermission) => permission.actions.includes("all");
+    return [
+        ...kept.filter(holdsAll).sort((a, b) => a.schema.length - b.schema.length || at(b) - at(a)),
+        ...kept.filter((permission) => !holdsAll(permission)).sort((a, b) => b.schema.length - a.schema.length || at(a) - at(b)),
+    ];
+}
+
+/**
+ * The cell of an own action, decided like the core decides it (see
+ * `coreOrder`): by the last entry it reads, unless an administrator grant
+ * holds, which grants everything. The line's own grant shows as direct while
+ * a grant decides; a deny of the base action or `all` read after it denies
+ * the cell, one read before it does not (an entry holding `all` is read
+ * before every other entry).
+ */
+function ownCell(permissions: Array<IRolePermission>, row: IMatrixRow, action: OwnAction, filter: string): IMatrixCell {
+    const heldDirectly = permissions.some((permission) =>
+        permission.type === "allow" && isDirectFor(permission, row, filter) && permission.actions.includes(action));
+    const administrator = permissions.find((permission) => isAdministratorGrant(permission));
+    const order = coreOrder(permissions, row, OWN_ACTIONS[action], filter);
+    const decider = administrator ?? order[order.length - 1];
+    if (!decider) {
+        return { state: "none", sources: [] };
+    }
+    if (decider.type === "disallow") {
+        return { state: "inheritedDenied", sources: [sourceOf(decider)] };
+    }
+    return heldDirectly ? { state: "direct", sources: [] } : { state: "inherited", sources: [sourceOf(decider)] };
+}
+
 /** State of every column for a row (or one of its filter lines), with the permissions that produce it. */
 export function rowStates(
     permissions: Array<IRolePermission>,
     row: IMatrixRow,
     columns: Array<string>,
     filter: string = "",
-): Record<string, { state: CellState; sources: Array<ICellSource> }> {
+): Record<string, IMatrixCell> {
     const direct = permissions.filter((permission) => isDirectFor(permission, row, filter));
     const broader = permissions.filter((permission) => !isDirectFor(permission, row, filter));
-    const sourcesOf = (type: GrantType, action: string): Array<ICellSource> => broader
-        .filter((permission) => permission.type === type && covers(permission, row, action))
-        .map((permission) => ({ schema: permission.schema, actions: permission.actions }));
+    const sourcesOf = (type: GrantType, actions: Array<string>): Array<ICellSource> => broader
+        .filter((permission) => permission.type === type && covers(permission, row, actions))
+        .map(sourceOf);
+    // An own grant read after a grant of its base action narrows that grant to the user's own
+    // records (see IMatrixCell.narrowedBy); the administrator grant is never narrowed.
+    const narrowing = (action: string): Array<ICellSource> | undefined => {
+        const own = ownActionOf(action);
+        if (!own || !row.actions.includes(own) || permissions.some((permission) => isAdministratorGrant(permission))) {
+            return undefined;
+        }
+        const order = coreOrder(permissions, row, action, filter);
+        const decider = order[order.length - 1];
+        return decider && isOwnGrantOf(decider, action) ? [sourceOf(decider)] : undefined;
+    };
 
-    const result: Record<string, { state: CellState; sources: Array<ICellSource> }> = {};
+    const result: Record<string, IMatrixCell> = {};
     for (const action of columns) {
         if (!row.actions.includes(action)) {
             result[action] = { state: "none", sources: [] };
+            continue;
+        }
+        if (isOwnAction(action)) {
+            result[action] = ownCell(permissions, row, action, filter);
             continue;
         }
         if (direct.some((permission) => permission.type === "disallow" && permission.actions.includes(action))) {
             result[action] = { state: "denied", sources: [] };
             continue;
         }
-        const deniedBy = sourcesOf("disallow", action);
+        const deniedBy = sourcesOf("disallow", [action]);
         if (deniedBy.length > 0) {
             result[action] = { state: "inheritedDenied", sources: deniedBy };
             continue;
         }
+        const narrowedBy = narrowing(action);
         if (direct.some((permission) => permission.type === "allow" && permission.actions.includes(action))) {
-            result[action] = { state: "direct", sources: [] };
+            result[action] = { state: "direct", sources: [], ...(narrowedBy ? { narrowedBy } : {}) };
             continue;
         }
-        const grantedBy = sourcesOf("allow", action);
-        result[action] = { state: grantedBy.length > 0 ? "inherited" : "none", sources: grantedBy };
+        const grantedBy = sourcesOf("allow", [action]);
+        result[action] = grantedBy.length > 0
+            ? { state: "inherited", sources: grantedBy, ...(narrowedBy ? { narrowedBy } : {}) }
+            : { state: "none", sources: [] };
     }
     return result;
 }
@@ -432,12 +577,23 @@ export function directState(permissions: Array<IRolePermission>, row: IMatrixRow
     return "none";
 }
 
+/** The direct part of a cell state, for the line and column summaries. */
+export function directOf(state: CellState): DirectState {
+    if (state === "direct") return "allow";
+    if (state === "denied") return "disallow";
+    return "none";
+}
+
 /**
  * The click cycle over a set of cells: all allowed → deny them all, all denied
- * → clear them all, anything else (empty or mixed) → allow them all.
+ * → clear them all, anything else (empty or mixed) → allow them all. Cells of
+ * an own action are allow-only: all allowed → clear them all, anything else →
+ * allow them all. A deny stored on one counts as nothing there, as in the core.
  */
-export function cycleTarget(states: Array<DirectState>): DirectState {
-    if (states.length > 0 && states.every((state) => state === "allow")) return "disallow";
+export function cycleTarget(states: Array<DirectState>, allowOnly: boolean = false): DirectState {
+    const allAllowed = states.length > 0 && states.every((state) => state === "allow");
+    if (allowOnly) return allAllowed ? "none" : "allow";
+    if (allAllowed) return "disallow";
     if (states.length > 0 && states.every((state) => state === "disallow")) return "none";
     return "allow";
 }
@@ -459,15 +615,62 @@ export function applyTarget(
     return setRowActions(permissions, row, [...current, ...actions], target, filter);
 }
 
-/** One click on a cell: none → allow → deny → none. */
+/** One click on a cell: none → allow → deny → none, and none → allow → none for an own action. */
 export function cycleAction(permissions: Array<IRolePermission>, row: IMatrixRow, action: string, filter: string = ""): Array<IRolePermission> {
-    return applyTarget(permissions, row, [action], cycleTarget([directState(permissions, row, action, filter)]), filter);
+    return applyTarget(permissions, row, [action], cycleTarget([directState(permissions, row, action, filter)], isOwnAction(action)), filter);
 }
 
-/** One click on a line's own checkbox: cycles all its registered actions together. */
+/**
+ * The actions the line checkbox cycles: every registered action but the own
+ * ones. The base actions already cover those, and a deny of the line must not
+ * write denies the core ignores.
+ */
+export function rowCycleActions(row: IMatrixRow): Array<string> {
+    return row.actions.filter((action) => !isOwnAction(action));
+}
+
+/**
+ * The cells the line checkbox summarises: the ones it cycles, plus an own
+ * action the line grants directly. An own action that is only covered would
+ * make a fully granted line look partial.
+ */
+export function rowSummaryActions(row: IMatrixRow, states: ReturnType<typeof rowStates>): Array<string> {
+    return row.actions.filter((action) => !isOwnAction(action) || states[action]?.state === "direct");
+}
+
+/**
+ * One click on a line's own checkbox: cycles all its registered actions
+ * together (see rowCycleActions). A denied line holds nothing else: its own
+ * grants go with the deny, as the core would read them after its `all` and
+ * grant the user's own records still.
+ */
 export function cycleRow(permissions: Array<IRolePermission>, row: IMatrixRow, filter: string = ""): Array<IRolePermission> {
-    const states = row.actions.map((action) => directState(permissions, row, action, filter));
-    return applyTarget(permissions, row, row.actions, cycleTarget(states), filter);
+    const actions = rowCycleActions(row);
+    const states = actions.map((action) => directState(permissions, row, action, filter));
+    const target = cycleTarget(states);
+    const next = applyTarget(permissions, row, actions, target, filter);
+    return target === "disallow" ? applyTarget(next, row, row.actions.filter(isOwnAction), "none", filter) : next;
+}
+
+/**
+ * One click on a column's checkbox: cycles the action on the unfiltered line
+ * of every given row that registered it, judged by what the rows hold
+ * directly. An own action cycles allow-only, like its cells.
+ */
+export function cycleColumn(
+    permissions: Array<IRolePermission>,
+    rows: Array<IMatrixRow>,
+    action: string,
+    columns: Array<string>,
+): Array<IRolePermission> {
+    const supporting = rows.filter((row) => row.actions.includes(action));
+    const target = cycleTarget(
+        supporting.map((row) => directOf(rowStatesCached(permissions, row, columns)[action].state)),
+        isOwnAction(action),
+    );
+    let next = permissions;
+    for (const row of supporting) next = applyTarget(next, row, [action], target);
+    return next;
 }
 
 /** The filters the role holds on a row, one line each, in order of appearance. */
@@ -542,7 +745,10 @@ export function unmatchedPermissions(permissions: Array<IRolePermission>, matrix
 /**
  * Rows for the permissions no registration names, so a wildcard or a stale
  * schema is edited in the matrix like any other line. Every column is usable
- * on them: nothing says which actions such a schema knows.
+ * on them, the own actions on a Content level only: nothing says which
+ * actions such a schema knows. An own action the role already holds on such a
+ * row (a wildcard like `.*` reaches content too) stays offered, so editing
+ * another action of the line keeps it.
  */
 export function unregisteredRows(permissions: Array<IRolePermission>, matrix: IPermissionMatrix): Array<IMatrixRow> {
     const rows = new Map<string, IMatrixRow>();
@@ -550,13 +756,17 @@ export function unregisteredRows(permissions: Array<IRolePermission>, matrix: IP
         const fields = permission.fields ?? [];
         const key = rowKey(permission.schema, fields);
         if (rows.has(key)) continue;
+        const segments = permission.schema.split("__");
+        const heldOwn = permissions
+            .filter((held) => held.schema === permission.schema && sameFields(held.fields, fields))
+            .flatMap((held) => held.actions.filter(isOwnAction));
         rows.set(key, {
             key,
             schema: permission.schema,
-            segments: permission.schema.split("__"),
+            segments,
             fields,
             label: permission.label,
-            actions: matrix.columns,
+            actions: matrix.columns.filter((action) => !isOwnAction(action) || offersOwnActions({ segments, fields }) || heldOwn.includes(action)),
             fieldRows: [],
             covering: false,
             unregistered: true,

@@ -16,6 +16,7 @@ import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
+import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
 import { viewerOf } from "../system/permissions/guardedEntities.js";
@@ -74,7 +75,7 @@ class TimelineResolver {
         // the entity's field structure, so only surface it to users who may read
         // that entity's content.
         return TimelineConfigService.getInstance().getTimelines({ filter: built }).data
-            .filter(t => userHasEntityContentAccess(t.values.entity, roles, ["read"]))
+            .filter(t => userHasEntityContentAccess(t.values.entity, roles, ["read"], subjectOf(user)))
             .map(t => t.cloneValues());
     }
 
@@ -85,7 +86,7 @@ class TimelineResolver {
             return undefined;
         }
         const roles = await user.getRoles();
-        if (!userHasEntityContentAccess(timeline.values.entity, roles, ["read"])) {
+        if (!userHasEntityContentAccess(timeline.values.entity, roles, ["read"], subjectOf(user))) {
             throw new PermissionError(PermissionService.getInstance().createPermission({
                 label: "Read a Timeline", type: "allow", schema: TIMELINE_SCHEMA, actions: ["read"],
             }));
@@ -201,6 +202,7 @@ class TimelineResolver {
             PermissionService.getInstance().permission(
                 PermissionService.getInstance().createPermission({ label: `${schema}:${action}`, type: "allow", schema, actions: [action] }),
                 roles as Role[],
+                viewer,
             ).hasAccess();
 
         const allowedPlugins: ITimelineFetch["plugins"] = [];

@@ -9,7 +9,7 @@ import { forEachValueDeep } from "../utils/helper.js";
 import { schemaRunner } from "herp-types/utils";
 import jsonPatch from "fast-json-patch";
 import PermissionService from "../permissions/PermissionService.js";
-import PermissionChecker from "../permissions/PermissionChecker.js";
+import PermissionChecker, { subjectOf } from "../permissions/PermissionChecker.js";
 import _ from 'lodash';
 
 export default class FormCollaborationUser extends SharedDocumentUser<IFormCollaborationData> {
@@ -134,12 +134,13 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
         if (!this._roles || this._roles.length === 0) {
             await this.loadPermissions();
         }
+        // For this participant: an own grant (readOwn, updateOwn) reaches their own records.
         if (updatePermission) {
-            this._permissionCheckerContentChange = PermissionService.getInstance().permission(updatePermission, this._roles);
+            this._permissionCheckerContentChange = PermissionService.getInstance().permission(updatePermission, this._roles, subjectOf(this.user));
         }
 
         if (readPermission) {
-            this._permissionCheckerContentRead = PermissionService.getInstance().permission(readPermission, this._roles);
+            this._permissionCheckerContentRead = PermissionService.getInstance().permission(readPermission, this._roles, subjectOf(this.user));
         }
     }
 
@@ -177,8 +178,11 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
         // field masking below only covers field-level permissions and skips
         // field-less filter permissions (getNotPermittedFieldPaths ignores them),
         // so this strict gate is what enforces e.g. "no edit once done==true" —
-        // mirroring the REST update gate on the persisted record.
-        if (!this._permissionCheckerContentChange.hasAccessStrict(value)) {
+        // mirroring the REST update gate on the persisted record. The values carry
+        // no owner, so they are judged with the owner fields of the record the room
+        // edits; a create form's room makes a record that will be the participant's.
+        const ownership = this._collaboration?.recordOwnership ?? { createdBy: this.user._hid.toString() };
+        if (!this._permissionCheckerContentChange.hasAccessStrict({ ...value, ...ownership })) {
             patch.operations = [];
             return patch;
         }

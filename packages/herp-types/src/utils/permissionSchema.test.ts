@@ -2,10 +2,13 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
     IDENTITY_PERMISSION_SCHEMA,
+    OWN_ACTIONS,
     isAdministratorEntry,
     isAdministratorGrant,
     isIdentityEntry,
     isIdentityGrant,
+    isOwnAction,
+    ownActionOf,
     specialFlagSchema,
 } from "./permissionSchema.js";
 
@@ -109,3 +112,25 @@ describe("isIdentityEntry and isIdentityGrant", () => {
         assert.equal(isIdentityGrant(narrowed), true);
     });
 });
+
+describe("own actions", () => {
+    it("name the base action they narrow to the user's own records", () => {
+        assert.deepEqual(OWN_ACTIONS, { readOwn: "read", updateOwn: "update", deleteOwn: "delete" });
+    });
+
+    it("are recognised by name only", () => {
+        assert.equal(isOwnAction("readOwn"), true);
+        assert.equal(isOwnAction("deleteOwn"), true);
+        assert.equal(isOwnAction("read"), false);
+        assert.equal(isOwnAction("createOwn"), false);
+        assert.equal(isOwnAction("constructor"), false);
+        assert.equal(isOwnAction(undefined), false);
+    });
+
+    it("map a base action to its own variant, where it has one", () => {
+        assert.equal(ownActionOf("update"), "updateOwn");
+        assert.equal(ownActionOf("create"), undefined);
+        assert.equal(ownActionOf("all"), undefined);
+    });
+});
+

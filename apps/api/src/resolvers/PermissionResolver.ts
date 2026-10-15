@@ -1,6 +1,7 @@
 import type { IPermission } from "../system/permissions/Permission.js";
 import type { IListResponse } from "../system/utils/query/IQuery.js";
 import PermissionService from "../system/permissions/PermissionService.js";
+import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import User from "../system/user/User.js";
 
 /**
@@ -31,7 +32,7 @@ class PermissionResolver {
     /** All registered permissions, sorted by schema then field chain. */
     public async getRegisteredPermissions(user: User): Promise<IListResponse<IPermission>> {
         const roles = await user.getRoles();
-        PermissionService.getInstance().checkPermission(this.permissionReadRoles, roles);
+        PermissionService.getInstance().checkPermission(this.permissionReadRoles, roles, subjectOf(user));
 
         const data = PermissionService.getInstance().getPermissions()
             .map((permission): IPermission => ({

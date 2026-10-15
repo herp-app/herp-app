@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode, UIEvent } from "react";
 import type { IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IFilter, IListResponse } from "herp-types";
-import type { CellState, DirectState, IMatrixRow, IRegisteredPermission, IRolePermission, IVisibleGroup, IVisibleRow, RowSort } from "./permissionMatrix";
+import type { CellState, DirectState, ICellSource, IMatrixRow, IRegisteredPermission, IRolePermission, IVisibleGroup, IVisibleRow, RowSort } from "./permissionMatrix";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     Alert, Box, Chip, FormControlLabel, IconButton, InputAdornment, MenuItem, Stack, Switch,
@@ -31,8 +31,8 @@ import HtmlComment from "../../../../utils/HtmlComment";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 import { isFieldInputDisabled } from "../../FieldUtils";
 import {
-    applyTarget, buildMatrix, canFilter, cycleAction, cycleRow, cycleTarget, filterConditions,
-    removeRowFilter, rowFilters, rowStatesCached, setRowFilter, visibleGroups,
+    actionLabel, buildMatrix, canFilter, cycleAction, cycleColumn, cycleRow, directOf, filterConditions,
+    removeRowFilter, rowFilters, rowStatesCached, rowSummaryActions, setRowFilter, visibleGroups,
 } from "./permissionMatrix";
 
 type Props = IFieldsInputWidgetProps<Array<IRolePermission>, IFieldMultiple, IFieldWidget>;
@@ -77,13 +77,6 @@ function summaryFace(states: Array<DirectState>): ToggleFace {
     return allow + deny > 0 ? "partial" : "none";
 }
 
-/** The direct part of a cached cell state, for the line and column summaries. */
-function directOf(state: CellState): DirectState {
-    if (state === "direct") return "allow";
-    if (state === "denied") return "disallow";
-    return "none";
-}
-
 function lineHeld(states: ReturnType<typeof rowStatesCached>): boolean {
     return Object.values(states).some((cell) => cell.state === "direct" || cell.state === "denied");
 }
@@ -92,12 +85,16 @@ function lineHeld(states: ReturnType<typeof rowStatesCached>): boolean {
  * Input widget for a role's `permissions` list: the permissions the server has
  * registered, as a matrix of schema rows (grouped by the `__` segments) and
  * action columns. A click on a cell cycles grant → deny → clear; a broader
- * permission that already covers the cell shows as inherited. A content row
- * can carry filter lines — one per filter, each with its own cells — for
- * grants that hold for matching records only. Permissions naming a schema
- * nobody registered (regex wildcards, stale schemas) are rows of their own in
- * the group of their first segment; their schema text is edited in the
- * advanced mode, the plain list editor over the same value.
+ * permission that already covers the cell shows as inherited. The own actions
+ * (Read own, Update own, Delete own) are columns of content rows that cycle
+ * grant → clear only, inherited from the base action or `all` and denied by a
+ * deny of either that the core reads after the own grant; a base cell an own
+ * grant narrows says so in its tooltip. A content row can carry filter lines
+ * — one per filter, each with its own cells — for grants that hold for
+ * matching records only. Permissions naming a schema nobody registered (regex
+ * wildcards, stale schemas) are rows of their own in the group of their first
+ * segment; their schema text is edited in the advanced mode, the plain list
+ * editor over the same value.
  *
  * The table is long (every entity, every field) so only the lines inside the
  * scroll viewport are rendered, and the cells are plain buttons, not form
@@ -183,12 +180,8 @@ export default function FieldPermissionMatrix(props: Props) {
         commit(cycleRow(permissions, row, filter));
     }, [commit, permissions]);
 
-    const cycleColumn = useCallback((action: string) => {
-        const rows = visibleRows.filter((row) => row.actions.includes(action));
-        const target = cycleTarget(rows.map((row) => directOf(rowStatesCached(permissions, row, columns)[action].state)));
-        let next = permissions;
-        for (const row of rows) next = applyTarget(next, row, [action], target);
-        commit(next);
+    const cycleVisibleColumn = useCallback((action: string) => {
+        commit(cycleColumn(permissions, visibleRows, action, columns));
     }, [commit, permissions, visibleRows, columns]);
 
     const removeFilter = useCallback((row: IMatrixRow, filter: string) => {
@@ -356,13 +349,13 @@ export default function FieldPermissionMatrix(props: Props) {
                         {columnFaces.map((column) =>
                             <TableCell key={column.action} align="center" padding="checkbox">
                                 <Stack alignItems="center" spacing={0}>
-                                    <Typography variant="caption" sx={{ fontWeight: 600 }}>{t(column.action)}</Typography>
+                                    <Typography variant="caption" sx={{ fontWeight: 600 }}>{t(actionLabel(column.action))}</Typography>
                                     <MatrixToggle
                                         face={column.face}
                                         disabled={disabled || !column.enabled}
                                         title={t("Apply to all visible rows")}
-                                        ariaLabel={`${t(column.action)}: ${t("Apply to all visible rows")}`}
-                                        onClick={() => cycleColumn(column.action)}
+                                        ariaLabel={`${t(actionLabel(column.action))}: ${t("Apply to all visible rows")}`}
+                                        onClick={() => cycleVisibleColumn(column.action)}
                                     />
                                 </Stack>
                             </TableCell>)}
@@ -615,7 +608,7 @@ const MatrixLine = memo(function MatrixLine(props: {
 }) {
     const { row, filter, columns, states, title, onCycleCell, onCycleLine, disabled } = props;
     const t = useT();
-    const face = summaryFace(row.actions.map((action) => directOf(states[action].state)));
+    const face = summaryFace(rowSummaryActions(row, states).map((action) => directOf(states[action].state)));
     const held = lineHeld(states);
     const isFieldRow = row.fields.length > 0;
     const name = rowTitle(row, t);
@@ -630,14 +623,18 @@ const MatrixLine = memo(function MatrixLine(props: {
         {columns.map((action) => {
             const cell = states[action];
             const supported = row.actions.includes(action);
-            const sources = cell.sources.length > 0
-                ? `${t(cell.state === "inheritedDenied" ? "Denied through" : "Granted through")}\n${cell.sources.map((source) => `${source.schema}: ${source.actions.join(", ")}`).join("\n")}`
+            const listed = (sources: Array<ICellSource>) => sources.map((source) => `${source.schema}: ${source.actions.join(", ")}`).join("\n");
+            const through = cell.sources.length > 0
+                ? `${t(cell.state === "inheritedDenied" ? "Denied through" : "Granted through")}\n${listed(cell.sources)}`
                 : undefined;
+            // A grant an own grant limits to the user's own records says so: the face alone reads as a full grant.
+            const narrowed = cell.narrowedBy?.length ? `${t("Limited to own records through")}\n${listed(cell.narrowedBy)}` : undefined;
+            const sources = [through, narrowed].filter(Boolean).join("\n") || undefined;
             return <TableCell key={action} align="center" padding="checkbox">
                 <MatrixToggle
                     face={supported ? faceOfCell(cell.state) : "unsupported"}
                     title={sources}
-                    ariaLabel={`${name}: ${t(action)}`}
+                    ariaLabel={`${name}: ${t(actionLabel(action))}`}
                     disabled={disabled}
                     onClick={() => onCycleCell(row, action, filter)}
                 />

@@ -1,6 +1,7 @@
 import type User from "../system/user/User.js";
 import type { IListResponse } from "herp-types";
 import PermissionService from "../system/permissions/PermissionService.js";
+import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import ContentService from "../system/content/ContentService.js";
 import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
 import FilterService from "../system/filters/FilterService.js";
@@ -388,9 +389,11 @@ class VocabularyResolver {
     /** Terms of one vocabulary, for pickers and the manager. */
     public async getTerms(args: { user: User, vocabulary: string }): Promise<{ vocabulary: string, terms: Record<string, IVocabularyTerm> }> {
         const roles = await args.user.getRoles();
-        PermissionService.getInstance().checkPermissionStrict(permissionRead, roles, {});
-
         const record = await this._find(args.vocabulary);
+        // Judged on the vocabulary record itself, so a role's record filter or an own grant
+        // (readOwn) on vocabularies reaches exactly the records it names.
+        PermissionService.getInstance().checkPermissionStrict(permissionRead, roles, record ?? {}, subjectOf(args.user));
+
         return {
             vocabulary: args.vocabulary,
             terms: (record?.values?.terms ?? {}) as Record<string, IVocabularyTerm>,

@@ -3,6 +3,7 @@ import Schema from '../system/schemas/Schema.js';
 import mongoose from 'mongoose';
 import BaseCollection from '../system/fields/BaseCollection.js';
 import Filter from '../system/filters/Filter.js';
+import type { IFilter } from '../system/filters/Filter.js';
 import FilterSchema from '../system/filters/FilterSchema.js';
 import MongoAdapter from './MongoAdapter.js';
 
@@ -373,6 +374,24 @@ describe('Mongo Adapter Tests', () => {
             await expect(
                 MongoAdapter.getInstance().deleteDocumentHard(collectionName, empty),
             ).rejects.toThrow(/empty filter/);
+        });
+
+        it('a _hid condition inside $or or $and narrows find/count like a top-level one', async () => {
+            await MongoAdapter.getInstance().createDocument(collectionName, newData);
+            await MongoAdapter.getInstance().createDocument(collectionName, newData2);
+            const hid = newData._hid.toString();
+
+            // An own grant on users is a `_hid` condition; several roles join theirs with `$or`,
+            // and a list joins the read scope with the client's filter under `$and`.
+            const conditions = (fields: Record<string, unknown>) => new FilterSchema(simpleSchema).build({ fields: fields as IFilter["fields"] });
+            const either = conditions({ $or: [{ _hid: { $eq: hid } }, { name: { $eq: "Nobody" } }] });
+            const found = await MongoAdapter.getInstance().findDocuments(collectionName, simpleSchema, { filter: either });
+            expect(found.map((document) => document.name)).toEqual(["Hans"]);
+            expect(await MongoAdapter.getInstance().countDocuments(collectionName, simpleSchema, either)).toBe(1);
+
+            const both = conditions({ $and: [{ _hid: { $in: [hid] } }, { _hid: { $eq: hid } }] });
+            expect((await MongoAdapter.getInstance().findDocuments(collectionName, simpleSchema, { filter: both })).map((document) => document.name)).toEqual(["Hans"]);
+            expect(await MongoAdapter.getInstance().countDocuments(collectionName, simpleSchema, both)).toBe(1);
         });
 
         it('deleteDocumentHard with a built filter removes exactly the matches', async () => {

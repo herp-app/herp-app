@@ -9,6 +9,10 @@ import FormCollaborationService from "../system/formsCollaboration/FormCollabora
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import type { IForm } from "../system/forms/Form.js";
+import type { IEventLog } from "../system/eventLogs/EventLog.js";
+import type Content from "../system/content/Content.js";
+import ContentService from "../system/content/ContentService.js";
+import EventLogResolver from "./EventLogResolver.js";
 
 /** The room ids the resolver lists: the `data` of its list response, whose `length` must agree. */
 async function listRoomIds(params: Parameters<FormCollaborationResolver["getCollaborationsIdsByBundleAndEntityNames"]>[0]): Promise<string[]> {
@@ -590,6 +594,66 @@ describe("FormCollaborationResolver", () => {
             const viewer = test.createUser(joinOnly());
             const viewerIds = await listRoomIds({ bundleName: "system", entityName: "users", user: viewer });
             expect(viewerIds).toEqual([]);
+        });
+    });
+
+    describe("rooms of records read through own grants", () => {
+
+        const type = () => `Content__system__${entity.name}`;
+        const ownGrants = () => ContentGenerator.users.user([
+            ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
+            ContentGenerator.users.permission(type(), ["readOwn", "updateOwn"]),
+        ]);
+
+        afterEach(() => {
+            jest.restoreAllMocks();
+        });
+
+        it("shares the room of a record with its owner, and gives anyone who may not read the record a room of their own", async () => {
+            const owner = test.createUser(ownGrants());
+            const stranger = test.createUser(ownGrants());
+            const recordHid = `${type()}.6512bd43d9caa6e02c990b40`;
+            const stored = { _hid: recordHid, createdBy: owner._hid.toString() };
+            jest.spyOn(ContentService.getInstance(), "getByNameAndId").mockResolvedValue({ values: stored, cloneValues: () => ({ ...stored }) } as unknown as Content);
+            const collaborationId = `${entityForm._hid}__${recordHid}`;
+
+            const shared = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: owner });
+            expect(FormCollaborationService.getInstance().getCollaboration(collaborationId)).toBe(shared);
+            // A participant's change is judged with the record's owner, which the form values lack.
+            expect(shared.recordOwnership).toEqual(stored);
+
+            const own = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: stranger });
+            expect(own).not.toBe(shared);
+            own.delete();
+            shared.delete();
+        });
+
+        it("lists and announces the room of a record only to those who may read the record", async () => {
+            const owner = test.createUser(ownGrants());
+            const stranger = test.createUser(ownGrants());
+            const recordHid = `${type()}.6512bd43d9caa6e02c990b41`;
+            const stored = { _hid: recordHid, title: "Owned", createdBy: owner._hid.toString() };
+            jest.spyOn(ContentService.getInstance(), "getByNameAndId").mockResolvedValue({ values: stored, cloneValues: () => ({ ...stored }) } as unknown as Content);
+            const collaborationId = `${entityForm._hid}__${recordHid}`;
+
+            const heard = new Map<string, IEventLog[]>([["owner", []], ["stranger", []]]);
+            const unsubscribes = [
+                EventLogResolver.getInstance().subscribe(["formCollaboration"], () => owner, (event) => heard.get("owner")?.push(event)),
+                EventLogResolver.getInstance().subscribe(["formCollaboration"], () => stranger, (event) => heard.get("stranger")?.push(event)),
+            ];
+            try {
+                const shared = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: owner });
+                const byType = { bundleName: "system", entityName: entity.name };
+                expect(await listRoomIds({ ...byType, user: owner })).toContain(collaborationId);
+                expect(await listRoomIds({ ...byType, user: stranger })).not.toContain(collaborationId);
+
+                shared.delete();
+                await new Promise((resolve) => setTimeout(resolve, 20));
+                expect(heard.get("owner")?.map((event) => event.name)).toEqual(["formCollaboration:create", "formCollaboration:delete"]);
+                expect(heard.get("stranger")).toEqual([]);
+            } finally {
+                unsubscribes.forEach((unsubscribe) => unsubscribe());
+            }
         });
     });
 

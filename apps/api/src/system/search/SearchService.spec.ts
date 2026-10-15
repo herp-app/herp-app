@@ -5,6 +5,8 @@ import { setSearchEngine } from "./SearchEngineFactory.js";
 import { indexNameFor } from "./searchDocument.js";
 import { UnsupportedSearchFilterError } from "../../adapters/search/MeilisearchAdapter.js";
 import type { SearchEngine, SearchQuery, SearchResult } from "./SearchEngine.js";
+import type { IFilter } from "herp-types";
+import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 
 class FakeEngine implements SearchEngine {
     public readonly calls: Array<{ name: string | string[]; query: SearchQuery }> = [];
@@ -113,6 +115,24 @@ describe("SearchService", () => {
         );
         expect(res.total).toBe(1);
         expect(res.hits).toHaveLength(1);
+    });
+
+    it("puts the cause of a failing type in the system log, once per type and message", async () => {
+        const log = jest.spyOn(SystemLogMessageService.getInstance(), "log");
+        const engine = new FakeEngine({
+            [indexNameFor("crm", "notes")]: new Error("Attribute `state` is not filterable"),
+        });
+        setSearchEngine(engine);
+        const filter: IFilter = { _hid: "", fields: { state: { $eq: "open" } } };
+        const query = [{ bundle: "crm", entity: "notes", filter }];
+
+        expect((await SearchService.getInstance().search(query, {})).hits).toEqual([]);
+        expect((await SearchService.getInstance().search(query, {})).hits).toEqual([]);
+
+        const warnings = log.mock.calls.filter(([entry]) => entry.message.includes("crm/notes"));
+        expect(warnings).toHaveLength(1);
+        expect(warnings[0][0]).toEqual(expect.objectContaining({ variant: "warning", category: "administration" }));
+        expect(warnings[0][0].message).toContain("Attribute `state` is not filterable");
     });
 
     it("leaves a type without an index out of the federated search", async () => {

@@ -16,6 +16,7 @@ import {
     viewerOf,
 } from "./guardedEntities.js";
 import { redactHistoryChanges } from "./guardedHistory.js";
+import { GUARDED_OWNER_FIELDS, GUARDED_TYPES, ownerFieldOf } from "./guardedTypes.js";
 
 const ALICE = "Content__system__users.6ace02129dfd2ab0d4abfe30";
 const BOB = "Content__system__users.6ace0212819074c0b71ffdf7";
@@ -134,5 +135,24 @@ describe("guardedEntities: read-only fields and identity grants", () => {
         // A deny in one role does not take back the grant of another.
         expect(viewerOf(user, [role(manage), role({ type: "disallow", schema: "System__identity", actions: ["manage"] })]).canManageIdentity).toBe(true);
         expect(viewerOf(user, [role({ type: "allow", schema: "Special", fields: ["admin"], actions: ["all"] })])).toMatchObject({ isAdmin: true, canManageIdentity: true });
+    });
+});
+
+describe("guardedEntities: owners", () => {
+
+    it("takes each rule's owner field from the table the permission checker reads for own grants", () => {
+        for (const type of GUARDED_TYPES) {
+            const [, bundleName, entity] = type.split("__");
+            expect([type, ruleFor(bundleName, entity)?.ownerField]).toEqual([type, GUARDED_OWNER_FIELDS[type]]);
+        }
+    });
+
+    it("names the owner of a record: the user record itself, the creator anywhere else in content, none outside", () => {
+        expect(ownerFieldOf("Content__system__users")).toBe("_hid");
+        expect(ownerFieldOf("Content__system__userApiKeys")).toBe("createdBy");
+        expect(ownerFieldOf("Content__system__userDevicesLoggedIn")).toBe("createdBy");
+        expect(ownerFieldOf("Content__system__roles")).toBe("createdBy");
+        expect(ownerFieldOf("Content__crm__notes")).toBe("createdBy");
+        expect(ownerFieldOf("View")).toBeUndefined();
     });
 });

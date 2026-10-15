@@ -1,6 +1,13 @@
 import type { IRegisteredPermission, IRolePermission } from "./permissionMatrix";
+import { isOwnAction } from "herp-types/utils";
 import {
+    actionLabel,
     buildMatrix,
+    cycleColumn,
+    offersOwnActions,
+    rowCycleActions,
+    rowSummaryActions,
+    unregisteredRows,
     rowStates,
     rowStatesCached,
     toggleAction,
@@ -462,5 +469,257 @@ describe("visibleGroups", () => {
 
         const sorted = visibleGroups(matrix, permissions, {}, "granted", identity);
         expect(sorted[0].rows[0].row.schema).toBe("Content__his__customer");
+    });
+});
+
+describe("own actions", () => {
+    // The catalogue as the core registers it: the own actions on the Content root, a bundle and
+    // an entity, never on a field row; a version schema and the administrator without them; and
+    // two stray registrations naming an own action outside Content, which the matrix drops.
+    const contentActions = ["all", "read", "update", "create", "delete", "bulkOperations", "readOwn", "updateOwn", "deleteOwn"];
+    const catalogue = buildMatrix([
+        { label: "Permissions for all Contents", type: "allow", schema: "Content", actions: contentActions },
+        { label: "System bundle", type: "allow", schema: "Content__system", actions: contentActions },
+        { label: "Users", type: "allow", schema: "Content__system__users", actions: contentActions },
+        { label: "User name", type: "allow", schema: "Content__system__users", fields: ["realName"], actions: ["all", "read", "update", "create", "delete"] },
+        { label: "User history", type: "allow", schema: "Version__system__users", actions: ["read", "reconstruct"] },
+        { label: "Administrator", type: "allow", schema: "Special", fields: ["admin"], actions: ["all"] },
+        { label: "Created fields", type: "allow", schema: "Special", fields: ["content", "createdFields"], actions: ["create", "updateOwn"] },
+        { label: "Manage users, roles and tenants", type: "allow", schema: "System__identity", actions: ["manage", "readOwn"] },
+    ]);
+    const row = (schema: string, fields: Array<string> = []) => {
+        const found = allRows(catalogue).find((r) => r.schema === schema && r.fields.join(".") === fields.join("."));
+        if (!found) throw new Error(`row ${schema} ${fields.join(".")} missing`);
+        return found;
+    };
+    const content = row("Content");
+    const users = row("Content__system__users");
+    const realName = row("Content__system__users", ["realName"]);
+    const states = (permissions: Array<IRolePermission>, target: typeof users = users, filter: string = "") =>
+        rowStates(permissions, target, catalogue.columns, filter);
+    const grant = (schema: string, actions: Array<string>, filter?: string): IRolePermission =>
+        ({ label: "x", type: "allow", schema, actions, ...(filter ? { filter } : {}) });
+    const deny = (schema: string, actions: Array<string>): IRolePermission => ({ label: "x", type: "disallow", schema, actions });
+    const ownCells = (permissions: Array<IRolePermission>, target: typeof users = users) => {
+        const cells = states(permissions, target);
+        return [cells.readOwn.state, cells.updateOwn.state, cells.deleteOwn.state];
+    };
+
+    it("places each own column right behind its base action", () => {
+        expect(catalogue.columns).toEqual([
+            "all", "create", "read", "readOwn", "update", "updateOwn", "delete", "deleteOwn", "bulkOperations", "manage", "reconstruct",
+        ]);
+        expect(users.actions).toEqual(["all", "create", "read", "readOwn", "update", "updateOwn", "delete", "deleteOwn", "bulkOperations"]);
+    });
+
+    it("offers them on Content levels only", () => {
+        expect(row("Content__system").actions).toContain("deleteOwn");
+        expect(content.actions).toContain("readOwn");
+        expect(realName.actions).toEqual(["all", "create", "read", "update", "delete"]);
+        expect(row("Version__system__users").actions).toEqual(["read", "reconstruct"]);
+        expect(row("Special", ["content", "createdFields"]).actions).toEqual(["create"]);
+        expect(row("System__identity").actions).toEqual(["manage"]);
+        expect(ownCells([grant("Content", ["all"])], realName)).toEqual(["none", "none", "none"]);
+        expect(offersOwnActions(users)).toBe(true);
+        expect(offersOwnActions(realName)).toBe(false);
+        expect(offersOwnActions(row("Special", ["admin"]))).toBe(false);
+        // A registered row keeps out an own action it does not offer.
+        expect(setRowActions([], realName, ["readOwn"])).toEqual([]);
+    });
+
+    it("never lets an own grant grant its base action", () => {
+        const cells = states([grant("Content__system__users", ["updateOwn"])]);
+        expect(cells.updateOwn.state).toBe("direct");
+        expect(cells.update.state).toBe("none");
+        expect(cells.readOwn.state).toBe("none");
+    });
+
+    it("reads the line's own grant of the base action or `all` as covering", () => {
+        const update = states([grant("Content__system__users", ["update"])]);
+        expect(update.updateOwn.state).toBe("inherited");
+        expect(update.updateOwn.sources).toEqual([{ schema: "Content__system__users", actions: ["update"] }]);
+        expect(update.readOwn.state).toBe("none");
+        expect(ownCells([grant("Content__system__users", ["all"])])).toEqual(["inherited", "inherited", "inherited"]);
+    });
+
+    it("inherits own cells from broader grants of the base action, `all` or the own action", () => {
+        const read = states([grant("Content", ["read"])]);
+        expect(read.readOwn.state).toBe("inherited");
+        expect(read.readOwn.sources).toEqual([{ schema: "Content", actions: ["read"] }]);
+        expect(read.updateOwn.state).toBe("none");
+        expect(ownCells([grant("Content", ["all"])])).toEqual(["inherited", "inherited", "inherited"]);
+
+        const own = states([grant("Content", ["readOwn"])]);
+        expect(own.readOwn.state).toBe("inherited");
+        expect(own.read.state).toBe("none");
+
+        const admin: IRolePermission = { label: "x", type: "allow", schema: "Special", fields: ["admin"], actions: ["all"] };
+        expect(ownCells([admin])).toEqual(["inherited", "inherited", "inherited"]);
+        expect(ownCells([{ ...admin, type: "disallow" }])).toEqual(["none", "none", "none"]);
+        expect(ownCells([grant("Content", ["all"], "{\"a\":1}")])).toEqual(["none", "none", "none"]);
+    });
+
+    it("denies an own cell through a deny of its base action or `all` the core reads after the own grant", () => {
+        const sameLine = states([grant("Content__system__users", ["updateOwn"]), deny("Content__system__users", ["update"])]);
+        expect(sameLine.update.state).toBe("denied");
+        expect(sameLine.updateOwn.state).toBe("inheritedDenied");
+        expect(sameLine.updateOwn.sources).toEqual([{ schema: "Content__system__users", actions: ["update"] }]);
+        expect(sameLine.readOwn.state).toBe("none");
+
+        // One schema's entries are read in list order: a deny stored before the own grant gives way to it.
+        const grantedAfter = states([deny("Content__system__users", ["update"]), grant("Content__system__users", ["updateOwn"])]);
+        expect(grantedAfter.update.state).toBe("denied");
+        expect(grantedAfter.updateOwn.state).toBe("direct");
+
+        // An entry holding `all` is read before every other entry, on the line and broader alike.
+        expect(ownCells([grant("Content__system__users", ["updateOwn"]), deny("Content__system__users", ["all"])])).toEqual(["inheritedDenied", "direct", "inheritedDenied"]);
+        const broader = [grant("Content__system__users", ["readOwn"]), deny("Content", ["all"])];
+        expect(ownCells(broader)).toEqual(["direct", "inheritedDenied", "inheritedDenied"]);
+        expect(states(broader).updateOwn.sources).toEqual([{ schema: "Content", actions: ["all"] }]);
+
+        // A broader deny without `all` is read after the narrower own grant.
+        expect(ownCells([grant("Content__system__users", ["readOwn"]), deny("Content", ["read"])])).toEqual(["inheritedDenied", "none", "none"]);
+    });
+
+    it("lets a grant of the base action on a narrower line decide over a broader own grant, as the core does", () => {
+        const narrower = [grant("Content__system", ["readOwn"]), grant("Content__system__users", ["all"])];
+        expect(states(narrower).readOwn.state).toBe("inherited");
+        expect(states(narrower).readOwn.sources).toEqual([{ schema: "Content__system__users", actions: ["all"] }]);
+        expect(states(narrower).read.narrowedBy).toBeUndefined();
+
+        // Read after the narrower line, a broader grant of the base action is no own grant to narrow it.
+        const widened = states([grant("Content", ["read"]), grant("Content__system__users", ["readOwn"])]);
+        expect(widened.readOwn.state).toBe("direct");
+        expect(widened.read.state).toBe("inherited");
+        expect(widened.read.narrowedBy).toBeUndefined();
+    });
+
+    it("ignores a deny naming an own action, as the core does", () => {
+        expect(ownCells([deny("Content__system__users", ["readOwn", "updateOwn", "deleteOwn"])])).toEqual(["none", "none", "none"]);
+        expect(states([deny("Content", ["readOwn"])]).read.state).toBe("none");
+        expect(states([grant("Content", ["read"]), deny("Content__system__users", ["readOwn"])]).readOwn.state).toBe("inherited");
+    });
+
+    it("cycles an own cell none → allow → none and clears a stored deny on the way", () => {
+        const allowed = cycleAction([], users, "readOwn");
+        expect(allowed).toEqual([{ label: "Users", type: "allow", schema: "Content__system__users", actions: ["readOwn"] }]);
+        expect(cycleAction(allowed, users, "readOwn")).toEqual([]);
+        expect(cycleAction([deny("Content__system__users", ["readOwn"])], users, "readOwn"))
+            .toEqual([{ label: "Users", type: "allow", schema: "Content__system__users", actions: ["readOwn"] }]);
+    });
+
+    it("targets only allow and clear when the cells are allow-only", () => {
+        expect(cycleTarget(["allow", "allow"], true)).toBe("none");
+        expect(cycleTarget(["allow", "none"], true)).toBe("allow");
+        expect(cycleTarget(["disallow"], true)).toBe("allow");
+        expect(cycleTarget([], true)).toBe("allow");
+        expect(cycleTarget(["allow"])).toBe("disallow");
+    });
+
+    it("keeps own actions out of the line checkbox: its allow keeps a held own grant, its deny clears it", () => {
+        expect(rowCycleActions(users)).toEqual(["all", "create", "read", "update", "delete", "bulkOperations"]);
+        const held = [grant("Content__system__users", ["updateOwn"])];
+        expect(rowSummaryActions(users, states(held))).toEqual(["all", "create", "read", "update", "updateOwn", "delete", "bulkOperations"]);
+
+        const allowed = cycleRow(held, users);
+        expect(allowed).toEqual([grant("Content__system__users", ["all", "create", "read", "update", "updateOwn", "delete", "bulkOperations"])]);
+        // The own cells the line covers through its base actions stay out of the summary.
+        expect(rowSummaryActions(users, states(allowed))).toEqual(["all", "create", "read", "update", "updateOwn", "delete", "bulkOperations"]);
+
+        // A denied line holds nothing else: the core would read the own grant after the deny of `all`.
+        const denied = cycleRow(allowed, users);
+        expect(denied).toEqual([
+            { label: "Users", type: "disallow", schema: "Content__system__users", actions: ["all", "create", "read", "update", "delete", "bulkOperations"] },
+        ]);
+        expect(denied.flatMap((p) => p.actions).some(isOwnAction)).toBe(false);
+        expect(ownCells(denied)).toEqual(["inheritedDenied", "inheritedDenied", "inheritedDenied"]);
+        expect(rowSummaryActions(users, states(denied))).toEqual(rowCycleActions(users));
+
+        expect(cycleRow(denied, users)).toEqual([]);
+    });
+
+    it("cycles an own column allow-only over the rows that offer it", () => {
+        const rows = [content, users, realName];
+        const allowed = cycleColumn([], rows, "updateOwn", catalogue.columns);
+        expect(allowed).toEqual([
+            { label: "Permissions for all Contents", type: "allow", schema: "Content", actions: ["updateOwn"] },
+            { label: "Users", type: "allow", schema: "Content__system__users", actions: ["updateOwn"] },
+        ]);
+        expect(cycleColumn(allowed, rows, "updateOwn", catalogue.columns)).toEqual([]);
+        // Mixed rows are all allowed first.
+        expect(cycleColumn([grant("Content__system__users", ["updateOwn"])], rows, "updateOwn", catalogue.columns)).toEqual([
+            grant("Content__system__users", ["updateOwn"]),
+            { label: "Permissions for all Contents", type: "allow", schema: "Content", actions: ["updateOwn"] },
+        ]);
+
+        // A base column keeps its three steps.
+        const update = cycleColumn([], [users], "update", catalogue.columns);
+        expect(update).toEqual([{ label: "Users", type: "allow", schema: "Content__system__users", actions: ["update"] }]);
+        const deniedUpdate = cycleColumn(update, [users], "update", catalogue.columns);
+        expect(deniedUpdate).toEqual([{ label: "Users", type: "disallow", schema: "Content__system__users", actions: ["update"] }]);
+        expect(cycleColumn(deniedUpdate, [users], "update", catalogue.columns)).toEqual([]);
+    });
+
+    it("keeps own grants on a filter line to that line", () => {
+        const unlocked = JSON.stringify({ status: { $ne: "locked" } });
+        const own = cycleAction([], users, "updateOwn", unlocked);
+        expect(own).toEqual([{ label: "Users", type: "allow", schema: "Content__system__users", actions: ["updateOwn"], filter: unlocked }]);
+        expect(states(own, users, unlocked).updateOwn.state).toBe("direct");
+        expect(states(own).updateOwn.state).toBe("none");
+
+        const update = [grant("Content__system__users", ["update"], unlocked)];
+        expect(states(update, users, unlocked).updateOwn.state).toBe("inherited");
+        expect(states(update).updateOwn.state).toBe("none");
+    });
+
+    it("offers own columns on unregistered rows of the Content group only", () => {
+        const extra = unregisteredRows([
+            grant("Content__system.*", ["read"]),
+            grant("Nope", ["read"]),
+            grant("Special__x", ["read"]),
+        ], catalogue);
+        const actionsOf = (schema: string) => extra.find((candidate) => candidate.schema === schema)?.actions ?? [];
+        expect(actionsOf("Content__system.*")).toEqual(catalogue.columns);
+        expect(actionsOf("Nope").some(isOwnAction)).toBe(false);
+        expect(actionsOf("Special__x").some(isOwnAction)).toBe(false);
+        expect(actionsOf("Nope")).toContain("read");
+    });
+
+    it("keeps an own action a wildcard row holds when another action of the line is edited", () => {
+        const held = [grant(".*", ["read", "readOwn"])];
+        const wildcard = unregisteredRows(held, catalogue).find((candidate) => candidate.schema === ".*");
+        if (!wildcard) throw new Error("wildcard row missing");
+        expect(wildcard.actions).toContain("readOwn");
+        expect(wildcard.actions).not.toContain("updateOwn");
+        expect(cycleAction(held, wildcard, "create")).toEqual([grant(".*", ["create", "read", "readOwn"])]);
+    });
+
+    it("labels own actions and leaves every other action as its translation key", () => {
+        expect(actionLabel("readOwn")).toBe("Read own");
+        expect(actionLabel("updateOwn")).toBe("Update own");
+        expect(actionLabel("deleteOwn")).toBe("Delete own");
+        expect(actionLabel("read")).toBe("read");
+        expect(actionLabel("bulkOperations")).toBe("bulkOperations");
+    });
+
+    it("reads a role holding `Content: all` and own rights on users", () => {
+        const role: Array<IRolePermission> = [
+            grant("Content", ["all"]),
+            grant("Content__system__users", ["read", "updateOwn"]),
+            deny("Content__system__users", ["create", "delete"]),
+        ];
+        const cells = states(role);
+        expect(cells.read.state).toBe("direct");
+        expect(cells.read.narrowedBy).toBeUndefined();
+        expect(cells.readOwn.state).toBe("inherited");
+        expect(cells.updateOwn.state).toBe("direct");
+        // `Content: all` grants update, and the own grant read after it limits that to the own record.
+        expect(cells.update.state).toBe("inherited");
+        expect(cells.update.narrowedBy).toEqual([{ schema: "Content__system__users", actions: ["read", "updateOwn"] }]);
+        expect(cells.create.state).toBe("denied");
+        expect(cells.delete.state).toBe("denied");
+        expect(cells.deleteOwn.state).toBe("inheritedDenied");
+        // Other content keeps every own action through `Content: all`.
+        expect(ownCells(role, row("Content__system"))).toEqual(["inherited", "inherited", "inherited"]);
     });
 });

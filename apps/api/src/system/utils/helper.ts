@@ -2,6 +2,7 @@
 import type { IValues } from "../fields/BaseCollection.js";
 import type { FieldPath } from "../schemas/ISchema.js";
 import { getServerConfigs } from "../../serverconfig/index.js";
+import HerpId from "./idProvider/IdProvider.js";
 import _ from 'lodash';
 import {createHash} from "crypto";
 
@@ -50,6 +51,29 @@ export function getHid(object: unknown): string {
         if (nested) return nested;
     }
     return "";
+}
+
+/**
+ * The plain hid of a reference in any of its shapes: a hid string, a HerpId (a user's own `_hid`)
+ * or a populated record (see `getHid`). `""` when the value carries none.
+ */
+export function hidOf(value: unknown): string {
+    if (value instanceof HerpId) {
+        return value.toString();
+    }
+    return getHid(value);
+}
+
+/**
+ * Query conditions that must all hold, as one query: the keys of both side by side, or, where both
+ * name the same key (the owner field of an own grant, an `$or` of several roles' read filters),
+ * both whole under `$and`, so neither replaces the other's condition.
+ */
+export function allOf(first: Record<string, unknown>, second: Record<string, unknown>): Record<string, unknown> {
+    if (!Object.keys(second).some((key) => key in first)) {
+        return { ...first, ...second };
+    }
+    return { $and: [first, second] };
 }
 
 /**

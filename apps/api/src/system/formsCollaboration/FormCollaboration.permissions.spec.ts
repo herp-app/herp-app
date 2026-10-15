@@ -186,6 +186,43 @@ describe("FormCollaboration Permissions", () => {
         });
 
 
+        it("should judge a change by the owner fields of the record the room edits, so an own grant reaches its owner only", async () => {
+            const notes = "Content__crm__notes";
+            const ownGrants = () => ContentGenerator.users.user([ContentGenerator.users.permission(notes, ["read", "updateOwn"])]);
+            const owner = test.createUser(ownGrants());
+            const stranger = test.createUser(ownGrants());
+            const openRoom = async (ownership?: { _hid: string; createdBy: string }) => {
+                const room = new FormCollaboration(notes, bundleId, entityId);
+                await room.setPermissionContentChange(ps.schema.build(ContentGenerator.users.permission(notes, ["update"])));
+                await room.setPermissionContentRead(ps.schema.build(ContentGenerator.users.permission(notes, ["read"])));
+                room.setInitialDocument(initialValues);
+                if (ownership) {
+                    room.setRecordOwnership(ownership);
+                }
+                return room;
+            };
+            const retitle = (doc: { version: number; patch: (patch: IPatchServer) => Promise<unknown> }, title: string) => doc.patch({
+                fromVersion: doc.version,
+                toVersion: doc.version + 1,
+                operations: [{ "op": "replace", "path": "/renderedFields/title/value", "value": title }],
+            } as IPatchServer);
+
+            // The form values name no owner: the room's record does.
+            const ownersNote = await openRoom({ _hid: `${notes}.6836de879d7c8de072947790`, createdBy: owner._hid.toString() });
+            const ownerDoc = await ownersNote.join(owner);
+            const strangerDoc = await ownersNote.join(stranger);
+            await retitle(ownerDoc, "The owner's title");
+            expect(ownersNote.document.renderedFields.title.value).toBe("The owner's title");
+            await retitle(strangerDoc, "A stranger's title");
+            expect(ownersNote.document.renderedFields.title.value).toBe("The owner's title");
+
+            // A create form's room names no record: what a participant creates there is theirs.
+            const createRoom = await openRoom();
+            await retitle(await createRoom.join(stranger), "A new note");
+            expect(createRoom.document.renderedFields.title.value).toBe("A new note");
+        });
+
+
         it("should not allow any write when user has no update permission at all", async () => {
             const collaboration = new FormCollaboration("Test", bundleId, entityId);
             // Document-level permissions (block overall access)

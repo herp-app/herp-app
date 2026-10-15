@@ -1,19 +1,24 @@
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IValues } from "../system/fields/BaseCollection.js";
 import type { IListResponse } from "../system/utils/query/IQuery.js";
+import type { IGuardViewer } from "../system/permissions/guardedEntities.js";
+import type Role from "../system/user/Role.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import CommentService from "../system/comments/CommentService.js";
 import type { IComment } from "../system/comments/CommentService.js";
 import MentionNotificationService from "../system/notifications/MentionNotificationService.js";
 import User from "../system/user/User.js";
+import { viewerOf } from "../system/permissions/guardedEntities.js";
+import ContentResolver from "./ContentResolver.js";
 import ModulePermissionResolver from "./ModulePermissionResolver.js";
 
 /**
  * Comment permissions form their own hierarchy, mirroring Content (see
  * {@link ModulePermissionResolver}), with create / read / update / delete
  * actions. On top of the permission, edit and delete are restricted to the
- * comment's original author.
+ * comment's original author, and the comments of a record exist only for
+ * those who may read the record itself.
  */
 const COMMENT_ROOT = "Comment";
 const COMMENT_ACTIONS = ["create", "read", "update", "delete"] as const;
@@ -40,14 +45,27 @@ class CommentResolver extends ModulePermissionResolver<CommentAction> {
 
     /**
      * Filterable comment list. Each record is kept only if the caller may read
-     * its content type (per-result). The filter is the generic herp filter —
+     * comments of its content type and the record it hangs on (per-result, see
+     * _parentReadable). The filter is the generic herp filter —
      * `{ fields: { parent: { $eq: hid } } }` to scope to one content, or `{}`
      * for all comments (activity views).
      */
     public async list(args: { user: User; filter?: IFilter }): Promise<IListResponse<IComment>> {
         const roles = await args.user.getRoles();
+        const viewer = viewerOf(args.user, roles);
         const comments = await CommentService.getInstance().list((args.filter?.fields ?? {}) as any);
-        const data = comments.filter((c) => this.can(roles, String(c.parent ?? ""), "read"));
+        const readable = new Map<string, boolean>();
+        const data: IComment[] = [];
+        for (const comment of comments) {
+            const parent = String(comment.parent ?? "");
+            if (!this.can(roles, parent, "read")) continue;
+            if (!readable.has(parent)) {
+                readable.set(parent, await this._parentReadable(roles, viewer, parent));
+            }
+            if (readable.get(parent)) {
+                data.push(comment);
+            }
+        }
         return { data, length: data.length };
     }
 
@@ -58,6 +76,7 @@ class CommentResolver extends ModulePermissionResolver<CommentAction> {
         user: User; parentHid: string; body: string; mentions?: string[]; tenant?: string;
     }): Promise<IComment> {
         await this.check(args.user, args.parentHid, "create");
+        await this._assertParentReadable(args.user, args.parentHid);
         const created = await CommentService.getInstance().create({
             parentHid: args.parentHid,
             body: args.body,
@@ -109,6 +128,7 @@ class CommentResolver extends ModulePermissionResolver<CommentAction> {
             throw new Error(`Comment ${id} not found`);
         }
         await this.check(user, String(comment.parent), action);
+        await this._assertParentReadable(user, String(comment.parent));
         if (String(comment.createdBy) !== user._hid.toString()) {
             throw new PermissionError(PermissionService.getInstance().createPermission({
                 label: "Only the author may modify this comment",
@@ -118,6 +138,30 @@ class CommentResolver extends ModulePermissionResolver<CommentAction> {
             }));
         }
         return comment;
+    }
+
+    /**
+     * Whether the caller may read the record a comment hangs on, as a read of the record shows it
+     * (see ContentResolver.historyReaderFor): the comments of a record they may not read — a type
+     * they may not read, a record outside their own grant or a record filter, another user's api
+     * key — do not exist for them, as its versions do not.
+     */
+    private async _parentReadable(roles: Array<Role>, viewer: IGuardViewer, parentHid: string): Promise<boolean> {
+        const history = await ContentResolver.getInstance().historyReaderFor({ roles, viewer, parentHid });
+        return history?.visible === true;
+    }
+
+    /** Throwing check: the caller may read the record a comment hangs on (see _parentReadable). */
+    private async _assertParentReadable(user: User, parentHid: string): Promise<void> {
+        const roles = await user.getRoles();
+        if (!(await this._parentReadable(roles, viewerOf(user, roles), parentHid))) {
+            throw new PermissionError(PermissionService.getInstance().createPermission({
+                label: `Read the record ${parentHid} the comment belongs to`,
+                type: "allow",
+                schema: parentHid.split(".")[0],
+                actions: ["read"],
+            }));
+        }
     }
 }
 

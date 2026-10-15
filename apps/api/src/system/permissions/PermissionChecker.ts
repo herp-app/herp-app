@@ -6,19 +6,35 @@ import type { Populate } from "../schemas/Population.js";
 import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
 import type { IField } from "../fields/Field.js";
+import type User from "../user/User.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import SchemaService from "../schemas/SchemaService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import Role from "../user/Role.js";
-import { isOfType } from "../utils/helper.js";
+import { allOf, hidOf, isOfType } from "../utils/helper.js";
 import { sensitiveValuePaths } from "../utils/sensitiveValues.js";
 import { withoutPaths, withValueAt } from "../utils/valuePaths.js";
 import Permission from "./Permission.js";
 import _ from 'lodash';
 import { Query } from "mingo";
 import { hidType } from "herp-types";
-import { isAdministratorEntry, isAdministratorGrant, specialFlagSchema } from "herp-types/utils";
+import { OWN_ACTIONS, isAdministratorEntry, isAdministratorGrant, isOwnAction, specialFlagSchema } from "herp-types/utils";
+import { ownerFieldOf } from "./guardedTypes.js";
+
+/**
+ * Who a check is made for. An own grant (readOwn, updateOwn, deleteOwn) reaches the records this
+ * user owns (see `PermissionChecker._ownGrant`). A check made for nobody, without a subject or with
+ * an empty hid, lets an own grant reach no record. A guard viewer (`viewerOf`) is a subject.
+ */
+export interface IPermissionSubject {
+    readonly userHid: string;
+}
+
+/** The subject a user is for own grants (see IPermissionSubject). */
+export function subjectOf(user: User): IPermissionSubject {
+    return { userHid: user._hid.toString() };
+}
 
 /**
  * Whether a field holds references item by item: a referenceMultiple (one reference that may name
@@ -55,7 +71,7 @@ function typeOfPopulated(item: IValues): string | undefined {
 interface IPopulatedItem {
     readonly record: IValues;
     readonly reader: PermissionChecker;
-    /** Whether the roles may read the item's type at all. */
+    /** Whether the roles may read the item: its type, and the item itself where reading the type sets a condition on the record. */
     readonly readable: boolean;
 }
 
@@ -66,11 +82,31 @@ export default class PermissionChecker {
     private _relevantPermissionsPerRole: Array<IPermission[]> = [];
     private _access: boolean | undefined = undefined;
     private _fullAccess: boolean | undefined = undefined;
+    private _subject: IPermissionSubject | undefined;
+    /** The actions of the check, an own action named by its base action (see the constructor). */
+    private _checkedActions: string[];
+    /** Per role, whether it has access at all (see hasAccess). */
+    private _accessPerRole: boolean[] = [];
+    /** Per role, whether its access reaches the whole record: the administrator grant or a fieldless allow decides it (see hasAccess). */
+    private _wholeRecordPerRole: boolean[] = [];
+    /**
+     * Per role, the record filter of the allow that decides its access, if one does, narrowed by
+     * the role's filtered disallows (see hasAccess and getFilter).
+     */
+    private _allowFilterPerRole: Array<IFilter["fields"] | undefined> = [];
+    /** The filtered grants own grants stand for (see _ownGrant). */
+    private _ownGrants = new WeakSet<IPermission>();
+    /** The own grants made for nobody (see _ownGrant): they reach no record. */
+    private _unowned = new WeakSet<IPermission>();
 
 
-    constructor(permissionToCheck: Permission, roles: Array<Role>) {
+    constructor(permissionToCheck: Permission, roles: Array<Role>, subject?: IPermissionSubject) {
         this._permissionToCheck = permissionToCheck;
         this._roles = roles;
+        this._subject = subject?.userHid ? subject : undefined;
+        // A check of an own action asks for its base action: `all`, the base action and the own
+        // action meet it, the own action on the subject's own records only.
+        this._checkedActions = _.uniq((permissionToCheck.values.actions ?? []).map((action) => isOwnAction(action) ? OWN_ACTIONS[action] : action));
 
         this._getRelevantPermissions();
     }
@@ -131,9 +167,25 @@ export default class PermissionChecker {
 
                     if (this._actionsMatch(p)) {
                         this._relevantPermissionsPerRole[index].push(p);
+                        continue;
+                    }
+
+                    // An own grant meets the check as the filtered grant it stands for.
+                    const ownGrant = this._ownGrant(p);
+                    if (ownGrant) {
+                        this._relevantPermissionsPerRole[index].push(ownGrant);
                     }
                 }
             }
+
+            // A fieldless grant on a more specific schema decides over an own grant on a broader
+            // one, as the role editor shows it: `Content__crm: readOwn` next to
+            // `Content__crm__notes: all` reads every note. Without this the own grant, read after
+            // an entry holding `all`, would narrow it.
+            const relevant = this._relevantPermissionsPerRole[index];
+            this._relevantPermissionsPerRole[index] = relevant.filter((p) => !this._ownGrants.has(p) || !relevant.some((other) =>
+                other.type === "allow" && !other.fields && !this._ownGrants.has(other) && other.schema.length > p.schema.length
+            ));
 
             // Sort by schema length
             // Sort by fields length. 
@@ -162,8 +214,96 @@ export default class PermissionChecker {
         if (p.actions.includes("all")) {
             return true;
         }
-        const checked = this._permissionToCheck.values.actions;
+        const checked = this._checkedActions;
         return _.intersection(checked, p.actions).length === checked.length;
+    }
+
+    /**
+     * The filtered grant an own grant stands for, when an entry meets the check through its own
+     * actions: an `allow` holding readOwn, updateOwn or deleteOwn acts as its base action (read,
+     * update, delete) on the records whose owner field (see `ownerFieldOf`) names the subject, and
+     * an own grant carrying a filter of its own needs both. From there the record filters judge it
+     * like any filtered grant: hasAccessStrict a single record, getFilter a list.
+     *
+     * Undefined where an own action grants nothing: in a `disallow` (it denies nothing either),
+     * when the entry's actions do not cover the check, on a check outside content, and on an entry
+     * restricted to fields. Own actions are offered on content schemas only, never on fields: the
+     * record filters only judge fieldless entries, so a field's own grant would reach every record,
+     * and a write judges its fields on a payload that names no owner. Made for nobody an own grant
+     * reaches no record, and it still decides where it stands, so a broader grant it narrows
+     * (`Content: all` next to an own grant) never takes over.
+     */
+    private _ownGrant(p: IPermission): IPermission | undefined {
+        if (p.type !== "allow" || p.fields || !p.actions.some(isOwnAction)) {
+            return undefined;
+        }
+        const actions = _.uniq(p.actions.map((action) => isOwnAction(action) ? OWN_ACTIONS[action] : action));
+        if (!this._checkedActions.every((action) => actions.includes(action))) {
+            return undefined;
+        }
+        const ownerField = ownerFieldOf(this._permissionToCheck.values.schema);
+        if (!ownerField) {
+            return undefined;
+        }
+        if (!this._subject) {
+            const unowned: IPermission = { ...p, actions, filter: JSON.stringify({ _hid: { $in: [] } }) };
+            this._ownGrants.add(unowned);
+            this._unowned.add(unowned);
+            return unowned;
+        }
+        const owner = { [ownerField]: { $eq: this._subject.userHid } };
+        const explicit = p.filter ? JSON.parse(p.filter) as Record<string, unknown> : {};
+        // Side by side while the entry's own filter leaves the owner field alone, so the owner
+        // condition stays a top-level key a store converts (Mongo keeps a user's `_hid` as `_id`).
+        const ownGrant: IPermission = { ...p, actions, filter: JSON.stringify(allOf(explicit, owner)) };
+        this._ownGrants.add(ownGrant);
+        return ownGrant;
+    }
+
+    /**
+     * A disallow's record filter reversed: the records it leaves. Each condition is negated on its
+     * own, as the list filter has always read a filtered disallow (see getFilter).
+     */
+    private _reversed(filter: IFilter["fields"]): IFilter["fields"] {
+        const reversed: IFilter["fields"] = {};
+        for (const [key, value] of Object.entries(filter)) {
+            reversed[key] = {"$not": value};
+        }
+        return reversed;
+    }
+
+    /**
+     * The reversed record filters of a role's filtered disallows (see _reversed). They narrow an
+     * allow's record filter that decides the role, wherever they stand in it: an own grant next to
+     * `disallow read where state = secret` reads the user's records that are not secret, whichever
+     * entry the role lists first.
+     */
+    private _deniedByFilters(relevantPermissions: IPermission[]): Array<IFilter["fields"]> {
+        return relevantPermissions.flatMap((p) => p.type === "disallow" && p.filter && !p.fields
+            ? [this._reversed(JSON.parse(p.filter) as IFilter["fields"])]
+            : []);
+    }
+
+    /**
+     * Whether a record passes a permission filter. The owner field is compared by its hid, whatever
+     * shape it has here: a stored hid, a HerpId or a populated record (a list read populates
+     * `createdBy` before it judges the record).
+     */
+    private _matches(filter: IFilter["fields"], content: IValues): boolean {
+        const ownerField = ownerFieldOf(this._permissionToCheck.values.schema);
+        const record = content && ownerField && content[ownerField] !== undefined
+            ? { ...content, [ownerField]: hidOf(content[ownerField]) }
+            : content;
+        return new Query(filter).find([record]).count() === 1;
+    }
+
+    /**
+     * Whether the roles may read a populated record of this checker's type: they may read the type
+     * and, where reading it sets a condition on the record (a record filter, an own grant), the
+     * record meets it. A populated record is a read of that record.
+     */
+    private _mayReadRecord(record: IValues): boolean {
+        return this.hasAccess() === true && (this._fullAccess === true || this.hasAccessStrict(record));
     }
 
 
@@ -181,32 +321,74 @@ export default class PermissionChecker {
         let fullAccessPerRole: boolean[] = [];
         let accessPerRole: boolean[] = [];
 
-        for (const relevantPermissions of this._relevantPermissionsPerRole) {
+        for (const [roleIndex, relevantPermissions] of this._relevantPermissionsPerRole.entries()) {
             let accessInThisRole = false;
             let fullAccessInThisRole = true;
+            let administrator = false;
+            // Whether the role's access reaches the whole record (see getNotPermittedFieldPaths).
+            let wholeRecord = false;
+            // The record filter of the allow that decides the role's access, read as
+            // hasAccessStrict reads the entries: the last one setting access decides, so a later
+            // allow without a record filter or a fieldless disallow takes it back, while a
+            // filtered disallow narrows it (see _deniedByFilters).
+            let allowFilter: IFilter["fields"] | undefined;
+            // Whether an allow's record filter decides so far, an own grant made for nobody too.
+            let narrowed = false;
 
             for (const p of relevantPermissions) {
                 // The administrator grant (only an allowed one is relevant, see _getRelevantPermissions)
                 if (isAdministratorGrant(p)) {
                     accessInThisRole = true;
+                    administrator = true;
+                    continue;
+                }
+
+                // An own grant made for nobody reaches no record (see _ownGrant).
+                if (this._unowned.has(p)) {
+                    accessInThisRole = false;
+                    wholeRecord = false;
+                    allowFilter = undefined;
+                    narrowed = true;
                     continue;
                 }
 
                 // Match the action
                 if (p.type === "allow") {
                     accessInThisRole = true;
+                    wholeRecord = !p.fields;
+                    allowFilter = p.filter && !p.fields ? JSON.parse(p.filter) as IFilter["fields"] : undefined;
+                    narrowed = allowFilter !== undefined;
                 }
                 if (p.type === "disallow") {
-                    accessInThisRole = true;
                     fullAccessInThisRole = false;
 
                     if (!p.filter && !p.fields) {
                         accessInThisRole = false;
+                        wholeRecord = false;
+                        allowFilter = undefined;
+                        narrowed = false;
+                    } else if (!narrowed) {
+                        accessInThisRole = true;
                     }
                 } 
             }
 
-            
+            // An administrator reads every record (hasAccessStrict), whatever else the role holds.
+            if (administrator) {
+                allowFilter = undefined;
+                wholeRecord = true;
+            }
+            if (allowFilter) {
+                fullAccessInThisRole = false;
+                allowFilter = this._deniedByFilters(relevantPermissions).reduce<IFilter["fields"]>(
+                    (narrowedFilter, denied) => allOf(narrowedFilter, denied) as IFilter["fields"],
+                    allowFilter,
+                );
+            }
+            this._accessPerRole[roleIndex] = accessInThisRole;
+            this._wholeRecordPerRole[roleIndex] = accessInThisRole && wholeRecord;
+            this._allowFilterPerRole[roleIndex] = accessInThisRole ? allowFilter : undefined;
+
             if (accessInThisRole) {
                 accessPerRole.push(accessInThisRole);
                 fullAccessPerRole.push(fullAccessInThisRole);
@@ -235,6 +417,10 @@ export default class PermissionChecker {
         let access = false;
 
         for (const relevantPermissions of this._relevantPermissionsPerRole) {
+            // Whether an allow's record filter decides so far: the role's filtered disallows then
+            // narrow it, wherever they stand, instead of replacing it (see _deniedByFilters).
+            let narrowed = false;
+
             for (const p of relevantPermissions) {
                 // The administrator grant (only an allowed one is relevant, see _getRelevantPermissions)
                 if (isAdministratorGrant(p)) {
@@ -245,31 +431,28 @@ export default class PermissionChecker {
                 // Match the action
                 if (p.type === "allow") {
                     access = true;
+                    narrowed = false;
                 }
                 if (p.type === "disallow" && !p.filter && !p.fields) {
                     access = false;
+                    narrowed = false;
                 }
 
                 // Match the filter if set
                 if (p.filter && !p.fields) {
                     const filter = JSON.parse(p.filter) as IFilter["fields"];
-                    let filterAltered = filter;
-                    if (p.type === "disallow") {
+                    if (p.type === "allow") {
+                        access = this._matches(filter, c);
+                        narrowed = true;
+                    } else if (!narrowed) {
                         // we have to reverse the disallow filter to get only allowed content back.
-                        for (const [key, value] of Object.entries(filter)) {
-                            filterAltered[key] = {"$not": value};
-                        }
-                    }
-
-                    let query = new Query(filterAltered);
-                    let cursor = query.find([c]);
-
-                    if (cursor.count() === 1) {
-                        access = true;
-                    } else {
-                        access = false;
+                        access = this._matches(this._reversed(filter), c);
                     }
                 }
+            }
+
+            if (narrowed && access) {
+                access = this._deniedByFilters(relevantPermissions).every((denied) => this._matches(denied, c));
             }
 
             // after each permission was considered. It could be that grant is set to false again.
@@ -292,8 +475,16 @@ export default class PermissionChecker {
         const c = isOfType<BaseCollection>(content, "cloneValues") ? content.cloneValues() : content;
         let paths: FieldPath[] = [];
 
-        // Add general disallow from schema when no permission
-        for (const relevantPermissions of this._relevantPermissionsPerRole) {
+        // Add general disallow from schema when no permission. Roles add up (see hasAccess): a role
+        // that denies the record as a whole has no say over the fields of a record another role
+        // grants whole, as when the installation's User role denies creating users and the Admin
+        // role creates one. A role granting some fields only does not lift that deny.
+        this.hasAccess();
+        const wholeRecordGranted = this._wholeRecordPerRole.some((wholeRecord) => wholeRecord);
+        for (const [roleIndex, relevantPermissions] of this._relevantPermissionsPerRole.entries()) {
+            if (wholeRecordGranted && !this._accessPerRole[roleIndex]) {
+                continue;
+            }
             for (const p of relevantPermissions.filter(per => !per.fields && !per.filter && per.type === "disallow")) {
                 const loadedSchema = SchemaService.getInstance().getSchemaGeneric(this._permissionToCheck.values.schema);
                 if (loadedSchema && paths.length === 0) {
@@ -332,14 +523,12 @@ export default class PermissionChecker {
                     const filter = {fields: JSON.parse(p.filter)} as IFilter;
                     let filterAltered = filter?.fields ? filter.fields : {fields: {}};
 
-                    let query = new Query(filterAltered);
-                    let cursor = query.find([c]);
-                    const count = cursor.count();
-                    if (count === 1 && p.type === "disallow") {
+                    const matches = this._matches(filterAltered, c);
+                    if (matches && p.type === "disallow") {
                         paths = [...paths, ...pathsToHandle];
                     }
 
-                    if (count === 1 && p.type === "allow") {
+                    if (matches && p.type === "allow") {
                         for (const pathToHandle of pathsToHandle) {
                             let pathsUpwards = [];
                             for (const per of pathToHandle) {
@@ -382,14 +571,15 @@ export default class PermissionChecker {
                     if (typeof _.get(c, fieldPath) !== "object") {
                         return;
                     }
-                    // Populated content only needs read permission
+                    // Populated content only needs read permission, on the populated record itself
+                    // where reading its type sets a condition on the record (see _mayReadRecord).
                     const childChecker = this._readCheckerFor(field.reference.type, readers);
-                    if (!childChecker?.hasAccess()) {
+                    const childContent = _.get(c, fieldPath);
+                    if (!childChecker?.hasAccess() || (isOfType<IValues>(childContent, "_hid") && !childChecker._mayReadRecord(childContent))) {
                         paths = [...paths, fieldPath];
                         return;
                     }
-                    
-                    const childContent = _.get(c, fieldPath);
+
                     if (!isOfType<IValues>(childContent, "_hid")) {
                         // skip further processing if content is not an populated object
                         return;
@@ -430,7 +620,7 @@ export default class PermissionChecker {
         // neither: no role grants them. Populated documents nested in the content are judged by
         // their own type. Only reads: a create or update check must keep a new password in the
         // payload it filters.
-        if (this._permissionToCheck.values.actions?.includes("read")) {
+        if (this._checkedActions.includes("read")) {
             paths = [...paths, ...sensitiveValuePaths(schema, c)];
         }
 
@@ -445,7 +635,8 @@ export default class PermissionChecker {
     }
 
     /**
-     * The read checker for a type a reference names, built once per type and call. Undefined when
+     * The read checker for a type a reference names, built once per type and call, for the same
+     * subject (an own grant on the referenced type reaches the subject's records). Undefined when
      * there is no type (a bare hid or an empty item).
      */
     private _readCheckerFor(type: string | undefined, readers: Map<string, PermissionChecker>): PermissionChecker | undefined {
@@ -455,7 +646,7 @@ export default class PermissionChecker {
         let reader = readers.get(type);
         if (!reader) {
             const permission = this._permissionToCheck.schema.build({...this._permissionToCheck.cloneValues(), schema: type, actions: ["read"]});
-            reader = new PermissionChecker(permission, this._roles);
+            reader = new PermissionChecker(permission, this._roles, this._subject);
             readers.set(type, reader);
         }
         return reader;
@@ -475,7 +666,7 @@ export default class PermissionChecker {
             return undefined;
         }
         const reader = this._readCheckerFor(typeOfPopulated(item), readers);
-        return reader ? { record: item, reader, readable: reader.hasAccess() } : undefined;
+        return reader ? { record: item, reader, readable: reader._mayReadRecord(item) } : undefined;
     }
 
     /**
@@ -556,6 +747,11 @@ export default class PermissionChecker {
 
     /**
      * Returns a filter that can be used for database requests to only get allowed content.
+     *
+     * A role whose access an allow with a record filter decides (an own grant is one) reads exactly
+     * what that filter matches; every other role with access reads what its filtered disallows
+     * leave. The roles join as alternatives (`$or`), and a role without any condition leaves the
+     * list unfiltered.
      */
     public getFilter(): IFilter {
         let filter: IFilter = {fields: {}};
@@ -569,13 +765,19 @@ export default class PermissionChecker {
             return filter;
         }
 
+        // A role narrowed by an allow's record filter joins below as a branch of its own.
+        const narrowedByAllow = (roleIndex: number): boolean => this._allowFilterPerRole[roleIndex] !== undefined;
+
         // Count map to count filter appearance of each role
         let disallowFilter: {[key: string]: number} = {};
 
         // skip filter creation when a role has no permissions which means forbid everything.
 
         // create and count filter sets
-        for (const permissionsOfRole of this._relevantPermissionsPerRole) {
+        for (const [roleIndex, permissionsOfRole] of this._relevantPermissionsPerRole.entries()) {
+            if (narrowedByAllow(roleIndex)) {
+                continue;
+            }
             let filterPerRole: IFilter[] = [];
 
             for (const p of permissionsOfRole) {
@@ -618,7 +820,8 @@ export default class PermissionChecker {
 
         // Go through every count and create a filter
         // only set the disallowFilter when the count is same as role length => this means, every role does forbid the filter
-        for (const [filterPath, count] of Object.entries(disallowFilter).filter(([, number]) => number === this._relevantPermissionsPerRole.filter((r) => r.length > 0).length)) {
+        const countedRoles = this._relevantPermissionsPerRole.filter((r, roleIndex) => r.length > 0 && !narrowedByAllow(roleIndex)).length;
+        for (const [filterPath, count] of Object.entries(disallowFilter).filter(([, number]) => number === countedRoles)) {
             const [fieldName, operator, value, multipleValue] = filterPath.split(".");
 
             // extra dealing with multiple values to create a solid array
@@ -634,8 +837,19 @@ export default class PermissionChecker {
             _.set(filter.fields, [fieldName, "$not", operator], value);
         }
 
-
-        return filter;
+        const allowBranches = this._allowFilterPerRole.filter((fields): fields is IFilter["fields"] => fields !== undefined);
+        if (allowBranches.length === 0) {
+            return filter;
+        }
+        // The roles with access that no allow filter narrows read what the disallows above leave;
+        // when that is everything, so is the list.
+        const otherAccess = this._accessPerRole.some((access, roleIndex) => access && !narrowedByAllow(roleIndex));
+        if (otherAccess && Object.keys(filter.fields).length === 0) {
+            return {fields: {}};
+        }
+        const branches = otherAccess ? [...allowBranches, filter.fields] : allowBranches;
+        const alternatives: Record<string, unknown> = {$or: branches};
+        return {fields: branches.length === 1 ? branches[0] : alternatives as IFilter["fields"]};
     }
 
 

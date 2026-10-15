@@ -9,6 +9,8 @@ import Menu from "../system/menu/Menu.js";
 import MenuSchema from "../system/menu/MenuSchema.js";
 import MenuService from "../system/menu/MenuService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
+import { subjectOf } from "../system/permissions/PermissionChecker.js";
+import type { IPermissionSubject } from "../system/permissions/PermissionChecker.js";
 import EntityService from "../system/entities/EntityService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import Role from "../system/user/Role.js";
@@ -129,7 +131,12 @@ class MenuResolver {
         return PermissionService.getInstance().permission(permissionSystemRead, roles).hasAccess();
     }
 
-    private async _mayUseActionForm(action: IMenu["action"] | undefined, roles: Array<Role>): Promise<boolean> {
+    /**
+     * Whether the user may use a menu that opens a create or edit form: the content permission the
+     * form serves on its entity (`create` or `update`), for `subject`, so an own grant (updateOwn)
+     * keeps the edit menu; which record it may edit is the record's own `_can.update`.
+     */
+    private async _mayUseActionForm(action: IMenu["action"] | undefined, roles: Array<Role>, subject: IPermissionSubject): Promise<boolean> {
         if (!action) return true;
         const isEdit = !!action.edit;
         const target: unknown = action.link ?? action.edit;
@@ -164,7 +171,7 @@ class MenuResolver {
             schema: `Content__${bundleName}__${entity.name}`,
             actions: [isEdit ? "update" : "create"],
         });
-        return PermissionService.getInstance().permission(permission, roles).hasAccess();
+        return PermissionService.getInstance().permission(permission, roles, subject).hasAccess();
     }
 
     /**
@@ -213,7 +220,7 @@ class MenuResolver {
         // (async form/entity resolution, so pre-compute the denied set).
         const droppedByFormPermission = new Set<string>();
         const usable = await mapWithConcurrency(data, 5, async (item) =>
-            this._mayUseSystemDashboardLink(item.action, roles) && await this._mayUseActionForm(item.action, roles));
+            this._mayUseSystemDashboardLink(item.action, roles) && await this._mayUseActionForm(item.action, roles, subjectOf(user)));
         data.forEach((item, index) => {
             if (!usable[index]) droppedByFormPermission.add(String(item._hid));
         });
@@ -262,7 +269,7 @@ class MenuResolver {
         // Hide a create/edit-form menu the user has no content permission for,
         // and the core's own dashboards from anyone without the System permission.
         if (!this._mayUseSystemDashboardLink(populated.action, roles)) return undefined;
-        if (!(await this._mayUseActionForm(populated.action, roles))) return undefined;
+        if (!(await this._mayUseActionForm(populated.action, roles, subjectOf(user)))) return undefined;
 
         return result;
     }

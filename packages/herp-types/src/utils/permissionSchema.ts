@@ -60,3 +60,25 @@ export function isIdentityEntry(entry: { schema?: unknown; actions?: unknown }):
 export function isIdentityGrant(entry: { type?: unknown; schema?: unknown; actions?: unknown }): boolean {
     return entry.type === "allow" && isIdentityEntry(entry);
 }
+
+/**
+ * The actions that grant a base action on the user's own records only: `readOwn` reads, `updateOwn`
+ * updates and `deleteOwn` deletes the records the user owns. The core judges an own grant like its
+ * base action narrowed to the rows whose owner field names the user (on most content `createdBy`,
+ * on a user record the record itself). They are offered on Content schemas and as `allow` only;
+ * `all` and the base action include them.
+ */
+export const OWN_ACTIONS = { readOwn: "read", updateOwn: "update", deleteOwn: "delete" } as const;
+
+/** An action limited to the user's own records (see `OWN_ACTIONS`). */
+export type OwnAction = keyof typeof OWN_ACTIONS;
+
+/** Whether an action is limited to the user's own records (see `OWN_ACTIONS`). */
+export function isOwnAction(action: unknown): action is OwnAction {
+    return typeof action === "string" && Object.prototype.hasOwnProperty.call(OWN_ACTIONS, action);
+}
+
+/** The own variant of a base action (`read` gives `readOwn`), or undefined when it has none. */
+export function ownActionOf(action: string): OwnAction | undefined {
+    return (Object.keys(OWN_ACTIONS) as OwnAction[]).find((own) => OWN_ACTIONS[own] === action);
+}

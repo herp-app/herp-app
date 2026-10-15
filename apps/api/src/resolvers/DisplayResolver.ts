@@ -16,6 +16,7 @@ import Resolver from "../system/resolver/Resolver.js";
 import DisplaySchema from "../system/displays/DisplaySchema.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
+import { subjectOf } from "../system/permissions/PermissionChecker.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -134,7 +135,7 @@ class DisplayResolver {
         // they cannot see.
         const populatedDisplays: Array<IDisplay> = [];
         for (const item of displays.data) {
-            if (item.entity && !userHasEntityContentAccess(item.entity, roles, ["read"])) {
+            if (item.entity && !userHasEntityContentAccess(item.entity, roles, ["read"], subjectOf(user))) {
                 continue;
             }
             if (item.entity) { // can be undefined due to forbidden permissions - if so the compact below will kick out the item.
@@ -171,7 +172,7 @@ class DisplayResolver {
 
         if (display) {
             // Reading a display's fields requires read on its entity's content.
-            if (display.entity && !userHasEntityContentAccess(display.entity, roles, ["read"])) {
+            if (display.entity && !userHasEntityContentAccess(display.entity, roles, ["read"], subjectOf(user))) {
                 throw new PermissionError(permissionRead);
             }
             if (display.entity) {

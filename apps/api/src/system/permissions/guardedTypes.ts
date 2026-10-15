@@ -2,8 +2,8 @@
  * The guarded system entities by type: the records that carry credentials, permissions or the data
  * partition of an installation (users, roles, tenants, api keys and device sessions). Their policy
  * is in guardedEntities, keyed by this list; the Resolver keeps their records out of request-staged
- * values and the security review reports on them. This module has no imports, so the Resolver can
- * use it without depending on the permission services.
+ * values and the security review reports on them. This module has no imports, so the Resolver and
+ * the permission checker can use it without depending on the permission services.
  */
 export const GUARDED_TYPES = [
     "Content__system__users",
@@ -26,4 +26,30 @@ export function isGuardedType(type: string): type is GuardedType {
 /** Whether a hid or a type name names a guarded type: the type is the part before the first dot. */
 export function namesGuardedType(hidOrType: string): boolean {
     return GUARDED.has(hidOrType.split(".")[0]);
+}
+
+/** Where the owner of a record is read from: the record itself (a user owns their user record) or its creator. */
+export type OwnerField = "_hid" | "createdBy";
+
+/**
+ * The owner field of the guarded types that have owners; roles and tenants have none. The guard
+ * rules (guardedEntities) take their `ownerField` from here and the permission checker reads it for
+ * own grants (readOwn, updateOwn, deleteOwn), so the two never disagree on who owns a record.
+ */
+export const GUARDED_OWNER_FIELDS: { readonly [K in GuardedType]?: OwnerField } = {
+    "Content__system__users": "_hid",
+    "Content__system__userApiKeys": "createdBy",
+    "Content__system__userDevicesLoggedIn": "createdBy",
+};
+
+/**
+ * The field naming the owner of a record of a type, for own grants: the owner field of a guarded
+ * type, `createdBy` on every other content type (and on the guarded types without owners, whose
+ * writes the guard keeps with the privileged anyway), none outside content.
+ */
+export function ownerFieldOf(type: string): OwnerField | undefined {
+    if (!type.startsWith("Content__")) {
+        return undefined;
+    }
+    return (isGuardedType(type) ? GUARDED_OWNER_FIELDS[type] : undefined) ?? "createdBy";
 }

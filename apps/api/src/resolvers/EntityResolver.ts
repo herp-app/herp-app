@@ -16,6 +16,7 @@ import BundleService from "../system/bundles/BundleService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
+import { subjectOf } from "../system/permissions/PermissionChecker.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Entity",
@@ -104,7 +105,7 @@ class EntityResolver {
         const entities = EntityService.getInstance().getEntities({filter, limit, skip, sort});
         // An entity config IS the field structure — gate the list on the entity's
         // own content read so a user only sees entities they may access.
-        const accessibleEntities = entities.data.filter(item => userHasEntityContentAccess(item._hid, roles, ["read"]));
+        const accessibleEntities = entities.data.filter(item => userHasEntityContentAccess(item._hid, roles, ["read"], subjectOf(user)));
         const entitiesList = await Promise.all(accessibleEntities.map(async item => {
             // Always keep `bundle` as a hid (consistent with getEntityById; the
             // list consumer handles `string | IBundle`). The previous
@@ -151,7 +152,7 @@ class EntityResolver {
 
         if (entity) {
             // Reading an entity's fields requires read on its content.
-            if (!userHasEntityContentAccess(entity._hid, roles, ["read"])) {
+            if (!userHasEntityContentAccess(entity._hid, roles, ["read"], subjectOf(user))) {
                 throw new PermissionError(permissionRead);
             }
             output = await populateByLevel({data: entity, exclude: [["bundle"]]}) as IEntityPopulated;

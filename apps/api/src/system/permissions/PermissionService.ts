@@ -19,6 +19,7 @@ import BundleService from "../bundles/BundleService.js";
 import SchemaService from "../schemas/SchemaService.js";
 import PermissionError from "./PermissionError.js";
 import PermissionChecker from "./PermissionChecker.js";
+import type { IPermissionSubject } from "./PermissionChecker.js";
 import Resolver from "../resolver/Resolver.js";
 import { isAdministratorGrant } from "herp-types/utils";
 
@@ -136,9 +137,10 @@ class PermissionService {
      * Checks permission and throws an error when the permission is not granted.
      * @param permission A Permission instance that represents the needed rights to perform an action.
      * @param roles  A array of all roles to check against the given permission before.
+     * @param subject Who the check is made for: own grants (readOwn, updateOwn, deleteOwn) reach their records only, and none without one.
      */
-    public checkPermission(permission: Permission, roles: Array<Role>): PermissionChecker {
-        const permissionChecker = new PermissionChecker(permission, roles);
+    public checkPermission(permission: Permission, roles: Array<Role>, subject?: IPermissionSubject): PermissionChecker {
+        const permissionChecker = new PermissionChecker(permission, roles, subject);
         if (!permissionChecker.hasAccess()) {
             throw new PermissionError(permission);
         }
@@ -150,9 +152,10 @@ class PermissionService {
      * Checks permission strict and throws an error when the permission is not granted for all fields.
      * @param permission A Permission instance that represents the needed rights to perform an action.
      * @param roles  A array of all roles to check against the given permission before.
+     * @param subject Who the check is made for: own grants (readOwn, updateOwn, deleteOwn) reach their records only, and none without one.
      */
-    public checkPermissionStrict(permission: Permission, roles: Array<Role>, content: IValues | BaseCollection): PermissionChecker {
-        const permissionChecker = new PermissionChecker(permission, roles);
+    public checkPermissionStrict(permission: Permission, roles: Array<Role>, content: IValues | BaseCollection, subject?: IPermissionSubject): PermissionChecker {
+        const permissionChecker = new PermissionChecker(permission, roles, subject);
         if (!permissionChecker.hasAccessStrict(content)) {
             throw new PermissionError(permission);
         }
@@ -165,10 +168,11 @@ class PermissionService {
      *
      * @param {Permission} permission A Permission instance that represents the needed rights to perform an action.
      * @param {Array<Role>} roles  A array of all roles to check against the given permission before.
+     * @param {IPermissionSubject} [subject] Who the check is made for: own grants (readOwn, updateOwn, deleteOwn) reach their records only, and none without one.
      * @memberof PermissionService
      */
-    public permission(permission: Permission, roles: Array<Role>): PermissionChecker {
-        return new PermissionChecker(permission, roles);
+    public permission(permission: Permission, roles: Array<Role>, subject?: IPermissionSubject): PermissionChecker {
+        return new PermissionChecker(permission, roles, subject);
     }
 
 

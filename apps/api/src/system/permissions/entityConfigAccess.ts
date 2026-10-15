@@ -1,4 +1,5 @@
 import type Role from "../user/Role.js";
+import type { IPermissionSubject } from "./PermissionChecker.js";
 import EntityService from "../entities/EntityService.js";
 import BundleService from "../bundles/BundleService.js";
 import PermissionService from "./PermissionService.js";
@@ -23,8 +24,11 @@ import { getHid } from "../utils/helper.js";
  * entity) pass `["read"]`; a form serves create/edit, so pass
  * `["read", "create", "update"]` — otherwise a legitimate create-only ("submit")
  * form would 403 for a user who may create but not read.
+ *
+ * `subject` is the user: a role holding only own grants (readOwn, updateOwn)
+ * on the entity reads its configs too, as it reads records of it.
  */
-export function userHasEntityContentAccess(entityRef: unknown, roles: Array<Role>, actions: string[]): boolean {
+export function userHasEntityContentAccess(entityRef: unknown, roles: Array<Role>, actions: string[], subject: IPermissionSubject): boolean {
     const entityHid = getHid(entityRef);
     if (!entityHid) return true;
 
@@ -41,7 +45,7 @@ export function userHasEntityContentAccess(entityRef: unknown, roles: Array<Role
             schema: `Content__${bundleName}__${entity.name}`,
             actions: [action],
         });
-        if (PermissionService.getInstance().permission(permission, roles).hasAccess()) {
+        if (PermissionService.getInstance().permission(permission, roles, subject).hasAccess()) {
             return true;
         }
     }

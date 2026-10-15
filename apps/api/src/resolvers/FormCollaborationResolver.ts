@@ -4,6 +4,7 @@ import type FormCollaboration from "../system/formsCollaboration/FormCollaborati
 import FormCollaborationService from "../system/formsCollaboration/FormCollaborationService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
+import type Role from "../system/user/Role.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import FormService from "../system/forms/FormService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
@@ -12,6 +13,8 @@ import EntityService from "../system/entities/EntityService.js";
 import ContentService from "../system/content/ContentService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import { isPrivileged, ruleFor, viewerOf } from "../system/permissions/guardedEntities.js";
+import { hidOf } from "../system/utils/helper.js";
+import { hidType } from "herp-types";
 import type { IGuardRule, IGuardViewer } from "../system/permissions/guardedEntities.js";
 import EventLogResolver from "./EventLogResolver.js";
 import type { IEventLog } from "../system/eventLogs/EventLog.js";
@@ -68,8 +71,16 @@ class FormCollaborationResolver {
         permissionService.register(this.permissionRead);
         permissionService.register(this.permissionChange);
 
-        EventLogResolver.getInstance().registerEventGuard("formCollaboration", (viewer, event) => this._mayHearOfRoom(viewer, event));
+        EventLogResolver.getInstance().registerEventGuard("formCollaboration", (viewer, event, _roleHids, mayRead) => this._mayHearOfRoom(viewer, event, mayRead));
     }
+
+    /**
+     * The record each open shared room edits, as stored when it was last joined, by room id: who
+     * may learn of a room (its listing, its announcements) must also be allowed to read that
+     * record, as its id names it. Kept until the room's delete is announced; rooms that name no
+     * record, or one that cannot be loaded, are not held.
+     */
+    private _roomRecords = new Map<string, IValues>();
 
     private _parseContentScopeFromCollaborationId(collaborationId: string): {bundleName?: string; entityName?: string} {
         const segments = collaborationId.split("__");
@@ -140,8 +151,12 @@ class FormCollaborationResolver {
         // applies the owner rules (a user's own profile, a user's own key). The joiner is not
         // refused: a refused join ends the socket's whole connection, and the client would
         // reconnect at once. Such a room is neither listed nor announced on the event bus.
+        // Likewise for anyone who may not read the record a room edits (a role's record filter, an
+        // own grant such as readOwn on someone else's record): the room's values are that record.
         const scope = this._roomScope(collaborationId, roomBundle.name, roomEntity.name);
-        const shared = this._sharesRoom(scope.rule, viewerOf(user, roles));
+        const viewer = viewerOf(user, roles);
+        const record = await this._recordOf(collaborationId);
+        const shared = this._sharesRoom(scope.rule, viewer) && (!record || this._mayReadRecord(record, roles, viewer));
 
         let collaboration: FormCollaboration;
         let isNew = false;
@@ -152,6 +167,13 @@ class FormCollaborationResolver {
         } else {
             collaboration = service.createCollaboration(collaborationId, roomBundle._hid, roomEntity._hid);
             isNew = true;
+        }
+
+        if (record && !collaboration.recordOwnership) {
+            collaboration.setRecordOwnership({ _hid: hidOf(record._hid), createdBy: hidOf(record.createdBy) });
+        }
+        if (record && shared) {
+            this._roomRecords.set(collaborationId, record);
         }
 
         if (!collaboration.permissionToChange) {
@@ -211,6 +233,7 @@ class FormCollaborationResolver {
                     name: "formCollaboration:delete", 
                     payload: {data: collaborationId},
                 });
+                this._roomRecords.delete(collaborationId);
             });
         }
 
@@ -249,25 +272,64 @@ class FormCollaborationResolver {
         return { bundleName, entityName, rule: ruleFor(bundleName, entityName) };
     }
 
+    /**
+     * The record a room edits, as stored: its id names it after the form
+     * (`<form>__Content__<bundle>__<entity>.<id>`). Undefined for a room that names none (a create
+     * form's, `<form>__<time>`) and for a record that cannot be loaded.
+     */
+    private async _recordOf(collaborationId: string): Promise<IValues | undefined> {
+        const { bundleName, entityName } = this._parseContentScopeFromCollaborationId(collaborationId);
+        const recordHid = collaborationId.split("__").slice(1).join("__");
+        if (!bundleName || !entityName || !recordHid.includes(".")) {
+            return undefined;
+        }
+        try {
+            const loaded = await ContentService.getInstance().getByNameAndId({ bundle: bundleName, entity: entityName, id: recordHid });
+            return loaded?.values?._hid ? loaded.cloneValues() : undefined;
+        } catch {
+            return undefined;
+        }
+    }
+
+    /** Whether the viewer may read a record: the read permission of its type, own grants and record filters included. */
+    private _mayReadRecord(record: IValues, roles: Array<Role>, viewer: IGuardViewer): boolean {
+        const permissionRead = PermissionService.getInstance().createPermission({
+            label: "Read the record of a Collaboration",
+            type: "allow",
+            schema: hidType(hidOf(record._hid)),
+            actions: ["read"],
+        });
+        return PermissionService.getInstance().permission(permissionRead, roles, viewer).hasAccessStrict(record);
+    }
+
     /** Whether a viewer works in the shared room of a scope: where no guard rule applies, or when privileged for it. */
     private _sharesRoom(rule: IGuardRule | undefined, viewer: IGuardViewer): boolean {
         return !rule || isPrivileged(rule, viewer);
     }
 
-    /** Whether an open room is listed to a viewer: when they would share it (see _roomScope). */
-    private async _listsRoom(room: FormCollaboration, viewer: IGuardViewer): Promise<boolean> {
+    /**
+     * Whether an open room is listed to a viewer: when they would share it (see _roomScope) and may
+     * read the record it edits (see _roomRecords).
+     */
+    private async _listsRoom(room: FormCollaboration, roles: Array<Role>, viewer: IGuardViewer): Promise<boolean> {
         const roomBundle = await Resolver.resolve("Bundle", room.bundle);
         const roomEntity = await Resolver.resolve("Entity", room.entity);
-        return this._sharesRoom(this._roomScope(room.name, roomBundle.name, roomEntity.name).rule, viewer);
+        const record = this._roomRecords.get(room.name);
+        return this._sharesRoom(this._roomScope(room.name, roomBundle.name, roomEntity.name).rule, viewer)
+            && (!record || this._mayReadRecord(record, roles, viewer));
     }
 
     /**
      * Who hears of a room on /events: whoever would share it, judged by the scope type it is
-     * announced under (`source` is `["formCollaboration", <bundle>, <entity>, <room id>]`).
+     * announced under (`source` is `["formCollaboration", <bundle>, <entity>, <room id>]`), and may
+     * read the record it edits (see _roomRecords). A delivery that waits for its user's roles past
+     * the room's delete finds no record held and is judged by the scope type alone.
      */
-    private _mayHearOfRoom(viewer: IGuardViewer, event: IEventLog): boolean {
-        const [, bundleName, entityName] = event.source;
-        return this._sharesRoom(bundleName && entityName ? ruleFor(bundleName, entityName) : undefined, viewer);
+    private _mayHearOfRoom(viewer: IGuardViewer, event: IEventLog, mayRead: (record: IValues) => boolean): boolean {
+        const [, bundleName, entityName, roomId] = event.source;
+        const record = roomId ? this._roomRecords.get(roomId) : undefined;
+        return this._sharesRoom(bundleName && entityName ? ruleFor(bundleName, entityName) : undefined, viewer)
+            && (!record || mayRead(record));
     }
 
     /** The ids of the shared live rooms of a content type the user would work in, as a list response. */
@@ -303,7 +365,7 @@ class FormCollaborationResolver {
         // the requested type is not.
         const ids: string[] = [];
         for (const room of candidates) {
-            if (await this._listsRoom(room, viewer)) {
+            if (await this._listsRoom(room, roles, viewer)) {
                 ids.push(room.name);
             }
         }

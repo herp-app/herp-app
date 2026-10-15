@@ -7,19 +7,18 @@ import type PermissionChecker from "./PermissionChecker.js";
 import type Role from "../user/Role.js";
 import type User from "../user/User.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
-import type { GuardedType } from "./guardedTypes.js";
+import type { GuardedType, OwnerField } from "./guardedTypes.js";
 import _ from "lodash";
 import { hidType, REVEAL_ONCE_KEY } from "herp-types";
 import { IDENTITY_PERMISSION_SCHEMA, isIdentityEntry, isIdentityGrant } from "herp-types/utils";
-import HerpId from "../utils/idProvider/IdProvider.js";
-import { getHid } from "../utils/helper.js";
+import { hidOf } from "../utils/helper.js";
 import { sensitivePaths } from "../utils/sensitiveValues.js";
 import { MAX_VALUE_DEPTH } from "../utils/valuePaths.js";
 import ValidationError from "../schemas/ValidationError.js";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 import PermissionError from "./PermissionError.js";
 import PermissionService from "./PermissionService.js";
-import { isGuardedType } from "./guardedTypes.js";
+import { GUARDED_OWNER_FIELDS, isGuardedType } from "./guardedTypes.js";
 
 /**
  * The guarded system entities: the records that carry credentials, permissions or the data
@@ -55,8 +54,12 @@ export interface IGuardRule {
     readonly type: GuardedType;
     /** A readable name of the rows, for refusal messages. */
     readonly label: string;
-    /** Where a row's owner is read from: the row is the user itself (`_hid`), or its creator (`createdBy`). */
-    readonly ownerField?: "_hid" | "createdBy";
+    /**
+     * Where a row's owner is read from: the row is the user itself (`_hid`), or its creator
+     * (`createdBy`). Taken from GUARDED_OWNER_FIELDS, which the permission checker reads for own
+     * grants too; undefined means the type has no owned rows.
+     */
+    readonly ownerField?: OwnerField;
     /** `own`: a viewer who is not privileged lists and reads only the rows they own. */
     readonly rows: "all" | "own";
     /** Holders of `System__identity: manage` count as privileged for this type. */
@@ -86,7 +89,7 @@ const RULES: { readonly [K in GuardedType]: IGuardRule & { readonly type: K } } 
     "Content__system__users": {
         type: "Content__system__users",
         label: "users",
-        ownerField: "_hid",
+        ownerField: GUARDED_OWNER_FIELDS["Content__system__users"],
         rows: "all",
         identityManaged: true,
         readRestrictedFields: ["roles"],
@@ -114,7 +117,7 @@ const RULES: { readonly [K in GuardedType]: IGuardRule & { readonly type: K } } 
     "Content__system__userApiKeys": {
         type: "Content__system__userApiKeys",
         label: "api keys",
-        ownerField: "createdBy",
+        ownerField: GUARDED_OWNER_FIELDS["Content__system__userApiKeys"],
         rows: "own",
         identityManaged: false,
         readRestrictedFields: [],
@@ -127,7 +130,7 @@ const RULES: { readonly [K in GuardedType]: IGuardRule & { readonly type: K } } 
     "Content__system__userDevicesLoggedIn": {
         type: "Content__system__userDevicesLoggedIn",
         label: "device sessions",
-        ownerField: "createdBy",
+        ownerField: GUARDED_OWNER_FIELDS["Content__system__userDevicesLoggedIn"],
         rows: "own",
         identityManaged: false,
         readRestrictedFields: [],
@@ -141,14 +144,6 @@ export interface IGuardViewer {
     readonly isAdmin: boolean;
     /** Holds `System__identity: manage` explicitly (see `isIdentityGrant`); administrators always do. */
     readonly canManageIdentity: boolean;
-}
-
-/** The plain hid of a reference in any of its shapes (hid string, HerpId, populated record). */
-function hidOf(value: unknown): string {
-    if (value instanceof HerpId) {
-        return value.toString();
-    }
-    return getHid(value);
 }
 
 /** The rule of a content type, by bundle and entity name. */

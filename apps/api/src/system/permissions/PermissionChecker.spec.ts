@@ -2,6 +2,7 @@ import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../test/ContentGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IPermission } from "./Permission.js";
 import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
 import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
@@ -1051,6 +1052,302 @@ describe("PermissionChecker tests", () => {
 
             expect(checker.getNotPermittedFieldPaths(content)).toEqual([]);
             expect(checker.applyPermissionOnContent(content)).toEqual(content);
+        });
+    });
+
+    describe("own actions", () => {
+        const me = "Content__system__users.0000000000000000000000aa";
+        const other = "Content__system__users.0000000000000000000000bb";
+        const users = "Content__system__users";
+        const notes = "Content__crm__notes";
+        const note = (createdBy: unknown, values: IValues = {_hid: `${notes}.0000000000000000000000cc`}): IValues => ({...values, createdBy});
+        const entry = (schema: string, actions: Array<string>, params?: Partial<IPermission>) => ContentGenerator.users.permission(schema, actions, params);
+        /** A checker of `actions` on `schema` for the roles, made for `subject` (me unless named; null for nobody). */
+        const check = (schema: string, actions: Array<string>, roles: Array<Array<IPermission>>, subject: string | null = me) => new PermissionChecker(
+            ps.schema.build(ContentGenerator.users.permission(schema, actions)),
+            roles.map((permissions) => test.createRole(ContentGenerator.users.role(permissions))),
+            subject === null ? undefined : {userHid: subject},
+        );
+        /** The entries the installation seeds on its User role next to the rest (see routes/install.ts). */
+        const installedUserRole = (): Array<IPermission> => [
+            entry("Content", ["all"]),
+            entry(users, ["read", "updateOwn"]),
+            entry(users, ["create", "delete"], {type: "disallow"}),
+        ];
+
+        it("an own grant meets its base action on the user's own records only", () => {
+            const checker = check(notes, ["read"], [[entry(notes, ["readOwn"])]]);
+
+            expect(checker.hasAccess()).toBe(true);
+            expect(checker.fullAccess).toBeFalsy();
+            expect(checker.hasAccessStrict(note(me))).toBe(true);
+            expect(checker.hasAccessStrict(note(other))).toBe(false);
+            expect(checker.hasAccessStrict({_hid: `${notes}.0000000000000000000000cc`})).toBe(false);
+            expect(checker.getFilter()).toEqual({fields: {createdBy: {$eq: me}}});
+        });
+
+        it("the owner of a user record is the record itself", () => {
+            const checker = check(users, ["update"], [[entry(users, ["updateOwn"])]]);
+
+            expect(checker.hasAccessStrict({_hid: me})).toBe(true);
+            expect(checker.hasAccessStrict({_hid: other, createdBy: me})).toBe(false);
+            expect(checker.getFilter()).toEqual({fields: {_hid: {$eq: me}}});
+        });
+
+        it("compares the owner by its hid in every shape: a hid, a populated user, a HerpId", () => {
+            const checker = check(notes, ["read"], [[entry(notes, ["readOwn"])]]);
+            const populated = note({_hid: me, realName: "Me"}, {_hid: `${notes}.0000000000000000000000cc`, title: "Mine"});
+
+            expect(checker.hasAccessStrict(note(me))).toBe(true);
+            expect(checker.hasAccessStrict(populated)).toBe(true);
+            expect(checker.hasAccessStrict(note(new HerpId(me)))).toBe(true);
+            expect(checker.hasAccessStrict(note({_hid: other, realName: "Other"}))).toBe(false);
+            // A list read populates createdBy before it judges the record: the own record is kept.
+            expect(checker.applyPermissionOnContent(populated)).toEqual(populated);
+        });
+
+        it("without a user an own grant reaches no record and never widens a broader grant", () => {
+            for (const nobody of [null, ""]) {
+                const update = check(users, ["update"], [installedUserRole()], nobody);
+                expect(update.hasAccess()).toBeFalsy();
+                expect(update.hasAccessStrict({_hid: me})).toBe(false);
+                expect(update.hasAccessStrict({_hid: other})).toBe(false);
+
+                const read = check(users, ["read"], [installedUserRole()], nobody);
+                expect(read.hasAccess()).toBe(true);
+                expect(read.fullAccess).toBe(true);
+
+                const ownOnly = check(notes, ["read"], [[entry(notes, ["readOwn"])]], nobody);
+                expect(ownOnly.hasAccess()).toBeFalsy();
+                expect(ownOnly.hasAccessStrict(note(me))).toBe(false);
+            }
+        });
+
+        it("the installation's User role reads every user, updates only its own record and creates or deletes none", () => {
+            const read = check(users, ["read"], [installedUserRole()]);
+            expect(read.hasAccess()).toBe(true);
+            expect(read.fullAccess).toBe(true);
+            expect(read.hasAccessStrict({_hid: other})).toBe(true);
+            expect(read.getFilter()).toEqual({fields: {}});
+
+            const update = check(users, ["update"], [installedUserRole()]);
+            expect(update.hasAccess()).toBe(true);
+            expect(update.hasAccessStrict({_hid: me})).toBe(true);
+            expect(update.hasAccessStrict({_hid: other})).toBe(false);
+            expect(update.getFilter()).toEqual({fields: {_hid: {$eq: me}}});
+
+            for (const action of ["create", "delete"]) {
+                const write = check(users, [action], [installedUserRole()]);
+                expect([action, write.hasAccess() === true, write.hasAccessStrict({_hid: me})]).toEqual([action, false, false]);
+            }
+
+            // Every other content type keeps `Content: all`.
+            const notesUpdate = check(notes, ["update"], [installedUserRole()]);
+            expect(notesUpdate.hasAccess()).toBe(true);
+            expect(notesUpdate.fullAccess).toBe(true);
+            expect(notesUpdate.hasAccessStrict(note(other))).toBe(true);
+            expect(notesUpdate.getFilter()).toEqual({fields: {}});
+
+            // A check of an own action asks for its base action.
+            expect(check(users, ["readOwn"], [installedUserRole()]).hasAccessStrict({_hid: other})).toBe(true);
+            expect(check(users, ["updateOwn"], [installedUserRole()]).hasAccessStrict({_hid: other})).toBe(false);
+        });
+
+        it("an own grant that carries a filter of its own needs both", () => {
+            const open = JSON.stringify({state: {$eq: "open"}});
+            const checker = check(notes, ["update"], [[entry(notes, ["updateOwn"], {filter: open})]]);
+
+            expect(checker.hasAccessStrict(note(me, {_hid: "x", state: "open"}))).toBe(true);
+            expect(checker.hasAccessStrict(note(me, {_hid: "x", state: "done"}))).toBe(false);
+            expect(checker.hasAccessStrict(note(other, {_hid: "x", state: "open"}))).toBe(false);
+            expect(checker.getFilter()).toEqual({fields: {state: {$eq: "open"}, createdBy: {$eq: me}}});
+
+            // A filter of its own on the owner field is joined, not replaced.
+            const notOthers = JSON.stringify({createdBy: {$ne: other}});
+            const joined = check(notes, ["update"], [[entry(notes, ["updateOwn"], {filter: notOthers})]]);
+            expect(joined.hasAccessStrict(note(me))).toBe(true);
+            expect(joined.getFilter()).toEqual({fields: {$and: [{createdBy: {$ne: other}}, {createdBy: {$eq: me}}]}});
+        });
+
+        it("an entry with a base action and an own action narrows only the own one", () => {
+            const role = [entry(notes, ["read", "updateOwn"])];
+
+            const read = check(notes, ["read"], [role]);
+            expect(read.hasAccessStrict(note(other))).toBe(true);
+            expect(read.getFilter()).toEqual({fields: {}});
+
+            const update = check(notes, ["update"], [role]);
+            expect(update.hasAccessStrict(note(me))).toBe(true);
+            expect(update.hasAccessStrict(note(other))).toBe(false);
+        });
+
+        it("an own action in a disallow denies nothing", () => {
+            const ignored = check(notes, ["read"], [[entry("Content", ["all"]), entry(notes, ["readOwn"], {type: "disallow"})]]);
+            expect(ignored.hasAccess()).toBe(true);
+            expect(ignored.fullAccess).toBe(true);
+            expect(ignored.hasAccessStrict(note(other))).toBe(true);
+
+            // The base action next to it still denies.
+            const denied = check(notes, ["read"], [[entry("Content", ["all"]), entry(notes, ["read", "readOwn"], {type: "disallow"})]]);
+            expect(denied.hasAccess()).toBeFalsy();
+        });
+
+        it("a check of an own action is met by all, by the base action and by the own action", () => {
+            expect(check(notes, ["readOwn"], [[entry(notes, ["read"])]]).hasAccessStrict(note(other))).toBe(true);
+            expect(check(notes, ["readOwn"], [[entry("Content", ["all"])]]).hasAccess()).toBe(true);
+            const own = check(notes, ["readOwn"], [[entry(notes, ["readOwn"])]]);
+            expect(own.hasAccessStrict(note(me))).toBe(true);
+            expect(own.hasAccessStrict(note(other))).toBe(false);
+        });
+
+        it("joins the list conditions of several roles as alternatives", () => {
+            const ownRole = [entry(notes, ["readOwn"])];
+            const publicRole = [entry(notes, ["read"], {filter: JSON.stringify({state: {$eq: "public"}})})];
+
+            const both = check(notes, ["read"], [ownRole, publicRole]);
+            expect(both.getFilter()).toEqual({fields: {$or: [{createdBy: {$eq: me}}, {state: {$eq: "public"}}]}});
+            expect(both.hasAccessStrict(note(other, {_hid: "x", state: "public"}))).toBe(true);
+            expect(both.hasAccessStrict(note(other, {_hid: "x", state: "draft"}))).toBe(false);
+
+            // A role reading every note leaves the list unfiltered.
+            expect(check(notes, ["read"], [ownRole, [entry("Content", ["read"])]]).getFilter()).toEqual({fields: {}});
+
+            // A role reading what its filtered disallow leaves joins with that condition.
+            const secretDenied = [entry("Content", ["all"]), entry(notes, ["read"], {type: "disallow", filter: JSON.stringify({state: {$eq: "secret"}})})];
+            expect(check(notes, ["read"], [ownRole, secretDenied]).getFilter()).toEqual({fields: {$or: [{createdBy: {$eq: me}}, {state: {$not: {$eq: "secret"}}}]}});
+        });
+
+        it("narrows a broader `all` entry, while a broader entry naming the action itself is read last and wins", () => {
+            const narrowed = check(notes, ["read"], [[entry("Content__crm", ["all"]), entry(notes, ["readOwn"])]]);
+            expect(narrowed.hasAccessStrict(note(other))).toBe(false);
+            expect(narrowed.getFilter()).toEqual({fields: {createdBy: {$eq: me}}});
+
+            const widened = check(notes, ["read"], [[entry("Content", ["read"]), entry(notes, ["readOwn"])]]);
+            expect(widened.hasAccessStrict(note(other))).toBe(true);
+            expect(widened.getFilter()).toEqual({fields: {}});
+        });
+
+        it("counts only on content, and never narrows an administrator", () => {
+            expect(check("View", ["read"], [[entry("View", ["readOwn"])]]).hasAccess()).toBeFalsy();
+
+            const administrator = check(notes, ["read"], [[entry("Special", ["all"], {fields: ["admin"]}), entry(notes, ["readOwn"])]]);
+            expect(administrator.hasAccessStrict(note(other))).toBe(true);
+            expect(administrator.getFilter()).toEqual({fields: {}});
+        });
+
+        it("an own grant restricted to fields counts as nothing", () => {
+            const fieldOnly = check(notes, ["read"], [[entry(notes, ["readOwn"], {fields: ["title"]})]]);
+            expect(fieldOnly.hasAccess()).toBeFalsy();
+            expect(fieldOnly.hasAccessStrict(note(me))).toBe(false);
+            expect(fieldOnly.hasAccessStrict(note(other))).toBe(false);
+
+            const reopened = check(notes, ["read"], [[
+                entry(notes, ["read"], {type: "disallow", fields: ["secret"]}),
+                entry(notes, ["read"]),
+                entry(notes, ["readOwn"], {fields: ["secret"]}),
+            ]]);
+            expect(reopened.getNotPermittedFieldPaths(note(me, {_hid: "x", secret: 1}))).toEqual([["secret"]]);
+        });
+
+        it("a filtered disallow narrows an own grant, whichever entry the role lists first", () => {
+            const own = entry(notes, ["readOwn"]);
+            const secretDenied = entry(notes, ["read"], {type: "disallow", filter: JSON.stringify({state: {$eq: "secret"}})});
+
+            for (const role of [[own, secretDenied], [secretDenied, own], [entry("Content", ["all"]), own, secretDenied]]) {
+                const checker = check(notes, ["read"], [role]);
+                expect(checker.hasAccess()).toBe(true);
+                expect(checker.fullAccess).toBeFalsy();
+                expect(checker.hasAccessStrict(note(me, {_hid: "x", state: "open"}))).toBe(true);
+                expect(checker.hasAccessStrict(note(me, {_hid: "x", state: "secret"}))).toBe(false);
+                expect(checker.hasAccessStrict(note(other, {_hid: "x", state: "open"}))).toBe(false);
+                expect(checker.getFilter()).toEqual({fields: {createdBy: {$eq: me}, state: {$not: {$eq: "secret"}}}});
+            }
+
+            // Made for nobody the own grant still reaches no record.
+            expect(check(notes, ["read"], [[own, secretDenied]], null).hasAccess()).toBeFalsy();
+            expect(check(notes, ["read"], [[own, secretDenied]], null).hasAccessStrict(note(other, {_hid: "x", state: "open"}))).toBe(false);
+
+            // A record filter of an allow is narrowed the same way.
+            const openOnly = entry(notes, ["read"], {filter: JSON.stringify({state: {$in: ["open", "secret"]}})});
+            const filtered = check(notes, ["read"], [[openOnly, secretDenied]]);
+            expect(filtered.hasAccessStrict(note(other, {_hid: "x", state: "open"}))).toBe(true);
+            expect(filtered.hasAccessStrict(note(other, {_hid: "x", state: "secret"}))).toBe(false);
+            expect(filtered.hasAccessStrict(note(other, {_hid: "x", state: "draft"}))).toBe(false);
+        });
+
+        it("a fieldless grant on a more specific schema decides over a broader own grant", () => {
+            for (const role of [
+                [entry("Content__crm", ["readOwn"]), entry(notes, ["all"])],
+                [entry(notes, ["all"]), entry("Content__crm", ["readOwn"])],
+                [entry("Content", ["all"]), entry("Content__crm", ["readOwn"]), entry(notes, ["read"])],
+                [entry("Content", ["readOwn"]), entry(notes, ["read"])],
+            ]) {
+                const checker = check(notes, ["read"], [role]);
+                expect(checker.hasAccessStrict(note(other))).toBe(true);
+                expect(checker.getFilter()).toEqual({fields: {}});
+            }
+
+            // On every other type of the bundle the broader own grant decides.
+            const tasks = check("Content__crm__tasks", ["read"], [[entry("Content", ["all"]), entry("Content__crm", ["readOwn"]), entry(notes, ["read"])]]);
+            expect(tasks.hasAccessStrict(note(other))).toBe(false);
+            expect(tasks.hasAccessStrict(note(me))).toBe(true);
+        });
+
+        it("a filtered allow that decides a role narrows the list as well", () => {
+            const done = JSON.stringify({status: {$eq: "done"}});
+            expect(check("Content__financial__bills", ["read"], [[entry("Content", ["all"]), entry("Content__financial__bills", ["read"], {filter: done})]]).getFilter())
+                .toEqual({fields: {status: {$eq: "done"}}});
+            // Read after it, a broader grant without a filter decides.
+            expect(check("Content__financial__bills", ["read"], [[entry("Content__financial__bills", ["read"], {filter: done}), entry("Content", ["read"])]]).getFilter())
+                .toEqual({fields: {}});
+        });
+
+        it("a role denying the record as a whole masks no field of a record another role grants", () => {
+            const denying = [entry("Content", ["all"]), entry("Content__financial__bills", ["read"], {type: "disallow"})];
+            const bill: IValues = {_hid: "id", type: "bill", status: "done", amount: 12};
+
+            expect(check("Content__financial__bills", ["read"], [[entry("Content", ["all"])], denying]).getNotPermittedFieldPaths(bill)).toEqual([]);
+            expect(check("Content__financial__bills", ["read"], [denying]).getNotPermittedFieldPaths(bill)).toHaveLength(9);
+
+            // A role granting some fields only does not lift the deny: the other fields stay masked.
+            const statusOnly = [entry("Content__financial__bills", ["read"], {fields: ["status"]})];
+            const masked = check("Content__financial__bills", ["read"], [statusOnly, denying]).getNotPermittedFieldPaths(bill);
+            expect(masked).toHaveLength(8);
+            expect(masked).not.toContainEqual(["status"]);
+            expect(masked).toContainEqual(["amount"]);
+        });
+
+        describe("populated references", () => {
+            const holderType = "Content__own__holder";
+            const itemType = "Content__own__item";
+
+            beforeAll(() => {
+                SchemaService.getInstance().setSchemaGeneric(new Schema(itemType).load({
+                    title: ConfigurationGenerator.fields.fieldString(),
+                }));
+                SchemaService.getInstance().setSchemaGeneric(new Schema(holderType).load({
+                    name: ConfigurationGenerator.fields.fieldString(),
+                    item: ConfigurationGenerator.fields.fieldReference({type: itemType}),
+                }));
+            });
+
+            const holder = (owner: string): IValues => ({
+                _hid: `${holderType}.1`,
+                name: "Holder",
+                item: {_hid: `${itemType}.2`, title: "Item", createdBy: owner},
+            });
+            const role = [entry(holderType, ["all"]), entry(itemType, ["readOwn"])];
+
+            it("reads a populated record with the user's own grants, and the records of others not at all", () => {
+                const checker = check(holderType, ["read"], [role]);
+
+                expect(checker.applyPermissionOnContent(holder(me))).toEqual(holder(me));
+                expect(checker.applyPermissionOnContent(holder(other))).toEqual({_hid: `${holderType}.1`, name: "Holder"});
+            });
+
+            it("reads none without a user", () => {
+                expect(check(holderType, ["read"], [role], null).applyPermissionOnContent(holder(me))).toEqual({_hid: `${holderType}.1`, name: "Holder"});
+            });
         });
     });
 

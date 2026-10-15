@@ -7,7 +7,8 @@ import BulkOperationService from "./BulkOperationService.js";
 /**
  * The bulk preview is a read and leaves the core like one: an api key's secret (a field flagged
  * `sensitive`) is never in a previewed record, whether the run would delete or update it, and the
- * resolver's read view of the caller applies on top through the `project` callback.
+ * resolver's read view of the caller applies on top through the `project` callback, judged on the
+ * stored record, and its per-record gate (`admit`) turns a refused record into an error.
  */
 describe("BulkOperationService.dryRun: credentials stay in the core", () => {
 
@@ -118,5 +119,43 @@ describe("BulkOperationService.dryRun: credentials stay in the core", () => {
         expect(result.data[0]).not.toHaveProperty("label");
         expect(result.changes[hid].label).toEqual({ before: null, after: null });
         expect(JSON.stringify(result)).not.toContain("Hidden label");
+    });
+
+    it("judges the caller's view on the stored record and lists a record the gate refuses as an error", async () => {
+        const hid = await createApiKey("Stored label");
+        const stored: IValues[] = [];
+
+        const result = await BulkOperationService.getInstance().dryRun({
+            bundle: "system",
+            entity: "userApiKeys",
+            hids: [hid],
+            action: "update",
+            operations: [{ field: "label", operation: "set", value: "New label" }],
+            project: (values, record) => {
+                stored.push(record);
+                return values;
+            },
+        });
+        expect(result.data[0].label).toBe("New label");
+        expect(stored.map((record) => record.label)).toEqual(["Stored label", "Stored label"]);
+
+        const refused = await BulkOperationService.getInstance().dryRun({
+            bundle: "system",
+            entity: "userApiKeys",
+            hids: [hid],
+            action: "update",
+            operations: [{ field: "label", operation: "set", value: "New label" }],
+            admit: () => { throw new Error("Not yours"); },
+        });
+        expect(refused.data).toEqual([]);
+        expect(refused.changes).toEqual({});
+        expect(refused.errors).toEqual([{ hid, message: "Not yours" }]);
+    });
+
+    it("refuses an operation on a system field, the owner field included", () => {
+        for (const field of ["createdBy", "createdAt", "updatedBy", "tenant", "deleted"]) {
+            expect(() => BulkOperationService.getInstance().assertRequest({ hids: ["x"], operations: [{ field, operation: "set", value: "y" }] })).toThrow(`The field ${field} cannot be edited in bulk`);
+        }
+        expect(() => BulkOperationService.getInstance().assertRequest({ hids: ["x"], operations: [{ field: "label", operation: "set", value: "y" }] })).not.toThrow();
     });
 });

@@ -1,4 +1,5 @@
 import type { BulkOperationAction, IBulkDryRunResult, IBulkFieldOperation, IBulkOperationRecordError, IBulkOperationRequest, IBulkOperationStartResponse, IValues as IValuesBase } from "herp-types";
+import { BULK_EXCLUDED_FIELD_NAMES } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
 import type ContentSchema from "../content/ContentSchema.js";
 import ContentService from "../content/ContentService.js";
@@ -31,8 +32,19 @@ export type BulkRunAction =
 /**
  * The caller's view of a read — field mask and guarded-entity projection — handed in by the
  * resolver for the dry-run preview. Credentials are stripped by the service itself, before it.
+ * `values` is what the preview shows (the record after the change), `stored` the record as it is
+ * stored: whether the caller may see the record at all is judged on the stored one, so a change
+ * cannot bring a record into the caller's reach (setting `createdBy` to themselves, or a state
+ * their read filter admits) and show it.
  */
-export type BulkPreviewProjection = (values: IValues) => IValues;
+export type BulkPreviewProjection = (values: IValues, stored: IValues) => IValues;
+
+/**
+ * The resolver's per-record gate of a real run, applied by the dry run to each stored record
+ * before it is previewed: it throws for a record the run would refuse (one the caller may not
+ * update or delete), and the preview lists that record as an error instead.
+ */
+export type BulkPreviewGate = (stored: IValues) => void;
 
 export interface BulkRunArgs {
     runId: string;
@@ -101,6 +113,17 @@ class BulkOperationService {
         if ((request.action ?? "update") === "update" && (!Array.isArray(operations) || operations.length === 0)) {
             throw new SystemLogMessageError({ message: "Add at least one operation", category: "validation" });
         }
+        // The system fields every record carries are the server's, as on a single save: the form
+        // never offers them, and a request naming one is refused, so a bulk edit can neither hand
+        // records to another owner (createdBy names the owner own grants reach) nor rewrite the
+        // audit trail.
+        const systemField = (Array.isArray(operations) ? operations : [])
+            .map((operation) => String(operation?.field ?? "").split(BULK_PATH_DELIMITER).filter(Boolean)[0])
+            .find((field) => field !== undefined && BULK_EXCLUDED_FIELD_NAMES.includes(field));
+        if (systemField) {
+            const message = `The field ${systemField} cannot be edited in bulk`;
+            throw new ValidationError({ path: [systemField], message, errorText: message });
+        }
     }
 
     /**
@@ -112,18 +135,19 @@ class BulkOperationService {
      * flagged `sensitive`) is in a record or in a change's before/after, and the
      * caller's own read view applies through `project` when the resolver hands it in —
      * to the records and to the changes alike: a change on a field the caller cannot
-     * read shows that the field changes, never its values.
+     * read shows that the field changes, never its values. A record the resolver's
+     * `admit` gate refuses is listed as an error, as the real run would list it.
      */
-    public async dryRun(args: { bundle: string; entity: string; hids: string[]; action: BulkOperationAction; operations?: IBulkFieldOperation[]; sample?: number; project?: BulkPreviewProjection }): Promise<IBulkDryRunResult> {
+    public async dryRun(args: { bundle: string; entity: string; hids: string[]; action: BulkOperationAction; operations?: IBulkFieldOperation[]; sample?: number; project?: BulkPreviewProjection; admit?: BulkPreviewGate }): Promise<IBulkDryRunResult> {
         const { bundle, entity, hids, action } = args;
         const operations = args.operations ?? [];
         const sample = Math.min(Math.max(1, args.sample ?? BULK_DEFAULT_SAMPLE), BULK_MAX_SAMPLE);
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const definition = schema.getDefinition();
         const schemaCache = new SchemaCache();
-        const preview = (values: IValues): IValuesBase => {
+        const preview = (values: IValues, stored: IValues): IValuesBase => {
             const stripped = stripSensitive(schema, values);
-            return (args.project ? args.project(stripped) : stripped) as IValuesBase;
+            return (args.project ? args.project(stripped, stored) : stripped) as IValuesBase;
         };
         // Operation fields are delimiter-joined schema paths; a change on a credential shows that
         // the field changes, never its values.
@@ -135,17 +159,18 @@ class BulkOperationService {
             try {
                 const loaded = await ContentService.getInstance().getByNameAndId({ bundle, entity, id: hid, validationOptions: { validationMode: ValidationMode.saveLoad } });
                 const current = loaded.cloneValues();
+                args.admit?.(current);
                 if (action === "delete") {
-                    result.data.push(preview(current));
+                    result.data.push(preview(current, current));
                     continue;
                 }
                 const { patch, changes } = computeBulkPatch(definition, current, operations);
                 const prepared = await schema.prepare(patch, current);
                 const built = schema.build(patch, current, { prepared, schemaCache });
-                const shownAfter = preview(built.cloneValues());
+                const shownAfter = preview(built.cloneValues(), current);
                 // The caller's view of the record before the change: a field it shows neither
                 // before nor after is one the caller cannot read (or one that stays empty).
-                const shownBefore = args.project ? preview(current) : undefined;
+                const shownBefore = args.project ? preview(current, current) : undefined;
                 result.data.push(shownAfter);
                 result.changes[hid] = _.mapValues(changes, (change, field) => {
                     const path = field.split(BULK_PATH_DELIMITER).filter(Boolean);

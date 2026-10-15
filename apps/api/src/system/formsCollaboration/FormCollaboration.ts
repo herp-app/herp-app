@@ -1,5 +1,6 @@
 import type { IFormCollaborationData } from "./FormCollaborationData.js";
 import type { ISchema, Hid } from "herp-types";
+import type { IValues } from "../fields/BaseCollection.js";
 import Permission from "../permissions/Permission.js";
 import SharedDocumentInstance from "../sharedDocument/SharedDocumentInstance.js";
 import User from "../user/User.js";
@@ -14,6 +15,7 @@ export default class FormCollaboration extends SharedDocumentInstance<IFormColla
     private _contentFieldSchema?: ISchema;
     private _permissionContentChange?: Permission;
     private _permissionContentRead?: Permission;
+    private _recordOwnership?: Pick<IValues, "_hid" | "createdBy">;
     
     get contentFieldSchema() {
         return this._contentFieldSchema;
@@ -29,6 +31,20 @@ export default class FormCollaboration extends SharedDocumentInstance<IFormColla
 
     get permissionContentRead() {
         return this._permissionContentRead;
+    }
+
+    /**
+     * The owner fields of the record the room edits, as stored (`_hid`, `createdBy`). Form values
+     * carry neither, so a participant's change is judged on the values together with these: an own
+     * grant (updateOwn) reaches the record by them (see FormCollaborationUser). Undefined for a room
+     * that names no record, a create form's.
+     */
+    get recordOwnership() {
+        return this._recordOwnership;
+    }
+
+    public setRecordOwnership(ownership: Pick<IValues, "_hid" | "createdBy">) {
+        this._recordOwnership = ownership;
     }
 
     private _bundle: Hid<"Bundle">;

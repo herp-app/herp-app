@@ -36,6 +36,11 @@ import TimelineConfigService from "../timelines/TimelineConfigService.js";
 import VersionService from "../versions/VersionService.js";
 
 const IDENTITY_GRANT: RolePermission = { label: "Identity", type: "allow", schema: "System__identity", actions: ["manage"] };
+/**
+ * The rights on users an identity manager's role holds itself: the installation's User role
+ * updates only the user's own record (updateOwn) and creates and deletes no user.
+ */
+const USERS_GRANT: RolePermission = { label: "Users", type: "allow", schema: "Content__system__users", actions: ["all"] };
 /** The username and email fields of the user entity (UserSystemConfigurations). */
 const USERNAME_FIELD = "Field__string.61372d863a3ab42bcec801a5";
 const EMAIL_FIELD = "Field__string.607440215a461512f98b1a3c";
@@ -291,7 +296,7 @@ describe("Guarded system entities on the content API", () => {
     });
 
     it("System__identity: manage delegates users, roles and tenants, but not other users' keys", async () => {
-        const identityRoleHid = await createRole("Identity managers", [IDENTITY_GRANT]);
+        const identityRoleHid = await createRole("Identity managers", [IDENTITY_GRANT, USERS_GRANT]);
         const carol = await createUserWithRoles("carol", [userRoleHid, identityRoleHid]);
 
         const edit = await signed(carol.key, "PUT", `/api/content/system/users/${bob.hid}`, { realName: "Robert" });
@@ -332,7 +337,7 @@ describe("Guarded system entities on the content API", () => {
         expect(await capabilities(alice.key, bob.hid)).toEqual({ update: false, delete: false });
 
         // The administrator and an explicit identity manager change every field.
-        for (const viewer of [admin.key, (await createUserWithRoles("hank", [userRoleHid, await createRole("Identity", [IDENTITY_GRANT])])).key]) {
+        for (const viewer of [admin.key, (await createUserWithRoles("hank", [userRoleHid, await createRole("Identity", [IDENTITY_GRANT, USERS_GRANT])])).key]) {
             const forPrivileged = await capabilities(viewer, alice.hid);
             expect(forPrivileged.update).toBe(true);
             expect(forPrivileged.readOnlyFields).toBeUndefined();
@@ -389,7 +394,7 @@ describe("Guarded system entities on the content API", () => {
         expect((franks.roles as Array<unknown>).map(hidOf)).not.toContain(adminRoleHid);
 
         // An explicit grant, with the action manage or all, does manage identity.
-        const explicit = await createRole("Identity (all)", [{ label: "Identity", type: "allow", schema: "System__identity", actions: ["all"] }]);
+        const explicit = await createRole("Identity (all)", [{ label: "Identity", type: "allow", schema: "System__identity", actions: ["all"] }, USERS_GRANT]);
         const gina = await createUserWithRoles("gina", [userRoleHid, explicit]);
         const created = await signed(gina.key, "POST", "/api/content/system/roles", { title: "Support", type: "custom", permissions: [] });
         expect(created.statusCode).toBe(200);

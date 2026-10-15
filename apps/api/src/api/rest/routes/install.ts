@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { IRole } from "../../../system/user/Role.js";
 import type { IUser } from "../../../system/user/User.js";
+import type { OwnAction } from "herp-types/utils";
 import UserService from "../../../system/user/UserService.js";
 import HerpId from "../../../system/utils/idProvider/IdProvider.js";
 import DataError from "../../../system/systemLogMessages/DataError.js";
@@ -167,6 +168,30 @@ export function routeInstall(fastify: FastifyInstance) {
                             "schema" : "Content",
                             "actions" : [
                                 "all"
+                            ]
+                        },
+                        // Users read the whole directory and edit their own profile only. These
+                        // entries narrow `Content: all` on users: the permission checker reads an
+                        // entry holding `all` first and lets the later, more specific one decide, so
+                        // the own grant decides updates, and creating or deleting users takes a role
+                        // of its own (an identity manager's). No `update` in the deny: read after
+                        // the own grant, it would take the own profile back too.
+                        {
+                            "label" : "Users",
+                            "type" : "allow",
+                            "schema" : "Content__system__users",
+                            "actions" : [
+                                "read",
+                                "updateOwn" satisfies OwnAction
+                            ]
+                        },
+                        {
+                            "label" : "Users: no create or delete",
+                            "type" : "disallow",
+                            "schema" : "Content__system__users",
+                            "actions" : [
+                                "create",
+                                "delete"
                             ]
                         },
                         {

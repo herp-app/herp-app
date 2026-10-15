@@ -5,6 +5,7 @@ import { dateFieldPaths, indexNameFor, rewriteDateRangeFilters, searchTypeFor } 
 import { UnsupportedSearchFilterError } from "../../adapters/search/MeilisearchAdapter.js";
 import { consoleError } from "../utils/helper.js";
 import ContentService from "../content/ContentService.js";
+import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 import IndexerService from "./IndexerService.js";
 
 /** One content type to search, with its already-resolved (permission) filter. */
@@ -42,6 +43,8 @@ export interface SearchCommonQuery {
  */
 export default class SearchService {
     private static _instance: SearchService;
+    /** The failures of a type's query already in the system log, by type and message (see _searchType). */
+    private _reportedFailures = new Set<string>();
 
     public static getInstance(): SearchService {
         if (!SearchService._instance) {
@@ -116,8 +119,33 @@ export default class SearchService {
             // Otherwise (e.g. a not-yet-indexed type) keep the search alive and
             // log; that type just contributes no hits.
             consoleError(`Search: query failed for ${type.bundle}/${type.entity}`, error);
+            this._reportFailure(type, error);
             return { hits: [], total: 0, page: common.page ?? 1 };
         }
+    }
+
+    /**
+     * Puts the failure of a type's query in the system log, once per type and message, so missing
+     * hits have a visible cause. The engine filters only by the attributes an index declares
+     * filterable (the entity's search fields, the owner and the meta attributes, see
+     * buildIndexSchema): a role's read filter on another attribute fails every search of the type
+     * for that role, until the attribute is made filterable and the type reindexed.
+     */
+    private _reportFailure(type: SearchTypeQuery, error: unknown): void {
+        const message = error instanceof Error ? error.message : String(error);
+        const key = `${type.bundle}/${type.entity}\n${message}`;
+        if (this._reportedFailures.has(key)) {
+            return;
+        }
+        this._reportedFailures.add(key);
+        SystemLogMessageService.getInstance().log({
+            message: `Search finds nothing in ${type.bundle}/${type.entity}: ${message}. A filter on an attribute the search index cannot filter by, such as one in a role's read filter, needs that attribute among the entity's filterable search fields and a reindex.`,
+            variant: "warning",
+            source: "server",
+            category: "administration",
+            readableOnUi: false,
+            details: error instanceof Error ? error.stack : undefined,
+        });
     }
 
     /**
