@@ -40,6 +40,17 @@ export function isAdministratorGrant(entry: { type?: unknown; schema?: unknown; 
 export const IDENTITY_PERMISSION_SCHEMA = "System__identity";
 
 /**
+ * Whether an entry names `manage` on exactly `schema`, allowed or denied: the schema compared as a
+ * string, and the action `manage` or `all`. The shared rule of the permissions that only an
+ * explicit grant may give.
+ */
+function namesManageExactly(entry: { schema?: unknown; actions?: unknown }, schema: string): boolean {
+    return entry.schema === schema
+        && Array.isArray(entry.actions)
+        && entry.actions.some((action: unknown) => action === "manage" || action === "all");
+}
+
+/**
  * Whether an entry names identity management, allowed or denied: an entry on exactly
  * `System__identity` with the action `manage` or `all`. Matched exactly, unlike the permission
  * check, whose schema is a pattern: a broad `System: all` or `System: manage` entry, or any pattern
@@ -47,9 +58,7 @@ export const IDENTITY_PERMISSION_SCHEMA = "System__identity";
  * narrowed to either still names it.
  */
 export function isIdentityEntry(entry: { schema?: unknown; actions?: unknown }): boolean {
-    return entry.schema === IDENTITY_PERMISSION_SCHEMA
-        && Array.isArray(entry.actions)
-        && entry.actions.some((action: unknown) => action === "manage" || action === "all");
+    return namesManageExactly(entry, IDENTITY_PERMISSION_SCHEMA);
 }
 
 /**
@@ -59,6 +68,32 @@ export function isIdentityEntry(entry: { schema?: unknown; actions?: unknown }):
  */
 export function isIdentityGrant(entry: { type?: unknown; schema?: unknown; actions?: unknown }): boolean {
     return entry.type === "allow" && isIdentityEntry(entry);
+}
+
+/**
+ * The schema of herp Cloud Connect: `read` shows its state and is implied by a `System` read grant
+ * like any other System permission; `manage` pairs, disconnects and reconnects the instance and is
+ * granted only explicitly (`isCloudManageGrant`).
+ */
+export const CLOUD_PERMISSION_SCHEMA = "System__cloud";
+
+/**
+ * Whether an entry names Cloud Connect management, allowed or denied: an entry on exactly
+ * `System__cloud` with the action `manage` or `all`, matched like `isIdentityEntry`, so a broad
+ * `System: all` entry or a pattern that merely matches does not name it.
+ */
+export function isCloudManageEntry(entry: { schema?: unknown; actions?: unknown }): boolean {
+    return namesManageExactly(entry, CLOUD_PERMISSION_SCHEMA);
+}
+
+/**
+ * Whether an entry grants Cloud Connect management explicitly: the entry set to `allow`. Pairing
+ * makes the installation reachable from the internet under an account outside it, so that must
+ * never come along with a grant made for something else. A role holds it when it has such an entry
+ * and no `disallow` entry that `isCloudManageEntry` recognises; administrators always do.
+ */
+export function isCloudManageGrant(entry: { type?: unknown; schema?: unknown; actions?: unknown }): boolean {
+    return entry.type === "allow" && isCloudManageEntry(entry);
 }
 
 /**

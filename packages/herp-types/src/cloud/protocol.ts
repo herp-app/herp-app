@@ -50,9 +50,29 @@ export const CLOUD_TUNNEL_LIMITS = {
     maxFrameBytes: 1024 * 1024 + 64 * 1024,
 } as const;
 
+/**
+ * Token buckets over the bytes a core sends on its tunnel: answers, their JSON parts and heartbeats.
+ * The relay meters what arrives with `relayInbound` and closes a tunnel that runs it dry
+ * (`rate-limited`, 30 s), which takes the instance offline for every consumer at once. The core
+ * meters what it sends with the smaller `coreOutbound` and answers `instance-busy` once that is
+ * spent, so a consumer asking for large answers in parallel is slowed down instead of cutting
+ * everyone off. `coreOutbound` stays below `relayInbound` in burst and in refill, which leaves room
+ * for the bytes the core does not meter exactly (JSON parts, heartbeats, socket.io's own packets).
+ */
+export const CLOUD_TUNNEL_BYTE_BUDGETS = {
+    /** The relay's default, sized for a full window of `maxInFlight` answers at once. */
+    relayInbound: { capacityBytes: 48 * 1024 * 1024, refillBytesPerSecond: 16 * 1024 * 1024 },
+    /** The core's own limit, sized for at least one full answer. */
+    coreOutbound: { capacityBytes: 32 * 1024 * 1024, refillBytesPerSecond: 12 * 1024 * 1024 },
+} as const;
+
 /** Liveness above socket.io's own ping (plan §12.2). */
 export const CLOUD_TUNNEL_TIMING = {
-    /** How often the core sends `heartbeat`; the relay refreshes its socket register (TTL 30 s) on it. */
+    /**
+     * How often the core sends `heartbeat`. The relay notes the core's drift and answers with its
+     * own clock; it keeps its socket register (TTL 30 s) current on a timer of its own, not on the
+     * heartbeat.
+     */
     heartbeatIntervalMs: 15_000,
     /** A heartbeat unanswered this long counts as a dead tunnel, and the core reconnects. */
     heartbeatTimeoutMs: 10_000,

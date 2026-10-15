@@ -5,16 +5,23 @@ import { readdirSync, readFileSync } from 'node:fs';
 import * as cloud from './index.js';
 import {
     CLOUD_API_KEY_ID_PATTERN,
+    CLOUD_CLAIM_LABEL_MAX_LENGTH,
+    CLOUD_CLOCK_TOLERANCE_SECONDS,
     CLOUD_ERROR_STATUS,
+    CLOUD_INSTANCE_TOKEN_TTL_SECONDS,
     CLOUD_JWK_THUMBPRINT_VECTOR,
+    CLOUD_MAX_CLOCK_OFFSET_MS,
+    CLOUD_PAIRING_CODE_MAX_LENGTH,
     CLOUD_REQUEST_HEADERS,
     CLOUD_RESERVED_SLUGS,
     CLOUD_RESPONSE_HEADERS,
     CLOUD_SLUG_PATTERN,
     CLOUD_SOCKET_EVENTS,
     CLOUD_TOKEN_TYPES,
+    CLOUD_TUNNEL_BYTE_BUDGETS,
     CLOUD_TUNNEL_HOST,
     CLOUD_TUNNEL_LIMITS,
+    CLOUD_TUNNEL_TIMING,
     cloudJwkThumbprintInput,
     cloudRequestTarget,
     isCloudErrorCode,
@@ -198,6 +205,49 @@ describe('CLOUD_TUNNEL_LIMITS', () => {
         const { maxBodyBytes, maxJsonPartBytes, maxFrameBytes } = CLOUD_TUNNEL_LIMITS;
         assert.equal(maxBodyBytes + maxJsonPartBytes, maxFrameBytes);
         assert.ok(maxFrameBytes > 1e6);
+    });
+});
+
+describe('CLOUD_TUNNEL_BYTE_BUDGETS', () => {
+    const { relayInbound, coreOutbound } = CLOUD_TUNNEL_BYTE_BUDGETS;
+    const { maxBodyBytes, maxJsonPartBytes, maxInFlight } = CLOUD_TUNNEL_LIMITS;
+
+    it("keep the core's budget below the relay's, in burst and in refill", () => {
+        assert.ok(coreOutbound.capacityBytes < relayInbound.capacityBytes);
+        assert.ok(coreOutbound.refillBytesPerSecond < relayInbound.refillBytesPerSecond);
+    });
+
+    it('let the core send at least one full answer', () => {
+        assert.ok(coreOutbound.capacityBytes >= maxBodyBytes + maxJsonPartBytes);
+        assert.ok(coreOutbound.refillBytesPerSecond >= maxBodyBytes + maxJsonPartBytes);
+    });
+
+    it("fit a full window of answers into the relay's burst", () => {
+        assert.ok(relayInbound.capacityBytes >= maxInFlight * (maxBodyBytes + maxJsonPartBytes));
+    });
+});
+
+describe('CLOUD_TUNNEL_TIMING', () => {
+    it('give up on a heartbeat before the next one is due', () => {
+        assert.ok(CLOUD_TUNNEL_TIMING.heartbeatTimeoutMs < CLOUD_TUNNEL_TIMING.heartbeatIntervalMs);
+    });
+});
+
+describe('CLOUD_MAX_CLOCK_OFFSET_MS', () => {
+    it('is ten minutes', () => {
+        assert.equal(CLOUD_MAX_CLOCK_OFFSET_MS, 10 * 60 * 1000);
+    });
+
+    it("corrects more than a verifier's tolerance and a token's lifetime, so a skewed core can still mint", () => {
+        assert.ok(CLOUD_MAX_CLOCK_OFFSET_MS > CLOUD_CLOCK_TOLERANCE_SECONDS * 1000);
+        assert.ok(CLOUD_MAX_CLOCK_OFFSET_MS > CLOUD_INSTANCE_TOKEN_TTL_SECONDS * 1000);
+    });
+});
+
+describe('claim lengths', () => {
+    it("match cloud-api's claim schema", () => {
+        assert.equal(CLOUD_PAIRING_CODE_MAX_LENGTH, 64);
+        assert.equal(CLOUD_CLAIM_LABEL_MAX_LENGTH, 80);
     });
 });
 
