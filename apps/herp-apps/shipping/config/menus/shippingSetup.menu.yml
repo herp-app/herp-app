@@ -1,0 +1,13 @@
+# The app's group in the Setup persona: what an admin SETS UP about shipping (the carriers).
+# "Parcels" is daily work and stays in the operational menu where it was.
+_hid: Menu.6ab0bc49e5bb5f18fcd5b3d4
+type: menu
+bundle: Bundle.691304f599c1f62ba23b1d61
+name: shippingSetup
+label: Shipping
+tooltip: Carriers and what shipping is calculated with
+icon: local_shipping
+parent: Menu.6b0000000000000000000503
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6ab0bc49a14c9f4b207b887b
+  link: View.691333b63e960e150cf62776
