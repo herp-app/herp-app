@@ -1,10 +1,10 @@
 /**
  * @file The herp Cloud wire protocol: what a herp core and the cloud say to each other.
  *
- * Shared by the core (Cloud Connect, `apps/api/src/system/cloud/`), the relay and cloud-api (the
- * herp-cloud repo, linked with `link:`) and the central apps (herp-ee). Deliberately import-free:
- * `link:` installs none of this package's dependencies, and the console bundles it for the browser,
- * so this folder holds types, constants and pure functions only, and no Node API.
+ * Shared by the core (Cloud Connect, `apps/api/src/system/cloud/`) and herp Cloud's services (the
+ * relay, cloud-api and the central apps). Deliberately import-free: a consumer may link this folder
+ * without installing this package's dependencies, or bundle it for the browser, so it holds types,
+ * constants and pure functions only, and no Node API.
  *
  * Paying customers are `account`s here. A herp tenant is one opaque request header that the cloud
  * passes on unread, and appears nowhere else (plan §2).

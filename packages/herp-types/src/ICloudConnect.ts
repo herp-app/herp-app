@@ -15,7 +15,7 @@ import type { CloudErrorCode, CloudInstanceId, CloudSocketNoticeCode, ICloudFeat
  * - `ready`: the identity record and its key file agree.
  * - `key-missing`: the key file is unreadable. The key lives outside the backed-up data
  *   (`cloud.keyPath`), so a restored or copied installation lands here and never connects. After the
- *   operator disconnected the instance with the herp-cloud CLI, `DELETE /api/cloud/claim` forgets the
+ *   operator disconnected the instance in herp Cloud, `DELETE /api/cloud/claim` forgets the
  *   pairing locally, and a new pairing code pairs it again under the same instance id with a new key.
  * - `key-mismatch`: the key file holds another key than the record names.
  */

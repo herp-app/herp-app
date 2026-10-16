@@ -36,6 +36,11 @@ bundled web SPA. This folder holds everything needed to run it on herp-live with
   one file store), so it must contain every key — not just overrides. `server.dev` must be `false`.
 - Persistent state lives in the `herp-data` (blobs + assets), `mongo-data` and `meili-data` volumes;
   back these up together with `configurations/`.
+- **Leave `herp-keys` out of every backup.** It holds Cloud Connect's instance key
+  (`cloud.keyPath`, default `keys/cloud/instance.pem`), which lets the core speak for this
+  installation to herp Cloud. A restored backup must not be able to do that. A lost key costs a new
+  pairing, never data: disconnect the instance in herp Cloud, then in the System Manager
+  disconnect locally and pair again with a new code; the instance id stays.
 - Updating: bump `HERP_TAG` in `.env`, then `docker compose … pull && docker compose … up -d`.
 - **The hourly app update check asks before it pulls.** It sends each managed app's registry one
   manifest HEAD to learn whether the tag moved, and pulls only the images that did; Docker Hub

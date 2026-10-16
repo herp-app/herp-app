@@ -26,6 +26,9 @@ services:
       # Blob store + asset files — persistent, include in backups.
       - herp-data:/usr/src/app/data
       - herp-logs:/usr/src/app/logs
+      # Cloud Connect's instance key (cloud.keyPath) — persistent, but deliberately NOT in backups:
+      # a restored copy must not be able to speak for this instance. Losing it costs a new pairing.
+      - herp-keys:/usr/src/app/keys
     # To let the core manage app containers and update itself, mount the docker socket here and set
     # containerRuntime.provider: "docker" in config.production.json:
     #   - /var/run/docker.sock:/var/run/docker.sock
@@ -55,5 +58,6 @@ services:
 volumes:
   herp-data:
   herp-logs:
+  herp-keys:
   mongo-data:
   meili-data:

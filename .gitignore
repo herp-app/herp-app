@@ -69,6 +69,9 @@ apps/services/*/.next/*
 # Asset module runtime data (blob store + thumbnails)
 apps/api/data/
 
+# Cloud Connect's instance key (cloud.keyPath), kept out of data/ and out of every backup.
+apps/api/keys/
+
 # Private, separate repo mounted locally — not part of this project.
 apps/services-internal/
 
