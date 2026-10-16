@@ -20,8 +20,15 @@ import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
 import RunnerHost from "./system/workflows/engine/RunnerHost.js";
 import { isUpdateCandidateBoot } from "./system/coreUpdate/coreBoot.js";
 import { runUpdateCandidate } from "./system/coreUpdate/updateCandidate.js";
+import CloudConnectService from "./system/cloud/CloudConnectService.js";
+import CloudAuditLog from "./system/cloud/CloudAuditLog.js";
+import { reportCloudConfigWarnings } from "./system/cloud/cloudSettings.js";
+import { getCloudConfig } from "./serverconfig/index.js";
 
 consoleLog(`Running environment ${process.env.NODE_ENV || "dev"}`);
+
+/** How long a shutdown waits for Cloud Connect to close its tunnel. */
+const CLOUD_SHUTDOWN_GRACE_MS = 1000;
 
 // Catch unhandling unexpected exceptions
 process.on("uncaughtException", (error: Error) => {
@@ -51,14 +58,28 @@ const start = async () => {
     // purpose — a docker or registry failure is a log line and the hourly sweep's retry, never a
     // dead boot.
     AppService.getInstance().reconcileInBackground();
+    // Cloud Connect, only in the serving process: never from bootstrapSystem, which herp-cli and
+    // the update candidate share. Switched off it does not exist. A paired core takes up its
+    // pairing in the background and opens its tunnel, whose envelopes go into the REST stack that
+    // listens now; whatever fails there is the cloud status's to show, never a dead boot.
+    reportCloudConfigWarnings();
+    const cloud = getCloudConfig().enabled ? CloudConnectService.getInstance() : undefined;
+    if (cloud) {
+        CloudAuditLog.getInstance().init();
+    }
+    cloud?.start(RestService.getInstance().server).catch((error: Error) => consoleError(`Cloud Connect could not take up its pairing: ${error?.message}`, error));
     // Registering a signal handler DISABLES Node's default exit-on-signal —
     // without an explicit exit the process keeps serving forever and the dev
     // watcher (tsx) can never restart it (it lingers as an unkillable
     // zombie holding the port). Stop the schedulers, then really leave.
+    // Cloud Connect closes its tunnel first, so the relay sees the core leave instead of waiting
+    // for the silence; it gets at most a second for that.
     const shutdown = () => {
         CronService.getInstance().stop();
         RunnerHost.getInstance().stop();
-        process.exit(0);
+        const cloudClosed = cloud?.stop().catch(() => undefined) ?? Promise.resolve();
+        const atTheLatest = new Promise<void>((resolve) => setTimeout(resolve, CLOUD_SHUTDOWN_GRACE_MS));
+        void Promise.race([cloudClosed, atTheLatest]).then(() => process.exit(0));
     };
     process.on("SIGTERM", shutdown);
     process.on("SIGINT", shutdown);
