@@ -8,6 +8,7 @@ export { decodeDataUri, isAppFileReference, isFileReference, isInlineFileReferen
 export { IDENTITY_PERMISSION_SCHEMA, OWN_ACTIONS, isAdministratorEntry, isAdministratorGrant, isIdentityEntry, isIdentityGrant, isOwnAction, ownActionOf, specialFlagSchema } from "./permissionSchema.js";
 export type { OwnAction } from "./permissionSchema.js";
 export { randomUuid } from "./randomUuid.js";
+export { DEFAULT_LABEL_FIELDS, defaultLabelOf } from "./defaultLabel.js";
 
 export function stableStringify(value: unknown): string {
   const seen = new WeakSet<object>();

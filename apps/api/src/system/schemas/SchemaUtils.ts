@@ -8,6 +8,7 @@ import Resolver from "../resolver/Resolver.js";
 import SchemaBase from "./SchemaBase.js";
 import _ from 'lodash';
 import { resolveLabelTemplate } from "../labels/referenceLabelTemplate.js";
+import { defaultLabelOf } from "herp-types/utils";
 import Schema from "./Schema.js";
 
 /**
@@ -228,12 +229,12 @@ function populatedValuesOf(populated: BaseCollection): IValues {
     }
     const values = populated.cloneValues();
     // A populated reference carries its label (`_label`) like a resolver
-    // output does — resolved from what is populated here, no deeper lookups.
+    // output does — resolved from what is populated here, no deeper lookups;
+    // without a template (or with one that resolves to nothing) the
+    // title/label/name heuristic labels it, as LabelService does.
     const template = populated.schema.getReferenceLabel();
-    if (template) {
-        const label = resolveLabelTemplate(template, values);
-        if (label) values._label = label;
-    }
+    const label = (template ? resolveLabelTemplate(template, values) : "") || defaultLabelOf(values);
+    if (label) values._label = label;
     return values;
 }
 

@@ -169,7 +169,7 @@ describe("Test ContentResolver", () => {
         it("should return content by id", async () => {
             const user = test.createUser(ContentGenerator.users.user());
             const result = await ContentResolver.getInstance().getContentById({user, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
-            expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted", "_can"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP", on: true, age: 2});
+            expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted", "_can"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", _label: "hERP", text: "hERP", on: true, age: 2});
             expect(test.mocks.MongoAdapter.findDocumentById).toHaveBeenCalledWith(
                 "foo__foo", "Content.5e46457051e6aab371ec6667",
                 // fieldsToReturn/populate unused; the SCHEMA rides along so
@@ -185,7 +185,7 @@ describe("Test ContentResolver", () => {
                 ContentGenerator.users.permission("Content__foo__foo", ["all"], {type: "disallow", fields: ["on"]}),
             ]));
             const result = await ContentResolver.getInstance().getContentById({user, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
-            expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted", "_can"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP"});
+            expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted", "_can"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", _label: "hERP", text: "hERP"});
             expect(test.mocks.MongoAdapter.findDocumentById).toHaveBeenCalledWith(
                 "foo__foo", "Content.5e46457051e6aab371ec6667",
                 // fieldsToReturn/populate unused; the SCHEMA rides along so
