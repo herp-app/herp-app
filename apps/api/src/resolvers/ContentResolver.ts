@@ -56,6 +56,7 @@ import PermissionError from "../system/permissions/PermissionError.js";
 import { omitGeneratedSensitive } from "../system/utils/sensitiveValues.js";
 import {
     assertOwnCreate,
+    assertPrivilegedCreate,
     assertQueryableFilter,
     assertWrite,
     canSeeRow,
@@ -1053,14 +1054,15 @@ class ContentResolver {
 
         // Guarded system entities: only the privileged create users, roles and tenants — checked
         // here, before the users proxy below creates a personal role — and an api key belongs to
-        // its creator (a payload naming another owner is refused; administrators may issue one).
-        // A generated credential is never chosen by the client: a supplied value is dropped and
-        // the field generates it (see sensitiveValues).
+        // its creator (a payload naming another owner is refused; administrators may issue one),
+        // who cannot open it to herp Cloud themselves (a payload setting a privileged field is
+        // refused). A generated credential is never chosen by the client: a supplied value is
+        // dropped and the field generates it (see sensitiveValues).
         const rule = ruleFor(bundleName, entity);
         assertWrite(rule, viewer, "create");
 
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-        const guardedContent = omitGeneratedSensitive(schema, assertOwnCreate(rule, viewer, content));
+        const guardedContent = omitGeneratedSensitive(schema, assertPrivilegedCreate(rule, viewer, assertOwnCreate(rule, viewer, content)));
 
         // Enforce field-level create permissions for every user: strip fields
         // the user may not write. If a stripped field is required, the
