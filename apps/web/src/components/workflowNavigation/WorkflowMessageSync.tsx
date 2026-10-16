@@ -3,6 +3,7 @@ import { useAtomValue } from "jotai";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { useSystemLogMessage } from "../systemLogMessages/SystemLogMessagesContext";
 import { userAtom } from "../user/UserContext";
+import { randomUuid } from "herp-types/utils";
 
 const LEVELS = ["info", "success", "warning", "error"] as const;
 
@@ -34,7 +35,7 @@ export default function WorkflowMessageSync() {
             || (user.roles ?? []).some((role) => String(role) === signal.recipient);
         if (!mine) return;
         addMessage({
-            id: crypto.randomUUID(),
+            id: randomUuid(),
             message: signal.message,
             ...(signal.title ? { title: signal.title } : {}),
             category: "administration",

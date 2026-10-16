@@ -1,3 +1,5 @@
+import { randomUuid } from "herp-types/utils";
+
 /**
  * Collision-free id for a placed layout element. Used by every placement-id
  * call site — the layout seed loop, all palette-drop branches, and the
@@ -9,5 +11,5 @@
  * notes/BUG_BACKLOG.md). A single random generator removes that footgun.
  */
 export function newPlacementId(): string {
-    return `placed-${crypto.randomUUID()}`;
+    return `placed-${randomUuid()}`;
 }

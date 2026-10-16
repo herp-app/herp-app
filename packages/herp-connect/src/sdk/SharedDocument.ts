@@ -3,7 +3,7 @@ import HerpConnect from "../HerpConnect.js";
 import crypto from "crypto";
 import { IPatchServer, ISyncDocumentPresent } from "herp-types";
 import { compare, applyPatch, Operation } from "fast-json-patch/index.mjs";
-import { stableStringify } from "herp-types/utils";
+import { randomUuid, stableStringify } from "herp-types/utils";
 
 
 type SharedDocumentOptions = {
@@ -296,7 +296,7 @@ export default class SharedDocument<F = unknown> {
 
         const fromVersion = this._ackVersion + this._pending.length;
         const toVersion = fromVersion + 1;
-        const id = crypto.randomUUID();
+        const id = randomUuid();
 
         this._pending.push({ id, fromVersion, toVersion, operations: ops, ts: Date.now() });
         this._view = structuredClone(document);

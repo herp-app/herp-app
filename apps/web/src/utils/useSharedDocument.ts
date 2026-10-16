@@ -4,7 +4,7 @@ import * as jsonPatch from "fast-json-patch";
 import useSocketConnection from "./socket/useSocketConnection";
 import SHA256 from "crypto-js/sha256";
 import encHex from "crypto-js/enc-hex";
-import { stableStringify } from "herp-types/utils";
+import { randomUuid, stableStringify } from "herp-types/utils";
 
 export type UseSharedDocumentOptions<T> = {
   namespace?: string;
@@ -53,12 +53,7 @@ const nowMs = (): number => Date.now();
 /** Globally unique per patch — a user's browser tabs share one server-side
  *  userDoc and receive each other's echoes, so a per-client sequence would
  *  collide. */
-const genId = (): string => {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.floor(Math.random() * 1e9).toString(36)}`;
-};
+const genId = (): string => randomUuid();
 
 export function useSharedDocument<T extends object>(
   options: UseSharedDocumentOptions<T> = {}

@@ -5,6 +5,7 @@ import { atom, useAtomValue } from "jotai";
 import { atomWithReducer } from "jotai/utils";
 import produce from "immer";
 import { saveTabState, loadTabState, getDefaultTabState } from "./tabLocalStorage";
+import { randomUuid } from "herp-types/utils";
 
 // --- Helpers ---
 
@@ -28,7 +29,7 @@ function createTab(
     inheritFrom?: ITab,
 ): ITab {
     return {
-        id: crypto.randomUUID(),
+        id: randomUuid(),
         navStack: [{
             menuHid: action.menuHid,
             action: action.action,
@@ -175,7 +176,7 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                         draft.activePanelId = otherPanel.id;
                     }
                 } else {
-                    const newPanelId = crypto.randomUUID();
+                    const newPanelId = randomUuid();
                     const newTab = createTab(action, newPanelId, sourceTab);
                     draft.tabs.push(newTab);
 

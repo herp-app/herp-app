@@ -1,4 +1,5 @@
 import type { IFilter } from "herp-types";
+import { randomUuid } from "herp-types/utils";
 
 export type FilterNodeId = string;
 
@@ -29,7 +30,7 @@ export function isFilterCondition(node: FilterNode): node is FilterCondition {
 
 export function createCondition(partial?: Partial<FilterCondition>): FilterCondition {
     return {
-        id: crypto.randomUUID(),
+        id: randomUuid(),
         type: "condition",
         fieldPath: null,
         operator: null,
@@ -40,7 +41,7 @@ export function createCondition(partial?: Partial<FilterCondition>): FilterCondi
 
 export function createGroup(operator: "and" | "or" = "and", children?: FilterNode[]): FilterGroup {
     return {
-        id: crypto.randomUUID(),
+        id: randomUuid(),
         type: "group",
         operator,
         children: children ?? [createCondition()],
