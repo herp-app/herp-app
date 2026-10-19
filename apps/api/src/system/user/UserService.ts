@@ -1,6 +1,7 @@
 import type { IValues } from '../fields/BaseCollection.js';
 import type { IRole } from './Role.js';
 import type { IUser } from './User.js';
+import type { IPairingStatus } from 'herp-types';
 import MongoAdapter from '../../adapters/MongoAdapter.js';
 import ContentSchema from '../content/ContentSchema.js';
 import ContentService from '../content/ContentService.js';
@@ -15,9 +16,22 @@ import Bcrypt from "bcryptjs";
 import _ from 'lodash';
 import crypto from 'crypto';
 import EventLogService from "../eventLogs/EventLogService.js";
+import NotFoundError from "../systemLogMessages/NotFoundError.js";
+
+/**
+ * @file User and session service: user and role creation, the user cache, api-key lookup, and the
+ * device sessions behind every login — access and refresh tokens, the device whitelist
+ * (`userDevicesLoggedIn`), refresh-token verification (revoked devices and deleted users refused,
+ * transient errors rethrown) and the in-memory one-time pairing tokens for phones (sha256 digest,
+ * 120 s, one live token per user, consumed once).
+ */
 
 const userCollectionName = 'system__users';
 const rolesCollectionName = 'system__roles';
+
+/** How a session came about, signed into its tokens as the claim `src`. `pair`: a phone that
+ *  exchanged a pairing token (see DeviceSessionResolver.pair). Absent on a password login. */
+export type SessionSource = "pair";
 
 /** What a verified access token says (see UserService.verifyAccessToken). */
 export interface IAccessTokenClaims {
@@ -25,6 +39,41 @@ export interface IAccessTokenClaims {
     id: string;
     /** Set on an embedded token: the app whose api (`/apps/<sid>/api`) the token is bound to. */
     sid?: string;
+    /** How the session the token belongs to came about. */
+    src?: SessionSource;
+}
+
+/** Which credential authenticated a request (set by plugins/apiKey.ts and plugins/jwt.ts). */
+export type RequestCredential =
+    | { kind: "apiKey" }
+    | { kind: "accessToken"; /** The session was created by pairing a phone. */ paired: boolean };
+
+/** A refresh token that still holds: signed, a whitelisted device, a user that exists. */
+export interface IVerifiedRefreshToken {
+    user: User;
+    /** The `userDevicesLoggedIn` row the token is whitelisted by. */
+    deviceHid: string;
+    src?: SessionSource;
+}
+
+/** A pending or consumed pairing token, keyed by the sha256 digest of the token. */
+interface IPairingEntry {
+    userId: string;
+    tenant?: string;
+    /** Epoch milliseconds. A consumed entry stays until then so the browser can see its status. */
+    expiresAt: number;
+    consumed?: { deviceName: string };
+}
+
+export type PairingRefusal = "invalid" | "used";
+
+/** Seconds a pairing token lives. */
+export const PAIRING_TOKEN_TTL_SECONDS = 120;
+/** Seconds a consumed pairing token's status stays readable at least, so the browser still sees a pairing from the code's last seconds. */
+export const PAIRING_STATUS_GRACE_SECONDS = 60;
+
+function sha256(value: string): string {
+    return crypto.createHash('sha256').update(value).digest('hex');
 }
 
 /**
@@ -76,9 +125,10 @@ class UserService {
     private _registerCacheInvalidation(): void {
         if (this._cacheInvalidationRegistered) return;
         this._cacheInvalidationRegistered = true;
-        const clear = () => { this.clearUserCache(); };
-        EventLogService.getInstance().on(["content", "system", "users"], ["create", "update", "delete"], clear);
-        EventLogService.getInstance().on(["content", "system", "roles"], ["create", "update", "delete"], clear);
+        // One callback per source: EventLogService.on dedupes by callback, so a shared callback
+        // would keep only the last source and user writes would no longer drop the cache.
+        EventLogService.getInstance().on(["content", "system", "users"], ["create", "update", "delete"], () => { this.clearUserCache(); });
+        EventLogService.getInstance().on(["content", "system", "roles"], ["create", "update", "delete"], () => { this.clearUserCache(); });
     }
 
     /** Forgets every cached user; the next request loads it fresh. */
@@ -349,22 +399,140 @@ class UserService {
     }
 
 
-    public async loginAccessToken(data: {deviceName?: string, user: User, remember?: boolean}): Promise<{accessToken: string, refreshToken: string}> {
-        const {user, remember} = data;
+    /**
+     * Pairing tokens, keyed by the sha256 digest of the token so the map never holds a usable
+     * token. In memory on purpose: a token lives 120 s, and a restart dropping pending codes is
+     * harmless. Known constraint: with several processes on one database (Cloud Connect owner,
+     * the self-update candidate container) a token minted on one process cannot be paired on
+     * another — the user retries. The upgrade path is a digest with a TTL in Mongo, consumed with
+     * an atomic findOneAndDelete.
+     */
+    private _pairingTokens = new Map<string, IPairingEntry>();
+    /** The digest of each user's one live pairing token. */
+    private _pairingTokenByUser = new Map<string, string>();
+
+    private _purgeExpiredPairingTokens(now: number): void {
+        for (const [digest, entry] of this._pairingTokens) {
+            if (entry.expiresAt <= now) {
+                this._dropPairingEntry(digest, entry);
+            }
+        }
+    }
+
+    private _dropPairingEntry(digest: string, entry: IPairingEntry): void {
+        this._pairingTokens.delete(digest);
+        if (this._pairingTokenByUser.get(entry.userId) === digest) {
+            this._pairingTokenByUser.delete(entry.userId);
+        }
+    }
+
+    /**
+     * Mints a one-time pairing token for a user: 256 random bits, valid for 120 s. Each user has
+     * one live token — minting again invalidates the previous one, consumed or not.
+     */
+    public createPairingToken(userId: string, tenant?: string): { token: string; expiresIn: number } {
+        const now = Date.now();
+        this._purgeExpiredPairingTokens(now);
+
+        const previous = this._pairingTokenByUser.get(userId);
+        if (previous) {
+            this._pairingTokens.delete(previous);
+        }
+
+        const token = crypto.randomBytes(32).toString('base64url');
+        const digest = sha256(token);
+        this._pairingTokens.set(digest, { userId, tenant, expiresAt: now + PAIRING_TOKEN_TTL_SECONDS * 1000 });
+        this._pairingTokenByUser.set(userId, digest);
+
+        return { token, expiresIn: PAIRING_TOKEN_TTL_SECONDS };
+    }
+
+    /**
+     * Consumes a pairing token. Synchronous on purpose: the check and the mark happen in one
+     * turn of the event loop, so of two concurrent pairs with one token exactly one wins. The
+     * consumed entry stays at least PAIRING_STATUS_GRACE_SECONDS past the pairing, so the browser's
+     * status poll can show the device even when the pairing happened in the code's last seconds.
+     * The consumed flag, not the lifetime, keeps the token from being used again.
+     */
+    public consumePairingToken(token: string, deviceName: string): { userId: string; tenant?: string } | { reason: PairingRefusal } {
+        const now = Date.now();
+        const entry = this._pairingTokens.get(sha256(token));
+        if (!entry || entry.expiresAt <= now) {
+            return { reason: "invalid" };
+        }
+        if (entry.consumed) {
+            return { reason: "used" };
+        }
+        entry.consumed = { deviceName };
+        entry.expiresAt = Math.max(entry.expiresAt, now + PAIRING_STATUS_GRACE_SECONDS * 1000);
+        return { userId: entry.userId, tenant: entry.tenant };
+    }
+
+    /**
+     * Forgets a consumed pairing token whose pairing then failed, so the browser does not report
+     * a device as connected that never got a session. The token stays unusable.
+     */
+    public releasePairingToken(token: string): void {
+        const digest = sha256(token);
+        const entry = this._pairingTokens.get(digest);
+        if (entry) {
+            this._dropPairingEntry(digest, entry);
+        }
+    }
+
+    /** The state of the user's live pairing token. */
+    public getPairingStatus(userId: string): IPairingStatus {
+        this._purgeExpiredPairingTokens(Date.now());
+        const digest = this._pairingTokenByUser.get(userId);
+        const entry = digest ? this._pairingTokens.get(digest) : undefined;
+        if (!entry) {
+            return { status: "none" };
+        }
+        return entry.consumed
+            ? { status: "consumed", deviceName: entry.consumed.deviceName }
+            : { status: "pending" };
+    }
+
+    /**
+     * Drops the user's live pairing token. A pending one can no longer be paired; a consumed one
+     * only loses its status — the device session it created stays (revoke it under Devices).
+     */
+    public cancelPairingToken(userId: string): void {
+        const digest = this._pairingTokenByUser.get(userId);
+        const entry = digest ? this._pairingTokens.get(digest) : undefined;
+        if (digest && entry) {
+            this._dropPairingEntry(digest, entry);
+        } else if (digest) {
+            this._pairingTokenByUser.delete(userId);
+        }
+    }
+
+    /**
+     * Logs a user in on a device: signs an access token and a refresh token and whitelists the
+     * refresh token's digest as a `userDevicesLoggedIn` row. A paired phone (`source: "pair"`)
+     * gets `app.mobile.sessionDays` instead of `jwtRefreshExpiration`, and both tokens carry
+     * the claim `src` so the session can tell it came from pairing.
+     */
+    public async loginAccessToken(data: {deviceName?: string, user: User, remember?: boolean, source?: SessionSource}): Promise<{accessToken: string, refreshToken: string, refreshExpiresAt: Date}> {
+        const {user, remember, source} = data;
 
         const deviceName = data.deviceName ? data.deviceName : "Unknown Device";
-        const refreshExpiry = !!remember
+        const refreshExpiry = source === "pair"
+                                ? Configs.getMobileSessionDays() * 24 * 60 * 60
+                                : !!remember
                                 ? Configs.getServerConfigs().jwtRefreshExpiration
                                 :8 * 60 * 60; // limit a session to 8 hours
+        const sourceClaim = source ? {src: source} : {};
 
-        const refreshToken = jwt.sign({id: user.id.toString(), jti: crypto.randomUUID()}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});
-        const accessToken = jwt.sign({id: user.id.toString(), access: true}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
+        const refreshToken = jwt.sign({id: user.id.toString(), jti: crypto.randomUUID(), ...sourceClaim}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});
+        const accessToken = jwt.sign({id: user.id.toString(), access: true, ...sourceClaim}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
 
-        const refreshTokenDigest = crypto.createHash('sha256').update(refreshToken).digest('hex');
+        const refreshTokenDigest = sha256(refreshToken);
+        const refreshExpiresAt = addSeconds(new Date(), refreshExpiry);
         const device = this._userDevicesSchema.build({
             device: deviceName,
             refreshToken: refreshTokenDigest,
-            expires: addSeconds(new Date(), refreshExpiry),
+            expires: refreshExpiresAt,
             createdBy: user.values, 
             updatedBy: user.values, 
             createdAt: new Date(), 
@@ -377,24 +545,55 @@ class UserService {
         // Remove all expired logins and deleted ones
         await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {deleted: {$eq: true}}} ));
         
-        return {accessToken, refreshToken};
+        return {accessToken, refreshToken, refreshExpiresAt};
     }
 
-    public async refreshAccessToken(data: {deviceName?: string, refreshToken: string, user: User}): Promise<{accessToken: string, refreshToken: string}> {
-        const {user, refreshToken} = data;
-
-        // remove expired tokens
-        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {expires: {$lt: new Date()}}} ));
-
-        // verify
+    /**
+     * Checks a refresh token on every path that spends one — refresh, logout and the embedded
+     * token: the signature must hold and the token must be a refresh token (a `jti`, no `access`
+     * and no `sid`), its user must exist and not be deleted, and its digest must still be
+     * whitelisted as a device of that user. A device logged out under Devices or a deleted user
+     * therefore fails here, however long the token itself would still be valid.
+     *
+     * @returns undefined when the token does not qualify
+     * @throws when the check itself fails (database unreachable), so no session is ended on it
+     */
+    public async verifyRefreshToken(refreshToken: string): Promise<IVerifiedRefreshToken | undefined> {
+        let claims: string | { id?: unknown; jti?: unknown; access?: unknown; sid?: unknown; src?: unknown };
         try {
-            jwt.verify(refreshToken, Configs.getServerConfigs().jwtSecret);
+            claims = jwt.verify(refreshToken, Configs.getServerConfigs().jwtSecret) as typeof claims;
         } catch (e) {
-            return;
+            return undefined;
+        }
+        if (
+            typeof claims === "string"
+            || typeof claims.id !== "string"
+            || typeof claims.jti !== "string"
+            || claims.access !== undefined
+            || claims.sid !== undefined
+        ) {
+            return undefined;
+        }
+
+        let user: User;
+        try {
+            user = await this.getUserById(claims.id);
+        } catch (e) {
+            // Only a user that is gone refuses the token. Anything else (database down, a
+            // timeout) is no verdict on the token: it propagates, so the caller answers 503 and a
+            // client keeps its session instead of being signed out by a blip.
+            if (e instanceof NotFoundError) {
+                return undefined;
+            }
+            throw e;
+        }
+        // findDocumentById applies no deleted filter — the same gate getApiKeyData has.
+        if (user.values.deleted === true) {
+            return undefined;
         }
 
         // check refreshToken against whitelist
-        const refreshTokenDigest = crypto.createHash('sha256').update(refreshToken).digest('hex');
+        const refreshTokenDigest = sha256(refreshToken);
         const userFilter = FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {createdBy: {$eq: user._hid.toString()}}});
         const availableToken = await MongoAdapter
             .getInstance()
@@ -405,12 +604,38 @@ class UserService {
                     filter: userFilter,
                 });
 
-        for (const token of availableToken) {
+        for (const token of availableToken ?? []) {
             if (token?.refreshToken && _.isString(token.refreshToken) && Bcrypt.compareSync(refreshTokenDigest, token.refreshToken)) {
-                const accessToken = jwt.sign({id: user.id.toString(), access: true}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
-                return {accessToken, refreshToken};
+                return {
+                    user,
+                    deviceHid: String(token._hid),
+                    src: claims.src === "pair" ? "pair" : undefined,
+                };
             }
         }
+        return undefined;
+    }
+
+    /**
+     * A new access token for a refresh token that still holds (see verifyRefreshToken). The
+     * access token carries the session's `src` on, so a paired phone stays recognizable.
+     */
+    public async refreshAccessToken(refreshToken: string): Promise<{accessToken: string, refreshToken: string, user: User} | undefined> {
+        // remove expired tokens — best effort: housekeeping must not fail the refresh itself
+        try {
+            await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {expires: {$lt: new Date()}}} ));
+        } catch {
+            // the next refresh tries again
+        }
+
+        const verified = await this.verifyRefreshToken(refreshToken);
+        if (!verified) {
+            return undefined;
+        }
+
+        const {user, src} = verified;
+        const accessToken = jwt.sign({id: user.id.toString(), access: true, ...src ? {src} : {}}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
+        return {accessToken, refreshToken, user};
     }
 
     /**
@@ -422,36 +647,33 @@ class UserService {
      * claims name (getUserById), so a failed load stays apart from a refused token.
      */
     public verifyAccessToken(token: string): IAccessTokenClaims {
-        const claims = jwt.verify(token, Configs.getServerConfigs().jwtSecret) as string | { id?: unknown; access?: unknown; sid?: unknown };
+        const claims = jwt.verify(token, Configs.getServerConfigs().jwtSecret) as string | { id?: unknown; access?: unknown; sid?: unknown; src?: unknown };
         if (typeof claims === "string" || claims.access !== true || typeof claims.id !== "string") {
             throw new Error("unauthorized");
         }
-        return { id: claims.id, sid: typeof claims.sid === "string" ? claims.sid : undefined };
+        return {
+            id: claims.id,
+            sid: typeof claims.sid === "string" ? claims.sid : undefined,
+            src: claims.src === "pair" ? "pair" : undefined,
+        };
     }
 
-    public async logoutRefreshToken(data: {refreshToken: string, user: User}) {
-        const {user, refreshToken} = data;
-
-        // check refreshToken against whitelist
-        const refreshTokenDigest = crypto.createHash('sha256').update(refreshToken).digest('hex');
-        const availableToken = await MongoAdapter
-        .getInstance()
-        .findDocuments(
-            this._userDevicesSchema.name.replace("Content__", ""),
-            this._userDevicesSchema,
-            {
-                filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {createdBy: {$eq: user._hid.toString()}}})
-            });
-
-        for (const token of availableToken) {
-            if (token?.refreshToken && _.isString(token.refreshToken) && Bcrypt.compareSync(refreshTokenDigest, token.refreshToken)) {
-
-                // remove expired tokens
-                await MongoAdapter
-                .getInstance()
-                .deleteDocumentHardById(this._userDevicesSchema.name.replace("Content__", ""), String(token._hid));
-            }
+    /**
+     * Ends the device session of a refresh token: its whitelisted `userDevicesLoggedIn` row is
+     * removed, so the token buys no further access token.
+     *
+     * @returns whether the token still held and its device was removed
+     */
+    public async logoutRefreshToken(refreshToken: string): Promise<boolean> {
+        const verified = await this.verifyRefreshToken(refreshToken);
+        if (!verified) {
+            return false;
         }
+
+        await MongoAdapter
+            .getInstance()
+            .deleteDocumentHardById(this._userDevicesSchema.name.replace("Content__", ""), verified.deviceHid);
+        return true;
     }
 
 

@@ -1,9 +1,17 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import FastifyJwt from "@fastify/jwt";
 import * as Configs from '../../../serverconfig/index.js';
-import UserService, { type IAccessTokenClaims } from "../../../system/user/UserService.js";
+import UserService, { type IAccessTokenClaims, type RequestCredential } from "../../../system/user/UserService.js";
 import User from "../../../system/user/User.js";
 import { timed } from "../../../system/utils/requestTiming.js";
+
+/**
+ * @file JWT authentication of the REST api: registers @fastify/jwt and the `authenticate` (core
+ * access tokens), `authenticateService` (app-bound embedded tokens) and `authenticateMedia` (asset
+ * GETs that may also use the `x-accessToken` cookie) decorators. Every request is marked with the
+ * credential that authenticated it, and deleted users are refused. `bearerFromHeader` and
+ * `isCoreToken` are shared with resolvers that check a token themselves.
+ */
 
 type AuthenticationDone = (error?: Error) => void;
 type Authenticator = (request: FastifyRequest, reply: FastifyReply, done: AuthenticationDone) => void;
@@ -12,6 +20,9 @@ type Authenticator = (request: FastifyRequest, reply: FastifyReply, done: Authen
 declare module 'fastify' {
     interface FastifyRequest {
       User: User;
+      /** Which credential authenticated the request (an api key or an access token), so a
+       *  resolver can refuse a credential regardless of the header scheme it arrived in. */
+      credential?: RequestCredential;
     }
 
     interface FastifyInstance {
@@ -22,16 +33,20 @@ declare module 'fastify' {
   }
 
 /**
- * The token of an `Authorization: Bearer <token>` header, read the way @fastify/jwt reads it: the
- * scheme in any case, one space, the token. Any other header carries none.
+ * The token of an `Authorization: Bearer <token>` header value, read the way @fastify/jwt reads
+ * it: the scheme in any case, one space, the token. Any other header carries none.
  */
-function bearerToken(request: FastifyRequest): string | undefined {
-    const authorization = request.headers.authorization;
+export function bearerFromHeader(authorization: string | undefined): string | undefined {
     if (!authorization || !/^Bearer\s/i.test(authorization)) {
         return undefined;
     }
     const parts = authorization.split(" ");
     return parts.length === 2 ? parts[1] : undefined;
+}
+
+/** The bearer token of a request's Authorization header (see bearerFromHeader). */
+function bearerToken(request: FastifyRequest): string | undefined {
+    return bearerFromHeader(request.headers.authorization);
 }
 
 /**
@@ -62,7 +77,14 @@ function authenticateWithToken(
 
     timed("auth", () => UserService.getInstance().getUserById(claims.id))
         .then((user) => {
+            // A deleted user's tokens stay signed until they expire; the user cache is dropped on
+            // every user write, so the flag read here is current.
+            if (user.values.deleted === true) {
+                reply.code(401).send({ reason: "unauthorized" });
+                return done(new Error("unauthorized"));
+            }
             request.User = user;
+            request.credential = { kind: "accessToken", paired: claims.src === "pair" };
             done();
         })
         .catch((err) => done(err));
@@ -72,7 +94,7 @@ function authenticateWithToken(
  * Whether a token may authenticate a core route: an embedded token is bound to one app's api
  * (`sid`) and reaches no core route, so an app that obtains it cannot act as the user elsewhere.
  */
-function isCoreToken(claims: IAccessTokenClaims): boolean {
+export function isCoreToken(claims: IAccessTokenClaims): boolean {
     return !claims.sid;
 }
 

@@ -1,11 +1,25 @@
 import { jest } from '@jest/globals';
+import Bcrypt from "bcryptjs";
+import crypto from "crypto";
+import jwt from "jsonwebtoken";
+import nconf from "nconf";
+import MongoAdapter from "../../adapters/MongoAdapter.js";
+import * as Configs from "../../serverconfig/index.js";
 import ContentGenerator from "../../../test/ContentGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import ContentService from "../content/ContentService.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
+import NotFoundError from "../systemLogMessages/NotFoundError.js";
 import type { IRole } from "./Role.js";
 import type { IUser } from "./User.js";
 import UserService from "./UserService.js";
+import userDevicesLoggedInSystemConfiguration from "./UserDevicesLoggedInSystemConfigurations.js";
+
+/**
+ * @file Unit tests of UserService: user and role handling, the pairing-token lifecycle,
+ * refresh-token verification (revocation, deleted users, transient errors) and paired phone
+ * sessions with their configurable `sessionDays`.
+ */
 
 describe("User App Tests", () => {
 
@@ -19,6 +33,8 @@ describe("User App Tests", () => {
     };
 
     beforeAll(async () => {
+        // The test setup leaves out the device sessions; bootstrap registers them like this.
+        userDevicesLoggedInSystemConfiguration();
         await test.beforeAll();
     });
 
@@ -257,6 +273,317 @@ describe("User App Tests", () => {
 
             expect(await UserService.getInstance().revokeAppUserAccess('shipping@herp.app')).toBe(1);
             expect(test.mocks.MongoAdapter.updateDocumentById).toHaveBeenCalledTimes(1);
+        });
+    });
+
+
+    describe('pairing tokens', () => {
+        const USER = 'Content__system__users.5e46457051e6aab371ec7777';
+        const OTHER_USER = 'Content__system__users.5e46457051e6aab371ec8888';
+        const TENANT = 'Content__system__tenants.5e46457051e6aab371ec9999';
+
+        it('mints an opaque 256-bit token that lives 120 seconds', () => {
+            const minted = UserService.getInstance().createPairingToken(USER, TENANT);
+
+            expect(minted.token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+            expect(minted.expiresIn).toBe(120);
+            expect(UserService.getInstance().getPairingStatus(USER)).toEqual({ status: 'pending' });
+        });
+
+        it('consumes a token once, and the status then reads consumed', () => {
+            const { token } = UserService.getInstance().createPairingToken(USER, TENANT);
+
+            expect(UserService.getInstance().consumePairingToken(token, 'Pixel')).toEqual({ userId: USER, tenant: TENANT });
+            expect(UserService.getInstance().consumePairingToken(token, 'Other phone')).toEqual({ reason: 'used' });
+            expect(UserService.getInstance().getPairingStatus(USER)).toEqual({ status: 'consumed', deviceName: 'Pixel' });
+        });
+
+        it('refuses an unknown token', () => {
+            UserService.getInstance().createPairingToken(USER);
+
+            expect(UserService.getInstance().consumePairingToken(crypto.randomBytes(32).toString('base64url'), 'Pixel')).toEqual({ reason: 'invalid' });
+        });
+
+        it('refuses an expired token, and its status is gone', () => {
+            jest.useFakeTimers({ now: new Date('2026-10-15T10:00:00Z') });
+            try {
+                const { token } = UserService.getInstance().createPairingToken(USER);
+                jest.setSystemTime(new Date('2026-10-15T10:02:01Z'));
+
+                expect(UserService.getInstance().consumePairingToken(token, 'Pixel')).toEqual({ reason: 'invalid' });
+                expect(UserService.getInstance().getPairingStatus(USER)).toEqual({ status: 'none' });
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        it('keeps the consumed status readable past the code\'s end, and the token stays used', () => {
+            jest.useFakeTimers({ now: new Date('2026-10-15T10:00:00Z') });
+            try {
+                const { token } = UserService.getInstance().createPairingToken(USER);
+                jest.setSystemTime(new Date('2026-10-15T10:01:59Z'));
+                expect(UserService.getInstance().consumePairingToken(token, 'Pixel')).toEqual({ userId: USER, tenant: undefined });
+
+                jest.setSystemTime(new Date('2026-10-15T10:02:30Z'));
+                expect(UserService.getInstance().getPairingStatus(USER)).toEqual({ status: 'consumed', deviceName: 'Pixel' });
+                expect(UserService.getInstance().consumePairingToken(token, 'Other phone')).toEqual({ reason: 'used' });
+
+                jest.setSystemTime(new Date('2026-10-15T10:03:00Z'));
+                expect(UserService.getInstance().getPairingStatus(USER)).toEqual({ status: 'none' });
+            } finally {
+                jest.useRealTimers();
+            }
+        });
+
+        it('invalidates the previous token when the user mints again', () => {
+            const first = UserService.getInstance().createPairingToken(USER);
+            const second = UserService.getInstance().createPairingToken(USER);
+
+            expect(UserService.getInstance().consumePairingToken(first.token, 'Pixel')).toEqual({ reason: 'invalid' });
+            expect(UserService.getInstance().consumePairingToken(second.token, 'Pixel')).toEqual({ userId: USER, tenant: undefined });
+        });
+
+        it('keeps one live token per user, not one per instance', () => {
+            const mine = UserService.getInstance().createPairingToken(USER);
+            UserService.getInstance().createPairingToken(OTHER_USER);
+
+            expect(UserService.getInstance().consumePairingToken(mine.token, 'Pixel')).toEqual({ userId: USER, tenant: undefined });
+        });
+
+        it('invalidates the token on cancel', () => {
+            const { token } = UserService.getInstance().createPairingToken(USER);
+            UserService.getInstance().cancelPairingToken(USER);
+
+            expect(UserService.getInstance().getPairingStatus(USER)).toEqual({ status: 'none' });
+            expect(UserService.getInstance().consumePairingToken(token, 'Pixel')).toEqual({ reason: 'invalid' });
+        });
+
+        it('is no access token', () => {
+            const { token } = UserService.getInstance().createPairingToken(USER);
+
+            expect(() => UserService.getInstance().verifyAccessToken(token)).toThrow();
+        });
+    });
+
+
+    describe('verifyRefreshToken', () => {
+        const USER = 'Content__system__users.5e46457051e6aab371eca111';
+        const DEVICE = 'Content__system__userDevicesLoggedIn.5e46457051e6aab371eca222';
+
+        const sign = (claims: Record<string, unknown>) => jwt.sign({ id: USER, ...claims }, Configs.getServerConfigs().jwtSecret, { expiresIn: 3600 });
+        const refreshToken = (claims: Record<string, unknown> = {}) => sign({ jti: crypto.randomUUID(), ...claims });
+        const digest = (token: string) => crypto.createHash('sha256').update(token).digest('hex');
+
+        const storeUser = (values: Record<string, unknown> = {}) => {
+            test.mocks.MongoAdapter.findDocumentById.mockResolvedValue({
+                _hid: USER,
+                email: 'me@example.com',
+                password: '$2a$08$VvBZAsxInbLN48fWVIvBh.Of0CGtqKaGTHcgICj.LAp01xpbN7NkO',
+                language: 'en',
+                roles: ['Content__system__roles.5e46457051e6aab371eca333'],
+                ...systemFieldsValues,
+                ...values,
+            });
+        };
+        const whitelist = (...tokens: Array<string>) => {
+            test.mocks.MongoAdapter.findDocuments.mockResolvedValue(
+                tokens.map((token) => ({ _hid: DEVICE, refreshToken: Bcrypt.hashSync(digest(token), 4) })),
+            );
+        };
+
+        it('accepts a whitelisted refresh token and names its device', async () => {
+            const token = refreshToken();
+            storeUser();
+            whitelist(token);
+
+            const verified = await UserService.getInstance().verifyRefreshToken(token);
+
+            expect(verified?.user._hid.toString()).toBe(USER);
+            expect(verified?.deviceHid).toBe(DEVICE);
+            expect(verified?.src).toBeUndefined();
+        });
+
+        it('carries the source of a paired session', async () => {
+            const token = refreshToken({ src: 'pair' });
+            storeUser();
+            whitelist(token);
+
+            expect((await UserService.getInstance().verifyRefreshToken(token))?.src).toBe('pair');
+        });
+
+        it('rejects an access token', async () => {
+            const token = sign({ access: true, jti: crypto.randomUUID() });
+            storeUser();
+            whitelist(token);
+
+            expect(await UserService.getInstance().verifyRefreshToken(token)).toBeUndefined();
+        });
+
+        it('rejects an app-bound token', async () => {
+            const token = refreshToken({ sid: 'shipping' });
+            storeUser();
+            whitelist(token);
+
+            expect(await UserService.getInstance().verifyRefreshToken(token)).toBeUndefined();
+        });
+
+        it('rejects a token without jti', async () => {
+            const token = sign({});
+            storeUser();
+            whitelist(token);
+
+            expect(await UserService.getInstance().verifyRefreshToken(token)).toBeUndefined();
+        });
+
+        it('rejects a token signed with another secret', async () => {
+            const token = jwt.sign({ id: USER, jti: crypto.randomUUID() }, 'another secret', { expiresIn: 3600 });
+            storeUser();
+            whitelist(token);
+
+            expect(await UserService.getInstance().verifyRefreshToken(token)).toBeUndefined();
+        });
+
+        it('rejects a token whose device is not whitelisted (logged out under Devices)', async () => {
+            const token = refreshToken();
+            storeUser();
+            whitelist(refreshToken());
+
+            expect(await UserService.getInstance().verifyRefreshToken(token)).toBeUndefined();
+        });
+
+        it('rejects the token of a deleted user', async () => {
+            const token = refreshToken();
+            storeUser({ deleted: true });
+            whitelist(token);
+
+            expect(await UserService.getInstance().verifyRefreshToken(token)).toBeUndefined();
+        });
+
+        it('rejects the token of a user that does not exist', async () => {
+            const token = refreshToken();
+            test.mocks.MongoAdapter.findDocumentById.mockRejectedValue(new NotFoundError({ message: 'not found' }));
+            whitelist(token);
+
+            expect(await UserService.getInstance().verifyRefreshToken(token)).toBeUndefined();
+        });
+
+        it('rethrows a failed user load instead of refusing the token (database down)', async () => {
+            const token = refreshToken();
+            test.mocks.MongoAdapter.findDocumentById.mockRejectedValue(new Error('connection lost'));
+            whitelist(token);
+
+            await expect(UserService.getInstance().verifyRefreshToken(token)).rejects.toThrow('connection lost');
+            await expect(UserService.getInstance().logoutRefreshToken(token)).rejects.toThrow('connection lost');
+        });
+
+        it('rethrows a failed device lookup instead of refusing the token', async () => {
+            const token = refreshToken();
+            storeUser();
+            test.mocks.MongoAdapter.findDocuments.mockRejectedValue(new Error('connection lost'));
+
+            await expect(UserService.getInstance().verifyRefreshToken(token)).rejects.toThrow('connection lost');
+        });
+
+        it('still refreshes when the expired-device cleanup fails', async () => {
+            const token = refreshToken();
+            storeUser();
+            whitelist(token);
+            const purge = jest.spyOn(MongoAdapter.getInstance(), 'deleteDocumentHard').mockRejectedValue(new Error('connection lost'));
+
+            try {
+                const refreshed = await UserService.getInstance().refreshAccessToken(token);
+
+                expect(purge).toHaveBeenCalledTimes(1);
+                expect(UserService.getInstance().verifyAccessToken(refreshed?.accessToken ?? '').id).toBe(USER);
+            } finally {
+                purge.mockRestore();
+            }
+        });
+
+        it('refreshes a paired session into an access token that keeps its source', async () => {
+            const token = refreshToken({ src: 'pair' });
+            storeUser();
+            whitelist(token);
+            const purge = jest.spyOn(MongoAdapter.getInstance(), 'deleteDocumentHard').mockResolvedValue(undefined);
+
+            try {
+                const refreshed = await UserService.getInstance().refreshAccessToken(token);
+
+                expect(UserService.getInstance().verifyAccessToken(refreshed?.accessToken ?? '')).toEqual({ id: USER, sid: undefined, src: 'pair' });
+            } finally {
+                purge.mockRestore();
+            }
+        });
+
+        it('logs out by removing the device row, and refuses a token that no longer holds', async () => {
+            const token = refreshToken();
+            storeUser();
+            whitelist(token);
+            const remove = jest.spyOn(MongoAdapter.getInstance(), 'deleteDocumentHardById').mockResolvedValue(undefined);
+
+            try {
+                expect(await UserService.getInstance().logoutRefreshToken(token)).toBe(true);
+                expect(remove).toHaveBeenCalledWith('system__userDevicesLoggedIn', DEVICE);
+
+                whitelist();
+                expect(await UserService.getInstance().logoutRefreshToken(token)).toBe(false);
+                expect(remove).toHaveBeenCalledTimes(1);
+            } finally {
+                remove.mockRestore();
+            }
+        });
+    });
+
+
+    describe('loginAccessToken for a paired phone', () => {
+        let purge: ReturnType<typeof jest.spyOn>;
+
+        beforeEach(() => {
+            test.spy(ContentService.getInstance(), "create");
+            purge = jest.spyOn(MongoAdapter.getInstance(), 'deleteDocumentHard').mockResolvedValue(undefined);
+        });
+
+        afterEach(() => {
+            purge.mockRestore();
+            nconf.clear('app:mobile');
+        });
+
+        const login = () => {
+            const user = test.createUser(ContentGenerator.users.user());
+            return UserService.getInstance().loginAccessToken({ user, deviceName: 'App: Pixel', remember: true, source: 'pair' });
+        };
+
+        it('lasts sessionDays (default 90) and signs src into both tokens', async () => {
+            const before = Date.now();
+            const tokens = await login();
+
+            const days = (tokens.refreshExpiresAt.getTime() - before) / 86_400_000;
+            expect(days).toBeGreaterThanOrEqual(90 - 0.001);
+            expect(days).toBeLessThan(90 + 0.001);
+
+            const refreshClaims = jwt.decode(tokens.refreshToken) as { src?: string; exp: number; iat: number };
+            expect(refreshClaims.src).toBe('pair');
+            expect(refreshClaims.exp - refreshClaims.iat).toBe(90 * 86_400);
+            expect(UserService.getInstance().verifyAccessToken(tokens.accessToken).src).toBe('pair');
+
+            const device = test.mocks.ContentService.create.mock.calls[0][0];
+            expect(device.values.device).toBe('App: Pixel');
+            expect(new Date(device.values.expires).getTime()).toBe(tokens.refreshExpiresAt.getTime());
+        });
+
+        it('honours app.mobile.sessionDays, also as an env string', async () => {
+            nconf.set('app:mobile:sessionDays', '30');
+
+            const tokens = await login();
+
+            const refreshClaims = jwt.decode(tokens.refreshToken) as { exp: number; iat: number };
+            expect(refreshClaims.exp - refreshClaims.iat).toBe(30 * 86_400);
+        });
+
+        it('keeps sessionDays out of the settings sent to the browser', () => {
+            nconf.set('app:mobile', { name: 'herp', ssid: 'office', localUrl: 'https://herp.his/api', sessionDays: 30 });
+
+            expect(Configs.getMobileConfig()).toEqual({ name: 'herp', ssid: 'office', localUrl: 'https://herp.his/api' });
         });
     });
 });

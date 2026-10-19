@@ -5,8 +5,16 @@ import AppResolver from '../../../resolvers/AppResolver.js';
 import { buildQueryParameters } from '../../../system/utils/query/QueryUtils.js';
 import AppError from '../../../system/apps/AppError.js';
 import AppService from '../../../system/apps/AppService.js';
-import UserService from '../../../system/user/UserService.js';
+import DeviceSessionResolver from '../../../resolvers/DeviceSessionResolver.js';
 import { appSafeName } from 'herp-types/utils';
+
+/**
+ * @file REST routes of installable apps: listing, registration, install, update and uninstall,
+ * managed containers, ports and tasks, and the short-lived app-bound embedded token
+ * (`POST /api/apps/:appName/embedded-token`). That token is minted from a core Bearer access token
+ * or, only without an Authorization header, from the refresh cookie; revoked devices and deleted
+ * users get 401.
+ */
 
 /**
  * Answer a AppError with the status its cause deserves.
@@ -145,7 +153,7 @@ export function routeApps(fastify: FastifyInstance) {
         method: "POST",
         url: "/api/apps/:appName/embedded-token",
         schema: {
-        description: "Mint a short-lived embedded access token for a specific app",
+        description: "Mint a short-lived embedded access token for a specific app. Authenticated by a Bearer access token, or without an Authorization header by the refresh cookie.",
         tags: ["apps"],
         response: {
             200: {
@@ -162,9 +170,16 @@ export function routeApps(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             try {
-                // Validate refresh token from cookie
-                // @ts-ignore - fastify-jwt supports this option
-                await request.jwtVerify({ onlyCookie: true });
+                // The route is public: the resolver checks the credential itself — a core access
+                // token in the Authorization header (a page holding its token in memory, like the
+                // mobile entry), or without that header the refresh cookie, which must still hold.
+                const user = await DeviceSessionResolver.getInstance().embeddedTokenUser({
+                    authorization: request.headers.authorization,
+                    refreshToken: request.cookies["x-refreshToken"],
+                });
+                if (!user) {
+                    return reply.status(401).send({ error: "no valid credential" });
+                }
 
                 const serviceNameRaw = (request.params as any)?.appName as string;
                 const safeName = serviceNameRaw ? appSafeName(serviceNameRaw) : undefined;
@@ -175,10 +190,6 @@ export function routeApps(fastify: FastifyInstance) {
                 if (!app) {
                     return reply.status(404).send({ error: "unknown app" });
                 }
-
-                // Load user (refresh token subject)
-                const userId = (request.user as any)?.id;
-                const user = await UserService.getInstance().getUserById(userId);
 
                 // Minimal now: app-bound token, very short TTL.
                 const EMBEDDED_TTL_SECONDS = 120; // 2 minutes

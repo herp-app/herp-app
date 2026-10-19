@@ -1,6 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import FastifyAuth from "@fastify/auth";
 
+/**
+ * @file The global authentication gate: every request outside the public list (login, logout,
+ * refresh, phone pairing, install, health, app registration, docs, …) must pass the api-key or
+ * the JWT check. String entries match unanchored, so a public route that shares a prefix with a
+ * protected one (`/api/users/pair` vs `/api/users/pairing-token`) needs an anchored RegExp.
+ */
 
 export function pluginAuth(fastify: FastifyInstance) {
     fastify.register(FastifyAuth).after(() => {
@@ -11,6 +17,10 @@ export function pluginAuth(fastify: FastifyInstance) {
         "/api/users/login",
         "/api/users/logout",
         "/api/users/refresh",
+        // A phone exchanges its one-time pairing token here; it has no session yet. Anchored on
+        // purpose: string entries match unanchored, so "/api/users/pair" would also open
+        // "/api/users/pairing-token", which mints tokens and must stay authenticated.
+        /^\/api\/users\/pair$/,
         /^\/api\/install/,
         "/api/startRunner",
         "/api/apps/register",

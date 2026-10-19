@@ -2,9 +2,12 @@ import type { FastifyInstance } from "fastify";
 import FastifyApiKey from "fastify-api-key";
 import UserService from "../../../system/user/UserService.js";
 
-const apiKeys = new Map();  
-apiKeys.set('123456789', 'secret1');
-apiKeys.set('987654321', 'secret2'); 
+/**
+ * @file API-key authentication (`fastify-api-key`, `Signature` scheme): resolves the key's secret
+ * and user through `UserService.getApiKeyData` and marks the request's credential as `apiKey`, so
+ * resolvers can refuse api keys for actions reserved to interactive sessions, such as minting a
+ * phone pairing token.
+ */
 
 export function pluginApiKey(fastify: FastifyInstance) {
   
@@ -28,6 +31,7 @@ export function pluginApiKey(fastify: FastifyInstance) {
 
       fastify.decorate('apiKey', function (request, reply, done) {  
         request.apiKeyVerify().then((key) => {
+          request.credential = { kind: "apiKey" };
           done();
         }).catch(err => {
           done(err);

@@ -1,5 +1,6 @@
 import { existsSync } from "fs";
 import { fileURLToPath } from "node:url";
+import type { IMobileConnectionSettings } from "herp-types";
 
 /**
  * @file this file initiates the nconf module that will hold configurations for the server.
@@ -8,7 +9,7 @@ import { fileURLToPath } from "node:url";
  *  #2 Set missing values via args
  *  #3 Set all missing values with the default config file
  *  #4 Set missing values via a custom config file.
- * 
+ *  Typed getters per section (e.g. `getMobileConfig`, `getMobileSessionDays`) read from it.
  */
 
 import nconf from "nconf";
@@ -68,6 +69,13 @@ export interface IAppConfigurations {
          *  collapse into one version. Per-entity `versionSquashWindowMinutes`
          *  overrides it; `0` disables squashing. Default 10. */
         squashWindowMinutes?: number;
+    };
+    /** Phone pairing: the connection settings the browser puts into the QR code, plus how long
+     *  a paired phone's session lives. Env names are `app__mobile__ssid` and so on. */
+    mobile?: IMobileConnectionSettings & {
+        /** Days a paired phone's session lasts before it has to be paired again. Never sent to
+         *  the browser. Default 90. */
+        sessionDays?: number;
     };
   }
 
@@ -227,6 +235,37 @@ export function getAppConfigs(): IAppConfigurations {
 export function getVersionsConfig(): Required<NonNullable<IAppConfigurations["versions"]>> {
     const configured = (nconf.get("app") as IAppConfigurations | undefined)?.versions ?? {};
     return { squashWindowMinutes: configured.squashWindowMinutes ?? 10 };
+}
+
+/** The `app.mobile` section as configured, or an empty one. */
+function getMobileSection(): NonNullable<IAppConfigurations["mobile"]> {
+    return (nconf.get("app") as IAppConfigurations | undefined)?.mobile ?? {};
+}
+
+/**
+ * The phone connection settings the browser renders into the pairing QR code. Only the public
+ * keys are passed on — `sessionDays` and anything else under `app.mobile` stay on the server.
+ */
+export function getMobileConfig(): IMobileConnectionSettings {
+    const configured = getMobileSection();
+    const settings: IMobileConnectionSettings = {};
+    for (const key of ["name", "ssid", "localUrl"] as const) {
+        const value = configured[key];
+        if (typeof value === "string" && value.trim() !== "") {
+            settings[key] = value.trim();
+        }
+    }
+    return settings;
+}
+
+/**
+ * How long a paired phone's session lasts, in days (`app.mobile.sessionDays`, default 90). An
+ * env variable arrives as a string, and anything that is not a positive number falls back to the
+ * default rather than minting sessions that end immediately.
+ */
+export function getMobileSessionDays(): number {
+    const days = Number(getMobileSection().sessionDays);
+    return Number.isFinite(days) && days > 0 ? days : 90;
 }
 
 /**
