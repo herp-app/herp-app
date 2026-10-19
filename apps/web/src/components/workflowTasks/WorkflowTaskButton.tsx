@@ -1,0 +1,48 @@
+import type { IWorkflowTaskButton } from "herp-types";
+import type { ButtonProps } from "@mui/material";
+import { WORKFLOW_TASK_SUBMIT_KEY } from "herp-types";
+import { Button, Icon } from "@mui/material";
+import T from "../translation/Translation";
+
+/**
+ * @file One configured workflow task button (label, icon, palette colour), shared by the desktop
+ * task dialog and the mobile task screen.
+ */
+
+const BUTTON_COLORS = ["primary", "secondary", "error", "warning", "success", "info"] as const;
+type ButtonColor = typeof BUTTON_COLORS[number];
+
+/** The button's configured MUI palette colour; primary for anything unknown. */
+export function workflowTaskButtonColor(button: IWorkflowTaskButton): ButtonColor {
+    return BUTTON_COLORS.find((color) => color === button.color) ?? "primary";
+}
+
+type Props = {
+    button: IWorkflowTaskButton;
+    onPress: (button: IWorkflowTaskButton) => void;
+    disabled?: boolean;
+    size?: ButtonProps["size"];
+    fullWidth?: boolean;
+};
+
+/**
+ * One configured button of a workflow task form: colour, icon and label from the node's button
+ * list. The default submit button is the contained one and reads "Save" without a label.
+ */
+export default function WorkflowTaskButton({ button, onPress, disabled, size, fullWidth }: Props) {
+    return (
+        <Button
+            color={workflowTaskButtonColor(button)}
+            variant={button.key === WORKFLOW_TASK_SUBMIT_KEY ? "contained" : "outlined"}
+            startIcon={button.icon ? <Icon fontSize="small">{button.icon}</Icon> : undefined}
+            disabled={disabled}
+            size={size}
+            fullWidth={fullWidth}
+            onClick={() => onPress(button)}
+        >
+            {button.label
+                ? button.label
+                : button.key === WORKFLOW_TASK_SUBMIT_KEY ? <T>Save</T> : button.key}
+        </Button>
+    );
+}

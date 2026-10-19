@@ -1,6 +1,7 @@
 import type { IDataContextData } from 'herp-types';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
+import type { Theme } from '@mui/material/styles';
 import { ThemeProvider } from '@mui/material/styles';
 import { BrowserRouter } from "react-router-dom";
 import { useThemeDetector } from "./utils/useThemeDetector";
@@ -19,6 +20,12 @@ import generateTemporaryHid from './utils/generateTemporaryHid';
 import { getMenuActionSchema } from './components/menus/getMenuActionSchema';
 import { SystemLogMessagesProvider } from './components/systemLogMessages/SystemLogMessagesContext';
 
+/**
+ * @file The provider stack every web entry renders inside: react-query, session scope, system log
+ * messages, the root DataContext with the current user and tenant, theme, date localization,
+ * router, translations and form layout info. The desktop app uses the defaults; the mobile entry
+ * passes its own theme and a local-only root context (`rootSync={false}`).
+ */
 
 Axios.defaults.withCredentials = true;
 
@@ -42,15 +49,27 @@ const initialRootContextData: IDataContextData = {
     },
 };
 
+type InitializerProps = {
+    children: React.ReactNode;
+    /** Fixed theme for an entry that does not follow the OS colour scheme (the
+     *  mobile entry). Omitted: light/dark follows the system preference. */
+    theme?: Theme;
+    /** Whether the root DataContext syncs with the server (`/context/root`
+     *  socket). Omitted: syncs everywhere except /install. */
+    rootSync?: boolean;
+};
+
 /**
  * @param props 
  */
-function Initializer(props: { children: React.ReactNode}) {
+function Initializer(props: InitializerProps) {
   const darkMode = useThemeDetector();
 
     // /install runs unauthenticated. Keep the root DataContext local-only —
     // skipping `root` flag avoids opening the auth-protected /context/root socket.
     const isInstallPath = typeof window !== "undefined" && window.location.pathname === "/install";
+    const rootSync = props.rootSync ?? !isInstallPath;
+    const theme = props.theme ?? (darkMode ? herpDarkTheme : herpLightTheme);
 
     return (
         <QueryClientProvider client={queryClient}>
@@ -58,14 +77,14 @@ function Initializer(props: { children: React.ReactNode}) {
                 swaps the jotai store and remounts the subtree. */}
             <SessionScope>
                 <SystemLogMessagesProvider>
-                <DataContextProvider contextName="root" root={!isInstallPath} initialData={initialRootContextData}>
+                <DataContextProvider contextName="root" root={rootSync} initialData={initialRootContextData}>
                         {/* Publishes the logged-in user into the root `currentUser`
                             context (visible everywhere via merged-chain resolution). */}
                         <CurrentUserContextPublisher />
                         {/* Publishes the tenant selected in the UI into the root
                             `currentTenant` context (assortment defaults/filters). */}
                         <CurrentTenantContextPublisher />
-                        <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
+                        <ThemeProvider theme={theme}>
                             <LocalizationProvider dateAdapter={AdapterDateFns} >
                                 <BrowserRouter>
                                     <TranslationProvider enabled={true}>

@@ -8,7 +8,7 @@ import Config from "../../../../Config";
 import { queryClient } from "../../../../Initializer";
 import Form from "../../../../components/forms/Form";
 import { getSchemaValidation } from "../../../../components/forms/SchemaValidator";
-import { FormProvider } from "../../../../components/forms/formContext/FormContext";
+import { FormProvider } from "../../../../components/forms/formContext/Provider";
 import { userAtom } from "../../../../components/user/UserContext";
 import { menusAtom } from "../../../../components/menus/MenuContext";
 import { ActionsList } from "../views/viewSidebar/ActionsList";
@@ -28,6 +28,11 @@ import generateTemporaryHid from "../../../../utils/generateTemporaryHid";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
 import { useSystemLogMessage } from "../../../../components/systemLogMessages/SystemLogMessagesContext";
 import { randomId } from "../../../../components/systemLogMessages/utils";
+
+/**
+ * @file Admin designer for timeline configurations. Imports FormProvider from the formContext
+ * Provider module directly, which keeps the production build free of a circular chunk dependency.
+ */
 
 const PREVIEW_FORM_HID = generateTemporaryHid("Form");
 

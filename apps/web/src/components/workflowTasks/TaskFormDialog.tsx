@@ -1,29 +1,27 @@
 import React from "react";
 import { useAtom, useAtomValue } from "jotai";
-import type { IWorkflowTaskButton, WorkflowTaskDialogSize } from "herp-types";
-import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons, workflowTaskDialogSize } from "herp-types";
+import type { WorkflowTaskDialogSize } from "herp-types";
+import { workflowTaskButtons, workflowTaskDialogSize } from "herp-types";
 import type { DialogProps } from "@mui/material";
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Icon, IconButton, Typography } from "@mui/material";
+import { Alert, Box, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
-import type { FormActionRef } from "../forms/FormAction";
 import Form from "../forms/Form";
 import T from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
-import { submitWorkflowTask } from "./workflowTasksApi";
 import { workflowTaskFormConfig } from "./workflowTaskForm";
+import useWorkflowTaskSubmit from "./useWorkflowTaskSubmit";
+import WorkflowTaskButton from "./WorkflowTaskButton";
+
+/**
+ * @file Desktop dialog of an open workflow user task: renders the task's form with its configured
+ * buttons and submits through useWorkflowTaskSubmit.
+ */
 
 // Stable component (module scope, see Form's memo note): presence chips of
 // everyone currently in the task form, rendered above the fields.
 const CollaboratorsWrapper = ({ children }: { children: React.ReactElement }) => (
     <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mb: 1 }}>{children}</Box>
 );
-
-const BUTTON_COLORS = ["primary", "secondary", "error", "warning", "success", "info"] as const;
-type ButtonColor = typeof BUTTON_COLORS[number];
-
-function buttonColor(button: IWorkflowTaskButton): ButtonColor {
-    return BUTTON_COLORS.includes(button.color as ButtonColor) ? button.color as ButtonColor : "primary";
-}
 
 /** The node's size step as MUI dialog widths. `full` drops the breakpoint cap —
  *  MUI still keeps its margin to the viewport, so no step outgrows a screen. */
@@ -33,13 +31,6 @@ const DIALOG_WIDTHS: Record<WorkflowTaskDialogSize, DialogProps["maxWidth"]> = {
     large: "lg",
     full: false,
 };
-
-function errorMessage(error: unknown): string {
-    const response = (error as { response?: { data?: { error?: string; message?: string } } }).response;
-    return response?.data?.error
-        ?? response?.data?.message
-        ?? (error instanceof Error ? error.message : String(error));
-}
 
 /**
  * Fill-in dialog for the active workflow task. The form renders from the
@@ -55,48 +46,29 @@ function errorMessage(error: unknown): string {
 export default function TaskFormDialog() {
     const [task, setTask] = useAtom(activeWorkflowTaskAtom);
     const tasks = useAtomValue(workflowTasksAtom);
-    const [error, setError] = React.useState<string | undefined>(undefined);
-    const actionRef = React.useRef<FormActionRef | null>(null);
-    // The button whose press triggered the imperative form save — read by
-    // the form's onSubmit to deliver the right key.
-    const pressedRef = React.useRef<string>(WORKFLOW_TASK_SUBMIT_KEY);
 
     const config = React.useMemo(
         () => (task ? workflowTaskFormConfig(task.formSchema) : undefined),
         [task],
     );
     const buttons = React.useMemo(() => workflowTaskButtons(task?.buttons), [task]);
+    const taskHid = task ? String(task._hid) : undefined;
 
-    if (!task) return null;
-    const taskHid = String(task._hid);
+    const { actionRef, onSubmit, press, reset, busy, error } = useWorkflowTaskSubmit({
+        taskHid,
+        buttons,
+        onSuccess: () => setTask(undefined),
+    });
+
+    const close = React.useCallback(() => {
+        setTask(undefined);
+        reset();
+    }, [setTask, reset]);
+
+    if (!task || !taskHid) return null;
     // Another role member may complete the task while the dialog is open —
     // the event-driven refetch removes it from the open list.
     const stillOpen = tasks.some((entry) => String(entry._hid) === taskHid);
-    const close = () => {
-        setTask(undefined);
-        setError(undefined);
-    };
-
-    const complete = async (button: IWorkflowTaskButton, values: Record<string, unknown>) => {
-        try {
-            await submitWorkflowTask(taskHid, values, button.key);
-            close();
-        } catch (submitError) {
-            setError(errorMessage(submitError));
-        }
-    };
-
-    const press = (button: IWorkflowTaskButton) => {
-        if (button.submit !== false) {
-            // Validate + collect through the form (imperative save) — its
-            // onSubmit delivers with the pressed key.
-            pressedRef.current = button.key;
-            actionRef.current?.saved();
-            return;
-        }
-        // Dismiss: complete without values, no validation.
-        void complete(button, {});
-    };
 
     return (
         <Dialog open fullWidth maxWidth={DIALOG_WIDTHS[workflowTaskDialogSize(task.dialogSize)]} onClose={close}>
@@ -138,29 +110,14 @@ export default function TaskFormDialog() {
                         formCollaborationEditorsWrapper={CollaboratorsWrapper}
                         publishContext={false}
                         actionRef={actionRef}
-                        onSubmit={async (values) => {
-                            const key = pressedRef.current;
-                            const button = buttons.find((entry) => entry.key === key)
-                                ?? { key: WORKFLOW_TASK_SUBMIT_KEY, submit: true };
-                            await complete(button, values as Record<string, unknown>);
-                        }}
+                        onSubmit={onSubmit}
                     />
                 )}
             </DialogContent>
             {stillOpen && config && (
                 <DialogActions>
                     {buttons.map((button) => (
-                        <Button
-                            key={button.key}
-                            color={buttonColor(button)}
-                            variant={button.key === WORKFLOW_TASK_SUBMIT_KEY ? "contained" : "outlined"}
-                            startIcon={button.icon ? <Icon fontSize="small">{button.icon}</Icon> : undefined}
-                            onClick={() => press(button)}
-                        >
-                            {button.label
-                                ? button.label
-                                : button.key === WORKFLOW_TASK_SUBMIT_KEY ? <T>Save</T> : button.key}
-                        </Button>
+                        <WorkflowTaskButton key={button.key} button={button} onPress={press} disabled={busy} />
                     ))}
                 </DialogActions>
             )}

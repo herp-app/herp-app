@@ -1,4 +1,5 @@
-import type { IMenu, IValues, IEntity, IDisplay } from "herp-types";
+import type { IMenu, IValues } from "herp-types";
+import { useContext } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { tabAtom, useActiveTab, useTabById, useTabId, runWillNavigateHooks } from "./TabContext";
 import { getTabMenuHid } from "./ITab";
@@ -7,6 +8,15 @@ import { personaAtom } from "../AppContext";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { queryClient } from "../../Initializer";
 import { getHid } from "../../utils/helper";
+import { contentEntityRef, fetchContentEntity, resolveDefaultDisplayHid } from "../../utils/resolveDefaultDisplayHid";
+import type { ContentNavigationOptions } from "../navigation/ContentNavigationContext";
+import { ContentNavigationContext } from "../navigation/ContentNavigationContext";
+
+/**
+ * @file Tab navigation hooks of the desktop: opening menus and records in the current tab, a new
+ * tab or a split pane (`go`, `goToContent`), with the before-navigate hooks of open tabs.
+ * `goToContent` defers to a ContentNavigationContext override when one is mounted.
+ */
 
 /**
  * Check if targetMenu is a direct child of the menu identified by currentMenuHid.
@@ -39,6 +49,8 @@ export default function useTabNavigate() {
     // resolved against the source context by the caller). Read by FormSection.
     const [, setPrefill] = useDataContextSet<IValues>("prefill");
     const clearPrefill = useDataContextClear("prefill");
+    // Set by surfaces without tabs (the mobile entry): record links go there instead.
+    const contentNavigationOverride = useContext(ContentNavigationContext);
 
     /** Clone menu action so it can be safely mutated */
     const cloneAction = (menu: IMenu) => structuredClone(menu.action);
@@ -191,20 +203,17 @@ export default function useTabNavigate() {
      * — e.g. the workflow Navigate node); `opts.focus` false opens in the
      * background.
      */
-    const goToContent = async (contentId: string, opts?: { target?: "sameTab" | "newTab" | "newPane"; focus?: boolean }) => {
-        const contentType = String(contentId).split(".")[0];
-        const parts = contentType.split("__");
-        if (parts[0] !== "Content" || parts.length < 3) return;
-        const bundle = parts[1];
-        const entityName = parts.slice(2).join("__");
+    const goToContent = async (contentId: string, opts?: ContentNavigationOptions) => {
+        if (contentNavigationOverride) {
+            await contentNavigationOverride(contentId, opts);
+            return;
+        }
+        const ref = contentEntityRef(contentId);
+        if (!ref) return;
+        const { bundle, entityName } = ref;
 
-        let entity: IEntity | undefined;
-        try {
-            entity = await queryClient.fetchQuery<IEntity>({
-                queryKey: [`/entities/${bundle}/${entityName}`],
-                staleTime: Infinity,
-            });
-        } catch { /* fall through to display-less no-op */ }
+        // A failed entity load falls through to the display-less no-op.
+        const entity = await fetchContentEntity(contentId, queryClient);
 
         // Deep-links always open in a NEW tab so they never replace (and
         // menu-less-ify) whatever the user currently has active.
@@ -225,18 +234,7 @@ export default function useTabNavigate() {
         }
 
         // 2. Default display (explicit, else the entity's first registered Display).
-        let displayHid = entity?.defaultDisplay ? getHid(entity.defaultDisplay) : "";
-        if (!displayHid && entity?._hid) {
-            try {
-                const filter = JSON.stringify({ fields: { entity: { $eq: String(entity._hid) } } });
-                const res = await queryClient.fetchQuery<IDisplay[] | { data: IDisplay[] }>({
-                    queryKey: [`/displays`, `filter=${filter}`],
-                    staleTime: Infinity,
-                });
-                const list = Array.isArray(res) ? res : res?.data;
-                if (list && list[0]?._hid) displayHid = String(list[0]._hid);
-            } catch { /* no display available */ }
-        }
+        const displayHid = await resolveDefaultDisplayHid(entity, queryClient);
         if (!displayHid) return;
 
         const action = { _hid: "", display: { _hid: displayHid, type: "display", bundle, name: entityName } } as IMenu["action"];

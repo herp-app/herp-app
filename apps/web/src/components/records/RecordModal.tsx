@@ -1,9 +1,8 @@
-import type { IDisplay, IEntity, ISchema, IValues } from "herp-types";
-import { useEffect } from "react";
+import type { IDisplay, IEntity } from "herp-types";
 import { Alert, Box, IconButton, Tooltip } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { Modal } from "../../app/modal/Modal";
-import { DataContextProvider, useDataContextClear, useDataContextSet } from "../../app/dataContext/DataContext";
+import { DataContextProvider } from "../../app/dataContext/DataContext";
 import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import useConfiguration from "../../utils/useConfiguration";
@@ -11,7 +10,13 @@ import useContentById from "../../utils/useContentById";
 import { getHid } from "../../utils/helper";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import Display from "../displays/Display";
+import RecordContextPublisher from "./RecordContextPublisher";
 import T, { useT } from "../translation/Translation";
+
+/**
+ * @file Modal that shows one record with its entity's default display, publishing the record into
+ * its own DataContext through RecordContextPublisher.
+ */
 
 type Props = {
     hid: string;
@@ -72,21 +77,4 @@ export default function RecordModal(props: Props) {
             </Box>
         </Modal>
     );
-}
-
-/** What the display page publishes for its record: the id under `contentId`, the values under `contentValues`. */
-function RecordContextPublisher({ hid, values, schema }: { hid: string; values: IValues; schema: ISchema }) {
-    const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
-    const [setContentValues] = useDataContextSet("contentValues");
-    const clearContentId = useDataContextClear("contentId");
-    const clearContentValues = useDataContextClear("contentValues");
-    useEffect(() => {
-        setContentId({ contentId: hid });
-        setContentValues(values, schema);
-        return () => {
-            clearContentId();
-            clearContentValues();
-        };
-    }, [hid, values, schema, setContentId, setContentValues, clearContentId, clearContentValues]);
-    return null;
 }
