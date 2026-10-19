@@ -1,0 +1,8 @@
+# Island outside the root workspace: own lockfile, own React 19 / React Native tree.
+# It joins the root workspace once apps/web moves to React 19 (notes/MOBILE_SHELL_PLAN.md §2).
+packages:
+  - "."
+
+# tsx (test runner) needs esbuild's install script; nothing else in the island runs one.
+onlyBuiltDependencies:
+  - esbuild

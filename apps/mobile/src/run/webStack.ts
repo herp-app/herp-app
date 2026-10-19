@@ -1,0 +1,135 @@
+import type { MobileScreen } from "herp-types/mobile";
+
+/**
+ * @file The WebView stack over the home screen (plan §4/§5). Pure state functions: every operation
+ * returns a new stack and the host renders `entries` in order, keyed by `key`, so a WebView keeps
+ * its instance while it moves from hidden to visible.
+ *
+ * - At most `MAX_VISIBLE_DEPTH` visible pages: a task and a display it navigated to.
+ * - At most one hidden, prewarmed page (`visible: false`, no screen yet). It is always the last
+ *   entry; it gets its screen when a task is revealed.
+ * - A visible page is `continuing` after its task was submitted: it stays under a native
+ *   "Continuing…" overlay until the next task swaps in or the run ends.
+ */
+
+export const MAX_VISIBLE_DEPTH = 2;
+
+export interface IWebEntry {
+    key: string;
+    /** Undefined while the page is prewarmed: `init` waits for it. Set once per page. */
+    screen: MobileScreen | undefined;
+    visible: boolean;
+    continuing: boolean;
+}
+
+export interface IWebStack {
+    entries: readonly IWebEntry[];
+    /** Source of entry keys; a new WebView always gets a new key. */
+    nextId: number;
+}
+
+export const EMPTY_STACK: IWebStack = Object.freeze({ entries: Object.freeze([]), nextId: 1 });
+
+function newEntry(stack: IWebStack, screen: MobileScreen | undefined, visible: boolean): [IWebEntry, number] {
+    return [{ key: `web-${stack.nextId}`, screen, visible, continuing: false }, stack.nextId + 1];
+}
+
+export function visibleEntries(stack: IWebStack): IWebEntry[] {
+    return stack.entries.filter((entry) => entry.visible);
+}
+
+export function hiddenEntry(stack: IWebStack): IWebEntry | undefined {
+    return stack.entries.find((entry) => !entry.visible);
+}
+
+/** The visible page on top, the one back and the iOS bar act on. */
+export function topEntry(stack: IWebStack): IWebEntry | undefined {
+    const visible = visibleEntries(stack);
+    return visible[visible.length - 1];
+}
+
+export function findEntry(stack: IWebStack, key: string): IWebEntry | undefined {
+    return stack.entries.find((entry) => entry.key === key);
+}
+
+/** A visible page the user is working in (not under "Continuing…"). */
+export function hasActivePage(stack: IWebStack): boolean {
+    return stack.entries.some((entry) => entry.visible && !entry.continuing);
+}
+
+/** Adds the hidden page unless there is one. */
+export function prewarm(stack: IWebStack): IWebStack {
+    if (hiddenEntry(stack)) return stack;
+    const [entry, nextId] = newEntry(stack, undefined, false);
+    return { entries: [...stack.entries, entry], nextId };
+}
+
+export function dropHidden(stack: IWebStack): IWebStack {
+    if (!hiddenEntry(stack)) return stack;
+    return { ...stack, entries: stack.entries.filter((entry) => entry.visible) };
+}
+
+/**
+ * Shows a task (or any screen) as the only visible page. The prewarmed page takes it when there
+ * is one, so its already loaded bundle is used; every other visible page is dropped — the chain
+ * swaps the submitted task for the next one without passing home.
+ */
+export function reveal(stack: IWebStack, screen: MobileScreen): IWebStack {
+    const hidden = hiddenEntry(stack);
+    if (hidden) {
+        return { ...stack, entries: [{ ...hidden, screen, visible: true, continuing: false }] };
+    }
+    const [entry, nextId] = newEntry(stack, screen, true);
+    return { entries: [entry], nextId };
+}
+
+/**
+ * A page asked for another screen (`navigate`): from a task it pushes the display on top, from a
+ * display it replaces that page with a new one. Pages that are not visible cannot navigate.
+ */
+export function navigate(stack: IWebStack, fromKey: string, screen: MobileScreen): IWebStack {
+    const from = findEntry(stack, fromKey);
+    if (!from || !from.visible || from.continuing) return stack;
+    const [entry, nextId] = newEntry(stack, screen, true);
+    const visible = visibleEntries(stack);
+    const hidden = stack.entries.filter((candidate) => !candidate.visible);
+    const index = visible.findIndex((candidate) => candidate.key === fromKey);
+
+    if (from.screen?.kind === "display" || visible.length >= MAX_VISIBLE_DEPTH) {
+        // Replace the page (and anything above it) with the new one.
+        const kept = from.screen?.kind === "display" ? visible.slice(0, index) : visible.slice(0, MAX_VISIBLE_DEPTH - 1);
+        return { entries: [...kept, entry, ...hidden], nextId };
+    }
+    return { entries: [...visible.slice(0, index + 1), entry, ...hidden], nextId };
+}
+
+/** Removes a page and every visible page above it. */
+export function pop(stack: IWebStack, key: string): IWebStack {
+    const entry = findEntry(stack, key);
+    if (!entry) return stack;
+    if (!entry.visible) return dropHidden(stack);
+    const visible = visibleEntries(stack);
+    const index = visible.findIndex((candidate) => candidate.key === key);
+    const hidden = stack.entries.filter((candidate) => !candidate.visible);
+    return { ...stack, entries: [...visible.slice(0, index), ...hidden] };
+}
+
+export function markContinuing(stack: IWebStack, key: string): IWebStack {
+    const entry = findEntry(stack, key);
+    if (!entry || !entry.visible || entry.continuing) return stack;
+    return { ...stack, entries: stack.entries.map((candidate) => (candidate.key === key ? { ...candidate, continuing: true } : candidate)) };
+}
+
+/** Drops the pages under "Continuing…" (and what is above them). */
+export function dropContinuing(stack: IWebStack): IWebStack {
+    const visible = visibleEntries(stack);
+    const index = visible.findIndex((entry) => entry.continuing);
+    if (index < 0) return stack;
+    const hidden = stack.entries.filter((candidate) => !candidate.visible);
+    return { ...stack, entries: [...visible.slice(0, index), ...hidden] };
+}
+
+/** Back to home: no visible and no hidden page. Keeps the key counter. */
+export function clear(stack: IWebStack): IWebStack {
+    return stack.entries.length === 0 ? stack : { ...stack, entries: [] };
+}

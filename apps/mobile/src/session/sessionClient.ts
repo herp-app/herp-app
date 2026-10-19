@@ -1,0 +1,679 @@
+import type { IMobileConnectionTarget, IPairResponse } from "herp-types/mobile";
+import { TENANT_HEADER } from "herp-types/mobile";
+import { assetHidOf } from "../media/assetImage";
+import { endpointsFromApiBase, isFromOtherInstallation, type IServerEndpoints, type ISessionStore, type IStoredSession } from "./sessionStore";
+
+/**
+ * @file The phone's connection to its herp server (plan §3): pairing, the in-memory access token with
+ * single-flight refresh, authenticated requests and the end of the session.
+ *
+ * Pure module: `fetch`, the store, the clock and the timers are injected, so it runs in node tests.
+ *
+ * Error model — every failure a caller sees is one of:
+ * - `SessionEndedError`: the server refused the refresh token (401) or there is no session. The
+ *   store is already wiped and `onSessionEnded` listeners ran.
+ * - `OfflineError`: network error, timeout, 5xx (including the refresh's 503 "session check
+ *   unavailable"), 429 or any other answer that is no verdict on the session. The session is kept.
+ * - `HttpError`: a non-2xx answer of an API call (from `apiJson`), 5xx included — a trigger's
+ *   500 carries the message the card shows. `isTransientError` tells the offline-like ones apart.
+ */
+
+export type FetchFn = (url: string, init: RequestInit) => Promise<Response>;
+
+export interface ITimers {
+    setTimeout(callback: () => void, ms: number): unknown;
+    clearTimeout(handle: unknown): void;
+}
+
+export const defaultTimers: ITimers = {
+    setTimeout: (callback, ms) => globalThis.setTimeout(callback, ms),
+    clearTimeout: (handle) => globalThis.clearTimeout(handle as ReturnType<typeof globalThis.setTimeout>),
+};
+
+export interface ISessionClientTimeouts {
+    /** Every API request and the refresh. */
+    requestMs: number;
+    pairMs: number;
+    logoutMs: number;
+    /** One health probe. */
+    healthMs: number;
+    /** How long `pair` keeps probing before it gives up (the iOS local-network prompt may be open). */
+    pairProbeDeadlineMs: number;
+    /** Pause between two failed probes. */
+    probeIntervalMs: number;
+}
+
+export const DEFAULT_TIMEOUTS: Readonly<ISessionClientTimeouts> = Object.freeze({
+    requestMs: 10_000,
+    pairMs: 15_000,
+    logoutMs: 5_000,
+    healthMs: 10_000,
+    pairProbeDeadlineMs: 10_000,
+    probeIntervalMs: 1_000,
+});
+
+/** Minimum remaining lifetime `getAccessToken` guarantees by default. */
+export const DEFAULT_MIN_TOKEN_VALIDITY_MS = 30_000;
+
+/** Assumed lifetime of an access token whose `exp`/`iat` cannot be read. */
+export const FALLBACK_TOKEN_LIFETIME_MS = 60_000;
+
+export interface ISessionClientDeps {
+    fetch: FetchFn;
+    store: ISessionStore;
+    /** Milliseconds, `Date.now` on the device. */
+    now?: () => number;
+    timers?: ITimers;
+    /** Accept http API URLs. True in dev builds only. */
+    allowHttp?: boolean;
+    timeouts?: Partial<ISessionClientTimeouts>;
+}
+
+export class SessionEndedError extends Error {
+    constructor(message = "Session ended") {
+        super(message);
+        this.name = "SessionEndedError";
+    }
+}
+
+export class OfflineError extends Error {
+    /** HTTP status when the server answered, e.g. 503; undefined for network errors and timeouts. */
+    readonly status: number | undefined;
+    constructor(message = "Server not reachable", status?: number) {
+        super(message);
+        this.name = "OfflineError";
+        this.status = status;
+    }
+}
+
+export class HttpError extends Error {
+    readonly status: number;
+    /** The server's `reason` field, when it sent one. */
+    readonly reason: string | undefined;
+    constructor(status: number, message: string, reason?: string) {
+        super(message);
+        this.name = "HttpError";
+        this.status = status;
+        this.reason = reason;
+    }
+}
+
+export type SessionErrorKind = "sessionEnded" | "offline" | "http" | "unknown";
+
+export function classifySessionError(error: unknown): SessionErrorKind {
+    if (error instanceof SessionEndedError) return "sessionEnded";
+    if (error instanceof OfflineError) return "offline";
+    if (error instanceof HttpError) return "http";
+    return "unknown";
+}
+
+/**
+ * Whether a failed call says nothing about the request itself: offline, or a 5xx / 429 answer.
+ * The home screen shows its offline state for these and keeps the session.
+ */
+export function isTransientError(error: unknown): boolean {
+    if (error instanceof OfflineError) return true;
+    return error instanceof HttpError && (error.status >= 500 || error.status === 429);
+}
+
+/** An access token and its remaining lifetime as this device measures it. */
+export interface IAccessGrant {
+    token: string;
+    /** Remaining lifetime in seconds. */
+    expiresIn: number;
+    /** Local expiry, ms. */
+    expiresAt: number;
+}
+
+/** The own user from `GET /users/info`, reduced to what the shell shows. */
+export interface IMobileUserInfo {
+    hid?: string;
+    username?: string;
+    realName?: string;
+    email?: string;
+    /** Asset hid of the profile picture. */
+    avatar?: string;
+}
+
+export type PairOutcome =
+    | { kind: "paired"; session: IStoredSession; user: IMobileUserInfo | undefined }
+    /** The health probe failed; the pairing token was not sent. */
+    | { kind: "unreachable" }
+    /** 401: the code expired, was used already or is unknown. */
+    | { kind: "rejected"; reason: string | undefined }
+    /** The pair request itself failed on the network or timed out. The token may be spent. */
+    | { kind: "offline" }
+    | { kind: "failed"; status: number | undefined; message: string };
+
+export type SessionEndReason = "refreshRejected" | "ended";
+
+export interface IApiRequestInit {
+    method?: string;
+    /** JSON-serialised as the request body. */
+    body?: unknown;
+    headers?: Record<string, string>;
+    timeoutMs?: number;
+    /** `x-tenant` of this request: undefined sends the session's tenant, null sends none. */
+    tenant?: string | null;
+}
+
+export interface ISessionClient {
+    /** Reads the stored session. A session from another installation or with a broken address is wiped. */
+    restore(currentInstallTime: number | undefined): Promise<IStoredSession | undefined>;
+    /** Probes the server, then exchanges the one-time token for a device session. Never retried. */
+    pair(target: IMobileConnectionTarget, input: { deviceName: string; installTime?: number }): Promise<PairOutcome>;
+    getSession(): IStoredSession | undefined;
+    getEndpoints(): IServerEndpoints | undefined;
+    /** A token valid for at least `minValidityMs` (default 30 s); refreshes single-flight when needed. */
+    getAccessToken(minValidityMs?: number): Promise<IAccessGrant>;
+    /** Refreshes unless the held token already differs from `staleToken` (someone refreshed meanwhile). */
+    refreshAccessToken(staleToken?: string): Promise<IAccessGrant>;
+    /** `<apiBase><path>` with Bearer and tenant header; one refresh and one retry on a 401. */
+    apiFetch(path: string, init?: IApiRequestInit): Promise<Response>;
+    /** `apiFetch` plus JSON: throws `HttpError` on a non-2xx answer. The body is not validated. */
+    apiJson<T>(path: string, init?: IApiRequestInit): Promise<T>;
+    loadUserInfo(): Promise<IMobileUserInfo>;
+    /**
+     * Makes `tenant` the session's tenant (undefined: the server's default) and persists it. Every
+     * later request sends it as `x-tenant`; requests already under way keep the old one. Rejects
+     * when the store write fails (the old tenant stays) and with `SessionEndedError` when the
+     * session ended or was replaced meanwhile.
+     */
+    setTenant(tenant: string | undefined): Promise<IStoredSession>;
+    /** One `GET /api/health` of the current server. */
+    checkReachable(): Promise<boolean>;
+    /** Best-effort server logout (5 s), and the local session is always wiped. */
+    logout(): Promise<void>;
+    /** Wipes the session locally and notifies `onSessionEnded`. */
+    endSession(reason?: SessionEndReason): Promise<void>;
+    onSessionEnded(listener: (reason: SessionEndReason) => void): () => void;
+    /** Counter that changes whenever the session is replaced or ended. */
+    getGeneration(): number;
+}
+
+// ── Pure helpers ───────────────────────────────────────────────────────
+
+const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+/** base64url → binary string; undefined on characters outside the alphabet. */
+function decodeBase64Url(input: string): string | undefined {
+    const base64 = input.replace(/-/g, "+").replace(/_/g, "/");
+    let bits = 0;
+    let buffer = 0;
+    let output = "";
+    for (const char of base64) {
+        if (char === "=") break;
+        const value = BASE64_ALPHABET.indexOf(char);
+        if (value < 0) return undefined;
+        buffer = (buffer << 6) | value;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            output += String.fromCharCode((buffer >> bits) & 0xff);
+        }
+    }
+    return output;
+}
+
+/**
+ * `exp − iat` of a JWT in seconds, or undefined when the payload cannot be read. The difference is
+ * what the token lives; the device clock is never compared with the server's.
+ */
+export function tokenLifetimeSeconds(token: string): number | undefined {
+    const parts = token.split(".");
+    if (parts.length !== 3 || !parts[1]) return undefined;
+    const json = decodeBase64Url(parts[1]);
+    if (json === undefined) return undefined;
+    let payload: unknown;
+    try {
+        payload = JSON.parse(json);
+    } catch {
+        return undefined;
+    }
+    if (typeof payload !== "object" || payload === null) return undefined;
+    const { exp, iat } = payload as Record<string, unknown>;
+    if (typeof exp !== "number" || typeof iat !== "number" || !Number.isFinite(exp - iat) || exp - iat <= 0) return undefined;
+    return exp - iat;
+}
+
+const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F‪-‮⁦-⁩]/g;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** The API accepts device names of 1–80 characters. */
+export const MAX_DEVICE_NAME_LENGTH = 80;
+
+export interface IDeviceNameInput {
+    /** `Platform.OS`. */
+    platform: string;
+    /** expo-device `Device.deviceName` (user-set name on Android; generic on iOS). */
+    deviceName?: string | null;
+    /** expo-device `Device.modelName`, e.g. "iPhone 15 Pro". */
+    modelName?: string | null;
+    /** Used when neither is set, e.g. built from `Platform.constants`. */
+    fallback?: string;
+    /** Pairing date. */
+    date: Date;
+}
+
+function cleanName(value: string | null | undefined): string {
+    return typeof value === "string" ? value.replace(CONTROL_CHARS, "").replace(/\s+/g, " ").trim() : "";
+}
+
+/**
+ * The name this phone pairs with, e.g. "iPhone 15 Pro · 15 Oct". Android prefers the user-set
+ * device name; iOS only reports a generic one, so the model is used there.
+ */
+export function buildDeviceName(input: IDeviceNameInput): string {
+    const userName = input.platform === "android" ? cleanName(input.deviceName) : "";
+    const base = userName || cleanName(input.modelName) || cleanName(input.fallback) || "Phone";
+    const suffix = ` · ${input.date.getDate()} ${MONTHS[input.date.getMonth()]}`;
+    const room = MAX_DEVICE_NAME_LENGTH - Array.from(suffix).length;
+    return Array.from(base).slice(0, room).join("").trim() + suffix;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function optionalString(value: unknown): string | undefined {
+    return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+/** The pair answer, validated. */
+export function parsePairResponse(value: unknown): IPairResponse | undefined {
+    if (!isRecord(value)) return undefined;
+    const { token, refreshToken, refreshExpiresAt, tenant } = value;
+    if (typeof token !== "string" || token.length === 0) return undefined;
+    if (typeof refreshToken !== "string" || refreshToken.length === 0) return undefined;
+    if (typeof refreshExpiresAt !== "string" || Number.isNaN(Date.parse(refreshExpiresAt))) return undefined;
+    if (tenant !== undefined && typeof tenant !== "string") return undefined;
+    return { token, refreshToken, refreshExpiresAt, ...(optionalString(tenant) ? { tenant: tenant as string } : {}) };
+}
+
+/** `GET /users/info` → the fields the shell shows. */
+export function parseUserInfo(value: unknown): IMobileUserInfo {
+    const user = isRecord(value) && isRecord(value.user) ? value.user : {};
+    const info: IMobileUserInfo = {};
+    const hid = optionalString(user._hid);
+    const username = optionalString(user.username);
+    const realName = optionalString(user.realName);
+    const email = optionalString(user.email);
+    const avatar = assetHidOf(user.avatar);
+    if (hid) info.hid = hid;
+    if (username) info.username = username;
+    if (realName) info.realName = realName;
+    if (email) info.email = email;
+    if (avatar) info.avatar = avatar;
+    return info;
+}
+
+async function readJson(response: Response): Promise<unknown> {
+    try {
+        const text = await response.text();
+        return text.length > 0 ? JSON.parse(text) : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+async function httpErrorFrom(response: Response): Promise<HttpError> {
+    const body = await readJson(response);
+    const fields = isRecord(body) ? body : {};
+    const message = optionalString(fields.message) ?? optionalString(fields.error) ?? `Request failed (${response.status})`;
+    return new HttpError(response.status, message, optionalString(fields.reason));
+}
+
+/** fetch with an abort timeout and without cookies. Rejects on network errors and timeouts. */
+function timedFetch(fetchFn: FetchFn, timers: ITimers, url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+    const controller = new AbortController();
+    const handle = timers.setTimeout(() => controller.abort(), timeoutMs);
+    return fetchFn(url, { ...init, credentials: "omit", signal: controller.signal })
+        .finally(() => timers.clearTimeout(handle));
+}
+
+/** One `GET <apiBase>/health`: true only for a 2xx with `{ status: "ok" }`. */
+export async function probeHealth(fetchFn: FetchFn, apiBase: string, options: { timeoutMs?: number; timers?: ITimers } = {}): Promise<boolean> {
+    try {
+        const response = await timedFetch(fetchFn, options.timers ?? defaultTimers, `${apiBase}/health`, {
+            method: "GET",
+            headers: { Accept: "application/json" },
+        }, options.timeoutMs ?? DEFAULT_TIMEOUTS.healthMs);
+        if (!response.ok) return false;
+        const body = await readJson(response);
+        return isRecord(body) && body.status === "ok";
+    } catch {
+        return false;
+    }
+}
+
+/**
+ * Probes until the server answers or `deadlineMs` passed. The deadline runs on the timers, not
+ * the clock, so a device clock change cannot stretch or cut it.
+ */
+export async function waitForHealth(fetchFn: FetchFn, apiBase: string, options: {
+    deadlineMs: number;
+    intervalMs: number;
+    attemptTimeoutMs: number;
+    timers: ITimers;
+}): Promise<boolean> {
+    let expired = false;
+    const deadline = options.timers.setTimeout(() => {
+        expired = true;
+    }, options.deadlineMs);
+    try {
+        const attemptTimeout = Math.max(1, Math.min(options.attemptTimeoutMs, options.deadlineMs));
+        for (;;) {
+            if (await probeHealth(fetchFn, apiBase, { timeoutMs: attemptTimeout, timers: options.timers })) return true;
+            if (expired) return false;
+            await new Promise<void>((resolve) => options.timers.setTimeout(resolve, options.intervalMs));
+            if (expired) return false;
+        }
+    } finally {
+        options.timers.clearTimeout(deadline);
+    }
+}
+
+// ── Client ─────────────────────────────────────────────────────────────
+
+interface IAccessState {
+    token: string;
+    expiresAt: number;
+}
+
+interface IInflightRefresh {
+    generation: number;
+    promise: Promise<IAccessGrant>;
+}
+
+export function createSessionClient(deps: ISessionClientDeps): ISessionClient {
+    const now = deps.now ?? (() => Date.now());
+    const timers = deps.timers ?? defaultTimers;
+    const timeouts: ISessionClientTimeouts = { ...DEFAULT_TIMEOUTS, ...deps.timeouts };
+    const allowHttp = deps.allowHttp === true;
+    const listeners = new Set<(reason: SessionEndReason) => void>();
+
+    let session: IStoredSession | undefined;
+    let endpoints: IServerEndpoints | undefined;
+    let access: IAccessState | undefined;
+    let inflight: IInflightRefresh | undefined;
+    let generation = 0;
+    /** Tail of the serialised tenant writes. */
+    let tenantWrites: Promise<unknown> = Promise.resolve();
+
+    const toGrant = (state: IAccessState): IAccessGrant => ({
+        token: state.token,
+        expiresIn: Math.max(0, (state.expiresAt - now()) / 1000),
+        expiresAt: state.expiresAt,
+    });
+
+    const acceptAccessToken = (token: string): IAccessState => {
+        const receivedAt = now();
+        const lifetimeSeconds = tokenLifetimeSeconds(token);
+        const lifetimeMs = lifetimeSeconds !== undefined ? lifetimeSeconds * 1000 : FALLBACK_TOKEN_LIFETIME_MS;
+        access = { token, expiresAt: receivedAt + lifetimeMs };
+        return access;
+    };
+
+    const dropSession = () => {
+        generation += 1;
+        session = undefined;
+        endpoints = undefined;
+        access = undefined;
+        inflight = undefined;
+    };
+
+    const endSession = async (reason: SessionEndReason = "ended"): Promise<void> => {
+        dropSession();
+        await deps.store.clear();
+        for (const listener of [...listeners]) {
+            try {
+                listener(reason);
+            } catch {
+                // A failing listener must not keep the others from running.
+            }
+        }
+    };
+
+    const runRefresh = async (startGeneration: number, current: IStoredSession, apiBase: string): Promise<IAccessGrant> => {
+        let response: Response;
+        try {
+            response = await timedFetch(deps.fetch, timers, `${apiBase}/users/refresh`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({ refreshToken: current.refreshToken }),
+            }, timeouts.requestMs);
+        } catch {
+            if (startGeneration !== generation) throw new SessionEndedError();
+            throw new OfflineError();
+        }
+        // Logged out (or re-paired) while the refresh was under way: its result belongs to no one.
+        if (startGeneration !== generation) throw new SessionEndedError();
+        if (response.status === 401) {
+            await endSession("refreshRejected");
+            throw new SessionEndedError();
+        }
+        if (!response.ok) {
+            throw new OfflineError(`Refresh failed (${response.status})`, response.status);
+        }
+        const body = await readJson(response);
+        if (startGeneration !== generation) throw new SessionEndedError();
+        if (!isRecord(body) || typeof body.token !== "string" || body.token.length === 0) {
+            throw new OfflineError("Refresh answered without a token", response.status);
+        }
+        return toGrant(acceptAccessToken(body.token));
+    };
+
+    const refresh = (): Promise<IAccessGrant> => {
+        if (inflight && inflight.generation === generation) return inflight.promise;
+        const current = session;
+        const apiBase = endpoints?.apiBase;
+        if (!current || !apiBase) return Promise.reject(new SessionEndedError());
+        const startGeneration = generation;
+        const promise = runRefresh(startGeneration, current, apiBase).finally(() => {
+            if (inflight?.promise === promise) inflight = undefined;
+        });
+        inflight = { generation: startGeneration, promise };
+        return promise;
+    };
+
+    const getAccessToken = async (minValidityMs: number = DEFAULT_MIN_TOKEN_VALIDITY_MS): Promise<IAccessGrant> => {
+        if (!session) throw new SessionEndedError();
+        if (access && access.expiresAt - now() > minValidityMs) return toGrant(access);
+        return refresh();
+    };
+
+    const refreshAccessToken = async (staleToken?: string): Promise<IAccessGrant> => {
+        if (!session) throw new SessionEndedError();
+        if (staleToken !== undefined && access && access.token !== staleToken && access.expiresAt > now()) {
+            return toGrant(access);
+        }
+        return refresh();
+    };
+
+    const send = (url: string, token: string, init: IApiRequestInit, tenant: string | undefined): Promise<Response> => {
+        const headers: Record<string, string> = { Accept: "application/json", ...init.headers, Authorization: `Bearer ${token}` };
+        delete headers[TENANT_HEADER];
+        if (tenant) headers[TENANT_HEADER] = tenant;
+        let body: string | undefined;
+        if (init.body !== undefined) {
+            headers["Content-Type"] = "application/json";
+            body = JSON.stringify(init.body);
+        }
+        return timedFetch(deps.fetch, timers, url, { method: init.method ?? "GET", headers, ...(body !== undefined ? { body } : {}) }, init.timeoutMs ?? timeouts.requestMs)
+            .catch(() => {
+                throw new OfflineError();
+            });
+    };
+
+    const apiFetch = async (path: string, init: IApiRequestInit = {}): Promise<Response> => {
+        // Only paths below the API base: the token never goes to another host.
+        if (!path.startsWith("/") || path.startsWith("//")) throw new Error(`apiFetch needs an absolute path, got "${path}"`);
+        const grant = await getAccessToken();
+        const apiBase = endpoints?.apiBase;
+        if (!apiBase) throw new SessionEndedError();
+        const tenant = init.tenant === null ? undefined : init.tenant ?? session?.tenant;
+        const first = await send(apiBase + path, grant.token, init, tenant);
+        if (first.status !== 401) return first;
+        const fresh = await refreshAccessToken(grant.token);
+        return send(apiBase + path, fresh.token, init, tenant);
+    };
+
+    const apiJson = async <T>(path: string, init?: IApiRequestInit): Promise<T> => {
+        const response = await apiFetch(path, init);
+        if (!response.ok) throw await httpErrorFrom(response);
+        return await readJson(response) as T;
+    };
+
+    const pair = async (target: IMobileConnectionTarget, input: { deviceName: string; installTime?: number }): Promise<PairOutcome> => {
+        const targetEndpoints = endpointsFromApiBase(target.apiBase, { allowHttp });
+        if (!targetEndpoints) return { kind: "failed", status: undefined, message: "Invalid server address" };
+
+        // Never spend the one-time token while the server is out of reach (or iOS still asks for
+        // local network access).
+        const reachable = await waitForHealth(deps.fetch, targetEndpoints.apiBase, {
+            deadlineMs: timeouts.pairProbeDeadlineMs,
+            intervalMs: timeouts.probeIntervalMs,
+            attemptTimeoutMs: timeouts.healthMs,
+            timers,
+        });
+        if (!reachable) return { kind: "unreachable" };
+
+        const deviceName = cleanName(input.deviceName).slice(0, MAX_DEVICE_NAME_LENGTH) || "Phone";
+        let response: Response;
+        try {
+            response = await timedFetch(deps.fetch, timers, `${targetEndpoints.apiBase}/users/pair`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({ token: target.token, deviceName }),
+            }, timeouts.pairMs);
+        } catch {
+            return { kind: "offline" };
+        }
+        if (response.status === 401) {
+            const body = await readJson(response);
+            return { kind: "rejected", reason: isRecord(body) ? optionalString(body.reason) : undefined };
+        }
+        if (!response.ok) {
+            const error = await httpErrorFrom(response);
+            return { kind: "failed", status: response.status, message: error.message };
+        }
+        const paired = parsePairResponse(await readJson(response));
+        if (!paired) return { kind: "failed", status: response.status, message: "Unexpected pairing answer" };
+
+        const stored: IStoredSession = {
+            v: 1,
+            name: target.name,
+            apiBase: targetEndpoints.apiBase,
+            ...(target.ssid ? { ssid: target.ssid } : {}),
+            deviceName,
+            refreshToken: paired.refreshToken,
+            refreshExpiresAt: paired.refreshExpiresAt,
+            ...(paired.tenant ? { tenant: paired.tenant } : {}),
+            ...(input.installTime !== undefined ? { installTime: input.installTime } : {}),
+        };
+        try {
+            await deps.store.save(stored);
+        } catch {
+            return { kind: "failed", status: undefined, message: "Could not store the session on this device" };
+        }
+        dropSession();
+        session = stored;
+        endpoints = targetEndpoints;
+        acceptAccessToken(paired.token);
+
+        let user: IMobileUserInfo | undefined;
+        try {
+            user = await loadUserInfo();
+        } catch {
+            user = undefined;
+        }
+        return { kind: "paired", session: stored, user };
+    };
+
+    const loadUserInfo = async (): Promise<IMobileUserInfo> => parseUserInfo(await apiJson<unknown>("/users/info"));
+
+    const restore = async (currentInstallTime: number | undefined): Promise<IStoredSession | undefined> => {
+        const stored = await deps.store.load();
+        if (!stored) return undefined;
+        const storedEndpoints = endpointsFromApiBase(stored.apiBase, { allowHttp });
+        if (!storedEndpoints || isFromOtherInstallation(stored, currentInstallTime)) {
+            await deps.store.clear();
+            return undefined;
+        }
+        dropSession();
+        session = stored;
+        endpoints = storedEndpoints;
+        return stored;
+    };
+
+    const writeTenant = async (tenant: string | undefined): Promise<IStoredSession> => {
+        const current = session;
+        if (!current) throw new SessionEndedError();
+        if (current.tenant === tenant) return current;
+        const startGeneration = generation;
+        const next: IStoredSession = { ...current };
+        if (tenant !== undefined) next.tenant = tenant;
+        else delete next.tenant;
+        await deps.store.save(next);
+        if (startGeneration !== generation) {
+            // Logged out or re-paired while the write ran: the store must hold the live state again.
+            if (session) await deps.store.save(session).catch(() => undefined);
+            else await deps.store.clear();
+            throw new SessionEndedError();
+        }
+        session = next;
+        return next;
+    };
+
+    const setTenant = (tenant: string | undefined): Promise<IStoredSession> => {
+        if (tenant !== undefined && (typeof tenant !== "string" || tenant.trim().length === 0 || tenant !== tenant.trim())) {
+            return Promise.reject(new Error("Invalid tenant"));
+        }
+        // One write at a time, so a later switch never lands under an earlier one.
+        const result = tenantWrites.then(() => writeTenant(tenant));
+        tenantWrites = result.catch(() => undefined);
+        return result;
+    };
+
+    const logout = async (): Promise<void> => {
+        const current = session;
+        const apiBase = endpoints?.apiBase;
+        dropSession();
+        await deps.store.clear();
+        if (!current || !apiBase) return;
+        try {
+            await timedFetch(deps.fetch, timers, `${apiBase}/users/logout`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({ refreshToken: current.refreshToken }),
+            }, timeouts.logoutMs);
+        } catch {
+            // Offline: the device row stays until it expires or an admin revokes it.
+        }
+    };
+
+    return {
+        restore,
+        pair,
+        getSession: () => session,
+        getEndpoints: () => endpoints,
+        getAccessToken,
+        refreshAccessToken,
+        apiFetch,
+        apiJson,
+        loadUserInfo,
+        setTenant,
+        checkReachable: async () => {
+            const apiBase = endpoints?.apiBase;
+            return apiBase ? probeHealth(deps.fetch, apiBase, { timeoutMs: timeouts.healthMs, timers }) : false;
+        },
+        logout,
+        endSession,
+        onSessionEnded: (listener) => {
+            listeners.add(listener);
+            return () => {
+                listeners.delete(listener);
+            };
+        },
+        getGeneration: () => generation,
+    };
+}

@@ -126,3 +126,36 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           lcov-file: ./coverage/lcov.info
           filter-changed-files: true
+
+
+
+  mobile:
+    runs-on: self-hosted
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 10.14.0
+
+      - name: Use Node.js 22.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+
+      - name: pnpm install, build herp-types and its dependencies
+        run: |
+          pnpm install
+          pnpm -F "herp-types..." build
+        env:
+          CI: true
+          MONGOMS_DISABLE_POSTINSTALL: 1
+
+      - name: apps/mobile install, test, type-check
+        run: |
+          pnpm -C apps/mobile install --frozen-lockfile
+          pnpm -C apps/mobile test
+          pnpm -C apps/mobile type-check
+        env:
+          CI: true
