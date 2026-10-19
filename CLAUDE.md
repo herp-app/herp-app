@@ -23,6 +23,7 @@ paths:
 - writing configuration files always with MigrationService.
 - when registering new permissions ask user if the permission should be added to user role created on installation.
 - When adding a field to a config schema (View/Form/Display/Dashboard/Layout/Menu/…), you must also whitelist it in that config's migration operation — both the ensureX writer (to persist it, and to delete the yml key when cleared) and hasXChanges (so the change is detected) in apps/api/src/system/migrations/configOperations/ — otherwise the field silently never reaches the yml.
+- Add @file comments to describe the files purpose and task.
 
 
 ---

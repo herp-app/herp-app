@@ -9,6 +9,9 @@
         },
         {
             "path": "apps/api/configurations/his"
+        },
+        {
+            "path": "../herp-cloud"
         }
     ]
 }
