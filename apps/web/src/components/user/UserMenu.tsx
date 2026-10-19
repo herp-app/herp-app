@@ -7,6 +7,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { userAtom } from "./UserContext";
 import NotificationBell from "../notifications/NotificationBell";
 import UserAvatar from "./UserAvatar";
+import ConnectPhoneDialog from "./ConnectPhoneDialog";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import {
     browserNotificationsEnabledAtom,
@@ -15,10 +16,15 @@ import {
     requestBrowserNotificationPermission,
 } from "../notifications/browserNotifications";
 
+/**
+ * @file The user menu in the app bar: account, connect phone, logs and logout.
+ */
+
 const UserMenu = () => {
     const user = useAtomValue(userAtom);
     const [anchorEl, setAnchorEl] = React.useState(null);
     const isMenuOpen = Boolean(anchorEl);
+    const [connectPhoneOpen, setConnectPhoneOpen] = React.useState(false);
     const { goCustom } = useTabNavigate();
     const browserEnabled = useAtomValue(browserNotificationsEnabledAtom);
     const setBrowserEnabled = useSetAtom(browserNotificationsEnabledAtom);
@@ -44,6 +50,11 @@ const UserMenu = () => {
         setAnchorEl(null);
     }
 
+    function openConnectPhone() {
+        setConnectPhoneOpen(true);
+        setAnchorEl(null);
+    }
+
     function openLogs() {
         goCustom("logs");
         setAnchorEl(null);
@@ -63,6 +74,7 @@ const UserMenu = () => {
           onClose={handleMenuClose}
         >
           <MenuItem onClick={openProfile}><T>My account</T> ({user.realName}) </MenuItem>
+          <MenuItem onClick={openConnectPhone}><T>Connect phone</T></MenuItem>
           <MenuItem onClick={openLogs}><T>Logs</T></MenuItem>
           {browserNotificationsSupported() && (
             <MenuItem onClick={toggleBrowserNotifications}>
@@ -87,6 +99,7 @@ const UserMenu = () => {
           {user.avatar ? <UserAvatar user={user} sx={{"& img": {height: "100%"}}} /> : <AccountCircle />}
         </IconButton>
         {renderMenu}
+        {connectPhoneOpen && <ConnectPhoneDialog onClose={() => setConnectPhoneOpen(false)} />}
     </>;
 };
 
