@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!-- @file Mobile entry page: what the phone shell shows in its WebView (task and display screens, src/mobile/main.tsx). Black from the first paint. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="color-scheme" content="dark">
+    <meta name="theme-color" content="#000">
+    <meta http-equiv="Content-Security-Policy" content="frame-src 'self'">
+    <title>hERP</title>
+    <!-- `html body` outranks the dark-mode body colour of index.css until the theme mounts. -->
+    <style>html,body{margin:0;background:#000}html body{background:#000}</style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/mobile/main.tsx"></script>
+  </body>
+</html>

@@ -4,6 +4,12 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { herpSharedPlugin } from "./vite/herpShared";
 
+/**
+ * @file Vite config of the web app: the desktop page and the mobile entry (`mobile.html`) as two
+ * build inputs, the shared-module import map for app widgets, and the dev server behind the api's
+ * UI proxy.
+ */
+
 const ROOT = Path.dirname(fileURLToPath(import.meta.url));
 
 // The index.html carries a standalone React DevTools script (http://localhost:8097) for local
@@ -34,5 +40,13 @@ export default defineConfig({
   },
     build: {
     outDir: 'build',
+    rollupOptions: {
+      // Second page: the mobile entry the phone shell shows in its WebView. Merged with the
+      // `main` page and the shared-module entries from herpSharedPlugin, whose import map goes
+      // into both pages.
+      input: {
+        mobile: Path.resolve(ROOT, "mobile.html"),
+      },
+    },
   },
 });
