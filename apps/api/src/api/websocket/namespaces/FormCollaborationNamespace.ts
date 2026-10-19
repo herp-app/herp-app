@@ -5,18 +5,21 @@ import FormCollaborationResolver from "../../../resolvers/FormCollaborationResol
 import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
 import PermissionError from "../../../system/permissions/PermissionError.js";
 
+/**
+ * @file Socket namespace `/formCollaboration/*`: live collaboration on one form (a record or a
+ * workflow task) through a SharedDocument room resolved by FormCollaborationResolver. Holds the
+ * client's `document-default` until the room is resolved, so a reconnecting client's re-seed is
+ * not dropped before the listener exists.
+ */
 
 /**
- * Class to send herp system Tests over the socket server under the /tests namespace
- *
- * @export
- * @class TestNamespace
- * @extends {NamespaceSocket}
+ * Form collaboration rooms under `/formCollaboration/*` (see the file comment).
  */
 export default class FormCollaborationNamespace extends NamespaceSocket<FormCollaborationEventsServer, FormCollaborationEventsClient> {
 
     constructor(ws) {
-        super(ws, /^\/formCollaboration\/.*$/);
+        // A client re-seeds its room with document-default right on every (re)connect.
+        super(ws, /^\/formCollaboration\/.*$/, { holdUntilReady: ["document-default"] });
     }
 
 
@@ -32,6 +35,23 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
             collaborationId: roomName,
             user: socket.User,
         }).then((room) => {
+            // first Room opener can send default document state. Server will use this as the starting point of single source of truth
+            // you can still set document before on server side and then document-default will be ignored.
+            // Registered before the join, and the document-default held since the connect released
+            // right after: a fresh room (the previous one went with its last socket) then starts
+            // from the client's re-seed — carried by document-init, or by the sync-2 that applying
+            // it sends when the join was quicker.
+            socket.on("document-default", (document) => {
+                try {
+                    // Client-supplied values — a schema reject must not
+                    // escape the socket handler.
+                    room.setInitialDocument(document);
+                } catch (error: unknown) {
+                    SystemLogMessageService.getInstance().logFromUnknownError(error);
+                }
+            });
+            this._releaseHeldEvents(socket);
+
             return room.join(socket.User).then(userDoc => {
                 const initialDocument = userDoc.getDocument();
                 socket.emit("document-init", {version: userDoc.version, document: initialDocument ?? {}});
@@ -56,19 +76,6 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
                 // the client's presence-update listener might not be registered yet.
                 socket.emit("presence-update", room.presence);
 
-                // first Room opener can send default document state. Server will use this as the starting point of single source of truth
-                // you can still set document before on server side and then document-default will be ignored.
-                socket.on("document-default", (document) => {
-                    try {
-                        // Client-supplied values — a schema reject must not
-                        // escape the socket handler.
-                        room.setInitialDocument(document);
-                    } catch (error: unknown) {
-                        SystemLogMessageService.getInstance().logFromUnknownError(error);
-                    }
-                });
-        
-        
                 // Patch handling
                 socket.on("document-patch", (patch: IPatchClient) => {
                     if (!patch) {

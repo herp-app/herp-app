@@ -4,6 +4,11 @@ import { Socket } from "socket.io";
 import ContextResolver from "../../../resolvers/ContextResolver.js";
 import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
 
+/**
+ * @file Socket namespace `/context/*`: syncs a DataContext SharedDocument per context name. Holds
+ * the client's `document-default` until the user is loaded, so a re-seed sent right on connect
+ * still creates the room with the client's state.
+ */
 
 /**
  * Namespace for context SharedDocument sync under /context/*
@@ -11,7 +16,8 @@ import SystemLogMessageService from "../../../system/systemLogMessages/SystemLog
 export default class ContextsNamespace extends NamespaceSocket {
 
     constructor(ws) {
-        super(ws, /^\/context\/.*$/);
+        // document-default, which a client emits right on its connect, creates and joins the room.
+        super(ws, /^\/context\/.*$/, { holdUntilReady: ["document-default"] });
     }
 
     protected _socket(socket: Socket) {
@@ -106,5 +112,6 @@ export default class ContextsNamespace extends NamespaceSocket {
                 socket.disconnect(true);
             });
         });
+        this._releaseHeldEvents(socket);
     }
 }

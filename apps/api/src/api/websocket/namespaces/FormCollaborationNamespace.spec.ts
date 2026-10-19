@@ -8,7 +8,16 @@ import FormService from "../../../system/forms/FormService.js";
 import LayoutService from "../../../system/layout/LayoutService.js";
 import type { IFormCollaborationData } from "../../../system/formsCollaboration/FormCollaborationData.js";
 import type User from "../../../system/user/User.js";
+import { jest } from "@jest/globals";
+import jwt from "jsonwebtoken";
+import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver.js";
+import * as Configs from "../../../serverconfig/index.js";
 
+/**
+ * @file Unit tests of FormCollaborationNamespace with mocked sockets: connection and room join,
+ * patch handling, loop detection, disconnect cleanup, error handling, and a client that re-seeds
+ * the room with `document-default` right on connect.
+ */
 
 // ---- Mock Socket.io ----
 
@@ -87,6 +96,30 @@ class MockSocket {
         for (const handler of handlers) {
             await handler(...args);
         }
+    }
+
+    /**
+     * Delivers a client event the way socket.io does: through the middleware registered at its
+     * arrival, then a tick later to the listeners registered by then. An event that finds no
+     * listener is dropped. Resolves once the event was dispatched.
+     */
+    deliver(event: string, ...args: unknown[]): Promise<void> {
+        const chain = [...this.middlewares];
+        return new Promise<void>((resolve) => {
+            const run = (index: number): void => {
+                if (index >= chain.length) {
+                    process.nextTick(() => {
+                        for (const handler of this.eventHandlers.get(event) ?? []) {
+                            handler(...args);
+                        }
+                        resolve();
+                    });
+                    return;
+                }
+                chain[index]([event, ...args], () => run(index + 1));
+            };
+            run(0);
+        });
     }
 
     getEmitted(eventName: string) {
@@ -728,6 +761,70 @@ describe("FormCollaborationNamespace", () => {
             // Clean up
             socketsMap2.clear();
             await socket2.triggerEvent("disconnect", "transport close");
+        });
+
+    });
+
+
+    describe("a client re-seeding right on connect", () => {
+
+        /** The document of the last authoritative state (document-init or sync-2) the socket received. */
+        function lastServerDocument(socket: MockSocket): IFormCollaborationData | undefined {
+            const states = socket.emittedEvents.filter((e) => e.event === "document-init" || e.event === "sync-2");
+            const last: unknown = states[states.length - 1]?.args[0];
+            return (last as { document?: IFormCollaborationData } | undefined)?.document;
+        }
+
+        it("seeds the fresh room after a reconnect from a document-default sent before the room joined", async () => {
+            const user = createUser();
+            const collaborationId = getCollaborationId("reconnect");
+            const socketsMap = new Map();
+
+            // The room's last socket leaves (the phone went to the background): the room goes.
+            const before = await connectSocket(mockServer, user, collaborationId, socketsMap);
+            await before.triggerEvent("document-default", testDocument);
+            socketsMap.clear();
+            await before.triggerEvent("disconnect", "transport close");
+            expect(FormCollaborationService.getInstance().getCollaboration(collaborationId)).toBeUndefined();
+
+            // The client reconnects and, on its connect event, re-seeds from its optimistic view.
+            const reseed: IFormCollaborationData = structuredClone(testDocument);
+            reseed.renderedFields.title.value = "Typed on the phone";
+            const socket = new MockSocket(user, `/formCollaboration/${collaborationId}`, socketsMap);
+            socket.handshake.auth.token = `Bearer ${jwt.sign({ id: user._hid.toString(), access: true }, Configs.getServerConfigs().jwtSecret, { expiresIn: 60 })}`;
+            socketsMap.set("after", socket);
+
+            // Resolving the room reads the record it edits from the database: the room joins only
+            // after a round trip, while the client's connect handler has long emitted.
+            const resolver = FormCollaborationResolver.getInstance();
+            const resolveRoom = resolver.getCollaboration.bind(resolver);
+            jest.spyOn(resolver, "getCollaboration").mockImplementation(async (params) => {
+                await new Promise((resolve) => setTimeout(resolve, 20));
+                return resolveRoom(params);
+            });
+
+            const connecting = mockServer.namespace.triggerConnection(socket);
+            const delivered = socket.deliver("document-default", reseed);
+            // It arrived before the namespace listened for it.
+            expect(socket.hasEventHandler("document-default")).toBe(false);
+
+            try {
+                await connecting;
+                await delivered;
+                await waitForSocketSetup(socket);
+                await settle();
+
+                const collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
+                const renderedFields = collaboration.document.renderedFields as Record<string, { value?: unknown }>;
+                expect(renderedFields.title.value).toBe("Typed on the phone");
+                // The client ends on the re-seeded state, not on an empty document-init.
+                expect(lastServerDocument(socket)?.renderedFields?.title?.value).toBe("Typed on the phone");
+                expect(socket.getEmitted("unauthenticated")).toHaveLength(0);
+            } finally {
+                jest.restoreAllMocks();
+                clearTimeout(socket.checkValidity);
+                clearTimeout(socket.checkDisconnect);
+            }
         });
 
     });

@@ -8,6 +8,15 @@ import User from "../../system/user/User.js";
 import UserService from "../../system/user/UserService.js";
 import crypto from "crypto";
 
+/**
+ * @file Base class of every socket.io namespace: matches the namespace path, authenticates each
+ * socket (handshake access token or api-key signature, revalidated while connected, refreshed via
+ * `update_token`), wires the SharedDocument protocol (`document-init`, `document-patch`, sync)
+ * for namespaces that host rooms, and can hold a namespace's early client events (`holdUntilReady`)
+ * until the namespace has loaded the user and joined the room, so a message sent right on connect
+ * is not lost.
+ */
+
 interface EventsMap {
     [event: string]: any;
 }
@@ -27,8 +36,23 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
 
 
 
-    constructor(ws: Server<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>>, namespace: string | RegExp) {
+    /** Client events held from the connect until the namespace is ready for them (see _holdEarlyEvents). */
+    private _holdUntilReady: readonly string[];
+
+    /** Per socket: whether its held events were released, and their continuations until then. */
+    private _heldEvents = new WeakMap<Socket, { released: boolean; queue: Array<() => void> }>();
+
+    /**
+     * @param options.holdUntilReady client events this namespace listens to only after an
+     *  asynchronous setup (the user load, a room join); see _holdEarlyEvents.
+     */
+    constructor(
+        ws: Server<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>>,
+        namespace: string | RegExp,
+        options: { holdUntilReady?: readonly string[] } = {},
+    ) {
         this._namespace = namespace;
+        this._holdUntilReady = options.holdUntilReady ?? [];
         this._ws = ws.of(namespace) as Namespace<
             EventListenerMap<ListenerEventMap & ISocketEventsClient>, 
             EventListenerMap<EmitEventMap & ISocketEventsServer>>,
@@ -42,28 +66,9 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             socket.token = socket.handshake.auth.token;
             socket.signature = socket.handshake.auth.signature;
 
-
-            if (socket.handshake.auth.token) {
-                try {
-                    await this._loadUser(socket, this._verifyAccessToken(socket.handshake.auth.token));
-
-                    this._checkTokenValidity(socket);
-                } catch (e) {
-                    // @ts-ignore
-                    socket.emit("unauthenticated", []);
-                    this._checkDisconnect(socket);
-                }
-            }
-
-            if (socket.signature) {
-                try {
-                    await this._validateApiKey(socket);
-                    this._watchApiKey(socket);
-                } catch (e) {
-                    socket.disconnect();
-                }
-            }
-
+            // Registered before anything is awaited: a client emits right on its connect, and an
+            // event that arrives while the user still loads has to pass the same check as any
+            // later one (socket.io runs the middleware registered at the event's arrival).
             socket.use(async (event, next) => {
                 if (event[0] === "update_token" || event[0] === "token") {
                     return next();
@@ -104,6 +109,28 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 return next();
             });
 
+            this._holdEarlyEvents(socket);
+
+            if (socket.handshake.auth.token) {
+                try {
+                    await this._loadUser(socket, this._verifyAccessToken(socket.handshake.auth.token));
+
+                    this._checkTokenValidity(socket);
+                } catch (e) {
+                    // @ts-ignore
+                    socket.emit("unauthenticated", []);
+                    this._checkDisconnect(socket);
+                }
+            }
+
+            if (socket.signature) {
+                try {
+                    await this._validateApiKey(socket);
+                    this._watchApiKey(socket);
+                } catch (e) {
+                    socket.disconnect();
+                }
+            }
 
             // @ts-ignore
             socket.on("update_token", (token: string) => this._acceptToken(socket, token));
@@ -137,6 +164,56 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
     protected _socket(socket: Socket<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>, DefaultEventsMap, any>) {
 
 
+    }
+
+    /** Held events beyond this many per socket are dropped, as they were before holding existed. */
+    private static readonly MAX_HELD_EVENTS = 16;
+
+    /**
+     * Holds the namespace's `holdUntilReady` events from the connect until _releaseHeldEvents.
+     *
+     * A client emits right on its connect (a SharedDocument client re-seeds its room with
+     * `document-default`), but a namespace registers its listeners only after the user loaded, or
+     * after joining a room. socket.io drops an event that finds no listener, so such an early
+     * event would be lost — and with it, after a reconnect, the only copy of what the client typed.
+     * Held events pass the authentication middleware first and are dispatched in their order once
+     * released; a socket that is never released (no user, a refused join) drops them when it
+     * disconnects.
+     */
+    private _holdEarlyEvents(socket: Socket): void {
+        if (this._holdUntilReady.length === 0) {
+            return;
+        }
+        const state: { released: boolean; queue: Array<() => void> } = { released: false, queue: [] };
+        this._heldEvents.set(socket, state);
+
+        socket.use((event, next) => {
+            if (state.released || !this._holdUntilReady.includes(String(event[0]))) {
+                return next();
+            }
+            if (state.queue.length < NamespaceSocket.MAX_HELD_EVENTS) {
+                state.queue.push(() => next());
+            }
+        });
+        socket.on("disconnect", () => {
+            state.released = true;
+            state.queue = [];
+        });
+    }
+
+    /**
+     * Dispatches the events held since the connect (see _holdEarlyEvents) and lets later ones
+     * through directly. A namespace calls it once its listeners for those events are registered.
+     */
+    protected _releaseHeldEvents(socket: Socket): void {
+        const state = this._heldEvents.get(socket);
+        if (!state || state.released) {
+            return;
+        }
+        state.released = true;
+        for (const next of state.queue.splice(0)) {
+            next();
+        }
     }
 
     /**
