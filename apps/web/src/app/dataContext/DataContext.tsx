@@ -6,6 +6,12 @@ import isEqual from 'lodash/isEqual';
 import { userAtom } from '../../components/user/UserContext';
 import { useSharedDocument } from '../../utils/useSharedDocument';
 
+/**
+ * @file DataContext: a chain of scoped key/value data instances (root, tab, form, record) that
+ * pills and expressions read through `{{context(...)}}`. Only root and shared providers sync their
+ * document over `/context/<name>`; every other provider stays local and opens no socket.
+ */
+
 // ===== Types =====
 
 interface IDataContextInstance {
@@ -393,8 +399,10 @@ function DataContextInit(props: DataContextProviderProps & { instanceId: string 
         });
     }, [user, props.instanceId, setInstances]);
 
-    // SharedDocument sync — only for root/shared providers
+    // SharedDocument sync — only for root/shared providers. A non-synced provider opens no
+    // socket at all (an undefined namespace would otherwise fall back to the default "/" socket).
     const { document: syncedDocument, updateDocument } = useSharedDocument<IDataContextState>({
+        enabled: Boolean(shouldSync),
         namespace: shouldSync ? `/context/${props.contextName}` : undefined,
         defaultDocument: shouldSync ? {
             _hid: transferId.current,

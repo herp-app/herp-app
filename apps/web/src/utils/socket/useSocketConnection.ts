@@ -1,9 +1,21 @@
 import { Manager, Socket } from "socket.io-client";
 import Config from "../../Config";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { refreshToken, getAccessToken } from "../tokenManager";
+import { getAccessToken, getFreshAccessToken, onTokenRefreshListener } from "../tokenManager";
 
-type EmitArgs = [event: string, ...args: any[]];
+/**
+ * @file Shared socket.io manager and the `useSocketConnection` hook: one socket per namespace,
+ * authenticated through a callback with a fresh access token, told about every new token
+ * (`update_token`), reconnected after a server disconnect while a component still uses it, and
+ * `reconnectSockets()` for a page that comes back from the background. Events emitted before the
+ * connect are queued and resent with their original arguments.
+ */
+
+type EmitArgs = [event: string, ...args: unknown[]];
+
+function isEmitArgs(value: unknown): value is EmitArgs {
+    return Array.isArray(value) && value.length > 0 && typeof value[0] === "string";
+}
 
 interface SocketConnectionOptions {
     disconnectOnUnmount?: boolean; // This option is off by default cause some multiple renderings cause lot of disconnection. But is needed in FormCollaboration to track leaving collaborators.
@@ -51,8 +63,61 @@ export const manager: Manager = new Manager(socketUri, {
 });
 
 
-let defaultSocket: Socket = manager.socket("/");
-let socketStates: Map<string, Socket> = new Map();
+/**
+ * Auth for every socket, evaluated on each (re)connect: a fresh token when one can be had, the
+ * current one otherwise — the callback always answers, so CONNECT is always sent. Evaluating it per
+ * connect also keeps a socket cached from an earlier session from reconnecting as the previous user.
+ */
+function socketAuth(cb: (data: object) => void): void {
+    getFreshAccessToken().then(
+        token => cb({ token: token ?? getAccessToken() }),
+        () => cb({ token: getAccessToken() }),
+    );
+}
+
+const defaultSocket: Socket = manager.socket("/", { auth: socketAuth });
+const socketStates: Map<string, Socket> = new Map();
+
+/**
+ * Sockets with a live consumer, each with the token-change callbacks of its mounted hooks. Only
+ * these reconnect on a token change, so the room of an unmounted form stays closed.
+ */
+const mountedSockets: Map<Socket, Set<() => void>> = new Map();
+
+/**
+ * Token-change signal: a connected socket gets the new token (so the server's expiry check never
+ * fires in the foreground), a socket the server dropped (`!active`) connects again.
+ */
+function signalTokenChange(): void {
+    for (const [socket, consumers] of [...mountedSockets]) {
+        if (socket.connected) {
+            const token = getAccessToken();
+            if (token) {
+                socket.emit("update_token", token);
+            }
+            for (const consumer of [...consumers]) {
+                consumer();
+            }
+        } else if (!socket.active) {
+            socket.connect();
+        }
+    }
+}
+
+onTokenRefreshListener(() => signalTokenChange());
+
+/**
+ * Revives the realtime layer after a pause (mobile resume, laptop sleep): closes an open engine so
+ * stale but active sockets reconnect at once, and reconnects mounted sockets the server dropped.
+ * `socket.connect()` also reopens a manager that closed itself after its last socket left.
+ */
+export function reconnectSockets(): void {
+    const engine = manager.engine;
+    if (engine && engine.readyState === "open") {
+        engine.close();
+    }
+    signalTokenChange();
+}
 
 /**
  * Tears down every open connection and forgets the cached sockets, so the next
@@ -86,20 +151,14 @@ export default function useSocketConnection(namespace: string | null = "/", opti
         }
         if (namespace && namespace !== "/") {
             if (!socketStates.has(namespace)) {
-                const connection = manager.socket(namespace, {
-                    auth: {
-                        token: getAccessToken(),
-                    }
-                });
+                const connection = manager.socket(namespace, { auth: socketAuth });
                 socketStates.set(namespace, connection);
             }
         }
         const s = socketStates.get(namespace) ?? defaultSocket;
-        if (!s.connected) {
-            // Re-bind the current token before every connect. The manager caches
-            // sockets per namespace, so a socket created in an earlier session
-            // would otherwise reconnect with the previous user's token.
-            s.auth = { token: getAccessToken() };
+        // An active socket is connected or reconnects by itself; connecting it again would send
+        // a second CONNECT. The auth callback binds the current user's token on every connect.
+        if (!s.active) {
             s.connect();
         }
         return s;
@@ -125,27 +184,54 @@ export default function useSocketConnection(namespace: string | null = "/", opti
             resendQueue();
         };
 
-        const handleUnauthenticated = async (ev: any) => {
-            if (Array.isArray(ev) && ev.length > 0) {
-                messagesToResend.current.push(ev as EmitArgs);
+        const handleUnauthenticated = async (ev: unknown) => {
+            if (isEmitArgs(ev)) {
+                messagesToResend.current.push(ev);
             }
-            
+
             if (!performUpdateToken.current) {
                 performUpdateToken.current = true;
-                const token = await refreshToken();
-                socket.emit("update_token", token);
-                socket.auth = {token: token};
-                performUpdateToken.current = false;
-                resendQueue();
+                let token: string | undefined;
+                try {
+                    // Answers from memory when the token is still fresh.
+                    token = await getFreshAccessToken();
+                } finally {
+                    performUpdateToken.current = false;
+                }
+                // Never update_token(undefined) — the server ends the connection on it. Without a
+                // token the queue waits for the next token change or connect.
+                if (token) {
+                    socket.emit("update_token", token);
+                    resendQueue();
+                }
             }
         }
 
+        // Called by the token-change signal after the socket got the new token.
+        const handleTokenChange = () => {
+            if (!performUpdateToken.current) {
+                resendQueue();
+            }
+        };
+
+        let consumers = mountedSockets.get(socket);
+        if (!consumers) {
+            consumers = new Set();
+            mountedSockets.set(socket, consumers);
+        }
+        consumers.add(handleTokenChange);
+
         socket.on("connect", handleConnection);
         socket.on("unauthenticated", handleUnauthenticated);
-        
+
         return () => {
             socket.off("connect", handleConnection);
             socket.off("unauthenticated", handleUnauthenticated);
+            const mounted = mountedSockets.get(socket);
+            mounted?.delete(handleTokenChange);
+            if (mounted && mounted.size === 0) {
+                mountedSockets.delete(socket);
+            }
             if (options?.disconnectOnUnmount) {
                 socket.disconnect();
                 socketStates.delete(namespace);
@@ -158,12 +244,12 @@ export default function useSocketConnection(namespace: string | null = "/", opti
         if (!socket) {
             return;
         }
-        if (!socket.connected) {
+        if (!socket.active) {
             socket.connect();
         }
 
         if (performUpdateToken.current) {
-            messagesToResend.current.push([ev, args]);
+            messagesToResend.current.push([ev, ...args]);
             return;
         }
         socket.emit(ev, ...args);
