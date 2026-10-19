@@ -3,6 +3,7 @@ import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID } from "herp-types";
 import SystemCoreCard from "../../sections/admin/system/SystemCoreCard";
 import SystemActionsCard from "../../sections/admin/system/SystemActionsCard";
 import SystemSearchCard from "../../sections/admin/system/SystemSearchCard";
+import SystemCloudCard from "../../sections/admin/system/SystemCloudCard";
 import AdminOnboardingCard from "../../sections/admin/dashboard/AdminOnboardingCard";
 import AdminInstallationCard from "../../sections/admin/dashboard/AdminInstallationCard";
 import AdminServicesCard from "../../sections/admin/dashboard/AdminServicesCard";
@@ -29,6 +30,7 @@ const DASHBOARD_SLOT_OVERRIDES: Record<string, Record<string, ReactNode>> = {
         core: <SystemCoreCard />,
         actions: <SystemActionsCard />,
         search: <SystemSearchCard />,
+        cloud: <SystemCloudCard />,
     },
     // The Admin Overview's live tiles. The config tiles (onboarding, latest
     // changes) are placed in the dashboard configuration itself.

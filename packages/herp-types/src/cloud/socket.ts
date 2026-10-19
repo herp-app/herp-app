@@ -32,7 +32,7 @@ export interface ICloudSocketAuth {
 /** Why the relay refuses a handshake or closes a tunnel. */
 export type CloudSocketNoticeCode =
     | Extract<CloudErrorCode, 'token-invalid' | 'token-expired' | 'instance-revoked' | 'instance-unknown' | 'protocol-unsupported' | 'rate-limited'>
-    // a newer handshake with the same identity took over the tunnel
+    // a newer handshake with the same identity took over the tunnel (newer: a higher token `iat`)
     | 'replaced'
     // the relay is shutting down (rolling update)
     | 'relay-shutdown';
@@ -51,6 +51,11 @@ export type CloudSocketNoticeCode =
  * a notice on the old one (typically `replaced`, when the new socket registers) only closes the old
  * socket, and its `reconnect` is ignored. Only a notice on the current socket starts the backoff or
  * stops the tunnel.
+ *
+ * Of two handshakes with the same identity, the newer is the one whose token carries the higher
+ * `iat`, and it holds the tunnel; the older hears `replaced`. A core therefore never lets the `iat` of
+ * its next handshake fall below that of its last one that connected, or its own reconnect would
+ * count as the older one.
  */
 export interface ICloudSocketNotice {
     code: CloudSocketNoticeCode;

@@ -17,13 +17,16 @@ import _ from 'lodash';
 import crypto from 'crypto';
 import EventLogService from "../eventLogs/EventLogService.js";
 import NotFoundError from "../systemLogMessages/NotFoundError.js";
+import { hidOf } from "../utils/helper.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
 
 /**
- * @file User and session service: user and role creation, the user cache, api-key lookup, and the
- * device sessions behind every login — access and refresh tokens, the device whitelist
- * (`userDevicesLoggedIn`), refresh-token verification (revoked devices and deleted users refused,
- * transient errors rethrown) and the in-memory one-time pairing tokens for phones (sha256 digest,
- * 120 s, one live token per user, consumed once).
+ * @file User and session service: user and role creation, the user cache, api-key lookup (including
+ * whether a key may be used through the herp Cloud tunnel), and the device sessions behind every
+ * login — access and refresh tokens, the device whitelist (`userDevicesLoggedIn`), refresh-token
+ * verification (revoked devices and deleted users refused, transient errors rethrown) and the
+ * in-memory one-time pairing tokens for phones (sha256 digest, 120 s, one live token per user,
+ * consumed once).
  */
 
 const userCollectionName = 'system__users';
@@ -710,6 +713,29 @@ class UserService {
             ...apiKey as {secret: string, name: string, _hid: string},
             user: new User(userData, this._userSchema),
         };
+    }
+
+    /**
+     * What decides whether an api key may be used through the herp Cloud tunnel: its owner and its
+     * `cloudAccess` flag, which only the privileged set (guardedEntities). Undefined for an unknown
+     * or deleted key. A plain read of the key record: the signature check has loaded its owner already.
+     */
+    public async getApiKeyCloudAccess(keyId: string): Promise<{ ownerHid: string, cloudAccess: boolean } | undefined> {
+        let apiKey: IValues | undefined;
+        try {
+            apiKey = await MongoAdapter
+                .getInstance()
+                .findDocumentById(this._userApiKeysSchema.name.replace("Content__", ""), keyId);
+        } catch {
+            return undefined;
+        }
+        if (!apiKey || apiKey.deleted === true) {
+            return undefined;
+        }
+        // Stored, the owner reference is the user's ObjectId; only a populated one names its hid.
+        const owner = String(apiKey.createdBy ?? "");
+        const ownerHid = hidOf(apiKey.createdBy) || (/^[0-9a-f]{24}$/.test(owner) ? new HerpId(this._userSchema.name, owner).toString() : "");
+        return { ownerHid, cloudAccess: apiKey.cloudAccess === true };
     }
 }
 

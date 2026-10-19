@@ -1,10 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+    CLOUD_PERMISSION_SCHEMA,
     IDENTITY_PERMISSION_SCHEMA,
     OWN_ACTIONS,
     isAdministratorEntry,
     isAdministratorGrant,
+    isCloudManageEntry,
+    isCloudManageGrant,
     isIdentityEntry,
     isIdentityGrant,
     isOwnAction,
@@ -110,6 +113,58 @@ describe("isIdentityEntry and isIdentityGrant", () => {
     it("is not narrowed by fields or a filter", () => {
         const narrowed = { type: "allow", schema: "System__identity", actions: ["manage"], fields: ["roles"], filter: "{}" };
         assert.equal(isIdentityGrant(narrowed), true);
+    });
+});
+
+describe("isCloudManageEntry and isCloudManageGrant", () => {
+    it("is the System__cloud schema", () => {
+        assert.equal(CLOUD_PERMISSION_SCHEMA, "System__cloud");
+    });
+
+    it("recognises an exact entry with manage or all, and grants only when allowed", () => {
+        const manage = { type: "allow", schema: "System__cloud", actions: ["manage"] };
+        const all = { type: "allow", schema: "System__cloud", actions: ["read", "all"] };
+        const denied = { type: "disallow", schema: "System__cloud", actions: ["manage"] };
+        const row = { schema: "System__cloud", actions: ["manage"] };
+        assert.equal(isCloudManageGrant(manage), true);
+        assert.equal(isCloudManageGrant(all), true);
+        assert.equal(isCloudManageEntry(denied), true);
+        assert.equal(isCloudManageGrant(denied), false);
+        assert.equal(isCloudManageEntry(row), true);
+        assert.equal(isCloudManageGrant(row), false);
+    });
+
+    it("needs the manage or all action: read shows the state but manages nothing", () => {
+        const read = { type: "allow", schema: "System__cloud", actions: ["read"] };
+        const text = { type: "allow", schema: "System__cloud", actions: "manage" };
+        const none = { type: "allow", schema: "System__cloud" };
+        for (const entry of [read, text, none]) {
+            assert.equal(isCloudManageEntry(entry), false);
+        }
+    });
+
+    it("does not count a broader grant or a pattern that matches", () => {
+        const system = { type: "allow", schema: "System", actions: ["all"] };
+        const systemManage = { type: "allow", schema: "System", actions: ["manage"] };
+        const pattern = { type: "allow", schema: "System__cl.*", actions: ["manage"] };
+        const prefix = { type: "allow", schema: "Sys", actions: ["all"] };
+        const everything = { type: "allow", schema: ".*", actions: ["all"] };
+        const longer = { type: "allow", schema: "System__cloudApps", actions: ["manage"] };
+        for (const entry of [system, systemManage, pattern, prefix, everything, longer]) {
+            assert.equal(isCloudManageEntry(entry), false, entry.schema);
+        }
+    });
+
+    it("keeps identity and cloud management apart", () => {
+        const identity = { type: "allow", schema: "System__identity", actions: ["manage"] };
+        const cloud = { type: "allow", schema: "System__cloud", actions: ["manage"] };
+        assert.equal(isCloudManageGrant(identity), false);
+        assert.equal(isIdentityGrant(cloud), false);
+    });
+
+    it("does not take the administrator entry for a grant of its own; callers let administrators through", () => {
+        const admin = { type: "allow", schema: "Special", fields: ["admin"], actions: ["all"] };
+        assert.equal(isCloudManageGrant(admin), false);
     });
 });
 

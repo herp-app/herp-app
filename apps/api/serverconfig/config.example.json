@@ -16,5 +16,11 @@
     "configurationManagement": {
         "path": "configurations"
     },
-    "app": {}
+    "app": {},
+    "cloud": {
+        "enabled": true,
+        "keyPath": "keys/cloud/instance.pem",
+        "dataPath": "data/cloud",
+        "auditRetentionDays": 90
+    }
 }

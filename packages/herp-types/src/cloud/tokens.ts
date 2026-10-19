@@ -26,6 +26,15 @@ export const CLOUD_INSTANCE_TOKEN_TTL_SECONDS = 300;
 /** Clock drift every verifier tolerates (`clockTolerance`). */
 export const CLOUD_CLOCK_TOLERANCE_SECONDS = 60;
 
+/**
+ * The largest offset a core takes over from a cloud clock (the relay's `serverTime`, cloud-api's
+ * `Date` header) to mint its tokens on. A larger one is ignored and shown to the operator instead:
+ * a compromised or impersonated peer could otherwise move the core's clock by days and collect
+ * future-dated tokens to replay later, because a verifier checks only the time window and spends a
+ * `jti` on its first use.
+ */
+export const CLOUD_MAX_CLOCK_OFFSET_MS = 10 * 60 * 1000;
+
 /** What an instance token is for: the tunnel handshake or cloud-api. */
 export type CloudInstanceTokenAudience = 'relay' | 'api';
 

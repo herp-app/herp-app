@@ -51,6 +51,10 @@ describe('systemDashboardConfiguration', () => {
             (entry) => entry._hid.toString() === layouts[0].layout,
         );
         expect(layout).toBeDefined();
+        // The slots the web fills with code widgets come first, `cloud` among them; the
+        // designer's spare slots follow.
+        const root = layout.values.root as { elements: Array<{ slot?: { id: string } }> };
+        expect(root.elements.map((element) => element.slot?.id)).toEqual(['core', 'actions', 'search', 'cloud', 'left', 'right']);
 
         const menu = MenuService.getInstance().getMenus().data.find(
             (entry) => entry._hid.toString() === SYSTEM_MENU_HID,

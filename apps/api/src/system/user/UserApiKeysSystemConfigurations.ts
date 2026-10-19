@@ -28,6 +28,25 @@ export default function userApiKeysSystemConfiguration() {
         protectedFields: [],
     });
 
+    // cloudAccess: whether the key may be used through the herp Cloud tunnel, from the internet.
+    // Off unless an administrator turns it on (guardedEntities: a privileged field), so the
+    // operator decides which identities the internet may use, whatever secret has leaked; the
+    // tunnel refuses every other key with `bearer-invalid`.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__boolean.6ad0ad011cfed2432dd07b04",
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userApiKeysCloudAccess",
+            fieldType: "boolean",
+            label: "Cloud access",
+            description: "Lets this key be used through herp Cloud, from the internet. Only an administrator can turn it on; keys of administrators and identity managers are refused there all the same.",
+            defaultValue: false,
+            optional: true,
+        },
+        protectedFields: [],
+    });
+
     // User Devices Logged In Entity
     sysConf.setConfiguration({
         configuration: {
@@ -41,6 +60,7 @@ export default function userApiKeysSystemConfiguration() {
             fields: {
                 label: sysConf.getHid("field", "system", "label"),
                 secret: sysConf.getHid("field", "system", "userApiKeysSecret"),
+                cloudAccess: sysConf.getHid("field", "system", "userApiKeysCloudAccess"),
             },
         },
         protectedFields: [
@@ -75,8 +95,14 @@ export default function userApiKeysSystemConfiguration() {
                             field: "Field__reference.6075957b7867c07d94d7c841",
                             sortable: true,
                         },
+                        // Cloud access: which keys the internet may use, at a glance
+                        {
+                            field: sysConf.getHid("field", "system", "userApiKeysCloudAccess"),
+                            sortable: true,
+                        },
                     ],
                     rowActions: [
+                        "Menu.6ad0ad01fc85640e72d9de00",
                         "Menu.660d1b6dd69e500d7367a633",
                     ]
                 }
@@ -126,6 +152,29 @@ export default function userApiKeysSystemConfiguration() {
             action: {
                 link: "Form.660d1cbf3119c2661aa86056",
             },
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+            "link",
+        ],
+    });
+
+    // Edit API Key: the label, and the cloud access an administrator grants
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Menu.6ad0ad01fc85640e72d9de00",
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Edit",
+            name: "userApiKeysEdit",
+            parent: "Menu.660d1b7da94b0da4be19d2d2",
+            hiddenInLeftSidebar: true,
+            action: {
+                edit: "Form.6ad0ad0168f38d78e034a645",
+            },
+            icon: "edit",
         },
         protectedFields: [
             "type",
@@ -187,6 +236,42 @@ export default function userApiKeysSystemConfiguration() {
                             element: { field: { fieldReference: "Field__reference.6075957b7867c07d94d7c841" } },
                             slotId: "middle"
                         }
+                    ]
+                }
+            ]
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+            "entity",
+        ],
+    });
+
+    // Edit API Key Form. Cloud access is the administrator's to set: for the key's owner the
+    // record's `_can.readOnlyFields` (guardedEntities) renders it read-only, and a save drops it.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Form.6ad0ad0168f38d78e034a645",
+            type: "form",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userApiKeysFormEdit",
+            label: "Edit an API Key",
+            entity: sysConf.getHid("entity", "system", "userApiKeys"),
+            layouts: [
+                {
+                    layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
+                    slots: [
+                        // label field
+                        {
+                            element: { field: { fieldReference: sysConf.getHid("field", "system", "label") } },
+                            slotId: "middle"
+                        },
+                        // cloud access
+                        {
+                            element: { field: { fieldReference: sysConf.getHid("field", "system", "userApiKeysCloudAccess") } },
+                            slotId: "middle"
+                        },
                     ]
                 }
             ]

@@ -73,6 +73,12 @@ export interface IGuardRule {
      * key of the payload is dropped. Undefined leaves the payload as it is.
      */
     readonly ownerWritableFields?: ReadonlyArray<string>;
+    /**
+     * Fields only the privileged write, on any row, the own included: a create by anyone else that
+     * sets one is refused (see `assertPrivilegedCreate`), an update drops it, and a form shows it
+     * read-only. For settings that widen what a row grants, which its owner must not grant itself.
+     */
+    readonly privilegedFields?: ReadonlyArray<string>;
     /** Fields whose generated value the creator receives once, in the response of the create. */
     readonly revealOnCreate?: ReadonlyArray<string>;
 }
@@ -113,7 +119,8 @@ const RULES: { readonly [K in GuardedType]: IGuardRule & { readonly type: K } } 
         write: { create: "privileged", update: "privileged", delete: "privileged" },
     },
     // A user manages their own keys: creates them (the secret is shown once), renames and
-    // revokes them. Administrators see every key row and may issue one for another user.
+    // revokes them. Administrators see every key row and may issue one for another user. Whether
+    // a key may be used through the herp Cloud tunnel, from the internet, is theirs alone to say.
     "Content__system__userApiKeys": {
         type: "Content__system__userApiKeys",
         label: "api keys",
@@ -123,6 +130,7 @@ const RULES: { readonly [K in GuardedType]: IGuardRule & { readonly type: K } } 
         readRestrictedFields: [],
         write: { create: "owner", update: "owner", delete: "owner" },
         ownerWritableFields: ["label"],
+        privilegedFields: ["cloudAccess"],
         revealOnCreate: ["secret"],
     },
     // Device sessions come from login and refresh; through the content API they can only be
@@ -288,23 +296,53 @@ export function assertOwnCreate<T extends Record<string, unknown>>(rule: IGuardR
     return _.omit(payload, ["createdBy"]) as T;
 }
 
+/** Whether a payload value sets a field: anything but nothing, `false`, an empty string or list. */
+function setsField(value: unknown): boolean {
+    return value !== undefined && value !== null && value !== false && value !== "" && !(Array.isArray(value) && value.length === 0);
+}
+
 /**
- * The payload an owner who is not privileged may write on their own row: only the rule's
- * owner-writable fields (and the row's `_hid`). Everything else — on users the roles, the type,
- * the email and the username — is dropped silently, so the profile form keeps saving.
+ * A creator who is not privileged leaves the rule's privileged fields to their default. A payload
+ * that sets one is refused (400) rather than silently changed, like a payload naming another owner:
+ * a client must never believe it created, say, a key the internet may use. An unset value is
+ * dropped, so a form that sends its defaults keeps saving.
  */
-export function ownerWritablePayload<T extends Record<string, unknown>>(rule: IGuardRule | undefined, viewer: IGuardViewer, payload: T): T {
-    if (!rule || !rule.ownerWritableFields || isPrivileged(rule, viewer)) {
+export function assertPrivilegedCreate<T extends Record<string, unknown>>(rule: IGuardRule | undefined, viewer: IGuardViewer, payload: T): T {
+    if (!rule?.privilegedFields?.length || isPrivileged(rule, viewer)) {
         return payload;
     }
-    return _.pick(payload, ["_hid", ...rule.ownerWritableFields]) as T;
+    const field = rule.privilegedFields.find((name) => setsField(payload[name]));
+    if (field !== undefined) {
+        throw new ValidationError({
+            path: [field],
+            message: `Only an administrator can set ${field} on ${rule.label}`,
+            errorText: `Only an administrator can set ${field} on ${rule.label}`,
+            schemaName: rule.type,
+        });
+    }
+    return _.omit(payload, rule.privilegedFields) as T;
+}
+
+/**
+ * The payload an owner who is not privileged may write on their own row: only the rule's
+ * owner-writable fields (and the row's `_hid`), never its privileged fields. Everything else — on
+ * users the roles, the type, the email and the username — is dropped silently, so the profile form
+ * keeps saving.
+ */
+export function ownerWritablePayload<T extends Record<string, unknown>>(rule: IGuardRule | undefined, viewer: IGuardViewer, payload: T): T {
+    if (!rule || isPrivileged(rule, viewer)) {
+        return payload;
+    }
+    const owned = rule.ownerWritableFields ? _.pick(payload, ["_hid", ...rule.ownerWritableFields]) as T : payload;
+    return rule.privilegedFields?.length ? _.omit(owned, rule.privilegedFields) as T : owned;
 }
 
 /**
  * The fields of a stored row the viewer may read but not change, out of `fieldNames` (the
  * type's top-level fields): every one where the viewer may not update the row at all (another
  * user's record, a role for a viewer who is not privileged), the ones outside the rule's
- * owner-writable fields on an owner's own row, none for the privileged or on unguarded types.
+ * owner-writable fields and its privileged fields on an owner's own row, none for the privileged
+ * or on unguarded types.
  * Judged by the same rule data as `assertWrite` and `ownerWritablePayload`, so a form shows
  * exactly those fields read-only whose change a save would refuse or drop.
  */
@@ -316,11 +354,12 @@ export function readOnlyFields(rule: IGuardRule | undefined, viewer: IGuardViewe
     if (!mayWrite(rule, viewer, "update", stored)) {
         return fields;
     }
-    const writable = rule.ownerWritableFields;
-    if (!writable || isPrivileged(rule, viewer)) {
+    if (isPrivileged(rule, viewer)) {
         return [];
     }
-    return fields.filter((field) => !writable.includes(field));
+    const writable = rule.ownerWritableFields;
+    const privileged = rule.privilegedFields ?? [];
+    return fields.filter((field) => privileged.includes(field) || (writable !== undefined && !writable.includes(field)));
 }
 
 function restrictedFieldsFor(rule: IGuardRule, viewer: IGuardViewer, record: Record<string, unknown>): ReadonlyArray<string> {

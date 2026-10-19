@@ -5,7 +5,7 @@ export { appSafeName } from "./appSafeName.js";
 export { APP_CALLER_HEADER, TENANT_HEADER, callerOf } from "./appCaller.js";
 export { ITEM_HID_TYPE, itemHidOf, newItemHid } from "./itemHid.js";
 export { decodeDataUri, isAppFileReference, isFileReference, isInlineFileReference } from "./fileReference.js";
-export { IDENTITY_PERMISSION_SCHEMA, OWN_ACTIONS, isAdministratorEntry, isAdministratorGrant, isIdentityEntry, isIdentityGrant, isOwnAction, ownActionOf, specialFlagSchema } from "./permissionSchema.js";
+export { CLOUD_PERMISSION_SCHEMA, IDENTITY_PERMISSION_SCHEMA, OWN_ACTIONS, isAdministratorEntry, isAdministratorGrant, isCloudManageEntry, isCloudManageGrant, isIdentityEntry, isIdentityGrant, isOwnAction, ownActionOf, specialFlagSchema } from "./permissionSchema.js";
 export type { OwnAction } from "./permissionSchema.js";
 export { MOBILE_BRIDGE_MAX_MESSAGE_BYTES, MOBILE_BRIDGE_VERSION, MOBILE_OPEN_EXTERNAL_PROTOCOLS, MOBILE_SCREEN_KINDS, parseMobilePageMessage, parseMobileShellMessage } from "./mobileBridge.js";
 export { randomUuid } from "./randomUuid.js";

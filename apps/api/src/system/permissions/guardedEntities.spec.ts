@@ -7,14 +7,17 @@ import TestSetup from "../../../test/TestSetup.js";
 import SchemaService from "../schemas/SchemaService.js";
 import userDevicesLoggedInSystemConfiguration from "../user/UserDevicesLoggedInSystemConfigurations.js";
 import {
+    assertPrivilegedCreate,
     hiddenFieldsByHid,
     nestedHiddenFieldNames,
+    ownerWritablePayload,
     presentablePaths,
     projectOutbound,
     readOnlyFields,
     ruleFor,
     viewerOf,
 } from "./guardedEntities.js";
+import ValidationError from "../schemas/ValidationError.js";
 import { redactHistoryChanges } from "./guardedHistory.js";
 import { GUARDED_OWNER_FIELDS, GUARDED_TYPES, ownerFieldOf } from "./guardedTypes.js";
 
@@ -120,6 +123,27 @@ describe("guardedEntities: read-only fields and identity grants", () => {
         expect(readOnlyFields(undefined, alice, { _hid: ORDER }, ["number"])).toEqual([]);
         // Device sessions are written by the system only, for administrators too.
         expect(readOnlyFields(ruleFor("system", "userDevicesLoggedIn"), admin, { _hid: "x", createdBy: ALICE }, ["device"])).toEqual(["device"]);
+    });
+
+    it("keeps an api key's cloud access with the privileged: refused on an owner's create, dropped from an owner's update, read-only in the form", () => {
+        const keys = ruleFor("system", "userApiKeys");
+        const KEY_FIELDS = ["_hid", "label", "secret", "cloudAccess"];
+        const own = { _hid: "Content__system__userApiKeys.6ace02123af550b0a7846546", createdBy: ALICE };
+
+        expect(readOnlyFields(keys, alice, own, KEY_FIELDS)).toEqual(["secret", "cloudAccess"]);
+        expect(readOnlyFields(keys, admin, own, KEY_FIELDS)).toEqual([]);
+
+        expect(() => assertPrivilegedCreate(keys, alice, { label: "mine", cloudAccess: true })).toThrow(ValidationError);
+        // An unset value is what a form sends by default; it is dropped, so the default applies.
+        expect(assertPrivilegedCreate(keys, alice, { label: "mine", cloudAccess: false })).toEqual({ label: "mine" });
+        expect(assertPrivilegedCreate(keys, alice, { label: "mine" })).toEqual({ label: "mine" });
+        expect(assertPrivilegedCreate(keys, admin, { label: "for bob", cloudAccess: true })).toEqual({ label: "for bob", cloudAccess: true });
+        // Types without privileged fields are left as they are.
+        expect(assertPrivilegedCreate(ruleFor("system", "users"), alice, { cloudAccess: true })).toEqual({ cloudAccess: true });
+        expect(assertPrivilegedCreate(undefined, alice, { cloudAccess: true })).toEqual({ cloudAccess: true });
+
+        expect(ownerWritablePayload(keys, alice, { _hid: own._hid, label: "renamed", cloudAccess: true })).toEqual({ _hid: own._hid, label: "renamed" });
+        expect(ownerWritablePayload(keys, admin, { _hid: own._hid, label: "renamed", cloudAccess: true })).toEqual({ _hid: own._hid, label: "renamed", cloudAccess: true });
     });
 
     it("makes an identity manager of an explicit System__identity grant only, unless the same role denies it", () => {

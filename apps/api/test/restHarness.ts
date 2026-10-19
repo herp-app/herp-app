@@ -56,12 +56,21 @@ export interface IInstallation {
     userRoleHid: string;
 }
 
+export interface IRestAppOptions {
+    /**
+     * Routes or hooks a spec adds behind the real ones, before the server is sealed by `ready`:
+     * a route that answers slowly or largely, a hook that records what reached a route.
+     */
+    extraRoutes?: (fastify: FastifyInstance) => void;
+}
+
 /** The server as RestService.start composes it, without listen and swagger. */
-export async function buildRestApp(): Promise<FastifyInstance> {
+export async function buildRestApp(options: IRestAppOptions = {}): Promise<FastifyInstance> {
     const fastify = Fastify({ logger: false, bodyLimit: 16 * 1024 * 1024 });
     errorHandling(fastify);
     await registerPlugins(fastify);
     registerRoutes(fastify);
+    options.extraRoutes?.(fastify);
     await fastify.ready();
     return fastify;
 }

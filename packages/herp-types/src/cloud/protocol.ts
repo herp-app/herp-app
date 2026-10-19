@@ -1,10 +1,10 @@
 /**
  * @file The herp Cloud wire protocol: what a herp core and the cloud say to each other.
  *
- * Shared by the core (Cloud Connect, `apps/api/src/system/cloud/`), the relay and cloud-api (the
- * herp-cloud repo, linked with `link:`) and the central apps (herp-ee). Deliberately import-free:
- * `link:` installs none of this package's dependencies, and the console bundles it for the browser,
- * so this folder holds types, constants and pure functions only, and no Node API.
+ * Shared by the core (Cloud Connect, `apps/api/src/system/cloud/`) and herp Cloud's services (the
+ * relay, cloud-api and the central apps). Deliberately import-free: a consumer may link this folder
+ * without installing this package's dependencies, or bundle it for the browser, so it holds types,
+ * constants and pure functions only, and no Node API.
  *
  * Paying customers are `account`s here. A herp tenant is one opaque request header that the cloud
  * passes on unread, and appears nowhere else (plan §2).
@@ -50,9 +50,29 @@ export const CLOUD_TUNNEL_LIMITS = {
     maxFrameBytes: 1024 * 1024 + 64 * 1024,
 } as const;
 
+/**
+ * Token buckets over the bytes a core sends on its tunnel: answers, their JSON parts and heartbeats.
+ * The relay meters what arrives with `relayInbound` and closes a tunnel that runs it dry
+ * (`rate-limited`, 30 s), which takes the instance offline for every consumer at once. The core
+ * meters what it sends with the smaller `coreOutbound` and answers `instance-busy` once that is
+ * spent, so a consumer asking for large answers in parallel is slowed down instead of cutting
+ * everyone off. `coreOutbound` stays below `relayInbound` in burst and in refill, which leaves room
+ * for the bytes the core does not meter exactly (JSON parts, heartbeats, socket.io's own packets).
+ */
+export const CLOUD_TUNNEL_BYTE_BUDGETS = {
+    /** The relay's default, sized for a full window of `maxInFlight` answers at once. */
+    relayInbound: { capacityBytes: 48 * 1024 * 1024, refillBytesPerSecond: 16 * 1024 * 1024 },
+    /** The core's own limit, sized for at least one full answer. */
+    coreOutbound: { capacityBytes: 32 * 1024 * 1024, refillBytesPerSecond: 12 * 1024 * 1024 },
+} as const;
+
 /** Liveness above socket.io's own ping (plan §12.2). */
 export const CLOUD_TUNNEL_TIMING = {
-    /** How often the core sends `heartbeat`; the relay refreshes its socket register (TTL 30 s) on it. */
+    /**
+     * How often the core sends `heartbeat`. The relay notes the core's drift and answers with its
+     * own clock; it keeps its socket register (TTL 30 s) current on a timer of its own, not on the
+     * heartbeat.
+     */
     heartbeatIntervalMs: 15_000,
     /** A heartbeat unanswered this long counts as a dead tunnel, and the core reconnects. */
     heartbeatTimeoutMs: 10_000,

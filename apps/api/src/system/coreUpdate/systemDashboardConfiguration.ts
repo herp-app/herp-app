@@ -12,9 +12,10 @@ const SYSTEM_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000202';
  * the admin menu that opens it.
  *
  * The dashboard ships with EMPTY placements on purpose. What it shows today (the core's version
- * and update state) is code — the web overrides the `core` slot with its widget, the same
- * slot-override mechanism the apps list uses for its cards. What it shows tomorrow is
- * configuration: the layout carries spare slots (`left`, `right`), and the dashboard being a
+ * and update state, the endpoints, the search index, Cloud Connect) is code — the web overrides
+ * the `core`, `actions`, `search` and `cloud` slots with its widgets, the same slot-override
+ * mechanism the apps list uses for its cards. What it shows tomorrow is configuration: the
+ * layout carries spare slots (`left`, `right`), and the dashboard being a
  * real dashboard means the designer can place views, displays and metrics into them the normal
  * herp way — no new surface to invent when the next system function arrives.
  *
@@ -35,9 +36,11 @@ export default function systemDashboardConfiguration() {
             root: {
                 id: 'root',
                 // Three equal columns: the code-owned widgets (core version/update state, the
-                // endpoint card, the search-index card) fill the first row, room to grow in the
-                // rest — `left`/`right` flow into the next row; placements land in them via the
-                // designer, as configuration.
+                // endpoint card, the search-index card) fill the first row, and the Cloud Connect
+                // card opens the second. Room to grow in the rest — `left`/`right` flow in after
+                // it; placements land in them via the designer, as configuration. The `cloud` slot
+                // exists whether or not `cloud.enabled` is on: with it off the card renders
+                // nothing, so the layout does not change with a server setting.
                 layout: 'grid',
                 columns: [{ span: 4 }, { span: 4 }, { span: 4 }],
                 gap: 'md',
@@ -45,6 +48,7 @@ export default function systemDashboardConfiguration() {
                     { slot: { id: 'core' } },
                     { slot: { id: 'actions' } },
                     { slot: { id: 'search' } },
+                    { slot: { id: 'cloud' } },
                     { slot: { id: 'left' } },
                     { slot: { id: 'right' } },
                 ],

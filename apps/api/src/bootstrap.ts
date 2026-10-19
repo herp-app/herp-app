@@ -88,6 +88,7 @@ import PersonaResolver from "./resolvers/PersonaResolver.js";
 import ViewResolver from "./resolvers/ViewResolver.js";
 import VocabularyResolver from "./resolvers/VocabularyResolver.js";
 import SystemLogMessageResolver from "./resolvers/SystemLogMessageResolver.js";
+import CloudResolver from "./resolvers/CloudResolver.js";
 import { applyCoreMigrations } from "./system/coreUpdate/coreMigrations.js";
 import { isUpdateCandidateBoot } from "./system/coreUpdate/coreBoot.js";
 import Schema from "./system/schemas/Schema.js";
@@ -281,4 +282,9 @@ export const bootstrapSystem = async (): Promise<void> => {
     ViewResolver.getInstance();
     VocabularyResolver.getInstance();
     SystemLogMessageResolver.getInstance();
+    // System__cloud exists only while Cloud Connect does: switched off, its permissions are no
+    // more offered than its routes.
+    if (Configs.getCloudConfig().enabled) {
+        CloudResolver.getInstance();
+    }
 };

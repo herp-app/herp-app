@@ -99,6 +99,8 @@
     "semver": "^7.8.5",
     "sharp": "^0.35.3",
     "socket.io": "^4.8.1",
+    "socket.io-client": "^4.8.3",
+    "socket.io-parser": "^4.2.5",
     "tar-stream": "^3.1.7"
   },
   "devDependencies": {

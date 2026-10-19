@@ -190,6 +190,52 @@ export interface IContainerRuntimeConfiguration {
   };
 }
 
+/**
+ * Cloud Connect (plan §8.1): the link of this installation to herp Cloud. Every key is optional,
+ * because an operator's config file replaces default.json as a whole; `getCloudConfig` fills in what
+ * is missing.
+ */
+export interface ICloudConfiguration {
+  /**
+   * Whether Cloud Connect exists at all (default on; it stays dormant until a pairing code is
+   * claimed). Off removes its routes and its service: the switch for an air-gapped installation.
+   * Environment values arrive as strings, so `true`, `1`, `on` and `yes` mean on and `false`, `0`,
+   * `off` and `no` mean off, in any case and with blanks around them. Anything else means off as
+   * well, and says so in the system log: a switch that keeps the core off the internet must not be
+   * turned on by a typo.
+   */
+  enabled?: boolean | number | string;
+  /**
+   * The instance's private key, a PKCS#8 PEM with mode 0600 (default `keys/cloud/instance.pem`,
+   * relative to the working directory). Deliberately outside `data/` and out of every backup: a
+   * restored or copied installation must not be able to speak for this one. A random host marker
+   * lies beside it for the fingerprint. A lost key costs a new pairing, never data: the operator
+   * disconnects the instance in herp Cloud and pairs it again with a new code.
+   */
+  keyPath?: string;
+  /**
+   * Cloud Connect's files that may travel with the backups (default `data/cloud`), such as the
+   * development anchor a core running from its TypeScript sources reads. Nothing secret lies here.
+   */
+  dataPath?: string;
+  /** Days a daily audit file of tunnelled requests is kept (default 90). */
+  auditRetentionDays?: number | string;
+}
+
+/** The Cloud Connect settings with defaults filled in and paths resolved against the working directory. */
+export interface ICloudSettings {
+  enabled: boolean;
+  keyPath: string;
+  dataPath: string;
+  auditRetentionDays: number;
+  /**
+   * The values that were not understood or are risky, as readable sentences. Reading the settings
+   * never logs, because every caller reads them anew; the boot reports these once
+   * (`reportCloudConfigWarnings`).
+   */
+  warnings: Array<string>;
+}
+
 export interface IBlobConfiguration {
   /** Root directory of the content-addressed blob store. */
   path: string;
@@ -222,6 +268,71 @@ export function getContainerRuntimeConfig(): IContainerRuntimeConfiguration {
 export function getBlobConfig(): IBlobConfiguration {
   const config = nconf.get("blobs") ?? { path: "data/blobs" };
   return { thumbnailsPath: "data/thumbnails", ...config };
+}
+
+/** Whether `target` is `folder` or lies somewhere below it; both absolute. */
+function isPathWithin(folder: string, target: string): boolean {
+  const relative = path.relative(folder, target);
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+const CLOUD_SWITCH_ON = ["true", "1", "on", "yes"];
+const CLOUD_SWITCH_OFF = ["false", "0", "off", "no"];
+
+/**
+ * The Cloud Connect settings, read anew on every call, so a spec can switch them with `nconf.set`
+ * and nothing depends on when a module was loaded. See `ICloudConfiguration` for the meaning and the
+ * strict reading of `enabled`.
+ */
+export function getCloudConfig(): ICloudSettings {
+  const raw: unknown = nconf.get("cloud");
+  // A bare value (`"cloud": false`) is read as the switch, so it cannot leave Cloud Connect on.
+  const configured: ICloudConfiguration = raw === undefined
+    ? {}
+    : typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : { enabled: String(raw) };
+  const warnings: Array<string> = [];
+
+  let enabled = true;
+  if (configured.enabled !== undefined) {
+    const value = String(configured.enabled).trim().toLowerCase();
+    enabled = CLOUD_SWITCH_ON.includes(value);
+    if (!enabled && !CLOUD_SWITCH_OFF.includes(value)) {
+      warnings.push(`cloud.enabled is ${JSON.stringify(configured.enabled)}, which is neither on (true, 1, on, yes) nor off (false, 0, off, no); Cloud Connect stays off.`);
+    }
+  }
+
+  const readPath = (key: "keyPath" | "dataPath", fallback: string): string => {
+    const value = configured[key];
+    if (value === undefined) {
+      return path.resolve(fallback);
+    }
+    if (typeof value !== "string" || !value.trim()) {
+      warnings.push(`cloud.${key} is ${JSON.stringify(value)}, which is no path; Cloud Connect uses ${fallback}.`);
+      return path.resolve(fallback);
+    }
+    return path.resolve(value.trim());
+  };
+  const keyPath = readPath("keyPath", "keys/cloud/instance.pem");
+  const dataPath = readPath("dataPath", "data/cloud");
+
+  // The key must stay out of the backups (see `keyPath`): `data/` is the folder the deployment
+  // backs up, and `dataPath` travels with it by definition.
+  if (isPathWithin(path.resolve("data"), keyPath) || isPathWithin(dataPath, keyPath)) {
+    warnings.push(`cloud.keyPath ${keyPath} lies in the backed-up data folder; a restored backup could then speak for this instance. Move the key outside data/.`);
+  }
+
+  let auditRetentionDays = 90;
+  if (configured.auditRetentionDays !== undefined) {
+    const value: unknown = configured.auditRetentionDays;
+    const days = typeof value === "number" || typeof value === "string" ? Number(value) : Number.NaN;
+    if (Number.isInteger(days) && days >= 1) {
+      auditRetentionDays = days;
+    } else {
+      warnings.push(`cloud.auditRetentionDays is ${JSON.stringify(configured.auditRetentionDays)}, which is no whole number of days from 1; the audit is kept 90 days.`);
+    }
+  }
+
+  return { enabled, keyPath, dataPath, auditRetentionDays, warnings };
 }
 
 export function getAppConfigs(): IAppConfigurations {

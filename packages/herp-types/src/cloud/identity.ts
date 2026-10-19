@@ -99,14 +99,26 @@ export interface ICloudFingerprint {
  * the key and keeps the slug.
  */
 export interface ICloudClaimRequest {
-    /** The code from the console, trimmed. Opaque to the core, so cloud-api may change its format. */
+    /**
+     * The code from the console, trimmed, 1 to `CLOUD_PAIRING_CODE_MAX_LENGTH` characters. Opaque to
+     * the core, so cloud-api may change its format.
+     */
     code: string;
     publicKey: CloudPublicJwk;
-    /** The operator's name for the instance, shown in the console. */
+    /** The operator's name for the instance, shown in the console: 1 to `CLOUD_CLAIM_LABEL_MAX_LENGTH` characters. */
     label: string;
     /** `CLOUD_PROTOCOL_VERSION` of the core. */
     protocol: number;
 }
+
+/**
+ * The longest pairing code cloud-api takes, in characters: Unicode code points, the way its JSON
+ * schema counts a string's length, so the core counts with `[...code].length`, not `code.length`.
+ */
+export const CLOUD_PAIRING_CODE_MAX_LENGTH = 64;
+
+/** The longest instance label cloud-api takes, in characters counted like `CLOUD_PAIRING_CODE_MAX_LENGTH`. */
+export const CLOUD_CLAIM_LABEL_MAX_LENGTH = 80;
 
 /** cloud-api's answer to a claim; the core stores it locally and shows it in the System card. */
 export interface ICloudClaimResponse {
