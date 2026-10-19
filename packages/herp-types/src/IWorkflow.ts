@@ -103,6 +103,7 @@ export const WORKFLOW_NODE_TYPES = {
     triggerContentEvent: 'workflow/trigger/contentEvent',
     triggerManual: 'workflow/trigger/manual',
     triggerMenu: 'workflow/trigger/menu',
+    triggerMobile: 'workflow/trigger/mobile',
     triggerCron: 'workflow/trigger/cron',
     triggerScheduledQuery: 'workflow/trigger/scheduledQuery',
     fetch: 'workflow/data/fetch',
@@ -428,6 +429,29 @@ export interface IWorkflowMessageSignal {
     level: 'info' | 'success' | 'warning' | 'error';
     /** Optional toast headline. */
     title?: string;
+}
+
+// ── Mobile triggers ────────────────────────────────────────────────────
+
+/**
+ * One home-screen card of the phone client (`GET /api/workflows/mobile-triggers`):
+ * a mobile trigger node the caller may execute. Starting it goes through the
+ * generic `POST /api/workflows/<workflow>/trigger` with `{ source: "mobile", trigger }`.
+ */
+export interface IMobileTrigger {
+    /** Workflow hid — the `:id` of the trigger endpoint. */
+    workflow: string;
+    /** The node's configured key; absent for the workflow's only keyless mobile trigger. */
+    trigger?: string;
+    /** Node label, falls back to the workflow label. */
+    label: string;
+    /** Node description, falls back to the workflow description. */
+    description?: string;
+    /** Material icon name; falls back to the workflow icon. */
+    icon?: string;
+    color?: string;
+    /** Trimmed card group; absent = ungrouped (listed first). */
+    group?: string;
 }
 
 // ── Shared conditions parsing ──────────────────────────────────────────

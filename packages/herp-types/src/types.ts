@@ -70,6 +70,8 @@ export * from './fields/IFieldKeyValue.js';
 export * from './fields/IFieldAsset.js';
 export * from './fields/IFieldFilter.js';
 export * from './IUser.js';
+export * from './IMobile.js';
+export * from './IMobileBridge.js';
 export * from './ITranslation.js';
 export * from './IFormCollaboration.js';
 export * from './ISharedDocument.js';

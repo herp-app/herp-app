@@ -7,8 +7,10 @@ export { ITEM_HID_TYPE, itemHidOf, newItemHid } from "./itemHid.js";
 export { decodeDataUri, isAppFileReference, isFileReference, isInlineFileReference } from "./fileReference.js";
 export { IDENTITY_PERMISSION_SCHEMA, OWN_ACTIONS, isAdministratorEntry, isAdministratorGrant, isIdentityEntry, isIdentityGrant, isOwnAction, ownActionOf, specialFlagSchema } from "./permissionSchema.js";
 export type { OwnAction } from "./permissionSchema.js";
+export { MOBILE_BRIDGE_MAX_MESSAGE_BYTES, MOBILE_BRIDGE_VERSION, MOBILE_OPEN_EXTERNAL_PROTOCOLS, MOBILE_SCREEN_KINDS, parseMobilePageMessage, parseMobileShellMessage } from "./mobileBridge.js";
 export { randomUuid } from "./randomUuid.js";
 export { DEFAULT_LABEL_FIELDS, defaultLabelOf } from "./defaultLabel.js";
+export { MOBILE_API_PATH, MOBILE_CONNECTION_MAX_BYTES, MOBILE_CONNECTION_MAX_NAME_LENGTH, MOBILE_CONNECTION_MAX_SSID_BYTES, MOBILE_CONNECTION_VERSION, MOBILE_PAGE_PATH, parseMobileConnection } from "./mobileConnection.js";
 
 export function stableStringify(value: unknown): string {
   const seen = new WeakSet<object>();
