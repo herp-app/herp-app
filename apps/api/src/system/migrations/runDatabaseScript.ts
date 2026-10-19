@@ -21,7 +21,10 @@ type DatabaseScript = (db: Mongoose.mongo.Db, stores: IDatabaseScriptStores) => 
  * @throws when the module has no default export function, or the script throws
  */
 export async function runDatabaseScript(scriptPath: string, db: Mongoose.mongo.Db): Promise<unknown> {
-    const module = await import(pathToFileURL(scriptPath).href) as { default?: unknown };
+    // The query makes every run load the file as it is on disk: ESM caches a module by its URL,
+    // so a script already imported by this process (a boot, an earlier on-demand run) would
+    // otherwise run its stale copy. The script's own imports keep their plain URLs and stay shared.
+    const module = await import(`${pathToFileURL(scriptPath).href}?run=${Date.now()}`) as { default?: unknown };
     if (typeof module.default !== "function") {
         throw new Error(`databaseScript ${scriptPath} has no default export function`);
     }
