@@ -2,8 +2,17 @@ import type { FastifyInstance } from "fastify";
 import type { IWorkflow } from "../../../system/workflows/Workflow.js";
 import type { JobStatus } from "../../../system/workflows/engine/types.js";
 import type { WorkflowTaskStatus } from "../../../system/workflows/tasks/WorkflowTaskService.js";
+import type { ExternalTriggerSource } from "../../../system/workflows/engine/WorkflowTriggerService.js";
+import { EXTERNAL_TRIGGER_NODE_TYPES } from "../../../system/workflows/engine/WorkflowTriggerService.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
+
+/**
+ * @file REST routes of workflows: configuration CRUD, node types, the phone app's mobile trigger
+ * cards, user tasks (inbox, task, submit), jobs (list, trace, cancel, resume) and external starts
+ * (`POST /api/workflows/:id/trigger` for manual, menu and mobile sources). Routes only call the
+ * workflow resolvers.
+ */
 
 /**
  * Workflow configuration CRUD on /api/workflows (gated by Workflow
@@ -11,6 +20,9 @@ import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
  * workflow engine and are not part of this route.
  */
 export function routeWorkflows(fastify: FastifyInstance) {
+
+    /** The `source` enum of the trigger routes: every external trigger source. */
+    const triggerSources = Object.keys(EXTERNAL_TRIGGER_NODE_TYPES);
 
     fastify.route<{ Querystring: { filter?: string } }>({
         method: "GET",
@@ -46,6 +58,25 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const data = await WorkflowResolver.getInstance().getNodeTypes(request.User);
+            reply.status(200).send(data);
+        },
+    });
+
+    // ── Phone home screen (static route before /:id) ───────────────────
+    // Self-scoped in WorkflowResolver: only the mobile triggers the caller
+    // may execute; no config permission involved.
+
+    fastify.route({
+        method: "GET",
+        url: "/api/workflows/mobile-triggers",
+        schema: {
+            description: "List the mobile triggers the caller may execute (phone home-screen cards)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().getMobileTriggers(request.User);
             reply.status(200).send(data);
         },
     });
@@ -293,14 +324,14 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
     });
 
-    // Manual trigger: start a job through the workflow's manual trigger
-    // node. Gated by the per-workflow execute permission, not the config
-    // permissions.
-    fastify.route<{ Params: { id: string }, Body: { data?: Record<string, unknown>; trigger?: string; source?: "manual" | "menu"; contentId?: string } | null }>({
+    // External trigger: start a job through the workflow's manual, menu or
+    // mobile trigger node. Gated by the per-workflow execute permission, not
+    // the config permissions.
+    fastify.route<{ Params: { id: string }, Body: { data?: Record<string, unknown>; trigger?: string; source?: ExternalTriggerSource; contentId?: string } | null }>({
         method: "POST",
         url: "/api/workflows/:id/trigger",
         schema: {
-            description: "Start a workflow via an external trigger (manual REST call or menu action button)",
+            description: "Start a workflow via an external trigger (manual REST call, menu action button or phone card)",
             tags: ["workflows"],
             response: 200,
             security: [{ "Authorization": [] }],
@@ -314,7 +345,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
                     trigger: { type: "string" },
                     // Trigger source; default "manual". "menu" additionally
                     // accepts the open record and enforces the entity gate.
-                    source: { type: "string", enum: ["manual", "menu"] },
+                    source: { type: "string", enum: triggerSources },
                     contentId: { type: "string" },
                 },
                 additionalProperties: false,
@@ -335,7 +366,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
 
     // Trigger metadata a button needs BEFORE firing (existence, entity
     // gate, disabled flag). Same execute-permission gate as the trigger.
-    fastify.route<{ Params: { id: string }, Querystring: { source?: "manual" | "menu"; trigger?: string; contentId?: string } }>({
+    fastify.route<{ Params: { id: string }, Querystring: { source?: ExternalTriggerSource; trigger?: string; contentId?: string } }>({
         method: "GET",
         url: "/api/workflows/:id/trigger-info",
         schema: {
@@ -347,7 +378,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
             querystring: {
                 type: "object",
                 properties: {
-                    source: { type: "string", enum: ["manual", "menu"] },
+                    source: { type: "string", enum: triggerSources },
                     trigger: { type: "string" },
                     // Record of the button's context — answers `alreadyRan`
                     // for once-per-record triggers.

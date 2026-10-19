@@ -1,6 +1,9 @@
 import type Workflow from "../system/workflows/Workflow.js";
 import type { IWorkflow } from "../system/workflows/Workflow.js";
 import type { ExternalTriggerSource } from "../system/workflows/engine/WorkflowTriggerService.js";
+import type { IMobileTrigger } from "herp-types";
+import type Role from "../system/user/Role.js";
+import type Permission from "../system/permissions/Permission.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse } from "../system/utils/query/IQuery.js";
@@ -9,7 +12,7 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import WorkflowSchema from "../system/workflows/WorkflowSchema.js";
 import WorkflowConfigService from "../system/workflows/WorkflowConfigService.js";
-import WorkflowTriggerService from "../system/workflows/engine/WorkflowTriggerService.js";
+import WorkflowTriggerService, { EXTERNAL_TRIGGER_NODE_TYPES } from "../system/workflows/engine/WorkflowTriggerService.js";
 import JobStore from "../system/workflows/engine/JobStore.js";
 import JobDocumentService from "../system/workflows/engine/JobDocumentService.js";
 import type { WorkflowJobDocument } from "../system/workflows/engine/JobDocumentService.js";
@@ -24,19 +27,28 @@ import BundleService from "../system/bundles/BundleService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import User from "../system/user/User.js";
 import EventLogResolver from "./EventLogResolver.js";
-import { WORKFLOW_NODE_TYPES } from "herp-types";
+
+/**
+ * @file Provider of workflows: CRUD on workflow configurations, the node-type descriptors for the
+ * designer (with populated config widgets), and everything gated by the per-workflow execute
+ * permission chain — starting a workflow, joining a job's live document and listing the mobile
+ * trigger cards of the phone app. The only place that registers execute permissions.
+ */
 
 const WORKFLOW_SCHEMA = "Workflow";
-/** Trigger node types a role can be granted `execute` on per trigger key. */
-const EXECUTE_TRIGGER_NODE_TYPES: ReadonlyArray<string> = [WORKFLOW_NODE_TYPES.triggerManual, WORKFLOW_NODE_TYPES.triggerMenu];
+/** Trigger node types a role can be granted `execute` on per trigger key —
+ *  every externally fired source. Manual, menu and mobile triggers share one
+ *  key namespace: equal keys share one permission. */
+const EXECUTE_TRIGGER_NODE_TYPES: ReadonlyArray<string> = Object.values(EXTERNAL_TRIGGER_NODE_TYPES);
 
 /**
  * Resolver for workflow configurations: CRUD on workflow documents, gated by
  * the `Workflow` permission (read/create/update/delete) and persisted via
  * migration through WorkflowConfigService.
  *
- * Job execution (trigger/claim/run) is the engine's concern and gets its own
- * resolver; this one only owns the config documents.
+ * It also gates everything behind the execute permission (starting a
+ * workflow, joining a job's document, listing mobile trigger cards); running
+ * jobs (claim/run) is the engine's concern.
  */
 class WorkflowResolver {
     private static instance: WorkflowResolver;
@@ -171,11 +183,85 @@ class WorkflowResolver {
         return { schema: await populateSchemaWidgets(new WorkflowSchema().getDefinition()) };
     }
 
-    /** Node type descriptors for the designer palette and forms. */
+    /**
+     * Node type descriptors for the designer palette and forms. The config
+     * schemas are populated like getWorkflowSchema: a `defaultInputWidget`
+     * hid (e.g. the mobile trigger's icon/color) only renders as its widget
+     * once it reaches the web as the widget object carrying `widgetType` —
+     * the workflow designer has no store that could resolve bare hids.
+     */
     public async getNodeTypes(user: User): Promise<IListResponse<INodeTypeDescriptor>> {
         await this._checkConfig(user, "read");
-        const data = NodeTypeService.getInstance().getNodeTypeDescriptors();
+        const data = await Promise.all(NodeTypeService.getInstance().getNodeTypeDescriptors().map(async descriptor =>
+            descriptor.configurationSchema
+                ? { ...descriptor, configurationSchema: await populateSchemaWidgets(descriptor.configurationSchema) }
+                : descriptor));
         return { data, length: data.length };
+    }
+
+    /**
+     * The phone's home-screen cards: every mobile trigger node the caller
+     * may execute (the per-workflow/per-key execute chain, see
+     * _checkExecute). Disabled workflows and workflows whose bundle does not
+     * resolve are skipped — one broken config must not empty every home
+     * screen. Sorted ungrouped first, then by group, then by label.
+     */
+    public async getMobileTriggers(user: User): Promise<IListResponse<IMobileTrigger>> {
+        const roles = await user.getRoles();
+        const data: IMobileTrigger[] = [];
+        for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
+            if (workflow.disabled || this._executeSchema(workflow) === undefined) continue;
+            for (const node of workflow.nodes) {
+                if (node.nodeType !== EXTERNAL_TRIGGER_NODE_TYPES.mobile) continue;
+                const key = this._nodeKey(node);
+                // Only list what the start path accepts: yml loaded at boot
+                // or via reload skips save-time key validation, so duplicate
+                // or ambiguous keys must not yield cards that fail or start
+                // a different node.
+                if (!this._startsNode(workflow, node.id, key)) continue;
+                const schema = this._executeSchema(workflow, key);
+                if (schema === undefined || !this._executePermission(workflow, schema, roles)) continue;
+                const config = (node.config ?? {}) as { description?: unknown; icon?: unknown; color?: unknown; group?: unknown };
+                const description = this._nonEmpty(config.description) ?? this._nonEmpty(workflow.description);
+                const icon = this._nonEmpty(config.icon) ?? this._nonEmpty(workflow.values.icon);
+                const color = this._nonEmpty(config.color);
+                const group = this._nonEmpty(config.group);
+                data.push({
+                    workflow: workflow._hid.toString(),
+                    ...(key ? { trigger: key } : {}),
+                    label: this._nonEmpty(node.label) ?? workflow.label,
+                    ...(description ? { description } : {}),
+                    ...(icon ? { icon } : {}),
+                    ...(color ? { color } : {}),
+                    ...(group ? { group } : {}),
+                });
+            }
+        }
+        data.sort((a, b) => {
+            if (a.group !== b.group) {
+                if (a.group === undefined) return -1;
+                if (b.group === undefined) return 1;
+                return a.group.localeCompare(b.group);
+            }
+            return a.label.localeCompare(b.label);
+        });
+        return { data, length: data.length };
+    }
+
+    /** Whether POST /:id/trigger with this key selects exactly this mobile trigger node. */
+    private _startsNode(workflow: Workflow, nodeId: string, key: string | undefined): boolean {
+        try {
+            return WorkflowTriggerService.getInstance().selectExternalTriggerNode(workflow, "mobile", key).id === nodeId;
+        } catch {
+            return false;
+        }
+    }
+
+    /** A trimmed non-empty string, undefined otherwise. */
+    private _nonEmpty(value: unknown): string | undefined {
+        if (typeof value !== "string") return undefined;
+        const trimmed = value.trim();
+        return trimmed.length > 0 ? trimmed : undefined;
     }
 
     // ── Job administration ─────────────────────────────────────────────
@@ -377,19 +463,34 @@ class WorkflowResolver {
      * workflow, a grant including the key segment only that one trigger.
      */
     private async _checkExecute(user: User, workflow: Workflow, triggerKey?: string): Promise<void> {
-        const bundle = BundleService.getInstance().getBundleById(workflow.bundle.toString());
-        if (!bundle) throw new Error(`Bundle ${workflow.bundle} of workflow ${workflow.name} not found`);
+        const schema = this._executeSchema(workflow, triggerKey);
+        if (schema === undefined) throw new Error(`Bundle ${workflow.bundle} of workflow ${workflow.name} not found`);
         const roles = await user.getRoles();
-        const schema = `Workflow__${bundle.name}__${workflow.name}${triggerKey ? `__${triggerKey}` : ""}`;
-        PermissionService.getInstance().checkPermission(
-            PermissionService.getInstance().createPermission({
-                label: `Permission to execute the workflow ${workflow.name}`,
-                type: "allow",
-                schema,
-                actions: ["execute"],
-            }),
-            roles,
-        );
+        PermissionService.getInstance().checkPermission(this._createExecutePermission(workflow, schema), roles);
+    }
+
+    /** Synchronous variant of _checkExecute for lists: roles loaded once by
+     *  the caller, no throw. */
+    private _executePermission(workflow: Workflow, schema: string, roles: Array<Role>): boolean {
+        return PermissionService.getInstance().permission(this._createExecutePermission(workflow, schema), roles).hasAccess();
+    }
+
+    private _createExecutePermission(workflow: Workflow, schema: string): Permission {
+        return PermissionService.getInstance().createPermission({
+            label: `Permission to execute the workflow ${workflow.name}`,
+            type: "allow",
+            schema,
+            actions: ["execute"],
+        });
+    }
+
+    /** The execute permission schema of a workflow trigger
+     *  (`Workflow__<bundle>__<name>[__<triggerKey>]`); undefined when the
+     *  workflow's bundle does not resolve. */
+    private _executeSchema(workflow: Workflow, triggerKey?: string): string | undefined {
+        const bundle = BundleService.getInstance().getBundleById(workflow.bundle.toString());
+        if (!bundle) return undefined;
+        return `${WORKFLOW_SCHEMA}__${bundle.name}__${workflow.name}${triggerKey ? `__${triggerKey}` : ""}`;
     }
 }
 

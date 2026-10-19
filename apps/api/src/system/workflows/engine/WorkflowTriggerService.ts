@@ -14,8 +14,6 @@ import { resolveContextValue } from "herp-context";
 import { Cron } from "croner";
 import { resolveExpressionsDeep } from "./JobContext.js";
 import EventLogService from "../../eventLogs/EventLogService.js";
-import PermissionService from "../../permissions/PermissionService.js";
-import BundleService from "../../bundles/BundleService.js";
 import WorkflowConfigService from "../WorkflowConfigService.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
 import { SCHEDULED_QUERY_DEFAULT_LIMIT } from "./nodes/ScheduledQueryTrigger.js";
@@ -31,18 +29,27 @@ import UserService from "../../user/UserService.js";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
 import { consoleError } from "../../utils/helper.js";
 
+/**
+ * @file Turns trigger occurrences into workflow jobs: content events from the EventLog bus,
+ * schedules, and external starts (manual, menu and mobile triggers, selected by source and key).
+ * It only creates jobs under the workflow's concurrency policy; permissions are checked by
+ * WorkflowResolver, execution belongs to the runners.
+ */
+
 const CONTENT_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerContentEvent;
-const MANUAL_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerManual;
-const MENU_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerMenu;
 const CRON_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerCron;
 const SCHEDULED_QUERY_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerScheduledQuery;
 
 /** Explicitly fired trigger sources sharing the selection/payload contract
- *  of `triggerExternal`. Later members: bulk, webhook, mobile. */
-export type ExternalTriggerSource = "manual" | "menu";
-const EXTERNAL_TRIGGER_NODE_TYPES: Record<ExternalTriggerSource, string> = {
-    manual: MANUAL_TRIGGER_ID,
-    menu: MENU_TRIGGER_ID,
+ *  of `triggerExternal`. Later members: bulk, webhook. */
+export type ExternalTriggerSource = "manual" | "menu" | "mobile";
+/** Node type each external source selects. Single source of the external
+ *  trigger set: WorkflowResolver derives the keyed execute permissions from
+ *  it, the trigger routes their `source` enums. */
+export const EXTERNAL_TRIGGER_NODE_TYPES: Readonly<Record<ExternalTriggerSource, string>> = {
+    manual: WORKFLOW_NODE_TYPES.triggerManual,
+    menu: WORKFLOW_NODE_TYPES.triggerMenu,
+    mobile: WORKFLOW_NODE_TYPES.triggerMobile,
 };
 
 /**
@@ -79,15 +86,8 @@ class WorkflowTriggerService {
                 consoleError("WorkflowTriggerService: content event handling failed", e));
         });
 
-        // Per-workflow execute permission (plan decision #5) for every
-        // workflow with a manual trigger, so roles can be granted the button
-        // without the admin-only config permissions. Workflows created at
-        // runtime register theirs via registerExecutePermission().
-        for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
-            if (workflow.nodes.some(n => n.nodeType === MANUAL_TRIGGER_ID || n.nodeType === MENU_TRIGGER_ID)) {
-                this.registerExecutePermission(workflow);
-            }
-        }
+        // The per-workflow execute permissions of the external triggers are
+        // registered by WorkflowResolver (permissions live in resolvers only).
 
         this.syncScheduledTriggers();
     }
@@ -351,34 +351,6 @@ class WorkflowTriggerService {
         return undefined;
     }
 
-    public registerExecutePermission(workflow: Workflow): void {
-        const bundle = BundleService.getInstance().getBundleById(workflow.bundle.toString());
-        const permissionService = PermissionService.getInstance();
-        const base = `Workflow__${bundle.name}__${workflow.name}`;
-        permissionService.register(permissionService.createPermission({
-            label: `Permission to execute the workflow ${workflow.name}`,
-            type: "allow",
-            schema: base,
-            actions: ["execute"],
-        }));
-        // Keyed variants: grantable per trigger — a role holding only the
-        // keyed permission may fire exactly that trigger (prefix chain,
-        // never granted automatically).
-        const externalTypes = Object.values(EXTERNAL_TRIGGER_NODE_TYPES) as string[];
-        for (const node of workflow.nodes) {
-            if (!externalTypes.includes(node.nodeType)) continue;
-            const raw = ((node.config ?? {}) as { key?: unknown }).key;
-            const key = typeof raw === "string" ? raw.trim() : "";
-            if (!key) continue;
-            permissionService.register(permissionService.createPermission({
-                label: `Permission to execute the "${key}" trigger of the workflow ${workflow.name}`,
-                type: "allow",
-                schema: `${base}__${key}`,
-                actions: ["execute"],
-            }));
-        }
-    }
-
     private async _onContentEvent(event: EventLog): Promise<void> {
         const [, bundleName, entityName, contentHid] = event.values.source;
         const data = (event.values.payload?.data ?? {}) as Record<string, unknown>;
@@ -427,9 +399,9 @@ class WorkflowTriggerService {
 
     /**
      * Shared entry of all explicitly fired trigger sources (REST manual call,
-     * menu action button; later: bulk, webhook, mobile). Selects the source's
-     * trigger node by `key`, validates the source-specific payload (menu:
-     * the entity gate) and creates the job.
+     * menu action button, phone home-screen card; later: bulk, webhook).
+     * Selects the source's trigger node by `key`, validates the
+     * source-specific payload (menu: the entity gate) and creates the job.
      */
     public async triggerExternal(args: {
         workflow: Workflow;

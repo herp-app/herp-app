@@ -29,8 +29,15 @@ import { WhileNode } from "./nodes/WhileNode.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
 import { ManualTrigger } from "./nodes/ManualTrigger.js";
 import { MenuTrigger } from "./nodes/MenuTrigger.js";
+import { MobileTrigger } from "./nodes/MobileTrigger.js";
 import { CronTrigger } from "./nodes/CronTrigger.js";
 import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
+
+/**
+ * @file Registry of workflow node types: the core types (triggers incl. the mobile trigger, data,
+ * flow and utility nodes) register at init, apps add theirs through the same `register()` call;
+ * the designer reads their descriptors via `GET /api/workflows/nodeTypes`.
+ */
 
 /**
  * Registry of executable node types. Core types register here at init;
@@ -56,6 +63,7 @@ class NodeTypeService {
             new ContentEventTrigger(),
             new ManualTrigger(),
             new MenuTrigger(),
+            new MobileTrigger(),
             new CronTrigger(),
             new ScheduledQueryTrigger(),
             new DebugNode(),

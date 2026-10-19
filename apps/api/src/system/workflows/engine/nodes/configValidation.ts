@@ -5,6 +5,12 @@ import EntityService from "../../../entities/EntityService.js";
 import { parseConditions } from "./conditions.js";
 
 /**
+ * @file Save-time validation helpers shared by node types' `validateConfig`: checkable names,
+ * conditions, and the keyed-trigger rule (unique keys per trigger type, at most one keyless
+ * trigger) used by manual, menu and mobile triggers.
+ */
+
+/**
  * Shared save-time validation helpers for `WorkflowNodeType.validateConfig`
  * implementations. All checks reject BEFORE persisting so a typo surfaces at
  * save time instead of as a runtime node failure; the runtime keeps enforcing
@@ -51,7 +57,7 @@ export function validateEntityBinding(workflow: Workflow, node: IWorkflowNode): 
 }
 
 /**
- * Keyed-trigger gate (manual + menu): several triggers of one type are only
+ * Keyed-trigger gate (manual, menu, mobile): several triggers of one type are only
  * addressable via distinct `config.key` values (REST passes the key as
  * `trigger`, menu actions store it on the action). Rejects duplicate
  * non-empty keys (reported at the later node of a pair) and any keyless
