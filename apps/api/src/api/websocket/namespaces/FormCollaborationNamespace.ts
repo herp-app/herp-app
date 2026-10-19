@@ -1,4 +1,5 @@
-import type { FormCollaborationEventsClient, FormCollaborationEventsServer, IPatchClient } from "herp-types";
+import type { FormCollaborationEventsClient, FormCollaborationEventsServer, IPatchClient, ISyncDocumentPresent } from "herp-types";
+import type { ISyncDocumentServer } from "../../../system/sharedDocument/SharedDocumentInstance.js";
 import NamespaceSocket from "../NamespaceSocket.js";
 import { Socket } from "socket.io";
 import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver.js";
@@ -9,13 +10,18 @@ import PermissionError from "../../../system/permissions/PermissionError.js";
  * @file Socket namespace `/formCollaboration/*`: live collaboration on one form (a record or a
  * workflow task) through a SharedDocument room resolved by FormCollaborationResolver. Holds the
  * client's `document-default` until the room is resolved, so a reconnecting client's re-seed is
- * not dropped before the listener exists.
+ * not dropped before the listener exists. Several sockets of the same user (a phone and a desktop
+ * on one task) share one SharedDocumentUser: a disconnect removes only its own socket's listeners,
+ * and only the user's last socket leaves the document.
  */
 
 /**
  * Form collaboration rooms under `/formCollaboration/*` (see the file comment).
  */
 export default class FormCollaborationNamespace extends NamespaceSocket<FormCollaborationEventsServer, FormCollaborationEventsClient> {
+
+    /** Open sockets per `<roomName>:<userHid>` — see the file comment. */
+    private _participantCounts = new Map<string, number>();
 
     constructor(ws) {
         // A client re-seeds its room with document-default right on every (re)connect.
@@ -29,6 +35,7 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
         if (!socket.User) {
             return;
         }
+        const participantKey = `${roomName}:${socket.User._hid.toString()}`;
 
 
         FormCollaborationResolver.getInstance().getCollaboration({
@@ -53,22 +60,26 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
             this._releaseHeldEvents(socket);
 
             return room.join(socket.User).then(userDoc => {
+                this._participantCounts.set(participantKey, (this._participantCounts.get(participantKey) ?? 0) + 1);
+
                 const initialDocument = userDoc.getDocument();
                 socket.emit("document-init", {version: userDoc.version, document: initialDocument ?? {}});
-        
-                userDoc.onChange((patch) => {
+
+                // Kept by reference: the user's other sockets share this userDoc, so a
+                // disconnect takes off exactly these.
+                const onChange = () => {
                     socket.emit("document-patch", userDoc.patchHistory[userDoc.patchHistory.length - 1]);
-                });
-                
-                userDoc.onSync((sync) => {
+                };
+                const onSync = (sync: ISyncDocumentServer) => {
                     socket.emit("sync-2", sync);
-                });
-        
-        
-                userDoc.onPresentChange((users) => {
+                };
+                const onPresentChange = (users: ISyncDocumentPresent[]) => {
                     socket.emit("presence-update", users);
-                });
-        
+                };
+                userDoc.onChange(onChange);
+                userDoc.onSync(onSync);
+                userDoc.onPresentChange(onPresentChange);
+
                 userDoc.pingPresent();
 
                 // Explicitly emit current presence to the joining socket.
@@ -111,10 +122,20 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
         
                 // Disconnecting
                 socket.on("disconnect", async (reason, details) => {
-                    if (userDoc) {
+                    userDoc.offChange(onChange);
+                    userDoc.offSync(onSync);
+                    userDoc.offPresentChange(onPresentChange);
+
+                    const remaining = (this._participantCounts.get(participantKey) ?? 1) - 1;
+                    if (remaining > 0) {
+                        // Another device of the same user is still in the room — leaving
+                        // now would cut it off from every patch until it reconnects.
+                        this._participantCounts.set(participantKey, remaining);
+                    } else {
+                        this._participantCounts.delete(participantKey);
                         userDoc.leave();
                     }
-        
+
                     // Check if document is without connection => remove
                     if (socket.nsp.sockets.size <= 0) {
                         // remove room data from memory

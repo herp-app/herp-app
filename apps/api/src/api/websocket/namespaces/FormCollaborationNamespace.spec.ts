@@ -15,8 +15,8 @@ import * as Configs from "../../../serverconfig/index.js";
 
 /**
  * @file Unit tests of FormCollaborationNamespace with mocked sockets: connection and room join,
- * patch handling, loop detection, disconnect cleanup, error handling, and a client that re-seeds
- * the room with `document-default` right on connect.
+ * patch handling, loop detection, disconnect cleanup (also with two devices of one user), error
+ * handling, and a client that re-seeds the room with `document-default` right on connect.
  */
 
 // ---- Mock Socket.io ----
@@ -354,6 +354,23 @@ describe("FormCollaborationNamespace", () => {
 
             const collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
             expect(collaboration.users.size).toBe(2);
+        });
+
+
+        it("does not re-sync the first device when a second device of the same user joins", async () => {
+            const user = createUser();
+            const collaborationId = getCollaborationId();
+            const socketsMap = new Map();
+
+            const phone = await connectSocket(mockServer, user, collaborationId, socketsMap);
+            phone.triggerEvent("document-default", testDocument);
+            await settle();
+            phone.emittedEvents = [];
+
+            const desktop = await connectSocket(mockServer, user, collaborationId, socketsMap);
+
+            expect(desktop.getEmitted("document-init")).toHaveLength(1);
+            expect(phone.getEmitted("sync-2")).toHaveLength(0);
         });
 
 
@@ -735,6 +752,59 @@ describe("FormCollaborationNamespace", () => {
             await socket2.triggerEvent("disconnect", "transport close");
 
             expect(FormCollaborationService.getInstance().getCollaboration(collaborationId)).toBeUndefined();
+        });
+
+
+        it("keeps the other device of the same user live when one disconnects", async () => {
+            const user = createUser();
+            const collaborationId = getCollaborationId();
+            const socketsMap = new Map();
+
+            const phone = await connectSocket(mockServer, user, collaborationId, socketsMap);
+            const desktop = await connectSocket(mockServer, user, collaborationId, socketsMap);
+            phone.triggerEvent("document-default", testDocument);
+            await settle();
+
+            const phoneKey = socketsMap.keys().next().value;
+            socketsMap.delete(phoneKey);
+            await phone.triggerEvent("disconnect", "transport close");
+
+            const collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
+            expect(collaboration.users.size).toBe(1);
+
+            phone.emittedEvents = [];
+            desktop.emittedEvents = [];
+            desktop.triggerEvent("document-patch", {
+                fromVersion: 0,
+                toVersion: 1,
+                operations: [{ op: "replace", path: "/renderedFields/title/value", value: "From desktop" }],
+            });
+            await settle();
+
+            expect(desktop.getEmitted("document-patch")).toHaveLength(1);
+            expect(phone.getEmitted("document-patch")).toHaveLength(0);
+        });
+
+
+        it("leaves the document once the last device of the user disconnects", async () => {
+            const owner = createUser();
+            const other = createUser();
+            const collaborationId = getCollaborationId();
+            const socketsMap = new Map();
+
+            const phone = await connectSocket(mockServer, owner, collaborationId, socketsMap);
+            const desktop = await connectSocket(mockServer, owner, collaborationId, socketsMap);
+            await connectSocket(mockServer, other, collaborationId, socketsMap);
+            const [phoneKey, desktopKey] = [...socketsMap.keys()];
+
+            socketsMap.delete(phoneKey);
+            await phone.triggerEvent("disconnect", "transport close");
+            socketsMap.delete(desktopKey);
+            await desktop.triggerEvent("disconnect", "transport close");
+
+            const collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
+            expect(collaboration.users.has(owner._hid.toString())).toBe(false);
+            expect(collaboration.users.size).toBe(1);
         });
 
 

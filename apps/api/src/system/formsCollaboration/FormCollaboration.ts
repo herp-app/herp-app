@@ -8,6 +8,11 @@ import FormCollaborationDataSchema from "./FormCollaborationDataSchema.js";
 import FormCollaborationUser from "./FormCollaborationUser.js";
 import type HerpId from "../utils/idProvider/IdProvider.js";
 
+/**
+ * @file One live form collaboration room: a SharedDocumentInstance over the form's field states,
+ * scoped to a bundle/entity, with the content permissions and the record ownership every
+ * participant's changes are judged by. A user joins once, however many devices they connect.
+ */
 
 
 export default class FormCollaboration extends SharedDocumentInstance<IFormCollaborationData, FormCollaborationUser> {
@@ -95,7 +100,14 @@ export default class FormCollaboration extends SharedDocumentInstance<IFormColla
     }
 
     public async join(user: User) {
+        // A further socket of a user already in the room (a second device) shares the user's
+        // document as it is: re-syncing it would send sync-2 to the other device and drop the
+        // edits it has not seen acknowledged yet.
+        const alreadyJoined = this.users.has(user._hid.toString());
         const userDoc = await super.join(user);
+        if (alreadyJoined) {
+            return userDoc;
+        }
         userDoc.loadContentPermissions({
             changePermission: this.permissionContentChange,
             readPermission: this.permissionContentRead,

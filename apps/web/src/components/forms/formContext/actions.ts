@@ -17,7 +17,14 @@ import {
     collaboratorsAtom,
     presenceAtom,
     localEditAtAtom,
+    ownFocusPathAtom,
 } from './atoms';
+
+/**
+ * @file Write-only jotai action atoms of the form state: value, block, error, focus and
+ * multiple-item edits, and the merge of collaboration snapshots (setRenderedFieldsActionAtom),
+ * which never rewinds what this client is editing right now.
+ */
 
 // ── Action payload types ──────────────────────────────────────────────
 
@@ -347,19 +354,26 @@ export const setFocusActionAtom = atom(null, (get, set, p: { formId: FormId; fie
     if (!meta) return;
     const userId = p.userId ?? meta.user._hid;
     const nextPath = p.fieldPath.length > 0 ? p.fieldPath.join(".") : "";
+    const local = userId === meta.user._hid;
 
-    // Find current focused field for this user, if any
-    const paths = get(fieldPathsAtom)[p.formId] ?? [];
+    // This client's focus comes from its own bookkeeping: a marker of our user id
+    // may be the same user's other device, whose focus is not ours to move.
     let currentPath: string | null = null;
-    for (const fp of paths) {
-        const fs = get(fieldStateAtomFamily(fieldKey(p.formId, fp)));
-        if (fs?.focus.some(f => f.userId === userId)) {
-            currentPath = fp;
-            break;
+    if (local) {
+        currentPath = get(ownFocusPathAtom)[p.formId] || null;
+    } else {
+        const paths = get(fieldPathsAtom)[p.formId] ?? [];
+        for (const fp of paths) {
+            const fs = get(fieldStateAtomFamily(fieldKey(p.formId, fp)));
+            if (fs?.focus.some(f => f.userId === userId)) {
+                currentPath = fp;
+                break;
+            }
         }
     }
 
-    if (currentPath === nextPath) return;
+    if ((currentPath ?? "") === nextPath) return;
+    if (local) set(ownFocusPathAtom, { ...get(ownFocusPathAtom), [p.formId]: nextPath });
 
     // Remove focus from old
     if (currentPath) {
@@ -375,7 +389,8 @@ export const setFocusActionAtom = atom(null, (get, set, p: { formId: FormId; fie
     if (nextPath) {
         const newKey = fieldKey(p.formId, nextPath);
         const next = get(fieldStateAtomFamily(newKey));
-        if (next) {
+        // The same user's other device may already hold a marker here.
+        if (next && !next.focus.some(f => f.userId === userId)) {
             set(fieldStateAtomFamily(newKey), { ...next, focus: [...next.focus, { userId }] });
         }
     }
@@ -553,6 +568,7 @@ export const setRenderedFieldsActionAtom = atom(null, (get, set, p: { formId: Fo
         const oldPaths = get(fieldPathsAtom)[p.formId] ?? [];
         const incomingPaths = Object.keys(p.renderedFields);
         const localEditAt = get(localEditAtAtom);
+        const ownFocusPath = get(ownFocusPathAtom)[p.formId] ?? "";
         const now = Date.now();
 
         // For each incoming field, compare and update only if different. The
@@ -563,14 +579,16 @@ export const setRenderedFieldsActionAtom = atom(null, (get, set, p: { formId: Fo
             const prev = get(fieldStateAtomFamily(key));
             let next = p.renderedFields[fieldName];
 
-            // The guard reads LOCAL knowledge only — our own focus as the store
-            // holds it, and the time of our last write. The incoming snapshot is
+            // The guard reads LOCAL knowledge only — the field this client holds
+            // focus in, and the time of our last write. The incoming snapshot is
             // not trusted for it: after a resync (sync-2) the server copy may
             // lack our focus entry (its patch was still in flight and got
             // dropped), and a guard keyed on the snapshot would switch off for
             // the rest of the session — every echo then overwrote the typed
-            // text, one surviving character per round trip.
-            const ownFocus = !!prev?.focus?.some(f => f.userId === meta.user._hid);
+            // text, one surviving character per round trip. Nor are the synced
+            // focus markers: they name the user, so the same user typing on a
+            // second device would read as our focus and block its every value.
+            const ownFocus = ownFocusPath !== "" && fieldName === ownFocusPath;
             const recentlyEdited = (localEditAt[key] ?? 0) > now - LOCAL_EDIT_GRACE_MS;
             if (prev && next && (ownFocus || recentlyEdited)) {
                 // The local value stays, and so does the local knowledge that it was changed:
@@ -640,6 +658,10 @@ export const cleanupFormActionAtom = atom(null, (_get, set, p: { formId: FormId 
             for (const path of paths) delete rest[fieldKey(p.formId, path)];
             return rest;
         });
+        const { [p.formId]: _removed, ...rest } = prev;
+        return rest;
+    });
+    set(ownFocusPathAtom, (prev) => {
         const { [p.formId]: _removed, ...rest } = prev;
         return rest;
     });

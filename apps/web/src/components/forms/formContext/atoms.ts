@@ -4,6 +4,12 @@ import React from 'react';
 import { atom } from 'jotai';
 import { atomFamily } from 'jotai/utils';
 
+/**
+ * @file Jotai atoms of the form state: per-form meta, field paths, collaborators and presence,
+ * one atom per field state, and the local-only bookkeeping (last local write, own focus) that
+ * protects what this client is editing from late collaboration snapshots.
+ */
+
 // ── Types ─────────────────────────────────────────────────────────────
 
 export type FormId = string;
@@ -49,6 +55,13 @@ export const fieldKey = (formId: FormId, fieldPath: string): string => `${formId
  *  typed (see setRenderedFieldsActionAtom). */
 export const localEditAtAtom = atom<Record<string, number>>({});
 localEditAtAtom.debugLabel = 'Form:localEditAt';
+
+/** Per form, the field path THIS client holds focus in ("" = none). Local
+ *  bookkeeping only — the synced `focus` markers name the user, and the same
+ *  user on a second device carries the same id, so a marker cannot tell this
+ *  client's focus from the other device's (see setRenderedFieldsActionAtom). */
+export const ownFocusPathAtom = atom<Record<FormId, string>>({});
+ownFocusPathAtom.debugLabel = 'Form:ownFocusPath';
 
 /** Per-field state. Each (formId, fieldPath) gets its own atom -- keystrokes on one
  *  field only re-render consumers of THAT field. */

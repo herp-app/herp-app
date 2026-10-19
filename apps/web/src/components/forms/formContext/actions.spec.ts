@@ -35,6 +35,12 @@ import {
     LOCAL_EDIT_GRACE_MS,
 } from './actions';
 
+/**
+ * @file Specs of the form action atoms: value/block/error/focus edits, multiple items, and how
+ * collaboration snapshots merge with what this client is editing — including the same user on
+ * a second device, whose focus markers carry the same user id.
+ */
+
 // ── Test fixtures ─────────────────────────────────────────────────────
 
 const FORM_ID = 'test-form';
@@ -278,6 +284,26 @@ describe('FormContext action atoms', () => {
             store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: [] });
 
             expect(readField(store, 'title')?.focus).toEqual([]);
+        });
+
+        it('leaves the marker of the same user on another device where it is', () => {
+            seedTestForm(store, {
+                title: makeField({ focus: [{ userId: USER_ID }] }),
+                amount: makeField({ schemaPath: ['amount'] }),
+            });
+
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: ['amount'] });
+
+            expect(readField(store, 'title')?.focus).toEqual([{ userId: USER_ID }]);
+            expect(readField(store, 'amount')?.focus).toEqual([{ userId: USER_ID }]);
+        });
+
+        it('does not add a second marker where the same user on another device already focuses', () => {
+            seedTestForm(store, { title: makeField({ focus: [{ userId: USER_ID }] }) });
+
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+
+            expect(readField(store, 'title')?.focus).toEqual([{ userId: USER_ID }]);
         });
     });
 
@@ -620,6 +646,21 @@ describe('FormContext action atoms', () => {
 
             store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: [] });
             expect(readField(store, 'title')?.focus).toEqual([{ userId: OTHER }]);
+        });
+
+        it('applies the values the same user types on another device', () => {
+            // The other device's focus marker carries our user id — it is not our focus.
+            store.set(setRenderedFieldsActionAtom, { formId: FORM_ID, renderedFields: remote('old', [{ userId: USER_ID }]), collaborators: [] });
+            store.set(setRenderedFieldsActionAtom, { formId: FORM_ID, renderedFields: remote('hello', [{ userId: USER_ID }]), collaborators: [] });
+
+            expect(readField(store, 'title')?.value).toBe('hello');
+        });
+
+        it('drops the marker of the same user once the other device blurs', () => {
+            store.set(setRenderedFieldsActionAtom, { formId: FORM_ID, renderedFields: remote('hello', [{ userId: USER_ID }]), collaborators: [] });
+            store.set(setRenderedFieldsActionAtom, { formId: FORM_ID, renderedFields: remote('hello'), collaborators: [] });
+
+            expect(readField(store, 'title')?.focus).toEqual([]);
         });
 
         it('does not record a local edit for a value replayed on behalf of another user', () => {
