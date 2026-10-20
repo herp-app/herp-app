@@ -8,10 +8,16 @@ import FilterService from "../filters/FilterService.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { consoleError, consoleLog } from "../utils/helper.js";
 import { getSearchEngine } from "./SearchEngineFactory.js";
-import { eventToContentChange } from "../versions/eventToContentChange.js";
+import { eventToContentTarget } from "../versions/eventToContentChange.js";
 import { buildIndexSchema, buildSearchDocument, dateFieldPaths, indexNameFor, parseContentHid, searchTypeFor } from "./searchDocument.js";
 import ReferenceGraphService from "./ReferenceGraphService.js";
 import ReindexService from "./ReindexService.js";
+
+/**
+ * @file The search indexer: follows the content bus and keeps each search-enabled entity's
+ * index in step with its records and the records that inline them, and defines the indexes
+ * eagerly. See the class comment for queueing and retries.
+ */
 
 interface ContentChange {
     action: string;
@@ -152,12 +158,14 @@ export default class IndexerService {
         }
     }
 
+    // Every write reaches the index, one that asked for no version too: `skipVersion` only keeps
+    // it out of the record's history (see IContentEvent.skipVersion).
     private readonly _handler = (event: EventLog): void => {
-        const change = eventToContentChange(event);
-        if (!change) {
+        const target = eventToContentTarget(event);
+        if (!target) {
             return;
         }
-        this._enqueue({ action: change.action, hid: change.parentHid });
+        this._enqueue({ action: target.action, hid: target.parentHid });
     };
 
     private _enqueue(change: ContentChange): void {

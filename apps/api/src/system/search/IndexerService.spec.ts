@@ -3,6 +3,12 @@ import type { ISchemaSearchConfig } from "herp-types";
 import type { SearchEngine, SearchIndexSchema, SearchQuery, SearchResult } from "./SearchEngine.js";
 import type { SearchEnabledType } from "./ReindexService.js";
 
+/**
+ * @file Unit tests of IndexerService: eager index definition per search-enabled type (boot,
+ * unreachable engine, a failing type, entity config writes, on demand) and which content events
+ * reach the indexing queue.
+ */
+
 type Listener = (event: unknown) => void;
 type OnCall = { source: string[]; actions: string[]; callback: Listener };
 
@@ -147,5 +153,32 @@ describe("IndexerService eager indexes", () => {
         engine.refuse.add(indexNameFor("sales", "order"));
         expect(await indexer.ensureIndexFor("sales", "order")).toBe(false);
         expect(engine.defined).toEqual([indexNameFor("crm", "customer")]);
+    });
+});
+
+describe("IndexerService content events", () => {
+    type QueuedChange = { action: string; hid: string };
+    const contentEvent = (data: Record<string, unknown>) => ({
+        action: "update",
+        source: ["content", "crm", "customer", "Content__crm__customer.1"],
+        payload: { content: "Content__crm__customer.1", data },
+    });
+
+    // skipVersion keeps bookkeeping a workflow writes back out of the record's HISTORY; the record
+    // still changed, and its search document must follow (it used to be skipped like the version).
+    it("queues a write that asked for no version like any other", () => {
+        const { indexer } = setup([type("crm", "customer")]);
+        indexer.init();
+        const enqueue = jest.spyOn(indexer as unknown as { _enqueue: (change: QueuedChange) => void }, "_enqueue")
+            .mockImplementation(() => undefined);
+        const contentListener = onCalls.find((c) => c.source[0] === "content");
+
+        contentListener!.callback(contentEvent({ before: { total: 1 }, after: { total: 2 }, skipVersion: true }));
+        contentListener!.callback(contentEvent({ before: { total: 2 }, after: { total: 3 } }));
+
+        expect(enqueue.mock.calls).toEqual([
+            [{ action: "update", hid: "Content__crm__customer.1" }],
+            [{ action: "update", hid: "Content__crm__customer.1" }],
+        ]);
     });
 });
