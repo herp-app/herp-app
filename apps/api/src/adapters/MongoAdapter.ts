@@ -10,6 +10,7 @@ import _ from 'lodash';
 import HerpId from '../system/utils/idProvider/IdProvider.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import DataError from '../system/systemLogMessages/DataError.js';
+import UniqueViolationError from '../system/systemLogMessages/UniqueViolationError.js';
 import type { IFieldWithSubFields } from '../system/schemas/ISchema.js';
 import FieldReference from '../system/fields/fields/FieldReference.js';
 import FieldAsset from '../system/fields/fields/FieldAsset.js';
@@ -22,6 +23,14 @@ import FieldReferenceBackwards from '../system/fields/fields/FieldReferenceBackw
 import type { Populate } from '../system/schemas/Population.js';
 import type { StorageAdapter } from './StorageAdapter.js';
 import { timed } from '../system/utils/requestTiming.js';
+
+/**
+ * @file The MongoDB storage adapter (mongoose): turns herp schemas into models and indexes,
+ * converts hids and built filters into Mongo ids and queries, populates references, and reads
+ * and writes records on the main or the versions store. Database failures that are the
+ * client's leave it typed: a missing record as NotFoundError (404), a taken unique value as
+ * UniqueViolationError (409).
+ */
 
 /** One storage index a field asked for (IField.index / IField.unique), collected while converting a schema. */
 interface IStorageIndexSpec {
@@ -65,6 +74,20 @@ function isOperatorCondition(value: unknown): boolean {
  */
 function withoutIdLeftovers(value: IValues): IValues {
     return deepOmit(value, ["_id", "_hid"], (key, condition) => !(key === "_id" && isOperatorCondition(condition)));
+}
+
+/**
+ * A write's duplicate-key error (Mongo's E11000: a unique index already holds the value) as the
+ * typed {@link UniqueViolationError}; undefined for any other error. The index's key pattern
+ * names the fields, the record identity by its herp name `_hid`.
+ */
+function uniqueViolationOf(error: unknown, collectionName: string): UniqueViolationError | undefined {
+    if (typeof error !== "object" || error === null || (error as { code?: unknown }).code !== 11000) {
+        return undefined;
+    }
+    const keyPattern = (error as { keyPattern?: Record<string, unknown> }).keyPattern ?? {};
+    const fields = Object.keys(keyPattern).map((path) => path === "_id" ? "_hid" : path);
+    return new UniqueViolationError({ collection: collectionName, fields, source: "MongoAdapter" });
 }
 
 /** The BSON type alias of a mongoose schema type — what a partial unique index filters on. */
@@ -780,7 +803,7 @@ class MongoAdapter implements StorageAdapter {
                 result = (await this._populate([result], collectionName, populate))[0];
             }
             if (result === undefined || result === null) {
-                throw new NotFoundError({ message: `No content found for this request: ${collectionName} and id: ${id}` });
+                throw this._notFound(collectionName, id);
             }
             return this._removeMongoId(result);
         }
@@ -795,7 +818,7 @@ class MongoAdapter implements StorageAdapter {
         }
         
         if (result === null) {
-            throw new NotFoundError({ message: `No content found for this request: ${collectionName} and id: ${id}` });
+            throw this._notFound(collectionName, id);
         }
 
         return this._removeMongoId(result);
@@ -976,10 +999,24 @@ class MongoAdapter implements StorageAdapter {
         // transforms _hid to _id
         let data = this._addMongoId(baseCollection);
 
-        const resultOfCreation = await timed("db", () => selectedModel.create(data));
+        const resultOfCreation = await this._guardUnique(collectionName, () => timed("db", () => selectedModel.create(data)));
 
         const resultWithoutId = this._removeMongoId(resultOfCreation.toObject<IValues>());
         return resultWithoutId;
+    }
+
+    /** Runs a write, raising a unique-index refusal as {@link UniqueViolationError} (see uniqueViolationOf). */
+    private async _guardUnique<T>(collectionName: string, write: () => Promise<T>): Promise<T> {
+        try {
+            return await write();
+        } catch (error) {
+            throw uniqueViolationOf(error, collectionName) ?? error;
+        }
+    }
+
+    /** The error of a read or write whose record does not exist — the same for each of them. */
+    private _notFound(collectionName: string, id: string): NotFoundError {
+        return new NotFoundError({ message: `No content found for this request: ${collectionName} and id: ${id}` });
     }
 
     /**
@@ -994,8 +1031,13 @@ class MongoAdapter implements StorageAdapter {
         const selectedModel = this._models.get(collectionName);
         let dataToUpdate = this._addMongoId(baseCollection);
 
-        const resultOfUpdate = await timed("db", () => selectedModel.findOneAndReplace({_id: {$eq: this._convertToMongoId(id)}}, dataToUpdate, { overwrite: true, new: true }));
-        
+        const resultOfUpdate = await this._guardUnique(collectionName, () => timed("db", () =>
+            selectedModel.findOneAndReplace({_id: {$eq: this._convertToMongoId(id)}}, dataToUpdate, { overwrite: true, new: true })));
+        // No upsert: a missing record is replaced by nothing and answered like a read of it.
+        if (!resultOfUpdate) {
+            throw this._notFound(collectionName, id);
+        }
+
         return this._removeMongoId(resultOfUpdate.toObject<IValues>());
     }
 
@@ -1010,6 +1052,9 @@ class MongoAdapter implements StorageAdapter {
         const dbId = this._convertToMongoId(id);
         const selectedModel = this._models.get(collectionName);
         const deletedDocument = await timed("db", () => selectedModel.findByIdAndUpdate({ _id: dbId }, { $set: { deleted: true } }));
+        if (!deletedDocument) {
+            throw this._notFound(collectionName, id);
+        }
         return deletedDocument.toObject<IValues>();
     }
 

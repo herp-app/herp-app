@@ -263,12 +263,12 @@ describe("User App Tests", () => {
         });
 
 
-        // "Not there any more" is done, not an error — deleteDocumentById trips over the missing
-        // document with a TypeError, and the retry must walk on.
+        // "Not there any more" is done, not an error — deleteDocumentById answers the missing
+        // document with NotFoundError, and the retry must walk on.
         it('treats an already-gone key as done', async () => {
             mockCollections([appUser()], [{ _hid: KEY_ONE }]);
             test.mocks.MongoAdapter.deleteDocumentById.mockImplementation(async () => {
-                throw new TypeError("Cannot read properties of null (reading 'toObject')");
+                throw new NotFoundError({ message: `No content found for this request: system__userApiKeys and id: ${KEY_ONE}` });
             });
 
             expect(await UserService.getInstance().revokeAppUserAccess('shipping@herp.app')).toBe(1);

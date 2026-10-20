@@ -221,9 +221,9 @@ class UserService {
             try {
                 await MongoAdapter.getInstance().deleteDocumentById(collection, id);
             } catch (error) {
-                // deleteDocumentById trips over the missing document's null result — that one
+                // deleteDocumentById answers a missing document with NotFoundError — that one
                 // case is success for an uninstall, not an error.
-                if (error instanceof TypeError) {
+                if (error instanceof NotFoundError) {
                     return;
                 }
                 throw error;

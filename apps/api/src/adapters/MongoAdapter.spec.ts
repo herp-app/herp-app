@@ -5,7 +5,17 @@ import BaseCollection from '../system/fields/BaseCollection.js';
 import Filter from '../system/filters/Filter.js';
 import type { IFilter } from '../system/filters/Filter.js';
 import FilterSchema from '../system/filters/FilterSchema.js';
+import DataError from '../system/systemLogMessages/DataError.js';
+import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
+import UniqueViolationError from '../system/systemLogMessages/UniqueViolationError.js';
 import MongoAdapter from './MongoAdapter.js';
+
+/**
+ * @file Tests of the MongoAdapter against an in-memory MongoDB: CRUD, population of references
+ * (dangling targets included), the built-filter guard and filter conversion (empty `$in`),
+ * deterministic paging, the typed write errors (unique violation, missing record), the versions
+ * store and the field indexes.
+ */
 
 let mongoServer: MongoMemoryServer;
 
@@ -212,6 +222,47 @@ describe('Mongo Adapter Tests', () => {
         } catch (e) {
             expect(e).toBeInstanceOf(Error);
         }
+    });
+
+    // Mongo's E11000 used to reach REST as an unknown error, a 500 — a taken value is the
+    // client's conflict (409), and the message has to say which field it is.
+    it('a unique violation on create or update is a UniqueViolationError (a DataError) naming the field', async () => {
+        const adapter = MongoAdapter.getInstance();
+        await adapter.awaitIndexBuild(collectionName);
+        await adapter.createDocument(collectionName, newData);
+        await adapter.createDocument(collectionName, newData2);
+
+        const onCreate = await adapter.createDocument(collectionName, simpleSchema.build({ name: 'Hans', age: 50 }))
+            .catch((error: unknown) => error);
+        expect(onCreate).toBeInstanceOf(UniqueViolationError);
+        expect(onCreate).toBeInstanceOf(DataError);
+        expect(onCreate).toHaveProperty('fields', ['name']);
+        expect((onCreate as Error).message).toMatch(/"name"/);
+
+        const onUpdate = await adapter.updateDocumentById(collectionName, newData2._hid.toString(), simpleSchema.build({ name: 'Hans', age: 11 }, newData2.values))
+            .catch((error: unknown) => error);
+        expect(onUpdate).toBeInstanceOf(UniqueViolationError);
+        expect(onUpdate).toHaveProperty('fields', ['name']);
+    });
+
+    // Both used to dereference the missing document's null result (a TypeError, a 500); the
+    // reads answer a missing record with NotFoundError, which REST maps to 404.
+    it('update and delete of a missing record throw the NotFoundError of the reads', async () => {
+        const adapter = MongoAdapter.getInstance();
+        const missing = `Content__${collectionName}.5e46457051e6aab371ec0001`;
+        const message = `No content found for this request: ${collectionName} and id: ${missing}`;
+
+        const onUpdate = await adapter.updateDocumentById(collectionName, missing, simpleSchema.build({ name: 'Ghost', age: 1 }))
+            .catch((error: unknown) => error);
+        expect(onUpdate).toBeInstanceOf(NotFoundError);
+        expect((onUpdate as Error).message).toBe(message);
+
+        const onDelete = await adapter.deleteDocumentById(collectionName, missing).catch((error: unknown) => error);
+        expect(onDelete).toBeInstanceOf(NotFoundError);
+        expect((onDelete as Error).message).toBe(message);
+
+        // Neither write created the record on its way.
+        expect(await adapter.countDocuments(collectionName, simpleSchema)).toBe(0);
     });
 
 
