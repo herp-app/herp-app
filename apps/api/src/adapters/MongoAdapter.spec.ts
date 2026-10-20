@@ -265,6 +265,29 @@ describe('Mongo Adapter Tests', () => {
         expect(await adapter.countDocuments(collectionName, simpleSchema)).toBe(0);
     });
 
+    // Records equal under the sort keys (a bulk import sharing one updatedAt) came back in
+    // whatever order the server picked, so skip/limit pages could repeat or skip records.
+    it('pages over equal sort keys are deterministic: ties break on _id in the direction of the sort', async () => {
+        const adapter = MongoAdapter.getInstance();
+        // Inserted out of id order, so the natural order is no accidental answer.
+        const ids = ['5e46457051e6aab371ec0003', '5e46457051e6aab371ec0001', '5e46457051e6aab371ec0002'];
+        for (const id of ids) {
+            await adapter.createDocument(collectionName, simpleSchema.build({ _hid: `Content__${collectionName}.${id}`, name: `Same ${id}`, age: 7 }));
+        }
+        const ascending = [...ids].sort().map((id) => `Content__${collectionName}.${id}`);
+
+        const pages: string[] = [];
+        for (let skip = 0; skip < ids.length; skip++) {
+            const page = await adapter.findDocuments(collectionName, simpleSchema, { sort: { age: 1 }, skip, limit: 1 });
+            pages.push(String(page[0]._hid));
+        }
+        expect(pages).toEqual(ascending);
+
+        expect(await adapter.findDocumentIds(collectionName, simpleSchema, { sort: { age: -1 } })).toEqual([...ascending].reverse());
+        // A sort that names the identity itself is total already and stays as asked.
+        expect(await adapter.findDocumentIds(collectionName, simpleSchema, { sort: { _hid: 1 } })).toEqual(ascending);
+    });
+
 
     describe("References and Population behavior", () => {
         const collectionNameReference = "testing__reference";

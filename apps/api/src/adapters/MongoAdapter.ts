@@ -91,6 +91,21 @@ function uniqueViolationOf(error: unknown, collectionName: string): UniqueViolat
 }
 
 /**
+ * A sort made total by a final `_id` key. Records equal under the requested keys (a bulk import
+ * sharing one `updatedAt`) otherwise come back in whatever order the server picks per query, and
+ * skip/limit pages repeat some records and never show others. The tiebreak follows the direction
+ * of the last requested key; a sort already naming `_id` or `_hid` (stored next to it, unique
+ * too) stays as asked.
+ */
+function withIdTiebreak(sort: Mongoose.PipelineStage.Sort["$sort"]): Mongoose.PipelineStage.Sort["$sort"] {
+    const keys = Object.keys(sort);
+    if (keys.includes("_id") || keys.includes("_hid")) {
+        return sort;
+    }
+    return { ...sort, _id: keys.length > 0 && sort[keys[keys.length - 1]] === -1 ? -1 : 1 };
+}
+
+/**
  * The paths of the empty `$in` sets in a built filter's values, named as the Mongo query names
  * them (a `_hid` in front of an operator becomes `_id`, as in `_addMongoId`). The value walk
  * only visits leaves, so an empty set left nothing behind and the condition fell away — it
@@ -884,7 +899,7 @@ class MongoAdapter implements StorageAdapter {
         
         const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
             ...args?.sort ? [{
-                $sort: args.sort
+                $sort: withIdTiebreak(args.sort)
             }] : [],
         ]});
 
@@ -925,7 +940,7 @@ class MongoAdapter implements StorageAdapter {
 
         const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
             ...args?.sort ? [{
-                $sort: args.sort
+                $sort: withIdTiebreak(args.sort)
             }] : [],
             // Records persist their full hid next to `_id` (see _addMongoId).
             { $project: { _hid: 1 } },
