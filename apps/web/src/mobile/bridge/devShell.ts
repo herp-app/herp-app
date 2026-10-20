@@ -2,6 +2,7 @@ import type { MobileScreen, MobileShellMessage } from "herp-types";
 import { isHid } from "herp-types";
 import { parseMobilePageMessage } from "herp-types/utils";
 import Config from "../../Config";
+import { createDevTaskBar } from "./devTaskBar";
 
 /**
  * @file DEV ONLY — stands in for the phone shell so the mobile entry runs in a desktop browser.
@@ -12,6 +13,8 @@ import Config from "../../Config";
  *   `?screen=task&task=<hid>` or `?screen=display&content=<hid>[&display=<hid>][&tenant=<hid>]`.
  * - Tokens come from the desktop refresh cookie (sign in on the desktop first), `expiresIn` from
  *   the token's `exp`.
+ * - `taskButtons` are drawn by a plain-DOM stand-in of the native task bar (`devTaskBar.ts`); a
+ *   click sends `pressButton`, the bar's height goes out as `viewport`.
  * - Every page message is logged; `window.herpDevShell.resume()` / `.back()` simulate the shell.
  */
 
@@ -79,6 +82,11 @@ export function installDevShell(): void {
         setTimeout(() => window.herpMobileBridge?.receive(JSON.stringify(message)), 0);
     };
 
+    const taskBar = createDevTaskBar(document, {
+        onPress: (key) => send({ v: 1, type: "pressButton", session, key }),
+        onInset: (bottomInset) => send({ v: 1, type: "viewport", session, bottomInset }),
+    });
+
     const onPageMessage = async (raw: string) => {
         const message = parseMobilePageMessage(raw);
         if (!message) {
@@ -109,6 +117,11 @@ export function installDevShell(): void {
                 screen,
                 features: [],
             });
+            return;
+        }
+
+        if (message.type === "taskButtons") {
+            taskBar.update(message.buttons, message.busy);
             return;
         }
 

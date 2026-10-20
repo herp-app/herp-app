@@ -6,7 +6,8 @@ import Axios from "axios";
 
 /**
  * @file Unit tests of MobileApp: the `init` tenant survives a different last user, a stored tenant
- * is dropped without one, Retry after a failed boot, and the shell's back/resume during boot.
+ * is dropped without one, Retry after a failed boot, the shell's back/resume during boot, and a job
+ * the page fires goes to the shell as `jobFired`.
  */
 
 const PREVIOUS_USER = "User.65f000000000000000000001";
@@ -34,11 +35,18 @@ vi.mock("./screens/DisplayScreen", async () => {
     const { useAtomValue } = await import("jotai");
     const { selectedTenantAtom } = await import("../app/AppContext");
     const { userAtom } = await import("../components/user/UserContext");
+    const { default: useRegisterFiredJob } = await import("../components/workflowTasks/useRegisterFiredJob");
     return {
         default: function ScreenProbe() {
             const tenant = useAtomValue(selectedTenantAtom);
             const user = useAtomValue(userAtom);
-            return <div data-testid="screen">{`${String(user._hid)}|${tenant ?? "-"}`}</div>;
+            const registerFiredJob = useRegisterFiredJob();
+            return (
+                <>
+                    <div data-testid="screen">{`${String(user._hid)}|${tenant ?? "-"}`}</div>
+                    <button type="button" onClick={() => registerFiredJob("job-42")}>fire</button>
+                </>
+            );
         },
     };
 });
@@ -155,5 +163,17 @@ describe("MobileApp", () => {
         await waitFor(() => expect(screen.getByTestId("screen").textContent).toBe(`${PHONE_USER}|${SHELL_TENANT}`));
         // The mounted screen took over: only its lifecycle listener is left.
         expect(listeners.size).toBe(1);
+    });
+
+    it("hands a job the page fired to the shell as jobFired", async () => {
+        localStorage.setItem("lastUser", PHONE_USER);
+        const init = initMessage(SHELL_TENANT);
+        const bridge = fakeBridge(init);
+        startMobileSession(bridge, init);
+
+        render(<MobileApp bridge={bridge} init={init} />);
+
+        fireEvent.click(await screen.findByRole("button", { name: "fire" }));
+        expect(bridge.post).toHaveBeenCalledWith({ type: "jobFired", jobId: "job-42" });
     });
 });

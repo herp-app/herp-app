@@ -10,7 +10,8 @@ import type { PageBridge } from "./bridge/pageBridge";
 /**
  * @file Lifecycle of the mobile entry: keeps the access token fresh while the page is visible,
  * reconnects sockets and refetches after the shell's `resume`, and handles the shell's `back`
- * (top modal first, then the screen's close).
+ * (top modal first, then the screen's close); the task bar's `pressButton` / `viewport` are left
+ * to the task screen.
  */
 
 /** Interval of the keep-fresh check while the page is visible. */
@@ -47,6 +48,8 @@ export default function useMobileLifecycle({ bridge, closeRef }: Options): void 
             })();
             return;
         }
+        // The task bar's events belong to the task screen.
+        if (event.type !== "back") return;
 
         const stack = store.get(modalStackAtom);
         const top = stack[stack.length - 1];

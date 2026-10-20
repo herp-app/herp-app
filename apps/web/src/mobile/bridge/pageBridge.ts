@@ -5,15 +5,17 @@ import type { AccessTokenGrant } from "../../utils/tokenManager";
 /**
  * @file The page side of the shell bridge (contract `IMobileBridge` in herp-types): accepts the
  * shell's `init` once, stamps every outgoing message with the session nonce, requests tokens
- * single-flight with a timeout, and fans shell events (`resume`, `back`) out to subscribers. The
- * receive endpoint `window.herpMobileBridge` is frozen and keeps token and nonce in closures.
+ * single-flight with a timeout, and fans shell events (`resume`, `back`, the task bar's
+ * `pressButton` and `viewport`) out to subscribers. The receive endpoint `window.herpMobileBridge`
+ * is frozen and keeps token and nonce in closures.
  */
 
 /** The shell's `init`: session nonce, first token, tenant and the screen to show. */
 export type MobileInit = Extract<MobileShellMessage, { type: "init" }>;
 
-/** Shell events the page reacts to after `init`. */
-export type MobileShellEvent = Extract<MobileShellMessage, { type: "resume" | "back" }>;
+/** Shell events the page reacts to after `init`. Subscribers switch on `type` — new event types
+ *  may be added. */
+export type MobileShellEvent = Extract<MobileShellMessage, { type: "resume" | "back" | "pressButton" | "viewport" }>;
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
 
@@ -35,7 +37,7 @@ export type PageBridge = {
     /** Asks the shell for a fresh token. Single-flight; resolves undefined on `tokenUnavailable`,
      *  without a session or shell, and after the timeout. Never rejects. */
     requestToken: () => Promise<AccessTokenGrant | undefined>;
-    /** Listens for `resume` / `back`. Returns the unsubscribe. */
+    /** Listens for `resume`, `back`, `pressButton` and `viewport`. Returns the unsubscribe. */
     subscribe: (listener: (event: MobileShellEvent) => void) => () => void;
 };
 
@@ -117,6 +119,8 @@ export function createPageBridge(options: PageBridgeOptions = {}): PageBridge {
                 return;
             case "resume":
             case "back":
+            case "pressButton":
+            case "viewport":
                 for (const listener of [...listeners]) {
                     try {
                         listener(message);

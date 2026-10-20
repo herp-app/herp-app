@@ -1,21 +1,25 @@
 import type { IWorkflowTaskButton, IWorkflowTaskWire } from "herp-types";
 import type { FormCloseRef } from "../../components/forms/formHelper/FormWindowCloseHandler";
+import type { PageBridge } from "../bridge/pageBridge";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { workflowTaskButtons } from "herp-types";
+import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDisplayTarget, workflowTaskKind } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
 import Axios from "axios";
-import { Alert, Box, Button, CircularProgress, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
 import Form from "../../components/forms/Form";
 import T from "../../components/translation/Translation";
 import { workflowTaskFormConfig } from "../../components/workflowTasks/workflowTaskForm";
 import useWorkflowTaskSubmit from "../../components/workflowTasks/useWorkflowTaskSubmit";
-import WorkflowTaskButton from "../../components/workflowTasks/WorkflowTaskButton";
+import TaskDisplayBody from "../../components/workflowTasks/TaskDisplayBody";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
+import useShellTaskBar from "../bridge/useShellTaskBar";
 
 /**
- * @file Mobile task screen: one workflow user task with its form, live collaboration and
- * configured buttons; submits through useWorkflowTaskSubmit, reports `submitted` to the shell and
- * keeps the form mounted when only a background refetch fails.
+ * @file Mobile task screen: one workflow user task — a `form` task with its form and live
+ * collaboration, a `display` task with its record read-only through a display; the configured
+ * (acknowledge) buttons are drawn by the shell's native task bar (useShellTaskBar), never in the
+ * page. Submits through useWorkflowTaskSubmit, reports `submitted` to the shell and keeps the form
+ * mounted when only a background refetch fails.
  */
 
 // Stable component (module scope, see Form's memo note): presence chips of everyone currently in
@@ -36,7 +40,12 @@ function isTaskGone(error: unknown): boolean {
     return status === 403 || status === 404;
 }
 
+/** No task bar: the task is not (or no longer) open, or cannot be shown. */
+const NO_BUTTONS: ReadonlyArray<IWorkflowTaskButton> = Object.freeze([]);
+
 type Props = {
+    /** The shell bridge: the task's buttons go to its native task bar. */
+    bridge: Pick<PageBridge, "post" | "subscribe">;
     taskHid: string;
     /** The form's unsaved-changes guard, used by the shell's `back`. */
     closeRef: React.Ref<FormCloseRef>;
@@ -49,12 +58,15 @@ type Props = {
 };
 
 /**
- * A workflow task's fill-in form as a full screen: header, the task form (same collaboration
- * room as the desktop dialog), and the task's buttons in normal flow below it. A validation
- * failure scrolls to the first invalid field; a save blocked by something the form does not show
- * is reported inline.
+ * A workflow task's fill-in form as a full screen: header and the task form (same collaboration
+ * room as the desktop dialog). The task's buttons float in the shell's native bar while the task
+ * is open; the content is padded by the inset the shell reports, so the bar never hides it. A
+ * validation failure scrolls to the first invalid field; a save blocked by something the form does
+ * not show is reported inline. A `display` task shows its record instead of a form; only an
+ * acknowledge button completes it — the shell's Done / back closes the screen and leaves the task
+ * open. A task that is no longer open (or not available) shows an inline Close instead of the bar.
  */
-export default function TaskScreen({ taskHid, closeRef, onLoaded, onSubmitted, onClose }: Props) {
+export default function TaskScreen({ bridge, taskHid, closeRef, onLoaded, onSubmitted, onClose }: Props) {
     const queryKey = useMemo(() => [`/workflows/tasks/${taskHid}`], [taskHid]);
     const { data: task, error, refetch } = useQuery<IWorkflowTaskWire>({ queryKey, retry: retryUnlessNotFound });
     const containerRef = useRef<HTMLDivElement | null>(null);
@@ -65,8 +77,13 @@ export default function TaskScreen({ taskHid, closeRef, onLoaded, onSubmitted, o
         if (String(event.payload?.content ?? "") === taskHid) void refetch();
     });
 
-    const config = useMemo(() => (task ? workflowTaskFormConfig(task.formSchema) : undefined), [task]);
-    const buttons = useMemo(() => workflowTaskButtons(task?.buttons), [task]);
+    const isDisplay = workflowTaskKind(task?.kind) === "display";
+    const config = useMemo(() => (task && workflowTaskKind(task.kind) === "form" ? workflowTaskFormConfig(task.formSchema) : undefined), [task]);
+    const displayTarget = useMemo(() => (task && workflowTaskKind(task.kind) === "display" ? workflowTaskDisplayTarget(task.displayTarget) : undefined), [task]);
+    const buttons = useMemo(
+        () => (workflowTaskKind(task?.kind) === "display" ? workflowTaskAcknowledgeButtons(task?.buttons) : workflowTaskButtons(task?.buttons)),
+        [task],
+    );
     const values = useMemo(() => (task?.initialValues ? { _hid: "", ...task.initialValues } : undefined), [task]);
 
     const onSuccess = useCallback((button: IWorkflowTaskButton) => {
@@ -82,10 +99,16 @@ export default function TaskScreen({ taskHid, closeRef, onLoaded, onSubmitted, o
     const { actionRef, onSubmit, press, busy, error: submitError, blocked } = useWorkflowTaskSubmit({
         taskHid: task ? taskHid : undefined,
         buttons,
+        withoutForm: isDisplay,
         onSuccess,
         onInvalid,
         containerRef,
     });
+
+    const stillOpen = task?.status === "open" && !completedWith;
+    const showsTask = Boolean(task) && !(error && isTaskGone(error)) && (Boolean(config) || Boolean(displayTarget));
+    const barButtons = stillOpen && showsTask ? buttons : NO_BUTTONS;
+    const bottomInset = useShellTaskBar({ bridge, buttons: barButtons, busy, onPress: press });
 
     const title = task?.title;
     const settled = Boolean(task) || Boolean(error);
@@ -114,10 +137,8 @@ export default function TaskScreen({ taskHid, closeRef, onLoaded, onSubmitted, o
         );
     }
 
-    const stillOpen = task.status === "open" && !completedWith;
-
     return (
-        <ScreenFrame containerRef={containerRef}>
+        <ScreenFrame containerRef={containerRef} bottomInset={bottomInset}>
             <Box sx={{ mb: 2 }}>
                 <Typography variant="h6" component="h1">{task.title}</Typography>
                 {task.description && (
@@ -145,8 +166,17 @@ export default function TaskScreen({ taskHid, closeRef, onLoaded, onSubmitted, o
                     <T>The form cannot be saved because of a value this form does not show.</T>
                 </Alert>
             )}
-            {stillOpen && !config && (
+            {stillOpen && !isDisplay && !config && (
                 <Alert severity="error" sx={{ mb: 2 }}><T>The task form cannot be rendered</T></Alert>
+            )}
+            {stillOpen && isDisplay && !displayTarget && (
+                <Alert severity="error" sx={{ mb: 2 }}><T>The task names no record to show</T></Alert>
+            )}
+
+            {stillOpen && displayTarget && (
+                <Box sx={{ flex: 1 }}>
+                    <TaskDisplayBody key={taskHid} contentHid={displayTarget.contentId} displayHid={displayTarget.display} />
+                </Box>
             )}
 
             {stillOpen && config && (
@@ -168,15 +198,8 @@ export default function TaskScreen({ taskHid, closeRef, onLoaded, onSubmitted, o
                 </Box>
             )}
 
-            {stillOpen && config ? (
-                <Stack spacing={1} sx={{ pt: 2 }}>
-                    {buttons.map((button) => (
-                        <WorkflowTaskButton key={button.key} button={button} onPress={press} disabled={busy} size="large" fullWidth />
-                    ))}
-                </Stack>
-            ) : (
-                <CloseButton onClose={onClose} />
-            )}
+            {/* While the task is open its buttons are in the shell's task bar. */}
+            {!(stillOpen && showsTask) && <CloseButton onClose={onClose} />}
         </ScreenFrame>
     );
 }
@@ -189,8 +212,15 @@ function CloseButton({ onClose }: { onClose: () => void }) {
     );
 }
 
-/** Full-height column inside the safe area; the bottom inset pads the button bar. */
-function ScreenFrame({ children, containerRef }: { children: React.ReactNode; containerRef?: React.Ref<HTMLDivElement> }) {
+type ScreenFrameProps = {
+    children: React.ReactNode;
+    containerRef?: React.Ref<HTMLDivElement>;
+    /** CSS pixels the shell's task bar covers at the bottom (its `viewport`); 0 without a bar. */
+    bottomInset?: number;
+};
+
+/** Full-height column inside the safe area; the bottom padding clears the shell's task bar. */
+function ScreenFrame({ children, containerRef, bottomInset = 0 }: ScreenFrameProps) {
     return (
         <Box
             ref={containerRef}
@@ -200,7 +230,7 @@ function ScreenFrame({ children, containerRef }: { children: React.ReactNode; co
                 flexDirection: "column",
                 boxSizing: "border-box",
                 pt: "calc(16px + env(safe-area-inset-top))",
-                pb: "calc(16px + env(safe-area-inset-bottom))",
+                pb: `calc(16px + max(${bottomInset}px, env(safe-area-inset-bottom)))`,
                 pl: "calc(16px + env(safe-area-inset-left))",
                 pr: "calc(16px + env(safe-area-inset-right))",
             }}

@@ -25,6 +25,7 @@ import T, { TranslationLoader } from "../components/translation/Translation";
 import { getFreshAccessToken, setAccessToken, setRefreshHandler } from "../utils/tokenManager";
 import { createMobileRefreshHandler, postMediaCookie } from "./auth/createMobileRefreshHandler";
 import useMobileLifecycle from "./useMobileLifecycle";
+import { FiredJobSinkContext, type FiredJobSink } from "../components/workflowTasks/useRegisterFiredJob";
 import TaskScreen from "./screens/TaskScreen";
 import DisplayScreen from "./screens/DisplayScreen";
 
@@ -32,7 +33,9 @@ import DisplayScreen from "./screens/DisplayScreen";
  * @file Root of the mobile entry: hands token refresh to the shell, boots the session (media
  * cookie, user info, tenant from `init`), mounts the provider stack with the mobile theme and a
  * local-only root context, and shows one screen (task or display) chosen by the shell. Content
- * links go back to the shell as `navigate`.
+ * links go back to the shell as `navigate`; a workflow job started from the page goes to the shell
+ * as `jobFired`, so the phone opens its triggering-device task. The task screen hands its buttons
+ * to the shell's native task bar through the bridge.
  */
 
 /**
@@ -107,7 +110,7 @@ function MobileSession({ bridge, init }: Props) {
         if (booted) return undefined;
         return bridge.subscribe((event) => {
             if (event.type === "back") bridge.post({ type: "close" });
-            else retry();
+            else if (event.type === "resume") retry();
         });
     }, [booted, bridge, retry]);
 
@@ -177,6 +180,12 @@ function MobileScreen({ bridge, init }: Props) {
         bridge.post({ type: "submitted", taskHid: init.screen.taskHid, button: button.key });
     }, [bridge, init.screen]);
 
+    // A job started from this page (menu or markdown workflow button) counts as fired on the phone:
+    // the shell watches it and opens its triggering-device task.
+    const registerFiredJob = useCallback<FiredJobSink>((jobId) => {
+        bridge.post({ type: "jobFired", jobId });
+    }, [bridge]);
+
     // Content links open a display screen in the shell; there are no tabs to open them in.
     const navigateToContent = useCallback<ContentNavigationOverride>((contentId) => {
         if (!isHid(contentId)) return;
@@ -185,21 +194,24 @@ function MobileScreen({ bridge, init }: Props) {
 
     const screen = init.screen;
     return (
-        <ContentNavigationContext.Provider value={navigateToContent}>
-            <LiveQueryRefresh />
-            {screen.kind === "task" ? (
-                <TaskScreen
-                    taskHid={screen.taskHid}
-                    closeRef={closeRef}
-                    onLoaded={onLoaded}
-                    onSubmitted={onSubmitted}
-                    onClose={onClose}
-                />
-            ) : (
-                <DisplayScreen contentHid={screen.contentHid} displayHid={screen.displayHid} onLoaded={onLoaded} />
-            )}
-            <ModalRoot />
-            <RecordModalHost />
-        </ContentNavigationContext.Provider>
+        <FiredJobSinkContext.Provider value={registerFiredJob}>
+            <ContentNavigationContext.Provider value={navigateToContent}>
+                <LiveQueryRefresh />
+                {screen.kind === "task" ? (
+                    <TaskScreen
+                        bridge={bridge}
+                        taskHid={screen.taskHid}
+                        closeRef={closeRef}
+                        onLoaded={onLoaded}
+                        onSubmitted={onSubmitted}
+                        onClose={onClose}
+                    />
+                ) : (
+                    <DisplayScreen contentHid={screen.contentHid} displayHid={screen.displayHid} onLoaded={onLoaded} />
+                )}
+                <ModalRoot />
+                <RecordModalHost />
+            </ContentNavigationContext.Provider>
+        </FiredJobSinkContext.Provider>
     );
 }

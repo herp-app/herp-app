@@ -6,7 +6,8 @@ import { createPageBridge, TOKEN_REQUEST_TIMEOUT_MS } from "./pageBridge";
 
 /**
  * @file Unit tests of the page bridge: strict message parsing, `init` accepted once, nonce on
- * every message, token request timeout and single flight, a non-reassignable global.
+ * every message, token request timeout and single flight, shell events (task bar included) of the
+ * own session only, a non-reassignable global.
  */
 
 const SESSION = "0123456789abcdef0123456789abcdef";
@@ -204,6 +205,43 @@ describe("createPageBridge", () => {
         receive(host, { v: 1, type: "resume", session: SESSION });
 
         expect(events).toEqual(["resume", "back"]);
+    });
+
+    it("delivers the task bar's pressButton and viewport of the own session to subscribers", async () => {
+        const host = createHost();
+        const bridge = createPageBridge({ host });
+        const events: MobileShellMessage[] = [];
+        bridge.subscribe((event) => events.push(event));
+
+        receive(host, { v: 1, type: "pressButton", session: SESSION, key: "submit" }); // before init
+        receive(host, init());
+        await bridge.init;
+        receive(host, { v: 1, type: "pressButton", session: "ffffffffffffffffffffffffffffffff", key: "submit" });
+        receive(host, { v: 1, type: "pressButton", session: SESSION, key: "" }); // invalid key
+        receive(host, { v: 1, type: "viewport", session: SESSION, bottomInset: -1 }); // invalid inset
+        receive(host, { v: 1, type: "pressButton", session: SESSION, key: "later" });
+        receive(host, { v: 1, type: "viewport", session: SESSION, bottomInset: 132 });
+
+        expect(events).toEqual([
+            { v: 1, type: "pressButton", session: SESSION, key: "later" },
+            { v: 1, type: "viewport", session: SESSION, bottomInset: 132 },
+        ]);
+    });
+
+    it("posts the task buttons with the session and refuses a list the contract does not accept", async () => {
+        const host = createHost();
+        const bridge = createPageBridge({ host });
+        receive(host, init());
+        await bridge.init;
+        const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+        expect(bridge.post({ type: "taskButtons", buttons: [{ key: "submit", label: "Save", primary: true }], busy: true })).toBe(true);
+        expect(lastSent(host)).toEqual({ v: 1, type: "taskButtons", session: SESSION, buttons: [{ key: "submit", label: "Save", primary: true }], busy: true });
+
+        const sent = host.sent.length;
+        expect(bridge.post({ type: "taskButtons", buttons: [{ key: "a", label: "A" }, { key: "a", label: "B" }], busy: false })).toBe(false);
+        expect(host.sent).toHaveLength(sent);
+        warn.mockRestore();
     });
 
     it("installs a global that cannot be reassigned, redefined or installed twice", () => {
