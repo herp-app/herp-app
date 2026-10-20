@@ -5,8 +5,9 @@ import { Button, Icon } from "@mui/material";
 import T from "../translation/Translation";
 
 /**
- * @file One configured workflow task button (label, icon, palette colour), shared by the desktop
- * task dialog and the mobile task screen.
+ * @file One configured workflow task button (label, icon, palette colour) of the desktop task
+ * dialog. The mobile task screen renders none: its buttons go to the shell's native task bar
+ * (`mobile/bridge/useShellTaskBar`).
  */
 
 const BUTTON_COLORS = ["primary", "secondary", "error", "warning", "success", "info"] as const;

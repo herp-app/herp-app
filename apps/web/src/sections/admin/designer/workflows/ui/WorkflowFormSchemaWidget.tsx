@@ -1,8 +1,9 @@
 import type { IDataInputScope, IField, IFieldsInputWidgetProps, IForm, ILayout, ISchema, IValues } from 'herp-types';
 import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { Box, Button, Chip, Stack, Typography } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
+import QrCodeIcon from '@mui/icons-material/QrCode';
 import TuneIcon from '@mui/icons-material/Tune';
 import Axios from 'axios';
 import Config from '../../../../../Config';
@@ -30,6 +31,17 @@ import {
 import { nodeTypeBehavior } from '../nodeTypeBehaviors';
 import RemovableFieldRow from './RemovableFieldRow';
 import AddFieldAutocomplete from './AddFieldAutocomplete';
+
+/**
+ * @file Inline user-form editor of a workflow node's form-schema config key, in two modes
+ * (nodeTypeBehaviors `userForm`): `task` — the Ask-user-input form with the "Set initial values"
+ * prefill modal; `payload` — the fields a printed scan code carries (Scan trigger
+ * `payloadSchema`), without prefill, plus the "QR code…" builder. Both edit through the real
+ * FormDesigner in a dry-run modal; unreadable values fall back to the raw editor.
+ */
+
+// The QR builder (and its QR renderer) is only needed once someone opens it.
+const ScanCodeBuilderDialog = React.lazy(() => import('./ScanCodeBuilderDialog'));
 
 /** Pill picker scope of the prefill values (mirrors the node inputs form). */
 const PREFILL_INPUT_SCOPE: IDataInputScope = {
@@ -118,7 +130,8 @@ function InitialValuesEditor(props: {
 }
 
 /**
- * Inline form editor for the Ask-user-input node's `formSchema` config: the
+ * Inline form editor for a node's form-schema config (Ask-user-input
+ * `formSchema`, Scan-trigger `payloadSchema`): the
  * sidebar shows a compact summary of the configured fields; "Edit form"
  * opens a herp modal mounting the REAL admin FormDesigner, seeded from the
  * node's blob (`buildDesignerSeedForm`). The ONLY difference to the
@@ -128,9 +141,11 @@ function InitialValuesEditor(props: {
  * one `IWorkflowUserForm` blob emitted as a single onChange. Closing
  * discards the session.
  *
- * "Set initial values" (shown once a form exists) opens a second modal: the
- * designed form rendered as a PARTIAL prefill editor whose values (pills
- * against the job context) are written to the node's `initialValues` input.
+ * "Set initial values" (task mode, shown once a form exists) opens a second
+ * modal: the designed form rendered as a PARTIAL prefill editor whose values
+ * (pills against the job context) are written to the node's `initialValues`
+ * input. Payload mode (Scan trigger `payloadSchema`) has no prefill; its
+ * "QR code…" button opens the ScanCodeBuilderDialog instead.
  *
  * Fallback to the raw JSON editor for foreign node types, unreadable values
  * and broken blobs — same pattern as WorkflowEntityFilterWidget.
@@ -140,7 +155,8 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
     const { value, onChange, path } = props;
     const nodeEdit = useNodeEdit();
     const { setNodeInputs } = useWorkflowDesignerActions();
-    const isAskNode = nodeTypeBehavior(nodeEdit?.nodeTypeId).userForm === true;
+    const formMode = nodeTypeBehavior(nodeEdit?.nodeTypeId).userForm;
+    const isPayload = formMode === 'payload';
 
     const parsed = useMemo(() => parseWorkflowUserForm(value), [value]);
 
@@ -148,6 +164,7 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
     const [seed, setSeed] = useState<{ form: IForm; layout?: ILayout } | null>(null);
     const [seedError, setSeedError] = useState(false);
     const saveRef = useRef<DesignerSaveRef | null>(null);
+    const [qrOpen, setQrOpen] = useState(false);
 
     // "Set initial values" modal: local draft, committed on Apply.
     const [prefillOpen, setPrefillOpen] = useState(false);
@@ -235,7 +252,7 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
         setPrefillOpen(false);
     }, [nodeEdit, prefillDraft, setNodeInputs]);
 
-    if (!isAskNode || parsed === undefined || seedError) {
+    if (formMode === undefined || parsed === undefined || seedError) {
         return <>
             {(parsed === undefined || seedError) && (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
@@ -247,6 +264,8 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
     }
 
     const summary = workflowUserFormSummary(parsed);
+    const configLabel = nodeEdit?.config.label;
+    const qrCaption = typeof configLabel === 'string' && configLabel ? configLabel : undefined;
     const prefillCount = nodeEdit?.inputs?.initialValues && typeof nodeEdit.inputs.initialValues === 'object'
         ? Object.keys(nodeEdit.inputs.initialValues as Record<string, unknown>).length
         : 0;
@@ -255,7 +274,9 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
         {summary.length === 0
             ? (
                 <Typography variant="body2" color="text.secondary">
-                    <T>No form configured yet.</T>
+                    {isPayload
+                        ? <T>No payload fields: codes carry only the workflow and the key.</T>
+                        : <T>No form configured yet.</T>}
                 </Typography>
             )
             : (
@@ -273,7 +294,12 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
             <Button size="small" startIcon={<EditIcon />} onClick={handleOpen}>
                 <T>Edit form</T>
             </Button>
-            {summary.length > 0 && (
+            {isPayload && (
+                <Button size="small" startIcon={<QrCodeIcon />} onClick={() => setQrOpen(true)}>
+                    {t('QR code…')}
+                </Button>
+            )}
+            {!isPayload && summary.length > 0 && (
                 <Button size="small" startIcon={<TuneIcon />} onClick={handlePrefillOpen}>
                     {t('Set initial values')}{prefillCount > 0 ? ` (${prefillCount})` : ''}
                 </Button>
@@ -282,7 +308,7 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
 
         <Modal
             open={open}
-            label={t('Edit user input form')}
+            label={isPayload ? t('Edit payload form') : t('Edit user input form')}
             size="fullscreen"
             applyLabel={t('Apply')}
             onApply={handleApply}
@@ -315,6 +341,18 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
                 onDraftChange={setPrefillDraft}
             />
         </Modal>
+
+        {qrOpen && (
+            <Suspense fallback={null}>
+                <ScanCodeBuilderDialog
+                    open={qrOpen}
+                    onClose={() => setQrOpen(false)}
+                    triggerKey={nodeEdit?.config.key}
+                    caption={qrCaption}
+                    payloadSchema={value}
+                />
+            </Suspense>
+        )}
     </Box>;
 }
 

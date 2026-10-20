@@ -1,5 +1,5 @@
 import type { IFieldsInputWidgetProps, IWorkflowTaskButton } from 'herp-types';
-import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons } from 'herp-types';
+import { WORKFLOW_TASK_ACKNOWLEDGE_LABEL, WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons } from 'herp-types';
 import { useCallback, useMemo } from 'react';
 import { Box, IconButton, MenuItem, Paper, Switch, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -11,6 +11,12 @@ import T, { useT } from '../../../../../components/translation/Translation';
 import { SortableList } from '../../_shared/SortableList';
 import { useNodeEdit } from './NodeEditContext';
 import { nodeTypeBehavior } from '../nodeTypeBehaviors';
+
+/**
+ * @file Dialog-button editor of the task nodes (`config.buttons`): Ask user input (submitting
+ * and dismiss buttons), Show information (acknowledge buttons only) and Scan code (the standard
+ * button submits the code, custom buttons always complete without it).
+ */
 
 /** MUI palette colors a task button may use. */
 const BUTTON_COLORS = ['primary', 'secondary', 'error', 'warning', 'success', 'info'] as const;
@@ -31,13 +37,22 @@ function nextButtonKey(buttons: IWorkflowTaskButton[]): string {
  * branch handle on the canvas (branch = stable auto key); the submit toggle
  * decides whether pressing it validates + submits the form values or
  * completes the task without them (e.g. a decline button wired to an End
- * node). Falls back to the raw editor on foreign node types.
+ * node). Show information's acknowledge buttons (`taskButtons: 'ack'`)
+ * have no form to submit: the toggle is hidden and the standard button
+ * reads "OK". Scan code's custom buttons (`taskButtons: 'dismiss'`) never
+ * submit — the node forces it — so the toggle is hidden as well and new
+ * buttons are stored as non-submitting. Falls back to the raw editor on
+ * foreign node types.
  */
 function WorkflowTaskButtonsWidget(props: IFieldsInputWidgetProps<unknown>) {
     const t = useT();
     const { value, onChange, path } = props;
     const nodeEdit = useNodeEdit();
-    const isAskNode = nodeTypeBehavior(nodeEdit?.nodeTypeId).userForm === true;
+    const buttonsMode = nodeTypeBehavior(nodeEdit?.nodeTypeId).taskButtons;
+    const acknowledgeOnly = buttonsMode === 'ack';
+    // Only Ask user input lets a custom button choose between submitting
+    // the form values and completing without them.
+    const submitSwitch = buttonsMode === 'form';
 
     // Effective list: shared normalization (invalid entries dropped, the
     // standard submit button ensured) — what the runtime will use.
@@ -51,7 +66,7 @@ function WorkflowTaskButtonsWidget(props: IFieldsInputWidgetProps<unknown>) {
         emit(buttons.map((button) => (button.key === key ? { ...button, ...patch } : button)));
     }, [buttons, emit]);
 
-    if (!isAskNode) {
+    if (!buttonsMode) {
         return <FieldUnknownDefault {...props} />;
     }
 
@@ -78,7 +93,7 @@ function WorkflowTaskButtonsWidget(props: IFieldsInputWidgetProps<unknown>) {
                         <TextField
                             size="small"
                             label={t('Label')}
-                            placeholder={isSubmitBuiltin ? t('Save') : button.key}
+                            placeholder={isSubmitBuiltin ? (acknowledgeOnly ? WORKFLOW_TASK_ACKNOWLEDGE_LABEL : t('Save')) : button.key}
                             defaultValue={button.label ?? ''}
                             onChange={(event) => patchButton(button.key, { label: event.target.value })}
                             sx={{ flex: 1, minWidth: 90 }}
@@ -105,19 +120,21 @@ function WorkflowTaskButtonsWidget(props: IFieldsInputWidgetProps<unknown>) {
                                 <MenuItem key={color} value={color}>{color}</MenuItem>
                             ))}
                         </TextField>
-                        <Tooltip title={isSubmitBuiltin
-                            ? t('The standard button always submits the form values')
-                            : t('On: validate and submit the form values. Off: complete the task without them (e.g. decline)')}
-                        >
-                            <span>
-                                <Switch
-                                    size="small"
-                                    checked={button.submit !== false}
-                                    disabled={isSubmitBuiltin}
-                                    onChange={(event) => patchButton(button.key, { submit: event.target.checked })}
-                                />
-                            </span>
-                        </Tooltip>
+                        {submitSwitch && (
+                            <Tooltip title={isSubmitBuiltin
+                                ? t('The standard button always submits the form values')
+                                : t('On: validate and submit the form values. Off: complete the task without them (e.g. decline)')}
+                            >
+                                <span>
+                                    <Switch
+                                        size="small"
+                                        checked={button.submit !== false}
+                                        disabled={isSubmitBuiltin}
+                                        onChange={(event) => patchButton(button.key, { submit: event.target.checked })}
+                                    />
+                                </span>
+                            </Tooltip>
+                        )}
                         {isSubmitBuiltin
                             ? <Typography variant="caption" color="text.secondary" sx={{ width: 56 }}><T>standard</T></Typography>
                             : (
@@ -138,7 +155,7 @@ function WorkflowTaskButtonsWidget(props: IFieldsInputWidgetProps<unknown>) {
         <IconButton
             size="small"
             aria-label="Add button"
-            onClick={() => emit([...buttons, { key: nextButtonKey(buttons), submit: true }])}
+            onClick={() => emit([...buttons, { key: nextButtonKey(buttons), submit: buttonsMode !== 'dismiss' }])}
         >
             <AddIcon fontSize="small" />
         </IconButton>

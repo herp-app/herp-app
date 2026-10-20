@@ -16,6 +16,7 @@ import {
     COMMENT_NODE_Z_INDEX,
     WORKFLOW_COMMENT_NODE_TYPE,
     WORKFLOW_GROUP_NODE_TYPE,
+    initialNodeConfig,
     isOverlayNodeId,
     isValidConnection,
     nextNodeId,
@@ -29,13 +30,14 @@ import {
 } from './workflowMapping';
 
 /**
- * Per-instance workflow designer state (Pattern P): keyed atoms
+ * @file Per-instance workflow designer state (Pattern P): keyed atoms
  * (`Record<instanceId, T>`), write-only action atoms, read hooks with
  * useMemo, provider with an instance counter + cleanup. History integration
  * follows the LayoutDesignerBridge model — actions return prev/next
  * snapshots and the action hooks push them into the central
  * `<HistoryProvider>`; undo/redo restores {nodes, edges, meta} wholesale
- * via a registered setter. Selection is NOT part of history.
+ * via a registered setter. Selection is NOT part of history. A freshly
+ * added node starts with its descriptor's `initialConfig` preset.
  */
 
 export const WORKFLOW_HISTORY_MODULE_ID = 'workflowDesigner';
@@ -213,7 +215,7 @@ const addNodeActionAtom = atom(
             position: p.position ?? nextNodePosition(prev.nodes),
             // Validated right away: unmet requirement chips (e.g. a cron
             // trigger without runAs) show without waiting for a deselect.
-            data: revalidate({ descriptor: p.descriptor, config: {}, inputs: {} }, prev.meta),
+            data: revalidate({ descriptor: p.descriptor, config: initialNodeConfig(p.descriptor), inputs: {} }, prev.meta),
         };
         if (node.type === WORKFLOW_GROUP_NODE_TYPE) {
             node.style = { width: GROUP_DEFAULT_WIDTH, height: GROUP_DEFAULT_HEIGHT };

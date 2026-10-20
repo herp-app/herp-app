@@ -5,7 +5,7 @@ import type { INodeTypeDescriptor, WorkflowNodeData, WorkflowPlaceholderData } f
 import { nodeTypeBehavior } from './nodeTypeBehaviors';
 
 /**
- * Pure mapping + validation helpers between the persisted `IWorkflow`
+ * @file Pure mapping + validation helpers between the persisted `IWorkflow`
  * config shape (nodes/edges with named branches) and the ReactFlow canvas
  * model. No React, no Jotai — fully unit-testable (see workflowMapping.spec).
  */
@@ -648,6 +648,19 @@ export function pruneCrossLevelEdges(nodes: Array<Pick<Node<WorkflowNodeData>, '
         return parentOf.get(edge.source) === parentOf.get(edge.target);
     });
     return pruned.length === edges.length ? edges : pruned;
+}
+
+/**
+ * Config of a node freshly added in the designer: a copy of the descriptor's
+ * `initialConfig` preset (e.g. the Ask-user-input node opens "On the
+ * triggering device"). Applied at creation only — unlike a config field's
+ * `defaultValue`, which the sidebar form would fill into an absent key of an
+ * existing node on its next save, so saved nodes keep their behaviour.
+ */
+export function initialNodeConfig(descriptor: Pick<INodeTypeDescriptor, 'initialConfig'>): Record<string, unknown> {
+    const preset = descriptor.initialConfig;
+    if (!preset || typeof preset !== 'object' || Array.isArray(preset)) return {};
+    return structuredClone(preset);
 }
 
 // ── Canvas placement helpers ─────────────────────────────────────────

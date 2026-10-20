@@ -1,7 +1,7 @@
 import React from "react";
 import { useAtom, useAtomValue } from "jotai";
 import type { WorkflowTaskDialogSize } from "herp-types";
-import { workflowTaskButtons, workflowTaskDialogSize } from "herp-types";
+import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDialogSize, workflowTaskDisplayTarget, workflowTaskKind } from "herp-types";
 import type { DialogProps } from "@mui/material";
 import { Alert, Box, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
@@ -11,10 +11,14 @@ import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
 import { workflowTaskFormConfig } from "./workflowTaskForm";
 import useWorkflowTaskSubmit from "./useWorkflowTaskSubmit";
 import WorkflowTaskButton from "./WorkflowTaskButton";
+import TaskDisplayBody from "./TaskDisplayBody";
+import useAutofocusFirstField from "./useAutofocusFirstField";
 
 /**
- * @file Desktop dialog of an open workflow user task: renders the task's form with its configured
- * buttons and submits through useWorkflowTaskSubmit.
+ * @file Desktop dialog of an open workflow user task: renders the task's form (`form` task) or
+ * its record read-only through a display (`display` task) with its configured buttons, and
+ * submits / acknowledges through useWorkflowTaskSubmit. A form task opens with the caret in its
+ * first field (keyboard-wedge scanners type straight into it, e.g. a Scan code task's code).
  */
 
 // Stable component (module scope, see Form's memo note): presence chips of
@@ -42,21 +46,32 @@ const DIALOG_WIDTHS: Record<WorkflowTaskDialogSize, DialogProps["maxWidth"]> = {
  * the task without values — either way the job wakes on the button's
  * branch and the task leaves everyone's inbox through the task event
  * signal.
+ * A `display` task shows its record through a display instead of a form; only its acknowledge
+ * buttons complete it — closing (X, Escape, backdrop) leaves the task open in the inbox.
  */
 export default function TaskFormDialog() {
     const [task, setTask] = useAtom(activeWorkflowTaskAtom);
     const tasks = useAtomValue(workflowTasksAtom);
 
+    const isDisplay = workflowTaskKind(task?.kind) === "display";
     const config = React.useMemo(
-        () => (task ? workflowTaskFormConfig(task.formSchema) : undefined),
+        () => (task && workflowTaskKind(task.kind) === "form" ? workflowTaskFormConfig(task.formSchema) : undefined),
         [task],
     );
-    const buttons = React.useMemo(() => workflowTaskButtons(task?.buttons), [task]);
+    const displayTarget = React.useMemo(
+        () => (task && workflowTaskKind(task.kind) === "display" ? workflowTaskDisplayTarget(task.displayTarget) : undefined),
+        [task],
+    );
+    const buttons = React.useMemo(
+        () => (workflowTaskKind(task?.kind) === "display" ? workflowTaskAcknowledgeButtons(task?.buttons) : workflowTaskButtons(task?.buttons)),
+        [task],
+    );
     const taskHid = task ? String(task._hid) : undefined;
 
     const { actionRef, onSubmit, press, reset, busy, error } = useWorkflowTaskSubmit({
         taskHid,
         buttons,
+        withoutForm: isDisplay,
         onSuccess: () => setTask(undefined),
     });
 
@@ -65,10 +80,15 @@ export default function TaskFormDialog() {
         reset();
     }, [setTask, reset]);
 
-    if (!task || !taskHid) return null;
     // Another role member may complete the task while the dialog is open —
     // the event-driven refetch removes it from the open list.
-    const stillOpen = tasks.some((entry) => String(entry._hid) === taskHid);
+    const stillOpen = taskHid !== undefined && tasks.some((entry) => String(entry._hid) === taskHid);
+
+    // Callback ref: the dialog content mounts inside a portal after this component's first commit.
+    const [contentElement, setContentElement] = React.useState<HTMLElement | null>(null);
+    useAutofocusFirstField(contentElement, stillOpen && Boolean(config), taskHid);
+
+    if (!task || !taskHid) return null;
 
     return (
         <Dialog open fullWidth maxWidth={DIALOG_WIDTHS[workflowTaskDialogSize(task.dialogSize)]} onClose={close}>
@@ -78,7 +98,7 @@ export default function TaskFormDialog() {
                     <CloseIcon fontSize="small" />
                 </IconButton>
             </DialogTitle>
-            <DialogContent>
+            <DialogContent ref={setContentElement}>
                 {task.description && (
                     <Typography color="text.secondary" sx={{ mb: 1 }}>{task.description}</Typography>
                 )}
@@ -93,10 +113,18 @@ export default function TaskFormDialog() {
                     </Alert>
                 )}
                 {error && <Alert severity="error" sx={{ my: 1 }}>{error}</Alert>}
-                {stillOpen && !config && (
+                {stillOpen && !isDisplay && !config && (
                     <Alert severity="error" sx={{ my: 1 }}>
                         <T>The task form cannot be rendered</T>
                     </Alert>
+                )}
+                {stillOpen && isDisplay && !displayTarget && (
+                    <Alert severity="error" sx={{ my: 1 }}>
+                        <T>The task names no record to show</T>
+                    </Alert>
+                )}
+                {stillOpen && displayTarget && (
+                    <TaskDisplayBody key={taskHid} contentHid={displayTarget.contentId} displayHid={displayTarget.display} />
                 )}
                 {stillOpen && config && (
                     <Form
@@ -114,7 +142,7 @@ export default function TaskFormDialog() {
                     />
                 )}
             </DialogContent>
-            {stillOpen && config && (
+            {stillOpen && (config || displayTarget) && (
                 <DialogActions>
                     {buttons.map((button) => (
                         <WorkflowTaskButton key={button.key} button={button} onPress={press} disabled={busy} />

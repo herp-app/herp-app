@@ -8,6 +8,13 @@ import { clearUserScopedStorage, getLastUserHid, setLastUserHid } from "../../ut
 import { queryClient } from "../../utils/queryClient";
 import { resetUiStateAtom } from "../../app/AppContext";
 import { resetTabStateAtom } from "../../app/tabs/TabContext";
+import { resetFiredWorkflowJobsAtom } from "../workflowTasks/TaskInboxContext";
+
+/**
+ * @file Global user atoms (Pattern S): the signed-in user, authentication and admin mode, plus
+ * login, logout and user-info writers that drop the previous user's state on a session end or a
+ * user switch.
+ */
 
 const initialUser: IUser = {
     _hid: "",
@@ -79,6 +86,7 @@ export const setUserInfoAtom = atom(null, (_get, set, payload: { user: IUser; ad
         clearUserScopedStorage();
         set(resetUiStateAtom);
         set(resetTabStateAtom);
+        set(resetFiredWorkflowJobsAtom);
     }
     if (hid) setLastUserHid(hid);
 

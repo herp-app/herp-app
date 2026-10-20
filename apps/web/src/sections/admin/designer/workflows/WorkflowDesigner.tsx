@@ -56,6 +56,14 @@ import WorkflowDesignerSidebar from './WorkflowDesignerSidebar';
 import WorkflowContextPublisher from './WorkflowContextPublisher';
 import WorkflowSync from './WorkflowSync';
 import { WorkflowTraceProvider } from './trace/WorkflowTraceContext';
+import { WorkflowHidProvider } from './WorkflowHidContext';
+
+/**
+ * @file The workflow designer page: loads the workflow and the node-type descriptors, then
+ * renders the ReactFlow canvas (placeholders, edge-drop ghost, palette drag & drop, comment
+ * drag-along, image export), the sidebar, the save modal, the context publisher and the saved-hid
+ * provider for sidebar widgets such as the scan trigger's QR code builder.
+ */
 
 /** Widest zoom-out (ReactFlow default is 0.5) — large graphs need to fit. */
 const MIN_ZOOM = 0.25;
@@ -524,9 +532,13 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
             />
             <WorkflowSync hid={hid} />
             <WorkflowContextPublisher />
-            {traceJobId
-                ? <WorkflowTraceProvider jobId={traceJobId}>{canvas}</WorkflowTraceProvider>
-                : canvas}
+            {/* The saved hid + unsaved flag for sidebar widgets (the scan
+                trigger's QR code builder names the saved workflow). */}
+            <WorkflowHidProvider hid={hid} unsaved={hasChanges}>
+                {traceJobId
+                    ? <WorkflowTraceProvider jobId={traceJobId}>{canvas}</WorkflowTraceProvider>
+                    : canvas}
+            </WorkflowHidProvider>
         </SectionContent>
     </Section>;
 }

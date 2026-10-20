@@ -13,7 +13,8 @@ import { submitWorkflowTask } from "./workflowTasksApi";
  * @file `useWorkflowTaskSubmit`: the submit logic of a workflow user task, shared by the desktop
  * task dialog and the mobile task screen — pressing a configured button, submitting the form
  * values, busy and error state, scrolling to an invalid field, detecting a save blocked outside
- * the form, and treating a lost response as success when the task turned out submitted.
+ * the form, acknowledging a task without a form (`display` tasks), and treating a lost response
+ * as success when the task turned out submitted.
  */
 
 /** Selector of a field the form marked invalid (MUI inputs carry it once a field has an error). */
@@ -24,6 +25,9 @@ export type WorkflowTaskSubmitOptions = {
     taskHid: string | undefined;
     /** The task's effective button list (`workflowTaskButtons(task.buttons)`). */
     buttons: IWorkflowTaskButton[];
+    /** The task has no form (a `display` task): every button only acknowledges — it completes
+     *  the task without values and never touches `actionRef`. */
+    withoutForm?: boolean;
     /** The task was completed by this user — with the button that completed it. */
     onSuccess?: (button: IWorkflowTaskButton) => void;
     /** A submit failed validation and the form marks a field invalid: the first one. */
@@ -159,8 +163,8 @@ export default function useWorkflowTaskSubmit(options: WorkflowTaskSubmitOptions
         setError(undefined);
         setBlocked(false);
 
-        if (button.submit === false) {
-            // Dismiss: complete without values, no validation.
+        if (button.submit === false || optionsRef.current.withoutForm) {
+            // Dismiss or acknowledge (no form): complete without values, no validation.
             void complete(button, {}).finally(() => setBusyState(false));
             return;
         }

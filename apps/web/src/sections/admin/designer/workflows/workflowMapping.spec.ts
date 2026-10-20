@@ -15,6 +15,7 @@ import {
     extractWorkflowMeta,
     findContainerDrop,
     fromReactFlow,
+    initialNodeConfig,
     isValidConnection,
     nextNodeId,
     nextNodePosition,
@@ -43,7 +44,16 @@ import {
     nodeOutputFields,
     nodePublishedOutputFields,
     nodePublishedOutputKeys,
+    triggerOutputFields,
 } from "./nodeOutputSchemas";
+import { nodeTypeBehavior } from "./nodeTypeBehaviors";
+
+/**
+ * @file Unit tests of the pure workflow designer mapping: canvas <-> config conversion, branch
+ * and connection rules, placement helpers (incl. the new-node config preset), validation, the
+ * upstream/output field helpers (incl. the Scan trigger's typed `trigger.data`) and the task
+ * nodes' behavior entries (Ask user, Show information, Scan code, Scan trigger payload form).
+ */
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -534,6 +544,30 @@ describe("branchesOf", () => {
         expect(branchesOf(node)).toEqual([DEFAULT_BRANCH, "btn1", "btn2"]);
         // Without custom buttons only the default branch remains.
         expect(branchesOf(createNode("n2", askDescriptor))).toEqual([DEFAULT_BRANCH]);
+    });
+
+    it("derives show-information branches from its custom acknowledge buttons", () => {
+        const showDescriptor = createDescriptor({ id: WORKFLOW_NODE_TYPES.showInformation, label: "Show information" });
+        const node = createNode("n1", showDescriptor, {
+            config: { buttons: [
+                { key: "submit", label: "OK" },
+                { key: "btn1", label: "Later" },
+            ] },
+        });
+        expect(branchesOf(node)).toEqual([DEFAULT_BRANCH, "btn1"]);
+        expect(branchesOf(createNode("n2", showDescriptor))).toEqual([DEFAULT_BRANCH]);
+    });
+
+    it("derives scan-code branches from its custom buttons (e.g. \"No code\")", () => {
+        const scanDescriptor = createDescriptor({ id: WORKFLOW_NODE_TYPES.scanCode, label: "Scan code" });
+        const node = createNode("n1", scanDescriptor, {
+            config: { formats: ["qr"], buttons: [
+                { key: "submit", label: "Use code" },
+                { key: "btn1", label: "No code", submit: false },
+            ] },
+        });
+        expect(branchesOf(node)).toEqual([DEFAULT_BRANCH, "btn1"]);
+        expect(branchesOf(createNode("n2", scanDescriptor))).toEqual([DEFAULT_BRANCH]);
     });
 
     it("a descriptor explicitly declaring NO branches gets no handles (End node)", () => {
@@ -1372,5 +1406,108 @@ describe("conditionFieldOptions — loop.item element expansion", () => {
         expect(byPath.has("loop.item")).toBe(true);
         expect(byPath.get("loop.item")).toBeUndefined();
         expect(byPath.has("loop.item.customer")).toBe(false);
+    });
+});
+
+describe("initialNodeConfig", () => {
+    it("starts a node without a preset with an empty config", () => {
+        expect(initialNodeConfig(createDescriptor())).toEqual({});
+    });
+
+    it("copies the descriptor preset (Ask user input opens on the triggering device)", () => {
+        const descriptor = createDescriptor({
+            id: WORKFLOW_NODE_TYPES.askUser,
+            initialConfig: { mode: "triggerDevice", nested: { list: ["a"] } },
+        });
+        const config = initialNodeConfig(descriptor);
+        expect(config).toEqual({ mode: "triggerDevice", nested: { list: ["a"] } });
+        // A copy: editing the new node never mutates the shared descriptor preset.
+        (config.nested as { list: string[] }).list.push("b");
+        expect(descriptor.initialConfig).toEqual({ mode: "triggerDevice", nested: { list: ["a"] } });
+    });
+
+    it("ignores a malformed preset", () => {
+        expect(initialNodeConfig({ initialConfig: ["mode"] as unknown as Record<string, unknown> })).toEqual({});
+    });
+});
+
+describe("task node behaviors", () => {
+    it("gives Ask user form buttons and Show information acknowledge-only buttons", () => {
+        expect(nodeTypeBehavior(WORKFLOW_NODE_TYPES.askUser).taskButtons).toBe("form");
+        expect(nodeTypeBehavior(WORKFLOW_NODE_TYPES.showInformation).taskButtons).toBe("ack");
+        // Show information has no inline form designer.
+        expect(nodeTypeBehavior(WORKFLOW_NODE_TYPES.showInformation).userForm).toBeUndefined();
+        expect(nodeTypeBehavior(WORKFLOW_NODE_TYPES.fetch).taskButtons).toBeUndefined();
+    });
+
+    it("gives Scan code non-submitting custom buttons and no inline form designer", () => {
+        expect(nodeTypeBehavior(WORKFLOW_NODE_TYPES.scanCode).taskButtons).toBe("dismiss");
+        expect(nodeTypeBehavior(WORKFLOW_NODE_TYPES.scanCode).userForm).toBeUndefined();
+    });
+
+    it("publishes the declared Scan code outputs as pills", () => {
+        const descriptor = createDescriptor({ id: WORKFLOW_NODE_TYPES.scanCode, label: "Scan code" });
+        descriptor.outputSchema = {
+            code: { _hid: "workflowNodeField.code", type: "field", bundle: "B", fieldType: "string", name: "code", label: "Code", optional: true },
+            format: { _hid: "workflowNodeField.format", type: "field", bundle: "B", fieldType: "string", name: "format", label: "Format", optional: true },
+            taskHid: { _hid: "workflowNodeField.taskHid", type: "field", bundle: "B", fieldType: "string", name: "taskHid", label: "Task hid" },
+            submittedBy: { _hid: "workflowNodeField.submittedBy", type: "field", bundle: "B", fieldType: "reference", name: "submittedBy", label: "Submitted by" },
+            button: { _hid: "workflowNodeField.button", type: "field", bundle: "B", fieldType: "string", name: "button", label: "Pressed button" },
+        } as INodeTypeDescriptor["outputSchema"];
+        const node = createNode("n1", descriptor, { config: { formats: ["ean13"], pattern: "\\d{13}" } });
+        expect(nodePublishedOutputKeys(node)).toEqual(["code", "format", "taskHid", "submittedBy", "button"]);
+    });
+
+    it("publishes the declared Show information outputs as pills", () => {
+        const descriptor = createDescriptor({ id: WORKFLOW_NODE_TYPES.showInformation, label: "Show information" });
+        descriptor.outputSchema = {
+            taskHid: { _hid: "workflowNodeField.taskHid", type: "field", bundle: "B", fieldType: "string", name: "taskHid", label: "Task hid" },
+            submittedBy: { _hid: "workflowNodeField.submittedBy", type: "field", bundle: "B", fieldType: "reference", name: "submittedBy", label: "Acknowledged by" },
+            button: { _hid: "workflowNodeField.button", type: "field", bundle: "B", fieldType: "string", name: "button", label: "Pressed button" },
+        } as INodeTypeDescriptor["outputSchema"];
+        const node = createNode("n1", descriptor, { config: { buttons: [{ key: "btn1" }] } });
+        expect(nodePublishedOutputKeys(node)).toEqual(["taskHid", "submittedBy", "button"]);
+    });
+});
+
+describe("scan trigger payload", () => {
+    const scanTrigger = createDescriptor({
+        id: WORKFLOW_NODE_TYPES.triggerScan,
+        group: "trigger",
+        label: "Scan trigger",
+        trigger: true,
+        outputSchema: { data: schemaField("data"), actor: schemaField("actor", "string"), source: schemaField("source", "string") },
+    });
+    const payloadSchema = {
+        order: { _hid: "Field.1", type: "field", bundle: "B", fieldType: "reference", name: "order", label: "Order" },
+        station: { _hid: "Field.2", type: "field", bundle: "B", fieldType: "string", name: "station", label: "Station", optional: true },
+    };
+
+    it("edits the payload with the inline form designer in payload mode", () => {
+        expect(nodeTypeBehavior(WORKFLOW_NODE_TYPES.triggerScan).userForm).toBe("payload");
+        expect(nodeTypeBehavior(WORKFLOW_NODE_TYPES.askUser).userForm).toBe("task");
+    });
+
+    it("types trigger.data from the payload form", () => {
+        const trigger = createNode("t1", scanTrigger, { config: { key: "pick", payloadSchema } });
+        const fields = triggerOutputFields(trigger, { entitySchemas: {} });
+        expect(Object.keys(fields)).toEqual(["data", "actor", "source"]);
+        expect(fields.data.fieldType).toBe("document");
+        expect(Object.keys((fields.data as IField & { fields: ISchema }).fields)).toEqual(["order", "station"]);
+
+        const options = conditionFieldOptions("a1", [trigger, createNode("a1", ifDescriptor)], [createEdge("t1", "a1")])
+            .filter((option) => option.group === "trigger");
+        expect(options.map((option) => [option.path, option.fieldType])).toEqual([
+            ["trigger.data.order", "reference"],
+            ["trigger.data.station", "string"],
+            ["trigger.actor", "string"],
+            ["trigger.source", "string"],
+        ]);
+    });
+
+    it("keeps the declared data field without a payload form", () => {
+        const trigger = createNode("t1", scanTrigger, { config: { key: "pick" } });
+        expect(triggerOutputFields(trigger, { entitySchemas: {} }).data.fieldType).toBe("unknown");
+        expect(triggerOutputFields(undefined, { entitySchemas: {} })).toEqual({});
     });
 });

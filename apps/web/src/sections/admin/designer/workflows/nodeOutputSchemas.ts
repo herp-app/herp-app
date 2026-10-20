@@ -15,6 +15,12 @@ import { nodeTypeBehavior } from './nodeTypeBehaviors';
 import { syntheticField } from './utils/syntheticFields';
 
 /**
+ * @file Design-time output shapes of workflow nodes (entity-bound records, Ask-user form values,
+ * the Scan trigger's typed payload under `trigger.data`) for the pill picker and the conditions
+ * builder, plus the conditions path options and the loop-item element derivation.
+ */
+
+/**
  * THE single source of a node's design-time output shape. Every consumer
  * derives from the same nested `ISchema`:
  *   - the context publisher publishes it for the pill picker,
@@ -134,17 +140,41 @@ const NODE_OUTPUT_RESOLVERS: Record<string, (node: Pick<Node<WorkflowNodeData>, 
     },
     // Ask user: `values` carries the inline form's structure.
     [WORKFLOW_NODE_TYPES.askUser]: (node) => {
-        const parsed = parseWorkflowUserForm(node.data.config.formSchema);
-        let formFields: ISchema = {};
-        try {
-            formFields = parsed ? workflowUserFormSchema(parsed) : {};
-        } catch {
-            return undefined; // broken blob — declared schema stands
-        }
-        if (Object.keys(formFields).length === 0) return undefined;
-        return { values: documentField(node.id, 'values', 'Submitted values', formFields) };
+        const formFields = userFormFields(node.data.config.formSchema);
+        return formFields ? { values: documentField(node.id, 'values', 'Submitted values', formFields) } : undefined;
+    },
+    // Scan trigger: `data` carries the payload form's structure (the api
+    // validates the scanned payload against exactly this schema).
+    [WORKFLOW_NODE_TYPES.triggerScan]: (node) => {
+        const formFields = userFormFields(node.data.config.payloadSchema);
+        return formFields ? { data: documentField(node.id, 'data', 'Payload', formFields) } : undefined;
     },
 };
+
+/** The fields of an inline user form config value (Ask-user `formSchema`,
+ *  Scan-trigger `payloadSchema`); undefined when empty, unreadable or
+ *  broken — the declared output schema stands then. */
+function userFormFields(raw: unknown): ISchema | undefined {
+    const parsed = parseWorkflowUserForm(raw);
+    if (!parsed) return undefined;
+    try {
+        const fields = workflowUserFormSchema(parsed);
+        return Object.keys(fields).length > 0 ? fields : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** Output fields of the workflow's trigger node under `trigger`: the declared
+ *  schema refined by the trigger type's resolver (e.g. the Scan trigger's
+ *  typed `data`). Unlike {@link nodeOutputFields} no freeform mirroring —
+ *  a trigger without declared outputs publishes nothing. */
+export function triggerOutputFields(trigger: Pick<Node<WorkflowNodeData>, 'id' | 'data'> | undefined, helpers: IOutputResolverHelpers): ISchema {
+    const declared = trigger?.data.descriptor.outputSchema;
+    if (!trigger || !declared || Object.keys(declared).length === 0) return {};
+    const resolved = NODE_OUTPUT_RESOLVERS[trigger.data.descriptor.id]?.(trigger, helpers);
+    return resolved ? { ...declared, ...resolved } : declared;
+}
 
 /** The keys a node publishes to `nodes.<id>` at runtime — freeform nodes
  *  without a declared schema republish their resolved inputs 1:1. */
@@ -214,7 +244,7 @@ export function loopItemElement(
         const upstream = upstreamNodesByDistance(container.id, nodes, edges);
         sourceSchema = nodesContextSchema(nodes, upstream, helpers);
     } else if (binding.contextKey === 'trigger') {
-        sourceSchema = nodes.find((node) => node.data.descriptor.trigger)?.data.descriptor.outputSchema;
+        sourceSchema = triggerOutputFields(nodes.find((node) => node.data.descriptor.trigger), helpers);
     }
     return sourceSchema ? elementFieldOf(fieldAtContextPath(sourceSchema, binding.path)) : undefined;
 }
@@ -302,9 +332,11 @@ export function conditionFieldOptions(
         ({ path, label: path, group, ...(fieldType !== undefined ? { fieldType } : {}) });
     const options: ConditionFieldOption[] = [];
 
+    // Resolved trigger outputs: a typed container (the Scan trigger's `data`)
+    // is offered by its children, like a node's `values`/`content`.
     const trigger = nodes.find((node) => node.data.descriptor.trigger);
-    for (const [key, field] of Object.entries(trigger?.data.descriptor.outputSchema ?? {})) {
-        options.push(option('trigger', `trigger.${key}`, field.fieldType));
+    for (const { key, fieldType } of flattenOutputSchema(triggerOutputFields(trigger, { entitySchemas: entitySchemas ?? {} }))) {
+        options.push(option('trigger', `trigger.${key}`, fieldType));
     }
 
     // Container-aware: a loop child sees its sibling predecessors plus

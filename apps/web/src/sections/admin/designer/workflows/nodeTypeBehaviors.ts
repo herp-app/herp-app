@@ -1,4 +1,11 @@
-import { WORKFLOW_DEFAULT_BRANCH, WORKFLOW_NODE_TYPES, WORKFLOW_TASK_SUBMIT_KEY, workflowSwitchBranches, workflowTaskButtons } from 'herp-types';
+import { WORKFLOW_NODE_TYPES, workflowSwitchBranches, workflowTaskButtonBranches } from 'herp-types';
+
+/**
+ * @file The designer's per-node-type behavior switches (entity binding, condition and case
+ * builders, the inline user form in task or scan-payload mode, the task-buttons editor and its
+ * button semantics per task node, config-derived branch handles), keyed by the shared herp-types
+ * node ids.
+ */
 
 /**
  * THE single place for the designer's per-node-type behavior switches.
@@ -30,14 +37,26 @@ export interface INodeTypeBehavior {
     /** Input keys hidden from the generic inputs form because a widget's own
      *  modal edits them; their stored values are preserved on every emit. */
     hiddenInputKeys?: readonly string[];
-    /** Inline user-form designer + task-buttons widget (Ask user input). */
-    userForm?: boolean;
+    /** Inline user-form designer on the node's form-schema config key:
+     *  `task` — the task form a user fills in (Ask user input `formSchema`,
+     *  with "Set initial values"); `payload` — the fields a printed scan code
+     *  carries (Scan trigger `payloadSchema`, no prefill, plus the QR code
+     *  builder). */
+    userForm?: 'task' | 'payload';
+    /** `config.buttons` gets the task-buttons editor: `form` buttons may
+     *  submit the form values or complete without them (Ask user input);
+     *  `ack` buttons only acknowledge a task without a form — no "submits
+     *  values" switch, the standard button reads "OK" (Show information);
+     *  `dismiss`: the standard button submits the node's fixed form, every
+     *  custom button completes without values — no switch either, the node
+     *  forces it (Scan code, e.g. a "No code" button). */
+    taskButtons?: 'form' | 'ack' | 'dismiss';
     /** Loop container publishing a typed `loop.item` (ForEach). */
     loopItemSource?: boolean;
     /** Freeform inputs publish `vars.*` context keys (Variables). */
     publishesVars?: boolean;
     /** Branch handles derived from the LIVE node config instead of the
-     *  descriptor's declared list (Switch cases, Ask-user buttons). */
+     *  descriptor's declared list (Switch cases, task-node buttons). */
     configBranches?: (config: Record<string, unknown>) => string[];
 }
 
@@ -58,21 +77,31 @@ const BEHAVIORS: Readonly<Partial<Record<string, INodeTypeBehavior>>> = {
         configBranches: (config) => workflowSwitchBranches(config.cases),
     },
     [WORKFLOW_NODE_TYPES.askUser]: {
-        userForm: true,
+        userForm: 'task',
+        taskButtons: 'form',
         // `initialValues` is edited through the form widget's modal.
         hiddenInputKeys: ['initialValues'],
         // The standard submit key fires "default", every other button its
         // own branch (shared herp-types button reading).
-        configBranches: (config) => {
-            const branches: string[] = [WORKFLOW_DEFAULT_BRANCH];
-            for (const button of workflowTaskButtons(config.buttons)) {
-                if (button.key !== WORKFLOW_TASK_SUBMIT_KEY && !branches.includes(button.key)) {
-                    branches.push(button.key);
-                }
-            }
-            return branches;
-        },
+        configBranches: workflowTaskButtonBranches,
     },
+    [WORKFLOW_NODE_TYPES.showInformation]: {
+        taskButtons: 'ack',
+        // Same button reading as Ask user: the standard key fires "default",
+        // every custom acknowledge button its own branch.
+        configBranches: workflowTaskButtonBranches,
+    },
+    [WORKFLOW_NODE_TYPES.scanCode]: {
+        // Fixed code form: only the standard button submits (the node
+        // forces `submit: false` on every custom button at runtime).
+        taskButtons: 'dismiss',
+        // Same button reading: the standard key fires "default", every
+        // custom button its own branch.
+        configBranches: workflowTaskButtonBranches,
+    },
+    // Payload fields of a printed scan code, edited with the same inline
+    // form designer; the widget adds the QR code builder.
+    [WORKFLOW_NODE_TYPES.triggerScan]: { userForm: 'payload' },
     [WORKFLOW_NODE_TYPES.forEach]: { loopItemSource: true },
     [WORKFLOW_NODE_TYPES.variables]: { publishesVars: true },
 };

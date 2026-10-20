@@ -11,7 +11,7 @@ import {
 } from './WorkflowDesignerContext';
 import { upstreamNodesByDistance, upstreamVariablesKeys } from './workflowMapping';
 import { nodeTypeBehavior } from './nodeTypeBehaviors';
-import { loopItemElement, nodesContextSchema } from './nodeOutputSchemas';
+import { loopItemElement, nodesContextSchema, triggerOutputFields } from './nodeOutputSchemas';
 import useEntitySchemas from './useEntitySchemas';
 import { syntheticField } from './utils/syntheticFields';
 import {
@@ -22,6 +22,12 @@ import {
     workflowVarsContext,
 } from './workflowContracts';
 import { WORKFLOW_JOB_META_PATHS } from 'herp-types';
+
+/**
+ * @file Schema-only publisher of the workflow designer's design-time context (trigger outputs
+ * incl. the Scan trigger's typed payload, upstream node outputs, vars, workflow meta, loop scope)
+ * for the pill picker.
+ */
 
 const EMPTY_VALUES: IValues = { _hid: '' };
 
@@ -49,7 +55,8 @@ function buildVarsSchema(nodes: Node<WorkflowNodeData>[], upstream: string[]): I
  * Publishes the design-time workflow context into the designer's
  * DataContext scope so the pill picker (which reads the merged context via
  * `useMergedDataContext`) offers real keys:
- *   - `trigger`:  output schema of the workflow's (first) trigger node
+ *   - `trigger`:  output schema of the workflow's (first) trigger node,
+ *                 refined by its type's resolver (Scan trigger payload)
  *   - `nodes`:    output schemas of the selected node's upstream nodes
  *   - `vars`:     keys assigned by upstream Variables nodes
  *   - `workflow`: static job metadata (name, label, hid, startedAt)
@@ -67,11 +74,6 @@ export default function WorkflowContextPublisher() {
     const { setContext: setVars, clear: clearVars } = usePublishContext(workflowVarsContext);
     const { setContext: setWorkflow, clear: clearWorkflow } = usePublishContext(workflowInfoContext);
     const { setContext: setLoop, clear: clearLoop } = usePublishContext(workflowLoopContext);
-
-    const triggerSchema = useMemo<ISchema>(() => {
-        const trigger = nodes.find((node) => node.data.descriptor.trigger);
-        return trigger?.data.descriptor.outputSchema ?? {};
-    }, [nodes]);
 
     // Container-aware: a child of a loop sees its sibling predecessors plus
     // everything upstream of the container (= its runtime child scope).
@@ -93,6 +95,12 @@ export default function WorkflowContextPublisher() {
     // fields under `content` / `items`.
     const entitySchemas = useEntitySchemas(nodes);
 
+    // Trigger outputs, refined by the trigger type's resolver (the Scan
+    // trigger's `data` is typed by its payload form).
+    const triggerSchema = useMemo<ISchema>(
+        () => triggerOutputFields(nodes.find((node) => node.data.descriptor.trigger), { entitySchemas }),
+        [nodes, entitySchemas],
+    );
     const nodesSchema = useMemo<ISchema>(() => nodesContextSchema(nodes, upstream, { entitySchemas }), [nodes, upstream, entitySchemas]);
     const varsSchema = useMemo<ISchema>(() => buildVarsSchema(nodes, upstream), [nodes, upstream]);
 

@@ -8,7 +8,14 @@ import useDataContextResolver from "../../app/dataContext/useDataContextResolver
 import { useSharedDocument } from "../../utils/useSharedDocument";
 import { getHid } from "../../utils/helper";
 import { useT } from "../translation/Translation";
+import useRegisterFiredJob from "../workflowTasks/useRegisterFiredJob";
 import { gateLabel, gateSatisfied, type IWorkflowTriggerGate } from "./workflowActionGate";
+
+/**
+ * @file `useWorkflowMenuTrigger`: the single place the desktop (and the phone WebView) starts a
+ * workflow trigger — toolbar buttons, kanban/table menus and markdown workflow links all use it.
+ * A started job is registered through useRegisterFiredJob so its triggering-device tasks open here.
+ */
 
 interface ITriggerInfo {
     disabled: boolean;
@@ -97,6 +104,9 @@ export default function useWorkflowMenuTrigger(menu: IMenu | undefined, recordHi
     const queryClient = useQueryClient();
 
     const [run, setRun] = React.useState<RunState>({ kind: "idle" });
+    // The started job is "fired here": a task it creates for the triggering device opens in
+    // this tab (or, inside the phone WebView, on the phone).
+    const registerFiredJob = useRegisterFiredJob();
 
     // Live status while a job is active; the terminal patch flips the state
     // to `finished` and closes the socket again. The terminal status also
@@ -128,13 +138,15 @@ export default function useWorkflowMenuTrigger(menu: IMenu | undefined, recordHi
                     ...(contentId ? { contentId } : {}),
                 },
             );
-            if (response.data.jobId) setRun({ kind: "watching", jobId: response.data.jobId });
-            else setRun({ kind: "finished", status: "dropped" });
+            if (response.data.jobId) {
+                registerFiredJob(response.data.jobId);
+                setRun({ kind: "watching", jobId: response.data.jobId });
+            } else setRun({ kind: "finished", status: "dropped" });
         } catch (error) {
             const data = (error as { response?: { data?: { message?: string; error?: string } } }).response?.data;
             setRun({ kind: "finished", status: "failed", error: data?.error ?? data?.message ?? String(error) });
         }
-    }, [workflowHid, triggerKey, contentId]);
+    }, [workflowHid, triggerKey, contentId, registerFiredJob]);
 
     const gateOk = gateSatisfied(info?.gate, contentId);
     const liveStatus = run.kind === "watching" && (jobDoc?._id === run.jobId || jobDoc?._hid === run.jobId)

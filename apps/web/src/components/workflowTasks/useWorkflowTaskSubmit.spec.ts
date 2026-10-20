@@ -10,9 +10,9 @@ import { AxiosError, AxiosHeaders } from "axios";
 import { userAtom } from "../user/UserContext";
 
 /**
- * @file Unit tests of useWorkflowTaskSubmit: dismiss, submit with the pressed key, server and
- * network errors (landed and not landed), invalid fields, blocked saves, presses while busy, and
- * stable callbacks.
+ * @file Unit tests of useWorkflowTaskSubmit: dismiss, acknowledge without a form, submit with the
+ * pressed key, server and network errors (landed and not landed), invalid fields, blocked saves,
+ * presses while busy, and stable callbacks.
  */
 
 const submitWorkflowTask = vi.fn<(taskHid: string, values: Record<string, unknown>, button?: string) => Promise<void>>();
@@ -104,6 +104,17 @@ describe("useWorkflowTaskSubmit", () => {
         expect(saved).not.toHaveBeenCalled();
         expect(submitWorkflowTask).toHaveBeenCalledWith(TASK_HID, {}, "decline");
         expect(onSuccess).toHaveBeenCalledWith(DECLINE);
+    });
+
+    it("acknowledges a task without a form: every button completes without values", async () => {
+        const { hook, onSuccess } = setup({ withoutForm: true });
+
+        // No form is mounted: a submitting button must not wait for one.
+        act(() => hook.result.current.press(APPROVE));
+
+        await waitFor(() => expect(hook.result.current.busy).toBe(false));
+        expect(submitWorkflowTask).toHaveBeenCalledWith(TASK_HID, {}, "approve");
+        expect(onSuccess).toHaveBeenCalledWith(APPROVE);
     });
 
     it("delivers the validated values with the pressed button's key", async () => {

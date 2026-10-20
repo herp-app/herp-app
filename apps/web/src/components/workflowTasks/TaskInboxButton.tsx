@@ -1,11 +1,19 @@
 import React from "react";
 import { useAtomValue, useSetAtom } from "jotai";
-import { Badge, Box, IconButton, List, ListItemButton, ListItemText, Popover, Typography } from "@mui/material";
+import { workflowTaskKind } from "herp-types";
+import { Badge, Box, IconButton, List, ListItemButton, ListItemIcon, ListItemText, Popover, Typography } from "@mui/material";
 import AssignmentIndIcon from "@mui/icons-material/AssignmentInd";
+import EditNoteIcon from "@mui/icons-material/EditNote";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import T from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
 import TaskFormDialog from "./TaskFormDialog";
 import TaskInboxSync from "./TaskInboxSync";
+
+/**
+ * @file Top-bar workflow task inbox: open-task badge, the task list (with a kind icon per row)
+ * and the task dialog.
+ */
 
 /**
  * Top-bar workflow task inbox: badge with the open-task count, a popover
@@ -52,6 +60,11 @@ export default function TaskInboxButton() {
                                 setAnchorEl(null);
                             }}
                         >
+                            <ListItemIcon sx={{ minWidth: 36 }}>
+                                {workflowTaskKind(task.kind) === "display"
+                                    ? <InfoOutlinedIcon fontSize="small" aria-label="Information" />
+                                    : <EditNoteIcon fontSize="small" aria-label="Form" />}
+                            </ListItemIcon>
                             <ListItemText
                                 primary={task.title}
                                 primaryTypographyProps={{ noWrap: true }}

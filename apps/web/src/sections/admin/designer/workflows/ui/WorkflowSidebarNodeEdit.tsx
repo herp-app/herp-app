@@ -23,7 +23,14 @@ import WorkflowEntityFilterWidget from './WorkflowEntityFilterWidget';
 import WorkflowFormSchemaWidget from './WorkflowFormSchemaWidget';
 import WorkflowTaskButtonsWidget from './WorkflowTaskButtonsWidget';
 import FieldReferenceMenu from '../../../../../components/fields/inputWidgets/reference/FieldReferenceMenu';
+import WorkflowDisplayReferenceWidget from './WorkflowDisplayReferenceWidget';
 import { NodeEditProvider } from './NodeEditContext';
+
+/**
+ * @file Sidebar editor of the selected workflow node: label and comment, the config form (with
+ * per-key widget overrides such as the entity, menu, display, task-button and form-schema /
+ * scan-payload widgets), the condition/case builders and the inputs form.
+ */
 
 /** Pill picker scope for node inputs: workflow context, dates, current user. */
 const NODE_INPUT_SCOPE: IDataInputScope = {
@@ -52,13 +59,19 @@ const CONFIG_FORM_OVERRIDES: IFormOverrides = {
         // for any other node type carrying a `formSchema` config key (the
         // widget gates on NodeEditContext's nodeTypeId itself).
         [/^formSchema$/, WorkflowFormSchemaWidget],
+        // Scan-trigger payload fields: the same widget in payload mode (no
+        // prefill; adds the QR code builder).
+        [/^payloadSchema$/, WorkflowFormSchemaWidget],
         // Menu references (Navigate node) pick from the shared menu tree
         // chooser instead of the generic reference autocomplete. Cast: the
         // widget is typed for a string Menu-reference value, narrower than
         // the override registry's props (same convention as EntityForm).
         [/^menu$/, FieldReferenceMenu as unknown as ComponentType<IFieldsInputWidgetProps<unknown>>],
-        // Ask-user dialog buttons (sortable, branch per custom button); the
-        // widget gates on the node type itself.
+        // Display references (Show information node) pick through the shared
+        // DisplayChooser (pick / create / edit). Cast as for the menu widget.
+        [/^display$/, WorkflowDisplayReferenceWidget as unknown as ComponentType<IFieldsInputWidgetProps<unknown>>],
+        // Ask-user / Show-information dialog buttons (sortable, branch per
+        // custom button); the widget gates on the node type itself.
         [/^buttons$/, WorkflowTaskButtonsWidget],
     ],
 };
