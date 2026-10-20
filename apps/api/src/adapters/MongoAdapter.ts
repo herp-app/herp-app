@@ -367,7 +367,9 @@ class MongoAdapter implements StorageAdapter {
         const promises: Array<Promise<any>> = [];
 
         eachFieldDeep(schema, (path, fieldName, field) => {
-            const promise = new Promise(async (resolve) => {
+            // An async function, not a `new Promise(async …)` executor: a throw in there never
+            // settled the promise, so a failing populate hung the whole read instead of failing it.
+            const promise = (async () => {
                 const populateField = async (fieldToCheck, pathToSet) => {
                     if (fieldToCheck.fieldType === "reference" || fieldToCheck.fieldType === "asset") {
                         output = await timed("db", () => this._models.get(collectionName).populate(
@@ -378,12 +380,14 @@ class MongoAdapter implements StorageAdapter {
                             }));
                     }
                     
+                    // A dangling target populates `_document` to null; the stored `_type` /
+                    // `_objectId` stay, so the read keeps the bare hid (see FieldReferenceMultiple).
                     if (fieldToCheck.fieldType === "referenceMultiple") {
                         output = await timed("db", () => this._models.get(collectionName).populate(
                             results, 
                             {
                                 path: [...pathToSet, "_document"].join("."),
-                                transform: doc => doc.toObject(),
+                                transform: doc => doc ? doc.toObject() : doc,
                             }));
                     }
                 };
@@ -396,8 +400,8 @@ class MongoAdapter implements StorageAdapter {
                     }
                 }
 
-                resolve(output);
-            });
+                return output;
+            })();
            
             promises.push(promise);
         });

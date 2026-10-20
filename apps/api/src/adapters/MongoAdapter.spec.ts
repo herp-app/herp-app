@@ -333,6 +333,31 @@ describe('Mongo Adapter Tests', () => {
             expect(loadedWithReferences.multiple["_document"]).toEqual(complexDoc);
         });
 
+        // A referenceMultiple whose target is gone used to throw (`null.toObject()`) inside the
+        // populate promise, which then never settled: the read hung instead of answering. The
+        // target populates to null, as a single reference does, and the stored reference stays,
+        // so the read still names the hid like an unpopulated one.
+        it('populating a dangling target neither throws nor drops the stored referenceMultiple', async () => {
+            const goneId = '5e46457051e6aab371ec0000';
+            const dangling = referenceSchema.build({
+                _hid: `Content__${collectionNameReference}.5e46457051e6aab371ec6668`,
+                single: `Content__${collectionName}.${goneId}`,
+                multiple: `Content__${collectionNameComplex}.${goneId}`,
+            });
+            await MongoAdapter.getInstance().createDocument(collectionNameReference, dangling);
+
+            const byId = await MongoAdapter.getInstance().findDocumentById(collectionNameReference, dangling._hid.toString(), undefined, { level: 1 });
+            expect(byId.single).toBeNull();
+            expect(byId.multiple).toMatchObject({ _type: `Content__${collectionNameComplex}`, _model: collectionNameComplex, _document: null });
+            expect(String((byId.multiple as Record<string, unknown>)._objectId)).toBe(goneId);
+
+            const listed = await MongoAdapter.getInstance().findDocuments(collectionNameReference, referenceSchema, { populate: { paths: [["multiple"]] } });
+            const listedDangling = listed.find((record) => record._hid === dangling._hid.toString());
+            expect(listedDangling?.multiple).toMatchObject({ _type: `Content__${collectionNameComplex}`, _document: null });
+            // The live target next to it still populates.
+            expect(listed.find((record) => record._hid === referenceDocument._hid.toString())?.multiple).toMatchObject({ _document: { name: "Foo" } });
+        });
+
     });
 
 
