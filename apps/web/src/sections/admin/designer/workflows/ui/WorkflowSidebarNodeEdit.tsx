@@ -22,7 +22,7 @@ import WorkflowEntityContentWidget from './WorkflowEntityContentWidget';
 import WorkflowEntityFilterWidget from './WorkflowEntityFilterWidget';
 import WorkflowFormSchemaWidget from './WorkflowFormSchemaWidget';
 import WorkflowTaskButtonsWidget from './WorkflowTaskButtonsWidget';
-import FieldReferenceMenu from '../../../../../components/fields/inputWidgets/reference/FieldReferenceMenu';
+import MenuReferenceWidget from '../../_shared/widget/MenuReferenceWidget';
 import WorkflowDisplayReferenceWidget from './WorkflowDisplayReferenceWidget';
 import { NodeEditProvider } from './NodeEditContext';
 
@@ -66,7 +66,7 @@ const CONFIG_FORM_OVERRIDES: IFormOverrides = {
         // chooser instead of the generic reference autocomplete. Cast: the
         // widget is typed for a string Menu-reference value, narrower than
         // the override registry's props (same convention as EntityForm).
-        [/^menu$/, FieldReferenceMenu as unknown as ComponentType<IFieldsInputWidgetProps<unknown>>],
+        [/^menu$/, MenuReferenceWidget as unknown as ComponentType<IFieldsInputWidgetProps<unknown>>],
         // Display references (Show information node) pick through the shared
         // DisplayChooser (pick / create / edit). Cast as for the menu widget.
         [/^display$/, WorkflowDisplayReferenceWidget as unknown as ComponentType<IFieldsInputWidgetProps<unknown>>],

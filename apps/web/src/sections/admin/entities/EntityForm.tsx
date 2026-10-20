@@ -1,4 +1,4 @@
-import type { FieldPath, HerpId, IEntity, ILayout, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import type { FieldPath, HerpId, IEntity, IFieldsInputWidgetProps, ILayout, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
 import type { FormActionRef } from "../../../components/forms/FormAction";
 import { referencedContent } from "herp-context";
 import { useQueryClient } from "@tanstack/react-query";
@@ -22,7 +22,13 @@ import Config from "../../../Config";
 import { useSetAtom } from "jotai";
 import { addNotificationAtom } from "../../../components/notifications/NotificationContext";
 import type { IFormOverrides } from "../../../components/forms/FormInterfaces";
-import FieldReferenceMenu from "../../../components/fields/inputWidgets/reference/FieldReferenceMenu";
+import MenuReferenceWidget from '../designer/_shared/widget/MenuReferenceWidget';
+
+/**
+ * @file Admin form for creating and editing an entity configuration (two columns: configuration and
+ * search settings), saved through the /entities endpoints. Per-field overrides give `defaultMenu`
+ * the MenuReferenceWidget tree chooser and `defaultReferenceLabel` the DataInput pill picker.
+ */
 
 /** Per-field form overrides: the `defaultMenu` reference gets the menu-tree
  *  chooser instead of the generic reference autocomplete, and
@@ -30,9 +36,9 @@ import FieldReferenceMenu from "../../../components/fields/inputWidgets/referenc
  *  here that holds an expression, so DataInput is enabled for that path alone
  *  rather than form-wide. */
 const ENTITY_FORM_OVERRIDES: IFormOverrides = {
-    // Cast: FieldReferenceMenu is typed for a string Menu-reference value, which
-    // is narrower than the override registry's IFieldsInputWidgetProps<any>.
-    componentByPath: [[/^defaultMenu$/, FieldReferenceMenu as unknown as ComponentType<any>]],
+    // Cast: MenuReferenceWidget is typed for a string Menu-reference value, which
+    // is narrower than the override registry's generic widget props.
+    componentByPath: [[/^defaultMenu$/, MenuReferenceWidget as unknown as ComponentType<IFieldsInputWidgetProps<unknown>>]],
     dataInputByPath: [[
         /^defaultReferenceLabel$/,
         {

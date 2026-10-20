@@ -2,11 +2,17 @@ import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IMenu } fr
 import { Box, Button, IconButton, InputAdornment, TextField } from '@mui/material';
 import ClearIcon from '@mui/icons-material/Clear';
 import React from 'react';
-import useConfiguration from '../../../../utils/useConfiguration';
-import { getHid } from '../../../../utils/helper';
-import { useT } from '../../../translation/Translation';
-import MenuChooser from '../../../menus/MenuChooser';
-import { isFieldInputDisabled } from '../../FieldUtils';
+import useConfiguration from '../../../../../utils/useConfiguration';
+import { getHid } from '../../../../../utils/helper';
+import { useT } from '../../../../../components/translation/Translation';
+import MenuChooser from '../../../../../components/menus/MenuChooser';
+import { isFieldInputDisabled } from '../../../../../components/fields/FieldUtils';
+
+/**
+ * @file Admin input widget for a Menu reference: the selected menu's label plus a "Choose" button
+ * opening the MenuChooser tree. Not a generically registered input widget — wired only as a
+ * `componentByPath` override (EntityForm's `defaultMenu`, the workflow navigate node's `menu`).
+ */
 
 /**
  * Input widget for a `reference: { type: 'Menu' }` field. Renders the selected
@@ -15,7 +21,7 @@ import { isFieldInputDisabled } from '../../FieldUtils';
  * menus (which live in a persona tree, not a flat list). Used via a form
  * `componentByPath` override (e.g. the entity's `defaultMenu`).
  */
-export default function FieldReferenceMenu(
+export default function MenuReferenceWidget(
     props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget>,
 ) {
     const { value, onChange, field, error, errorShow, formConfiguration } = props;
