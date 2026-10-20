@@ -7,7 +7,7 @@ import { parseConditions } from "./conditions.js";
 /**
  * @file Save-time validation helpers shared by node types' `validateConfig`: checkable names,
  * conditions, and the keyed-trigger rule (unique keys per trigger type, at most one keyless
- * trigger) used by manual, menu and mobile triggers.
+ * trigger) used by manual, menu, mobile and scan triggers.
  */
 
 /**
@@ -57,7 +57,7 @@ export function validateEntityBinding(workflow: Workflow, node: IWorkflowNode): 
 }
 
 /**
- * Keyed-trigger gate (manual, menu, mobile): several triggers of one type are only
+ * Keyed-trigger gate (manual, menu, mobile, scan): several triggers of one type are only
  * addressable via distinct `config.key` values (REST passes the key as
  * `trigger`, menu actions store it on the action). Rejects duplicate
  * non-empty keys (reported at the later node of a pair) and any keyless

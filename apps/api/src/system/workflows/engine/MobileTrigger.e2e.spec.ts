@@ -231,13 +231,36 @@ describe("Mobile trigger e2e", () => {
         ]);
         const plain = cards.find(card => card.trigger === "plain");
         expect(plain).toEqual({
-            workflow: hid, trigger: "plain", label: "Stock", description: "Workflow text", icon: "warehouse",
+            workflow: hid, trigger: "plain", label: "Stock", description: "Workflow text", icon: "warehouse", weight: 0,
         });
         const configured = cards.find(card => card.trigger === "c");
         expect(configured).toMatchObject({
             label: "Count stock", description: "Own text", icon: "inventory", color: "#ff0000", group: "Warehouse",
         });
         expect(cards.find(card => card.trigger === "e")).not.toHaveProperty("group");
+    });
+
+    it("orders cards by weight: groups by their lowest card weight, cards by weight, ties by title", async () => {
+        const { hid } = await createWorkflow([
+            { id: "a", nodeType: MOBILE, label: "Alpha", config: { key: "a", group: "Office", weight: 5 } },
+            { id: "b", nodeType: MOBILE, label: "Beta", config: { key: "b", group: "Office", weight: 1 } },
+            { id: "c", nodeType: MOBILE, label: "Count", config: { key: "c", group: "Warehouse", weight: -2 } },
+            { id: "d", nodeType: MOBILE, label: "Delta", config: { key: "d", group: "Warehouse" } },
+            { id: "e", nodeType: MOBILE, label: "Echo", config: { key: "e", weight: 3 } },
+            { id: "f", nodeType: MOBILE, label: "Foxtrot", config: { key: "f" } },
+            { id: "g", nodeType: MOBILE, label: "Golf", config: { key: "g", weight: "high" } },
+        ], { label: "Weighted" });
+
+        const cards = await cardsOf(privilegedUser(), [hid]);
+        expect(cards.map(card => [card.group ?? "", card.label, card.weight])).toEqual([
+            ["", "Foxtrot", 0],
+            ["", "Golf", 0],
+            ["", "Echo", 3],
+            ["Warehouse", "Count", -2],
+            ["Warehouse", "Delta", 0],
+            ["Office", "Beta", 1],
+            ["Office", "Alpha", 5],
+        ]);
     });
 
     it("rejects duplicate keys and several keyless mobile triggers at save time", async () => {
@@ -397,7 +420,7 @@ describe("Mobile trigger e2e", () => {
             { label: "Scan", type: "allow", schema: `Workflow__sales__${name}__scan`, actions: ["execute"] },
         ]);
         expect(await list(keyed)).toEqual({
-            data: [{ workflow: hid, trigger: "scan", label: "Scan" }],
+            data: [{ workflow: hid, trigger: "scan", label: "Scan", weight: 0 }],
             length: 1,
         });
 

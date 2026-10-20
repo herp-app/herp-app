@@ -1,5 +1,11 @@
 import SystemConfigurationService from "../../configurations/SystemConfigurationService.js";
 
+/**
+ * @file System configuration of the `system__workflowTasks` entity and its fields: title, form
+ * schema, assignee role, status, job/node correlation, buttons, dialog size, kind, open-on,
+ * presentation hint, display target, prefill and the submission.
+ */
+
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /**
@@ -58,7 +64,8 @@ export default function workflowTaskSystemConfiguration() {
             name: "workflowTaskFormSchema",
             fieldType: "keyValue",
             label: "Form schema",
-            description: "Fill-in form definition (field map or IWorkflowUserForm blob); submissions validate through WorkflowUserFormSchema.",
+            description: "Fill-in form definition (field map or IWorkflowUserForm blob); submissions validate through WorkflowUserFormSchema. Absent on display tasks.",
+            optional: true,
             items: {
                 type: "field", bundle: SYSTEM_BUNDLE, name: "items", fieldType: "unknown",
                 label: "Value", optional: true,
@@ -120,7 +127,7 @@ export default function workflowTaskSystemConfiguration() {
             name: "workflowTaskNodeId",
             fieldType: "string",
             label: "Node id",
-            description: "The Ask-user-input node that created this task.",
+            description: "The workflow node (Ask user input, Show information) that created this task.",
         },
         protectedFields: [],
     });
@@ -178,6 +185,101 @@ export default function workflowTaskSystemConfiguration() {
                 medium: "Medium",
                 large: "Large",
                 full: "Full width",
+            },
+        },
+        protectedFields: [],
+    });
+
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__enumeration.6ad5d49a1a27cdb9c2e1b1fe",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskKind",
+            fieldType: "enumeration",
+            label: "Kind",
+            description: "form: the assignee fills in the form schema; display: the task only shows information (absent = form).",
+            optional: true,
+            items: {
+                form: "Form",
+                display: "Display",
+            },
+        },
+        protectedFields: [],
+    });
+
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__enumeration.6ad5d49aaddeb93c9f99f2a9",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskOpenOn",
+            fieldType: "enumeration",
+            label: "Opens on",
+            description: "Where the fresh task opens on its own; it always also waits in the inbox (absent = the node had no mode: delivered like none, a phone still opens it in a run it fired).",
+            optional: true,
+            items: {
+                triggerDevice: "Triggering device",
+                allDevices: "All devices",
+                none: "None",
+            },
+        },
+        protectedFields: [],
+    });
+
+    // keyValue for the same Mongoose-cast reason as `values` below.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__keyValue.6ad5d49b48cef6b8d451f96d",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskPresentation",
+            fieldType: "keyValue",
+            label: "Presentation",
+            description: "Optional native-rendering hint of a form task ({renderer, field?, options?}); clients that do not know the renderer show the form.",
+            optional: true,
+            items: {
+                type: "field", bundle: SYSTEM_BUNDLE, name: "items", fieldType: "unknown",
+                label: "Value", optional: true,
+            },
+        },
+        protectedFields: [],
+    });
+
+    // The record a display task shows. Plain strings, not references: the
+    // content hid may point at any entity, and the client reads the record
+    // itself under the assignee's own permissions — the task never
+    // populates it.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__document.6ad5e146fd54c876f8c631d5",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskDisplayTarget",
+            fieldType: "document",
+            label: "Display target",
+            description: "The record a display task shows ({contentId, display}); absent on form tasks.",
+            optional: true,
+            fields: {
+                contentId: {
+                    _hid: "Field__string.6ad5e14cd6c9a1e1818a25ce",
+                    type: "field",
+                    bundle: SYSTEM_BUNDLE,
+                    name: "workflowTaskDisplayTargetContentId",
+                    fieldType: "string",
+                    label: "Content id",
+                    description: "Content hid of the shown record.",
+                },
+                display: {
+                    _hid: "Field__string.6ad5e14c2aee20e3759d4c3d",
+                    type: "field",
+                    bundle: SYSTEM_BUNDLE,
+                    name: "workflowTaskDisplayTargetDisplay",
+                    fieldType: "string",
+                    label: "Display",
+                    description: "Hid of the Display the record is shown in (resolved at task creation).",
+                    optional: true,
+                },
             },
         },
         protectedFields: [],
@@ -259,7 +361,7 @@ export default function workflowTaskSystemConfiguration() {
             bundle: SYSTEM_BUNDLE,
             name: "workflowTasks",
             label: "Workflow task",
-            description: "User tasks created by suspended Ask-user-input workflow nodes.",
+            description: "User tasks created by suspended Ask-user-input and Show-information workflow nodes.",
             disableVersionSnapshot: true,
             // Assignment is per Role, not per tenant — mirrors notifications:
             // no create path carries a tenant, so an injected REQUIRED tenant
@@ -276,6 +378,10 @@ export default function workflowTaskSystemConfiguration() {
                 due: sysConf.getHid("field", "system", "workflowTaskDue"),
                 buttons: sysConf.getHid("field", "system", "workflowTaskButtons"),
                 dialogSize: sysConf.getHid("field", "system", "workflowTaskDialogSize"),
+                kind: sysConf.getHid("field", "system", "workflowTaskKind"),
+                openOn: sysConf.getHid("field", "system", "workflowTaskOpenOn"),
+                presentation: sysConf.getHid("field", "system", "workflowTaskPresentation"),
+                displayTarget: sysConf.getHid("field", "system", "workflowTaskDisplayTarget"),
                 initialValues: sysConf.getHid("field", "system", "workflowTaskInitialValues"),
                 values: sysConf.getHid("field", "system", "workflowTaskValues"),
                 submittedBy: sysConf.getHid("field", "system", "workflowTaskSubmittedBy"),

@@ -10,8 +10,8 @@ import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
 /**
  * @file REST routes of workflows: configuration CRUD, node types, the phone app's mobile trigger
  * cards, user tasks (inbox, task, submit), jobs (list, trace, cancel, resume) and external starts
- * (`POST /api/workflows/:id/trigger` for manual, menu and mobile sources). Routes only call the
- * workflow resolvers.
+ * (`POST /api/workflows/:id/trigger` for manual, menu, mobile and scan sources). Routes only call
+ * the workflow resolvers.
  */
 
 /**
@@ -324,14 +324,15 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
     });
 
-    // External trigger: start a job through the workflow's manual, menu or
-    // mobile trigger node. Gated by the per-workflow execute permission, not
-    // the config permissions.
+    // External trigger: start a job through the workflow's manual, menu,
+    // mobile or scan trigger node. Gated by the per-workflow execute
+    // permission, not the config permissions. A scan start validates `data`
+    // against the scan trigger's payload schema.
     fastify.route<{ Params: { id: string }, Body: { data?: Record<string, unknown>; trigger?: string; source?: ExternalTriggerSource; contentId?: string } | null }>({
         method: "POST",
         url: "/api/workflows/:id/trigger",
         schema: {
-            description: "Start a workflow via an external trigger (manual REST call, menu action button or phone card)",
+            description: "Start a workflow via an external trigger (manual REST call, menu action button, phone card or scanned herp code)",
             tags: ["workflows"],
             response: 200,
             security: [{ "Authorization": [] }],

@@ -4,16 +4,24 @@ import Schema from "../../schemas/Schema.js";
 import { getFieldInstance } from "../../fields/fields/index.js";
 
 /**
+ * @file Validation schema of a workflow task's stored form (field map or IWorkflowUserForm
+ * blob): parses either shape and sanitizes the field definitions (no hids, widgets or
+ * expression resolution) so user submissions validate like content.
+ */
+
+/**
  * The inline designer mints READABLE field hids (`Field.workflow_<suffix>`)
  * that are not ObjectId-based — `Field`'s BaseCollection would throw parsing
  * them. Validation instances need neither identity nor presentation: strip
  * `_hid` recursively (the field's Joi schema defaults a fresh valid one) and
  * the widget references (display-only, may be embedded objects after
- * hydration).
+ * hydration). `expressions` goes too: the values validated here are user
+ * input (task submissions), and a field with `expressions.mode: "resolve"`
+ * would otherwise resolve `{{…}}` strings the user typed.
  */
 function sanitizeForValidation(definition: unknown): unknown {
     if (!definition || typeof definition !== "object" || Array.isArray(definition)) return definition;
-    const { _hid, defaultInputWidget, defaultDisplayWidget, ...rest } =
+    const { _hid, defaultInputWidget, defaultDisplayWidget, expressions, ...rest } =
         definition as Record<string, unknown>;
     const out: Record<string, unknown> = { ...rest };
     if (out.fields && typeof out.fields === "object" && !Array.isArray(out.fields)) {

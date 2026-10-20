@@ -24,6 +24,7 @@ import NodeTypeService from "../system/workflows/engine/NodeTypeService.js";
 import type { INodeTypeDescriptor } from "../system/workflows/engine/NodeType.js";
 import type { IWorkflowJobRecord, JobStatus } from "../system/workflows/engine/types.js";
 import BundleService from "../system/bundles/BundleService.js";
+import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import User from "../system/user/User.js";
 import EventLogResolver from "./EventLogResolver.js";
@@ -31,14 +32,15 @@ import EventLogResolver from "./EventLogResolver.js";
 /**
  * @file Provider of workflows: CRUD on workflow configurations, the node-type descriptors for the
  * designer (with populated config widgets), and everything gated by the per-workflow execute
- * permission chain — starting a workflow, joining a job's live document and listing the mobile
- * trigger cards of the phone app. The only place that registers execute permissions.
+ * permission chain — starting a workflow (manual, menu, mobile and scan triggers; an unknown
+ * workflow is a NotFoundError), joining a job's live document and listing the mobile trigger
+ * cards of the phone app. The only place that registers execute permissions.
  */
 
 const WORKFLOW_SCHEMA = "Workflow";
 /** Trigger node types a role can be granted `execute` on per trigger key —
- *  every externally fired source. Manual, menu and mobile triggers share one
- *  key namespace: equal keys share one permission. */
+ *  every externally fired source. Manual, menu, mobile and scan triggers
+ *  share one key namespace: equal keys share one permission. */
 const EXECUTE_TRIGGER_NODE_TYPES: ReadonlyArray<string> = Object.values(EXTERNAL_TRIGGER_NODE_TYPES);
 
 /**
@@ -221,11 +223,12 @@ class WorkflowResolver {
                 if (!this._startsNode(workflow, node.id, key)) continue;
                 const schema = this._executeSchema(workflow, key);
                 if (schema === undefined || !this._executePermission(workflow, schema, roles)) continue;
-                const config = (node.config ?? {}) as { description?: unknown; icon?: unknown; color?: unknown; group?: unknown };
+                const config = (node.config ?? {}) as { description?: unknown; icon?: unknown; color?: unknown; group?: unknown; weight?: unknown };
                 const description = this._nonEmpty(config.description) ?? this._nonEmpty(workflow.description);
                 const icon = this._nonEmpty(config.icon) ?? this._nonEmpty(workflow.values.icon);
                 const color = this._nonEmpty(config.color);
                 const group = this._nonEmpty(config.group);
+                const weight = typeof config.weight === "number" && Number.isFinite(config.weight) ? config.weight : 0;
                 data.push({
                     workflow: workflow._hid.toString(),
                     ...(key ? { trigger: key } : {}),
@@ -234,16 +237,27 @@ class WorkflowResolver {
                     ...(icon ? { icon } : {}),
                     ...(color ? { color } : {}),
                     ...(group ? { group } : {}),
+                    weight,
                 });
             }
+        }
+        // Ungrouped cards first; groups by their lowest card weight, then by name; inside a group by
+        // weight, then by title. The phone keeps this order.
+        const groupWeight = new Map<string, number>();
+        for (const card of data) {
+            if (card.group === undefined) continue;
+            const weight = card.weight ?? 0;
+            groupWeight.set(card.group, Math.min(groupWeight.get(card.group) ?? weight, weight));
         }
         data.sort((a, b) => {
             if (a.group !== b.group) {
                 if (a.group === undefined) return -1;
                 if (b.group === undefined) return 1;
-                return a.group.localeCompare(b.group);
+                const byWeight = (groupWeight.get(a.group) ?? 0) - (groupWeight.get(b.group) ?? 0);
+                return byWeight !== 0 ? byWeight : a.group.localeCompare(b.group);
             }
-            return a.label.localeCompare(b.label);
+            const byWeight = (a.weight ?? 0) - (b.weight ?? 0);
+            return byWeight !== 0 ? byWeight : a.label.localeCompare(b.label);
         });
         return { data, length: data.length };
     }
@@ -385,10 +399,13 @@ class WorkflowResolver {
 
     /**
      * Start a workflow via one of its external triggers (manual REST call,
-     * menu action button). Gated by the per-trigger execute permission chain
-     * (see _checkExecute) — separate from the admin-only config permissions,
-     * so a role can be allowed to press the button without seeing the
-     * configs.
+     * menu action button, phone card, scanned herp code). Gated by the
+     * per-trigger execute permission chain (see _checkExecute) — separate
+     * from the admin-only config permissions, so a role can be allowed to
+     * press the button without seeing the configs. The gate runs BEFORE the
+     * payload is validated (WorkflowTriggerService.triggerExternal). Errors:
+     * unknown workflow or trigger key 404, no permission 403, disabled
+     * workflow 409, invalid scan payload 400.
      */
     public async triggerWorkflow(
         id: string,
@@ -399,7 +416,7 @@ class WorkflowResolver {
         options?: { source?: ExternalTriggerSource; contentId?: string },
     ): Promise<{ jobId?: string; dropped: boolean }> {
         const workflow = WorkflowConfigService.getInstance().getWorkflowById(id);
-        if (!workflow) throw new Error(`Workflow ${id} not found`);
+        if (!workflow) throw new NotFoundError({ message: `Workflow ${id} not found` });
         const source = options?.source ?? "manual";
         const node = WorkflowTriggerService.getInstance().selectExternalTriggerNode(workflow, source, trigger);
         await this._checkExecute(user, workflow, this._nodeKey(node));
@@ -429,7 +446,7 @@ class WorkflowResolver {
         args: { source: ExternalTriggerSource; trigger?: string; contentId?: string },
     ): Promise<{ disabled: boolean; gate?: { bundle?: string; entity?: string }; alreadyRan?: boolean }> {
         const workflow = WorkflowConfigService.getInstance().getWorkflowById(id);
-        if (!workflow) throw new Error(`Workflow ${id} not found`);
+        if (!workflow) throw new NotFoundError({ message: `Workflow ${id} not found` });
         const node = WorkflowTriggerService.getInstance().selectExternalTriggerNode(
             workflow, args.source, args.trigger,
         );

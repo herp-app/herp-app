@@ -6,9 +6,15 @@ import WorkflowUserFormSchema from "./WorkflowUserFormSchema.js";
 import type { ISchema } from "../../schemas/ISchema.js";
 import type { IValues } from "../../fields/BaseCollection.js";
 import type { IFilter } from "../../filters/Filter.js";
-import type { Hid, IWorkflowTaskButton, IWorkflowTaskWire as IWorkflowTaskBase, IWorkflowUserForm, WorkflowTaskDialogSize, WorkflowTaskStatus } from "herp-types";
+import type { Hid, IWorkflowTaskButton, IWorkflowTaskDisplayTarget, IWorkflowTaskPresentation, IWorkflowTaskWire as IWorkflowTaskBase, IWorkflowUserForm, WorkflowTaskDialogSize, WorkflowTaskKind, WorkflowTaskOpenOn, WorkflowTaskStatus } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
-import { WORKFLOW_TASK_SUBMIT_KEY } from "herp-types";
+import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskKind } from "herp-types";
+
+/**
+ * @file Persistence primitives of workflow user tasks (permission-less; WorkflowTaskResolver
+ * gates): create with kind / openOn / presentation / display target, inbox listing, per-kind submission
+ * validation, submit, cancel, and the task change events on the `/events` stream.
+ */
 
 const WORKFLOW_TASK_BUNDLE = "system";
 const WORKFLOW_TASK_ENTITY = "workflowTasks";
@@ -21,8 +27,8 @@ export type { WorkflowTaskStatus } from "herp-types";
 export interface IWorkflowTaskRecord extends OverrideKeys<IWorkflowTaskBase, {
     /** Either a legacy plain field-definition map or the designer's
      *  `IWorkflowUserForm` blob — the FULL blob is stored so the inbox can
-     *  render form/layout/widgets. */
-    formSchema: ISchema | IWorkflowUserForm;
+     *  render form/layout/widgets. Absent on `display` tasks. */
+    formSchema?: ISchema | IWorkflowUserForm;
     assigneeRole: Hid;
     due?: Date;
     submittedBy?: Hid;
@@ -33,7 +39,7 @@ export interface IWorkflowTaskRecord extends OverrideKeys<IWorkflowTaskBase, {
     deleted?: boolean;
 }
 
-/** Create command of a task (the Ask-user-input node's call): the record
+/** Create command of a task (the Ask-user-input / Show-information node call): the record
  *  fields the node provides, plus the execution author. */
 export interface IWorkflowTaskInput extends Pick<IWorkflowTaskRecord,
     "title" | "description" | "formSchema" | "jobId" | "nodeId" | "due" | "initialValues"> {
@@ -44,6 +50,18 @@ export interface IWorkflowTaskInput extends Pick<IWorkflowTaskRecord,
     buttons: IWorkflowTaskButton[];
     /** How wide the dialog opens (the node's normalized setting). */
     dialogSize: WorkflowTaskDialogSize;
+    /** Task kind — `form` validates a submission against `formSchema`,
+     *  `display` takes no values. */
+    kind: WorkflowTaskKind;
+    /** Where the fresh task opens on its own (the node's normalized mode);
+     *  absent when the node has no mode (legacy behaviour, see
+     *  `IWorkflowTaskWire.openOn`). */
+    openOn?: WorkflowTaskOpenOn;
+    /** Optional native-rendering hint of a form task (already normalized). */
+    presentation?: IWorkflowTaskPresentation;
+    /** The record a `display` task shows (the Show information node's
+     *  resolved content + Display). */
+    displayTarget?: IWorkflowTaskDisplayTarget;
     /** User hid recorded as createdBy/updatedBy (the job's execution identity). */
     author: string;
 }
@@ -75,7 +93,7 @@ class WorkflowTaskService {
      *  carries only the task hid + assignee role — clients holding the role
      *  re-fetch through the permission-gated REST inbox, so no task content
      *  ever travels the broadcast. `open` additionally asks online assignees
-     *  to open the fill-in dialog right away (direct delivery mode). */
+     *  to open the fill-in dialog right away (openOn `allDevices`). */
     private _emitEvent(action: "create" | "update" | "open", task: IWorkflowTaskRecord) {
         try {
             EventLogService.getInstance().emit({
@@ -89,8 +107,8 @@ class WorkflowTaskService {
         }
     }
 
-    /** Ask online assignees to open the task's form immediately (the
-     *  Ask-user-input node's "direct" delivery mode). */
+    /** Ask online assignees to open the task immediately (openOn
+     *  `allDevices`, the Ask-user-input node's "direct" mode). */
     public announceDirectOpen(task: IWorkflowTaskRecord): void {
         this._emitEvent("open", task);
     }
@@ -102,7 +120,11 @@ class WorkflowTaskService {
         const now = new Date();
         const values: IValues = {
             title: input.title,
-            formSchema: input.formSchema,
+            ...(input.formSchema !== undefined ? { formSchema: input.formSchema } : {}),
+            kind: input.kind,
+            ...(input.openOn ? { openOn: input.openOn } : {}),
+            ...(input.presentation ? { presentation: input.presentation } : {}),
+            ...(input.displayTarget ? { displayTarget: input.displayTarget } : {}),
             assigneeRole: input.assigneeRole,
             status: "open",
             jobId: input.jobId,
@@ -176,6 +198,20 @@ class WorkflowTaskService {
         return validated.values as Record<string, unknown>;
     }
 
+    /**
+     * Validate a submission by the task's kind: a `form` task (and every task
+     * stored before kinds existed) validates against its form schema through
+     * {@link validateSubmission}; a `display` task takes no values and yields
+     * `{}` whatever was sent.
+     */
+    public validateTaskSubmission(task: Pick<IWorkflowTaskRecord, "kind" | "formSchema">, values: Record<string, unknown>): Record<string, unknown> {
+        if (workflowTaskKind(task.kind) === "display") return {};
+        if (task.formSchema === undefined) {
+            throw new Error("The workflow task has no form to validate the submission against");
+        }
+        return this.validateSubmission(task.formSchema, values);
+    }
+
     /** The definition of a task's dialog button. Unknown keys fall back to
      *  the standard submit button — a stale client must never bypass
      *  validation with a made-up key. */
@@ -186,8 +222,8 @@ class WorkflowTaskService {
             ?? { key: WORKFLOW_TASK_SUBMIT_KEY, submit: true };
     }
 
-    /** Complete an open task: validates `values` against the stored form
-     *  schema (submitting buttons only — a dismiss button completes without
+    /** Complete an open task: validates `values` by the task's kind
+     *  (submitting buttons only — a dismiss button completes without
      *  values), then persists status done + values + submittedBy + button. */
     public async submit(id: string, values: Record<string, unknown>, submittedByHid: string, buttonKey?: string): Promise<IWorkflowTaskRecord> {
         const existing = await ContentService.getInstance().getByNameAndId({
@@ -198,7 +234,7 @@ class WorkflowTaskService {
             throw new Error(`Workflow task ${id} is not open (status: ${task.status})`);
         }
         const button = this.buttonDefinition(task, buttonKey);
-        const validated = button.submit !== false ? this.validateSubmission(task.formSchema, values) : {};
+        const validated = button.submit !== false ? this.validateTaskSubmission(task, values) : {};
         const merged: IValues = {
             ...existing.values,
             status: "done",

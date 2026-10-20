@@ -22,6 +22,8 @@ import { ShowMessageNode } from "./nodes/ShowMessageNode.js";
 import { SearchContentNode } from "./nodes/SearchContentNode.js";
 import { CommentNode } from "./nodes/CommentNode.js";
 import { AskUserInputNode } from "./nodes/AskUserInputNode.js";
+import { ShowInformationNode } from "./nodes/ShowInformationNode.js";
+import { ScanCodeNode } from "./nodes/ScanCodeNode.js";
 import { IfNode } from "./nodes/IfNode.js";
 import { SwitchNode } from "./nodes/SwitchNode.js";
 import { ForEachNode } from "./nodes/ForEachNode.js";
@@ -30,11 +32,13 @@ import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
 import { ManualTrigger } from "./nodes/ManualTrigger.js";
 import { MenuTrigger } from "./nodes/MenuTrigger.js";
 import { MobileTrigger } from "./nodes/MobileTrigger.js";
+import { ScanTrigger } from "./nodes/ScanTrigger.js";
 import { CronTrigger } from "./nodes/CronTrigger.js";
 import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
 
 /**
- * @file Registry of workflow node types: the core types (triggers incl. the mobile trigger, data,
+ * @file Registry of workflow node types: the core types (triggers incl. the mobile and scan
+ * triggers, data nodes incl. the user-task nodes ask user input, show information and scan code,
  * flow and utility nodes) register at init, apps add theirs through the same `register()` call;
  * the designer reads their descriptors via `GET /api/workflows/nodeTypes`.
  */
@@ -64,6 +68,7 @@ class NodeTypeService {
             new ManualTrigger(),
             new MenuTrigger(),
             new MobileTrigger(),
+            new ScanTrigger(),
             new CronTrigger(),
             new ScheduledQueryTrigger(),
             new DebugNode(),
@@ -85,6 +90,8 @@ class NodeTypeService {
             new ShowMessageNode(),
             new CommentNode(),
             new AskUserInputNode(),
+            new ShowInformationNode(),
+            new ScanCodeNode(),
             new IfNode(),
             new SwitchNode(),
             new ForEachNode(),

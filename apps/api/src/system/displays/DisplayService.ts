@@ -11,6 +11,12 @@ import BundleService from "../bundles/BundleService.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
+import { hidOf } from "../utils/helper.js";
+
+/**
+ * @file Registry of Displays: loads system and configured displays, creates/updates them through
+ * MigrationService, and answers lookups (by id, filtered lists, an entity's default display).
+ */
 
 class DisplayService {
     private static instance: DisplayService;
@@ -158,6 +164,19 @@ class DisplayService {
      */
     getDisplayById(id: string): Display {
         return this._displays.find(display => display._hid.toString() === id);
+    }
+
+    /**
+     * The display a record of an entity opens in: the entity's `defaultDisplay` when it exists,
+     * else the first display bound to the entity; undefined when the entity has none. Mirrors the
+     * web's `resolveDefaultDisplayHid`.
+     */
+    getDefaultDisplayForEntity(entity: { _hid: unknown; values: { defaultDisplay?: unknown } }): Display | undefined {
+        const explicit = hidOf(entity.values.defaultDisplay);
+        const configured = explicit ? this.getDisplayById(explicit) : undefined;
+        if (configured) return configured;
+        const entityHid = hidOf(entity._hid);
+        return this._displays.find(display => display.entity.toString() === entityHid);
     }
 
 

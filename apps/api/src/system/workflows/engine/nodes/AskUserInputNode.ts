@@ -2,15 +2,20 @@ import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.
 import type { IWorkflowUserForm } from "herp-types";
 import type { ISchema } from "../../../schemas/ISchema.js";
 import type { JobContext } from "../JobContext.js";
-import { randomUUID } from "crypto";
-import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons, workflowTaskDialogSize, WORKFLOW_NODE_TYPES } from "herp-types";
+import { workflowTaskButtons, workflowTaskDialogSize, WORKFLOW_NODE_TYPES } from "herp-types";
 import { WorkflowNodeType } from "../NodeType.js";
-import NotificationResolver from "../../../../resolvers/NotificationResolver.js";
-import WorkflowTaskService from "../../tasks/WorkflowTaskService.js";
 import WorkflowUserFormSchema from "../../tasks/WorkflowUserFormSchema.js";
-import { resolveRecipientRole } from "./recipientRole.js";
 import { field } from "./nodeFields.js";
 import { optionalDate, optionalString, requiredString } from "./nodeInputs.js";
+import { createOrReuseTask, deliverTask, deliveryModeField, resolveAssignee, suspendForTask, taskDelivery, taskResumeOutcome, USER_TASK_INITIAL_CONFIG } from "./userTaskNode.js";
+
+/**
+ * @file Node type `workflow/data/askUser`: creates a form task for a role or user (empty = the
+ * triggering user), delivers it by the node's "Open automatically" mode and parks the job until
+ * an assignee submits; the submission is published to `nodes.<id>`.
+ */
+
+const NODE_LABEL = "Ask user input node";
 
 /**
  * Reference-field option filters live as JSON STRINGS on the field
@@ -69,16 +74,13 @@ export class AskUserInputNode extends WorkflowNodeType {
 
     public override readonly summary = ["{inputs.title}"];
 
+    public override readonly initialConfig = { ...USER_TASK_INITIAL_CONFIG };
+
     public override readonly configurationSchema = {
         formSchema: field("formSchema", "schema", "Form schema", {
             description: "Field definitions of the form the assignee fills in",
         }),
-        mode: field("mode", "enumeration", "Delivery", {
-            optional: true,
-            items: { inbox: "Task inbox + notification", direct: "Open directly" },
-            description: "inbox (default): task appears in the assignees' inbox and the role is notified. "
-                + "direct: the form opens immediately for online assignees (no notification; the task still lists in the inbox)",
-        }),
+        mode: deliveryModeField(),
         dialogSize: field("dialogSize", "enumeration", "Dialog size", {
             optional: true,
             items: { small: "Small (default)", medium: "Medium", large: "Large", full: "Full width" },
@@ -105,7 +107,12 @@ export class AskUserInputNode extends WorkflowNodeType {
     public override readonly inputSchema = {
         title: field("title", "string", "Title", { description: "Inbox headline; expressions allowed" }),
         description: field("description", "string", "Description", { optional: true }),
-        assigneeRole: field("assigneeRole", "reference", "Assignee role", { reference: { type: "Content__system__roles" } }),
+        assigneeRole: field("assigneeRole", "reference", "Assignee (role or user; empty = triggering user)", {
+            optional: true,
+            reference: { type: "Content__system__roles" },
+            description: "Role whose holders get the task, or a user hid (resolves to the user's personal role). "
+                + "Empty: the user who triggered the run",
+        }),
         due: field("due", "date", "Due", { optional: true }),
         initialValues: field("initialValues", "unknown", "Initial values", {
             optional: true,
@@ -126,21 +133,9 @@ export class AskUserInputNode extends WorkflowNodeType {
     };
 
     public async execute({ config, inputs, node, jobId, user, context, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
-        if (resuming) {
-            // The submission woke the job: publish what the assignee entered.
-            // The pressed button picks the branch — the standard submit key
-            // fires "default", every custom button fires its own branch.
-            const button = String(resumePayload?.button ?? WORKFLOW_TASK_SUBMIT_KEY);
-            return {
-                outputs: {
-                    values: resumePayload?.values ?? {},
-                    taskHid: String(resumePayload?.taskHid ?? ""),
-                    submittedBy: String(resumePayload?.submittedBy ?? ""),
-                    button,
-                },
-                ...(button !== WORKFLOW_TASK_SUBMIT_KEY ? { branch: button } : {}),
-            };
-        }
+        // The submission woke the job: publish what the assignee entered;
+        // the pressed button picks the branch.
+        if (resuming) return taskResumeOutcome(resumePayload);
 
         // `formSchema` is either a legacy plain field-definition map or the
         // inline designer's `IWorkflowUserForm` blob. The blob travels WHOLE
@@ -155,67 +150,39 @@ export class AskUserInputNode extends WorkflowNodeType {
         // references throw here) — better at suspend time than at submit.
         WorkflowUserFormSchema.fromConfig(formSchema);
 
-        // Idempotent: a lost claim re-runs this node — reuse the task the
-        // first run already created instead of duplicating it.
-        const existing = await WorkflowTaskService.getInstance().findOpenForNode(jobId, node.id);
-        // Prefill semantics: an entry whose expression resolved to nothing
-        // (e.g. a pill with empty fallback on an absent context path) means
-        // "no prefill for this field", never an error — the assignee fills
-        // it in; submit validation still enforces required fields.
-        const initialValues = pruneNilEntries(inputs.initialValues);
-        const task = existing ?? await WorkflowTaskService.getInstance().create({
-            title: requiredString("Ask user input node", inputs, "title"),
-            description: optionalString("Ask user input node", inputs, "description"),
-            formSchema: formSchema as ISchema | IWorkflowUserForm,
-            assigneeRole: await resolveRecipientRole(requiredString("Ask user input node", inputs, "assigneeRole"), "Ask user input node"),
+        // An absent mode keeps the behaviour of nodes saved before the
+        // choice existed (see taskDelivery): the phone opens such a task in a
+        // run it fired itself, as it always did.
+        const { openOn, stored } = taskDelivery(config.mode);
+        const { task, created } = await createOrReuseTask({
             jobId,
             nodeId: node.id,
-            due: optionalDate("Ask user input node", inputs, "due"),
-            // The EFFECTIVE ordered list (invalid entries dropped, standard
-            // submit ensured) — dialog and submit validation share it.
-            buttons: workflowTaskButtons(config.buttons),
-            dialogSize: workflowTaskDialogSize(config.dialogSize),
-            initialValues,
-            author: user._hid.toString(),
+            build: async () => ({
+                title: requiredString(NODE_LABEL, inputs, "title"),
+                description: optionalString(NODE_LABEL, inputs, "description"),
+                kind: "form",
+                ...(stored ? { openOn: stored } : {}),
+                formSchema: formSchema as ISchema | IWorkflowUserForm,
+                assigneeRole: await resolveAssignee({ raw: inputs, key: "assigneeRole", context, nodeLabel: NODE_LABEL }),
+                due: optionalDate(NODE_LABEL, inputs, "due"),
+                // The EFFECTIVE ordered list (invalid entries dropped, standard
+                // submit ensured) — dialog and submit validation share it.
+                buttons: workflowTaskButtons(config.buttons),
+                dialogSize: workflowTaskDialogSize(config.dialogSize),
+                // Prefill semantics: an entry whose expression resolved to
+                // nothing (e.g. a pill with empty fallback on an absent context
+                // path) means "no prefill for this field", never an error — the
+                // assignee fills it in; submit validation still enforces
+                // required fields.
+                initialValues: pruneNilEntries(inputs.initialValues),
+                author: user._hid.toString(),
+            }),
         });
-        log("info", `User task ${String(task._hid)} ${existing ? "reused" : "created"} for role ${String(task.assigneeRole)}`);
+        log("info", `User task ${String(task._hid)} ${created ? "created" : "reused"} for role ${String(task.assigneeRole)}`);
 
-        // Delivery — only for a freshly created task (an idempotent re-run
-        // must not notify or pop the dialog twice). "direct" pushes an open
-        // signal to online assignees instead of notifying the role; the task
-        // is in the inbox list either way.
-        if (!existing) {
-            if (config.mode === "direct") {
-                WorkflowTaskService.getInstance().announceDirectOpen(task);
-            } else {
-                // The task itself is the primary artifact — a failed
-                // notification (e.g. missing permission of the run-as user)
-                // must not fail the node.
-                try {
-                    await NotificationResolver.getInstance().createNotification({
-                        user,
-                        input: {
-                            recipientRole: String(task.assigneeRole),
-                            title: task.title,
-                            message: task.description ?? task.title,
-                            icon: "assignment_ind",
-                            type: "workflowTask",
-                        },
-                    });
-                } catch (error) {
-                    log("warning", `Task notification failed: ${error instanceof Error ? error.message : String(error)}`);
-                }
-            }
-        }
-
-        // The correlation token lives ONLY in the wait state (with the task
-        // hid for the submit-side correlation check) — never on the task.
-        return {
-            suspend: {
-                reason: "userTask",
-                token: randomUUID(),
-                payload: { taskHid: String(task._hid) },
-            },
-        };
+        // Delivery only for a freshly created task: an idempotent re-run
+        // must not notify or pop the dialog twice.
+        if (created) await deliverTask({ task, openOn, user, log });
+        return suspendForTask(task);
     }
 }

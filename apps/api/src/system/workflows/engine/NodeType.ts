@@ -6,6 +6,12 @@ import type { JobContext } from "./JobContext.js";
 import type Workflow from "../Workflow.js";
 import type User from "../../user/User.js";
 
+/**
+ * @file Base classes of workflow node types: the meta/schema/branch declaration, the execute and
+ * compensate contracts, save-time config validation and the serializable designer descriptor
+ * (incl. the creation-time `initialConfig` preset).
+ */
+
 /** Shared with the wire descriptor (herp-types) — one source of truth. */
 export type NodeTypeGroup = WorkflowNodeTypeGroup;
 
@@ -142,6 +148,12 @@ export abstract class WorkflowNodeType {
      *  are all empty are dropped by the designer. */
     public readonly summary?: string[];
 
+    /** Config a node of this type starts with when the designer adds it
+     *  (applied at creation only, never to absent keys of saved nodes — use
+     *  it instead of a field `defaultValue` when a new preset must not
+     *  change the behaviour of existing nodes). */
+    public readonly initialConfig?: Record<string, unknown>;
+
     public abstract execute(args: INodeExecuteArgs): Promise<INodeOutcome>;
 
     /**
@@ -175,6 +187,7 @@ export abstract class WorkflowNodeType {
             decorative: this.decorative,
             requires: this.requires,
             summary: this.summary,
+            ...(this.initialConfig ? { initialConfig: this.initialConfig } : {}),
             configurationSchema: this.configurationSchema,
             inputSchema: this.inputSchema,
             outputSchema: this.outputSchema,

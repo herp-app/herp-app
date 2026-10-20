@@ -8,8 +8,8 @@ import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
  * @file Trigger node type `workflow/trigger/mobile`: a card on the phone app's home screen. Its
- * config (key, description, icon, color, group) shapes the card; firing it seeds the job's
- * `context.trigger` like a manual trigger (data, actor, tenant).
+ * config (key, card description, icon, color, group, weight) shapes and orders the card; firing it
+ * seeds the job's `context.trigger` like a manual trigger (data, actor, tenant, source).
  */
 
 /** System icon / color input widget instances (SystemConfigurationService):
@@ -35,16 +35,17 @@ export class MobileTrigger extends WorkflowTriggerNodeType {
         icon: "smartphone",
     };
 
-    public override readonly summary = ["key: {config.key}", "group: {config.group}"];
+    public override readonly summary = ["key: {config.key}", "group: {config.group}", "weight: {config.weight}"];
 
     public override readonly configurationSchema = {
         key: field("key", "string", "Key", {
             optional: true,
             description: "Distinguishes several mobile triggers — the phone passes it as `trigger`",
         }),
-        description: field("description", "string", "Description", {
+        description: field("description", "string", "Card description", {
             optional: true,
-            description: "Card text on the phone (empty = the workflow's description)",
+            description: "Small text under the card title on the phone (empty = the workflow's description). "
+                + "Not the node's Comment, which stays an internal note",
         }),
         icon: field("icon", "string", "Icon", {
             optional: true,
@@ -60,12 +61,20 @@ export class MobileTrigger extends WorkflowTriggerNodeType {
             optional: true,
             description: "Groups cards on the phone's home screen (empty = ungrouped, listed first)",
         }),
+        weight: field("weight", "number", "Weight", {
+            optional: true,
+            description: "Fixed order on the phone: lower weights first (empty = 0), equal weights by title. "
+                + "A group is placed by its lowest card weight",
+        }),
     };
 
     public override readonly outputSchema = {
         data: field("data", "unknown", "Payload", { description: "The request payload passed to the trigger" }),
         actor: field("actor", "string", "Actor"),
         tenant: field("tenant", "string", "Tenant", { optional: true }),
+        source: field("source", "string", "Source", {
+            description: "How the run was started: mobile (a card on the phone app)",
+        }),
     };
 
     public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {

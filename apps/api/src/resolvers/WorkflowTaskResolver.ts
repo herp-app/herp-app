@@ -9,6 +9,11 @@ import PermissionError from "../system/permissions/PermissionError.js";
 import User from "../system/user/User.js";
 import EventLogResolver from "./EventLogResolver.js";
 
+/**
+ * @file Permission layer of workflow user tasks: the self-scoped inbox (tasks of the caller's
+ * roles), single-task reads and the submit that validates by task kind and wakes the job.
+ */
+
 /** Inbox view of a task. The correlation token lives only in the job's
  *  waitState and is never part of the task record. */
 export type IWorkflowTaskInboxRecord = IWorkflowTaskRecord;
@@ -60,7 +65,8 @@ class WorkflowTaskResolver {
     }
 
     /**
-     * Submit a task: validate the values against the task's form schema, wake
+     * Submit a task: validate the values by the task's kind (form schema, or
+     * none for a display task), wake
      * the suspended job (the stored correlation token authenticates the
      * resume), THEN mark the task done. Order matters: if the job is no
      * longer waiting the resume returns false and the task stays open —
@@ -84,7 +90,7 @@ class WorkflowTaskResolver {
         // unknown keys fall back to the standard submit button.
         const button = WorkflowTaskService.getInstance().buttonDefinition(task, args.button);
         const validated = button.submit !== false
-            ? WorkflowTaskService.getInstance().validateSubmission(task.formSchema, args.values)
+            ? WorkflowTaskService.getInstance().validateTaskSubmission(task, args.values)
             : {};
 
         // Correlate task -> job wait: the token lives only in the job's

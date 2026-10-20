@@ -7,6 +7,12 @@ import { validateKeyedTrigger } from "./configValidation.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
+ * @file Trigger node type `workflow/trigger/menu`: a menu action button; seeds `context.trigger`
+ * with actor, the open record, data, tenant and source, with an optional entity gate and a
+ * once-per-record guard.
+ */
+
+/**
  * Fired from a menu action button (views, displays, forms, markdown links).
  * The button pulls its payload from the surrounding data context: the acting
  * user becomes `actor`, the open record (when present) `contentId`. The
@@ -56,6 +62,9 @@ export class MenuTrigger extends WorkflowTriggerNodeType {
         }),
         data: field("data", "unknown", "Payload", { optional: true }),
         tenant: field("tenant", "string", "Tenant", { optional: true }),
+        source: field("source", "string", "Source", {
+            description: "How the run was started: menu (a menu action button)",
+        }),
     };
 
     public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {

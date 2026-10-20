@@ -7,6 +7,11 @@ import { validateKeyedTrigger } from "./configValidation.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
+ * @file Trigger node type `workflow/trigger/manual`: an explicit start via REST (buttons, API
+ * calls); seeds `context.trigger` with data, actor, tenant and source.
+ */
+
+/**
  * Fired explicitly via POST /api/workflows/:id/trigger (buttons, scans, the
  * later mobile app). The request payload becomes `context.trigger.data`.
  */
@@ -32,6 +37,9 @@ export class ManualTrigger extends WorkflowTriggerNodeType {
         data: field("data", "unknown", "Payload", { description: "The request payload passed to the trigger" }),
         actor: field("actor", "string", "Actor"),
         tenant: field("tenant", "string", "Tenant", { optional: true }),
+        source: field("source", "string", "Source", {
+            description: "How the run was started: manual (an explicit REST or API start)",
+        }),
     };
 
     public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {

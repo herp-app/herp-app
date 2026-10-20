@@ -1,5 +1,5 @@
 import type { IWorkflowNode } from "herp-types";
-import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES } from "herp-types";
+import { SCAN_CODE_MAX_BYTES, WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES } from "herp-types";
 import type EventLog from "../../eventLogs/EventLog.js";
 import type User from "../../user/User.js";
 import type Workflow from "../Workflow.js";
@@ -17,6 +17,7 @@ import EventLogService from "../../eventLogs/EventLogService.js";
 import WorkflowConfigService from "../WorkflowConfigService.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
 import { SCHEDULED_QUERY_DEFAULT_LIMIT } from "./nodes/ScheduledQueryTrigger.js";
+import { scanPayloadSchema } from "./nodes/ScanTrigger.js";
 import { parseConditions } from "./nodes/conditions.js";
 import JobStore from "./JobStore.js";
 import JobDocumentService from "./JobDocumentService.js";
@@ -28,10 +29,16 @@ import CronService from "../../cron/CronService.js";
 import UserService from "../../user/UserService.js";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
 import { consoleError } from "../../utils/helper.js";
+import DataError from "../../systemLogMessages/DataError.js";
+import NotFoundError from "../../systemLogMessages/NotFoundError.js";
+import ValidationError from "../../schemas/ValidationError.js";
 
 /**
  * @file Turns trigger occurrences into workflow jobs: content events from the EventLog bus,
- * schedules, and external starts (manual, menu and mobile triggers, selected by source and key).
+ * schedules, and external starts (manual, menu, mobile and scan triggers, selected by source and
+ * key; the source is recorded as `context.trigger.source`; a scan payload is validated by the
+ * scan trigger's payload schema). An unknown workflow trigger is a NotFoundError (404), a
+ * disabled workflow a DataError (409), an invalid scan payload a ValidationError (400).
  * It only creates jobs under the workflow's concurrency policy; permissions are checked by
  * WorkflowResolver, execution belongs to the runners.
  */
@@ -42,7 +49,7 @@ const SCHEDULED_QUERY_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerScheduledQuery;
 
 /** Explicitly fired trigger sources sharing the selection/payload contract
  *  of `triggerExternal`. Later members: bulk, webhook. */
-export type ExternalTriggerSource = "manual" | "menu" | "mobile";
+export type ExternalTriggerSource = "manual" | "menu" | "mobile" | "scan";
 /** Node type each external source selects. Single source of the external
  *  trigger set: WorkflowResolver derives the keyed execute permissions from
  *  it, the trigger routes their `source` enums. */
@@ -50,6 +57,7 @@ export const EXTERNAL_TRIGGER_NODE_TYPES: Readonly<Record<ExternalTriggerSource,
     manual: WORKFLOW_NODE_TYPES.triggerManual,
     menu: WORKFLOW_NODE_TYPES.triggerMenu,
     mobile: WORKFLOW_NODE_TYPES.triggerMobile,
+    scan: WORKFLOW_NODE_TYPES.triggerScan,
 };
 
 /**
@@ -399,9 +407,12 @@ class WorkflowTriggerService {
 
     /**
      * Shared entry of all explicitly fired trigger sources (REST manual call,
-     * menu action button, phone home-screen card; later: bulk, webhook).
-     * Selects the source's trigger node by `key`, validates the
-     * source-specific payload (menu: the entity gate) and creates the job.
+     * menu action button, phone home-screen card, scanned herp code; later:
+     * bulk, webhook). Selects the source's trigger node by `key`, validates the
+     * source-specific payload (menu: the entity gate; scan: the payload
+     * schema, see _validateScanPayload) and creates the job. Callers check the
+     * execute permission BEFORE this runs, so no payload is looked at for a
+     * caller who may not fire the trigger.
      */
     public async triggerExternal(args: {
         workflow: Workflow;
@@ -417,13 +428,15 @@ class WorkflowTriggerService {
         contentId?: string;
     }): Promise<IWorkflowJobRecord | undefined> {
         if (args.workflow.disabled) {
-            throw new Error(`Workflow "${args.workflow.name}" is disabled`);
+            throw new DataError({ message: `Workflow "${args.workflow.name}" is disabled`, variant: "warning" });
         }
         const node = this.selectExternalTriggerNode(args.workflow, args.source, args.triggerKey);
         const occurrence: Record<string, unknown> = {
-            data: args.data ?? {},
+            data: args.source === "scan" ? this._validateScanPayload(node, args.data) : args.data ?? {},
             actor: args.userHid,
             tenant: args.tenant,
+            // How the run was started — workflows may branch on it.
+            source: args.source,
         };
         let beforeCreate: (() => Promise<boolean>) | undefined;
         if (args.source === "menu") {
@@ -466,7 +479,7 @@ class WorkflowTriggerService {
             const wanted = triggerKey.trim();
             const node = candidates.find(n => (((n.config ?? {}) as { key?: string }).key ?? "").trim() === wanted);
             if (!node) {
-                throw new Error(`Workflow "${workflow.name}" has no ${label} with key "${triggerKey}"`);
+                throw new NotFoundError({ message: `Workflow "${workflow.name}" has no ${label} with key "${triggerKey}"` });
             }
             return node;
         }
@@ -474,13 +487,47 @@ class WorkflowTriggerService {
             return candidates[0];
         }
         if (candidates.length === 0) {
-            throw new Error(`Workflow "${workflow.name}" has no ${label}`);
+            throw new NotFoundError({ message: `Workflow "${workflow.name}" has no ${label}` });
         }
         const keys = candidates
             .map(n => ((n.config ?? {}) as { key?: string }).key)
             .filter((key): key is string => typeof key === "string" && key.length > 0);
-        throw new Error(`Workflow "${workflow.name}" has several ${label}s — `
-            + `pass \`trigger\` with one of: ${keys.join(", ")}`);
+        throw new NotFoundError({
+            message: `Workflow "${workflow.name}" has several ${label}s — `
+                + `pass \`trigger\` with one of: ${keys.join(", ")}`,
+        });
+    }
+
+    /**
+     * The payload of a scan start, validated by the scan trigger's
+     * `payloadSchema`: at most SCAN_CODE_MAX_BYTES as JSON; without a schema
+     * it must be empty. Keys the schema does not declare are DROPPED, not
+     * refused — a printed code outlives schema edits, so removing a payload
+     * field must not break the labels already on the shelf (a new required
+     * field still does). The rest is a strict build of the schema, whose
+     * fields never resolve expressions (WorkflowUserFormSchema strips
+     * `expressions`): a scanned `{{…}}` stays literal text.
+     */
+    private _validateScanPayload(node: IWorkflowNode, data: Record<string, unknown> | undefined): Record<string, unknown> {
+        const payload = data ?? {};
+        const bytes = Buffer.byteLength(JSON.stringify(payload), "utf8");
+        if (bytes > SCAN_CODE_MAX_BYTES) {
+            throw new ValidationError({
+                path: ["data"],
+                message: `The scan payload has ${bytes} bytes — at most ${SCAN_CODE_MAX_BYTES} are allowed`,
+            });
+        }
+        const schema = scanPayloadSchema(((node.config ?? {}) as { payloadSchema?: unknown }).payloadSchema);
+        if (!schema) {
+            const [first] = Object.keys(payload);
+            if (first !== undefined) {
+                throw new ValidationError({ path: ["data", first], message: "This scan trigger takes no payload" });
+            }
+            return {};
+        }
+        const declared = Object.keys(schema.fields);
+        const known = Object.fromEntries(Object.entries(payload).filter(([name]) => declared.includes(name)));
+        return schema.build(known, undefined, { strict: true }).values as Record<string, unknown>;
     }
 
     /**

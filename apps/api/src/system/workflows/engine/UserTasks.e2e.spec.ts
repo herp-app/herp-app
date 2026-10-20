@@ -16,6 +16,18 @@ import JobStore from "./JobStore.js";
 import RunnerHost from "./RunnerHost.js";
 import UserService from "../../user/UserService.js";
 import type User from "../../user/User.js";
+import NotificationResolver from "../../../resolvers/NotificationResolver.js";
+import ContentService from "../../content/ContentService.js";
+import { JobContext } from "./JobContext.js";
+import { resolveAssignee } from "./nodes/userTaskNode.js";
+import { WORKFLOW_TASK_BUNDLE, WORKFLOW_TASK_ENTITY } from "../tasks/WorkflowTaskService.js";
+
+/**
+ * @file End-to-end tests of the Ask-user-input node through the inbox: suspend, task delivery
+ * per "Open automatically" mode (open event / notification), assignee fallback to the
+ * triggering user, buttons, prefill, collaboration room, per-kind submission (display tasks
+ * take no values), user input never resolving expressions, cancellation and generic resume.
+ */
 
 // Content events go out via the events socket namespace — irrelevant here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
@@ -641,5 +653,107 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         });
         expect(orders.data).toHaveLength(1);
         expect(orders.data[0].quantity).toBe(2);
+    });
+
+    it("delivers a fresh task by the node's mode; an absent mode keeps inbox + notification", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const notify = test.spy(NotificationResolver.getInstance(), "createNotification");
+        const open = test.spy(WorkflowTaskService.getInstance(), "announceDirectOpen");
+
+        // An absent mode stores no openOn (clients tell it from "Hidden on all devices").
+        const cases: Array<{ mode?: string; openOn: string | undefined; notified: number; opened: number }> = [
+            { openOn: undefined, notified: 1, opened: 0 },
+            { mode: "inbox", openOn: "none", notified: 1, opened: 0 },
+            { mode: "direct", openOn: "allDevices", notified: 0, opened: 1 },
+            { mode: "triggerDevice", openOn: "triggerDevice", notified: 0, opened: 0 },
+        ];
+        for (const entry of cases) {
+            notify.mockClear();
+            open.mockClear();
+            const jobId = await suspendOnAskNode(user, "blob", entry.mode ? { config: { mode: entry.mode } } : {});
+            const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+            expect({ mode: entry.mode, openOn: task.openOn, kind: task.kind }).toEqual({ mode: entry.mode, openOn: entry.openOn, kind: "form" });
+            expect(notify).toHaveBeenCalledTimes(entry.notified);
+            expect(open).toHaveBeenCalledTimes(entry.opened);
+            // Every mode keeps the task in the assignee's inbox.
+            expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).data.some((t) => t.jobId === jobId)).toBe(true);
+        }
+    });
+
+    it("presets new nodes to the triggering device without a field default", () => {
+        const descriptor = NodeTypeService.getInstance().getNodeType("workflow/data/askUser")?.describe();
+        expect(descriptor?.initialConfig).toEqual({ mode: "triggerDevice" });
+        expect(descriptor?.configurationSchema?.mode?.defaultValue).toBeUndefined();
+        expect(descriptor?.inputSchema?.assigneeRole?.optional).toBe(true);
+    });
+
+    it("an empty assignee addresses the triggering user's personal role", async () => {
+        const user = test.createUser({ ...ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+            ContentGenerator.users.permission("Workflow", ["all"]),
+        ]), username: "Admin" });
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        const jobId = await suspendOnAskNode(user, "blob", { inputs: { assigneeRole: "" } });
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        expect(String(task.assigneeRole)).toBe(String(user.roles[0]));
+    });
+
+    it("an empty assignee without a trigger actor fails with a clear message", async () => {
+        const context = new JobContext({ trigger: { scheduledAt: "now" }, nodes: {}, vars: {}, workflow: {} });
+        await expect(resolveAssignee({ raw: { assigneeRole: "" }, key: "assigneeRole", context, nodeLabel: "Ask user input node" }))
+            .rejects.toThrow("Ask user input node: no assignee is set and the trigger has no acting user");
+        // A configured role hid passes through untouched, actor or not.
+        await expect(resolveAssignee({ raw: { assigneeRole: "Content__system__roles.6a00000000000000000000aa" }, key: "assigneeRole", context, nodeLabel: "x" }))
+            .resolves.toBe("Content__system__roles.6a00000000000000000000aa");
+    });
+
+    it("publishes the trigger source into the trigger context", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user);
+        expect((await JobStore.getInstance().getById(jobId))?.context.trigger.source).toBe("manual");
+    });
+
+    it("a display task completes on submit without values", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user);
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+
+        // No node creates display tasks yet: turn the stored task into one.
+        const id = String(task._hid);
+        const stored = await ContentService.getInstance().getByNameAndId({ bundle: WORKFLOW_TASK_BUNDLE, entity: WORKFLOW_TASK_ENTITY, id });
+        const schema = ContentService.getInstance().getContentSchemaByName(WORKFLOW_TASK_BUNDLE, WORKFLOW_TASK_ENTITY);
+        const { formSchema: _formSchema, ...withoutForm } = stored.values;
+        await ContentService.getInstance().update(id, schema.build({ ...withoutForm, kind: "display" }, stored.values));
+
+        // Values that would fail the old form are ignored, not validated.
+        const result = await WorkflowTaskResolver.getInstance().submitTask({ user, id, values: { quantity: "not a number" } });
+        expect(result).toEqual({ resumed: true });
+        const completed = await WorkflowTaskService.getInstance().getById(id);
+        expect(completed?.status).toBe("done");
+        expect(completed?.kind).toBe("display");
+        expect(completed?.values ?? {}).toEqual({});
+        expect(WorkflowTaskService.getInstance().validateTaskSubmission({ kind: "display" }, { anything: 1 })).toEqual({});
+    });
+
+    it("never resolves expressions in submitted values", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const formSchema = {
+            quantity: { ...ConfigurationGenerator.fields.fieldNumber(), name: "quantity", label: "Quantity" },
+            note: {
+                ...ConfigurationGenerator.fields.fieldString(), name: "note", label: "Note", optional: true,
+                expressions: { mode: "resolve", allowed: ["context"] },
+            },
+        };
+        const jobId = await suspendOnAskNode(user, "legacy", { config: { formSchema } });
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+
+        const typed = "{{context(trigger:actor)}}";
+        await WorkflowTaskResolver.getInstance().submitTask({ user, id: String(task._hid), values: { quantity: 1, note: typed } });
+        expect((await WorkflowTaskService.getInstance().getById(String(task._hid)))?.values).toEqual({ quantity: 1, note: typed });
     });
 });
