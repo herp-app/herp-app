@@ -1,9 +1,17 @@
+import { jest } from "@jest/globals";
 import { Query } from "mingo";
 import { buildStartsWithRegex } from "herp-types";
+import _ from "lodash";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import Schema from "../schemas/Schema.js";
 import FilterSchema from "./FilterSchema.js";
 import type { IFilter } from "./Filter.js";
+
+/**
+ * @file Tests of FilterSchema: the filter schema derived from a content schema, building filters
+ * with `$not`, nested `$or` / `$and`, `$regex` + `$options`, the `_hid` identity, empty `$in`
+ * sets and dynamic values paths, and running built filters on mingo like the in-memory lists do.
+ */
 
 describe("Testing FilterSchema", () => {
 
@@ -162,6 +170,65 @@ describe("Testing FilterSchema", () => {
         // prefix match, anchored — no substring or wildcard interpretation.
         const docs = [{ title: "a.b(c) print" }, { title: "aXb(c) print" }, { title: "x a.b(c)" }];
         expect(new Query({ title: built.fields.title }).find(docs).count()).toBe(1);
+    });
+
+    // A `multiple` builds `[]` to nothing, so an empty `$in` used to vanish from the built filter
+    // (and an `$or` branch holding it with it): an empty set matched every record. It matches
+    // nothing — as in Mongo and mingo — so the build keeps that meaning.
+    it("keeps the meaning of an empty $in: it matches nothing, a branch of it falls out of $or, NOT of it holds", async () => {
+
+        const schema = new Schema("Test").load({
+            title: ConfigurationGenerator.fields.fieldString(),
+            enum: ConfigurationGenerator.fields.fieldEnumeration(),
+        });
+        const filterSchema = new FilterSchema(schema);
+        const build = (fields: Record<string, unknown>) => filterSchema.build({ fields } as IFilter).cloneValues().fields;
+        const docs = [{ title: "A", enum: "one" }, { title: "B", enum: "two" }];
+        const matches = (fields: Record<string, unknown>) => new Query(build(fields)).find(docs).count();
+
+        // Nothing: on its own, next to another condition, inside $and, as the only $or branch.
+        expect(build({ enum: { $in: [] } })).toEqual({ enum: { $in: [] } });
+        expect(build({ title: { $eq: "A" }, enum: { $in: [] } })).toEqual({ enum: { $in: [] } });
+        expect(build({ $and: [{ title: { $eq: "A" } }, { enum: { $in: [] } }] })).toEqual({ enum: { $in: [] } });
+        expect(build({ $or: [{ enum: { $in: [] } }] })).toEqual({ enum: { $in: [] } });
+        expect(matches({ $and: [{ title: { $eq: "A" } }, { enum: { $in: [] } }] })).toBe(0);
+
+        // A branch matching nothing leaves the others; NOT of the empty set holds for every record.
+        expect(build({ $or: [{ enum: { $in: [] } }, { title: { $eq: "B" } }] })).toEqual({ $or: [{ title: { $eq: "B" } }] });
+        expect(build({ title: { $not: { $in: [] } }, enum: { $eq: "one" } })).toEqual({ enum: { $eq: "one" } });
+        expect(matches({ title: { $not: { $in: [] } } })).toBe(2);
+
+        // Filled sets and keys the schema does not know (dropped by the build) are left alone.
+        expect(build({ enum: { $in: ["one"] } })).toEqual({ enum: { $in: ["one"] } });
+        expect(build({ unknownKey: { $in: [] }, enum: { $eq: "one" } })).toEqual({ enum: { $eq: "one" } });
+    });
+
+    // The in-memory config lists run `cloneValues()` on mingo. It drops the filter's own `_hid`
+    // and used to drop every `_hid` CONDITION with it, so a condition on the record identity —
+    // an empty set included — matched every config record.
+    it("keeps conditions on the _hid identity in cloneValues, so the in-memory lists apply them", async () => {
+        // jest's host structuredClone hands out objects of another realm, which deepOmit does not
+        // descend into; production clones within one realm, as this stand-in does.
+        jest.spyOn(globalThis, "structuredClone").mockImplementation((value) => _.cloneDeep(value));
+        try {
+            const schema = new Schema("Content__sales__orders").load({
+                title: ConfigurationGenerator.fields.fieldString(),
+            });
+            const filterSchema = new FilterSchema(schema);
+            const one = "Content__sales__orders.000000000000000000000001";
+            const docs = [{ _hid: one, title: "A" }, { _hid: "Content__sales__orders.000000000000000000000002", title: "B" }];
+            const clone = (fields: Record<string, unknown>) => filterSchema.build({ fields } as IFilter).cloneValues();
+            const titles = (fields: Record<string, unknown>) =>
+                new Query(clone(fields).fields).find<{ title: string }>(docs).all().map((doc) => doc.title);
+
+            expect(clone({ _hid: { $in: [one] } })).toEqual({ fields: { _hid: { $in: [one] } } });
+            expect(titles({ _hid: { $in: [one] } })).toEqual(["A"]);
+            expect(titles({ $or: [{ _hid: { $eq: one } }, { title: { $eq: "B" } }] })).toEqual(["A", "B"]);
+            expect(titles({ $or: [{ _hid: { $eq: one } }] })).toEqual(["A"]);
+            expect(titles({ _hid: { $in: [] } })).toEqual([]);
+        } finally {
+            jest.restoreAllMocks();
+        }
     });
 
 

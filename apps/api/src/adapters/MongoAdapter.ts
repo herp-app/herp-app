@@ -90,6 +90,28 @@ function uniqueViolationOf(error: unknown, collectionName: string): UniqueViolat
     return new UniqueViolationError({ collection: collectionName, fields, source: "MongoAdapter" });
 }
 
+/**
+ * The paths of the empty `$in` sets in a built filter's values, named as the Mongo query names
+ * them (a `_hid` in front of an operator becomes `_id`, as in `_addMongoId`). The value walk
+ * only visits leaves, so an empty set left nothing behind and the condition fell away — it
+ * matched every record, where Mongo reads `{ $in: [] }` as "matches nothing".
+ */
+function emptyInPaths(value: unknown, path: Array<string>): Array<Array<string>> {
+    if (Array.isArray(value)) {
+        return value.flatMap((entry, index) => emptyInPaths(entry, [...path, String(index)]));
+    }
+    if (!_.isPlainObject(value)) {
+        return [];
+    }
+    return Object.entries(value as Record<string, unknown>).flatMap(([key, entry]) => {
+        if (key === "$in" && Array.isArray(entry) && entry.length === 0) {
+            const queryPath = [...path, key];
+            return [queryPath.map((segment, index) => segment === "_hid" && queryPath[index + 1]?.startsWith("$") ? "_id" : segment)];
+        }
+        return emptyInPaths(entry, [...path, key]);
+    });
+}
+
 /** The BSON type alias of a mongoose schema type — what a partial unique index filters on. */
 function bsonTypeOf(type: unknown): IStorageIndexSpec["bsonType"] {
     if (type === String) return "string";
@@ -920,13 +942,20 @@ class MongoAdapter implements StorageAdapter {
         return results.map(item => String(item._hid));
     }
 
-    /** A built filter's fields as a Mongo filter query (hids → ObjectIds, empty conditions dropped). */
+    /**
+     * A built filter's fields as a Mongo filter query (hids → ObjectIds, empty conditions dropped,
+     * empty `$in` sets kept). The one conversion every filtered find, count and hard delete uses.
+     */
     private _toFilterQuery(filter: Filter | undefined, method: string): FilterQuery {
         if (!filter) {
             return {};
         }
         this._assertBuiltFilter(filter, method);
         const filterValuesChanged: IValues = this._addMongoId(filter);
+        // The value walk visits leaves only, and an empty set has none (see emptyInPaths).
+        for (const path of emptyInPaths(filter.values.fields, ["fields"])) {
+            _.set(filterValuesChanged, path, []);
+        }
         const filterValues: IValues = {};
         if (filterValuesChanged.fields) {
             for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
@@ -951,30 +980,11 @@ class MongoAdapter implements StorageAdapter {
      */
     public async countDocuments(collectionName: string, schema: SchemaBase, filterQuery?: Filter, store: StorageTarget = "main"): Promise<number> {
 
-        let filter: FilterQuery = {};
-        if (filterQuery) {
-            this._assertBuiltFilter(filterQuery, "countDocuments");
-            const filterValuesChanged: IValues = this._addMongoId(filterQuery);
-            let filterValues: IValues = {};
-            // A built filter with EMPTY fields walks to no values at all —
-            // legal match-all, like on findDocuments (used to crash here).
-            if (filterValuesChanged.fields) {
-                for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
-
-                    const omittedValue = typeof value === "object" ? withoutIdLeftovers(value as IValues) : value;
-                    if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
-                        continue;
-                    }
-
-                    filterValues[key] = omittedValue;
-                }
-            }
-            filter = filterValues;
-        }
-
+        // A built filter with EMPTY fields walks to no values at all — legal
+        // match-all, like on findDocuments.
         let fQuery: FilterQuery = {
             deleted: {$ne: true},
-            ...filter,
+            ...this._toFilterQuery(filterQuery, "countDocuments"),
         };
 
         const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
@@ -1085,21 +1095,7 @@ class MongoAdapter implements StorageAdapter {
      */
     public async deleteDocumentHard(collectionName: string, filterSet: Filter, store: StorageTarget = "main") {
 
-        let filter: FilterQuery = {};
-        if (filterSet) {
-            this._assertBuiltFilter(filterSet, "deleteDocumentHard");
-            const filterValuesChanged: IValues = this._addMongoId(filterSet);
-            let filterValues: IValues = {};
-            for (const [key, value] of Object.entries(filterValuesChanged.fields ?? {})) {
-                const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? withoutIdLeftovers(value as IValues) : value;
-                if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
-                    continue;
-                }
-
-                filterValues[key] = omittedValue;
-            }
-            filter = filterValues;
-        }
+        const filter: FilterQuery = this._toFilterQuery(filterSet, "deleteDocumentHard");
 
         // A hard delete over an EMPTY filter would wipe the whole collection.
         // No caller legitimately wants that through this method (they build

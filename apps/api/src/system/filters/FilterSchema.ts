@@ -5,6 +5,15 @@ import Schema from "../schemas/Schema.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import Filter from "./Filter.js";
 import { getFiltersForField } from "./FilterUtils.js";
+import _ from "lodash";
+
+/**
+ * @file The filter schema of a content schema: per field the condition operators a filter may
+ * use, the `_hid` identity, nested `$or` / `$and` and the `$text` pseudo-field. Building a
+ * request filter against it validates the conditions and converts their values like the fields
+ * themselves (references to hids) — the storage adapter and the in-memory lists only accept
+ * filters built here.
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -43,6 +52,62 @@ function logicalDepth(fields: unknown): number {
         }
     }
     return max;
+}
+
+
+/** A filter document read with the meaning of its empty sets (see {@link readEmptySets}). */
+type EmptySetsRead = { fields: Record<string, unknown> } | { never: string };
+
+/**
+ * A filter document read with Mongo's (and mingo's) meaning of an empty `$in`: it matches
+ * nothing. The build drops `[]` like any empty `multiple`, and the condition with it, so an
+ * empty set used to match EVERY record. Read before the build instead: a condition on an empty
+ * set makes its document match nothing — such a document falls out of an `$or` and takes an
+ * `$and` with it — and `$not` of an empty set holds for every record and goes. Whatever still
+ * matches nothing reaches the top, where `never` names a condition key carrying it. Keys that
+ * are no condition of the schema (`isCondition`) are left to the build, which drops them.
+ */
+function readEmptySets(fields: Record<string, unknown>, isCondition: (key: string) => boolean): EmptySetsRead {
+    const isEmptySet = (value: unknown): boolean => Array.isArray(value) && value.length === 0;
+    const read: Record<string, unknown> = {};
+    for (const [key, condition] of Object.entries(fields)) {
+        if ((key === "$or" || key === "$and") && Array.isArray(condition)) {
+            const branches: Array<unknown> = [];
+            let never: string | undefined;
+            for (const branch of condition) {
+                if (!_.isPlainObject(branch)) {
+                    branches.push(branch);
+                    continue;
+                }
+                const branchRead = readEmptySets(branch as Record<string, unknown>, isCondition);
+                if ("fields" in branchRead) {
+                    branches.push(branchRead.fields);
+                } else if (key === "$and") {
+                    return branchRead;
+                } else {
+                    never ??= branchRead.never;
+                }
+            }
+            if (never !== undefined && branches.length === 0) {
+                return { never };
+            }
+            read[key] = branches;
+            continue;
+        }
+        if (isCondition(key) && _.isPlainObject(condition)) {
+            const operators = { ...(condition as Record<string, unknown>) };
+            if (isEmptySet(operators.$in)) {
+                return { never: key };
+            }
+            if (_.isPlainObject(operators.$not) && isEmptySet((operators.$not as Record<string, unknown>).$in)) {
+                delete operators.$not;
+            }
+            read[key] = operators;
+            continue;
+        }
+        read[key] = condition;
+    }
+    return { fields: read };
 }
 
 
@@ -244,7 +309,12 @@ class FilterSchema extends Schema {
             this._loadFields(Math.max(depth, this._loadedDepth));
         }
 
-        const filterValues = super.build(data, dataBeforeUpdate);
+        // Empty `$in` sets are read before the build drops them (see readEmptySets). A filter
+        // matching nothing still builds as sent, so its conditions are validated as always.
+        const emptySets = data?.fields
+            ? readEmptySets(data.fields as Record<string, unknown>, (key) => this._fieldFilters[key] !== undefined)
+            : undefined;
+        const filterValues = super.build(emptySets && "fields" in emptySets ? { ...data, fields: emptySets.fields as IFilter["fields"] } : data, dataBeforeUpdate);
 
         // Fulltext search: `$text` is a schema pseudo-field whose optional
         // boolean sub-fields build to `null` when unset, which Mongo rejects
@@ -254,6 +324,11 @@ class FilterSchema extends Schema {
         // SAME reference to Filter — mutating `filterValues.values` inline (or
         // the BaseCollection itself, as before) is lost on the next `.values`.
         const built = filterValues.values as IFilter;
+        // Matching nothing, the filter is the one empty set that says so to every reader — the
+        // storage adapter and the mingo-backed lists alike.
+        if (emptySets && "never" in emptySets) {
+            built.fields = { [emptySets.never]: { $in: [] } } as IFilter["fields"];
+        }
         const text = (built.fields as Record<string, any> | undefined)?.["$text"];
         if (text) {
             if (text.$caseSensitive === undefined || text.$caseSensitive === null) text.$caseSensitive = false;

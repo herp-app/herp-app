@@ -470,6 +470,40 @@ describe('Mongo Adapter Tests', () => {
             expect(await MongoAdapter.getInstance().countDocuments(collectionName, simpleSchema, both)).toBe(1);
         });
 
+        // The value walk only visits leaves, so `{ $in: [] }` left nothing behind and the
+        // condition fell away: an empty set matched EVERY record (a duplicate check without
+        // hits, a reference picker over an empty list, a user without tenants). Mongo, mingo
+        // and the in-memory lists read an empty `$in` as "matches nothing".
+        it('an empty $in matches nothing, on _hid and on any other field, also inside $or / $and', async () => {
+            const adapter = MongoAdapter.getInstance();
+            await adapter.createDocument(collectionName, newData);
+            await adapter.createDocument(collectionName, newData2);
+            const conditions = (fields: Record<string, unknown>) => new FilterSchema(simpleSchema).build({ fields: fields as IFilter["fields"] });
+            const names = async (fields: Record<string, unknown>) =>
+                (await adapter.findDocuments(collectionName, simpleSchema, { filter: conditions(fields), sort: { name: 1 } })).map((document) => document.name);
+
+            const nothing: Array<Record<string, unknown>> = [
+                { _hid: { $in: [] } },
+                { name: { $in: [] } },
+                { name: { $in: [] }, age: { $gte: 0 } },
+                { $and: [{ name: { $in: [] } }, { age: { $gte: 0 } }] },
+                { $or: [{ _hid: { $in: [] } }] },
+            ];
+            for (const fields of nothing) {
+                expect(await names(fields)).toEqual([]);
+                expect(await adapter.countDocuments(collectionName, simpleSchema, conditions(fields))).toBe(0);
+                expect(await adapter.findDocumentIds(collectionName, simpleSchema, { filter: conditions(fields) })).toEqual([]);
+            }
+
+            // A branch that matches nothing leaves the others; "not in the empty set" holds for all.
+            expect(await names({ $or: [{ _hid: { $in: [] } }, { name: { $eq: "Tobias" } }] })).toEqual(["Tobias"]);
+            expect(await names({ name: { $not: { $in: [] } } })).toEqual(["Hans", "Tobias"]);
+
+            // A hard delete over an empty set removes nothing (it used to refuse as "empty filter").
+            await adapter.deleteDocumentHard(collectionName, conditions({ name: { $in: [] } }));
+            expect(await adapter.countDocuments(collectionName, simpleSchema)).toBe(2);
+        });
+
         it('deleteDocumentHard with a built filter removes exactly the matches', async () => {
             await MongoAdapter.getInstance().createDocument(collectionName, newData);
             await MongoAdapter.getInstance().createDocument(collectionName, newData2);
