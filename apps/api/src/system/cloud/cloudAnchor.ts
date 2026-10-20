@@ -28,15 +28,23 @@ export interface ICloudAnchor {
 }
 
 /**
- * herp Cloud itself. `keys` stays empty until the production signing key exists and its public
- * entry is pasted here; until then the core cannot verify an entitlement and refuses to pair,
- * saying why in its status.
+ * herp Cloud itself, with the public half of cloud-api's production signing key (the entry
+ * herp-cloud's `secrets-1-generate.sh` writes as `anchor-entry.json`). A new signing key is added
+ * here beside the old one first, and the old one leaves only once no core needs it any more: every
+ * core pins these kids, so a key cloud-api signs with must reach the cores in a release beforehand.
  */
 export const PRODUCTION_CLOUD_ANCHOR: ICloudAnchor = Object.freeze({
     name: 'production',
     apiUrl: 'https://api.cloud.herp.app',
     relayUrl: 'wss://relay.cloud.herp.app',
-    keys: Object.freeze({}),
+    keys: Object.freeze({
+        '6JuU9RnViRMTP5fJkBYolmX6_4qACO9QhRGlM7M0KO4': Object.freeze({
+            kty: 'EC',
+            crv: 'P-256',
+            x: 'EygFFIq-Nu7Du7Q0UKGbmJnVEPgueovYskcGY5q-6cQ',
+            y: '9KwNYY4Rn6nlen_KcCmysWBzqQlXV2xPG7ZNpNz66XY',
+        }),
+    }),
 });
 
 /** The development anchor's file name in `cloud.dataPath`. */

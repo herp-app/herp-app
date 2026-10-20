@@ -62,8 +62,9 @@ describe('resolveCloudAnchor', () => {
         expect(resolution.problems).toEqual([expect.stringContaining('no herp Cloud signing key')]);
     });
 
-    it('offers no production anchor while it has no key yet', () => {
-        expect(resolveCloudAnchor({ dataPath, fromSources: false }).anchor).toBeUndefined();
+    it('offers the production anchor with its signing key to a core built for release', () => {
+        expect(resolveCloudAnchor({ dataPath, fromSources: false })).toEqual({ anchor: PRODUCTION_CLOUD_ANCHOR, problems: [] });
+        expect(Object.keys(PRODUCTION_CLOUD_ANCHOR.keys)).toEqual(['6JuU9RnViRMTP5fJkBYolmX6_4qACO9QhRGlM7M0KO4']);
     });
 
     it('takes a compiled anchor with keys as it is', () => {
