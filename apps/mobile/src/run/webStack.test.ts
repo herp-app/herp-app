@@ -11,21 +11,27 @@ import {
     hiddenEntry,
     markContinuing,
     navigate,
+    pageShowsEarlierTask,
     pop,
     prewarm,
     reveal,
+    showNative,
     topEntry,
     visibleEntries,
+    type INativeEntry,
     type IWebStack,
 } from "./webStack";
 
 /**
  * @file Tests for the webStack state functions: prewarm/reveal, task chains, navigate and the depth
- * cap, pop, dropContinuing and clear.
+ * cap, pop, dropContinuing and clear; native entries (the code scanner): the prewarmed page kept for
+ * the form, the in-place swap of a following scan, and the hand-over to the page; and whether the
+ * bottom page shows an earlier task of the run that the job has moved past.
  */
 
 const TASK_A: MobileScreen = { kind: "task", taskHid: "WorkflowTask.aaaaaaaaaaaaaaaaaaaaaaaa" };
 const TASK_B: MobileScreen = { kind: "task", taskHid: "WorkflowTask.bbbbbbbbbbbbbbbbbbbbbbbb" };
+const SCAN: INativeEntry = { view: { kind: "scanner", presentation: { renderer: "scanner", field: "code", options: {} } }, title: "Scan" };
 const DISPLAY_1: MobileScreen = { kind: "display", contentHid: "Content__x__y.111111111111111111111111" };
 const DISPLAY_2: MobileScreen = { kind: "display", contentHid: "Content__x__y.222222222222222222222222" };
 
@@ -142,5 +148,80 @@ describe("webStack", () => {
         assert.equal(clear(cleared), cleared);
         const again = prewarm(cleared);
         assert.ok(!stack.entries.some((entry) => entry.key === again.entries[0]!.key));
+    });
+
+    it("shows a native task over the prewarmed page, which stays hidden for the form", () => {
+        const stack = prewarm(showNative(prewarm(EMPTY_STACK), TASK_A, SCAN));
+        assert.deepEqual(keys(stack), ["web-2:v", "web-1:h"]);
+        assert.equal(topEntry(stack)?.native, SCAN);
+        assert.ok(hasActivePage(stack));
+        // "Type code": the prewarmed page takes the task, the native view goes.
+        const page = reveal(stack, TASK_A);
+        assert.deepEqual(keys(page), ["web-1:v"]);
+        assert.equal(topEntry(page)?.native, undefined);
+        assert.deepEqual(topEntry(page)?.screen, TASK_A);
+    });
+
+    it("lets a following scan task take the continuing scanner over with its key", () => {
+        let stack = prewarm(showNative(EMPTY_STACK, TASK_A, SCAN));
+        const key = topEntry(stack)!.key;
+        stack = markContinuing(stack, key);
+        assert.ok(!hasActivePage(stack));
+        const next = prewarm(showNative(stack, TASK_B, { ...SCAN, title: "Next" }));
+        assert.equal(topEntry(next)?.key, key);
+        assert.deepEqual(topEntry(next)?.screen, TASK_B);
+        assert.equal(topEntry(next)?.continuing, false);
+        assert.equal(topEntry(next)?.native?.title, "Next");
+        assert.equal(visibleEntries(next).length, 1);
+        assert.ok(hiddenEntry(next));
+    });
+
+    it("replaces pages with a native task, and a native task with the next page", () => {
+        const page = prewarm(reveal(EMPTY_STACK, TASK_A));
+        const scan = showNative(markContinuing(page, topEntry(page)!.key), TASK_B, SCAN);
+        assert.equal(visibleEntries(scan).length, 1);
+        assert.equal(topEntry(scan)?.native, SCAN);
+        const after = reveal(markContinuing(scan, topEntry(scan)!.key), TASK_A);
+        assert.equal(visibleEntries(after).length, 1);
+        assert.equal(topEntry(after)?.native, undefined);
+    });
+
+    it("never navigates from a native task; pop and clear close it", () => {
+        const stack = prewarm(showNative(EMPTY_STACK, TASK_A, SCAN));
+        const key = topEntry(stack)!.key;
+        assert.equal(navigate(stack, key, DISPLAY_1), stack);
+        assert.equal(visibleEntries(pop(stack, key)).length, 0);
+        assert.equal(clear(stack).entries.length, 0);
+    });
+});
+
+describe("pageShowsEarlierTask", () => {
+    const taskA = TASK_A.kind === "task" ? TASK_A.taskHid : "";
+    const taskB = TASK_B.kind === "task" ? TASK_B.taskHid : "";
+
+    it("is true when the bottom page shows the run's previous task and the job waits on another", () => {
+        const stack = reveal(prewarm(EMPTY_STACK), TASK_A);
+        assert.equal(pageShowsEarlierTask(stack, taskA, taskB), true);
+    });
+
+    it("stays true with a display opened on top of that task", () => {
+        const withTask = reveal(prewarm(EMPTY_STACK), TASK_A);
+        const bottom = visibleEntries(withTask)[0];
+        const stack = navigate(withTask, bottom.key, DISPLAY_1);
+        assert.equal(pageShowsEarlierTask(stack, taskA, taskB), true);
+    });
+
+    it("is true for a native scanner view of the previous task", () => {
+        const stack = showNative(prewarm(EMPTY_STACK), TASK_A, SCAN);
+        assert.equal(pageShowsEarlierTask(stack, taskA, taskB), true);
+    });
+
+    it("is false for the same task, an unknown run task, or a page that is not the run's task", () => {
+        const stack = reveal(prewarm(EMPTY_STACK), TASK_A);
+        assert.equal(pageShowsEarlierTask(stack, taskA, taskA), false);
+        assert.equal(pageShowsEarlierTask(stack, undefined, taskB), false);
+        assert.equal(pageShowsEarlierTask(reveal(prewarm(EMPTY_STACK), DISPLAY_1), taskA, taskB), false);
+        assert.equal(pageShowsEarlierTask(reveal(prewarm(EMPTY_STACK), TASK_B), taskA, taskB), false);
+        assert.equal(pageShowsEarlierTask(EMPTY_STACK, taskA, taskB), false);
     });
 });

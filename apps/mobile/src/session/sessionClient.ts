@@ -1,11 +1,12 @@
 import type { IMobileConnectionTarget, IPairResponse } from "herp-types/mobile";
-import { TENANT_HEADER } from "herp-types/mobile";
+import { MOBILE_API_PATH, TENANT_HEADER, parseMobileConnection } from "herp-types/mobile";
 import { assetHidOf } from "../media/assetImage";
 import { endpointsFromApiBase, isFromOtherInstallation, type IServerEndpoints, type ISessionStore, type IStoredSession } from "./sessionStore";
 
 /**
  * @file The phone's connection to its herp server (plan §3): pairing, the in-memory access token with
- * single-flight refresh, authenticated requests and the end of the session.
+ * single-flight refresh, authenticated requests and the end of the session; plus the verified
+ * address change and re-pairing with a new code (follow-ups plan §6 "Settings").
  *
  * Pure module: `fetch`, the store, the clock and the timers are injected, so it runs in node tests.
  *
@@ -145,7 +146,41 @@ export type PairOutcome =
     | { kind: "offline" }
     | { kind: "failed"; status: number | undefined; message: string };
 
+/** Options of `ISessionClient.repair`. */
+export interface IRepairOptions {
+    /**
+     * Runs after the new server accepted the code and before the client switches to it, e.g. to
+     * unmount everything that still talks to the old server, so none of it gets the new tokens.
+     */
+    beforeSwitch?: () => Promise<void>;
+}
+
+/** A pairing the server accepted but the client has not made live yet. */
+interface IPairClaim {
+    kind: "claimed";
+    stored: IStoredSession;
+    endpoints: IServerEndpoints;
+    token: string;
+}
+
 export type SessionEndReason = "refreshRejected" | "ended";
+
+/** Result of `changeApiBase`. Every outcome but `changed` keeps the old session as it was. */
+export type ChangeAddressOutcome =
+    | { kind: "changed"; session: IStoredSession }
+    /** Not an address this build accepts (https only in release builds). */
+    | { kind: "invalid" }
+    /** The address is the current one. */
+    | { kind: "unchanged" }
+    /** The new address does not answer herp's health check. */
+    | { kind: "unreachable" }
+    /** No valid access token could be had from the current address (offline there). */
+    | { kind: "currentOffline" }
+    /** The new address answered, but not as the same server and user. */
+    | { kind: "notVerified"; reason: "unauthorized" | "otherUser" | "failed"; status: number | undefined }
+    /** The session ended or was replaced meanwhile. */
+    | { kind: "sessionEnded" }
+    | { kind: "failed"; message: string };
 
 export interface IApiRequestInit {
     method?: string;
@@ -180,6 +215,19 @@ export interface ISessionClient {
      * session ended or was replaced meanwhile.
      */
     setTenant(tenant: string | undefined): Promise<IStoredSession>;
+    /**
+     * Moves the session to another address of the **same** server and user (plan §6): the new
+     * address must pass the health check and answer `GET /users/info` with the same user hid for an
+     * access token obtained from the current address. Only then the address is persisted; the
+     * refresh token never goes to an address that did not pass. Any failure keeps the old session.
+     */
+    changeApiBase(input: string): Promise<ChangeAddressOutcome>;
+    /**
+     * Connects with a new code (plan §6): pairs with `target` first; only when that worked,
+     * `beforeSwitch` runs, the new session goes live and the old device session is logged out in
+     * the background (best effort). A failed pairing keeps the old session.
+     */
+    repair(target: IMobileConnectionTarget, input: { deviceName: string; installTime?: number }, options?: IRepairOptions): Promise<PairOutcome>;
     /** One `GET /api/health` of the current server. */
     checkReachable(): Promise<boolean>;
     /** Best-effort server logout (5 s), and the local session is always wiped. */
@@ -372,6 +420,38 @@ export async function waitForHealth(fetchFn: FetchFn, apiBase: string, options: 
     }
 }
 
+/**
+ * The API base for an address the user typed: a bare host gets `https://`, and the origin, the
+ * origin with `/`, `/api` or `/mobile.html` all name `<origin>/api`. Undefined for anything else
+ * or a scheme this build does not accept (http only with `allowHttp`).
+ */
+export function apiBaseFromAddress(input: string, options: { allowHttp?: boolean } = {}): string | undefined {
+    const trimmed = input.trim();
+    if (trimmed.length === 0 || /\s/.test(trimmed)) return undefined;
+    const withScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    let url: URL;
+    try {
+        url = new URL(withScheme);
+    } catch {
+        return undefined;
+    }
+    if (url.username || url.password || url.search || url.hash || url.hostname === "") return undefined;
+    const path = url.pathname.replace(/\/+$/, "");
+    if (path !== "" && path !== MOBILE_API_PATH && path !== "/mobile.html") return undefined;
+    const apiBase = `${url.origin}${MOBILE_API_PATH}`;
+    return endpointsFromApiBase(apiBase, options) ? apiBase : undefined;
+}
+
+/**
+ * A pasted connection string (plan §6; allowed in release builds too): surrounding whitespace is
+ * dropped, then the same rules as a scanned code apply (`parseMobileConnection`, http only with
+ * `allowHttp`).
+ */
+export function parsePastedConnection(raw: string, options: { allowHttp?: boolean } = {}): IMobileConnectionTarget | undefined {
+    const trimmed = raw.trim();
+    return trimmed.length > 0 ? parseMobileConnection(trimmed, { allowHttp: options.allowHttp === true }) : undefined;
+}
+
 // ── Client ─────────────────────────────────────────────────────────────
 
 interface IAccessState {
@@ -396,8 +476,10 @@ export function createSessionClient(deps: ISessionClientDeps): ISessionClient {
     let access: IAccessState | undefined;
     let inflight: IInflightRefresh | undefined;
     let generation = 0;
-    /** Tail of the serialised tenant writes. */
-    let tenantWrites: Promise<unknown> = Promise.resolve();
+    /** The own user's hid as `/users/info` last reported it for this session. */
+    let userHid: string | undefined;
+    /** Tail of the serialised session writes (tenant, address). */
+    let sessionWrites: Promise<unknown> = Promise.resolve();
 
     const toGrant = (state: IAccessState): IAccessGrant => ({
         token: state.token,
@@ -419,6 +501,7 @@ export function createSessionClient(deps: ISessionClientDeps): ISessionClient {
         endpoints = undefined;
         access = undefined;
         inflight = undefined;
+        userHid = undefined;
     };
 
     const endSession = async (reason: SessionEndReason = "ended"): Promise<void> => {
@@ -511,9 +594,12 @@ export function createSessionClient(deps: ISessionClientDeps): ISessionClient {
         const apiBase = endpoints?.apiBase;
         if (!apiBase) throw new SessionEndedError();
         const tenant = init.tenant === null ? undefined : init.tenant ?? session?.tenant;
+        const startGeneration = generation;
         const first = await send(apiBase + path, grant.token, init, tenant);
         if (first.status !== 401) return first;
         const fresh = await refreshAccessToken(grant.token);
+        // Re-paired meanwhile: the fresh token belongs to another server than `apiBase`.
+        if (startGeneration !== generation) throw new SessionEndedError();
         return send(apiBase + path, fresh.token, init, tenant);
     };
 
@@ -523,7 +609,11 @@ export function createSessionClient(deps: ISessionClientDeps): ISessionClient {
         return await readJson(response) as T;
     };
 
-    const pair = async (target: IMobileConnectionTarget, input: { deviceName: string; installTime?: number }): Promise<PairOutcome> => {
+    /**
+     * Health probe and `POST /users/pair` only: the client's own session stays untouched, so a
+     * failure (or a caller that still has to tidy up) keeps everything as it was.
+     */
+    const claimPairing = async (target: IMobileConnectionTarget, input: { deviceName: string; installTime?: number }): Promise<IPairClaim | Exclude<PairOutcome, { kind: "paired" }>> => {
         const targetEndpoints = endpointsFromApiBase(target.apiBase, { allowHttp });
         if (!targetEndpoints) return { kind: "failed", status: undefined, message: "Invalid server address" };
 
@@ -570,26 +660,49 @@ export function createSessionClient(deps: ISessionClientDeps): ISessionClient {
             ...(paired.tenant ? { tenant: paired.tenant } : {}),
             ...(input.installTime !== undefined ? { installTime: input.installTime } : {}),
         };
-        try {
-            await deps.store.save(stored);
-        } catch {
-            return { kind: "failed", status: undefined, message: "Could not store the session on this device" };
-        }
-        dropSession();
-        session = stored;
-        endpoints = targetEndpoints;
-        acceptAccessToken(paired.token);
-
-        let user: IMobileUserInfo | undefined;
-        try {
-            user = await loadUserInfo();
-        } catch {
-            user = undefined;
-        }
-        return { kind: "paired", session: stored, user };
+        return { kind: "claimed", stored, endpoints: targetEndpoints, token: paired.token };
     };
 
-    const loadUserInfo = async (): Promise<IMobileUserInfo> => parseUserInfo(await apiJson<unknown>("/users/info"));
+    /**
+     * Persists a claimed pairing and makes it the live session, in the session write queue so an
+     * earlier tenant write never lands on top of it. A failed store write keeps the old session.
+     */
+    const activatePairing = (claim: IPairClaim): Promise<Exclude<PairOutcome, { kind: "paired" }> | undefined> =>
+        queueSessionWrite(async () => {
+            try {
+                await deps.store.save(claim.stored);
+            } catch {
+                return { kind: "failed", status: undefined, message: "Could not store the session on this device" } as const;
+            }
+            dropSession();
+            session = claim.stored;
+            endpoints = claim.endpoints;
+            acceptAccessToken(claim.token);
+            return undefined;
+        });
+
+    const loadPairedUser = async (): Promise<IMobileUserInfo | undefined> => {
+        try {
+            return await loadUserInfo();
+        } catch {
+            return undefined;
+        }
+    };
+
+    const pair = async (target: IMobileConnectionTarget, input: { deviceName: string; installTime?: number }): Promise<PairOutcome> => {
+        const claim = await claimPairing(target, input);
+        if (claim.kind !== "claimed") return claim;
+        const refused = await activatePairing(claim);
+        if (refused) return refused;
+        return { kind: "paired", session: claim.stored, user: await loadPairedUser() };
+    };
+
+    const loadUserInfo = async (): Promise<IMobileUserInfo> => {
+        const startGeneration = generation;
+        const info = parseUserInfo(await apiJson<unknown>("/users/info"));
+        if (startGeneration === generation && info.hid) userHid = info.hid;
+        return info;
+    };
 
     const restore = async (currentInstallTime: number | undefined): Promise<IStoredSession | undefined> => {
         const stored = await deps.store.load();
@@ -624,14 +737,119 @@ export function createSessionClient(deps: ISessionClientDeps): ISessionClient {
         return next;
     };
 
+    const queueSessionWrite = <T>(write: () => Promise<T>): Promise<T> => {
+        const result = sessionWrites.then(write);
+        sessionWrites = result.catch(() => undefined);
+        return result;
+    };
+
     const setTenant = (tenant: string | undefined): Promise<IStoredSession> => {
         if (tenant !== undefined && (typeof tenant !== "string" || tenant.trim().length === 0 || tenant !== tenant.trim())) {
             return Promise.reject(new Error("Invalid tenant"));
         }
-        // One write at a time, so a later switch never lands under an earlier one.
-        const result = tenantWrites.then(() => writeTenant(tenant));
-        tenantWrites = result.catch(() => undefined);
-        return result;
+        // One write at a time, so a later switch never lands under an earlier one. A switch asked
+        // for under a session that was replaced meanwhile never lands on the new one.
+        const callGeneration = generation;
+        return queueSessionWrite(() => {
+            if (callGeneration !== generation) return Promise.reject(new SessionEndedError());
+            return writeTenant(tenant);
+        });
+    };
+
+    const verifyAddress = async (target: IServerEndpoints, token: string): Promise<ChangeAddressOutcome | undefined> => {
+        let response: Response;
+        try {
+            // Only the short-lived access token goes to the unverified address: no refresh token,
+            // no retry with a refreshed one.
+            response = await timedFetch(deps.fetch, timers, `${target.apiBase}/users/info`, {
+                method: "GET",
+                headers: { Accept: "application/json", Authorization: `Bearer ${token}` },
+            }, timeouts.requestMs);
+        } catch {
+            return { kind: "unreachable" };
+        }
+        if (response.status === 401 || response.status === 403) return { kind: "notVerified", reason: "unauthorized", status: response.status };
+        if (!response.ok) return { kind: "notVerified", reason: "failed", status: response.status };
+        const info = parseUserInfo(await readJson(response));
+        if (!info.hid || info.hid !== userHid) return { kind: "notVerified", reason: "otherUser", status: response.status };
+        return undefined;
+    };
+
+    const changeApiBase = async (input: string): Promise<ChangeAddressOutcome> => {
+        if (!session || !endpoints) return { kind: "sessionEnded" };
+        const apiBase = apiBaseFromAddress(input, { allowHttp });
+        const target = apiBase ? endpointsFromApiBase(apiBase, { allowHttp }) : undefined;
+        if (!target) return { kind: "invalid" };
+        if (target.apiBase === endpoints.apiBase) return { kind: "unchanged" };
+        const startGeneration = generation;
+
+        if (!await probeHealth(deps.fetch, target.apiBase, { timeoutMs: timeouts.healthMs, timers })) return { kind: "unreachable" };
+
+        // A valid access token from the current address (a refresh, if needed, runs there under the
+        // single-flight lock), and the user it belongs to.
+        let grant: IAccessGrant;
+        try {
+            grant = await getAccessToken();
+            if (!userHid) await loadUserInfo();
+        } catch (error) {
+            if (error instanceof SessionEndedError) return { kind: "sessionEnded" };
+            if (error instanceof OfflineError) return { kind: "currentOffline" };
+            return { kind: "failed", message: error instanceof Error ? error.message : "Could not check the current address" };
+        }
+        if (startGeneration !== generation) return { kind: "sessionEnded" };
+        if (!userHid) return { kind: "failed", message: "The current server did not name the user" };
+
+        const refused = await verifyAddress(target, grant.token);
+        if (refused) return refused;
+        if (startGeneration !== generation) return { kind: "sessionEnded" };
+
+        try {
+            return await queueSessionWrite(async () => {
+                const current = session;
+                if (!current || startGeneration !== generation) throw new SessionEndedError();
+                const next: IStoredSession = { ...current, apiBase: target.apiBase };
+                await deps.store.save(next);
+                if (startGeneration !== generation) {
+                    if (session) await deps.store.save(session).catch(() => undefined);
+                    else await deps.store.clear();
+                    throw new SessionEndedError();
+                }
+                session = next;
+                endpoints = target;
+                return { kind: "changed", session: next } satisfies ChangeAddressOutcome;
+            });
+        } catch (error) {
+            if (error instanceof SessionEndedError) return { kind: "sessionEnded" };
+            return { kind: "failed", message: "Could not store the new address on this device" };
+        }
+    };
+
+    const repair = async (
+        target: IMobileConnectionTarget,
+        input: { deviceName: string; installTime?: number },
+        options: IRepairOptions = {},
+    ): Promise<PairOutcome> => {
+        const previous = session;
+        const previousApiBase = endpoints?.apiBase;
+        const claim = await claimPairing(target, input);
+        if (claim.kind !== "claimed") return claim;
+        // Everything that still holds the old server's origin goes before the client hands out the
+        // new server's tokens.
+        if (options.beforeSwitch) await options.beforeSwitch();
+        const refused = await activatePairing(claim);
+        if (refused) return refused;
+        if (previous && previousApiBase) {
+            // The old device row goes, in the background; its refresh token only ever goes back to
+            // the address it came from.
+            timedFetch(deps.fetch, timers, `${previousApiBase}/users/logout`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json", Accept: "application/json" },
+                body: JSON.stringify({ refreshToken: previous.refreshToken }),
+            }, timeouts.logoutMs).catch(() => {
+                // Offline: the old device row stays until it expires or an admin revokes it.
+            });
+        }
+        return { kind: "paired", session: claim.stored, user: await loadPairedUser() };
     };
 
     const logout = async (): Promise<void> => {
@@ -662,6 +880,8 @@ export function createSessionClient(deps: ISessionClientDeps): ISessionClient {
         apiJson,
         loadUserInfo,
         setTenant,
+        changeApiBase,
+        repair,
         checkReachable: async () => {
             const apiBase = endpoints?.apiBase;
             return apiBase ? probeHealth(deps.fetch, apiBase, { timeoutMs: timeouts.healthMs, timers }) : false;

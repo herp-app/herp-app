@@ -2,10 +2,12 @@ import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import type { IWorkflowTaskWire } from "herp-types";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { formatDay } from "../home/homeModel";
+import { openTaskIcon } from "../run/taskPresentation";
 import { colors, font, radius, spacing } from "../theme/theme";
 
 /**
- * @file Home's "Open tasks" list: one row per workflow task with title, description and due day.
+ * @file Home's "Open tasks" list: one row per workflow task with a kind icon (form to fill or
+ * information to acknowledge), title, description and due day.
  */
 
 export interface IOpenTasksSectionProps {
@@ -35,7 +37,7 @@ export function OpenTasksSection({ tasks, blocked, onOpen }: IOpenTasksSectionPr
                             blocked && styles.blocked,
                         ]}
                     >
-                        <MaterialIcons name="assignment" size={22} color={colors.primary} />
+                        <MaterialIcons name={openTaskIcon(task)} size={22} color={colors.primary} />
                         <View style={styles.texts}>
                             <Text style={styles.title} numberOfLines={1}>{task.title}</Text>
                             {task.description ? <Text style={styles.subtitle} numberOfLines={1}>{task.description}</Text> : null}

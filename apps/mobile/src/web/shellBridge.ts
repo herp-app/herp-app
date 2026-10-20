@@ -1,5 +1,11 @@
-import type { MobilePageMessage, MobileScreen, MobileScreenKind, MobileShellMessage, MobileTokenUnavailableReason } from "herp-types/mobile";
-import { MOBILE_OPEN_EXTERNAL_PROTOCOLS, MOBILE_PAGE_PATH, parseMobilePageMessage, parseMobileShellMessage } from "herp-types/mobile";
+import type { MobilePageMessage, MobileScreen, MobileScreenKind, MobileShellMessage, MobileTaskButton, MobileTokenUnavailableReason } from "herp-types/mobile";
+import {
+    MOBILE_OPEN_EXTERNAL_PROTOCOLS,
+    MOBILE_PAGE_PATH,
+    MOBILE_VIEWPORT_MAX_BOTTOM_INSET,
+    parseMobilePageMessage,
+    parseMobileShellMessage,
+} from "herp-types/mobile";
 
 /**
  * @file Shell side of the WebView bridge (plan §6, contract in herp-types `IMobileBridge`). One bridge
@@ -11,6 +17,15 @@ import { MOBILE_OPEN_EXTERNAL_PROTOCOLS, MOBILE_PAGE_PATH, parseMobilePageMessag
  * Page sessions come from `ready`, not from load events: each document posts `ready` exactly once,
  * and every valid `ready` starts a new session with a fresh nonce and a new generation. Replies
  * capture the generation of the message that caused them and are dropped when it changed.
+ *
+ * Task buttons: the page posts the open task's buttons (`taskButtons`); the bridge keeps the latest
+ * list per session and hands it to the host as a `taskButtons` effect for its floating bar, cleared
+ * (empty list) when the session ends (new `ready`, shell-initiated load, terminal error). A tap
+ * becomes `pressButton` only for a key of that list, not while the page is busy and not while an
+ * earlier press still waits for the page's answer (its next `taskButtons`, or `PRESS_ANSWER_TIMEOUT_MS`
+ * for a press the page ignored) — so a quick second tap can never move the spinner onto a button
+ * the page did not run. The pressed key rides along in the effect so the host draws the spinner on it. The bar's height reaches the page
+ * as `viewport.bottomInset`, re-sent to every new session after its `init`.
  */
 
 export type ShellPlatform = "ios" | "android";
@@ -21,6 +36,8 @@ export const READY_TIMEOUT_MS = 10_000;
 export const LOADED_TIMEOUT_MS = 20_000;
 /** `resume` is sent only after at least this long in the background. */
 export const RESUME_MIN_BACKGROUND_MS = 3_000;
+/** A press the page has not answered (no `taskButtons`) this long no longer blocks the bar. */
+export const PRESS_ANSWER_TIMEOUT_MS = 2_000;
 /** Bytes of the session nonce (128 bit). */
 export const NONCE_BYTES = 16;
 
@@ -52,7 +69,7 @@ export type ShellErrorKind =
     /** The top frame left the page: the screen closes. */
     | "unexpectedNavigation";
 
-export type ShellTimer = "ready" | "loaded";
+export type ShellTimer = "ready" | "loaded" | "press";
 
 export type TokenRequest =
     | { purpose: "init"; generation: number; nonce: string }
@@ -83,7 +100,14 @@ export type ShellEffect =
     | { type: "openExternal"; url: string }
     | { type: "close" }
     | { type: "submitted"; taskHid: string; button: string }
-    | { type: "navigate"; screen: MobileScreen };
+    | { type: "navigate"; screen: MobileScreen }
+    /** The page started a workflow job: it counts as fired on this phone. */
+    | { type: "jobFired"; jobId: string }
+    /**
+     * The open task's buttons for the floating bar; an empty list removes it. `busy`: a press runs,
+     * all buttons are disabled; `pressed` is the button the user tapped (spinner while busy).
+     */
+    | { type: "taskButtons"; buttons: MobileTaskButton[]; busy: boolean; pressed?: string };
 
 /** `nativeEvent` of `onMessage`. */
 export interface IBridgeMessageEvent {
@@ -122,6 +146,10 @@ export interface IShellBridge {
     /** Foreground again; the host checks `RESUME_MIN_BACKGROUND_MS`. */
     resume(): ShellEffect[];
     timerFired(timer: ShellTimer, id: number): ShellEffect[];
+    /** The user tapped a button of the task bar: `pressButton` for a key of the page's current list. */
+    pressButton(key: string): ShellEffect[];
+    /** CSS pixels the shell covers at the bottom of the WebView (the task bar), sent as `viewport`. */
+    setBottomInset(px: number): ShellEffect[];
     snapshot(): IShellBridgeSnapshot;
 }
 
@@ -229,6 +257,12 @@ export function decideOpenWindow(targetUrl: string): { openExternal?: string } {
     return url && isExternalScheme(url) ? { openExternal: url.href } : {};
 }
 
+/** A bottom inset as the contract carries it: whole CSS pixels from 0 to the contract's maximum. */
+export function normalizeBottomInset(px: number): number {
+    if (!Number.isFinite(px) || px <= 0) return 0;
+    return Math.min(Math.ceil(px), MOBILE_VIEWPORT_MAX_BOTTOM_INSET);
+}
+
 // ── Bridge ─────────────────────────────────────────────────────────────
 
 /** Error states after which the page gets no more messages until a shell-initiated load. */
@@ -243,6 +277,15 @@ interface IPageSession {
     initSent: boolean;
     loaded: boolean;
     title: string | undefined;
+    /** The page's last `taskButtons`. */
+    buttons: MobileTaskButton[];
+    busy: boolean;
+    /** The key the user last tapped; cleared when the page's busy state ends. */
+    pressed: string | undefined;
+    /** A press went to the page and its answer (the next `taskButtons`) is still out. */
+    pressPending: boolean;
+    /** The `viewport.bottomInset` this session got last (0 until one was sent). */
+    insetSent: number;
 }
 
 export function createShellBridge(config: IShellBridgeConfig): IShellBridge {
@@ -253,7 +296,8 @@ export function createShellBridge(config: IShellBridgeConfig): IShellBridge {
     let failed: ShellErrorKind | undefined;
     let autoReloads = 0;
     let timerSeq = 0;
-    const timers: Record<ShellTimer, number | undefined> = { ready: undefined, loaded: undefined };
+    let bottomInset = 0;
+    const timers: Record<ShellTimer, number | undefined> = { ready: undefined, loaded: undefined, press: undefined };
 
     const arm = (timer: ShellTimer, ms: number): ShellEffect => {
         timerSeq += 1;
@@ -267,9 +311,21 @@ export function createShellBridge(config: IShellBridgeConfig): IShellBridge {
         return [{ type: "clearTimer", timer }];
     };
 
+    /** The session's buttons go away: the host removes its bar. */
+    const dropButtons = (): ShellEffect[] => {
+        if (!session || session.buttons.length === 0) return [];
+        session.buttons = [];
+        session.busy = false;
+        session.pressed = undefined;
+        session.pressPending = false;
+        return [{ type: "taskButtons", buttons: [], busy: false }];
+    };
+
     const fail = (error: ShellErrorKind, message?: string): ShellEffect[] => {
         failed = error;
-        return [...disarm("ready"), ...disarm("loaded"), { type: "error", error, ...(message ? { message } : {}) }];
+        // Terminal errors end the page's session for the shell: its buttons cannot be pressed any more.
+        const cleared = isTerminal(error) ? [...dropButtons(), ...disarm("press")] : [];
+        return [...cleared, ...disarm("ready"), ...disarm("loaded"), { type: "error", error, ...(message ? { message } : {}) }];
     };
 
     const inject = (message: MobileShellMessage): ShellEffect[] => {
@@ -279,11 +335,12 @@ export function createShellBridge(config: IShellBridgeConfig): IShellBridge {
 
     /** A shell-initiated load: the old document and everything waiting for it are gone. */
     const shellLoad = (effect: ShellEffect | undefined): ShellEffect[] => {
+        const cleared = dropButtons();
         generation += 1;
         session = undefined;
         failed = undefined;
         topUrl = config.pageUrl;
-        return [...disarm("loaded"), arm("ready", READY_TIMEOUT_MS), ...(effect ? [effect] : [])];
+        return [...cleared, ...disarm("loaded"), ...disarm("press"), arm("ready", READY_TIMEOUT_MS), ...(effect ? [effect] : [])];
     };
 
     /** `needToken` for `init` once the page is ready and the screen is known. */
@@ -306,6 +363,7 @@ export function createShellBridge(config: IShellBridgeConfig): IShellBridge {
 
     const onReady = (message: Extract<MobilePageMessage, { type: "ready" }>): ShellEffect[] => {
         if (!isTrackedPage()) return [];
+        const cleared = dropButtons();
         generation += 1;
         failed = undefined;
         session = {
@@ -315,8 +373,13 @@ export function createShellBridge(config: IShellBridgeConfig): IShellBridge {
             initSent: false,
             loaded: false,
             title: undefined,
+            buttons: [],
+            busy: false,
+            pressed: undefined,
+            pressPending: false,
+            insetSent: 0,
         };
-        return [...disarm("ready"), ...disarm("loaded"), { type: "sessionStarted" }, ...maybeInit()];
+        return [...cleared, ...disarm("ready"), ...disarm("loaded"), ...disarm("press"), { type: "sessionStarted" }, ...maybeInit()];
     };
 
     const onError = (message: Extract<MobilePageMessage, { type: "error" }>): ShellEffect[] => {
@@ -366,7 +429,39 @@ export function createShellBridge(config: IShellBridgeConfig): IShellBridge {
                 return [{ type: "openExternal", url: message.url }];
             case "close":
                 return [{ type: "close" }];
+            case "jobFired":
+                return [{ type: "jobFired", jobId: message.jobId }];
+            case "taskButtons": {
+                const wasBusy = session.busy;
+                session.buttons = message.buttons;
+                session.busy = message.busy;
+                const pressed = session.pressed;
+                // The press is over once the page is no longer busy, or when its button is gone.
+                if ((wasBusy && !message.busy) || (pressed !== undefined && !message.buttons.some((button) => button.key === pressed))) {
+                    session.pressed = undefined;
+                }
+                // Any answer releases the bar for the next press (the busy flag guards it from here).
+                const answered = session.pressPending ? disarm("press") : [];
+                session.pressPending = false;
+                return [...answered, buttonsEffect(session)];
+            }
         }
+    };
+
+    /** The host's view of the session's buttons. */
+    const buttonsEffect = (current: IPageSession): ShellEffect => ({
+        type: "taskButtons",
+        buttons: current.buttons,
+        busy: current.busy,
+        ...(current.pressed !== undefined ? { pressed: current.pressed } : {}),
+    });
+
+    /** `viewport` when the page got `init` and its inset differs from the wanted one. */
+    const syncInset = (): ShellEffect[] => {
+        if (!session?.initSent || isTerminal(failed) || session.insetSent === bottomInset) return [];
+        const effects = inject({ v: 1, type: "viewport", session: session.nonce, bottomInset });
+        if (effects.length > 0) session.insetSent = bottomInset;
+        return effects;
     };
 
     const deliverToken = (request: TokenRequest, result: TokenResult): ShellEffect[] => {
@@ -397,7 +492,7 @@ export function createShellBridge(config: IShellBridgeConfig): IShellBridge {
         if (effects.length === 0) return fail("bootFailed", "Invalid init");
         session.initSent = true;
         failed = undefined;
-        return [...effects, arm("loaded", LOADED_TIMEOUT_MS)];
+        return [...effects, ...syncInset(), arm("loaded", LOADED_TIMEOUT_MS)];
     };
 
     return {
@@ -433,11 +528,31 @@ export function createShellBridge(config: IShellBridgeConfig): IShellBridge {
             if (timers[timer] !== id) return [];
             timers[timer] = undefined;
             if (timer === "ready") return session ? [] : fail("serverTooOld");
+            if (timer === "press") {
+                if (!session?.pressPending) return [];
+                // The page ignored the press: release the bar, no spinner unless the page is busy.
+                session.pressPending = false;
+                if (!session.busy) session.pressed = undefined;
+                return [buttonsEffect(session)];
+            }
             if (session && !session.loaded) {
                 failed = "stillLoading";
                 return [{ type: "error", error: "stillLoading" }];
             }
             return [];
+        },
+        pressButton(key) {
+            if (!session?.initSent || isTerminal(failed) || session.busy || session.pressPending) return [];
+            if (!session.buttons.some((button) => button.key === key)) return [];
+            const effects = inject({ v: 1, type: "pressButton", session: session.nonce, key });
+            if (effects.length === 0) return [];
+            session.pressed = key;
+            session.pressPending = true;
+            return [...effects, arm("press", PRESS_ANSWER_TIMEOUT_MS)];
+        },
+        setBottomInset(px) {
+            bottomInset = normalizeBottomInset(px);
+            return syncInset();
         },
         snapshot: () => ({
             generation,

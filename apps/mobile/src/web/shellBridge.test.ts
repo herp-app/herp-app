@@ -4,11 +4,13 @@ import vm from "node:vm";
 import type { MobileShellMessage } from "herp-types/mobile";
 import {
     LOADED_TIMEOUT_MS,
+    PRESS_ANSWER_TIMEOUT_MS,
     READY_TIMEOUT_MS,
     buildReplyScript,
     createShellBridge,
     decideNavigation,
     decideOpenWindow,
+    normalizeBottomInset,
     type IShellBridge,
     type ShellEffect,
     type ShellPlatform,
@@ -16,9 +18,10 @@ import {
 } from "./shellBridge";
 
 /**
- * @file Tests for shellBridge: message acceptance per platform, page sessions and nonces, token
+ * @file Tests for shellBridge: message acceptance per platform (jobFired included), page sessions and nonces, token
  * replies, page errors, back/resume, timers, the top URL check, buildReplyScript escaping and
- * the decideNavigation/decideOpenWindow gate.
+ * the decideNavigation/decideOpenWindow gate, the task bar (page buttons, presses, the press
+ * answer guard) and the viewport inset.
  */
 
 const ORIGIN = "https://herp.his";
@@ -160,6 +163,16 @@ describe("message acceptance", () => {
         assert.deepEqual(bridge.handleMessage({ url: PAGE, data: msg({ type: "openExternal", session: nonce, url: "tel:+491234" }) }),
             [{ type: "openExternal", url: "tel:+491234" }]);
         assert.deepEqual(bridge.handleMessage({ url: PAGE, data: msg({ type: "openExternal", session: nonce, url: "javascript:alert(1)" }) }), []);
+    });
+
+    it("passes jobFired through only with the current nonce and a usable job id", () => {
+        const { bridge, nonce } = initialized();
+        assert.deepEqual(bridge.handleMessage({ url: PAGE, data: msg({ type: "jobFired", session: nonce, jobId: "job-1" }) }),
+            [{ type: "jobFired", jobId: "job-1" }]);
+        assert.deepEqual(bridge.handleMessage({ url: PAGE, data: msg({ type: "jobFired", session: "f".repeat(32), jobId: "job-1" }) }), []);
+        assert.deepEqual(bridge.handleMessage({ url: PAGE, data: msg({ type: "jobFired", jobId: "job-1" }) }), []);
+        assert.deepEqual(bridge.handleMessage({ url: PAGE, data: msg({ type: "jobFired", session: nonce, jobId: "" }) }), []);
+        assert.deepEqual(bridge.handleMessage({ url: "https://evil.example/mobile.html", data: msg({ type: "jobFired", session: nonce, jobId: "job-1" }) }), []);
     });
 });
 
@@ -394,6 +407,140 @@ describe("top URL check", () => {
         const bridge = makeBridge();
         bridge.start();
         assert.equal(of(bridge.trackTopUrl(`${PAGE}?x=1`), "error").length, 1);
+    });
+});
+
+// ── Task button bar ────────────────────────────────────────────────────
+
+const SAVE = { key: "submit", label: "Save", primary: true };
+const DECLINE = { key: "decline", label: "Decline", color: "error", icon: "close" };
+
+function taskButtons(nonce: string, buttons: unknown[], busy = false): string {
+    return msg({ type: "taskButtons", session: nonce, buttons, busy });
+}
+
+describe("task buttons", () => {
+    it("hands the page's buttons to the host, only from the current session", () => {
+        const { bridge, nonce } = initialized();
+        assert.deepEqual(bridge.handleMessage({ url: PAGE, data: taskButtons("f".repeat(32), [SAVE]) }), []);
+        assert.deepEqual(bridge.handleMessage({ url: `${ORIGIN}/apps/x/ui`, data: taskButtons(nonce, [SAVE]) }), []);
+        assert.deepEqual(bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [DECLINE, SAVE]) }),
+            [{ type: "taskButtons", buttons: [DECLINE, SAVE], busy: false }]);
+        assert.deepEqual(bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, []) }), [{ type: "taskButtons", buttons: [], busy: false }]);
+    });
+
+    it("refuses a malformed list as a whole", () => {
+        const { bridge, nonce } = initialized();
+        assert.deepEqual(bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [SAVE, { key: "x", label: "" }]) }), []);
+        assert.deepEqual(bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [SAVE, SAVE]) }), []);
+    });
+
+    it("presses only a listed key, not while busy, and marks the pressed button", () => {
+        const { bridge, nonce } = initialized();
+        assert.deepEqual(bridge.pressButton("submit"), []);
+        bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [DECLINE, SAVE]) });
+        assert.deepEqual(bridge.pressButton("other"), []);
+
+        assert.deepEqual(injected(bridge.pressButton("decline")), [{ v: 1, type: "pressButton", session: nonce, key: "decline" }]);
+        assert.deepEqual(of(bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [DECLINE, SAVE], true) }), "taskButtons"),
+            [{ type: "taskButtons", buttons: [DECLINE, SAVE], busy: true, pressed: "decline" }]);
+        assert.deepEqual(bridge.pressButton("submit"), []);
+
+        // Validation failed: the page is idle again, the spinner goes.
+        assert.deepEqual(bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [DECLINE, SAVE]) }),
+            [{ type: "taskButtons", buttons: [DECLINE, SAVE], busy: false }]);
+        assert.equal(injected(bridge.pressButton("submit")).length, 1);
+    });
+
+    it("keeps the pressed key through an idle update until the page turns busy", () => {
+        const { bridge, nonce } = initialized();
+        bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [DECLINE, SAVE]) });
+        bridge.pressButton("submit");
+        const [idle] = of(bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [DECLINE, SAVE]) }), "taskButtons");
+        assert.deepEqual(idle, { type: "taskButtons", buttons: [DECLINE, SAVE], busy: false, pressed: "submit" });
+        const [gone] = bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [DECLINE], true) });
+        assert.deepEqual(gone, { type: "taskButtons", buttons: [DECLINE], busy: true });
+    });
+
+    it("refuses a second tap until the page answered the first", () => {
+        const { bridge, nonce } = initialized();
+        bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [DECLINE, SAVE]) });
+        const first = bridge.pressButton("decline");
+        assert.deepEqual(of(first, "armTimer").map((effect) => [effect.timer, effect.ms]), [["press", PRESS_ANSWER_TIMEOUT_MS]]);
+        // Tapped again before the page's busy echo: refused, the spinner stays on the first button.
+        assert.deepEqual(bridge.pressButton("submit"), []);
+        const answer = bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [DECLINE, SAVE], true) });
+        assert.deepEqual(of(answer, "clearTimer"), [{ type: "clearTimer", timer: "press" }]);
+        assert.deepEqual(of(answer, "taskButtons"), [{ type: "taskButtons", buttons: [DECLINE, SAVE], busy: true, pressed: "decline" }]);
+    });
+
+    it("releases a press the page never answered after the timeout", () => {
+        const { bridge, nonce } = initialized();
+        bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [DECLINE, SAVE]) });
+        const [arm] = of(bridge.pressButton("decline"), "armTimer");
+        assert.ok(arm);
+        assert.deepEqual(bridge.pressButton("submit"), []);
+        assert.deepEqual(bridge.timerFired("press", arm.id), [{ type: "taskButtons", buttons: [DECLINE, SAVE], busy: false }]);
+        assert.deepEqual(bridge.timerFired("press", arm.id), []);
+        assert.equal(injected(bridge.pressButton("submit")).length, 1);
+    });
+
+    it("clears the bar when the page starts a new session or the shell reloads", () => {
+        const { bridge, nonce } = initialized();
+        bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [SAVE]) });
+        assert.deepEqual(of(bridge.handleMessage({ url: PAGE, data: ready() }), "taskButtons"), [{ type: "taskButtons", buttons: [], busy: false }]);
+        assert.deepEqual(bridge.pressButton("submit"), []);
+
+        const second = initialized();
+        second.bridge.handleMessage({ url: PAGE, data: taskButtons(second.nonce, [SAVE]) });
+        assert.deepEqual(of(second.bridge.reload(), "taskButtons"), [{ type: "taskButtons", buttons: [], busy: false }]);
+        assert.deepEqual(of(second.bridge.reload(), "taskButtons"), []);
+    });
+
+    it("clears the bar on a terminal error, not on a recoverable one", () => {
+        const { bridge, nonce } = initialized();
+        bridge.handleMessage({ url: PAGE, data: taskButtons(nonce, [SAVE]) });
+        assert.deepEqual(of(bridge.timerFired("loaded", 999), "taskButtons"), []);
+        const effects = bridge.trackTopUrl(`${ORIGIN}/elsewhere`);
+        assert.deepEqual(of(effects, "taskButtons"), [{ type: "taskButtons", buttons: [], busy: false }]);
+        assert.deepEqual(bridge.pressButton("submit"), []);
+    });
+});
+
+describe("viewport inset", () => {
+    it("normalises to whole pixels within the contract", () => {
+        assert.equal(normalizeBottomInset(0), 0);
+        assert.equal(normalizeBottomInset(-3), 0);
+        assert.equal(normalizeBottomInset(Number.NaN), 0);
+        assert.equal(normalizeBottomInset(Number.POSITIVE_INFINITY), 0);
+        assert.equal(normalizeBottomInset(88.2), 89);
+        assert.equal(normalizeBottomInset(10_000), 4096);
+    });
+
+    it("waits for init, then sends only changes", () => {
+        const bridge = makeBridge();
+        bridge.start();
+        assert.deepEqual(bridge.setBottomInset(90), []);
+        bridge.handleMessage({ url: PAGE, data: ready() });
+        const request = needToken(bridge.setScreen({ kind: "task", taskHid: TASK }));
+        const messages = injected(bridge.deliverToken(request, { ok: true, token: "t", expiresIn: 60 }));
+        const nonce = messages[0]!.session;
+        assert.deepEqual(messages.map((message) => message.type), ["init", "viewport"]);
+        assert.deepEqual(messages[1], { v: 1, type: "viewport", session: nonce, bottomInset: 90 });
+
+        assert.deepEqual(bridge.setBottomInset(90), []);
+        assert.deepEqual(injected(bridge.setBottomInset(0)), [{ v: 1, type: "viewport", session: nonce, bottomInset: 0 }]);
+    });
+
+    it("sends nothing for a zero inset at init, and re-sends to a reloaded page", () => {
+        const { bridge, effects } = initialized();
+        assert.deepEqual(injected(effects).map((message) => message.type), ["init"]);
+        assert.equal(injected(bridge.setBottomInset(70)).length, 1);
+
+        const request = needToken(bridge.handleMessage({ url: PAGE, data: ready() }));
+        const messages = injected(bridge.deliverToken(request, { ok: true, token: "t", expiresIn: 60 }));
+        assert.deepEqual(messages.map((message) => message.type), ["init", "viewport"]);
+        assert.deepEqual(messages[1], { v: 1, type: "viewport", session: messages[0]!.session, bottomInset: 70 });
     });
 });
 

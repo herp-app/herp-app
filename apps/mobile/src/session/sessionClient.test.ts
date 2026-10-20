@@ -5,10 +5,12 @@ import {
     HttpError,
     OfflineError,
     SessionEndedError,
+    apiBaseFromAddress,
     buildDeviceName,
     classifySessionError,
     createSessionClient,
     isTransientError,
+    parsePastedConnection,
     parseUserInfo,
     tokenLifetimeSeconds,
     type FetchFn,
@@ -20,7 +22,8 @@ import { SESSION_STORE_KEY, createSessionStore, endpointsFromApiBase, parseStore
 /**
  * @file Tests of sessionClient with a fake fetch and an in-memory store: token lifetime, device names,
  * store round-trip and endpoints, restore, single-flight refresh, apiFetch, logout, pairing,
- * health probe, user info parsing and tenant switching.
+ * health probe, user info parsing, tenant switching, the verified address change, re-pairing with
+ * a new code and pasted connection strings.
  */
 
 // ── Fakes ──────────────────────────────────────────────────────────────
@@ -628,5 +631,293 @@ describe("tenant", () => {
         assert.equal(calls.at(-1)!.headers["x-tenant"], "Tenant.0009");
         await client.apiFetch(`/assets/${AVATAR}/preview`);
         assert.equal(calls.at(-1)!.headers["x-tenant"], "Tenant.0001");
+    });
+});
+
+// ── Address change, re-pairing, pasted codes ───────────────────────────
+
+const NEW_HOST = "herp-new.his";
+const NEW_API = `https://${NEW_HOST}/api`;
+
+/** Dispatches on the host, so the old and the new address can answer differently on one path. */
+function byHost(handlers: Record<string, Handler>): Handler {
+    return (call, signal) => {
+        const handler = handlers[new URL(call.url).host];
+        return handler ? handler(call, signal) : json(404, { error: "no host" });
+    };
+}
+
+const healthOk: Handler = () => json(200, { status: "ok", uptime: 1 });
+const userInfo = (hid: string): Handler => () => json(200, { user: { _hid: hid, username: "jo" } });
+
+/** No call to the new host may carry a refresh token, in its body or anywhere else. */
+function assertNoRefreshTokenTo(calls: IRecordedCall[], host: string) {
+    for (const call of calls.filter((c) => new URL(c.url).host === host)) {
+        assert.notEqual(new URL(call.url).pathname, "/api/users/refresh", call.url);
+        assert.ok(!JSON.stringify(call).includes(STORED.refreshToken), `refresh token sent to ${call.url}`);
+    }
+}
+
+describe("apiBaseFromAddress", () => {
+    it("normalises typed addresses to <origin>/api", () => {
+        assert.equal(apiBaseFromAddress("herp-new.his"), NEW_API);
+        assert.equal(apiBaseFromAddress("  https://HERP-new.his/  "), NEW_API);
+        assert.equal(apiBaseFromAddress("https://herp-new.his/api"), NEW_API);
+        assert.equal(apiBaseFromAddress("https://herp-new.his/mobile.html"), NEW_API);
+        assert.equal(apiBaseFromAddress("herp-new.his:8443"), "https://herp-new.his:8443/api");
+    });
+    it("refuses other paths, userinfo, queries and http in a release build", () => {
+        for (const bad of ["", "https://herp-new.his/other", "https://u:p@herp-new.his", "https://herp-new.his/?x=1", "https://herp-new.his/#a", "http://herp-new.his", "ftp://herp-new.his", "herp new.his"]) {
+            assert.equal(apiBaseFromAddress(bad), undefined, bad);
+        }
+        assert.equal(apiBaseFromAddress("http://192.168.0.5:5050", { allowHttp: true }), "http://192.168.0.5:5050/api");
+    });
+});
+
+describe("changeApiBase", () => {
+    it("verifies the same user with an access token from the old address, then persists", async () => {
+        const token = jwt(0, 180);
+        const { client, calls, kv } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/refresh": byHost({ "herp.his": refreshWith(token) }),
+            "GET /api/users/info": byHost({ "herp.his": userInfo("User.1"), [NEW_HOST]: userInfo("User.1") }),
+            "GET /api/workflows/mobile": byHost({ [NEW_HOST]: () => json(200, []) }),
+        }, { stored: STORED });
+
+        const outcome = await client.changeApiBase("herp-new.his");
+        assert.equal(outcome.kind, "changed");
+        assert.equal(client.getSession()?.apiBase, NEW_API);
+        assert.equal(client.getEndpoints()?.pageUrl, `https://${NEW_HOST}/mobile.html`);
+        assert.deepEqual(parseStoredSession(kv.items.get(SESSION_STORE_KEY)), { ...STORED, apiBase: NEW_API });
+
+        const check = calls.find((c) => new URL(c.url).host === NEW_HOST && c.url.endsWith("/users/info"))!;
+        assert.equal(check.headers.Authorization, `Bearer ${token}`);
+        assert.equal(check.credentials, "omit");
+        assertNoRefreshTokenTo(calls, NEW_HOST);
+
+        // Later requests go to the new address with the same access token.
+        const before = calls.length;
+        await client.apiFetch("/workflows/mobile");
+        assert.equal(new URL(calls[before]!.url).host, NEW_HOST);
+        assert.equal(calls.length, before + 1);
+    });
+
+    it("a host that fails the access-token check never receives the refresh token", async () => {
+        const { client, calls, kv } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/refresh": byHost({ "herp.his": refreshWith(jwt(0, 180)), [NEW_HOST]: refreshWith(jwt(0, 180)) }),
+            "GET /api/users/info": byHost({ "herp.his": userInfo("User.1"), [NEW_HOST]: () => json(401, { error: "Unauthorized" }) }),
+        }, { stored: STORED });
+
+        assert.deepEqual(await client.changeApiBase(NEW_API), { kind: "notVerified", reason: "unauthorized", status: 401 });
+        assert.equal(client.getSession()?.apiBase, API);
+        assert.deepEqual(parseStoredSession(kv.items.get(SESSION_STORE_KEY)), STORED);
+        assertNoRefreshTokenTo(calls, NEW_HOST);
+        // Exactly one request reached the new host's API besides the health probe: no retry.
+        assert.equal(calls.filter((c) => new URL(c.url).host === NEW_HOST && c.url.endsWith("/users/info")).length, 1);
+    });
+
+    it("refuses a different user and keeps the old session", async () => {
+        const { client, calls, kv } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/refresh": byHost({ "herp.his": refreshWith(jwt(0, 180)) }),
+            "GET /api/users/info": byHost({ "herp.his": userInfo("User.1"), [NEW_HOST]: userInfo("User.2") }),
+        }, { stored: STORED });
+
+        const outcome = await client.changeApiBase(NEW_API);
+        assert.equal(outcome.kind, "notVerified");
+        assert.equal(outcome.kind === "notVerified" ? outcome.reason : undefined, "otherUser");
+        assert.equal(client.getEndpoints()?.apiBase, API);
+        assert.deepEqual(parseStoredSession(kv.items.get(SESSION_STORE_KEY)), STORED);
+        assertNoRefreshTokenTo(calls, NEW_HOST);
+    });
+
+    it("an unreachable or non-herp address gets no token at all", async () => {
+        const { client, calls } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: () => new Response("<html>portal</html>", { status: 200 }) }),
+            "POST /api/users/refresh": byHost({ "herp.his": refreshWith(jwt(0, 180)) }),
+        }, { stored: STORED });
+        assert.deepEqual(await client.changeApiBase(NEW_API), { kind: "unreachable" });
+        assert.equal(calls.filter((c) => new URL(c.url).host === NEW_HOST).length, 1);
+        assert.equal(calls.some((c) => c.headers.Authorization !== undefined && new URL(c.url).host === NEW_HOST), false);
+    });
+
+    it("needs a token from the old address: offline there keeps everything", async () => {
+        const { client, calls } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/refresh": byHost({ "herp.his": () => Promise.reject(new TypeError("offline")) }),
+        }, { stored: STORED });
+        assert.deepEqual(await client.changeApiBase(NEW_API), { kind: "currentOffline" });
+        assert.equal(client.getSession()?.apiBase, API);
+        assertNoRefreshTokenTo(calls, NEW_HOST);
+    });
+
+    it("refuses invalid, unchanged and http addresses without a request", async () => {
+        const { client, calls } = await setup({}, { stored: STORED });
+        assert.deepEqual(await client.changeApiBase("https://herp.his"), { kind: "unchanged" });
+        assert.deepEqual(await client.changeApiBase("http://herp-new.his"), { kind: "invalid" });
+        assert.deepEqual(await client.changeApiBase("https://herp-new.his/elsewhere"), { kind: "invalid" });
+        assert.equal(calls.length, 0);
+    });
+
+    it("keeps the old address when the store write fails", async () => {
+        const { client, kv } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/refresh": byHost({ "herp.his": refreshWith(jwt(0, 180)) }),
+            "GET /api/users/info": byHost({ "herp.his": userInfo("User.1"), [NEW_HOST]: userInfo("User.1") }),
+        }, { stored: STORED });
+        kv.setItemAsync = async () => {
+            throw new Error("keychain locked");
+        };
+        assert.equal((await client.changeApiBase(NEW_API)).kind, "failed");
+        assert.equal(client.getSession()?.apiBase, API);
+    });
+});
+
+describe("repair", () => {
+    const target: IMobileConnectionTarget = {
+        v: 1,
+        name: "herp NEW",
+        token: "B".repeat(43),
+        apiBase: NEW_API,
+        origin: `https://${NEW_HOST}`,
+        pageUrl: `https://${NEW_HOST}/mobile.html`,
+    };
+
+    it("pairs with the new server first, then logs the old session out at the old address", async () => {
+        const { client, calls, kv } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/pair": byHost({ [NEW_HOST]: () => json(200, { token: jwt(0, 180), refreshToken: "refresh-new", refreshExpiresAt: "2027-02-01T00:00:00.000Z" }) }),
+            "GET /api/users/info": byHost({ [NEW_HOST]: userInfo("User.9") }),
+            "POST /api/users/logout": byHost({ "herp.his": () => json(200, {}) }),
+        }, { stored: STORED });
+
+        const outcome = await client.repair(target, { deviceName: "Pixel", installTime: STORED.installTime });
+        assert.equal(outcome.kind, "paired");
+        assert.equal(client.getSession()?.apiBase, NEW_API);
+        assert.equal(client.getSession()?.refreshToken, "refresh-new");
+        assert.equal(parseStoredSession(kv.items.get(SESSION_STORE_KEY))?.refreshToken, "refresh-new");
+
+        const pairIndex = calls.findIndex((c) => c.url.endsWith("/users/pair"));
+        const logoutIndex = calls.findIndex((c) => c.url.endsWith("/users/logout"));
+        assert.ok(pairIndex >= 0 && logoutIndex > pairIndex);
+        assert.equal(new URL(calls[logoutIndex]!.url).host, "herp.his");
+        assert.deepEqual(calls[logoutIndex]!.body, { refreshToken: STORED.refreshToken });
+        assertNoRefreshTokenTo(calls, NEW_HOST);
+    });
+
+    it("keeps the new session when the old logout fails", async () => {
+        const { client } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/pair": byHost({ [NEW_HOST]: () => json(200, { token: jwt(0, 180), refreshToken: "refresh-new", refreshExpiresAt: "2027-02-01T00:00:00.000Z" }) }),
+            "GET /api/users/info": byHost({ [NEW_HOST]: userInfo("User.9") }),
+            "POST /api/users/logout": () => Promise.reject(new TypeError("offline")),
+        }, { stored: STORED });
+        assert.equal((await client.repair(target, { deviceName: "Pixel" })).kind, "paired");
+        assert.equal(client.getSession()?.refreshToken, "refresh-new");
+    });
+
+    it("a failed pairing keeps the old session and does not log it out", async () => {
+        const { client, calls, kv, ended } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/pair": () => json(401, { reason: "expired" }),
+        }, { stored: STORED });
+        assert.deepEqual(await client.repair(target, { deviceName: "Pixel" }), { kind: "rejected", reason: "expired" });
+        assert.deepEqual(client.getSession(), STORED);
+        assert.equal(client.getEndpoints()?.apiBase, API);
+        assert.deepEqual(parseStoredSession(kv.items.get(SESSION_STORE_KEY)), STORED);
+        assert.equal(calls.some((c) => c.url.endsWith("/users/logout")), false);
+        assert.deepEqual(ended, []);
+    });
+
+    it("switches only after beforeSwitch: until then the old session stays live and untouched", async () => {
+        const order: string[] = [];
+        const { client, calls, kv } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/pair": byHost({ [NEW_HOST]: () => json(200, { token: jwt(0, 180), refreshToken: "refresh-new", refreshExpiresAt: "2027-02-01T00:00:00.000Z" }) }),
+            "GET /api/users/info": byHost({ [NEW_HOST]: (call, signal) => {
+                order.push("info");
+                return userInfo("User.9")(call, signal);
+            } }),
+            "POST /api/users/logout": byHost({ "herp.his": () => json(200, {}) }),
+        }, { stored: STORED });
+        const outcome = await client.repair(target, { deviceName: "Pixel" }, {
+            beforeSwitch: async () => {
+                order.push("beforeSwitch");
+                assert.deepEqual(client.getSession(), STORED);
+                assert.equal(client.getEndpoints()?.apiBase, API);
+                assert.deepEqual(parseStoredSession(kv.items.get(SESSION_STORE_KEY)), STORED);
+                assert.equal(calls.some((c) => c.url.endsWith("/users/logout")), false);
+            },
+        });
+        assert.equal(outcome.kind, "paired");
+        assert.deepEqual(order, ["beforeSwitch", "info"]);
+        assert.equal(client.getSession()?.refreshToken, "refresh-new");
+    });
+
+    it("a failed store write after beforeSwitch keeps the old session and logs nothing out", async () => {
+        const { client, calls, kv } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/pair": byHost({ [NEW_HOST]: () => json(200, { token: jwt(0, 180), refreshToken: "refresh-new", refreshExpiresAt: "2027-02-01T00:00:00.000Z" }) }),
+        }, { stored: STORED });
+        kv.setItemAsync = async () => {
+            throw new Error("keychain locked");
+        };
+        let switched = false;
+        const outcome = await client.repair(target, { deviceName: "Pixel" }, { beforeSwitch: async () => { switched = true; } });
+        assert.equal(switched, true);
+        assert.equal(outcome.kind, "failed");
+        assert.deepEqual(client.getSession(), STORED);
+        assert.equal(client.getEndpoints()?.apiBase, API);
+        assert.equal(calls.some((c) => c.url.endsWith("/users/logout")), false);
+    });
+
+    it("a request of the old session never retries with the new server's token", async () => {
+        const oldToken = jwt(0, 180);
+        const newToken = jwt(0, 180, { server: "new" });
+        const gate = deferred<void>();
+        const { client, calls } = await setup({
+            "GET /api/health": byHost({ [NEW_HOST]: healthOk }),
+            "POST /api/users/refresh": byHost({ "herp.his": refreshWith(oldToken) }),
+            "POST /api/users/pair": byHost({ [NEW_HOST]: () => json(200, { token: newToken, refreshToken: "refresh-new", refreshExpiresAt: "2027-02-01T00:00:00.000Z" }) }),
+            "GET /api/users/info": byHost({ [NEW_HOST]: userInfo("User.9") }),
+            "GET /api/workflows/tasks": byHost({ "herp.his": async () => {
+                await gate.promise;
+                return json(401, {});
+            } }),
+        }, { stored: STORED });
+        const pending = client.apiFetch("/workflows/tasks");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        assert.equal((await client.repair(target, { deviceName: "Pixel" })).kind, "paired");
+        gate.resolve();
+        await assert.rejects(pending, SessionEndedError);
+        for (const call of calls.filter((c) => new URL(c.url).host === "herp.his")) {
+            assert.notEqual(call.headers.Authorization, `Bearer ${newToken}`, call.url);
+        }
+    });
+
+    it("an unreachable new server keeps the old session", async () => {
+        const { client } = await setup({ "GET /api/health": () => Promise.reject(new TypeError("offline")) }, { stored: STORED });
+        assert.deepEqual(await client.repair(target, { deviceName: "Pixel" }), { kind: "unreachable" });
+        assert.deepEqual(client.getSession(), STORED);
+    });
+});
+
+describe("parsePastedConnection", () => {
+    const code = (url: string) => JSON.stringify({ v: 1, name: "herp HIS", token: "C".repeat(43), local: { url, ssid: "HIS-WLAN" } });
+
+    it("accepts a pasted https code in a release build, surrounding whitespace dropped", () => {
+        const target = parsePastedConnection(`\n  ${code("https://herp.his/api")}  \n`);
+        assert.equal(target?.apiBase, API);
+        assert.equal(target?.ssid, "HIS-WLAN");
+    });
+    it("refuses http in a release build, accepts it in the dev variant", () => {
+        assert.equal(parsePastedConnection(code("http://192.168.0.5:5050/api")), undefined);
+        assert.equal(parsePastedConnection(code("http://192.168.0.5:5050/api"), { allowHttp: true })?.apiBase, "http://192.168.0.5:5050/api");
+    });
+    it("refuses junk and empty input", () => {
+        assert.equal(parsePastedConnection(""), undefined);
+        assert.equal(parsePastedConnection("   "), undefined);
+        assert.equal(parsePastedConnection("https://herp.his/api"), undefined);
     });
 });

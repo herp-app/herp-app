@@ -53,7 +53,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-camera",
       {
-        cameraPermission: "herp uses the camera to scan the connection QR code.",
+        cameraPermission: "herp uses the camera to scan connection codes, herp codes and barcodes.",
         recordAudioAndroid: false,
       },
     ],

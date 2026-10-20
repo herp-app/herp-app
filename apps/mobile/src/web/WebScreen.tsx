@@ -1,5 +1,5 @@
 import { getRandomBytes } from "expo-crypto";
-import type { MobileScreen } from "herp-types/mobile";
+import type { MobileScreen, MobileTaskButton } from "herp-types/mobile";
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
 import { ActivityIndicator, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import WebView from "react-native-webview";
@@ -30,10 +30,14 @@ import {
     type ShellTimer,
     type TokenRequest,
 } from "./shellBridge";
+import { TaskButtonBar } from "./TaskButtonBar";
 
 /**
  * @file React Native host of one `/mobile.html` WebView: feeds its events into shellBridge, carries out
- * the returned effects and renders the native loading, "Continuing…" and error overlays.
+ * the returned effects and renders the native loading, "Continuing…" and error overlays, and the
+ * floating task bar with the page's task buttons (only while this page is the visible one and no
+ * overlay covers it); what it covers (its height plus the keyboard under it)
+ * goes back to the page as the bottom inset.
  */
 
 /** `init` and `token` get a token with at least this much left (plan §6). */
@@ -63,13 +67,26 @@ export interface IWebScreenProps {
     client: ISessionClient;
     onSubmitted(key: string, taskHid: string, button: string): void;
     onNavigate(key: string, screen: MobileScreen): void;
+    /** The page started a workflow job (`jobFired`). */
+    onJobFired(key: string, jobId: string): void;
     /** The page closed itself (or back before `loaded`, or the user closed an error). */
     onClose(key: string): void;
     /** The top frame left the page: the host closes the screen with an error. */
     onUnexpectedNavigation(key: string): void;
     onTitle(key: string, title: string | undefined): void;
+    /** The bottom safe area the page extends under (iOS home indicator); 0 where it ends above it. */
+    safeAreaBottom: number;
     ref?: Ref<IWebScreenHandle>;
 }
+
+/** The page's task buttons as the bridge last reported them. */
+interface ITaskBarState {
+    buttons: MobileTaskButton[];
+    busy: boolean;
+    pressed?: string;
+}
+
+const NO_TASK_BAR: ITaskBarState = { buttons: [], busy: false };
 
 interface IScreenError {
     kind: ShellErrorKind | "loadFailed";
@@ -82,7 +99,7 @@ interface IScreenError {
  * `ready`, nonces, origin checks, reply encoding, the navigation gate — live in the bridge.
  */
 export function WebScreen(props: IWebScreenProps) {
-    const { entryKey, screen, visible, continuing, endpoints, tenant, client, ref } = props;
+    const { entryKey, screen, visible, continuing, endpoints, tenant, client, safeAreaBottom, ref } = props;
     const propsRef = useLatest(props);
     const webRef = useRef<WebView>(null);
     const mounted = useRef(true);
@@ -103,6 +120,8 @@ export function WebScreen(props: IWebScreenProps) {
     const [webKey, setWebKey] = useState(0);
     const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState<IScreenError | undefined>(undefined);
+    const [taskBar, setTaskBar] = useState<ITaskBarState>(NO_TASK_BAR);
+    const [barCoverage, setBarCoverage] = useState(0);
     const titleRef = useRef<string | undefined>(undefined);
 
     const runRef = useRef<(effects: ShellEffect[]) => void>(() => undefined);
@@ -191,6 +210,14 @@ export function WebScreen(props: IWebScreenProps) {
                 case "navigate":
                     propsRef.current.onNavigate(entryKey, effect.screen);
                     break;
+                case "jobFired":
+                    propsRef.current.onJobFired(entryKey, effect.jobId);
+                    break;
+                case "taskButtons":
+                    setTaskBar(effect.buttons.length === 0
+                        ? NO_TASK_BAR
+                        : { buttons: effect.buttons, busy: effect.busy, ...(effect.pressed !== undefined ? { pressed: effect.pressed } : {}) });
+                    break;
             }
         }
     }, [bridge, entryKey, fetchToken, propsRef]);
@@ -218,6 +245,14 @@ export function WebScreen(props: IWebScreenProps) {
         screenSent.current = true;
         run(bridge.setScreen(screen));
     }, [bridge, run, screen]);
+
+    // The page pads its content by what the bar covers; nothing once the task has no buttons.
+    const bottomInset = taskBar.buttons.length > 0 ? barCoverage : 0;
+    useEffect(() => {
+        run(bridge.setBottomInset(bottomInset));
+    }, [bridge, bottomInset, run]);
+
+    const pressButton = useCallback((key: string) => run(bridge.pressButton(key)), [bridge, run]);
 
     useImperativeHandle(ref, () => ({
         back: () => run(bridge.back()),
@@ -288,6 +323,7 @@ export function WebScreen(props: IWebScreenProps) {
     const close = useCallback(() => propsRef.current.onClose(entryKey), [entryKey, propsRef]);
 
     const showOverlay = !loaded || continuing || error !== undefined;
+    const showTaskBar = visible && !showOverlay && taskBar.buttons.length > 0;
 
     return (
         <View
@@ -325,6 +361,16 @@ export function WebScreen(props: IWebScreenProps) {
                 overScrollMode="never"
                 textZoom={100}
             />
+            {showTaskBar && (
+                <TaskButtonBar
+                    buttons={taskBar.buttons}
+                    busy={taskBar.busy}
+                    {...(taskBar.pressed !== undefined ? { pressed: taskBar.pressed } : {})}
+                    onPress={pressButton}
+                    safeAreaBottom={safeAreaBottom}
+                    onCoverage={setBarCoverage}
+                />
+            )}
             {showOverlay && (
                 <Overlay continuing={continuing} error={continuing ? undefined : error} onRetry={retry} onClose={close} />
             )}

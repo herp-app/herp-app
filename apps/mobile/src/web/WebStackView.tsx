@@ -1,7 +1,9 @@
-import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import { useCallback, useState, type RefObject } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { GlassIconButton } from "../components/GlassButton";
+import { useLiquidGlass } from "../components/GlassSurface";
+import { ScannerOverlay } from "../run/ScannerOverlay";
 import type { IRunPageHandlers } from "../run/useRun";
 import { topEntry, visibleEntries, type IWebStack } from "../run/webStack";
 import type { ISessionClient } from "../session/sessionClient";
@@ -11,7 +13,13 @@ import { WebScreen, type IWebScreenHandle } from "./WebScreen";
 
 /**
  * @file Renders the webStack entries from useRun as stacked WebScreen pages over home, with the iOS
- * back bar and page title; keeps each page's handle for back and resume.
+ * back bar and page title; keeps each page's handle for back and resume. On iOS 26+ the bar's back
+ * chevron is an interactive Liquid Glass button and the bar drops its hairline (the bar stays a
+ * black strip in the layout: the page starts below it, so nothing would show through glass).
+ * A native entry (the code scanner) renders its own full-screen view over everything, without the
+ * bar; the prewarmed page stays mounted underneath for its form. Each page draws its own floating
+ * task bar while it is the top visible one; on iOS the pages extend under the home indicator, so
+ * they get the bottom safe area to keep the bar clear of it.
  */
 
 export interface IWebStackViewProps {
@@ -31,10 +39,13 @@ export interface IWebStackViewProps {
  */
 export function WebStackView({ stack, endpoints, tenant, client, handlers, handles }: IWebStackViewProps) {
     const insets = useSafeAreaInsets();
+    const glass = useLiquidGlass();
     const [titles, setTitles] = useState<Record<string, string | undefined>>({});
     const visible = visibleEntries(stack);
     const top = topEntry(stack);
     const anyVisible = visible.length > 0;
+    const pages = stack.entries.filter((entry) => !entry.native);
+    const natives = visible.filter((entry) => entry.native);
 
     const onTitle = useCallback((key: string, title: string | undefined) => {
         setTitles((current) => (current[key] === title ? current : { ...current, [key]: title }));
@@ -50,19 +61,20 @@ export function WebStackView({ stack, endpoints, tenant, client, handlers, handl
     if (stack.entries.length === 0) return null;
 
     const isIos = Platform.OS === "ios";
+    // A native view covers the screen with its own controls.
+    const barShown = isIos && anyVisible && !top?.native;
     return (
         <View style={[StyleSheet.absoluteFill, anyVisible && styles.covering]} pointerEvents={anyVisible ? "auto" : "none"}>
-            {isIos && anyVisible && (
-                <View style={[styles.bar, { paddingTop: insets.top, height: insets.top + IOS_BAR_HEIGHT }]}>
-                    <Pressable
-                        onPress={back}
-                        hitSlop={8}
-                        accessibilityRole="button"
+            {barShown && (
+                <View style={[styles.bar, glass && styles.glassBar, { paddingTop: insets.top, height: insets.top + IOS_BAR_HEIGHT }]}>
+                    <GlassIconButton
+                        glass={glass}
+                        icon="chevron-left"
+                        glassIconSize={30}
                         accessibilityLabel="Back"
-                        style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}
-                    >
-                        <MaterialIcons name="chevron-left" size={32} color={colors.primary} />
-                    </Pressable>
+                        onPress={back}
+                        plain={PLAIN_BACK}
+                    />
                     <Text style={styles.title} numberOfLines={1}>{top ? titles[top.key] ?? "" : ""}</Text>
                     <View style={styles.backButton} />
                 </View>
@@ -73,10 +85,10 @@ export function WebStackView({ stack, endpoints, tenant, client, handlers, handl
                 style={[
                     styles.pages,
                     !isIos && { marginTop: insets.top, marginBottom: insets.bottom },
-                    isIos && !anyVisible && { marginTop: insets.top + IOS_BAR_HEIGHT },
+                    isIos && !barShown && { marginTop: insets.top + IOS_BAR_HEIGHT },
                 ]}
             >
-                {stack.entries.map((entry) => (
+                {pages.map((entry) => (
                     <WebScreen
                         key={entry.key}
                         ref={(handle: IWebScreenHandle | null) => {
@@ -92,12 +104,30 @@ export function WebStackView({ stack, endpoints, tenant, client, handlers, handl
                         client={client}
                         onSubmitted={handlers.onSubmitted}
                         onNavigate={handlers.onNavigate}
+                        onJobFired={handlers.onJobFired}
                         onClose={handlers.onClose}
                         onUnexpectedNavigation={handlers.onUnexpectedNavigation}
                         onTitle={onTitle}
+                        safeAreaBottom={isIos ? insets.bottom : 0}
                     />
                 ))}
             </View>
+            {natives.map((entry) => entry.native && entry.screen?.kind === "task" && entry.native.view.kind === "scanner" && (
+                <ScannerOverlay
+                    key={entry.key}
+                    entryKey={entry.key}
+                    taskHid={entry.screen.taskHid}
+                    presentation={entry.native.view.presentation}
+                    title={entry.native.title}
+                    {...(entry.native.description ? { description: entry.native.description } : {})}
+                    continuing={entry.continuing}
+                    client={client}
+                    onSubmitted={handlers.onSubmitted}
+                    onClose={handlers.onClose}
+                    onShowForm={handlers.onShowForm}
+                    {...(entry.native.buttons ? { buttons: entry.native.buttons } : {})}
+                />
+            ))}
         </View>
     );
 }
@@ -114,6 +144,11 @@ const styles = StyleSheet.create({
         backgroundColor: colors.background,
         borderBottomWidth: StyleSheet.hairlineWidth,
         borderBottomColor: colors.separator,
+    },
+    /** iOS 26 bars have no hairline; the glass chevron sits a little off the edge. */
+    glassBar: {
+        paddingHorizontal: spacing.sm,
+        borderBottomWidth: 0,
     },
     backButton: {
         width: 44,
@@ -135,3 +170,6 @@ const styles = StyleSheet.create({
         flex: 1,
     },
 });
+
+/** The back button without glass, unchanged from before glass. */
+const PLAIN_BACK = { size: 32, color: colors.primary, hitSlop: 8, style: styles.backButton, pressedStyle: styles.pressed };

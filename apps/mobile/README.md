@@ -46,6 +46,19 @@ APP_VARIANT=development npx expo run:ios --device
 APP_VARIANT=development npx expo run:android --device
 ```
 
+**Rebuild after native dependency changes.** A reload through Metro only ships JavaScript. After a
+`pnpm install` that adds or updates a native module, run `npx expo run:ios` / `npx expo run:android`
+again (with `APP_VARIANT=development` as above) before loading the new bundle; an old build crashes
+on the missing module. This applies to the sheet gestures (`react-native-gesture-handler`,
+`react-native-reanimated` with `react-native-worklets`) and Liquid Glass (`expo-glass-effect`).
+The worklets Babel plugin needs no `babel.config.js`: `babel-preset-expo` adds it automatically
+when `react-native-worklets` is installed.
+
+Liquid Glass (the floating bottom bar, the sheet surfaces and the small controls: back chevrons,
+header buttons, the scan help) shows on iOS 26 and later only, when the glass API is available at
+runtime and Reduce Transparency is off; the app waits for that answer before its first screen.
+Android and older iOS keep the solid dark surfaces.
+
 `APP_VARIANT=development` builds "herp dev" (`app.herp.mobile.dev`), which allows cleartext http
 and local networking so the phone can reach a dev herp (`http://<LAN-IP>:5050/api`) and Metro.
 Without it the build is "herp" (`app.herp.mobile`) and is https-only. Both ids are placeholders.

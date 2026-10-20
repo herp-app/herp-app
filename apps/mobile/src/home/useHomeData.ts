@@ -5,7 +5,8 @@ import { parseTenantList, tenantLookupAfterFailure, type TenantLookup } from "./
 
 /**
  * @file Data of the home screen (plan §4 "Home"): the own user, the mobile-trigger cards, Open tasks and
- * the tenant list for the tenant label. A transient failure of the user info or the cards is the
+ * the tenant list for the tenant label; `loadOpenTasks` also hands the fresh task list to the task
+ * events. A transient failure of the user info or the cards is the
  * offline home; the session is kept.
  */
 
@@ -28,6 +29,11 @@ export interface IHomeData {
      */
     refresh(options?: { pull?: boolean; reset?: boolean }): void;
     refreshTasks(): void;
+    /**
+     * Reloads Open tasks and resolves with the loaded list (also when a newer load overtook it and
+     * is the one shown); undefined when the load failed. Never rejects.
+     */
+    loadOpenTasks(): Promise<IWorkflowTaskWire[] | undefined>;
     refreshTriggers(): void;
     /** Only the tenant list (the tenant sheet's retry). */
     refreshTenants(): void;
@@ -58,14 +64,19 @@ export function useHomeData(client: ISessionClient, onUser: (user: IMobileUserIn
         };
     }, []);
 
-    const loadTasks = useCallback(async () => {
+    const loadTasks = useCallback(async (): Promise<IWorkflowTaskWire[] | undefined> => {
         taskSeq.current += 1;
         const seq = taskSeq.current;
         try {
             const list = await client.apiJson<IListResponse<IWorkflowTaskWire>>("/workflows/tasks?status=open");
-            if (mounted.current && seq === taskSeq.current) setTasks(listData(list).filter((task) => task.status === "open"));
+            if (!mounted.current) return undefined;
+            const open = listData(list).filter((task) => task.status === "open");
+            // An overtaken answer still serves its caller; only the newest one is shown.
+            if (seq === taskSeq.current) setTasks(open);
+            return open;
         } catch {
             // Keep the last list; Open tasks is a convenience.
+            return undefined;
         }
     }, [client]);
 
@@ -146,5 +157,5 @@ export function useHomeData(client: ISessionClient, onUser: (user: IMobileUserIn
         refresh();
     }, [refresh]);
 
-    return { state, errorMessage, triggers, tasks, tenants, refreshing, generation, refresh, refreshTasks, refreshTriggers, refreshTenants };
+    return { state, errorMessage, triggers, tasks, tenants, refreshing, generation, refresh, refreshTasks, loadOpenTasks: loadTasks, refreshTriggers, refreshTenants };
 }

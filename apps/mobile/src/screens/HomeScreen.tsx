@@ -1,10 +1,9 @@
-import type { IMobileTrigger, IWorkflowMessageSignal, IWorkflowTaskWire } from "herp-types";
+import type { IMobileTrigger, IScanTriggerCode, IWorkflowMessageSignal, IWorkflowTaskWire } from "herp-types";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
     ActivityIndicator,
     BackHandler,
     Image,
-    Linking,
     Platform,
     RefreshControl,
     ScrollView,
@@ -12,27 +11,37 @@ import {
     Text,
     View,
     useWindowDimensions,
+    type LayoutChangeEvent,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { LOCAL_NETWORK_HINT } from "../app/permissionHints";
 import { useForeground } from "../app/useForeground";
 import { useLatest } from "../app/useLatest";
 import { LOGO, LOGO_ASPECT } from "../assets/images";
 import { TenantLogo, UserAvatar } from "../components/Avatars";
-import { BottomBar } from "../components/BottomBar";
+import { BottomBar, bottomBarAvatarSize } from "../components/BottomBar";
 import { Button } from "../components/Button";
+import { useLiquidGlass } from "../components/GlassSurface";
 import { MessageBanner, type IBannerMessage } from "../components/MessageBanner";
 import { OpenTasksSection } from "../components/OpenTasksSection";
 import { ProfileSheet } from "../components/ProfileSheet";
+import { ScanButton } from "../components/ScanButton";
 import { StatusStrip } from "../components/StatusStrip";
 import { TenantSheet } from "../components/TenantSheet";
 import { TriggerCard } from "../components/TriggerCard";
+import { CAPSULE_HEIGHT, floatingContentPadding } from "../home/bottomBarLayout";
 import { activeTenant, groupTriggers, hostOf, initials, otherTenantHids, triggerKey } from "../home/homeModel";
 import { tenantSwitchBlock } from "../home/tenantSwitch";
 import type { IImageRefresh } from "../media/assetImage";
 import { useHomeData } from "../home/useHomeData";
 import { useTenantSwitch } from "../home/useTenantSwitch";
+import { useEventsManager } from "../events/useEventsSocket";
 import { useWorkflowMessages } from "../messages/useWorkflowMessages";
+import { SCAN_STARTING_KEY, cardRunStart, scanRunStart } from "../run/runStart";
+import { TriggerScanOverlay } from "../run/TriggerScanOverlay";
 import { useRun } from "../run/useRun";
+import type { TaskOpenSlot } from "../run/taskEvents";
+import { useTaskEvents } from "../run/useTaskEvents";
 import { topEntry, visibleEntries } from "../run/webStack";
 import { useSession } from "../session/SessionContext";
 import type { IStoredSession, IServerEndpoints } from "../session/sessionStore";
@@ -44,7 +53,13 @@ import { WebStackView } from "../web/WebStackView";
 /**
  * @file Home screen of a paired session: trigger cards, open tasks, offline and error states, bottom
  * bar with profile and tenant sheets, status strip, message banners and the WebView stack on top.
- * Wires lifecycle, Android back and tenant switching to `useHomeData`, `useRun` and `useTenantSwitch`.
+ * On iOS 26+ the bottom bar is three Liquid Glass bubbles floating over the scrolling content (with the
+ * status strip above it; the content is padded by the measured height of both), elsewhere the solid bar
+ * stays in the layout below the scroll view. The bar's center scan button (while the server answers)
+ * opens the QR scanner; a scanned herp code starts its workflow through the same run flow as a card.
+ * Wires lifecycle, Android back, tenant switching and the foreground events (messages, tasks) to
+ * `useHomeData`, `useRun`, `useTenantSwitch`, `useWorkflowMessages` and `useTaskEvents`;
+ * a changed server address remounts the home.
  */
 
 /** Banners queued at most; older ones are dropped. */
@@ -55,17 +70,22 @@ const GRID_GAP = spacing.md;
 export function HomeScreen() {
     const { session, endpoints } = useSession();
     if (!session || !endpoints) return <View style={styles.root} />;
-    return <Home session={session} endpoints={endpoints} />;
+    // A changed address (settings) remounts everything: data, sockets and pages start over there.
+    return <Home key={endpoints.apiBase} session={session} endpoints={endpoints} />;
 }
 
 function Home({ session, endpoints }: { session: IStoredSession; endpoints: IServerEndpoints }) {
     const { client, user, setUser, switchTenant, logout } = useSession();
     const insets = useSafeAreaInsets();
     const { width } = useWindowDimensions();
+    const glass = useLiquidGlass();
+    const [dockHeight, setDockHeight] = useState<number | undefined>(undefined);
     const data = useHomeData(client, setUser);
     const run = useRun({ client, endpoints, refreshTasks: data.refreshTasks, refreshTriggers: data.refreshTriggers });
     const handles = useRef(new Map<string, IWebScreenHandle>());
     const [sheet, setSheet] = useState<"profile" | "tenant" | undefined>(undefined);
+    /** The home scan button's camera is open. */
+    const [scanning, setScanning] = useState(false);
     const [banners, setBanners] = useState<IBannerMessage[]>([]);
     const bannerSeq = useRef(0);
 
@@ -89,13 +109,21 @@ function Home({ session, endpoints }: { session: IStoredSession; endpoints: ISer
     const dismissBanner = useCallback((id: number) => {
         setBanners((current) => current.filter((banner) => banner.id !== id));
     }, []);
-    useWorkflowMessages(client, endpoints.origin, foreground, onMessage);
+    // One foreground connection for the events namespaces (messages, tasks).
+    const events = useEventsManager(endpoints.origin, foreground);
+    useWorkflowMessages(events, client, onMessage);
 
-    // Android back: an open sheet handles it itself (Modal), then the top WebView, then the system.
+    // Android back: an open sheet handles it itself (Modal), then the scanner, then the top
+    // WebView, then the system.
     const stackRef = useLatest(run.stack);
     const pageHandlers = useLatest(run.page);
+    const scanningRef = useLatest(scanning);
     useEffect(() => {
         const subscription = BackHandler.addEventListener("hardwareBackPress", () => {
+            if (scanningRef.current) {
+                setScanning(false);
+                return true;
+            }
             const top = topEntry(stackRef.current);
             if (!top) return false;
             const handle = handles.current.get(top.key);
@@ -104,7 +132,7 @@ function Home({ session, endpoints }: { session: IStoredSession; endpoints: ISer
             return true;
         });
         return () => subscription.remove();
-    }, [pageHandlers, stackRef]);
+    }, [pageHandlers, scanningRef, stackRef]);
 
     // ── Tenant ────────────────────────────────────────────────────
 
@@ -115,14 +143,43 @@ function Home({ session, endpoints }: { session: IStoredSession; endpoints: ISer
     // pages would open in the new one. The cards and Open tasks are blocked meanwhile.
     const switchingTenant = tenantSwitch.state.kind === "switching";
     const isSwitching = tenantSwitch.isSwitching;
-    const runStartTrigger = run.startTrigger;
+    const runStartRun = run.startRun;
     const runOpenTask = run.openTask;
     const startTrigger = useCallback((trigger: IMobileTrigger) => {
-        if (!isSwitching()) runStartTrigger(trigger);
-    }, [isSwitching, runStartTrigger]);
+        if (!isSwitching()) runStartRun(cardRunStart(trigger));
+    }, [isSwitching, runStartRun]);
+    // A scanned herp code starts at once (no confirmation): the scanner closes, the run takes over.
+    const runIsBusy = run.isRunActive;
+    const openScanner = useCallback(() => {
+        if (!isSwitching() && !runIsBusy()) setScanning(true);
+    }, [isSwitching, runIsBusy]);
+    const closeScanner = useCallback(() => setScanning(false), []);
+    const startScanned = useCallback((code: IScanTriggerCode) => {
+        setScanning(false);
+        if (!isSwitching()) runStartRun(scanRunStart(code));
+    }, [isSwitching, runStartRun]);
     const openTask = useCallback((task: IWorkflowTaskWire) => {
         if (!isSwitching()) runOpenTask(task);
     }, [isSwitching, runOpenTask]);
+    // Task events: an announced ("On all devices") task, or a triggering-device task of a job
+    // fired here, opens on its own while nothing else is on screen; over the user's own pages
+    // only when its job was fired here (a page's `jobFired` whose run stopped watching).
+    const sheetRef = useLatest(sheet);
+    const runIsActive = run.isActive;
+    const runIsFollowingJob = run.isRunActive;
+    const openSlot = useCallback((): TaskOpenSlot => {
+        if (sheetRef.current !== undefined || scanningRef.current || isSwitching() || runIsFollowingJob()) return "busy";
+        return runIsActive() ? "userPages" : "idle";
+    }, [isSwitching, runIsActive, runIsFollowingJob, scanningRef, sheetRef]);
+    useTaskEvents({
+        manager: events,
+        client,
+        loadOpenTasks: data.loadOpenTasks,
+        openSlot,
+        isJobFiredHere: run.isJobFiredHere,
+        isTaskHandled: run.isTaskHandled,
+        openTask,
+    });
     const dismissSwitch = tenantSwitch.dismiss;
     const onTenantSheetClose = useCallback(() => {
         dismissSwitch();
@@ -155,12 +212,41 @@ function Home({ session, endpoints }: { session: IStoredSession; endpoints: ISer
     const userInitials = initials(user);
 
     const offline = data.state === "offline";
+    const openProfile = useCallback(() => setSheet("profile"), []);
+    const openTenant = useCallback(() => setSheet("tenant"), []);
+    // Floating glass dock (status strip and bar): the content scrolls under it and ends above it,
+    // also above a shown status strip.
+    const onDockLayout = useCallback((event: LayoutChangeEvent) => setDockHeight(event.nativeEvent.layout.height), []);
+    const floatingPadding = glass ? floatingContentPadding(dockHeight, insets.bottom) : undefined;
+
+    const statusStrip = <StatusStrip status={run.status} onDismiss={run.dismissStatus} />;
+    const bottomBar = (
+        <BottomBar
+            glass={glass}
+            avatar={<UserAvatar client={client} avatar={user?.avatar} initials={userInitials} tenant={session.tenant} otherTenants={otherTenants} refresh={imageRefresh} size={bottomBarAvatarSize(glass)} />}
+            name={user?.realName || user?.username || ""}
+            tenant={tenant.label}
+            tenantLogo={<TenantLogo client={client} logo={tenant.logo} owner={session.tenant} sessionTenant={session.tenant} refresh={imageRefresh} size={22} />}
+            onProfile={openProfile}
+            onTenant={openTenant}
+            center={offline ? undefined : (
+                <ScanButton
+                    glass={glass}
+                    disabled={run.busy || switchingTenant}
+                    starting={run.startingKey === SCAN_STARTING_KEY}
+                    onPress={openScanner}
+                    size={glass ? CAPSULE_HEIGHT : undefined}
+                />
+            )}
+        />
+    );
 
     return (
         <View style={styles.root}>
             <ScrollView
                 style={styles.scroll}
-                contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }]}
+                contentContainerStyle={[styles.content, { paddingTop: insets.top + spacing.md }, floatingPadding !== undefined && { paddingBottom: floatingPadding }]}
+                scrollIndicatorInsets={floatingPadding !== undefined ? { bottom: floatingPadding } : undefined}
                 refreshControl={<RefreshControl refreshing={data.refreshing} onRefresh={onPull} tintColor={colors.text} colors={[colors.primary]} progressBackgroundColor={colors.surface} />}
             >
                 <View style={styles.header}>
@@ -212,15 +298,19 @@ function Home({ session, endpoints }: { session: IStoredSession; endpoints: ISer
                 )}
             </ScrollView>
 
-            <StatusStrip status={run.status} onDismiss={run.dismissStatus} />
-            <BottomBar
-                avatar={<UserAvatar client={client} avatar={user?.avatar} initials={userInitials} tenant={session.tenant} otherTenants={otherTenants} refresh={imageRefresh} size={32} />}
-                username={user?.username ?? user?.realName ?? ""}
-                tenant={tenant.label}
-                tenantLogo={<TenantLogo client={client} logo={tenant.logo} owner={session.tenant} sessionTenant={session.tenant} refresh={imageRefresh} size={22} />}
-                onProfile={() => setSheet("profile")}
-                onTenant={() => setSheet("tenant")}
-            />
+            {glass
+                ? (
+                    <View style={styles.floatingDock} onLayout={onDockLayout} pointerEvents="box-none">
+                        {statusStrip}
+                        {bottomBar}
+                    </View>
+                )
+                : (
+                    <>
+                        {statusStrip}
+                        {bottomBar}
+                    </>
+                )}
 
             <WebStackView
                 stack={run.stack}
@@ -230,6 +320,8 @@ function Home({ session, endpoints }: { session: IStoredSession; endpoints: ISer
                 handlers={run.page}
                 handles={handles}
             />
+
+            {scanning && <TriggerScanOverlay onScanned={startScanned} onClose={closeScanner} />}
 
             <MessageBanner message={banners[0]} onDismiss={dismissBanner} />
 
@@ -271,17 +363,7 @@ function OfflineHome({ session, origin, retrying, onRetry }: IOfflineHomeProps) 
         <View style={styles.message}>
             <Text style={styles.messageTitle}>Cannot reach {hostOf(origin)}</Text>
             <Text style={styles.messageText}>{session.ssid ? `Are you on ${session.ssid}?` : "Is this phone on the right network?"}</Text>
-            {Platform.OS === "ios" && (
-                <>
-                    <Text style={styles.messageText}>Local Network access may be off.</Text>
-                    <Button
-                        label="Open settings"
-                        variant="secondary"
-                        onPress={() => { Linking.openSettings().catch(() => undefined); }}
-                        style={styles.wide}
-                    />
-                </>
-            )}
+            {Platform.OS === "ios" && <Text style={styles.hint}>{LOCAL_NETWORK_HINT}</Text>}
             <Button label="Retry" onPress={onRetry} busy={retrying} style={styles.wide} />
         </View>
     );
@@ -294,6 +376,13 @@ const styles = StyleSheet.create({
     },
     scroll: {
         flex: 1,
+    },
+    /** The floating glass bar (and the status strip above it) over the bottom of the content. */
+    floatingDock: {
+        position: "absolute",
+        left: 0,
+        right: 0,
+        bottom: 0,
     },
     content: {
         paddingHorizontal: spacing.lg,
@@ -344,6 +433,11 @@ const styles = StyleSheet.create({
     },
     wide: {
         alignSelf: "stretch",
+    },
+    hint: {
+        color: colors.textTertiary,
+        fontSize: font.footnote,
+        textAlign: "center",
     },
     loading: {
         paddingTop: spacing.xxl,

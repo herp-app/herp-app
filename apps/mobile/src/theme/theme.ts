@@ -1,7 +1,8 @@
 /**
  * @file The shell's dark theme (plan §4), mirroring the web's `herpMobile` theme
  * (`apps/web/src/ui/themes/herpMobile.ts`): a black page, iOS-style grouped surfaces and the herp
- * primary. System font throughout. Pure module, no React Native import.
+ * primary, plus the tint and fill of the Liquid Glass surfaces. System font throughout. Pure module,
+ * no React Native import.
  */
 
 export const colors = Object.freeze({
@@ -22,6 +23,13 @@ export const colors = Object.freeze({
     error: "#FF453A",
     /** Dimmed backdrop behind sheets. */
     backdrop: "rgba(0,0,0,0.6)",
+    /**
+     * Tint of the Liquid Glass surfaces (iOS 26+, `GlassSurface`): the dark surface at half
+     * strength, so white text and icons stay readable whatever shows through.
+     */
+    glassTint: "rgba(28,28,30,0.55)",
+    /** Grouped rows on glass: iOS's tertiary fill instead of the solid raised surface. */
+    glassFill: "rgba(118,118,128,0.24)",
 });
 
 export const spacing = Object.freeze({

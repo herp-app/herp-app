@@ -1,4 +1,5 @@
-import type { MobileScreen } from "herp-types/mobile";
+import type { MobileScreen, MobileTaskButton } from "herp-types/mobile";
+import type { NativeTaskView } from "./taskPresentation";
 
 /**
  * @file The WebView stack over the home screen (plan §4/§5). Pure state functions: every operation
@@ -10,6 +11,11 @@ import type { MobileScreen } from "herp-types/mobile";
  *   entry; it gets its screen when a task is revealed.
  * - A visible page is `continuing` after its task was submitted: it stays under a native
  *   "Continuing…" overlay until the next task swaps in or the run ends.
+ * - A task rendered natively (the code scanner) is a visible entry with `native` set and no
+ *   WebView. It never takes the prewarmed page, which stays hidden for the task's form ("Type
+ *   code" reveals it); a following native task of the same kind takes its entry over (same key),
+ *   so the camera keeps running between two scans. It may carry task buttons it offers besides its
+ *   own action (the scanner's custom buttons).
  */
 
 export const MAX_VISIBLE_DEPTH = 2;
@@ -20,6 +26,17 @@ export interface IWebEntry {
     screen: MobileScreen | undefined;
     visible: boolean;
     continuing: boolean;
+    /** A task rendered natively instead of a WebView (always visible, screen = the task). */
+    native?: INativeEntry;
+}
+
+/** What a native entry renders: the view, the task's heading and its extra buttons. */
+export interface INativeEntry {
+    view: NativeTaskView;
+    title: string;
+    description?: string;
+    /** Task buttons the view offers besides its own action; each completes the task without values. */
+    buttons?: MobileTaskButton[];
 }
 
 export interface IWebStack {
@@ -50,6 +67,18 @@ export function topEntry(stack: IWebStack): IWebEntry | undefined {
 
 export function findEntry(stack: IWebStack, key: string): IWebEntry | undefined {
     return stack.entries.find((entry) => entry.key === key);
+}
+
+/**
+ * Whether the bottom visible page shows an earlier task of the run while its job already waits on
+ * `nextTaskHid`: a job waits on one task at a time, so that earlier task is completed — on this
+ * phone (its `submitted` may still be on the way) or anywhere else — and the page can give way to
+ * the next task right away instead of holding it back.
+ */
+export function pageShowsEarlierTask(stack: IWebStack, runTaskHid: string | undefined, nextTaskHid: string): boolean {
+    if (!runTaskHid || runTaskHid === nextTaskHid) return false;
+    const bottom = visibleEntries(stack)[0];
+    return bottom?.screen?.kind === "task" && bottom.screen.taskHid === runTaskHid;
 }
 
 /** A visible page the user is working in (not under "Continuing…"). */
@@ -84,12 +113,28 @@ export function reveal(stack: IWebStack, screen: MobileScreen): IWebStack {
 }
 
 /**
+ * Shows a task rendered natively as the only visible entry. The prewarmed page stays hidden (the
+ * task's form may still be asked for); a visible native entry of the same kind is taken over with
+ * its key, every other visible page is dropped.
+ */
+export function showNative(stack: IWebStack, screen: MobileScreen, native: INativeEntry): IWebStack {
+    const visible = visibleEntries(stack);
+    const hidden = stack.entries.filter((entry) => !entry.visible);
+    const only = visible.length === 1 ? visible[0] : undefined;
+    if (only?.native && only.native.view.kind === native.view.kind) {
+        return { ...stack, entries: [{ ...only, screen, native, continuing: false }, ...hidden] };
+    }
+    const [entry, nextId] = newEntry(stack, screen, true);
+    return { entries: [{ ...entry, native }, ...hidden], nextId };
+}
+
+/**
  * A page asked for another screen (`navigate`): from a task it pushes the display on top, from a
  * display it replaces that page with a new one. Pages that are not visible cannot navigate.
  */
 export function navigate(stack: IWebStack, fromKey: string, screen: MobileScreen): IWebStack {
     const from = findEntry(stack, fromKey);
-    if (!from || !from.visible || from.continuing) return stack;
+    if (!from || !from.visible || from.continuing || from.native) return stack;
     const [entry, nextId] = newEntry(stack, screen, true);
     const visible = visibleEntries(stack);
     const hidden = stack.entries.filter((candidate) => !candidate.visible);
