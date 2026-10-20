@@ -5,8 +5,18 @@ import type {
     MobileScreen,
     MobileScreenKind,
     MobileShellMessage,
+    MobileTaskButton,
+    MobileTaskButtonColor,
     MobileTokenUnavailableReason,
 } from "../IMobileBridge.js";
+
+/**
+ * @file Parsers of the phone bridge (contract in `IMobileBridge`): every message crossing the
+ * WebView bridge, in either direction, is read through `parseMobileShellMessage` /
+ * `parseMobilePageMessage`, which validate each field and drop unknown ones; `toMobileTaskButton`
+ * shapes a configured task button into a `taskButtons` entry the parser accepts. Dependency-free
+ * besides `Hid.js`, so `herp-types/mobile` can re-export it.
+ */
 
 /** The bridge protocol version both parsers accept. */
 export const MOBILE_BRIDGE_VERSION = 1;
@@ -19,6 +29,27 @@ export const MOBILE_OPEN_EXTERNAL_PROTOCOLS: ReadonlyArray<string> = ["http:", "
 
 /** Screen kinds known to this version of the contract. */
 export const MOBILE_SCREEN_KINDS: ReadonlyArray<MobileScreenKind> = ["task", "display"];
+
+/** Most buttons one `taskButtons` message may carry. */
+export const MOBILE_TASK_BUTTONS_MAX = 8;
+
+/** Longest task button key (UTF-16 code units). */
+export const MOBILE_TASK_BUTTON_MAX_KEY_LENGTH = 128;
+
+/** Longest task button label (UTF-16 code units). */
+export const MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH = 80;
+
+/** Largest `viewport.bottomInset` in CSS pixels. */
+export const MOBILE_VIEWPORT_MAX_BOTTOM_INSET = 4096;
+
+/** Colours a task button may carry. */
+export const MOBILE_TASK_BUTTON_COLORS: ReadonlyArray<MobileTaskButtonColor> = ["primary", "secondary", "error", "warning", "success", "info"];
+
+/** Material icon name: lower-case letters, digits and underscores. */
+const ICON_PATTERN = /^[a-z0-9_]{1,64}$/;
+
+/** C0 / C1 control characters (line breaks, tabs, NUL, ...). */
+const CONTROL_CHARS = /[\u0000-\u001f\u007f-\u009f]/;
 
 /** Upper bound for opaque string ids (session nonce, request id). */
 const MAX_ID_LENGTH = 256;
@@ -91,6 +122,90 @@ function parseScreenKinds(value: unknown): MobileScreenKind[] | undefined {
     return list.filter((kind): kind is MobileScreenKind => isOneOf(kind, MOBILE_SCREEN_KINDS));
 }
 
+/** Task button key: non-empty, bounded, no control characters. */
+function isTaskButtonKey(value: unknown): value is string {
+    return isNonEmptyString(value) && value.length <= MOBILE_TASK_BUTTON_MAX_KEY_LENGTH && !CONTROL_CHARS.test(value);
+}
+
+/** Task button label: non-blank, bounded, a single line without control characters. */
+function isTaskButtonLabel(value: unknown): value is string {
+    return typeof value === "string" && value.trim().length > 0 && value.length <= MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH && !CONTROL_CHARS.test(value);
+}
+
+function isTaskButtonIcon(value: unknown): value is string {
+    return typeof value === "string" && ICON_PATTERN.test(value);
+}
+
+function isTrue(value: unknown): value is true {
+    return value === true;
+}
+
+function parseTaskButton(value: unknown): MobileTaskButton | undefined {
+    if (!isRecord(value) || !isTaskButtonKey(value.key) || !isTaskButtonLabel(value.label)) return undefined;
+    const color = optional(value.color, (c): c is MobileTaskButtonColor => isOneOf(c, MOBILE_TASK_BUTTON_COLORS));
+    const icon = optional(value.icon, isTaskButtonIcon);
+    // `primary: false` is the same as absent and normalised away.
+    const primary = value.primary === false ? { ok: true as const, value: undefined } : optional(value.primary, isTrue);
+    if (!color.ok || !icon.ok || !primary.ok) return undefined;
+    return {
+        key: value.key,
+        label: value.label,
+        ...(color.value !== undefined ? { color: color.value } : {}),
+        ...(icon.value !== undefined ? { icon: icon.value } : {}),
+        ...(primary.value ? { primary: true as const } : {}),
+    };
+}
+
+/** At most `MOBILE_TASK_BUTTONS_MAX` valid buttons with distinct keys; one bad entry refuses the list. */
+function parseTaskButtons(value: unknown): MobileTaskButton[] | undefined {
+    if (!Array.isArray(value) || value.length > MOBILE_TASK_BUTTONS_MAX) return undefined;
+    const buttons: MobileTaskButton[] = [];
+    for (const entry of value) {
+        const button = parseTaskButton(entry);
+        if (!button || buttons.some((existing) => existing.key === button.key)) return undefined;
+        buttons.push(button);
+    }
+    return buttons;
+}
+
+/** A finite inset between 0 and `MOBILE_VIEWPORT_MAX_BOTTOM_INSET` CSS pixels. */
+function isBottomInset(value: unknown): value is number {
+    return typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= MOBILE_VIEWPORT_MAX_BOTTOM_INSET;
+}
+
+/** A configured task button as the page resolved it (label already translated / defaulted). */
+export interface MobileTaskButtonInput {
+    key: string;
+    label: string;
+    color?: string;
+    icon?: string;
+    primary?: boolean;
+}
+
+/**
+ * Shape a configured task button into a `taskButtons` entry `parseMobilePageMessage` accepts:
+ * whitespace and control characters in the label collapse to single spaces and an over-long label
+ * is cut with an ellipsis; an unknown colour or an icon that is no Material icon name is left out.
+ * `undefined` when the key is unusable (empty, too long, control characters) or the label blank.
+ */
+export function toMobileTaskButton(input: MobileTaskButtonInput): MobileTaskButton | undefined {
+    if (!isTaskButtonKey(input.key)) return undefined;
+    let label = input.label.replace(/[\s\u0000-\u001f\u007f-\u009f]+/g, " ").trim();
+    if (label.length === 0) return undefined;
+    if (label.length > MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH) {
+        // Never cut a surrogate pair in half.
+        const cut = /[\ud800-\udbff]/.test(label.charAt(MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH - 2)) ? MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH - 2 : MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH - 1;
+        label = `${label.slice(0, cut).trimEnd()}\u2026`;
+    }
+    return {
+        key: input.key,
+        label,
+        ...(isOneOf(input.color, MOBILE_TASK_BUTTON_COLORS) ? { color: input.color } : {}),
+        ...(isTaskButtonIcon(input.icon) ? { icon: input.icon } : {}),
+        ...(input.primary === true ? { primary: true as const } : {}),
+    };
+}
+
 function parseScreen(value: unknown): MobileScreen | undefined {
     if (!isRecord(value)) return undefined;
     if (value.kind === "task") {
@@ -120,7 +235,8 @@ function isExternalUrl(value: unknown): value is string {
 /**
  * Parse a shell → page message. Accepts an object or a JSON string of at most 64 KB, requires
  * `v === 1`, validates every field and returns a fresh object without unknown fields. Anything
- * malformed, and any unknown `type`, yields `undefined`.
+ * malformed, and any unknown `type`, yields `undefined`. `pressButton.key` follows the task button
+ * key rules; `viewport.bottomInset` is a finite number of CSS pixels from 0 to 4096.
  */
 export function parseMobileShellMessage(raw: unknown): MobileShellMessage | undefined {
     const msg = toEnvelope(raw);
@@ -153,6 +269,12 @@ export function parseMobileShellMessage(raw: unknown): MobileShellMessage | unde
         case "resume":
         case "back":
             return { v: 1, type: msg.type, session };
+        case "pressButton":
+            if (!isTaskButtonKey(msg.key)) return undefined;
+            return { v: 1, type: "pressButton", session, key: msg.key };
+        case "viewport":
+            if (!isBottomInset(msg.bottomInset)) return undefined;
+            return { v: 1, type: "viewport", session, bottomInset: msg.bottomInset };
         default:
             return undefined;
     }
@@ -161,7 +283,11 @@ export function parseMobileShellMessage(raw: unknown): MobileShellMessage | unde
 /**
  * Parse a page → shell message. Same rules as `parseMobileShellMessage`; additionally
  * `openExternal.url` must be an `http`, `https`, `tel` or `mailto` URL, and `ready.screens`
- * keeps only screen kinds this contract version knows.
+ * keeps only screen kinds this contract version knows. `taskButtons` needs a boolean `busy` and at
+ * most 8 buttons with distinct keys (non-empty, at most 128 characters, no control characters),
+ * a non-blank single-line label of at most 80 characters, an optional palette colour, an optional
+ * Material icon name (`[a-z0-9_]{1,64}`) and an optional `primary: true`; one invalid button
+ * refuses the whole message.
  */
 export function parseMobilePageMessage(raw: unknown): MobilePageMessage | undefined {
     const msg = toEnvelope(raw);
@@ -212,6 +338,14 @@ export function parseMobilePageMessage(raw: unknown): MobilePageMessage | undefi
             return { v: 1, type: "openExternal", session, url: msg.url };
         case "close":
             return { v: 1, type: "close", session };
+        case "jobFired":
+            if (!isOpaqueId(msg.jobId)) return undefined;
+            return { v: 1, type: "jobFired", session, jobId: msg.jobId };
+        case "taskButtons": {
+            const buttons = parseTaskButtons(msg.buttons);
+            if (!buttons || typeof msg.busy !== "boolean") return undefined;
+            return { v: 1, type: "taskButtons", session, buttons, busy: msg.busy };
+        }
         default:
             return undefined;
     }

@@ -3,6 +3,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as mobile from "./mobile.js";
 
+/**
+ * @file Guards the `herp-types/mobile` entry: its runtime module graph stays within its own
+ * dependency-free modules plus `Hid.js`, and its export list is exactly the shell's runtime API.
+ */
+
 /** Relative specifiers of the value (non-type-only) imports and re-exports of a module's source. */
 function runtimeImports(source: string): string[] {
     const statements = source.match(/^(?:import|export)\b[^;]*?\bfrom\s*["'][^"']+["'];?/gms) ?? [];
@@ -31,7 +36,7 @@ function runtimeGraph(entry: string): Set<string> {
 
 describe("herp-types/mobile", () => {
     it("loads only Hid.js besides its own modules", () => {
-        assert.deepEqual([...runtimeGraph("mobile.js")].sort(), ["Hid.js", "mobile.js", "utils/appCaller.js", "utils/mobileBridge.js", "utils/mobileConnection.js"]);
+        assert.deepEqual([...runtimeGraph("mobile.js")].sort(), ["Hid.js", "mobile.js", "utils/appCaller.js", "utils/mobileBridge.js", "utils/mobileConnection.js", "utils/scanCode.js", "utils/workflowTask.js", "utils/workflowTaskScanner.js"]);
     });
 
     it("exports the shell's runtime API", () => {
@@ -46,10 +51,42 @@ describe("herp-types/mobile", () => {
             "MOBILE_OPEN_EXTERNAL_PROTOCOLS",
             "MOBILE_PAGE_PATH",
             "MOBILE_SCREEN_KINDS",
+            "MOBILE_TASK_BUTTONS_MAX",
+            "MOBILE_TASK_BUTTON_COLORS",
+            "MOBILE_TASK_BUTTON_MAX_KEY_LENGTH",
+            "MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH",
+            "MOBILE_VIEWPORT_MAX_BOTTOM_INSET",
+            "SCAN_CODE_KEY_MAX_LENGTH",
+            "SCAN_CODE_KEY_PATTERN",
+            "SCAN_CODE_MARKER",
+            "SCAN_CODE_MAX_BYTES",
+            "SCAN_CODE_VERSION",
+            "SCAN_CODE_WORKFLOW_PATTERN",
             "TENANT_HEADER",
+            "WORKFLOW_CODE_FORMATS",
+            "WORKFLOW_SCAN_PATTERN_MAX_LENGTH",
+            "WORKFLOW_TASK_DELIVERY_MODES",
+            "WORKFLOW_TASK_KINDS",
+            "WORKFLOW_TASK_OPEN_ON",
+            "WORKFLOW_TASK_PRESENTATION_MAX_NAME_LENGTH",
+            "WORKFLOW_TASK_SCANNER_RENDERER",
+            "buildScanTriggerCode",
+            "classifyScannedCode",
+            "isScanTriggerKey",
+            "isWorkflowCodeFormat",
             "parseMobileConnection",
             "parseMobilePageMessage",
             "parseMobileShellMessage",
+            "parseScanCode",
+            "taskAutoOpens",
+            "toMobileTaskButton",
+            "workflowScanPatternMatches",
+            "workflowScanPatternProblem",
+            "workflowTaskDisplayTarget",
+            "workflowTaskKind",
+            "workflowTaskOpenOn",
+            "workflowTaskPresentation",
+            "workflowTaskScannerPresentation",
         ]);
         assert.equal(mobile.TENANT_HEADER, "x-tenant");
     });

@@ -1,3 +1,8 @@
+/**
+ * @file Root barrel of herp-types: every shared contract and the runtime helpers that belong to
+ * the root entry (the narrower entries `./mobile`, `./utils`, `./app`, `./cloud` and `./bundle`
+ * live in their own barrels).
+ */
 
 function Test () {
 
@@ -78,6 +83,9 @@ export * from './ISharedDocument.js';
 export * from './IFileReference.js';
 export * from './IWorkflow.js';
 export * from './IWorkflowUserForm.js';
+export * from './utils/workflowTask.js';
+export * from './utils/workflowTaskScanner.js';
+export * from './utils/scanCode.js';
 export * from "./api.js";
 export * from './IMigration.js';
 export * from './IFieldMigrationDecision.js';

@@ -1,7 +1,22 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { MOBILE_BRIDGE_MAX_MESSAGE_BYTES, parseMobilePageMessage, parseMobileShellMessage } from "./mobileBridge.js";
+import {
+    MOBILE_BRIDGE_MAX_MESSAGE_BYTES,
+    MOBILE_TASK_BUTTON_MAX_KEY_LENGTH,
+    MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH,
+    MOBILE_TASK_BUTTONS_MAX,
+    MOBILE_VIEWPORT_MAX_BOTTOM_INSET,
+    parseMobilePageMessage,
+    parseMobileShellMessage,
+    toMobileTaskButton,
+} from "./mobileBridge.js";
 import type { MobilePageMessage, MobileShellMessage } from "../IMobileBridge.js";
+
+/**
+ * @file Tests of the phone bridge parsers: every message type round-trips, malformed or unknown
+ * messages are refused, unknown fields are dropped; the task button bar messages and
+ * `toMobileTaskButton` keep within their limits.
+ */
 
 const SESSION = "0123456789abcdef0123456789abcdef";
 const TASK = "Content__system__workflowTasks.aaaaaaaaaaaaaaaaaaaaaaaa";
@@ -17,6 +32,10 @@ const shellMessages: MobileShellMessage[] = [
     { v: 1, type: "tokenUnavailable", session: SESSION, requestId: "r2", reason: "sessionEnded" },
     { v: 1, type: "resume", session: SESSION },
     { v: 1, type: "back", session: SESSION },
+    { v: 1, type: "pressButton", session: SESSION, key: "submit" },
+    { v: 1, type: "pressButton", session: SESSION, key: "Reject offer (ä)" },
+    { v: 1, type: "viewport", session: SESSION, bottomInset: 0 },
+    { v: 1, type: "viewport", session: SESSION, bottomInset: 92.5 },
 ];
 
 const pageMessages: MobilePageMessage[] = [
@@ -28,8 +47,17 @@ const pageMessages: MobilePageMessage[] = [
     { v: 1, type: "navigate", session: SESSION, screen: { kind: "display", contentHid: CONTENT } },
     { v: 1, type: "openExternal", session: SESSION, url: "https://example.com/a?b=c" },
     { v: 1, type: "close", session: SESSION },
+    { v: 1, type: "jobFired", session: SESSION, jobId: "6512bd43d9caa6e02c990b0e" },
     { v: 1, type: "error", session: SESSION, code: "bootFailed", message: "boom" },
     { v: 1, type: "error", code: "reloadRequired" },
+    {
+        v: 1, type: "taskButtons", session: SESSION, busy: false, buttons: [
+            { key: "reject", label: "Reject", color: "error", icon: "thumb_down" },
+            { key: "submit", label: "Save", primary: true },
+        ],
+    },
+    { v: 1, type: "taskButtons", session: SESSION, busy: true, buttons: [{ key: "submit", label: "OK", color: "success", primary: true }] },
+    { v: 1, type: "taskButtons", session: SESSION, busy: false, buttons: [] },
 ];
 
 describe("parseMobileShellMessage", () => {
@@ -123,8 +151,8 @@ describe("parseMobilePageMessage", () => {
     });
 
     it("refuses a missing session except on ready and error", () => {
-        for (const type of ["loaded", "requestToken", "submitted", "navigate", "openExternal", "close"]) {
-            assert.equal(parseMobilePageMessage({ v: 1, type, requestId: "r1", taskHid: TASK, button: "ok", screen: { kind: "task", taskHid: TASK }, url: "https://example.com" }), undefined, type);
+        for (const type of ["loaded", "requestToken", "submitted", "navigate", "openExternal", "close", "jobFired"]) {
+            assert.equal(parseMobilePageMessage({ v: 1, type, requestId: "r1", taskHid: TASK, button: "ok", screen: { kind: "task", taskHid: TASK }, url: "https://example.com", jobId: "job-1" }), undefined, type);
         }
         assert.equal(parseMobilePageMessage({ v: 1, type: "error", session: "", code: "bootFailed" }), undefined);
     });
@@ -161,7 +189,132 @@ describe("parseMobilePageMessage", () => {
         }
     });
 
+    it("refuses a jobFired without a usable job id and drops its unknown fields", () => {
+        for (const jobId of [undefined, "", 5, null, { id: "x" }, "x".repeat(257)]) {
+            assert.equal(parseMobilePageMessage({ v: 1, type: "jobFired", session: SESSION, jobId }), undefined, String(jobId));
+        }
+        assert.deepEqual(
+            parseMobilePageMessage({ v: 1, type: "jobFired", session: SESSION, jobId: "job-1", taskHid: TASK }),
+            { v: 1, type: "jobFired", session: SESSION, jobId: "job-1" },
+        );
+    });
+
     it("refuses JSON strings over 64 KB", () => {
         assert.equal(parseMobilePageMessage(JSON.stringify({ v: 1, type: "close", session: SESSION, pad: "x".repeat(MOBILE_BRIDGE_MAX_MESSAGE_BYTES) })), undefined);
+    });
+});
+
+describe("task button bar messages", () => {
+    const taskButtons = (buttons: unknown, busy: unknown = false) => parseMobilePageMessage({ v: 1, type: "taskButtons", session: SESSION, buttons, busy });
+
+    it("requires a session and a boolean busy", () => {
+        assert.equal(parseMobilePageMessage({ v: 1, type: "taskButtons", buttons: [], busy: false }), undefined);
+        assert.equal(parseMobilePageMessage({ v: 1, type: "taskButtons", session: SESSION, buttons: [] }), undefined);
+        for (const busy of [null, 0, "false"]) {
+            assert.equal(taskButtons([], busy), undefined, String(busy));
+        }
+    });
+
+    it("refuses a non-list, more than the maximum and duplicate keys", () => {
+        assert.equal(taskButtons({ key: "submit", label: "Save" }), undefined);
+        const many = Array.from({ length: MOBILE_TASK_BUTTONS_MAX + 1 }, (_, i) => ({ key: `b${i}`, label: `B${i}` }));
+        assert.equal(taskButtons(many.slice(0, MOBILE_TASK_BUTTONS_MAX))?.type, "taskButtons");
+        assert.equal(taskButtons(many), undefined);
+        assert.equal(taskButtons([{ key: "a", label: "A" }, { key: "a", label: "B" }]), undefined);
+    });
+
+    it("refuses the whole message for one invalid button", () => {
+        const invalid: unknown[] = [
+            null,
+            "submit",
+            { label: "Save" },
+            { key: "", label: "Save" },
+            { key: "x".repeat(MOBILE_TASK_BUTTON_MAX_KEY_LENGTH + 1), label: "Save" },
+            { key: "a\nb", label: "Save" },
+            { key: "submit" },
+            { key: "submit", label: "" },
+            { key: "submit", label: "   " },
+            { key: "submit", label: "Two\nlines" },
+            { key: "submit", label: "x".repeat(MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH + 1) },
+            { key: "submit", label: "Save", color: "purple" },
+            { key: "submit", label: "Save", color: "" },
+            { key: "submit", label: "Save", icon: "Check" },
+            { key: "submit", label: "Save", icon: "<svg/>" },
+            { key: "submit", label: "Save", icon: "" },
+            { key: "submit", label: "Save", primary: "yes" },
+            { key: "submit", label: "Save", primary: 1 },
+        ];
+        for (const button of invalid) {
+            assert.equal(taskButtons([{ key: "ok", label: "OK" }, button]), undefined, JSON.stringify(button));
+        }
+    });
+
+    it("accepts the limits and drops unknown fields and primary: false", () => {
+        const key = "k".repeat(MOBILE_TASK_BUTTON_MAX_KEY_LENGTH);
+        const label = "l".repeat(MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH);
+        assert.deepEqual(
+            taskButtons([{ key, label, primary: false, submit: false, onPress: "x" }], true),
+            { v: 1, type: "taskButtons", session: SESSION, busy: true, buttons: [{ key, label }] },
+        );
+    });
+
+    it("validates pressButton keys", () => {
+        for (const key of [undefined, "", 5, "a\u0000", "x".repeat(MOBILE_TASK_BUTTON_MAX_KEY_LENGTH + 1)]) {
+            assert.equal(parseMobileShellMessage({ v: 1, type: "pressButton", session: SESSION, key }), undefined, String(key));
+        }
+        assert.equal(parseMobileShellMessage({ v: 1, type: "pressButton", key: "submit" }), undefined);
+        assert.deepEqual(parseMobileShellMessage({ v: 1, type: "pressButton", session: SESSION, key: "submit", label: "x" }), { v: 1, type: "pressButton", session: SESSION, key: "submit" });
+    });
+
+    it("validates the viewport inset", () => {
+        for (const bottomInset of [undefined, -1, Number.NaN, Number.POSITIVE_INFINITY, MOBILE_VIEWPORT_MAX_BOTTOM_INSET + 1, "80", null]) {
+            assert.equal(parseMobileShellMessage({ v: 1, type: "viewport", session: SESSION, bottomInset }), undefined, String(bottomInset));
+        }
+        assert.deepEqual(
+            parseMobileShellMessage({ v: 1, type: "viewport", session: SESSION, bottomInset: MOBILE_VIEWPORT_MAX_BOTTOM_INSET, top: 3 }),
+            { v: 1, type: "viewport", session: SESSION, bottomInset: MOBILE_VIEWPORT_MAX_BOTTOM_INSET },
+        );
+    });
+
+    it("keeps the new types on their side of the bridge", () => {
+        assert.equal(parseMobileShellMessage({ v: 1, type: "taskButtons", session: SESSION, buttons: [], busy: false }), undefined);
+        assert.equal(parseMobilePageMessage({ v: 1, type: "pressButton", session: SESSION, key: "submit" }), undefined);
+        assert.equal(parseMobilePageMessage({ v: 1, type: "viewport", session: SESSION, bottomInset: 0 }), undefined);
+    });
+});
+
+describe("toMobileTaskButton", () => {
+    it("keeps a valid button and drops an unknown colour or a non-Material icon", () => {
+        assert.deepEqual(
+            toMobileTaskButton({ key: "submit", label: "Save", color: "success", icon: "check_circle", primary: true }),
+            { key: "submit", label: "Save", color: "success", icon: "check_circle", primary: true },
+        );
+        assert.deepEqual(toMobileTaskButton({ key: "x", label: "X", color: "#ff0000", icon: "Check Circle", primary: false }), { key: "x", label: "X" });
+    });
+
+    it("collapses whitespace and control characters in the label and cuts it with an ellipsis", () => {
+        assert.equal(toMobileTaskButton({ key: "x", label: "  Approve\n\tthe   offer " })?.label, "Approve the offer");
+        const cut = toMobileTaskButton({ key: "x", label: "y".repeat(200) })?.label ?? "";
+        assert.equal(cut.length, MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH);
+        assert.ok(cut.endsWith("\u2026"));
+        // A surrogate pair straddling the cut is dropped whole.
+        const emoji = toMobileTaskButton({ key: "x", label: `${"y".repeat(MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH - 2)}\u{1F600}tail` })?.label ?? "";
+        assert.equal(emoji, `${"y".repeat(MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH - 2)}\u2026`);
+    });
+
+    it("refuses an unusable key or a blank label", () => {
+        assert.equal(toMobileTaskButton({ key: "", label: "Save" }), undefined);
+        assert.equal(toMobileTaskButton({ key: "a\rb", label: "Save" }), undefined);
+        assert.equal(toMobileTaskButton({ key: "x".repeat(MOBILE_TASK_BUTTON_MAX_KEY_LENGTH + 1), label: "Save" }), undefined);
+        assert.equal(toMobileTaskButton({ key: "submit", label: " \n " }), undefined);
+    });
+
+    it("always yields what the page parser accepts", () => {
+        const labels = ["Save", "y".repeat(500), "a\u0085b", `${"y".repeat(78)}\u{1F600}`, "\u00a0x\u2028y"];
+        for (const label of labels) {
+            const button = toMobileTaskButton({ key: "k", label, color: "info", icon: "send" });
+            assert.ok(button, label);
+            assert.deepEqual(parseMobilePageMessage({ v: 1, type: "taskButtons", session: SESSION, buttons: [button], busy: false })?.type, "taskButtons", label);
+        }
     });
 });

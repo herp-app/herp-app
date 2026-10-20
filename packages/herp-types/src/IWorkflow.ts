@@ -1,6 +1,12 @@
 import type { IValues } from "./general.js";
 import type { ISchema } from "./ISchema.js";
+import type { IWorkflowTaskDisplayTarget, IWorkflowTaskPresentation, WorkflowTaskKind, WorkflowTaskOpenOn } from "./utils/workflowTask.js";
 
+/**
+ * @file Workflow wire contract shared by api, web and phone: the workflow document, node type
+ * ids and descriptors, job and user-task wire shapes, and the small tolerant readers of node
+ * configs (switch cases, task buttons, acknowledge buttons and their branches, dialog size).
+ */
 
 /**
  * How concurrent jobs of the same workflow are handled (per resolved
@@ -106,6 +112,7 @@ export const WORKFLOW_NODE_TYPES = {
     triggerMobile: 'workflow/trigger/mobile',
     triggerCron: 'workflow/trigger/cron',
     triggerScheduledQuery: 'workflow/trigger/scheduledQuery',
+    triggerScan: 'workflow/trigger/scan',
     fetch: 'workflow/data/fetch',
     fetchList: 'workflow/data/fetchList',
     search: 'workflow/data/search',
@@ -115,6 +122,8 @@ export const WORKFLOW_NODE_TYPES = {
     addAsset: 'workflow/data/addAsset',
     notify: 'workflow/data/notify',
     askUser: 'workflow/data/askUser',
+    showInformation: 'workflow/data/showInformation',
+    scanCode: 'workflow/data/scanCode',
     if: 'workflow/logic/if',
     switch: 'workflow/logic/switch',
     forEach: 'workflow/logic/forEach',
@@ -225,6 +234,11 @@ export interface INodeTypeDescriptor {
      *  `workflow.runAs`). The designer shows an error chip while unmet;
      *  the runtime keeps enforcing its own guards. */
     requires?: string[];
+    /** Config a node of this type starts with when the designer adds it.
+     *  Applied once at creation only — unlike a field `defaultValue`, it never
+     *  fills an absent key of an existing node, so changing the preset for
+     *  new nodes leaves saved nodes' behaviour untouched. */
+    initialConfig?: Record<string, unknown>;
     configurationSchema?: ISchema;
     inputSchema?: ISchema;
     outputSchema?: ISchema;
@@ -309,8 +323,9 @@ export interface IWorkflowTaskWire {
     title: string;
     description?: string;
     /** `ISchema` field map or `IWorkflowUserForm` blob — read it with
-     *  `parseWorkflowUserForm`. */
-    formSchema: unknown;
+     *  `parseWorkflowUserForm`. Present on `form` tasks; a `display` task
+     *  has none (it may arrive as an empty object) — branch on `kind`. */
+    formSchema?: unknown;
     assigneeRole: string;
     status: WorkflowTaskStatus;
     jobId: string;
@@ -323,6 +338,21 @@ export interface IWorkflowTaskWire {
     initialValues?: Record<string, unknown>;
     /** How wide the fill-in dialog opens — read it with `workflowTaskDialogSize`. */
     dialogSize?: WorkflowTaskDialogSize;
+    /** Task kind — read it with `workflowTaskKind` (absent = `form`). */
+    kind?: WorkflowTaskKind;
+    /** Where the fresh task opens on its own — read it with `workflowTaskOpenOn`
+     *  and decide with `taskAutoOpens`. Absent: the node had no mode (nodes
+     *  saved before the choice, and tasks created before it) — the server
+     *  delivered it like `none` (notification); the phone still opens it in a
+     *  run it fired itself, as before the choice existed. */
+    openOn?: WorkflowTaskOpenOn;
+    /** Optional native-rendering hint of a form task — read it with
+     *  `workflowTaskPresentation`; clients that do not know the renderer
+     *  show the form. */
+    presentation?: IWorkflowTaskPresentation;
+    /** The record a `display` task shows (Show information node) — read it
+     *  with `workflowTaskDisplayTarget`. Absent on `form` tasks. */
+    displayTarget?: IWorkflowTaskDisplayTarget;
     values?: Record<string, unknown>;
     submittedBy?: string;
     /** Key of the button that completed the task. */
@@ -392,6 +422,37 @@ export function workflowTaskButtons(raw: unknown): IWorkflowTaskButton[] {
     return buttons;
 }
 
+/** Label of the standard acknowledge button of a `display` task when the
+ *  node configures none. */
+export const WORKFLOW_TASK_ACKNOWLEDGE_LABEL = 'OK';
+
+/** The effective acknowledge buttons of a `display` task / Show information
+ *  node config: {@link workflowTaskButtons} with the standard submit button
+ *  labelled "OK" when it carries no label. Every button only acknowledges —
+ *  a display task takes no values, so `submit` has no effect there. */
+export function workflowTaskAcknowledgeButtons(raw: unknown): IWorkflowTaskButton[] {
+    return workflowTaskButtons(raw).map((button) => (
+        button.key === WORKFLOW_TASK_SUBMIT_KEY && !button.label
+            ? { ...button, label: WORKFLOW_TASK_ACKNOWLEDGE_LABEL }
+            : button
+    ));
+}
+
+/** The branches of a node whose dialog buttons branch (Ask user input, Show
+ *  information): the
+ *  standard submit key fires `default`, every other effective button its own
+ *  branch, in button order — shared by the designer's branch handles and the
+ *  engine nodes. */
+export function workflowTaskButtonBranches(config: { buttons?: unknown }): string[] {
+    const branches: string[] = [WORKFLOW_DEFAULT_BRANCH];
+    for (const button of workflowTaskButtons(config.buttons)) {
+        if (button.key !== WORKFLOW_TASK_SUBMIT_KEY && !branches.includes(button.key)) {
+            branches.push(button.key);
+        }
+    }
+    return branches;
+}
+
 /** Target surface of a workflow-driven navigation. */
 export type WorkflowNavigateTarget = 'sameTab' | 'newTab' | 'newPane';
 
@@ -452,6 +513,8 @@ export interface IMobileTrigger {
     color?: string;
     /** Trimmed card group; absent = ungrouped (listed first). */
     group?: string;
+    /** Card order: lower first (0 when unset; absent from older servers); the list arrives sorted by it, groups by their lowest weight. */
+    weight?: number;
 }
 
 // ── Shared conditions parsing ──────────────────────────────────────────
