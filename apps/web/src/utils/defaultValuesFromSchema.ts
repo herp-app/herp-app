@@ -1,6 +1,16 @@
 import type { IField, IFieldMultiple, ISchema, IValues } from "herp-types";
 import { isOfType } from "./helper";
 
+/**
+ * @file The values a form opened in create mode starts from: every field's default, nested
+ * documents and blocks filled from their sub-fields, a list from its default or its minimum of
+ * default items. Every default except undefined, null and an empty text counts — the falsy ones
+ * false and 0 included, while '' is never a default, whatever the field type (a string included)
+ * — the same rule the shared generateFieldState seeds a form with.
+ */
+
+/** A default that is set at all: anything but undefined, null or an empty text; false and 0 count. */
+const hasDefault = (value: unknown): boolean => value !== undefined && value !== null && value !== "";
 
 export default function defaultValuesFromSchema(schema: ISchema): IValues {
     let output: IValues = {_hid: ""};
@@ -27,7 +37,7 @@ export default function defaultValuesFromSchema(schema: ISchema): IValues {
                     for (let i = 0; i < field.options.min; i++) {
                         const itemValue = fieldDefaultValue(field.items);
 
-                        if (itemValue) {
+                        if (hasDefault(itemValue)) {
                             multiOutput.push(itemValue);
                         }
                     }
@@ -36,7 +46,7 @@ export default function defaultValuesFromSchema(schema: ISchema): IValues {
                 break;
 
             case "number":
-                if (field.defaultValue) {
+                if (hasDefault(field.defaultValue)) {
                     if (typeof field.defaultValue === "string") {
                         return undefined;
                     }
@@ -45,7 +55,7 @@ export default function defaultValuesFromSchema(schema: ISchema): IValues {
                 break;
 
             default:
-                if (field.defaultValue) {
+                if (hasDefault(field.defaultValue)) {
                     return field.defaultValue;
                 }
         }
@@ -53,7 +63,7 @@ export default function defaultValuesFromSchema(schema: ISchema): IValues {
 
     for (const [fieldName, field] of Object.entries(schema)) {
         const value = fieldDefaultValue(field);
-        if (!value) continue;
+        if (!hasDefault(value)) continue;
         output[fieldName] = value;
     }
 

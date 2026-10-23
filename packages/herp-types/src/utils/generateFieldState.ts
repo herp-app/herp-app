@@ -6,6 +6,22 @@ import { hasExpressions } from "herp-expressions";
 import { schemaRunner } from "./schemaRunner.js";
 
 /**
+ * @file Builds the form state of one field — and, for documents, blocks and lists, of everything
+ * below it — from the value it is opened with. Shared by the web form and the api's form
+ * collaboration, so both seed a form the same way.
+ *
+ * Defaults: a field's default fills a value that is not there (undefined), never one that was
+ * cleared on purpose (null) — a stored null shows empty and stays null on the next save instead of
+ * turning back into the default. Every default except undefined, null and an empty text counts,
+ * the falsy ones false and 0 included. An empty text ('') is never a default, whatever the field
+ * type (a string included): a text that has to be filled is not filled by it, and an enumeration
+ * or date seeded with it would be submitted and refused. A stored '' is a value and stays. A
+ * container (document, block, list) still treats every other empty value as "not there" — the ''
+ * placeholder a new list item is seeded with (the web's addValueToMultiple) must keep taking the
+ * item's default.
+ */
+
+/**
  * True when a default value still carries an unresolved `{{…}}` expression —
  * either a bare string or an array of strings (e.g. a `multiple` field's
  * `["{{context(currentTenant:/currentTenant)}}"]`).
@@ -26,31 +42,28 @@ function isUnresolvedExpressionDefault(defaultValue: unknown): boolean {
     return false;
 }
 
-/** The field's default, or undefined when it must not seed the form value. */
+/**
+ * The field's default, or undefined when it must not seed the form value: none set (undefined,
+ * null), an empty text ('' — never a default, for any field type) or an unresolved expression.
+ */
 function usableDefault(field: IField): unknown | undefined {
-    if (field.defaultValue === undefined || field.defaultValue === null) return undefined;
+    if (field.defaultValue === undefined || field.defaultValue === null || field.defaultValue === "") return undefined;
     if (isUnresolvedExpressionDefault(field.defaultValue)) return undefined;
     return field.defaultValue;
 }
 
+/**
+ * The default a leaf field is seeded with when its value is not there. A falsy default (false, 0)
+ * seeds like any other, an empty text never does; unresolved `{{…}}` defaults are resolved
+ * upstream (create mode) and never seed the raw template (see usableDefault).
+ */
 function getDefaultValue(field: IField): unknown | undefined {
-
-    if (field.defaultValue) {
-        // numbers with string as default like {{index()}} should be ignored
-        if (field.fieldType === "number") {
-            if (typeof field.defaultValue === "string") {
-                return undefined;
-            }
-        }
-
-        // Unresolved `{{…}}` defaults are resolved upstream (create mode) — never
-        // seed the raw template as a value (would be submitted verbatim).
-        if (isUnresolvedExpressionDefault(field.defaultValue)) {
-            return undefined;
-        }
-
-        return field.defaultValue;
+    const defaultValue = usableDefault(field);
+    // numbers with string as default like {{index()}} should be ignored
+    if (field.fieldType === "number" && typeof defaultValue === "string") {
+        return undefined;
     }
+    return defaultValue;
 }
 
 export type GenerateFieldStateConfig = {
@@ -115,7 +128,8 @@ const generateFieldState = (props: Props) => {
                     error: "",
                     errorShow: config?.showErrors ?? false,
                     initialValue: {},
-                    value: value ? value : usableDefault(field) ?? value,
+                    // A document cleared on purpose (null) stays null; only a missing one takes the default.
+                    value: value ? value : value === null ? null : usableDefault(field) ?? value,
                     touched: false,
                     _hid: field._hid,
                     path: fieldPath,
@@ -146,9 +160,10 @@ const generateFieldState = (props: Props) => {
                // value also carries `_hid`, which would otherwise be picked as the
                // variant ahead of the real payload key.
                const RESERVED_BLOCK_KEYS = new Set(['_hid', 'type']);
+               // A block cleared on purpose (null) selects no branch; only a missing one takes the default.
                const selectedBlock: string | undefined = value && typeof value === "object"
                    ? Object.keys(value).find(key => !RESERVED_BLOCK_KEYS.has(key) && blockSchema[key] !== undefined)
-                   : usableDefault(field) as string | undefined;
+                   : value === null ? undefined : usableDefault(field) as string | undefined;
                const fieldValue = {
                    changed: false,
                    edits: [],
@@ -213,7 +228,8 @@ const generateFieldState = (props: Props) => {
                    error: "",
                    errorShow: false,
                    initialValue: value ? value : [],
-                   value: value ? value : usableDefault(field) ?? [],
+                   // A list cleared on purpose (null) shows empty; only a missing one takes the default.
+                   value: value ? value : value === null ? [] : usableDefault(field) ?? [],
                    touched: false,
                    _hid: field._hid,
                    path: fieldPath,
@@ -242,7 +258,7 @@ const generateFieldState = (props: Props) => {
            break;
 
        default:
-           // handle all default values
+           // A leaf takes its default only when its value is not there — an explicit null stays.
            const defaultFieldValue = {
                changed: false,
                edits: [],
@@ -250,7 +266,7 @@ const generateFieldState = (props: Props) => {
                error: "",
                errorShow: false,
                initialValue: value,
-               value: value !== undefined && value !== null ? value : field.defaultValue !== undefined ? getDefaultValue(field) : value,
+               value: value !== undefined ? value : getDefaultValue(field),
                touched: false,
                _hid: field._hid,
                path: fieldPath,

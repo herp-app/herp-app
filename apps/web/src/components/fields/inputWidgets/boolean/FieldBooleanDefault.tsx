@@ -5,6 +5,16 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import T,  { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 
+/**
+ * @file The default checkbox input of a boolean field. A value that is not there (undefined)
+ * shows checked only for a real boolean `true` default. The form never seeds an unresolved `{{…}}`
+ * default or an empty text (shared generateFieldState), so the box shows unchecked for them; any
+ * other non-boolean default ('true' as text, 1) is seeded as itself, so this branch only shows it
+ * where no form state was seeded — and unchecked, as it is no boolean. A value cleared on purpose
+ * (null) shows unchecked — the form keeps that null instead of filling the default. Either way a
+ * checked box would show a value the form never sends. A stored value shows as stored.
+ */
+
 interface IFieldBooleanDefaultConfiguration extends IValues {
     hideLabel?: boolean;
 }
@@ -13,7 +23,7 @@ function FieldBooleanDefault(props: IFieldsInputWidgetProps<boolean, IFieldBoole
     const t = useT();
     const {  value, field, onChange, error, errorShow, onBlur, editedUsers, overrides, path, widget, formConfiguration } = props;
     const disabled = isFieldInputDisabled(field, formConfiguration);
-    const fieldValue: boolean = (value === null || value === undefined) ? field.defaultValue ? !!field.defaultValue : false : value;
+    const fieldValue: boolean = value === undefined ? field.defaultValue === true : value === null ? false : value;
     const overrideProps = getOverrides("TextField", overrides, path);
     
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
