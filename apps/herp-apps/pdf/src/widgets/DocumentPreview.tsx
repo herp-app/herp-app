@@ -3,6 +3,13 @@ import { Alert, Box, Button, CircularProgress, Stack } from "@mui/material";
 import { T, useAppApi, type InputWidgetProps } from "herp-widget";
 import { parseOverrides, previewDocument, serializeOverrides } from "../preview/previewDocument.js";
 
+/**
+ * @file The `documentPreview` input widget of the ask-user step: shows a
+ * document as it will print, with page 1's letterhead under it and the
+ * template's slots editable in place; warns when the letterhead is missing
+ * or the template has issues.
+ */
+
 export interface DocumentPreviewConfiguration {
     /** Name of the rendering app (defaults to pdf.herp.app). */
     appName?: string;
@@ -32,6 +39,8 @@ interface PreviewResponse {
     letterhead?: string;
     /** Why a named letterhead is missing. */
     warning?: string;
+    /** What the block registry finds wrong with the template. */
+    issues?: string[];
 }
 
 const DEFAULT_APP = "pdf.herp.app";
@@ -184,6 +193,12 @@ export default function DocumentPreview(props: Props) {
         <Stack spacing={1}>
             {error && <Alert severity="error"><T>{error}</T></Alert>}
             {preview?.warning && <Alert severity="warning"><T>{preview.warning}</T></Alert>}
+            {preview?.issues && preview.issues.length > 0 && (
+                // One fixed sentence to translate; the findings go in untranslated.
+                <Alert severity="warning">
+                    <T replace={{ "%issues%": preview.issues.join("; ") }}>The template has issues: %issues%.</T>
+                </Alert>
+            )}
             {!error && html === null && (
                 <Box sx={{ display: "flex", justifyContent: "center", py: 4 }}><CircularProgress size={28} /></Box>
             )}

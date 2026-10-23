@@ -1,32 +1,37 @@
 import type {
+    BlockRenderers,
     Bound,
     Fallback,
     IAddressBlock,
+    IBindScope,
     ICellImage,
     ICellPart,
     IBlock,
     IColumnsBlock,
+    IFormatting,
     IImageBlock,
-    IPageSetup,
-    IPdfTemplate,
     ISlotOverrides,
     ISpacerBlock,
     IStyleToken,
     ITableBlock,
     ITextBlock,
     ITotalsBlock,
-} from "./types.js";
-import type { IBindScope, IFormatting } from "./bind.js";
-import { bind, bindInline, boundOrOverride, fallbacksOf, rowPrefix, rowsOf } from "./bind.js";
+} from "herp-blocks";
+import type { IPageSetup, IPdfTemplate } from "./types.js";
+import { bind, bindInline, boundOrOverride, fallbacksOf, renderBlock, rowPrefix, rowsOf } from "herp-blocks";
 
 /**
- * Renders a template to ONE html document — the same html the preview shows
- * and Chrome prints, so what an editor sees is what the pdf contains.
+ * @file The PDF app's renderer of the shared block model (herp-blocks): renders
+ * a template to ONE html document — the same html the preview shows and Chrome
+ * prints, so what an editor sees is what the pdf contains.
  *
  * Pagination is left to the browser on purpose: a positions table that grows
  * past the page, a repeated table header and a totals block that follows the
  * table are exactly what flow layout does well, and what coordinate-based
  * engines make hard.
+ *
+ * The block renderers form one map typed by the registry's "pdf" target: a
+ * block that gains the target fails this file's compile until it is drawn here.
  */
 
 export interface IRenderOptions {
@@ -70,16 +75,19 @@ function styleDeclaration(token: IStyleToken | undefined): string {
     if (token.bold) parts.push("font-weight:600");
     if (token.italic) parts.push("font-style:italic");
     if (token.color) parts.push(`color:${token.color}`);
+    if (token.background) parts.push(`background-color:${token.background}`);
     if (token.align) parts.push(`text-align:${token.align}`);
     if (token.spacing !== undefined) parts.push(`margin-bottom:${token.spacing}mm`);
     return parts.join(";");
 }
 
-/** The class/style attributes of a block. */
-function attributes(block: IBlock, styles: Record<string, IStyleToken>): string {
+/** The class/style attributes of a block; `own` is a declaration of the block itself (a spacer's height), first in the one style attribute. */
+function attributes(block: IBlock, styles: Record<string, IStyleToken>, own = ""): string {
     const classes = ["block", `block-${block.type}`];
     if (block.className) classes.push(block.className);
-    const declaration = styleDeclaration(block.style ? styles[block.style] : undefined);
+    const declaration = [own, styleDeclaration(block.style ? styles[block.style] : undefined)]
+        .filter((part) => part.length > 0)
+        .join(";");
     return ` class="${escapeHtml(classes.join(" "))}"${declaration ? ` style="${escapeHtml(declaration)}"` : ""}`;
 }
 
@@ -112,6 +120,16 @@ class Renderer {
     private readonly _overrides: ISlotOverrides;
 
     private readonly _formatting: IFormatting;
+
+    private readonly _renderers = {
+        text: (block, scope) => this._text(block, scope),
+        address: (block, scope) => this._address(block, scope),
+        table: (block, scope) => this._table(block, scope),
+        totals: (block, scope) => this._totals(block, scope),
+        image: (block, scope) => this._image(block, scope),
+        spacer: (block) => this._spacer(block),
+        columns: (block, scope) => this._columns(block, scope),
+    } satisfies BlockRenderers<"pdf", [IBindScope], string | Promise<string>>;
 
     constructor(private readonly _template: IPdfTemplate, private readonly _options: IRenderOptions) {
         this._styles = _template.styles ?? {};
@@ -204,22 +222,9 @@ ${body}
     }
 
 
+    /** One block through its renderer; a block type the PDF does not render throws (see renderBlock). */
     private async _block(block: IBlock, scope: IBindScope): Promise<string> {
-        switch (block.type) {
-            case "text": return this._text(block, scope);
-            case "address": return this._address(block, scope);
-            case "table": return await this._table(block, scope);
-            case "totals": return this._totals(block, scope);
-            case "image": return this._image(block, scope);
-            case "spacer": return this._spacer(block);
-            case "columns": return this._columns(block, scope);
-            default: {
-                // An unknown block type is an authoring or version mismatch —
-                // it must be visible, not silently dropped from a document.
-                const unknown = block as { type?: unknown };
-                throw new Error(`Unknown template block type "${String(unknown.type)}"`);
-            }
-        }
+        return renderBlock("pdf", this._renderers, block, scope);
     }
 
 
@@ -335,7 +340,7 @@ ${body}
 
 
     private _spacer(block: ISpacerBlock): string {
-        return `<div class="block block-spacer" style="height:${block.height}mm"></div>`;
+        return `<div${attributes(block, this._styles, `height:${block.height}mm`)}></div>`;
     }
 
 

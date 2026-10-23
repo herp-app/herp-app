@@ -559,12 +559,12 @@ importers:
       herp-app:
         specifier: workspace:*
         version: link:../../../packages/herp-app
+      herp-blocks:
+        specifier: workspace:*
+        version: link:../../../packages/herp-blocks
       herp-connect:
         specifier: workspace:*
         version: link:../../../packages/herp-connect
-      herp-expressions:
-        specifier: workspace:*
-        version: link:../../../packages/herp-expressions
       herp-types:
         specifier: workspace:*
         version: link:../../../packages/herp-types
