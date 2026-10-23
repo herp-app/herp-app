@@ -1,0 +1,29 @@
+{
+    "name": "herp-app-email",
+    "version": "0.0.1",
+    "description": "Mailboxes, mails and threads in herp; renders block-document templates to e-mails with react-email.",
+    "type": "module",
+    "private": true,
+    "scripts": {
+        "build": "tsc -p tsconfig.json",
+        "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
+        "type-check": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.jest.json --noEmit"
+    },
+    "author": "Johannes Hoffmann",
+    "license": "",
+    "devDependencies": {
+        "@jest/globals": "^30.4.1",
+        "@types/jest": "^30.0.0",
+        "@types/node": "^24.1.0",
+        "@types/react": "^18.3.15",
+        "jest": "^30.2.0",
+        "ts-jest": "^29.4.0",
+        "typescript": "~5.9.2"
+    },
+    "dependencies": {
+        "herp-blocks": "workspace:*",
+        "react": "^18.3.1",
+        "react-dom": "^18.3.1",
+        "react-email": "^6.11.3"
+    }
+}
