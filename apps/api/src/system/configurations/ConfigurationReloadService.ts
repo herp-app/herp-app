@@ -2,6 +2,11 @@ import ConfigurationService from './ConfigurationService.js';
 import { consoleError, consoleLog } from '../utils/helper.js';
 
 /**
+ * @file Re-read the configuration files and rebuild every registry built from them, in bootstrap
+ * order — what an app installation and a hand edit of the yml tree call.
+ */
+
+/**
  * Bring the running process back in line with the configuration files.
  *
  * The core reads the yml tree exactly once, at boot: `ConfigurationService.loadConfigurations()`
@@ -128,8 +133,14 @@ class ConfigurationReloadService {
             { name: 'views', reload: () => ViewService.getInstance().reload() },
         ];
 
+        // The Resolver cache has no expiry and still holds the instances of the registries being
+        // replaced. Dropped before each registry, because a registry rebuilds from the ones before it
+        // through the Resolver (the content schemas resolve their entity's fields).
+        const { default: Resolver } = await import('../resolver/Resolver.js');
+
         const failed: Array<string> = [];
         for (const registry of registries) {
+            Resolver.clearCache();
             try {
                 await registry.reload();
             } catch (e) {
@@ -139,6 +150,10 @@ class ConfigurationReloadService {
                 consoleError(`Reloading the ${registry.name} failed, they stay as they were`, e);
             }
         }
+
+        // And once more after the last one: whatever was resolved during the loop may predate a
+        // registry rebuilt after it, and every resolve would keep answering with it.
+        Resolver.clearCache();
 
         consoleLog(
             `Reloaded the configuration in ${Date.now() - started}ms`
