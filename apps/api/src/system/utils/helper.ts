@@ -61,6 +61,12 @@ export function hidOf(value: unknown): string {
     if (value instanceof HerpId) {
         return value.toString();
     }
+    // A populated record or a BaseCollection carries its hid in `_hid`, possibly as a HerpId,
+    // which getHid does not know: unwrap here so the HerpId case applies at every level.
+    const nested = value !== null && typeof value === "object" ? (value as { _hid?: unknown })._hid : undefined;
+    if (nested !== undefined && nested !== value) {
+        return hidOf(nested);
+    }
     return getHid(value);
 }
 

@@ -15,7 +15,7 @@ import BundleService from "../system/bundles/BundleService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import PermissionError from "../system/permissions/PermissionError.js";
-import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
+import { ENTITY_STRUCTURE_ACTIONS, userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
@@ -24,7 +24,8 @@ import ContentResolver from "./ContentResolver.js";
 
 /**
  * @file Timeline resolver: config CRUD on timeline documents and the permission-filtered feed of a
- * record, both gated on read access to the content of the timeline's target entity.
+ * record, gated on the content of the timeline's target entity (config reads on read, create or
+ * update, the feed on read).
  */
 
 const TIMELINE_SCHEMA = "Timeline";
@@ -77,10 +78,10 @@ class TimelineResolver {
             ? FilterService.getInstance().getFilterSchema(new TimelineSchema()).build(filter)
             : undefined;
         // Couple the config read to its target entity — a timeline config exposes
-        // the entity's field structure, so only surface it to users who may read
-        // that entity's content.
+        // the entity's field structure, so only surface it to users with a content
+        // right (read, create or update) on that entity, as for its forms.
         return TimelineConfigService.getInstance().getTimelines({ filter: built }).data
-            .filter(t => userHasEntityContentAccess(t.values.target, roles, ["read"], subjectOf(user)))
+            .filter(t => userHasEntityContentAccess(t.values.target, roles, ENTITY_STRUCTURE_ACTIONS, subjectOf(user)))
             .map(t => t.cloneValues());
     }
 
@@ -91,7 +92,7 @@ class TimelineResolver {
             return undefined;
         }
         const roles = await user.getRoles();
-        if (!userHasEntityContentAccess(timeline.values.target, roles, ["read"], subjectOf(user))) {
+        if (!userHasEntityContentAccess(timeline.values.target, roles, ENTITY_STRUCTURE_ACTIONS, subjectOf(user))) {
             throw new PermissionError(PermissionService.getInstance().createPermission({
                 label: "Read a Timeline", type: "allow", schema: TIMELINE_SCHEMA, actions: ["read"],
             }));

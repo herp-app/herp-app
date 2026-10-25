@@ -1,5 +1,6 @@
 import { jest } from '@jest/globals';
 import type { IEntity } from "../system/entities/Entity.js";
+import type { IBundle } from "../system/bundles/Bundle.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import EntityResolver from "./EntityResolver.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
@@ -7,6 +8,12 @@ import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import SocketService from "../api/websocket/SocketService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
+
+/**
+ * @file Unit tests of EntityResolver: listing and reading entity configs (gated on the Entity
+ * permission and on a content right — read, create or update — on the entity), creating and
+ * updating them.
+ */
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 
@@ -17,10 +24,13 @@ describe("Test EntityResolver", () => {
 
     const test = new TestSetup();
 
-    let entity;
+    let entity: IEntity;
+    let bundle: IBundle;
+    /** The content permission schema of the test entity: reading its config requires read on it. */
+    const contentSchema = () => `Content__${bundle.name}__${entity.name}`;
 
     beforeAll(async () => {
-        const bundle = ConfigurationGenerator.bundles.bundle();
+        bundle = ConfigurationGenerator.bundles.bundle();
         entity = ConfigurationGenerator.entities.entity({
             fields: [{...ConfigurationGenerator.fields.fieldString(), name: "text"}],
             numberOfFields: 0,
@@ -57,10 +67,37 @@ describe("Test EntityResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Entity", ["read"]),
                 ContentGenerator.users.permission("Bundle", ["read"]),
+                ContentGenerator.users.permission(contentSchema(), ["read"]),
             ]));
             const entities = await EntityResolver.getInstance().getEntities({user});
             const entitiesList = entities.data.filter(item => item.bundle.toString() === entity.bundle.toString());
            expect(entitiesList.length).toBe(1);
+        });
+
+
+        // The gate once got the entity's hid as a HerpId instance, read no hid out of it and let
+        // every Entity reader through.
+        it("should leave out Entities whose content the user may not read", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Entity", ["read"]),
+                ContentGenerator.users.permission("Bundle", ["read"]),
+            ]));
+            const entities = await EntityResolver.getInstance().getEntities({user});
+            const entitiesList = entities.data.filter(item => item.bundle.toString() === entity.bundle.toString());
+            expect(entitiesList.length).toBe(0);
+        });
+
+
+        // A create-only ("submit") role fills a form of the entity and needs its structure.
+        it("should list an Entity the user may only create records of", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Entity", ["read"]),
+                ContentGenerator.users.permission("Bundle", ["read"]),
+                ContentGenerator.users.permission(contentSchema(), ["create"]),
+            ]));
+            const entities = await EntityResolver.getInstance().getEntities({user});
+            const entitiesList = entities.data.filter(item => item.bundle.toString() === entity.bundle.toString());
+            expect(entitiesList.map(item => item.name)).toEqual([entity.name]);
         });
     
     
@@ -84,9 +121,44 @@ describe("Test EntityResolver", () => {
         it("should get a Entity with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Entity", ["read"]),
+                ContentGenerator.users.permission(contentSchema(), ["read"]),
             ]));
-            const fetchedEntity = await EntityResolver.getInstance().getEntityById(entity._hid, user);
+            const fetchedEntity = await EntityResolver.getInstance().getEntityById(entity._hid.toString(), user);
            expect(fetchedEntity.name).toBe(entity.name);
+        });
+
+
+        it("should refuse an Entity whose content the user may not read", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Entity", ["read"]),
+            ]));
+            await expect(EntityResolver.getInstance().getEntityById(entity._hid.toString(), user))
+                .rejects.toBeInstanceOf(PermissionError);
+        });
+
+
+        it("should get the Entity for a user who may only create or only update its records", async () => {
+            for (const action of ["create", "update"]) {
+                const user = test.createUser(ContentGenerator.users.user([
+                    ContentGenerator.users.permission("Entity", ["read"]),
+                    ContentGenerator.users.permission(contentSchema(), [action]),
+                ]));
+                const byId = await EntityResolver.getInstance().getEntityById(entity._hid.toString(), user);
+                const byName = await EntityResolver.getInstance().getEntityByBundleByName(bundle.name, entity.name, user);
+                expect([action, byId?.name, byName?.name]).toEqual([action, entity.name, entity.name]);
+            }
+        });
+
+
+        it("should refuse the Entity with a content right other than read, create or update", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Entity", ["read"]),
+                ContentGenerator.users.permission(contentSchema(), ["delete"]),
+            ]));
+            await expect(EntityResolver.getInstance().getEntityById(entity._hid.toString(), user))
+                .rejects.toBeInstanceOf(PermissionError);
+            await expect(EntityResolver.getInstance().getEntityByBundleByName(bundle.name, entity.name, user))
+                .rejects.toBeInstanceOf(PermissionError);
         });
     
     
@@ -97,7 +169,7 @@ describe("Test EntityResolver", () => {
 
             expect.assertions(1);
             try {
-                await EntityResolver.getInstance().getEntityById(entity._hid, user);
+                await EntityResolver.getInstance().getEntityById(entity._hid.toString(), user);
             } catch (e) {
                 expect(e).toBeInstanceOf(PermissionError);
             }
@@ -169,7 +241,7 @@ describe("Test EntityResolver", () => {
                 label: "My Entity",
             };
 
-            const updatedEntity = await EntityResolver.getInstance().updateEntity(entity._hid, updateEntity, user);
+            const updatedEntity = await EntityResolver.getInstance().updateEntity(entity._hid.toString(), updateEntity, user);
 
             const expectedEntity = JSON.parse(JSON.stringify(entity));
             // persisted entities normalize `fields` to hid strings
@@ -192,7 +264,7 @@ describe("Test EntityResolver", () => {
                 description: "my description",
             };
     
-            const updatedEntity = await EntityResolver.getInstance().updateEntity(entity._hid, newEntity, user);
+            const updatedEntity = await EntityResolver.getInstance().updateEntity(entity._hid.toString(), newEntity, user);
            expect(updatedEntity.label).toBe("My Entity");
            expect(updatedEntity.description).toBe("my description");
         });
@@ -210,7 +282,7 @@ describe("Test EntityResolver", () => {
                 bundle: "myEntity",
             };
     
-            const updatedEntity = await EntityResolver.getInstance().updateEntity(entity._hid, newEntity, user);
+            const updatedEntity = await EntityResolver.getInstance().updateEntity(entity._hid.toString(), newEntity, user);
             expect(updatedEntity.name).toBeUndefined();
             expect(updatedEntity.label).toBe("My new Entity");
         });

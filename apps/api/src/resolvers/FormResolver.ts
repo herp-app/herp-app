@@ -17,11 +17,13 @@ import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
-import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
+import { ENTITY_STRUCTURE_ACTIONS, userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
 
-/** A form serves create + edit, so any of these content rights justifies reading it. */
-const FORM_CONTENT_ACTIONS = ["read", "create", "update"];
+/**
+ * @file Form resolver: listing, reading, creating and updating form configs, gated on the Form
+ * permission and, for reads, on a content right (read, create or update) on the form's entity.
+ */
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -127,7 +129,7 @@ class FormResolver {
         const forms = FormService.getInstance().getForms({filter, limit, skip, sort});
         // Drop forms whose entity the user has no content right on, so a list read
         // does not leak the existence/structure of configs they can't use.
-        const accessibleForms = forms.data.filter(item => userHasEntityContentAccess(item.entity, roles, FORM_CONTENT_ACTIONS, subjectOf(user)));
+        const accessibleForms = forms.data.filter(item => userHasEntityContentAccess(item.entity, roles, ENTITY_STRUCTURE_ACTIONS, subjectOf(user)));
         const formsList = await Promise.all(accessibleForms.map(async item => await this._populate({data: item})));
 
         return {
@@ -159,7 +161,7 @@ class FormResolver {
         // Couple config read to the underlying entity: reading a form's fields
         // requires a content right (read/create/update) on its entity, so the
         // structure of a form for an entity the user cannot touch stays hidden.
-        if (!userHasEntityContentAccess(form.entity, roles, FORM_CONTENT_ACTIONS, subjectOf(user))) {
+        if (!userHasEntityContentAccess(form.entity, roles, ENTITY_STRUCTURE_ACTIONS, subjectOf(user))) {
             throw new PermissionError(permissionRead);
         }
 
