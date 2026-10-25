@@ -6,6 +6,11 @@ import type { ISchema } from "../schemas/ISchema.js";
 import ContentSchema from "./ContentSchema.js";
 import ContentService from "./ContentService.js";
 
+/**
+ * @file Unit tests of ContentService: creating, loading, listing, updating and deleting content of
+ * a generated entity (authored by a system user).
+ */
+
 
 describe("Content App Tests", () => {
 
@@ -39,8 +44,8 @@ describe("Content App Tests", () => {
     });
 
     const systemFieldsValues = {
-        createdBy: "Content__bundle__entity.60225da27a5b7d4bff0bf776",
-        updatedBy: "Content__bundle__entity.60225da27a5b7d4bff0bf776",
+        createdBy: "Content__system__users.60225da27a5b7d4bff0bf776",
+        updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776",
         createdAt: new Date(),
         updatedAt: new Date(),
         // Inline ContentSchemas built for unregistered entities default to

@@ -8,7 +8,18 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import type { IValues } from '../BaseCollection.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldReference, { type IFieldReference } from './FieldReference.js';
+import FieldMultiple from './FieldMultiple.js';
+import FieldKeyValue from './FieldKeyValue.js';
 import Resolver from '../../resolver/Resolver.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
+
+/**
+ * @file Unit tests of FieldReference: validation of hid strings, bare ObjectIds and populated
+ * records, the report (not yet refusal) of a value of another type than the referenced one (one per
+ * list or map, capped in length), defaults, protection, forbidden fields and the Resolver priming of
+ * a populated value.
+ */
 
 describe('FieldReference Tests', () => {
     const mockId = generateNewId('Entity').toString();
@@ -62,6 +73,211 @@ describe('FieldReference Tests', () => {
         // A plain label stored in a reference used to escape as a BSONError.
         expect(() => field.validate({validationMode: ValidationMode.create}, 'sale')).toThrow(/"sale" is not a valid reference id/);
         expect(() => field.validate({validationMode: ValidationMode.create}, 'Entity.not-hex')).toThrow(/not a valid reference id/);
+    });
+
+    // A value of another type is reported, not refused, until the known writers of such values are
+    // fixed; it is taken as it always was (see the @file comment of FieldReference).
+    describe('a value of another type than the referenced one', () => {
+        const order = 'Content__his__order.5e46457051e6aab371ec6667';
+        const orderAsEntity = 'Entity.5e46457051e6aab371ec6667';
+        let log: jest.SpiedFunction<SystemLogMessageService["log"]>;
+        let primeRaw: jest.SpiedFunction<typeof Resolver.primeRaw>;
+
+        beforeEach(() => {
+            log = jest.spyOn(SystemLogMessageService.getInstance(), 'log').mockImplementation(options => ({
+                id: 'log', timestamp: '', category: 'data', readableOnUi: false, ...options,
+            }));
+            primeRaw = jest.spyOn(Resolver, 'primeRaw').mockImplementation(() => undefined);
+        });
+        afterEach(() => {
+            log.mockRestore();
+            primeRaw.mockRestore();
+        });
+
+        it('takes a hid string into the field\'s type as before and reports it once', () => {
+            const field = new FieldReference(fieldConfiguration);
+            field.setPath(['foreignString']);
+
+            expect(field.validate({validationMode: ValidationMode.create}, order)).toBe(orderAsEntity);
+            expect(field.validate({validationMode: ValidationMode.update}, order, mockId)).toBe(orderAsEntity);
+            // Another instance of the same field (a rebuilt schema) shares the report.
+            const rebuilt = new FieldReference(fieldConfiguration);
+            rebuilt.setPath(['foreignString']);
+            expect(rebuilt.validate({validationMode: ValidationMode.create}, order)).toBe(orderAsEntity);
+
+            expect(log).toHaveBeenCalledTimes(1);
+            expect(log.mock.calls[0][0]).toMatchObject({ variant: 'warning', category: 'data', source: 'server', readableOnUi: false });
+            expect(log.mock.calls[0][0].message).toContain('[foreignString] references Entity');
+            expect(log.mock.calls[0][0].message).toContain(`"${order}" of Content__his__order`);
+            expect(log.mock.calls[0][0].message).toContain(`stored as "${orderAsEntity}"`);
+        });
+
+        it('reports each foreign type of a path once', () => {
+            const field = new FieldReference(fieldConfiguration);
+            field.setPath(['foreignTypes']);
+
+            field.validate({validationMode: ValidationMode.create}, order);
+            field.validate({validationMode: ValidationMode.create}, 'Content__his__customer.5e46457051e6aab371ec6667');
+            field.validate({validationMode: ValidationMode.create}, 'Content__his__customer.5e46457051e6aab371ec7777');
+
+            expect(log).toHaveBeenCalledTimes(2);
+            expect(log.mock.calls[1][0].message).toContain('of Content__his__customer');
+        });
+
+        it('takes a HerpId into the field\'s type as before and reports it', () => {
+            const field = new FieldReference(fieldConfiguration);
+            field.setPath(['foreignHerpId']);
+
+            expect(field.validate({validationMode: ValidationMode.create}, new HerpId(order))).toBe(orderAsEntity);
+            expect(log).toHaveBeenCalledTimes(1);
+            expect(log.mock.calls[0][0].message).toContain('[foreignHerpId]');
+        });
+
+        // A list stamps each item's position into the path; one list of foreign hids is one report,
+        // not one per item — a long list would otherwise use up the bound for every other field.
+        it('reports the items of a list once, whatever their position', () => {
+            const field = new FieldMultiple({
+                type: 'field',
+                name: 'lines',
+                bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                fieldType: 'multiple',
+                label: 'Lines',
+                items: { ...fieldConfiguration, name: 'line' },
+            });
+            field.setPath(['foreignLines']);
+
+            expect(field.validate({validationMode: ValidationMode.create}, [order, order, order])).toEqual([orderAsEntity, orderAsEntity, orderAsEntity]);
+
+            expect(log).toHaveBeenCalledTimes(1);
+            expect(log.mock.calls[0][0].message).toContain('[foreignLines.0] references Entity');
+        });
+
+        // A key-value field stamps each entry's KEY into the path; one map of foreign hids is one
+        // report, not one per key — on create and on update, directly or in a document of an entry.
+        it('reports the entries of a key-value map once, whatever their key', () => {
+            const keys = Array.from({ length: 20 }, (_, index) => `key${index}`);
+            const map = new FieldKeyValue({
+                type: 'field',
+                name: 'byKey',
+                bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                fieldType: 'keyValue',
+                label: 'By key',
+                items: { ...fieldConfiguration, name: 'entry' },
+            });
+            map.setPath(['foreignMap']);
+
+            expect(map.validate({validationMode: ValidationMode.create}, Object.fromEntries(keys.map(key => [key, order]))))
+                .toEqual(Object.fromEntries(keys.map(key => [key, orderAsEntity])));
+            expect(map.validate({validationMode: ValidationMode.update}, { extra: order }, { key0: mockId }))
+                .toEqual({ key0: mockId, extra: orderAsEntity });
+
+            const documents = new FieldKeyValue({
+                type: 'field',
+                name: 'documentsByKey',
+                bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                fieldType: 'keyValue',
+                label: 'Documents by key',
+                items: {
+                    type: 'field',
+                    name: 'entry',
+                    bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                    fieldType: 'document',
+                    label: 'Entry',
+                    fields: { target: { ...fieldConfiguration, name: 'target' } },
+                },
+            });
+            documents.setPath(['foreignDocuments']);
+            documents.validate({validationMode: ValidationMode.create}, Object.fromEntries(keys.map(key => [key, { target: order }])));
+
+            expect(log).toHaveBeenCalledTimes(2);
+            expect(log.mock.calls[0][0].message).toContain('[foreignMap.key0] references Entity');
+            expect(log.mock.calls[1][0].message).toContain('[foreignDocuments.key0.target] references Entity');
+        });
+
+        // Only the segment a key-value field puts after its own path is a key: sibling fields of a
+        // document keep their own reports, also next to a map.
+        it('keeps ordinary field names apart while folding map keys', () => {
+            for (const name of ['first', 'second']) {
+                const field = new FieldReference(fieldConfiguration);
+                field.setPath(['foreignNested', name]);
+                field.validate({validationMode: ValidationMode.create}, order);
+            }
+            const map = new FieldKeyValue({
+                type: 'field',
+                name: 'third',
+                bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                fieldType: 'keyValue',
+                label: 'Third',
+                items: { ...fieldConfiguration, name: 'entry' },
+            });
+            map.setPath(['foreignNested', 'third']);
+            map.validate({validationMode: ValidationMode.create}, { x: order, y: order, z: order });
+
+            expect(log.mock.calls.map(([options]) => options.message.match(/\[([^\]]+)\]/)?.[1]))
+                .toEqual(['foreignNested.first', 'foreignNested.second', 'foreignNested.third.x']);
+        });
+
+        // A populated record's `_hid` is whatever the writer sent: a huge one must neither bloat the
+        // process-wide set of reports nor the system log.
+        it('caps an oversized hid in the report and in what it remembers', () => {
+            const field = new FieldReference(fieldConfiguration);
+            field.setPath(['foreignHuge']);
+            const hugeType = `Content__his__${'x'.repeat(100_000)}`;
+            const huge = `${hugeType}.5e46457051e6aab371ec6667`;
+
+            // The value is taken as before; only the report is capped.
+            expect(field.validate({validationMode: ValidationMode.create}, { _hid: huge, title: 'Huge' })).toBe(huge);
+            expect(field.validate({validationMode: ValidationMode.create}, huge)).toBe(orderAsEntity);
+
+            expect(log).toHaveBeenCalledTimes(1);
+            const message = log.mock.calls[0][0].message;
+            expect(message.length).toBeLessThan(2_000);
+            expect(message).toContain('[foreignHuge] references Entity, but was given "Content__his__xxx');
+            expect(message).toContain('…');
+            const remembered = (FieldReference as unknown as { _reportedForeignTypes: Set<string> })._reportedForeignTypes;
+            expect(Math.max(...[...remembered].map(key => key.length))).toBeLessThan(2_000);
+        });
+
+        it('keeps the hid of a populated record as before, reports it and does not prime it', () => {
+            const field = new FieldReference(fieldConfiguration);
+            field.setPath(['foreignRecord']);
+            const record: IValues = { _hid: order, title: 'Order' };
+
+            expect(field.validate({validationMode: ValidationMode.create}, record)).toBe(order);
+            expect(field.validate({validationMode: ValidationMode.create}, record)).toBe(order);
+
+            expect(primeRaw).not.toHaveBeenCalled();
+            expect(log).toHaveBeenCalledTimes(1);
+            expect(log.mock.calls[0][0].message).toContain(`[foreignRecord] references Entity, but was given "${order}"`);
+        });
+
+        // A read takes back what is stored; a stale prefix (an entity renamed since the write) is
+        // nothing its reader can fix, and every read of it would report again.
+        it('does not report on a read, and still does not prime a record of another type', () => {
+            const field = new FieldReference(fieldConfiguration);
+            field.setPath(['foreignRead']);
+
+            for (const validationMode of [ValidationMode.read, ValidationMode.saveLoad, ValidationMode.saveRead]) {
+                expect(field.validate({validationMode}, order)).toBe(orderAsEntity);
+                expect(field.validate({validationMode}, { _hid: order, title: 'Order' })).toBe(order);
+            }
+
+            expect(primeRaw).not.toHaveBeenCalled();
+            expect(log).not.toHaveBeenCalled();
+        });
+
+        it('takes a populated record, a HerpId and a hid of its type and a bare ObjectId unchanged', () => {
+            const field = new FieldReference(fieldConfiguration);
+            const record: IValues = { _hid: mockId, name: 'entity' };
+
+            expect(field.validate({validationMode: ValidationMode.create}, record)).toBe(mockId);
+            expect(field.validate({validationMode: ValidationMode.create}, new HerpId(mockId))).toBe(mockId);
+            expect(field.validate({validationMode: ValidationMode.create}, mockId)).toBe(mockId);
+            expect(field.validate({validationMode: ValidationMode.create}, mockId.split('.')[1])).toBe(mockId);
+
+            expect(primeRaw).toHaveBeenCalledWith(mockId, record);
+            expect(log).not.toHaveBeenCalled();
+        });
     });
 
     it('should validate optional data', async () => {
@@ -160,7 +376,7 @@ describe('FieldReference Tests', () => {
             description: 'My custom description of this field',
             optional: false,
             reference: {
-                type: 'Content__tasks__task.5e46457051e6aab371ec6667',
+                type: 'Content__tasks__task',
             },
         };
 
@@ -171,8 +387,8 @@ describe('FieldReference Tests', () => {
             ...systemFieldsValues,
         };
 
-        let tasksTaskSchema;
-        let tasksTaskContent;
+        let tasksTaskSchema: ContentSchema;
+        let tasksTaskContent: Content;
 
     
         beforeAll(async () => {
@@ -181,7 +397,7 @@ describe('FieldReference Tests', () => {
             tasksTaskSchema = new ContentSchema({
                 title: { type: "field", name: "title", bundle: taskBundle._hid.toString(), fieldType: "string", label: "Title"},
                 done: { type: "field", name: "done", bundle: taskBundle._hid.toString(), fieldType: "boolean", label: "Done"},
-            }, taskBundle._hid.toString(), "task");
+            }, taskBundle.name, "task");
 
             tasksTaskContent = tasksTaskSchema.build(task);
         });
@@ -246,6 +462,25 @@ describe('FieldReference Tests', () => {
         const valid = field.validate({validationMode: ValidationMode.update}, "Content_tasks_task.5e46457051e6aab371ec8888", "Content_tasks_task.5e46457051e6aab371ec6667");
 
         expect(valid.toString()).toBe("Content_tasks_task.5e46457051e6aab371ec6667");
+    });
+
+    // Last on purpose: it fills the process-wide set of reports, so no later test could report.
+    it("stops reporting foreign types after a bounded number of them", () => {
+        const log = jest.spyOn(SystemLogMessageService.getInstance(), 'log').mockImplementation(options => ({
+            id: 'log', timestamp: '', category: 'data', readableOnUi: false, ...options,
+        }));
+        const field = new FieldReference(fieldConfiguration);
+
+        for (let i = 0; i < 500; i++) {
+            // Distinct fields: a numeric segment is a list position and would share one report.
+            field.setPath(['bulk', `field${i}`]);
+            field.validate({validationMode: ValidationMode.create}, 'Content__his__order.5e46457051e6aab371ec6667');
+        }
+
+        expect(log.mock.calls.length).toBeGreaterThan(0);
+        expect(log.mock.calls.length).toBeLessThan(500);
+        expect(log.mock.calls[log.mock.calls.length - 1][0].message).toContain('Further mismatches are not reported until the next restart.');
+        log.mockRestore();
     });
 
 });

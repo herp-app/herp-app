@@ -7,6 +7,11 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type Schema from "./Schema.js";
 import SchemaCache from "./SchemaCache.js";
 
+/**
+ * @file Schema and validation contracts of the api core: validation modes, the options a schema
+ * build hands to every field, field paths and the asynchronous field preparation pass.
+ */
+
 export enum ValidationMode {
     update = "UPDATE",
     create = "CREATE",
@@ -23,6 +28,13 @@ export interface ISchemaValidationOptions {
     resolverContext?: ResolverContext;
     /** Results of `Schema.prepare` — see IFieldWithPreparation. */
     prepared?: PreparedFieldValues;
+    /**
+     * Paths of the key-value fields the validated value sits in, outermost first. The segment
+     * right after each is an entry key, not a field name. Set by FieldKeyValue for its entries;
+     * read where path-keyed bookkeeping folds the entries of one map together (the foreign-type
+     * report of FieldReference).
+     */
+    keyValuePaths?: ReadonlyArray<FieldPath>;
 }
 
 export interface IValidationOptions extends ISchemaValidationOptions {

@@ -9,6 +9,11 @@ import TestSetup from "../../../test/TestSetup.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
 
+/**
+ * @file Unit tests of PersonaService: loading, creating and updating personas (each pointing at a
+ * primary menu).
+ */
+
 // @ts-ignore
 PersonaService.getInstance = jest.fn().mockImplementation(() => { return new PersonaService(); });
 
@@ -160,7 +165,7 @@ describe("Persona App Tests", () => {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             icon: "home",
             color: "primary",
-            primaryMenu: "Persona.5e464570b8bb5fe826741c97",
+            primaryMenu: "Menu.5e464570b8bb5fe826741c97",
         });
 
         expect(newPersona.name).toBe("foo2");
@@ -183,7 +188,7 @@ describe("Persona App Tests", () => {
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 icon: "home",
                 color: "primary",
-                primaryMenu: "Persona.5e464570b8bb5fe826741c97",
+                primaryMenu: "Menu.5e464570b8bb5fe826741c97",
             });
         } catch (e) {
             expect(e instanceof Error).toBeTruthy();
@@ -205,7 +210,7 @@ describe("Persona App Tests", () => {
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 icon: "home",
                 color: "primary",
-                primaryMenu: "Persona.5e464570b8bb5fe826741c97",
+                primaryMenu: "Menu.5e464570b8bb5fe826741c97",
             }
         );
 
@@ -231,7 +236,7 @@ describe("Persona App Tests", () => {
                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                     icon: "home",
                     color: "primary",
-                    primaryMenu: "Persona.5e464570b8bb5fe826741c97",
+                    primaryMenu: "Menu.5e464570b8bb5fe826741c97",
                 }
             );
         } catch (e) {

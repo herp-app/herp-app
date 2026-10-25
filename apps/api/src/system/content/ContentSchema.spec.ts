@@ -5,6 +5,11 @@ import type { ISchema } from "../schemas/ISchema.js";
 import Content from "./Content.js";
 import ContentSchema from "./ContentSchema.js";
 
+/**
+ * @file Unit tests of ContentSchema: building content values with the system fields (authored by
+ * a system user).
+ */
+
 jest.useFakeTimers();
 
 describe("ContentSchema Tests", () => {
@@ -43,8 +48,8 @@ describe("ContentSchema Tests", () => {
     it("should build valid data", async () => {
         const values: IValues = {
            text: "test",
-           createdBy: "Content__bundle__entity.60225da27a5b7d4bff0bf776",
-           updatedBy: "Content__bundle__entity.60225da27a5b7d4bff0bf776",
+           createdBy: "Content__system__users.60225da27a5b7d4bff0bf776",
+           updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776",
            createdAt: new Date(),
            updatedAt: new Date(),
            // Unregistered entity ("system/bundle") defaults to tenant-scoped.
