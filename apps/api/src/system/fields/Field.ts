@@ -1,12 +1,19 @@
 import type { FieldPath, FieldPosition, IValidationOptions } from "../schemas/ISchema.js";
 import type { IField as IFieldBase, IFieldExpressions, IFieldOptions, Hid } from "herp-types";
 import type { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers.js";
+import { hidPattern } from "herp-types";
 import Joi from "joi";
 import { StorageTypes } from "../../adapters/MongoAdapter.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import BaseCollection from "./BaseCollection.js";
 import SchemaBase from "../schemas/SchemaBase.js";
 import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "./systemFieldWidgets.js";
+
+/**
+ * @file The abstract base of every field type: the configuration all fields share (bundle, name,
+ * label, optional/protected/forbidden/sensitive, default widgets, unique/index, expressions), its Joi
+ * schema, and the field's path inside its schema.
+ */
 
 export interface IField<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
     bundle: string | Hid<"Bundle">;
@@ -93,8 +100,8 @@ export default abstract class Field extends BaseCollection {
         sensitive: Joi.boolean().optional().label("Sensitive").description("The value is a credential: it is stored and set as usual, but no read hands it out, not even to administrators"),
         defaultValue: Joi.string().optional().label("Default Value"),
         options: Field.schemaOptions,
-        defaultInputWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default Input Widget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
-        defaultDisplayWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default DisplayWidget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
+        defaultInputWidget: Joi.string().pattern(hidPattern("FieldWidget")).optional().label("Default Input Widget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
+        defaultDisplayWidget: Joi.string().pattern(hidPattern("FieldWidget")).optional().label("Default DisplayWidget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
         unique: Joi.boolean().optional().label("Unique Values"),
         index: Joi.boolean().optional().label("Index")
             .description("Create a storage index for exact lookups on this field (sync keys, codes, references)"),
