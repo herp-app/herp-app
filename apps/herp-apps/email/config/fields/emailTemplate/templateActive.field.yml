@@ -1,0 +1,9 @@
+_hid: Field__boolean.6adbdc4e7b2de0c6cf911882
+type: field
+fieldType: boolean
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: templateActive
+label: Active
+optional: false
+defaultValue: true
+description: Inactive templates are skipped when a workflow selects them by key (the default tenant's template of that key is used instead, if there is one); a pinned template still renders

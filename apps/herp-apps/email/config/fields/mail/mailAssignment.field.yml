@@ -1,0 +1,13 @@
+_hid: Field__enumeration.6adbdc4c9b8f7f2d697e4ac7
+type: field
+fieldType: enumeration
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailAssignment
+label: Assignment
+description: Whether the mail still has to be assigned to a record, e.g. a customer or an order
+optional: true
+items:
+  open: Open
+  assigned: Assigned
+  none: Nothing to assign
+defaultValue: open

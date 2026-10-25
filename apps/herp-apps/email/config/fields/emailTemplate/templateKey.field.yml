@@ -1,0 +1,12 @@
+# The name a workflow selects a template by. Selection goes by KEY, not by hid: template records are
+# tenant-scoped, so one workflow serving several tenants would otherwise pin one tenant's record.
+# Every tenant keeps a template of the same key — "offer" — and may shape it as it likes.
+_hid: Field__string.6adbdc4e8a826ee78f98dba5
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: templateKey
+label: Key
+description: Machine name the workflow selects this template by (e.g. "offer"); unique per tenant.
+optional: true
+defaultInputWidget: FieldWidget.6adbdc5a4971d990615d0886

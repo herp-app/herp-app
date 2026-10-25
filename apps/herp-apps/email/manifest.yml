@@ -1,0 +1,40 @@
+# What this app is. Read by herp-app at startup and by anyone opening the file.
+name: email.herp.app
+label: E-Mail
+description: Mailboxes, mails and conversations in herp; sends block-document templates as e-mails from workflows.
+
+hid: App.6adbdc44cc1c353a41909631
+bundle: Bundle.6adbdc445f549b792fddbfa1
+
+# The version the core compares against what is installed: it decides whether an update is pending
+# and which migrations that update covers. Raise it in the same commit that adds the release notes.
+version: 0.1.0
+
+# What the app asks to be allowed to do. Deliberately short: the RECORD a mail is about arrives as a
+# node input from the workflow's fetch node, loaded with the identity of the user who triggered it.
+# So this app never reads anyone's business data and holds no domain knowledge — it keeps its own
+# records (templates, mailboxes, mails, conversations) and reads the asset bytes a mail carries.
+permissions:
+  # No delete: a mail is the record of something that happened. Removing one is a user's decision.
+  - label: E-Mail
+    type: allow
+    schema: Content__email
+    actions: [read, create, update]
+  # Inline images and attachments travel inside the mail: the app reads their bytes and filenames.
+  - label: Assets
+    type: allow
+    schema: Asset
+    actions: [read]
+  - label: Asset records
+    type: allow
+    schema: Content__system__assets
+    actions: [read]
+  # A sent mail and its conversation name the user whose job sent it as their author, not the app:
+  # the core forwards that user with the request, and this permission lets the app write the audit
+  # fields.
+  - label: Created fields
+    type: allow
+    schema: Special__content__createdFields
+    actions: [create, update]
+
+# The default folders are used as they are, so `paths` is left out.

@@ -1,0 +1,12 @@
+# The name a workflow selects a mailbox by. Selection goes by KEY, not by hid: mailbox records are
+# tenant-scoped, so one workflow serving several tenants would otherwise pin one tenant's record.
+# Every tenant keeps a mailbox of the same key — "sales" — with its own address and server.
+_hid: Field__string.6adbdc4569a504e19ae1d304
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxKey
+label: Key
+description: Machine name a workflow sends through this mailbox by (e.g. "sales"); unique per tenant.
+optional: false
+defaultInputWidget: FieldWidget.6adbdc595efbbcfd15ba6bf3

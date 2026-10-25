@@ -1,0 +1,10 @@
+_hid: Field__string.6adbdc4b003cf857e48cde79
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailText
+label: Text
+description: The mail's plain-text body
+optional: true
+defaultInputWidget: FieldWidget.6adbdc5aa7e738c27008c958
+defaultDisplayWidget: FieldWidget.6adbdc5af9d2d3beacdc8ea6

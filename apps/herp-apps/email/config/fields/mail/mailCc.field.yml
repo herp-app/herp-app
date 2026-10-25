@@ -1,0 +1,20 @@
+---
+_hid: Field__multiple.6adbdc494cbb33ba04adfb86
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailCc
+label: Cc
+description: Addresses in copy
+optional: true
+items: Field__string.6adbdc493c1f239bb1151be7
+defaultValue: []
+
+---
+_hid: Field__string.6adbdc493c1f239bb1151be7
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailCcAddress
+label: Address
+optional: false

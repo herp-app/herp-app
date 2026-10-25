@@ -1,0 +1,24 @@
+_hid: View.6adbdc50ca40d4fb08124555
+type: view
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxes
+label: Mailboxes
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__string.6adbdc45a8f7bb32ea83cc00
+      - sortable: true
+        field: Field__string.6adbdc4569a504e19ae1d304
+      - sortable: true
+        field: Field__string.6adbdc467b7c6754bf4aff9f
+      - sortable: true
+        field: Field__string.6adbdc46979546104ccfee4a
+      - sortable: true
+        field: Field__boolean.6adbdc46dc37e4678eaf7dc3
+    rowActions:
+      - Menu.6adbdc53c3cd077e23161a94
+      - Menu.6adbdc542346198d105e9ef9
+entity: Entity.6adbdc449f6155467e479896
+actions:
+  - Menu.6adbdc538733f9131b96c436

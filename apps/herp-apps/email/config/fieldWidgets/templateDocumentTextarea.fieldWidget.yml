@@ -1,0 +1,10 @@
+_hid: FieldWidget.6adbdc5aa7e738c27008c958
+type: fieldWidget
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: templateDocumentTextarea
+label: Multiline text
+widgetType: FieldWidgetType.61b9e2a62bc24cb4aa9440e7
+configuration:
+  autoResize: true
+  minRows: 6
+  maxRows: 40

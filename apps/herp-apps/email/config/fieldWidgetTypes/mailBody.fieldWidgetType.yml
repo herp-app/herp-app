@@ -1,0 +1,15 @@
+# App-provided widget type: the web app loads the component from this app's bundle (see
+# packages/herp-widget). Shows the text body of a mail; the mail display and the conversation
+# timeline render a mail's text with it.
+_hid: FieldWidgetType.6adbdc59d2e35763ef5b668f
+type: fieldWidgetType
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailBody
+label: Mail body
+description: Shows the text body of a mail.
+widgetType: display
+forFieldsOf: Field__string
+source:
+  app: App.6adbdc44cc1c353a41909631
+  entry: widgets/widgets.js
+  export: mailBody

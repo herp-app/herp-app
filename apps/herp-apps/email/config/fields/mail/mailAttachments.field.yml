@@ -1,0 +1,22 @@
+# A mail carries whatever files it was sent with, so the slot names no asset type: it links assets
+# of any type. Attachments arrive through the app as asset hids; the field is not in the mail form,
+# since an upload there would need a type to store the file under.
+---
+_hid: Field__multiple.6adbdc4ba0ca02bd9997b2c1
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailAttachments
+label: Attachments
+optional: true
+items: Field__asset.6adbdc4bb7c6313ea42640d5
+defaultValue: []
+
+---
+_hid: Field__asset.6adbdc4bb7c6313ea42640d5
+type: field
+fieldType: asset
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailAttachment
+label: Attachment
+optional: false
