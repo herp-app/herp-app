@@ -4,19 +4,38 @@ import * as Crypto from "node:crypto";
 import { RestApiQueryString } from "herp-types";
 import { TENANT_HEADER } from "herp-types/utils";
 import NodeCache from "node-cache";
+import { currentTenant } from "../tenantScope.js";
 
-/** Read options shared by the fetching calls. */
+/**
+ * @file The signed REST client of herp-connect: every call carries the app's
+ * HMAC signature, GETs are cached briefly, and every call — read or write —
+ * goes to a tenant: the one it names, else the tenant of the work in progress
+ * (a workflow node's job, see tenantScope), else the installation's default.
+ */
+
+/** Options shared by every call. */
 export type RestReadOptions = {
-    /** Read in this tenant instead of the installation's default one. */
-    tenant?: string;
+    /**
+     * The tenant to read or write in. Left out, the call goes to the tenant of the work in
+     * progress (inside a workflow node: the job's) or, outside one, the installation's default.
+     * `null` asks for the default tenant on purpose — a shared template a tenant falls back to.
+     */
+    tenant?: string | null;
 };
 
-/** The tenant header of a read, or nothing when it reads the default tenant. */
-function tenantHeader(options?: RestReadOptions): Record<string, string> {
-    return options?.tenant ? { [TENANT_HEADER]: options.tenant } : {};
+/** The tenant a call goes to, or nothing for the installation's default. */
+function tenantOfCall(options?: RestReadOptions): string | undefined {
+    if (options?.tenant === null) return undefined;
+    return options?.tenant || currentTenant();
 }
 
-type RestOptions = {
+/** The tenant header of a call, or nothing when it goes to the default tenant. */
+function tenantHeader(options?: RestReadOptions): Record<string, string> {
+    const tenant = tenantOfCall(options);
+    return tenant ? { [TENANT_HEADER]: tenant } : {};
+}
+
+type RestOptions = RestReadOptions & {
     authentication?: boolean;
 }
 
@@ -100,15 +119,16 @@ export default class HerpRestApi {
     /**
      * Generic get method to fetch any endpoint.
      *
-     * `options.tenant` reads in that tenant (the `X-Tenant` header) instead of the installation's
-     * default one — what an app needs whenever it acts for a job: the templates, settings or
-     * records it looks up are the tenant's, not the first one that was created.
+     * It reads in the call's tenant (the `X-Tenant` header, see {@link RestReadOptions}) — what an
+     * app needs whenever it acts for a job: the templates, settings or records it looks up are
+     * the tenant's, not the first one that was created.
      */
     public async get<T>(path: string, params?: RestApiQueryString, options?: RestReadOptions) {
         const queryString = this._toQueryString(params ?? {});
         // The tenant belongs in the cache key: the same path answers differently per tenant, and a
         // shared entry would hand one tenant's records to another.
-        const cacheKey = (options?.tenant ? `${options.tenant}|` : "") + path + queryString;
+        const tenant = tenantOfCall(options);
+        const cacheKey = (tenant ? `${tenant}|` : "") + path + queryString;
 
         if (this._cacheEnabled) {
             const cached = this._cache.get<AxiosResponse<T>>(cacheKey);
@@ -157,28 +177,31 @@ export default class HerpRestApi {
         const result = await axios.post<T>(this._uri + path, content, {
             headers: {
                 Authorization: options?.authentication ? "" : this._apiSignature("post", this._config.routePrefix + path),
+                ...tenantHeader(options),
             }
         });
 
         return result;
     }
 
-    public async put<T>(path: string, content: any) {
+    public async put<T>(path: string, content: any, options?: RestReadOptions) {
         this._cache.flushAll();
         const result = await axios.put<T>(this._uri + path, content, {
             headers: {
                 Authorization: this._apiSignature("put", this._config.routePrefix + path),
+                ...tenantHeader(options),
             }
         });
 
         return result;
     }
 
-    public async delete<T>(path: string) {
+    public async delete<T>(path: string, options?: RestReadOptions) {
         this._cache.flushAll();
         const result = await axios.delete<T>(this._uri + path, {
             headers: {
                 Authorization: this._apiSignature("delete", this._config.routePrefix + path),
+                ...tenantHeader(options),
             }
         });
 

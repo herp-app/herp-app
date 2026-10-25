@@ -7,7 +7,7 @@ export { generateFieldState } from "./generateFieldState.js";
 export type { GenerateFieldStateConfig } from "./generateFieldState.js";
 export { schemaRunner } from "./schemaRunner.js";
 export { appSafeName } from "./appSafeName.js";
-export { APP_CALLER_HEADER, TENANT_HEADER, callerOf } from "./appCaller.js";
+export { APP_CALLER_HEADER, TENANT_HEADER, callerOf, tenantOf } from "./appCaller.js";
 export { ITEM_HID_TYPE, itemHidOf, newItemHid } from "./itemHid.js";
 export { decodeDataUri, isAppFileReference, isFileReference, isInlineFileReference } from "./fileReference.js";
 export { CLOUD_PERMISSION_SCHEMA, IDENTITY_PERMISSION_SCHEMA, OWN_ACTIONS, isAdministratorEntry, isAdministratorGrant, isCloudManageEntry, isCloudManageGrant, isIdentityEntry, isIdentityGrant, isOwnAction, ownActionOf, specialFlagSchema } from "./permissionSchema.js";

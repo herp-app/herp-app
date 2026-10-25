@@ -2,11 +2,13 @@ import { describe, expect, it } from "@jest/globals";
 import type { IApp, IAppInstallationData, IAppNodeRequest } from "herp-types";
 import type HerpConnect from "herp-connect";
 import HerpAppInstance from "./HerpAppInstance.js";
+import { currentTenant } from "herp-connect";
 
 /**
- * The node API against the engine protocol: fastify.inject plays the
- * workflow engine (IAppNodeRequest bodies), the fake connector records
- * the signed resume POST of an async completion.
+ * @file Specs of the SDK's node API against the engine protocol:
+ * fastify.inject plays the workflow engine (IAppNodeRequest bodies, the
+ * caller and tenant headers), the fake connector records the signed resume
+ * POST of an async completion.
  */
 describe("HerpAppNode", () => {
 
@@ -73,6 +75,27 @@ describe("HerpAppNode", () => {
         await instance.fastify.inject({ method: "POST", url: "/nodes/author", payload: engineRequest(), headers: { "x-herp-caller": "Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa" } });
         await instance.fastify.inject({ method: "POST", url: "/nodes/author", payload: engineRequest() });
         expect(callers).toEqual(["Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa", undefined]);
+    });
+
+    it("runs the handler in the job's tenant, so every herp call inside goes there", async () => {
+        const { instance } = createInstance();
+        const seen: Array<{ request?: string; scope?: string }> = [];
+        const node = instance.node<Record<string, unknown>, { ok: boolean }>({ name: "tenanted", label: "Tenanted", icon: "domain" });
+        node.onExecute(async ({ tenant }) => {
+            // Across an await, as a herp-connect call inside the handler would be.
+            await Promise.resolve();
+            seen.push({ request: tenant, scope: currentTenant() });
+            return { outputs: { ok: true } };
+        });
+
+        await instance.fastify.inject({ method: "POST", url: "/nodes/tenanted", payload: engineRequest(), headers: { "x-tenant": "Content__system__tenants.bbbbbbbbbbbbbbbbbbbbbbbb" } });
+        await instance.fastify.inject({ method: "POST", url: "/nodes/tenanted", payload: engineRequest() });
+
+        expect(seen).toEqual([
+            { request: "Content__system__tenants.bbbbbbbbbbbbbbbbbbbbbbbb", scope: "Content__system__tenants.bbbbbbbbbbbbbbbbbbbbbbbb" },
+            { request: undefined, scope: undefined },
+        ]);
+        expect(currentTenant()).toBeUndefined();
     });
 
     it("answers an async execution with 202 and completes via the resume callback", async () => {

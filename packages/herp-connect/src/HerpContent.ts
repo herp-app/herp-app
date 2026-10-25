@@ -5,6 +5,13 @@ import { getHidData } from "./utils.js";
 import BaseCollection from "./sdk/BaseCollection.js";
 import { CONTENT_HID_IN_TEXT, referenceLabel } from "./label/referenceLabel.js";
 
+/**
+ * @file The content client of herp-connect: raw reads, writes and bulk calls
+ * on content records, plus labels for messages. Each call goes to a tenant as
+ * HerpRestApi decides it — the one named in `options`, else the tenant of the
+ * work in progress (a workflow node's job), else the installation's default.
+ */
+
 export default class HerpContent {
 
     constructor(private _connector: HerpConnect) {
@@ -53,25 +60,25 @@ export default class HerpContent {
         return result.data;
     }
 
-    public async createRaw<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">): Promise<T> {
+    public async createRaw<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: RestReadOptions): Promise<T> {
         const path = `/content/${bundle}/${entity}`;
-        const result = await this._connector.rest.post<T>(path, content);
+        const result = await this._connector.rest.post<T>(path, content, options);
 
         return result.data;
     }
 
-    public async updateRaw<T extends IValues>(id: string, content: Partial<T>): Promise<T> {
+    public async updateRaw<T extends IValues>(id: string, content: Partial<T>, options?: RestReadOptions): Promise<T> {
         const {bundle, entity} = getHidData(id);
         const path = `/content/${bundle}/${entity}/${id}`;
-        const result = await this._connector.rest.put<T>(path, content);
+        const result = await this._connector.rest.put<T>(path, content, options);
 
         return result.data;
     }
 
-    public async deleteRaw<T extends IValues>(id: string): Promise<T> {
+    public async deleteRaw<T extends IValues>(id: string, options?: RestReadOptions): Promise<T> {
         const {bundle, entity} = getHidData(id);
         const path = `/content/${bundle}/${entity}/${id}`;
-        const result = await this._connector.rest.delete<T>(path);
+        const result = await this._connector.rest.delete<T>(path, options);
         return result.data;
     }
 

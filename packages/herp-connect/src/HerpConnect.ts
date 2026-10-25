@@ -3,8 +3,15 @@ import HerpContent from "./HerpContent.js";
 import HerpWebsocketApi from "./api/HerpWebsocketApi.js";
 import HerpFormCollaboration from "./HerpFormCollaboration.js";
 
-export type { RestCacheOptions } from "./api/HerpRestApi.js";
+export type { RestCacheOptions, RestReadOptions } from "./api/HerpRestApi.js";
 import type { RestCacheOptions } from "./api/HerpRestApi.js";
+export { currentTenant, runInTenant } from "./tenantScope.js";
+
+/**
+ * @file Entry of herp-connect: the connection to a herp core (signed REST,
+ * websocket, content and form collaboration clients) and the tenant scope an
+ * app runs a job's work in.
+ */
 
 export interface ConnectionDetails {
     host: string;

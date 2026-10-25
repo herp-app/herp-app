@@ -4,6 +4,11 @@ import type { IParsedAppRelease, IAppRelease } from "./IAppRelease.js";
 import type { IAppManifest } from "./IAppManifest.js";
 import type { IConfigChange } from "./IConfigChange.js";
 
+/**
+ * @file The app contracts shared by the core and the app SDK: workflow node endpoints and their
+ * request/response wire shape, the app record, installation and review data, tasks and health.
+ */
+
 /** The `node` declaration of an app endpoint (AppSchema):
  *  the contract an app ships at registration time for the workflow node
  *  it provides. `configuration`/`inputs`/`outputs` are field-definition maps
@@ -44,7 +49,14 @@ export interface IAppNodeRequest {
     jobId: string;
     nodeId: string;
     /** Stable across re-runs of the same node in the same job (reclaim after
-     *  a runner crash) — apps deduplicate side effects with it. */
+     *  a runner crash) and distinct per pass of a loop container — apps
+     *  deduplicate side effects with it. It names the node run and the pass,
+     *  not the work item: after a reclaim a loop runs again from its first
+     *  pass, and a While loop whose passes pick their item from state earlier
+     *  passes changed can bring a different item under a key already used.
+     *  The job's user and tenant travel as the `x-herp-caller` and `x-tenant`
+     *  headers (no tenant for a job without one, e.g. a plain cron trigger:
+     *  it runs in the installation's default tenant). */
     idempotencyKey: string;
     config: Record<string, unknown>;
     inputs: Record<string, unknown>;
