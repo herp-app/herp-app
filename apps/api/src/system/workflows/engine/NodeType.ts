@@ -59,6 +59,9 @@ export interface INodeExecuteArgs {
     resumePayload?: Record<string, unknown>;
     /** Runner for this node's child subgraph (container nodes only). */
     subgraph: ISubgraphRunner;
+    /** Set for a child of a loop container: the container and the pass (0-based) it runs in —
+     *  the same node runs once per pass, and a side effect must be told the passes apart. */
+    iteration?: { containerId: string; index: number };
     log: (level: JobLogLevel, message: string) => void;
 }
 

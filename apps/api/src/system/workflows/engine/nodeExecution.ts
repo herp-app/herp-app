@@ -7,6 +7,12 @@ import type User from "../../user/User.js";
 import { DEFAULT_BRANCH } from "./NodeType.js";
 import NodeTypeService from "./NodeTypeService.js";
 
+/**
+ * @file One execution of one workflow node, shared by the main engine loop and the loop
+ * containers' subgraph runner: resolves the inputs, calls the node type, records the run and
+ * publishes the outputs.
+ */
+
 export interface IExecuteNodeOnceArgs {
     workflow: Workflow;
     node: IWorkflowNode;
@@ -18,6 +24,8 @@ export interface IExecuteNodeOnceArgs {
     /** Runner for this node's child subgraph (container nodes only; child
      *  executions receive a rejecting stub — nesting is unsupported). */
     subgraph: ISubgraphRunner;
+    /** The loop pass a child node runs in (subgraph runner only). */
+    iteration?: { containerId: string; index: number };
     resuming: boolean;
     resumePayload?: Record<string, unknown>;
 }
@@ -77,6 +85,7 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
             resuming: args.resuming,
             resumePayload: args.resumePayload,
             subgraph: args.subgraph,
+            iteration: args.iteration,
         });
 
         // Decision nodes report everything they looked at — always stored

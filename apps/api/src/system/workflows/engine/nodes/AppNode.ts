@@ -6,7 +6,14 @@ import { createHmac } from "crypto";
 import Axios from "axios";
 import * as Configs from "../../../../serverconfig/index.js";
 import { WorkflowNodeType } from "../NodeType.js";
-import { APP_CALLER_HEADER } from "herp-types/utils";
+import { APP_CALLER_HEADER, TENANT_HEADER } from "herp-types/utils";
+import { ambientTenant } from "./nodeInputs.js";
+
+/**
+ * @file The engine's executor for nodes an app provides: POSTs config and resolved inputs to the
+ * app's node route — with the job's user and tenant as headers and a key that is stable across
+ * re-runs — and publishes the outputs or parks the job for an async completion.
+ */
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 
@@ -89,7 +96,7 @@ export class AppNode extends WorkflowNodeType {
         this.outputSchema = args.endpoint.outputs;
     }
 
-    public async execute({ jobId, node, config, inputs, resuming, resumePayload, log, user }: INodeExecuteArgs): Promise<INodeOutcome> {
+    public async execute({ jobId, node, config, inputs, context, iteration, resuming, resumePayload, log, user }: INodeExecuteArgs): Promise<INodeOutcome> {
         if (resuming && resumePayload !== undefined) {
             // Async completion: the app called the resume endpoint with
             // the correlation token; its payload becomes the node's outputs.
@@ -103,8 +110,12 @@ export class AppNode extends WorkflowNodeType {
         // re-persisted suspend. A legitimate empty resume arrives as {}.
 
         // Stable over re-runs after a reclaim (same job, same node) — the
-        // app deduplicates side effects (print once, mail once) with it.
-        const idempotencyKey = `${jobId}:${node.id}`;
+        // app deduplicates side effects (print once, mail once) with it. Inside
+        // a loop the same node runs once per pass, so the pass belongs in it:
+        // otherwise every pass after the first would look like a re-run.
+        const idempotencyKey = iteration
+            ? `${jobId}:${node.id}:${iteration.containerId}[${iteration.index}]`
+            : `${jobId}:${node.id}`;
         // Deterministic per (jobId, nodeId) but unguessable without the
         // server secret: a re-execution after a reclaim (crash before the
         // suspend was persisted) reissues the SAME token, so a deduplicating
@@ -131,8 +142,15 @@ export class AppNode extends WorkflowNodeType {
             // the proxy forwards a request's user, so the app can act in that name — a
             // calculation result of a workflow run names the person who saved, not the app.
             const caller = user?._hid ? String(user._hid) : undefined;
+            // The job's tenant travels the same way: everything the app reads and writes for this
+            // job belongs to it, and the SDK runs the handler in it — no node input to forget.
+            const tenant = ambientTenant(context);
+            const headers = {
+                ...(caller ? { [APP_CALLER_HEADER]: caller } : {}),
+                ...(tenant ? { [TENANT_HEADER]: tenant } : {}),
+            };
             response = await Axios.post<IAppNodeResponse>(url, body, {
-                ...(caller ? { headers: { [APP_CALLER_HEADER]: caller } } : {}),
+                ...(Object.keys(headers).length > 0 ? { headers } : {}),
                 // axios treats 0 as "no timeout" — non-positive declared
                 // timeouts fall back to the default instead of hanging a
                 // runner slot forever.

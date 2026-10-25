@@ -9,6 +9,11 @@ import { executeNodeOnce } from "./nodeExecution.js";
 import { nextReadyNode, stuckNodes } from "./scheduler.js";
 import { consoleError } from "../../utils/helper.js";
 
+/**
+ * @file Runs the child nodes of a loop container, one pass at a time, with the scheduling of the
+ * main engine loop; each child learns which pass it runs in.
+ */
+
 /** Thrown when a subgraph aborts because the job's cancellation was
  *  requested — Engine.executeJob catches it and finishes the job as
  *  `cancelled` (not `failed`). */
@@ -117,7 +122,7 @@ export class SubgraphRunner implements ISubgraphRunner {
                 return;
             }
 
-            const run = await this._executeChildNode(next, context, nodeRuns);
+            const run = await this._executeChildNode(next, context, nodeRuns, { containerId, index: iteration });
             nodeRuns.push(run);
             this._args.recordRun({ ...run, containerId, iteration });
 
@@ -163,7 +168,12 @@ export class SubgraphRunner implements ISubgraphRunner {
      *  executeNodeOnce): no resume channel (subgraphs never suspend),
      *  publications go to the child context, nested subgraphs are rejected
      *  (the config gate already refuses nested containers). */
-    private async _executeChildNode(node: IWorkflowNode, context: JobContext, nodeRuns: INodeRun[]): Promise<INodeRun> {
+    private async _executeChildNode(
+        node: IWorkflowNode,
+        context: JobContext,
+        nodeRuns: INodeRun[],
+        iteration: { containerId: string; index: number },
+    ): Promise<INodeRun> {
         const { run, error } = await executeNodeOnce({
             workflow: this._args.workflow,
             node, context,
@@ -172,6 +182,7 @@ export class SubgraphRunner implements ISubgraphRunner {
             debug: this._args.debug,
             attempt: nodeRuns.filter(r => r.nodeId === node.id).length + 1,
             subgraph: rejectNestedSubgraph,
+            iteration,
             resuming: false,
             resumePayload: undefined,
         });
