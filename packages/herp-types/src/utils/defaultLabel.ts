@@ -1,4 +1,8 @@
-import { isHid } from "../Hid.js";
+import { isHid } from "../hid/index.js";
+
+/**
+ * @file `defaultLabelOf`: the label of a document whose entity has no reference label template.
+ */
 
 /** Fields that name a document, most specific first. */
 export const DEFAULT_LABEL_FIELDS = ["title", "label", "name", "email", "number"] as const;

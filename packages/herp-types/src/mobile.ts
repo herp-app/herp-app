@@ -2,8 +2,9 @@
  * @file Narrow entry for the native phone shell (`herp-types/mobile`): the bridge parsers and the
  * task button shaper, the QR connection parser, the herp scan code (build, parse, classify), the
  * tenant header and the workflow task readers (open-on, kind, presentation, scanner presentation, display target),
- * without the `./utils` barrel, which pulls in herp-expressions and date-fns. The runtime import
- * graph of this entry is `Hid.js` only; `mobile.test.ts` guards that.
+ * without the `./utils` barrel, which pulls in herp-expressions and date-fns. Besides its own
+ * modules, the runtime import graph of this entry is the dependency-free hid module (`hid/`) only;
+ * `mobile.test.ts` guards that.
  */
 export {
     MOBILE_BRIDGE_MAX_MESSAGE_BYTES,
