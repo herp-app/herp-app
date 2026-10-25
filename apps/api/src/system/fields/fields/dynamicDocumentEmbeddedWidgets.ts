@@ -1,7 +1,8 @@
 import Joi from "joi";
+import { hidPattern } from "herp-types";
 
 /**
- * Embedded widgets of the dynamic-document field pair.
+ * @file Embedded widgets of the dynamic-document field pair.
  *
  * Entries of a `dynamicDocumentSchema` value are authored on a RECORD, so their
  * widgets cannot live as FieldWidget configurations — the widget INSTANCE is
@@ -32,14 +33,14 @@ const WIDGET_KEYS = ["defaultInputWidget", "defaultDisplayWidget"] as const;
  * instead of making the record unwritable.
  */
 const embeddedWidgetSchema = Joi.object().keys({
-    _hid: Joi.string().pattern(/^FieldWidget\.[0-9a-f]{24}$/).optional(),
+    _hid: Joi.string().pattern(hidPattern("FieldWidget")).optional(),
     type: Joi.string().valid("fieldWidget").optional(),
     bundle: Joi.string().optional(),
     name: Joi.string().optional(),
     label: Joi.string().optional(),
     description: Joi.string().optional(),
     forField: Joi.string().optional(),
-    widgetType: Joi.string().pattern(/^FieldWidgetType\.[0-9a-f]{24}$/).required().label("Widget Type"),
+    widgetType: Joi.string().pattern(hidPattern("FieldWidgetType")).required().label("Widget Type"),
     configuration: Joi.object().unknown(true).optional().label("Configuration"),
 }).label("Embedded Widget");
 

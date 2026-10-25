@@ -1,11 +1,18 @@
 import _ from "lodash";
 import type { IFilter, ISchemaSearchConfig } from "herp-types";
+import { getHid, parseContentHid } from "herp-types";
 import type BaseCollection from "../fields/BaseCollection.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
 import type { SearchDocument, SearchIndexSchema } from "./SearchEngine.js";
 import { eachFieldDeep, populateByLevel, populateByPath } from "../schemas/SchemaUtils.js";
 import { projectForEveryone } from "../permissions/guardedEntities.js";
 import { stripSensitive } from "../utils/sensitiveValues.js";
+
+/**
+ * @file Shapes content for the search engine: index names and types, the index schema derived
+ * from an entity's search config, compact twins of exact attributes, date range rewriting and the
+ * search document built from a record.
+ */
 
 /**
  * Exact attributes (`as: exact` in the entity's search config) hold identifiers
@@ -57,16 +64,9 @@ export function searchTypeFor(bundle: string, entity: string): string {
 
 /**
  * Extract bundle and entity from a content hid
- * (`Content__<bundle>__<entity>.<hex>`).
+ * (`Content__<bundle>__<entity>.<hex>`) — the herp-types hid module's parser.
  */
-export function parseContentHid(hid: string): { bundle: string; entity: string } | undefined {
-    const [type] = hid.split(".");
-    const parts = type.split("__");
-    if (parts[0] !== "Content" || parts.length < 3) {
-        return undefined;
-    }
-    return { bundle: parts[1], entity: parts[2] };
-}
+export { parseContentHid };
 
 /**
  * Derive the engine index settings from an entity's search config.
@@ -277,7 +277,7 @@ export async function buildSearchDocument(
     // Tenant is a scoping reference, not search content. Collapse it to its hid
     // (it would otherwise be inlined as a full object — bloating the doc and
     // breaking the `tenant`/`_tenant` equality filter the resolver applies).
-    const tenantHid = hidOf(shown.tenant);
+    const tenantHid = getHid(shown.tenant);
     if (tenantHid) {
         doc.tenant = tenantHid;
         doc._tenant = tenantHid;
@@ -287,26 +287,9 @@ export async function buildSearchDocument(
 
     // The creator as its bare hid, for the owner filter of own grants (see
     // OWNER_ATTRIBUTE); the populated user stays out like every audit reference.
-    const ownerHid = hidOf(content.values[OWNER_ATTRIBUTE]);
+    const ownerHid = getHid(content.values[OWNER_ATTRIBUTE]);
     if (ownerHid) {
         doc[OWNER_ATTRIBUTE] = ownerHid;
     }
     return doc;
-}
-
-/** Extract a hid string from a value that may be a hid string or a populated object. */
-function hidOf(value: unknown): string | undefined {
-    if (typeof value === "string") {
-        return value;
-    }
-    if (value && typeof value === "object") {
-        const inner = (value as { _hid?: unknown })._hid;
-        if (typeof inner === "string") {
-            return inner;
-        }
-        if (inner && typeof inner === "object") {
-            return hidOf(inner);
-        }
-    }
-    return undefined;
 }

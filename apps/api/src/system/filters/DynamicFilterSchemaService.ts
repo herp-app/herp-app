@@ -5,6 +5,12 @@ import { consoleLog } from "../utils/helper.js";
 import ContentService from "../content/ContentService.js";
 import EventLogService from "../eventLogs/EventLogService.js";
 import { getFiltersForField } from "./FilterUtils.js";
+import { parseContentType } from "herp-types";
+
+/**
+ * @file Filter entries for the runtime schemas behind dynamic-document values fields: scoped to one
+ * source record, or aggregated over the type (cached, invalidated by content events).
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 /** Same condition-block widget FilterFormSchema assigns its entries. */
@@ -139,8 +145,9 @@ class DynamicFilterSchemaService {
         const identities = new Map<string, string>();
 
         for (const valuesField of this.getDynamicValuesFields(bundle, entity)) {
-            const [, sourceBundle, sourceEntity] = valuesField.sourceType.split("__");
-            if (!sourceBundle || !sourceEntity) continue;
+            const source = parseContentType(valuesField.sourceType);
+            if (!source?.bundle || !source.entity) continue;
+            const { bundle: sourceBundle, entity: sourceEntity } = source;
 
             // The schema field may inherit — then the PARENT level carries the
             // comparable attributes and is what gets aggregated.
@@ -155,10 +162,10 @@ class DynamicFilterSchemaService {
                     ? asRecord(sourceDefinition[inheritFrom.referenceField]?.reference)
                     : undefined;
                 if (inheritFrom && parentReference && typeof parentReference.type === "string" && typeof inheritFrom.schemaField === "string") {
-                    const [, parentBundle, parentEntity] = String(parentReference.type).split("__");
-                    if (parentBundle && parentEntity) {
-                        aggregateBundle = parentBundle;
-                        aggregateEntity = parentEntity;
+                    const parent = parseContentType(String(parentReference.type));
+                    if (parent?.bundle && parent.entity) {
+                        aggregateBundle = parent.bundle;
+                        aggregateEntity = parent.entity;
                         aggregateField = inheritFrom.schemaField;
                     }
                 }

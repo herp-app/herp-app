@@ -7,7 +7,7 @@ import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { Populate } from "../system/schemas/Population.js";
 import ContentService from "../system/content/ContentService.js";
-import { composeEffectiveSchema } from "herp-types";
+import { composeEffectiveSchema, parseContentHid } from "herp-types";
 import type { IDynamicSchemaSource, IRecordCapabilities, ISchema as ISchemaBase } from "herp-types";
 import { toRuntimeSchemaDefinition } from "../system/fields/fields/runtimeSchemaDefinition.js";
 import SchemaCache from "../system/schemas/SchemaCache.js";
@@ -79,6 +79,11 @@ import {
     viewerOf,
 } from "../system/permissions/guardedEntities.js";
 import { redactHistoryChanges } from "../system/permissions/guardedHistory.js";
+
+/**
+ * @file Content resolver: permission-checked reading, searching, creating, updating and
+ * deleting of records, their history, bulk operations and effective dynamic schemas.
+ */
 
 /**
  * How one user reads the records of one content type (see `ContentResolver.readerFor`): the read
@@ -543,10 +548,11 @@ class ContentResolver {
      */
     public async historyReaderFor(args: { roles: Array<Role>; viewer: IGuardViewer; parentHid: string }): Promise<IHistoryReader | undefined> {
         const { roles, viewer, parentHid } = args;
-        const [root, bundleName, entity] = parentHid.split(".")[0].split("__");
-        if (root !== "Content" || !bundleName || !entity) {
+        const ref = parseContentHid(parentHid);
+        if (!ref?.bundle || !ref.entity) {
             return undefined;
         }
+        const { bundle: bundleName, entity } = ref;
         const reader = this.readerFor({ roles, viewer, bundleName, entity });
         let row: IValues | undefined;
         try {

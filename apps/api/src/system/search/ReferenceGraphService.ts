@@ -1,9 +1,15 @@
 import type { ISchemaSearchConfig } from "herp-types";
+import { parseContentType } from "herp-types";
 import EntityService from "../entities/EntityService.js";
 import BundleService from "../bundles/BundleService.js";
 import ContentService from "../content/ContentService.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import { consoleLog } from "../utils/helper.js";
+
+/**
+ * @file The reference graph of the search index: for each content type, the search-enabled
+ * entities (and field paths) that reference it, so a change re-indexes everything embedding it.
+ */
 
 /** A field on a (search-enabled) entity that references another content type. */
 export interface Referrer {
@@ -36,14 +42,8 @@ export function referenceTargets(field: ReferenceFieldLike): string[] {
     }
 }
 
-/** Parse a `Content__<bundle>__<entity>` reference target. */
-export function parseContentType(type: string): { bundle: string; entity: string } | undefined {
-    const parts = type.split("__");
-    if (parts[0] !== "Content" || parts.length < 3) {
-        return undefined;
-    }
-    return { bundle: parts[1], entity: parts[2] };
-}
+/** Parse a `Content__<bundle>__<entity>` reference target (the herp-types hid module's parser). */
+export { parseContentType };
 
 /**
  * Knows, for each content type, which search-enabled entities reference it (and

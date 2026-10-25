@@ -1,5 +1,5 @@
 import type { IWorkflowNode } from "herp-types";
-import { SCAN_CODE_MAX_BYTES, WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES } from "herp-types";
+import { SCAN_CODE_MAX_BYTES, WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, parseContentHid } from "herp-types";
 import type EventLog from "../../eventLogs/EventLog.js";
 import type User from "../../user/User.js";
 import type Workflow from "../Workflow.js";
@@ -540,12 +540,12 @@ class WorkflowTriggerService {
         const gateBundle = (config.bundle ?? "").trim();
         const gateEntity = (config.entity ?? "").trim();
         if (!gateBundle && !gateEntity) return;
-        const parts = (contentId ?? "").split(".")[0].split("__");
-        const [prefix, bundleName, entityName] = parts;
-        if (prefix !== "Content" || parts.length !== 3) {
+        const ref = parseContentHid(contentId ?? "");
+        if (!ref) {
             throw new Error(`Workflow "${workflow.name}": the menu trigger requires a record of `
                 + `${gateBundle || "*"}/${gateEntity || "*"} — none was passed`);
         }
+        const { bundle: bundleName, entity: entityName } = ref;
         if ((gateBundle && bundleName !== gateBundle) || (gateEntity && entityName !== gateEntity)) {
             throw new Error(`Workflow "${workflow.name}": the menu trigger only accepts records of `
                 + `${gateBundle || "*"}/${gateEntity || "*"} (got ${bundleName}/${entityName})`);

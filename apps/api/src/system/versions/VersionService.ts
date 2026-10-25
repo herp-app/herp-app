@@ -14,7 +14,13 @@ import type EventLog from "../eventLogs/EventLog.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFilter } from "../filters/Filter.js";
 import type { IFieldChange, IVersion as IVersionBase, Hid } from "herp-types";
+import { parseContentHid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+
+/**
+ * @file Light history of content: records a version (and, unless opted out, a snapshot) for each
+ * content change, squashes consecutive edits of one actor, lists, prunes and reconstructs versions.
+ */
 
 /**
  * API-side version record: references are hids (the herp-types base uses the
@@ -153,9 +159,9 @@ class VersionService {
 
     /** The entity definition behind a content hid (`Content__<bundle>__<entity>.<id>`), if known. */
     private _entityDefinitionOf(parentHid: string): IEntityVersionSettings | undefined {
-        const [, bundle, entity] = parentHid.split(".")[0].split("__");
-        if (!bundle || !entity) return undefined;
-        return EntityService.getInstance().getEntityByName(bundle, entity)?.values as IEntityVersionSettings | undefined;
+        const ref = parseContentHid(parentHid);
+        if (!ref?.bundle || !ref.entity) return undefined;
+        return EntityService.getInstance().getEntityByName(ref.bundle, ref.entity)?.values as IEntityVersionSettings | undefined;
     }
 
     private _isVersionContent(hid: string): boolean {
