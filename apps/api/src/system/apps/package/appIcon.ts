@@ -7,6 +7,7 @@ import ContentService from '../../content/ContentService.js';
 import UserService from '../../user/UserService.js';
 import MongoAdapter from '../../../adapters/MongoAdapter.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import Resolver from '../../resolver/Resolver.js';
 import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations.js';
 import AppError from '../AppError.js';
 
@@ -16,6 +17,8 @@ import AppError from '../AppError.js';
  * Nothing here knows about installations or containers — it takes bytes and a user, and answers
  * with the asset hid the app record points at. Install, update and uninstall all reach it by the
  * same three calls, which is why it is one file rather than three copies of the same asset dance.
+ * Its writes go through ContentService, past the content events that invalidate the Resolver
+ * cache, so each one drops the record it changed from that cache itself.
  */
 
 /**
@@ -58,6 +61,7 @@ export async function storeAppIcon(icon: IAppIcon, creatorId: string, existingIc
                 updatedBy: creatorId,
                 updatedAt: new Date(),
             }, existing.values));
+            Resolver.invalidate(existingIconHid);
             // The cached preview is keyed by the hid this replace deliberately keeps — without
             // this, every viewer keeps meeting the old face.
             await ThumbnailService.getInstance().remove(existingIconHid).catch(() => undefined);
@@ -93,6 +97,7 @@ export async function storeAppIcon(icon: IAppIcon, creatorId: string, existingIc
  */
 export async function discardIconAsset(iconAssetHid: string): Promise<void> {
     await ContentService.getInstance().deleteByNameAndId('system', 'assets', iconAssetHid);
+    Resolver.invalidate(iconAssetHid);
     await ThumbnailService.getInstance().remove(iconAssetHid).catch(() => undefined);
 }
 
@@ -115,4 +120,5 @@ export async function syncAppUserAvatar(serviceUserEmail: string, iconAssetHid: 
         avatar: iconAssetHid ?? null,
         updatedAt: new Date(),
     }, user.values));
+    Resolver.invalidate(user._hid.toString());
 }

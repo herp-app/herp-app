@@ -10,15 +10,18 @@ import TestSetup from "../../../test/TestSetup.js";
 import ContentService from "../content/ContentService.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import NotFoundError from "../systemLogMessages/NotFoundError.js";
+import Resolver from "../resolver/Resolver.js";
+import type Content from "../content/Content.js";
 import type { IRole } from "./Role.js";
 import type { IUser } from "./User.js";
 import UserService from "./UserService.js";
 import userDevicesLoggedInSystemConfiguration from "./UserDevicesLoggedInSystemConfigurations.js";
 
 /**
- * @file Unit tests of UserService: user and role handling, the pairing-token lifecycle,
- * refresh-token verification (revocation, deleted users, transient errors) and paired phone
- * sessions with their configurable `sessionDays`.
+ * @file Unit tests of UserService: user and role handling (an app role's new permissions reach the
+ * Resolver cache the roles are read through), revoking an app user's access, the pairing-token
+ * lifecycle, refresh-token verification (revocation, deleted users, transient errors) and paired
+ * phone sessions with their configurable `sessionDays`.
  */
 
 describe("User App Tests", () => {
@@ -241,6 +244,21 @@ describe("User App Tests", () => {
         });
 
 
+        // Resolver.resolve answers from its cache until a hid is invalidated, and these writes go
+        // straight to the database, past every event that would invalidate them.
+        it('drops the user and its api keys from the Resolver cache', async () => {
+            mockCollections([appUser()], [{ _hid: KEY_ONE }]);
+            test.mocks.MongoAdapter.deleteDocumentById.mockImplementation(async () => ({}));
+            const invalidate = jest.spyOn(Resolver, 'invalidate');
+
+            await UserService.getInstance().revokeAppUserAccess('shipping@herp.app');
+
+            expect(invalidate).toHaveBeenCalledWith(KEY_ONE);
+            expect(invalidate).toHaveBeenCalledWith(USER_HID);
+            invalidate.mockRestore();
+        });
+
+
         it('revokes stray duplicates from installs older than the reuse logic as well', async () => {
             const second = appUser('Content__system__users.5e46457051e6aab371ec6666');
             mockCollections([appUser(), second], []);
@@ -273,6 +291,41 @@ describe("User App Tests", () => {
 
             expect(await UserService.getInstance().revokeAppUserAccess('shipping@herp.app')).toBe(1);
             expect(test.mocks.MongoAdapter.updateDocumentById).toHaveBeenCalledTimes(1);
+        });
+    });
+
+
+    describe('setAppRolePermissions', () => {
+        const MENU = { label: "Menu", schema: "Menu", actions: ["read"], type: "allow" as const };
+        const READ = ContentGenerator.users.permission("Content__his__order", ["read"]);
+        const UPDATE = ContentGenerator.users.permission("Content__his__order", ["read", "update"]);
+
+        // A user reads its roles through the Resolver (User._loadRoles), whose cache never expires:
+        // a permission change written past it reached nobody until a restart.
+        it("reaches the app user's next request instead of the role the Resolver cached", async () => {
+            const roleHid = new HerpId('Content__system__roles').toString();
+            const roleSchema = ContentService.getInstance().getContentSchemaByName('system', 'roles');
+            const userValues: IUser = { ...ContentGenerator.users.user(), email: 'shipping@herp.app', roles: [roleHid] };
+
+            // The database: the role as stored, rewritten by the update.
+            let stored: IRole = { ...ContentGenerator.users.role([MENU, READ]), _hid: roleHid };
+            jest.spyOn(UserService.getInstance(), 'getUserByEmail').mockImplementation(async () => test.createUser(userValues));
+            const getByNameAndId = jest.spyOn(ContentService.getInstance(), 'getByNameAndId')
+                .mockImplementation(async () => roleSchema.build(stored));
+            const update = jest.spyOn(ContentService.getInstance(), 'update').mockImplementation(async (_id: string, content: Content) => {
+                stored = content.values as IRole;
+                return content;
+            });
+            // An earlier request of the app loaded its role into the Resolver cache.
+            await Resolver.primeCache(roleHid, roleSchema.build(stored));
+
+            expect(await UserService.getInstance().setAppRolePermissions('shipping@herp.app', [UPDATE])).toBe(true);
+
+            const roles = await test.createUser(userValues).getRoles();
+            expect(roles[0].permissions.map((permission) => permission.actions)).toEqual([["read"], ["read", "update"]]);
+
+            getByNameAndId.mockRestore();
+            update.mockRestore();
         });
     });
 

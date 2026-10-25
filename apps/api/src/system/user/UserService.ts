@@ -19,6 +19,7 @@ import EventLogService from "../eventLogs/EventLogService.js";
 import NotFoundError from "../systemLogMessages/NotFoundError.js";
 import { hidOf } from "../utils/helper.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
+import Resolver from "../resolver/Resolver.js";
 
 /**
  * @file User and session service: user and role creation, the user cache, api-key lookup (including
@@ -243,6 +244,7 @@ class UserService {
             const keys: Array<IValues> = await MongoAdapter.getInstance().findDocuments(apiKeysCollection, this._userApiKeysSchema, { filter: keyFilter });
             for (const key of keys) {
                 await deleteIfPresent(apiKeysCollection, String(key._hid));
+                Resolver.invalidate(String(key._hid));
             }
 
             // The password field hashes a plain value on build, so what lands in the record is a
@@ -253,6 +255,8 @@ class UserService {
                 { validationMode: ValidationMode.saveLoad },
             );
             await MongoAdapter.getInstance().updateDocumentById(userCollectionName, userHid, scrambled);
+            // Written past the content events that would invalidate the Resolver's copies.
+            Resolver.invalidate(userHid);
         this.clearUserCache();
             revoked += 1;
         }
@@ -381,6 +385,9 @@ class UserService {
 
         const updated = this._roleSchema.build({ ...role.values, permissions: wanted, updatedAt: new Date() });
         await ContentService.getInstance().update(roleId, updated);
+        // Users read their roles through the Resolver, whose cache only an event invalidates —
+        // and this write sends none.
+        Resolver.invalidate(roleId);
         this.clearUserCache();
         return true;
     }
