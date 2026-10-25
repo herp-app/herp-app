@@ -1,9 +1,10 @@
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 import type { IDocumentSource, IStationery, ITemplateRef } from "./documentService.js";
 import type { IPdfTemplate } from "../template/types.js";
+import { currentTenant } from "herp-connect";
 
 /**
- * The herp side of the document service: template and stationery documents out
+ * @file The herp side of the document service: template and stationery documents out
  * of this app's own bundle, asset bytes for the images and letterheads it
  * inlines.
  *
@@ -15,12 +16,14 @@ import type { IPdfTemplate } from "../template/types.js";
  * tenant-scoped records, and a template is selected by KEY: one workflow then
  * serves every tenant, each with its own layout, texts and letterhead under
  * the same key. A tenant without one falls back to the default tenant's, so a
- * shared template stays possible.
+ * shared template stays possible. Inside a workflow node the job's tenant
+ * applies to every call that names none, so the shared record — and the assets
+ * it names, uploaded in the default tenant — are read there on purpose.
  */
 
-/** Read options of a tenant-scoped read. */
+/** Read options of a tenant-scoped read; `null` reads the installation's default tenant on purpose. */
 interface IReadOptions {
-    tenant?: string;
+    tenant?: string | null;
 }
 
 /** The slices of herp-connect this source needs (mockable in specs). */
@@ -117,15 +120,21 @@ export class HerpDocumentSource implements IDocumentSource {
 
     public async asset(hid: string, preview: boolean, tenant?: string): Promise<{ data: Buffer; contentType: string } | undefined> {
         const id = hid.startsWith(ASSET_PREFIX) ? hid.slice(ASSET_PREFIX.length) : hid;
-        try {
-            const result = await this._rest.getBinary(`/assets/${id}/${preview ? "preview" : "blob"}`, { tenant });
-            return { data: result.data, contentType: result.contentType ?? "application/octet-stream" };
-        } catch {
-            // A single unreadable image must not cost the document; the
-            // renderer leaves it out. The letterhead is the exception and
-            // fails in the document service, where that decision belongs.
-            return undefined;
+        const path = `/assets/${id}/${preview ? "preview" : "blob"}`;
+        // A shared template or stationery of the default tenant (see _byKey) names the default
+        // tenant's assets, which the job's tenant cannot read: those are read there next.
+        const attempts: IReadOptions[] = tenant || currentTenant() ? [{ tenant }, { tenant: null }] : [{ tenant }];
+        for (const options of attempts) {
+            try {
+                const result = await this._rest.getBinary(path, options);
+                return { data: result.data, contentType: result.contentType ?? "application/octet-stream" };
+            } catch {
+                // Next attempt. A single unreadable image must not cost the document; the
+                // renderer leaves it out. The letterhead is the exception and fails in the
+                // document service, where that decision belongs.
+            }
         }
+        return undefined;
     }
 
 
@@ -149,8 +158,10 @@ export class HerpDocumentSource implements IDocumentSource {
         };
         const own = await this._content.listRaw(BUNDLE, entity, params, { tenant });
         if (own.data[0]) return own.data[0];
-        if (!tenant) return undefined;
-        const shared = await this._content.listRaw(BUNDLE, entity, params);
+        // Inside a workflow node the job's tenant applies to every call that names none — so the
+        // shared record has to be asked for in the default tenant explicitly.
+        if (!tenant && !currentTenant()) return undefined;
+        const shared = await this._content.listRaw(BUNDLE, entity, params, { tenant: null });
         return shared.data[0];
     }
 }
