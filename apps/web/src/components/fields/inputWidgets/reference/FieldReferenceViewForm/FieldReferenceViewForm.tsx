@@ -15,6 +15,7 @@ import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers
 import DisplayLoader from '../../../../displays/DisplayLoader';
 import { getHid, getLabel } from '../../../../../utils/helper';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
 import useContentById, { isNotFoundError } from '../../../../../utils/useContentById';
 import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
@@ -62,7 +63,7 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     const entityUrl = referenceRef
         ? `/entities/${referenceRef.bundle}/${referenceRef.entity}`
         : undefined;
-    const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl);
+    const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl, QUIET_FORBIDDEN);
     const entityLabel = referencedEntity?.label ?? field.label;
 
     // The reference filter resolves HERE, not in the modal: the modal opens its

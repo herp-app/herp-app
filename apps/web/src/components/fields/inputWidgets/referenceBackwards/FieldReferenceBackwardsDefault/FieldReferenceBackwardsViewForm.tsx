@@ -13,6 +13,7 @@ import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
 import ReferenceBackwardsSelectionModal from './ReferenceBackwardsSelectionModal';
 import { getHid, getLabel, isOfType } from '../../../../../utils/helper';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
 import { useFormInitialValues, useFormConfiguration } from '../../../../forms/formContext/FormContext';
 import useContent from '../../../../../utils/useContent';
 import ReferenceBackwardsItem from './ReferenceBackwardsItem';
@@ -100,7 +101,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     const entity = referenceRef?.entity;
     // The action buttons name the referenced entity, not this field's label —
     // resolve it from the entity config, falling back to the field label.
-    const { data: referencedEntity } = useConfiguration<IEntity>(bundle && entity ? `/entities/${bundle}/${entity}` : undefined);
+    const { data: referencedEntity } = useConfiguration<IEntity>(bundle && entity ? `/entities/${bundle}/${entity}` : undefined, QUIET_FORBIDDEN);
     const entityLabel = referencedEntity?.label ?? field.label;
     const {data: values, refetch: reloadValues, isLoading} = useContent(
         hid ? `/content/${bundle}/${entity}` : undefined,

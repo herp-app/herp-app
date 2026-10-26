@@ -38,7 +38,8 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     // `defaultReferenceLabel`. Resolved before the fetch, because the reference
     // chains it walks (`referencedContent:/a/b`) decide what has to be
     // populated for the nested paths to resolve.
-    const entityTemplate = useEntityReferenceLabel(field.reference.type);
+    // An empty field labels nothing: no entity read for it.
+    const entityTemplate = useEntityReferenceLabel(value ? field.reference.type : undefined);
     const template = effectiveLabelTemplate(widget?.configuration?.template, entityTemplate);
     const templatePopulate = derivePopulatePaths(template);
 

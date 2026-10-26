@@ -10,6 +10,11 @@ import { derivePopulatePaths } from '../../../../utils/referenceTemplate';
 import { resolveReferenceLabel, useEntityReferenceLabel } from '../../../../utils/useReferenceLabel';
 import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
 
+/**
+ * @file Default display widget of a backwards-reference field: the referencing document's label, from
+ * the populated value or a fetch of the document.
+ */
+
 interface IFieldReferenceBackwardsDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     labelField?: string;
@@ -24,8 +29,9 @@ function FieldReferenceBackwardsDefault(props: IFieldsDisplayWidgetProps<string 
     const labelMode = resolveDisplayLabel(widget, display);
     // This widget has no template of its own, so the referenced entity's
     // `defaultReferenceLabel` is the only one — its reference chains decide
-    // what has to be populated for the nested paths to resolve.
-    const entityTemplate = useEntityReferenceLabel(field.reference.type);
+    // what has to be populated for the nested paths to resolve. An empty field
+    // labels nothing: no entity read for it.
+    const entityTemplate = useEntityReferenceLabel(value ? field.reference.type : undefined);
     const populate = useMemo(() => derivePopulatePaths(entityTemplate), [entityTemplate]);
     const { data: content, error: contentError } = useContentById(
         value && typeof value === 'string' ? getHid(value) : undefined,

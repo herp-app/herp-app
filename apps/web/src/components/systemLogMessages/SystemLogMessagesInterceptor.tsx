@@ -4,6 +4,12 @@ import axios from 'axios';
 import { useSystemLogMessage } from './SystemLogMessagesContext';
 import { randomId } from './utils';
 import { t } from '../translation/Translation';
+import { isQuietError } from '../../utils/quietStatuses';
+
+/**
+ * @file Axios response interceptor that turns server errors into system-log messages for the bar,
+ * except for cancelled requests, 401s, 404s and answers the request declared quiet.
+ */
 
 export default function SystemLogMessagesInterceptor() {
     const { addMessage } = useSystemLogMessage();
@@ -26,6 +32,12 @@ export default function SystemLogMessagesInterceptor() {
                 // reference to a deleted record), not a fault to announce. The requesting
                 // component embeds the hint where the reference is shown (isNotFoundError).
                 if (error?.response?.status === 404) {
+                    return Promise.reject(error);
+                }
+
+                // Skip answers the request declared quiet (quietStatuses), e.g. the expected 403 of a
+                // structure read a widget makes on the side: the widget degrades in place.
+                if (isQuietError(error)) {
                     return Promise.reject(error);
                 }
 

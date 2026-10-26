@@ -10,6 +10,7 @@ import NoteAddIcon from "@mui/icons-material/NoteAdd";
 import PlaylistAddCheckIcon from "@mui/icons-material/PlaylistAddCheck";
 import T,  { useT } from '../../../../translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
 import { useCallback } from 'react';
 import { useMemo } from 'react';
 import { getOverrides, isFieldInputDisabled } from '../../../FieldUtils';
@@ -48,7 +49,7 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
     const entityUrl = referenceRef
         ? `/entities/${referenceRef.bundle}/${referenceRef.entity}`
         : undefined;
-    const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl);
+    const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl, QUIET_FORBIDDEN);
     const entityLabel = referencedEntity?.label ?? items.label;
 
     let adornments: { startAdornment?: any, endAdornment?: any} = {};

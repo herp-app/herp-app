@@ -8,6 +8,7 @@ import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
+import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
 import { getHid } from "../../utils/helper";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import Display from "../displays/Display";
@@ -40,10 +41,12 @@ export default function RecordModal(props: Props) {
     const { hid, onClose } = props;
     const t = useT();
     const { goToContent } = useTabNavigate();
-    const { data: entity } = useConfiguration<IEntity>(entityPathOf(hid));
+    // The entity read is quiet on 403: the record read beside it reports the missing right.
+    const { data: entity, error: entityError } = useConfiguration<IEntity>(entityPathOf(hid), QUIET_FORBIDDEN);
     const displayHid = entity?.defaultDisplay ? getHid(entity.defaultDisplay) : undefined;
     const { data: display } = useConfiguration<IDisplay>(displayHid ? `/displays/${displayHid}` : undefined);
-    const { data: values, error } = useContentById(hid);
+    const { data: values, error: valuesError } = useContentById(hid);
+    const error = valuesError ?? entityError;
     const label = entity ? t(entity.label) : "…";
 
     return (
