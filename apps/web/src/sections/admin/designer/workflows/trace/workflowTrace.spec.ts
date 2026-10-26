@@ -2,10 +2,17 @@ import { describe, it, expect } from "vitest";
 import type { IWorkflowNodeRun } from "../workflowTypes";
 import {
     buildNodeTraceMap,
+    failedUndos,
     formatDurationMs,
+    hasUnresolvedLeftovers,
     lastRunCanvasNodeId,
     runDurationMs,
 } from "./workflowTrace";
+
+/**
+ * @file Specs of the pure trace helpers: per-canvas-node aggregation (loop children, iterations),
+ * the execution frontier, durations and the leftovers state of a job whose undo failed.
+ */
 
 function run(nodeId: string, overrides: Partial<IWorkflowNodeRun> = {}): IWorkflowNodeRun {
     return {
@@ -92,5 +99,23 @@ describe("durations", () => {
         expect(formatDurationMs(2500)).toBe("2.5s");
         expect(formatDurationMs(200_000)).toBe("3m 20s");
         expect(formatDurationMs(3_840_000)).toBe("1h 4m");
+    });
+});
+
+describe("leftovers of a failed undo", () => {
+    it("are unresolved while the job is flagged and no admin resolved it", () => {
+        expect(hasUnresolvedLeftovers(undefined)).toBe(false);
+        expect(hasUnresolvedLeftovers({})).toBe(false);
+        expect(hasUnresolvedLeftovers({ compensationIncomplete: true })).toBe(true);
+        expect(hasUnresolvedLeftovers({ compensationIncomplete: true, compensationResolvedAt: "2026-10-25T10:00:00.000Z" })).toBe(false);
+    });
+
+    it("lists the undos that failed per run, in trace order", () => {
+        const at = "2026-10-25T10:00:00.000Z";
+        expect(failedUndos([
+            run("order", { logs: [{ level: "info", message: "compensated", at }] }),
+            childRun("line", "loop", 0, { logs: [{ level: "error", message: "compensation failed: no permission", at }] }),
+            run("dbg", { logs: [{ level: "info", message: "compensation failed: looks alike, but info", at }] }),
+        ])).toEqual([{ nodeId: "line", message: "no permission" }]);
     });
 });

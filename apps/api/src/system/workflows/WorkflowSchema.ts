@@ -12,6 +12,11 @@ import FieldDocument from "../fields/fields/FieldDocument.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
+/**
+ * @file The schema of workflow configuration documents: workflow settings (trigger policy,
+ * runAs, debug, timeout, …), the node list and the control-flow edges.
+ */
+
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /**
@@ -54,7 +59,7 @@ export default class WorkflowSchema extends Schema {
             fieldType: "boolean",
             name: "debug",
             label: "Debug",
-            description: "Record full traces (per-node data snapshots) for jobs of this workflow",
+            description: "Record per-node data snapshots in the traces of this workflow's jobs (trimmed to 64 KB each, 4 MB per job)",
             optional: true,
         }));
 

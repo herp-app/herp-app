@@ -6,12 +6,31 @@ import { generateNewId } from "../../utils/idProvider/IdProvider.js";
 // RunnerHost → JobStore is safe at evaluation time.
 import RunnerHost from "./RunnerHost.js";
 
+/**
+ * @file The `workflow__jobs` store: job creation, atomic multi-runner claiming, fenced progress
+ * and terminal writes, suspend/resume delivery, cancellation, retention, the once-guard query and
+ * the admin resolution of an incomplete compensation.
+ */
+
 const COLLECTION = "workflow__jobs";
 
 /** Statuses that occupy a concurrency slot for queue/drop/cancelRunning.
  *  Compensating jobs still hold their claim and finish momentarily — they
  *  count as active so a sibling cannot slip past drop/queue meanwhile. */
 const ACTIVE_STATUSES: JobStatus[] = ["pending", "running", "suspended", "compensating"];
+
+type TerminalJobStatus = Extract<JobStatus, "done" | "failed" | "cancelled" | "compensated">;
+
+/** Finished jobs whose compensation could not undo everything and that no admin resolved yet:
+ *  their records may still exist (see IWorkflowJobRecord.compensationIncomplete). */
+const UNRESOLVED_LEFTOVERS = { compensationIncomplete: true, compensationResolvedAt: { $exists: false } };
+
+/** What blocks another run of a once-per-record trigger (findBlockingJobForTrigger): a job that
+ *  still counts as "ran", or the unresolved leftovers of a failed undo. */
+export interface ITriggerBlock {
+    jobId: string;
+    reason: "ran" | "leftovers";
+}
 
 /**
  * Owns the `workflow__jobs` MongoDB collection. Raw collection (no content
@@ -284,10 +303,12 @@ class JobStore {
         return result.matchedCount === 1;
     }
 
-    public async finish(id: string, instanceId: string, status: Extract<JobStatus, "done" | "failed" | "cancelled" | "compensated">, args: {
+    public async finish(id: string, instanceId: string, status: TerminalJobStatus, args: {
         context: IJobContext;
         nodeRuns: INodeRun[];
         error?: string;
+        /** The compensation sweep could not undo everything. */
+        compensationIncomplete?: boolean;
     }): Promise<boolean> {
         const result = await this._collection().updateOne(
             // "compensating": the failure path transitions there (fenced)
@@ -299,6 +320,7 @@ class JobStore {
                     context: args.context,
                     nodeRuns: args.nodeRuns,
                     error: args.error,
+                    ...(args.compensationIncomplete ? { compensationIncomplete: true } : {}),
                     endedAt: new Date(),
                     updatedAt: new Date(),
                 },
@@ -311,17 +333,39 @@ class JobStore {
     /** Crash-path terminal write: marks the job failed WITHOUT touching the
      *  persisted context/nodeRuns — the engine already saved progress after
      *  every node, and the crash handler only holds the stale claim-time
-     *  snapshot. Fenced like every post-claim write. */
+     *  snapshot. Fenced like every post-claim write. A crash inside the
+     *  compensation sweep (status `compensating`) left the undo unfinished —
+     *  and its trace unstored, so nobody can tell what was undone: the job is
+     *  flagged compensationIncomplete. */
     public async failPreservingProgress(id: string, instanceId: string, error: string): Promise<boolean> {
-        const result = await this._collection().updateOne(
-            // "compensating" too: a crash inside the compensation sweep must
-            // not strand the job in a non-terminal status forever.
-            { _id: id, claimedBy: instanceId, status: { $in: ["running", "compensating"] } },
-            {
-                $set: { status: "failed", error, endedAt: new Date(), updatedAt: new Date() },
-                $unset: { claimedBy: "", claimHeartbeat: "" },
+        if (await this._finishPreserving({ _id: id, claimedBy: instanceId, status: "compensating" }, "failed", error, true)) return true;
+        return this._finishPreserving({ _id: id, claimedBy: instanceId, status: "running" }, "failed", error, false);
+    }
+
+    /** Terminal write of the status alone (plus error and end time), keeping
+     *  the last persisted context/nodeRuns: the crash path, and the engine's
+     *  last resort when not even a compacted terminal state can be stored —
+     *  the job must never stay `running` (a reclaim would re-run its nodes). */
+    public async finishPreservingProgress(id: string, instanceId: string, status: TerminalJobStatus, error?: string, compensationIncomplete = false): Promise<boolean> {
+        // "compensating" too: a crash inside the compensation sweep must
+        // not strand the job in a non-terminal status forever.
+        return this._finishPreserving({ _id: id, claimedBy: instanceId, status: { $in: ["running", "compensating"] } }, status, error, compensationIncomplete);
+    }
+
+    private async _finishPreserving(
+        filter: { _id: string; claimedBy: string; status: JobStatus | { $in: JobStatus[] } },
+        status: TerminalJobStatus,
+        error: string | undefined,
+        compensationIncomplete: boolean,
+    ): Promise<boolean> {
+        const result = await this._collection().updateOne(filter, {
+            $set: {
+                status, error,
+                ...(compensationIncomplete ? { compensationIncomplete: true } : {}),
+                endedAt: new Date(), updatedAt: new Date(),
             },
-        );
+            $unset: { claimedBy: "", claimHeartbeat: "" },
+        });
         return result.matchedCount === 1;
     }
 
@@ -384,13 +428,28 @@ class JobStore {
     /** Retention: hard-delete terminally finished jobs (done/failed/
      *  cancelled/compensated) that ended before the cutoff. Active jobs
      *  (pending/running/suspended) are never touched — a long-suspended job
-     *  outliving the retention window is by design. */
+     *  outliving the retention window is by design. Unresolved leftovers of
+     *  an incomplete compensation stay too: the job is what blocks the
+     *  once-guard until an admin resolves it. */
     public async purgeFinished(cutoff: Date): Promise<number> {
         const result = await this._collection().deleteMany({
             status: { $in: ["done", "failed", "cancelled", "compensated"] },
             endedAt: { $lt: cutoff },
+            $nor: [UNRESOLVED_LEFTOVERS],
         });
         return result.deletedCount;
+    }
+
+    /** Admin resolution of an incomplete compensation: the leftovers were
+     *  checked, the job stops blocking its once-per-record trigger (and
+     *  retention may purge it). Only a flagged, not yet resolved job matches. */
+    public async resolveCompensation(id: string, userHid: string): Promise<boolean> {
+        const now = new Date();
+        const result = await this._collection().updateOne(
+            { _id: id, ...UNRESOLVED_LEFTOVERS },
+            { $set: { compensationResolvedAt: now, compensationResolvedByHid: userHid, updatedAt: now } },
+        );
+        return result.matchedCount === 1;
     }
 
     public async list(filter: Partial<Pick<IWorkflowJobRecord, "workflowHid" | "status">>, limit = 50): Promise<IWorkflowJobRecord[]> {
@@ -402,23 +461,28 @@ class JobStore {
     }
 
     /**
-     * Once-guard of external triggers: does a job exist that THIS trigger
-     * node already created for THIS record and that still counts as "ran"
-     * (active or done)? Failed/cancelled runs do not block a retry. The
+     * Once-guard of external triggers: the job THIS trigger node created for
+     * THIS record that blocks another run — one that still counts as "ran"
+     * (active or done), else a finished one whose compensation could not
+     * undo everything and that no admin resolved yet ("leftovers": its
+     * records may still exist, a retry could duplicate them). Failed,
+     * cancelled and fully compensated runs do not block a retry. The
      * trigger's done-run is seeded at job creation, so a just-created job is
      * immediately visible to the query.
      */
-    public async hasBlockingJobForTrigger(workflowHid: string, triggerNodeId: string, contentId: string): Promise<boolean> {
-        const found = await this._collection().findOne(
-            {
-                workflowHid,
-                "context.trigger.contentId": contentId,
-                nodeRuns: { $elemMatch: { nodeId: triggerNodeId } },
-                status: { $in: [...ACTIVE_STATUSES, "done"] },
-            },
+    public async findBlockingJobForTrigger(workflowHid: string, triggerNodeId: string, contentId: string): Promise<ITriggerBlock | undefined> {
+        const occurrence = {
+            workflowHid,
+            "context.trigger.contentId": contentId,
+            nodeRuns: { $elemMatch: { nodeId: triggerNodeId } },
+        };
+        const ran = await this._collection().findOne(
+            { ...occurrence, status: { $in: [...ACTIVE_STATUSES, "done"] } },
             { projection: { _id: 1 } },
         );
-        return found !== null;
+        if (ran) return { jobId: ran._id, reason: "ran" };
+        const leftovers = await this._collection().findOne({ ...occurrence, ...UNRESOLVED_LEFTOVERS }, { projection: { _id: 1 } });
+        return leftovers ? { jobId: leftovers._id, reason: "leftovers" } : undefined;
     }
 }
 

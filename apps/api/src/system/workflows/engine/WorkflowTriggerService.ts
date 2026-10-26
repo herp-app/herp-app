@@ -20,6 +20,7 @@ import { SCHEDULED_QUERY_DEFAULT_LIMIT } from "./nodes/ScheduledQueryTrigger.js"
 import { scanPayloadSchema } from "./nodes/ScanTrigger.js";
 import { parseConditions } from "./nodes/conditions.js";
 import JobStore from "./JobStore.js";
+import type { ITriggerBlock } from "./JobStore.js";
 import JobDocumentService from "./JobDocumentService.js";
 import TriggerStateStore from "./TriggerStateStore.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
@@ -38,7 +39,8 @@ import ValidationError from "../../schemas/ValidationError.js";
  * schedules, and external starts (manual, menu, mobile and scan triggers, selected by source and
  * key; the source is recorded as `context.trigger.source`; a scan payload is validated by the
  * scan trigger's payload schema). An unknown workflow trigger is a NotFoundError (404), a
- * disabled workflow a DataError (409), an invalid scan payload a ValidationError (400).
+ * disabled workflow a DataError (409), an invalid scan payload a ValidationError (400), a
+ * once-per-record start blocked by the unresolved leftovers of a failed undo a DataError (409).
  * It only creates jobs under the workflow's concurrency policy; permissions are checked by
  * WorkflowResolver, execution belongs to the runners.
  */
@@ -448,22 +450,38 @@ class WorkflowTriggerService {
                 if (!contentId) {
                     throw new Error(`Workflow "${args.workflow.name}": the menu trigger fires once per record — none was passed`);
                 }
-                if (await this.hasAlreadyRun(args.workflow, node, contentId)) {
-                    throw new Error(`Workflow "${args.workflow.name}" already ran for this record`);
-                }
+                const block = await this._onceGuardBlock(args.workflow, node, contentId);
+                if (block) throw this._onceGuardRefusal(args.workflow, block);
                 // Race backstop: the check above and the insert are apart —
                 // re-check inside the serialized creation chain, where no
                 // second creation can interleave.
-                beforeCreate = () => this.hasAlreadyRun(args.workflow, node, contentId).then(ran => !ran);
+                beforeCreate = () => this._onceGuardBlock(args.workflow, node, contentId).then(found => found === undefined);
             }
         }
         return this._createJob(args.workflow, node, occurrence, args.userHid, beforeCreate);
     }
 
-    /** Once-guard state of a menu trigger: an active or done job of this
-     *  trigger node for this record counts as "ran". */
-    public hasAlreadyRun(workflow: Workflow, node: IWorkflowNode, contentId: string): Promise<boolean> {
-        return JobStore.getInstance().hasBlockingJobForTrigger(workflow._hid.toString(), node.id, contentId);
+    /** Once-guard state of a menu trigger for a record: the job that blocks
+     *  another start — an active or done one ("ran"), or the unresolved
+     *  leftovers of a failed undo (JobStore.findBlockingJobForTrigger). */
+    private _onceGuardBlock(workflow: Workflow, node: IWorkflowNode, contentId: string): Promise<ITriggerBlock | undefined> {
+        return JobStore.getInstance().findBlockingJobForTrigger(workflow._hid.toString(), node.id, contentId);
+    }
+
+    /** Has the menu trigger already run for the record (an active or done
+     *  job)? The button state; leftovers of a failed undo keep the button
+     *  enabled so that pressing it explains the block (_onceGuardRefusal). */
+    public async hasAlreadyRun(workflow: Workflow, node: IWorkflowNode, contentId: string): Promise<boolean> {
+        return (await this._onceGuardBlock(workflow, node, contentId))?.reason === "ran";
+    }
+
+    private _onceGuardRefusal(workflow: Workflow, block: ITriggerBlock): Error {
+        if (block.reason === "ran") return new Error(`Workflow "${workflow.name}" already ran for this record`);
+        return new DataError({
+            message: "A previous run for this record left records behind because its undo failed. "
+                + "An administrator must check them and resolve that run before the workflow can run again.",
+            details: `workflow ${workflow.name}: job ${block.jobId} could not undo everything`,
+        });
     }
 
     /** The source's trigger node, selected by its configured `key` —

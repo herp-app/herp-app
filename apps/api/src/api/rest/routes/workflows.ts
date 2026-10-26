@@ -9,7 +9,7 @@ import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
 
 /**
  * @file REST routes of workflows: configuration CRUD, node types, the phone app's mobile trigger
- * cards, user tasks (inbox, task, submit), jobs (list, trace, cancel, resume) and external starts
+ * cards, user tasks (inbox, task, submit), jobs (list, trace, cancel, resolve, resume) and external starts
  * (`POST /api/workflows/:id/trigger` for manual, menu, mobile and scan sources). Routes only call
  * the workflow resolvers.
  */
@@ -215,6 +215,22 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const data = await WorkflowResolver.getInstance().cancelJob(request.User, request.params.jobId);
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { jobId: string } }>({
+        method: "POST",
+        url: "/api/workflows/jobs/:jobId/resolve",
+        schema: {
+            description: "Mark the records a failed workflow job left behind (its undo failed) as checked, so its once-per-record trigger can run again",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { jobId: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().resolveJob(request.User, request.params.jobId);
             reply.status(200).send(data);
         },
     });

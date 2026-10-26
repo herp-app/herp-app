@@ -1,6 +1,12 @@
 import type { WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
 
+/**
+ * @file Engine-internal job model: the persisted `workflow__jobs` record, its node runs (the
+ * trace), the layered job context, the wait state of a suspended job and the leftovers flag of an
+ * incomplete compensation. Size limits of what a job stores: jobStateSize.ts.
+ */
+
 /** Single source of truth is herp-types (shared with the REST enum and the
  *  web app). `compensating` = fenced transition while the engine undoes done
  *  nodes of a failed job; `compensated` = the job failed AND at least one
@@ -22,7 +28,8 @@ export interface IJobLogEntry {
 
 /** One execution record per executed node — the trace and (via the job
  *  context) the resume source. Data snapshots only with the workflow's debug
- *  flag (plan decision #8); milestone fields are always recorded. */
+ *  flag (plan decision #8), trimmed to the trace budget (jobStateSize.ts);
+ *  milestone fields are always recorded. */
 export interface INodeRun {
     nodeId: string;
     nodeType: string;
@@ -40,12 +47,20 @@ export interface INodeRun {
     endedAt?: Date;
     error?: string;
     logs: IJobLogEntry[];
-    /** Resolved inputs snapshot — debug flag only. */
+    /** Resolved inputs snapshot — debug flag only; decision nodes always
+     *  store what they looked at here. Trimmed (trace budget). */
     inputs?: Record<string, unknown>;
-    /** Outputs snapshot — debug flag, and ALWAYS for compensable node types
-     *  (needed for compensation: loop child publications live in the
-     *  discarded child scope, so the run snapshot is the only undo source). */
+    /** Outputs snapshot — debug flag only. Trimmed (trace budget): a copy for
+     *  the trace view, downstream nodes read `context.nodes`. Runs persisted
+     *  before the compensation field carry the undo data here. */
     outputs?: Record<string, unknown>;
+    /** What compensate() needs to undo this run — ALWAYS recorded on done runs
+     *  of compensable node types (loop child publications live in the
+     *  discarded child scope, so this is the only undo source), right after
+     *  execute(): a run that failed afterwards keeps it and is undone too.
+     *  Never trimmed; the node type keeps it to identifiers
+     *  (compensationSnapshot). */
+    compensation?: Record<string, unknown>;
 }
 
 /** The layered job context. Node outputs under `nodes.<id>` are immutable
@@ -112,6 +127,14 @@ export interface IWorkflowJobRecord {
     claimedBy?: string;
     claimHeartbeat?: Date;
     error?: string;
+    /** The compensation sweep of this failed job could not undo everything (an
+     *  undo threw, its node type is gone, or the runner died mid-sweep): records
+     *  it created may still exist. Until an admin resolves it, the job blocks its
+     *  once-per-record trigger like a done run and retention keeps it. */
+    compensationIncomplete?: boolean;
+    /** An admin checked what an incomplete compensation left behind (resolveJob). */
+    compensationResolvedAt?: Date;
+    compensationResolvedByHid?: string;
     createdAt: Date;
     updatedAt: Date;
     startedAt?: Date;

@@ -2,12 +2,18 @@ import type { IWorkflowEdge, IWorkflowNode } from "herp-types";
 import type { INodeRun } from "./types.js";
 import type { ISubgraphRunner } from "./NodeType.js";
 import type { JobContext } from "./JobContext.js";
+import type { TraceSnapshotBudget } from "./jobStateSize.js";
 import type Workflow from "../Workflow.js";
 import type User from "../../user/User.js";
 import { DEFAULT_BRANCH } from "./NodeType.js";
 import { executeNodeOnce } from "./nodeExecution.js";
 import { nextReadyNode, stuckNodes } from "./scheduler.js";
 import { consoleError } from "../../utils/helper.js";
+
+/**
+ * @file Runs a loop container's child subgraph, one iteration per call, with the main graph's
+ * scheduling against the iteration's child scope; child runs join the job trace.
+ */
 
 /** Thrown when a subgraph aborts because the job's cancellation was
  *  requested — Engine.executeJob catches it and finishes the job as
@@ -64,6 +70,9 @@ export class SubgraphRunner implements ISubgraphRunner {
         user: User;
         jobId: string;
         debug: boolean;
+        /** The job execution's trace budget — child snapshots count against
+         *  the same budget as the main graph's. */
+        trace: TraceSnapshotBudget;
         /** Epoch ms after which the job counts as timed out (undefined = no
          *  timeout). Handed in by the engine so containers observe the SAME
          *  window the main loop enforces between nodes. */
@@ -83,6 +92,7 @@ export class SubgraphRunner implements ISubgraphRunner {
         user: User;
         jobId: string;
         debug: boolean;
+        trace: TraceSnapshotBudget;
         deadline?: number;
         recordRun: (run: INodeRun) => void;
         shouldAbort: () => Promise<boolean>;
@@ -170,6 +180,7 @@ export class SubgraphRunner implements ISubgraphRunner {
             user: this._args.user,
             jobId: this._args.jobId,
             debug: this._args.debug,
+            trace: this._args.trace,
             attempt: nodeRuns.filter(r => r.nodeId === node.id).length + 1,
             subgraph: rejectNestedSubgraph,
             resuming: false,

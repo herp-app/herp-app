@@ -2,7 +2,7 @@ import type { IValues } from "../../fields/BaseCollection.js";
 import type { INodeRun, IWorkflowJobRecord } from "./types.js";
 
 /**
- * Shared job sanitization/projection helpers used by BOTH read surfaces of a
+ * @file Shared job sanitization/projection helpers used by BOTH read surfaces of a
  * job — the REST resolver (full trace) and the live SharedDocument projection
  * (JobDocumentService). Keeping them in one place guarantees the waitState
  * correlation token can never leak through either channel.
@@ -30,10 +30,12 @@ function toJsonValues(value: Record<string, unknown>): IValues {
 
 /** Milestone level (plan decision #14): without the workflow debug flag a
  *  trace entry keeps status/timing/branch/error/logs but never the
- *  input/output data snapshots. */
+ *  input/output data snapshots. The compensation snapshot is engine-internal
+ *  undo data and never published. */
 function projectNodeRun(run: INodeRun, debug: boolean): INodeRun {
-    if (debug) return run;
-    const { inputs: _inputs, outputs: _outputs, ...milestone } = run;
+    const { compensation: _compensation, ...published } = run;
+    if (debug) return published;
+    const { inputs: _inputs, outputs: _outputs, ...milestone } = published;
     return milestone;
 }
 

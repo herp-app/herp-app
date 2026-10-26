@@ -1,10 +1,16 @@
-import React, { createContext, useContext, useMemo } from 'react';
+import React, { createContext, useCallback, useContext, useMemo } from 'react';
 import type { IWorkflowJobRecord } from '../workflowTypes';
 import { isActiveJobStatus } from '../workflowTypes';
 import type { NodeTraceInfo } from './workflowTrace';
 import { buildNodeTraceMap } from './workflowTrace';
 import { useSharedDocument } from '../../../../../utils/useSharedDocument';
 import useConfiguration from '../../../../../utils/useConfiguration';
+
+/**
+ * @file Trace mode state of the workflow designer: one job's trace (REST snapshot, live
+ * SharedDocument while the job is active) aggregated per canvas node, plus a reload after an
+ * admin action on the job.
+ */
 
 export interface WorkflowTraceState {
     jobId: string;
@@ -14,6 +20,8 @@ export interface WorkflowTraceState {
     /** True while the trace arrives via the live SharedDocument. */
     live: boolean;
     nodeTraces: Map<string, NodeTraceInfo>;
+    /** Reload the REST snapshot (after an admin action such as resolving the job). */
+    refresh: () => void;
 }
 
 const WorkflowTraceReactContext = createContext<WorkflowTraceState | null>(null);
@@ -42,7 +50,7 @@ export function useWorkflowNodeTrace(nodeId: string): NodeTraceInfo | undefined 
  *     until the job finishes (terminal state arrives as a patch too).
  */
 export function WorkflowTraceProvider({ jobId, children }: { jobId: string; children: React.ReactNode }) {
-    const { data: fetched } = useConfiguration<IWorkflowJobRecord>(
+    const { data: fetched, refetch } = useConfiguration<IWorkflowJobRecord>(
         `/workflows/jobs/${jobId}`,
         // A job trace is runtime state, not a config: never serve a stale
         // cache entry when the same job is inspected again later.
@@ -61,13 +69,15 @@ export function WorkflowTraceProvider({ jobId, children }: { jobId: string; chil
     // returns its previous document for one render after a namespace swap).
     const initialized = document !== undefined && (document._id === jobId || document._hid === jobId);
     const job = live && initialized ? document : fetched;
+    const refresh = useCallback(() => { void refetch(); }, [refetch]);
 
     const value = useMemo<WorkflowTraceState>(() => ({
         jobId,
         job,
         live,
         nodeTraces: buildNodeTraceMap(job?.nodeRuns ?? []),
-    }), [jobId, job, live]);
+        refresh,
+    }), [jobId, job, live, refresh]);
 
     return <WorkflowTraceReactContext.Provider value={value}>
         {children}

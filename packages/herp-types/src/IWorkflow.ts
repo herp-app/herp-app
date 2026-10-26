@@ -308,6 +308,12 @@ export interface IWorkflowJobWire {
         workflow: Record<string, unknown>;
     };
     cancellationRequested?: boolean;
+    /** The failure sweep could not undo everything: records of this job may
+     *  still exist. Until an admin resolves it (`POST /workflows/jobs/:id/resolve`)
+     *  the job blocks its once-per-record trigger. */
+    compensationIncomplete?: boolean;
+    compensationResolvedAt?: string;
+    compensationResolvedByHid?: string;
     createdAt: string;
     updatedAt: string;
     startedAt?: string;

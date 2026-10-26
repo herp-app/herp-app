@@ -3,6 +3,13 @@ import type { IJobContext, INodeRun } from "./types.js";
 import TestSetup from "../../../../test/TestSetup.js";
 import JobStore from "./JobStore.js";
 
+/**
+ * @file Specs of the `workflow__jobs` store: atomic claiming, heartbeat and stale reclaim, the
+ * fenced compensation transition and terminal writes, suspend/resume delivery, cancellation, the
+ * once-guard query (including the unresolved leftovers of an incomplete compensation), their
+ * admin resolution and retention.
+ */
+
 const emptyContext = (): IJobContext => ({ trigger: {}, nodes: {}, vars: {}, workflow: {} });
 
 const triggerRun = (): INodeRun => ({
@@ -281,6 +288,78 @@ describe("JobStore (atomic claiming on workflow__jobs)", () => {
         expect((await JobStore.getInstance().getById(due._id))?.status).toBe("pending");
         expect((await JobStore.getInstance().getById(due._id))?.resume?.nodeId).toBe("delay1");
         expect((await JobStore.getInstance().getById(future._id))?.status).toBe("suspended");
+    });
+
+    describe("leftovers of an incomplete compensation", () => {
+        const RECORD = "Content__a__orders.62fdfc4ef03c9f6631ad5b8f";
+
+        /** A claimed job of a once-trigger ("t1") for RECORD, inside its compensation sweep. */
+        async function compensatingJob(): Promise<string> {
+            const job = await JobStore.getInstance().create({
+                workflow: workflowSnapshot("wfa"),
+                context: { ...emptyContext(), trigger: { contentId: RECORD } },
+                triggerNodeRun: triggerRun(),
+                triggeredByHid: "u1",
+            });
+            await JobStore.getInstance().claimNext("runner-1");
+            expect(await JobStore.getInstance().beginCompensation(job._id, "runner-1")).toBe(true);
+            return job._id;
+        }
+
+        const block = () => JobStore.getInstance().findBlockingJobForTrigger(workflowSnapshot("wfa")._hid.toString(), "t1", RECORD);
+
+        it("a compensated or failed job blocks only while its flagged leftovers are unresolved", async () => {
+            const store = JobStore.getInstance();
+            const recordContext = () => ({ ...emptyContext(), trigger: { contentId: RECORD } });
+            const clean = await compensatingJob();
+            await store.finish(clean, "runner-1", "compensated", { context: recordContext(), nodeRuns: [triggerRun()] });
+            // A fully compensated job never blocks.
+            expect(await block()).toBeUndefined();
+
+            const id = await compensatingJob();
+            expect(await block()).toEqual({ jobId: id, reason: "ran" });
+            await store.finish(id, "runner-1", "failed", {
+                context: recordContext(), nodeRuns: [triggerRun()], error: "boom", compensationIncomplete: true,
+            });
+            expect((await store.getById(id))?.compensationIncomplete).toBe(true);
+            expect(await block()).toEqual({ jobId: id, reason: "leftovers" });
+
+            expect(await store.resolveCompensation(clean, "u2")).toBe(false);
+            expect(await store.resolveCompensation(id, "u2")).toBe(true);
+            expect(await store.resolveCompensation(id, "u2")).toBe(false);
+            expect(await block()).toBeUndefined();
+            expect((await store.getById(id))?.compensationResolvedByHid).toBe("u2");
+        });
+
+        it("retention keeps unresolved leftovers and purges them once resolved", async () => {
+            const store = JobStore.getInstance();
+            const id = await compensatingJob();
+            await store.finishPreservingProgress(id, "runner-1", "compensated", "boom", true);
+            const later = new Date(Date.now() + 60_000);
+
+            expect(await store.purgeFinished(later)).toBe(0);
+            await store.resolveCompensation(id, "u2");
+            expect(await store.purgeFinished(later)).toBe(1);
+        });
+
+        it("a crash inside the sweep flags the job, a crash before it does not", async () => {
+            const store = JobStore.getInstance();
+            const interrupted = await compensatingJob();
+            expect(await store.failPreservingProgress(interrupted, "runner-1", "runner crashed")).toBe(true);
+            const crashed = await store.getById(interrupted);
+            expect(crashed?.status).toBe("failed");
+            expect(crashed?.compensationIncomplete).toBe(true);
+            expect(crashed?.claimedBy).toBeUndefined();
+
+            const running = await createJob("wfb");
+            await store.claimNext("runner-1");
+            expect(await store.failPreservingProgress(running._id, "runner-1", "runner crashed")).toBe(true);
+            const failed = await store.getById(running._id);
+            expect(failed?.status).toBe("failed");
+            expect(failed?.compensationIncomplete).toBeUndefined();
+            // Fenced: a runner without the claim writes nothing.
+            expect(await store.failPreservingProgress(running._id, "runner-2", "late")).toBe(false);
+        });
     });
 
     it("findActive scopes by workflow and concurrency key", async () => {

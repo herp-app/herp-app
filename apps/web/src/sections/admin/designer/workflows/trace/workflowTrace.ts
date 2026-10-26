@@ -1,8 +1,9 @@
-import type { IWorkflowNodeRun, WorkflowNodeRunStatus } from '../workflowTypes';
+import type { IWorkflowJobRecord, IWorkflowNodeRun, WorkflowNodeRunStatus } from '../workflowTypes';
 
 /**
- * Pure aggregation of a job's `nodeRuns[]` trace into per-canvas-node
- * information (no React, no Jotai — unit-tested in workflowTrace.spec).
+ * @file Pure aggregation of a job's `nodeRuns[]` trace into per-canvas-node
+ * information, and the leftovers state of a job whose undo failed (no React,
+ * no Jotai — unit-tested in workflowTrace.spec).
  *
  * Loop child runs carry their real node id plus structured
  * `containerId`/`iteration` fields (see the engine's SubgraphRunner) — they
@@ -94,4 +95,20 @@ export function formatDurationMs(ms: number): string {
     if (minutes < 60) return `${minutes}m ${Math.round(seconds % 60)}s`;
     const hours = Math.floor(minutes / 60);
     return `${hours}h ${minutes % 60}m`;
+}
+
+/** The failure sweep could not undo everything and no admin resolved the job
+ *  yet: records of the job may still exist, its once-per-record trigger is
+ *  blocked for the record. */
+export function hasUnresolvedLeftovers(job: Pick<IWorkflowJobRecord, 'compensationIncomplete' | 'compensationResolvedAt'> | undefined): boolean {
+    return job?.compensationIncomplete === true && !job.compensationResolvedAt;
+}
+
+/** The undos that failed, per node run ("compensation failed: …" entries the
+ *  engine logs on the run), in trace order. */
+export function failedUndos(nodeRuns: IWorkflowNodeRun[]): Array<{ nodeId: string; message: string }> {
+    const prefix = 'compensation failed: ';
+    return nodeRuns.flatMap(run => run.logs
+        .filter(entry => entry.level === 'error' && entry.message.startsWith(prefix))
+        .map(entry => ({ nodeId: run.nodeId, message: entry.message.slice(prefix.length) })));
 }

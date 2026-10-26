@@ -1,11 +1,20 @@
 import type { IWorkflowNode } from "herp-types";
 import type { INodeRun, IWaitState, JobLogLevel } from "./types.js";
-import type { ISubgraphRunner } from "./NodeType.js";
+import type { ISubgraphRunner, WorkflowNodeType } from "./NodeType.js";
 import type { JobContext } from "./JobContext.js";
+import type { TraceSnapshotBudget } from "./jobStateSize.js";
 import type Workflow from "../Workflow.js";
 import type User from "../../user/User.js";
 import { DEFAULT_BRANCH } from "./NodeType.js";
+import { OMITTED_KEY } from "./jobStateSize.js";
 import NodeTypeService from "./NodeTypeService.js";
+
+/**
+ * @file One node execution, shared by the main engine loop and the loop-container subgraph
+ * runner: the run record, input resolution, the node type's execute(), output publication and
+ * the run's snapshots (the compensation snapshot first, then the trimmed trace copies, which can
+ * never fail the run) and its budgeted log messages.
+ */
 
 export interface IExecuteNodeOnceArgs {
     workflow: Workflow;
@@ -14,6 +23,9 @@ export interface IExecuteNodeOnceArgs {
     user: User;
     jobId: string;
     debug: boolean;
+    /** Trims the trace snapshots (debug inputs/outputs, decision inputs) —
+     *  one budget per job execution, shared with the subgraph runner. */
+    trace: TraceSnapshotBudget;
     attempt: number;
     /** Runner for this node's child subgraph (container nodes only; child
      *  executions receive a rejecting stub — nesting is unsupported). */
@@ -40,11 +52,16 @@ export interface IExecuteNodeOnceResult {
  * the given context scope.
  *
  * Snapshots: inputs/outputs land on the run only with the job's debug flag —
- * EXCEPT outputs of compensable node types, which are always snapshotted
- * (needed for compensation: a loop child's publications live in the
- * discarded child scope, so the run snapshot is the only undo source), and
  * EXCEPT `traceInputs` of decision outcomes (If/While/Switch), which always
  * land as the run's inputs — the trace must show what a decision looked at.
+ * Both are trace copies, trimmed by the job's trace budget; the published
+ * outputs stay complete. Compensable node types always get their
+ * compensation snapshot (needed for compensation: a loop child's
+ * publications live in the discarded child scope, so the run is the only
+ * undo source) — taken right after execute(), before anything else can
+ * fail, so an effect that happened always has its undo data. Trace copies
+ * come last and never fail the run: a copy that throws is replaced by a
+ * marker. Log messages are trimmed by the same trace budget.
  */
 export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExecuteNodeOnceResult> {
     const { node, context } = args;
@@ -57,16 +74,18 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
         logs: [],
     };
     const log = (level: JobLogLevel, message: string) => {
-        run.logs.push({ level, message, at: new Date() });
+        run.logs.push({ level, message: traceLogMessage(args.trace, message), at: new Date() });
     };
     let suspendState: Omit<IWaitState, "nodeId"> | undefined;
     let terminate: "done" | "cancelled" | undefined;
     let error: unknown;
+    let inputs: Record<string, unknown> | undefined;
+    let traceInputs: Record<string, unknown> | undefined;
+    let published: Record<string, unknown> | undefined;
 
     try {
         const nodeType = NodeTypeService.getInstance().getNodeTypeStrict(node.nodeType);
-        const inputs = context.resolveInputs(node.inputs as Record<string, unknown> | undefined);
-        if (args.debug) run.inputs = inputs;
+        inputs = context.resolveInputs(node.inputs as Record<string, unknown> | undefined);
 
         const outcome = await nodeType.execute({
             workflow: args.workflow, node,
@@ -80,9 +99,9 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
         });
 
         // Decision nodes report everything they looked at — always stored
-        // (debug-flag independent, like compensable output snapshots): the
-        // trace must show WHY a branch was taken.
-        if (outcome.traceInputs) run.inputs = outcome.traceInputs;
+        // (debug-flag independent, like compensation snapshots): the trace
+        // must show WHY a branch was taken.
+        traceInputs = outcome.traceInputs;
 
         run.branch = outcome.branch ?? DEFAULT_BRANCH;
         run.status = outcome.suspend ? "suspended" : "done";
@@ -93,15 +112,64 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
         // nodes.<id> are immutable once written).
         if (!outcome.suspend) {
             const outputs = outcome.outputs ?? {};
+            // Always, and first — the effect already happened, its undo data
+            // must exist before anything else can fail.
+            if (nodeType.compensable) run.compensation = compensationSnapshotOf(nodeType, outputs, log);
             context.publishNodeOutputs(node.id, outputs);
-            // Always snapshot compensable outputs — needed for compensation.
-            if (args.debug || nodeType.compensable) run.outputs = outputs;
+            published = outputs;
         }
     } catch (e) {
         run.status = "failed";
         run.error = (e as Error).message;
         error = e;
     }
+
+    // Trace copies last: they can never fail the run. A failing node's
+    // inputs are what a debug trace is for.
+    if (traceInputs) run.inputs = traceCopy(args.trace, traceInputs);
+    else if (args.debug && inputs !== undefined) run.inputs = traceCopy(args.trace, inputs);
+    if (args.debug && published !== undefined) run.outputs = traceCopy(args.trace, published);
+
     run.endedAt = new Date();
     return { run, suspendState, terminate, error };
+}
+
+function errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+}
+
+/** The node type's compensation snapshot; when that throws, the full outputs
+ *  (the default snapshot every compensate() reads) — the undo data of an
+ *  effect that happened must never be missing. */
+function compensationSnapshotOf(
+    nodeType: WorkflowNodeType,
+    outputs: Record<string, unknown>,
+    log: (level: JobLogLevel, message: string) => void,
+): Record<string, unknown> {
+    try {
+        return nodeType.compensationSnapshot(outputs);
+    } catch (e) {
+        log("warning", `compensation snapshot failed (${errorMessage(e)}); the full outputs are kept for the undo`);
+        return outputs;
+    }
+}
+
+/** A trimmed trace copy (TraceSnapshotBudget.snapshot); a copy that throws
+ *  is replaced by a marker instead of failing the run. */
+function traceCopy(trace: TraceSnapshotBudget, value: Record<string, unknown>): Record<string, unknown> {
+    try {
+        return trace.snapshot(value);
+    } catch (e) {
+        return { [OMITTED_KEY]: `trace copy failed: ${errorMessage(e)}` };
+    }
+}
+
+/** A log message trimmed by the trace budget; a trim that throws keeps a
+ *  marker instead of failing the node. */
+function traceLogMessage(trace: TraceSnapshotBudget, message: string): string {
+    try {
+        return trace.logMessage(message);
+    } catch (e) {
+        return `[omitted: log message, trimming failed: ${errorMessage(e)}]`;
+    }
 }
