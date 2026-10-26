@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import Schema from '../system/schemas/Schema.js';
 import mongoose from 'mongoose';
@@ -9,6 +10,7 @@ import DataError from '../system/systemLogMessages/DataError.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import UniqueViolationError from '../system/systemLogMessages/UniqueViolationError.js';
 import MongoAdapter from './MongoAdapter.js';
+import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
 
 /**
  * @file Tests of the MongoAdapter against an in-memory MongoDB: CRUD, population of references
@@ -594,6 +596,81 @@ describe('Mongo Adapter Tests', () => {
             expect(codeIndexes).toHaveLength(1);
             expect(codeIndexes[0].unique).toBe(true);
             expect(codeIndexes[0].partialFilterExpression).toEqual({ code: { $type: "string" } });
+        });
+    });
+    describe('herp-owned storage indexes', () => {
+        const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+        const listedSchema = (codeIndex: Record<string, unknown> = { unique: true }) => new Schema("BaseCollection").load({
+            code: { type: "field", name: "code", bundle: BUNDLE, fieldType: "string", label: "Code", optional: true, ...codeIndex },
+            title: { type: "field", name: "title", bundle: BUNDLE, fieldType: "string", label: "Title", optional: true },
+            tenant: { type: "field", name: "tenant", bundle: BUNDLE, fieldType: "string", label: "Tenant", optional: true },
+            updatedAt: { type: "field", name: "updatedAt", bundle: BUNDLE, fieldType: "date", label: "Updated", optional: true },
+            deleted: { type: "field", name: "deleted", bundle: BUNDLE, fieldType: "boolean", label: "Deleted", optional: true },
+        });
+
+        interface IStored { name: string; key: Record<string, unknown>; unique?: boolean }
+        const indexesOf = async (collection: string): Promise<IStored[]> => {
+            await MongoAdapter.getInstance().awaitIndexBuild(collection);
+            return (await mongoose.connection.collection(collection).indexes()) as unknown as IStored[];
+        };
+        const names = async (collection: string) => (await indexesOf(collection)).map((index) => index.name).sort();
+
+        it('names its indexes and builds the default list index next to the field and text indexes', async () => {
+            await MongoAdapter.getInstance().createSchema('testing__owned', listedSchema());
+
+            const indexes = await indexesOf('testing__owned');
+
+            expect(indexes.map((index) => index.name).sort()).toEqual(['$**_text', '_id_', 'herp_code', 'herp_list_default']);
+            expect(indexes.find((index) => index.name === 'herp_list_default')?.key).toEqual({ tenant: 1, updatedAt: -1, _id: -1, deleted: 1 });
+        });
+
+        it('drops its own indexes nobody asks for any more, never an operator\'s', async () => {
+            const collection = mongoose.connection.collection('testing__orphans');
+            await collection.createIndex({ title: 1 }, { name: 'herp_title' });
+            await collection.createIndex({ title: -1 }, { name: 'operator_titles' });
+
+            await MongoAdapter.getInstance().createSchema('testing__orphans', listedSchema(), "main", { textIndex: false });
+
+            expect(await names('testing__orphans')).toEqual(['_id_', 'herp_code', 'herp_list_default', 'operator_titles']);
+        });
+
+        it('drops the full-text index once the entity no longer needs it', async () => {
+            await MongoAdapter.getInstance().createSchema('testing__text', listedSchema());
+            expect(await names('testing__text')).toContain('$**_text');
+
+            await MongoAdapter.getInstance().updateSchema('testing__text', listedSchema(), { textIndex: false });
+
+            expect(await names('testing__text')).not.toContain('$**_text');
+        });
+
+        it('keeps the previous index and reports when a rebuild fails on stored duplicates', async () => {
+            const collection = mongoose.connection.collection('testing__duplicates');
+            await collection.insertMany([{ code: 'ALU' }, { code: 'ALU' }]);
+            await collection.createIndex({ code: 1 }, { name: 'code_1' }); // legacy plain index of `index: true`
+            const log = jest.spyOn(SystemLogMessageService.getInstance(), 'log')
+                .mockImplementation((entry) => ({ id: 'test', category: 'data', ...entry }) as ReturnType<SystemLogMessageService['log']>);
+
+            await MongoAdapter.getInstance().createSchema('testing__duplicates', listedSchema({ unique: true }), "main", { textIndex: false });
+
+            const indexes = await indexesOf('testing__duplicates');
+            expect(indexes.find((index) => index.key.code === 1)).toEqual(expect.objectContaining({ name: 'code_1' }));
+            expect(log).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error', message: expect.stringContaining('herp_code') }));
+            log.mockRestore();
+        });
+
+        it('finds nothing for a $text filter on a collection without a full-text index instead of failing', async () => {
+            const schema = listedSchema();
+            await MongoAdapter.getInstance().createSchema('testing__notext', schema, "main", { textIndex: false });
+            await MongoAdapter.getInstance().awaitIndexBuild('testing__notext');
+            await MongoAdapter.getInstance().createDocument('testing__notext', schema.build({ title: 'Aluminium' }));
+            const log = jest.spyOn(SystemLogMessageService.getInstance(), 'log')
+                .mockImplementation((entry) => ({ id: 'test', category: 'data', ...entry }) as ReturnType<SystemLogMessageService['log']>);
+            const filter = new FilterSchema(schema).build({ fields: { $text: { $search: 'Aluminium' } } as IFilter["fields"] });
+
+            expect(await MongoAdapter.getInstance().findDocuments('testing__notext', schema, { filter })).toEqual([]);
+            expect(await MongoAdapter.getInstance().countDocuments('testing__notext', schema, filter)).toBe(0);
+            expect(log).toHaveBeenCalledWith(expect.objectContaining({ variant: 'warning' }));
+            log.mockRestore();
         });
     });
 });

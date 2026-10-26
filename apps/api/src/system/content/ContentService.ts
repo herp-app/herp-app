@@ -6,7 +6,7 @@ import type { Populate } from "../schemas/Population.js";
 import type { Hid } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
 import { ValidationMode } from "../schemas/ISchema.js";
-import MongoAdapter from "../../adapters/MongoAdapter.js";
+import MongoAdapter, { type IStorageSchemaOptions } from "../../adapters/MongoAdapter.js";
 import BundleService from "../bundles/BundleService.js";
 import Entity from "../entities/Entity.js";
 import EntityService from "../entities/EntityService.js";
@@ -84,7 +84,7 @@ class ContentService {
             SchemaService.getInstance().setSchemaGeneric(entry.schema); // send custom schemas over to SchemaService cause other parts of this software using this api.
 
             // Send Schema to MongoDB to create MongoDB Schemas
-            MongoAdapter.getInstance().createSchema(this._getCollectionName(entry.bundleName, entry.schema.entity), entry.schema);
+            MongoAdapter.getInstance().createSchema(this._getCollectionName(entry.bundleName, entry.schema.entity), entry.schema, "main", this._storageOptions(entry.bundleName, entry.schema.entity));
         }
     }
 
@@ -166,7 +166,18 @@ class ContentService {
         await MongoAdapter.getInstance().updateSchema(
             this._getCollectionName(bundleName, entityName),
             newSchema,
+            this._storageOptions(bundleName, entityName),
         );
+    }
+
+    /**
+     * How an entity's collection is stored beyond its schema: an entity the search engine covers
+     * (`search.enabled`) sends its free-text search there, so it needs no Mongo full-text index —
+     * the one index that pays on every write for every string of every record.
+     */
+    private _storageOptions(bundleName: string, entityName: string): IStorageSchemaOptions {
+        const search = EntityService.getInstance().getEntityByName(bundleName, entityName)?.values.search as { enabled?: boolean } | undefined;
+        return { textIndex: search?.enabled !== true };
     }
 
     private _getSchema(bundleId: string | Hid<"Bundle"> | IBundle, entity: string) {

@@ -23,6 +23,8 @@ import FieldReferenceBackwards from '../system/fields/fields/FieldReferenceBackw
 import type { Populate } from '../system/schemas/Population.js';
 import type { StorageAdapter } from './StorageAdapter.js';
 import { timed } from '../system/utils/requestTiming.js';
+import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
+import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
 
 /**
  * @file The MongoDB storage adapter (mongoose): turns herp schemas into models and indexes,
@@ -41,12 +43,21 @@ interface IStorageIndexSpec {
     bsonType?: "string" | "number" | "bool" | "date" | "objectId";
 }
 
-/** An index as Mongo reports it (`collection.indexes()`), reduced to what the reconcile compares. */
-interface IStoredIndexInfo {
-    name: string;
-    key: Record<string, unknown>;
-    unique?: boolean;
-    partialFilterExpression?: Record<string, unknown>;
+/** How a collection is stored beyond its schema (createSchema / updateSchema). */
+export interface IStorageSchemaOptions {
+    /**
+     * Keep the wildcard full-text index — the `$text` fallback of free-text search for entities
+     * the search engine does not cover. Default true; an entity with `search.enabled` and stores
+     * nobody searches (version snapshots) leave it off.
+     */
+    textIndex?: boolean;
+}
+
+/** Whether a query failed because it used `$text` on a collection without a text index. */
+function isMissingTextIndex(error: unknown, query: FilterQuery): boolean {
+    return query.$text !== undefined
+        && typeof error === "object" && error !== null
+        && ((error as { code?: unknown }).code === 27 || /text index required/i.test(String((error as { message?: unknown }).message)));
 }
 
 /** Mongo index options for a field-index spec: plain, or unique + partial on "value of the field's type present". */
@@ -175,6 +186,8 @@ class MongoAdapter implements StorageAdapter {
     private _versionSchemas = new Map<string, SchemaBase>();
     /** Pending field-index builds per collection (see createSchema) — awaitable, never blocking boot. */
     private _indexBuilds = new Map<string, Promise<void>>();
+    /** The wanted indexes each collection was last reconciled to — an unchanged set skips the round trips. */
+    private _reconciledIndexes = new Map<string, string>();
 
     /** The mongoose connection backing a given store target. */
     private _connectionFor(store: StorageTarget): Mongoose.Mongoose | Mongoose.Connection {
@@ -581,6 +594,8 @@ class MongoAdapter implements StorageAdapter {
             aggregationPipeline?: Mongoose.PipelineStage[],
             isDocumentCount?: boolean, // when a document count is coming in only resolving for set filter is necessary to speed up query
             store?: StorageTarget,
+            /** Sort and page of a list read — placed before the lookups when nothing after them needs a looked-up field. */
+            page?: { sort?: Mongoose.PipelineStage.Sort["$sort"]; skip?: number; limit?: number },
         }
     ) {
         const selectedModel = this._modelsFor(options?.store ?? "main").get(collectionName);
@@ -657,6 +672,20 @@ class MongoAdapter implements StorageAdapter {
         const lookupFields = lookups.map((stage) => (stage as { $lookup: { as: string } }).$lookup.as);
         const { before: matchBeforeLookups, after: matchAfterLookups } = this._splitMatchByLookups(fQueryWithCorrectRegex, lookupFields);
 
+        // Sort and page: with lookups, they used to run after the lookups, so every backwards
+        // reference was joined for every matching document before a page of them was cut — and
+        // a sort after a $lookup can use no index. When neither the remaining match nor the sort
+        // needs a looked-up field, the page is cut first and only its documents are joined.
+        const page = options?.page;
+        const pageStages: Mongoose.PipelineStage[] = [
+            ...page?.sort ? [{ $sort: page.sort }] : [],
+            ...page?.skip ? [{ $skip: page.skip }] : [],
+            ...page?.limit ? [{ $limit: page.limit }] : [],
+        ];
+        const sortNeedsLookup = Object.keys(page?.sort ?? {})
+            .some((key) => lookupFields.some((name) => key === name || key.startsWith(name + ".")));
+        const pageFirst = lookups.length > 0 && Object.keys(matchAfterLookups).length === 0 && !sortNeedsLookup;
+
         let query = selectedModel.aggregate([
             // first add $text because it needs to be in the first pipeline
             ...fQuery.$text ? [{
@@ -669,9 +698,11 @@ class MongoAdapter implements StorageAdapter {
                 },
             }] : [],
             ...Object.keys(matchBeforeLookups).length > 0 ? [{ $match: matchBeforeLookups }] : [],
+            ...pageFirst ? pageStages : [],
             // add all resolved lookups
             ...lookups,
             ...Object.keys(matchAfterLookups).length > 0 ? [{ $match: matchAfterLookups }] : [],
+            ...pageFirst ? [] : pageStages,
             // add all given pipelines from the functions argument
             ...options?.aggregationPipeline ? options.aggregationPipeline : [],
         ]);
@@ -726,67 +757,69 @@ class MongoAdapter implements StorageAdapter {
      * @return {*}
      * @memberof MongoAdapter
      */
-    public async createSchema(collectionName: string, schema: SchemaBase, store: StorageTarget = "main") {
+    public async createSchema(collectionName: string, schema: SchemaBase, store: StorageTarget = "main", options?: IStorageSchemaOptions) {
         const indexes: Array<IStorageIndexSpec> = [];
-        // Indexes are built by _buildIndexes below (reconcile first), not by
-        // mongoose's autoIndex on model init.
+        // The indexes are herp's own and reconciled below (mongoIndexReconcile), never by
+        // mongoose's autoIndex on model init — so the mongoose schema declares none.
         const mongooseSchema = new Mongoose.Schema<Mongoose.Document<IValues>>(this._convertToSchema(schema, [], undefined, indexes), { autoIndex: false });
-
-        // add text index out of all text fields
-        mongooseSchema.index({'$**': 'text'});
-        // Field-level `index` / `unique` (collected by _convertToSchema). A
-        // unique index is PARTIAL on "field present with a value of its type",
-        // so optional unique fields never collide on missing/null. An existing
-        // collection gets them on the next boot, and a failed build (e.g.
-        // duplicates already stored under a fresh unique flag) is reported
-        // instead of swallowed.
-        for (const spec of indexes) {
-            mongooseSchema.index({ [spec.path]: 1 }, indexOptionsOf(spec));
-        }
         const newModel = await this._connectionFor(store).model(collectionName, mongooseSchema) as Mongoose.Model<Mongoose.Document<IValues>>;
         this._modelsFor(store).set(collectionName, newModel);
         this._schemasFor(store).set(collectionName, schema);
-        this._indexBuilds.set(collectionName, this._buildIndexes(newModel, collectionName, indexes));
+        this._indexBuilds.set(collectionName, this._buildIndexes(newModel, collectionName, this._wantedIndexes(schema, indexes, options), store));
     }
 
-    /** Resolves once the field-index build of a collection has finished (tests / tooling; boot never waits). */
+    /** Resolves once the index build of a collection has finished (tests / tooling; boot never waits). */
     public async awaitIndexBuild(collectionName: string): Promise<void> {
         await this._indexBuilds.get(collectionName);
     }
 
     /**
-     * Builds the schema's indexes in the background. A field-index whose
-     * OPTIONS changed (e.g. the plain unique index mongoose's field-level
-     * `unique` used to create, now a partial one) keeps its auto-generated
-     * name, and Mongo refuses to build a same-named index with different
-     * options — so such stale indexes are dropped first and rebuilt.
+     * The indexes a collection wants, all named by herp:
+     * - one per field-level `index` / `unique` (collected by _convertToSchema). A unique index is
+     *   PARTIAL on "field present with a value of its type", so optional unique fields never
+     *   collide on missing/null. Named `herp_<path>`; before herp named them they were `<path>_1`.
+     * - the default list index: the list query filters on tenant and `deleted`, sorted newest first
+     *   with `_id` as tiebreak (withIdTiebreak) — equality, sort, range, in that order.
+     * - the wildcard full-text index, unless the storage options leave it off.
      */
-    private async _buildIndexes(model: Mongoose.Model<Mongoose.Document<IValues>>, collectionName: string, specs: Array<IStorageIndexSpec>): Promise<void> {
-        try {
-            if (specs.length > 0) await this._dropStaleFieldIndexes(model, collectionName, specs);
-            await model.createIndexes();
-        } catch (error) {
-            consoleError(`MongoAdapter: index build failed on "${collectionName}": ${(error as Error).message}`);
+    private _wantedIndexes(schema: SchemaBase, specs: ReadonlyArray<IStorageIndexSpec>, options?: IStorageSchemaOptions): Array<IWantedIndex> {
+        const wanted: Array<IWantedIndex> = specs.map((spec) => {
+            const indexOptions = indexOptionsOf(spec);
+            return {
+                name: `${HERP_INDEX_PREFIX}${spec.path}`,
+                key: { [spec.path]: 1 },
+                legacyName: `${spec.path}_1`,
+                ...indexOptions.unique ? { unique: true } : {},
+                ...indexOptions.partialFilterExpression ? { partialFilterExpression: indexOptions.partialFilterExpression as Record<string, unknown> } : {},
+            };
+        });
+        const fields = schema.fields;
+        if (fields.updatedAt && fields.deleted) {
+            wanted.push({
+                name: LIST_INDEX_NAME,
+                key: { ...fields.tenant ? { tenant: 1 } : {}, updatedAt: -1, _id: -1, deleted: 1 },
+            });
         }
+        if (options?.textIndex !== false) {
+            wanted.push({ name: TEXT_INDEX_NAME, key: { "$**": "text" } });
+        }
+        return wanted;
     }
 
-    private async _dropStaleFieldIndexes(model: Mongoose.Model<Mongoose.Document<IValues>>, collectionName: string, specs: Array<IStorageIndexSpec>): Promise<void> {
-        let existing: Array<IStoredIndexInfo>;
+    /**
+     * Reconciles the collection's herp indexes in the background (mongoIndexReconcile): missing ones
+     * are built, changed ones rebuilt, ones nobody asks for dropped, failures go to the system log.
+     * A designer save that leaves the wanted set unchanged skips the round trips.
+     */
+    private async _buildIndexes(model: Mongoose.Model<Mongoose.Document<IValues>>, collectionName: string, wanted: Array<IWantedIndex>, store: StorageTarget): Promise<void> {
+        const key = `${store}:${collectionName}`;
+        const signature = JSON.stringify(wanted);
+        if (this._reconciledIndexes.get(key) === signature) return;
         try {
-            existing = (await model.collection.indexes()) as unknown as Array<IStoredIndexInfo>;
-        } catch {
-            return; // collection does not exist yet — nothing to reconcile
-        }
-        for (const spec of specs) {
-            const wanted = indexOptionsOf(spec);
-            const stored = existing.find(index => JSON.stringify(index.key) === JSON.stringify({ [spec.path]: 1 }));
-            if (!stored) continue;
-            const same =
-                (stored.unique === true) === (wanted.unique === true) &&
-                JSON.stringify(stored.partialFilterExpression ?? null) === JSON.stringify(wanted.partialFilterExpression ?? null);
-            if (same) continue;
-            consoleLog(`MongoAdapter: rebuilding index "${stored.name}" on "${collectionName}" (options changed)`);
-            await model.collection.dropIndex(stored.name);
+            await reconcileIndexes(model.collection as unknown as Mongoose.mongo.Collection, collectionName, wanted);
+            this._reconciledIndexes.set(key, signature);
+        } catch (error) {
+            consoleError(`MongoAdapter: index reconcile failed on "${collectionName}": ${(error as Error).message}`);
         }
     }
 
@@ -799,13 +832,13 @@ class MongoAdapter implements StorageAdapter {
      * model. Falls through to `createSchema` when the model isn't registered
      * yet so callers can use this as an idempotent upsert.
      */
-    public async updateSchema(collectionName: string, schema: SchemaBase) {
+    public async updateSchema(collectionName: string, schema: SchemaBase, options?: IStorageSchemaOptions) {
         if (this._models.has(collectionName)) {
             this._db.deleteModel(collectionName);
             this._models.delete(collectionName);
             this._schemas.delete(collectionName);
         }
-        await this.createSchema(collectionName, schema);
+        await this.createSchema(collectionName, schema, "main", options);
     }
 
     /**
@@ -897,20 +930,13 @@ class MongoAdapter implements StorageAdapter {
             ...this._toFilterQuery(args?.filter, "findDocuments"),
         };
         
-        const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
-            ...args?.sort ? [{
-                $sort: withIdTiebreak(args.sort)
-            }] : [],
-        ]});
+        const query = this._createAggregation(collectionName, schema, fQuery, {store, page: {
+            sort: args?.sort ? withIdTiebreak(args.sort) : undefined,
+            skip: args?.skip,
+            limit: args?.limit,
+        }});
 
-        if (args?.skip) {
-            query.skip(args.skip);
-        }
-        if (args?.limit) {
-            query.limit(args.limit);
-        }
-
-        const mongooseResults = await timed("db", () => query.exec());
+        const mongooseResults = await this._execTolerantOfMissingTextIndex(collectionName, fQuery, () => timed("db", () => query.exec()), []);
 
         let results: IValues[] = mongooseResults;
 
@@ -938,23 +964,37 @@ class MongoAdapter implements StorageAdapter {
             ...this._toFilterQuery(args?.filter, "findDocumentIds"),
         };
 
-        const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
-            ...args?.sort ? [{
-                $sort: withIdTiebreak(args.sort)
-            }] : [],
+        const query = this._createAggregation(collectionName, schema, fQuery, {store, page: {
+            sort: args?.sort ? withIdTiebreak(args.sort) : undefined,
+            skip: args?.skip,
+            limit: args?.limit,
+        }, aggregationPipeline: [
             // Records persist their full hid next to `_id` (see _addMongoId).
             { $project: { _hid: 1 } },
         ]});
 
-        if (args?.skip) {
-            query.skip(args.skip);
-        }
-        if (args?.limit) {
-            query.limit(args.limit);
-        }
-
-        const results: Array<{ _hid: unknown }> = await timed("db", () => query.exec());
+        const results: Array<{ _hid: unknown }> = await this._execTolerantOfMissingTextIndex(collectionName, fQuery, () => timed("db", () => query.exec()), []);
         return results.map(item => String(item._hid));
+    }
+
+    /**
+     * Runs a query; a `$text` condition on a collection without a text index (an entity the search
+     * engine covers no longer carries one) finds nothing instead of failing the request — logged
+     * as a warning, because the caller should search through `q`.
+     */
+    private async _execTolerantOfMissingTextIndex<T>(collectionName: string, query: FilterQuery, run: () => Promise<T>, empty: T): Promise<T> {
+        try {
+            return await run();
+        } catch (error) {
+            if (!isMissingTextIndex(error, query)) throw error;
+            SystemLogMessageService.getInstance().log({
+                message: `A $text filter on "${collectionName}" found nothing: the collection has no full-text index (its entity is searched through the search engine — use the free-text search q).`,
+                variant: "warning",
+                source: "server",
+                category: "data",
+            });
+            return empty;
+        }
     }
 
     /**
@@ -1010,7 +1050,7 @@ class MongoAdapter implements StorageAdapter {
             isDocumentCount: true,
         });
 
-        const mongooseResults = await timed("db", () => query.exec());
+        const mongooseResults: Array<{ length: number }> = await this._execTolerantOfMissingTextIndex(collectionName, fQuery, () => timed("db", () => query.exec()), []);
 
         return mongooseResults.length === 1 ? mongooseResults[0].length : 0;
     }
