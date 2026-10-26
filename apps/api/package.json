@@ -22,6 +22,7 @@
     "reindex": "tsx src/cli/reindex.ts",
     "export-assets": "tsx src/cli/exportAssets.ts",
     "capture-bundle": "tsx src/cli/captureBundle.ts",
+    "export-counters": "tsx src/cli/exportCounters.ts",
     "dump-schemas": "tsx src/scripts/dumpSchemas.ts",
     "build:lint": "tslint -c tslint.json 'src/**/*.ts'",
     "build:configs": "cp src/serverconfig/*.json build/serverconfig",

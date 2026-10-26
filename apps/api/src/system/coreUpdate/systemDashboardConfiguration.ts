@@ -1,6 +1,11 @@
 import { SYSTEM_DASHBOARD_HID, SYSTEM_MENU_HID } from 'herp-types';
 import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
 
+/**
+ * @file The System Manager as code-registered system configuration: its dashboard, layout and
+ * admin menu.
+ */
+
 const SYSTEM_BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 /** The layout the System dashboard mounts — a code-registered system configuration like the
@@ -12,8 +17,8 @@ const SYSTEM_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000202';
  * the admin menu that opens it.
  *
  * The dashboard ships with EMPTY placements on purpose. What it shows today (the core's version
- * and update state, the endpoints, the search index, Cloud Connect) is code — the web overrides
- * the `core`, `actions`, `search` and `cloud` slots with its widgets, the same slot-override
+ * and update state, the endpoints, the search index, Cloud Connect, the counters) is code — the
+ * web overrides the `core`, `actions`, `search`, `cloud` and `counters` slots with its widgets, the same slot-override
  * mechanism the apps list uses for its cards. What it shows tomorrow is configuration: the
  * layout carries spare slots (`left`, `right`), and the dashboard being a
  * real dashboard means the designer can place views, displays and metrics into them the normal
@@ -49,6 +54,7 @@ export default function systemDashboardConfiguration() {
                     { slot: { id: 'actions' } },
                     { slot: { id: 'search' } },
                     { slot: { id: 'cloud' } },
+                    { slot: { id: 'counters' } },
                     { slot: { id: 'left' } },
                     { slot: { id: 'right' } },
                 ],
