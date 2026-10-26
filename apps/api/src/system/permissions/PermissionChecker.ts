@@ -19,8 +19,16 @@ import Permission from "./Permission.js";
 import _ from 'lodash';
 import { Query } from "mingo";
 import { hidType } from "herp-types";
-import { OWN_ACTIONS, isAdministratorEntry, isAdministratorGrant, isOwnAction, specialFlagSchema } from "herp-types/utils";
+import { OWN_ACTIONS, grantSchemaCovers, isAdministratorEntry, isAdministratorGrant, isOwnAction, specialFlagSchema } from "herp-types/utils";
 import { ownerFieldOf } from "./guardedTypes.js";
+
+/**
+ * @file Decides what a user's roles may do with a schema: which role entries are relevant to a
+ * check (a grant covers its schema and the schemas below it by whole `__` segment, see
+ * `grantSchemaCovers`; `Special` flags and the administrator grant by name), whether the roles
+ * have access loosely or for one record, the record filter of a list, and which fields and
+ * populated references stay hidden.
+ */
 
 /**
  * Who a check is made for. An own grant (readOwn, updateOwn, deleteOwn) reaches the records this
@@ -158,8 +166,9 @@ export default class PermissionChecker {
                     continue;
                 }
 
-                // when relevant
-                if (this._permissionToCheck.values.schema.match(new RegExp(p.schema, "g"))) {
+                // Relevant when the entry covers the checked schema by whole segments:
+                // `Content__ordermanagement__calculation` never reaches `…__calculationResult`.
+                if (grantSchemaCovers(p.schema, this._permissionToCheck.values.schema)) {
                     // Field intersection not match => skip adding to relevant permissions
                     if (this._permissionToCheck.values.fields && p.fields && _.intersection(this._permissionToCheck.values.fields, p.fields).length <= 0) {
                         continue;

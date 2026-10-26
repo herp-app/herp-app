@@ -25,6 +25,11 @@ import {
     filterConditions,
 } from "./permissionMatrix";
 
+/**
+ * @file Specs of the permission matrix model: rows and derived levels, cell states as the core
+ * reads a role (grants by whole `__` segment, `Special` flags, own actions, filters), and toggles.
+ */
+
 const registered: Array<IRegisteredPermission> = [
     { label: "Permissions for all Contents", type: "allow", schema: "Content", actions: ["create", "read", "update", "delete", "bulkOperations", "all"] },
     { label: "Order", type: "allow", schema: "Content__his__order", actions: ["read", "create", "update", "delete", "all"] },
@@ -109,6 +114,24 @@ describe("rowStates", () => {
         const fieldOnly: Array<IRolePermission> = [{ label: "x", type: "allow", schema: "Content__his__order", fields: ["title"], actions: ["read"] }];
         expect(rowStates(fieldOnly, find("Content__his__order"), matrix.columns).read.state).toBe("none");
         expect(rowStates(fieldOnly, find("Content__his__order", ["title"]), matrix.columns).read.state).toBe("direct");
+    });
+
+    it("never lets a grant cover a row that merely begins with its name, as the core reads it", () => {
+        const siblings = buildMatrix([
+            { label: "Order", type: "allow", schema: "Content__his__order", actions: ["read", "all"] },
+            { label: "Order position", type: "allow", schema: "Content__his__orderPosition", actions: ["read", "all"] },
+        ]);
+        const row = (schema: string) => {
+            const found = allRows(siblings).find((r) => r.schema === schema && r.fields.length === 0);
+            if (!found) throw new Error(`row ${schema} missing`);
+            return found;
+        };
+        const order: Array<IRolePermission> = [{ label: "x", type: "allow", schema: "Content__his__order", actions: ["read"] }];
+        const wildcard: Array<IRolePermission> = [{ label: "x", type: "allow", schema: "Content__his__order.*", actions: ["read"] }];
+
+        expect(rowStates(order, row("Content__his__order"), siblings.columns).read.state).toBe("direct");
+        expect(rowStates(order, row("Content__his__orderPosition"), siblings.columns).read.state).toBe("none");
+        expect(rowStates(wildcard, row("Content__his__orderPosition"), siblings.columns).read.state).toBe("inherited");
     });
 
     it("ignores filtered grants and broken regexes", () => {

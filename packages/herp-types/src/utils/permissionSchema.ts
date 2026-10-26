@@ -1,6 +1,42 @@
 import type { FieldPosition } from "../general.js";
 
 /**
+ * @file Shared rules for the `schema` of role permissions, used alike by the core's permission
+ * checker and the role editor: which schemas a grant covers, the `Special` flags, the
+ * administrator, identity and Cloud Connect entries, and the own actions.
+ */
+
+/** A grant schema written as plain name segments, without any pattern syntax. */
+const PLAIN_GRANT_SCHEMA = /^[A-Za-z0-9_-]+$/;
+
+/**
+ * Whether a role entry's `schema` covers a checked schema: the schema it names and everything
+ * below it by whole `__` segments. `Content` covers every `Content__…`, `Content__ordermanagement`
+ * the entities of that bundle, and `Content__ordermanagement__calculation` that entity alone —
+ * never `Content__ordermanagement__calculationResult`, which merely begins with the same letters,
+ * just as `Form` never covers `FormCollaboration` and `Asset` never `AssetType`. A grant ending in
+ * `__` covers what follows it. The execute chain of workflows
+ * (`Workflow__<bundle>__<name>[__<trigger>]`) and the module hierarchies (`Version`, `Comment`) are
+ * read the same way.
+ *
+ * A schema written as a regular expression (the role editor accepts one, e.g. `Content__his.*`) is
+ * anchored alike: it has to match from the start of the checked schema to the end of one of its
+ * segments, and reaches into a segment only where it says so (`.*`). A pattern that is no regular
+ * expression throws, as `new RegExp` does.
+ *
+ * `Special` entries are no patterns: callers compare them by `specialFlagSchema` before.
+ */
+export function grantSchemaCovers(grantSchema: string, checkedSchema: string): boolean {
+    if (PLAIN_GRANT_SCHEMA.test(grantSchema)) {
+        return checkedSchema === grantSchema
+            || checkedSchema.startsWith(grantSchema.endsWith("__") ? grantSchema : `${grantSchema}__`);
+    }
+    // Compiled on its own first, so a pattern can never close the group it is wrapped in.
+    const pattern = new RegExp(grantSchema);
+    return new RegExp(`^(?:${pattern.source})(?:$|__|(?<=__))`).test(checkedSchema);
+}
+
+/**
  * The flat schema a `Special` grant stands for: `Special` followed by its fields, every level joined
  * with `__`. A role stores the override for created fields as `{ schema: "Special", fields:
  * ["content", "createdFields"] }`, sometimes with the dotted field `content.createdFields`, while app
