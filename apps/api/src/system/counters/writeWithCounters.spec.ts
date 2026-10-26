@@ -33,7 +33,7 @@ describe("writeWithCounters", () => {
         release.mockReset();
         release.mockResolvedValue(true);
         jest.spyOn(SystemLogMessageService.getInstance(), "log")
-            .mockImplementation((entry) => ({ id: "test", category: "data", ...entry }) as ReturnType<SystemLogMessageService["log"]>);
+            .mockImplementation((entry) => ({ id: "test", category: "data", ...entry }) as ReturnType<ReturnType<typeof SystemLogMessageService.getInstance>["log"]>);
     });
 
     it("gives the numbers back when the write fails", async () => {
