@@ -1,4 +1,5 @@
 import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import { InputAdornment, FormGroup, FormHelperText, Typography, CircularProgress, Button } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
@@ -20,6 +21,11 @@ import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
 import { fillValuesFromItem, parseFillFields, withoutFallbackConditions } from '../referenceWidgetHelpers';
 import { isFieldInputDisabled } from '../../../FieldUtils';
+
+/**
+ * @file Reference input widget that selects the referenced record through a view and creates or edits
+ * it through forms, each in a modal.
+ */
 
 export interface ReferenceOption {
     name: string;
@@ -52,9 +58,9 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     // list"), not this field's label — resolve it from `reference.type`. Only
     // `Content__<bundle>__<entity>` types have an entity endpoint; anything else
     // falls back to the field label.
-    const referenceParts = field.reference?.type?.split("__") ?? [];
-    const entityUrl = referenceParts[0] === "Content" && referenceParts.length === 3
-        ? `/entities/${referenceParts[1]}/${referenceParts[2]}`
+    const referenceRef = field.reference?.type ? parseContentType(field.reference.type) : undefined;
+    const entityUrl = referenceRef
+        ? `/entities/${referenceRef.bundle}/${referenceRef.entity}`
         : undefined;
     const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl);
     const entityLabel = referencedEntity?.label ?? field.label;
@@ -144,7 +150,7 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
 
     return <>
         <OutlinedFieldset
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}
             label={!widget.configuration.hideLabel ? <T>{field.label}</T> : undefined}

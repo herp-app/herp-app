@@ -1,4 +1,5 @@
 import type { IElementViewVariant, ISchema, IValues, IView } from 'herp-types';
+import { contentTypeOf } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
@@ -9,6 +10,10 @@ import { getBundleName, getHid, isValidHid } from '../../../../../utils/helper';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { action, contentId, contentValues, formValues, hostContext } from 'herp-context';
+
+/**
+ * @file Settings panel of the `view` slot-element variant: the picked View and its settings.
+ */
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -41,7 +46,7 @@ export function ViewElementSettings({
     const contentType = useMemo<string | undefined>(() => {
         const entity = viewDoc?.entity;
         if (!entity || !entity.name || !entity.bundle) return undefined;
-        return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
+        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
     }, [viewDoc]);
 
     const schema = useMemo<ISchema>(() => ({

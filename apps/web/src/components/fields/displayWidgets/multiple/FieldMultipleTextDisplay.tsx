@@ -1,4 +1,5 @@
 import type { DisplayLabelMode, IField, IFieldMultiple, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import { Skeleton } from '@mui/material';
 import { useQueries } from '@tanstack/react-query';
 import { hasExpressions } from 'herp-expressions';
@@ -8,6 +9,11 @@ import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { MarkdownRenderer } from '../string/FieldStringMarkdown';
 import { derivePopulatePaths, resolveTemplate, withPopulate } from '../../../../utils/referenceTemplate';
 import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
+
+/**
+ * @file Display widget of a multiple field that renders each item through a markdown template
+ * (reference items are fetched first) and joins them with a separator.
+ */
 
 interface IFieldMultipleTextWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -34,15 +40,15 @@ function FieldMultipleTextDisplay(props: IFieldsDisplayWidgetProps<Array<unknown
 
     const itemsField = field.items as IField | undefined;
     const itemsRefType = (itemsField as IFieldReference | undefined)?.reference?.type;
-    const refParts = itemsRefType ? itemsRefType.split('__') : [];
-    const isRefItems = refParts[0] === 'Content' && refParts.length === 3;
+    const itemsRef = itemsRefType ? parseContentType(itemsRefType) : undefined;
+    const isRefItems = itemsRef !== undefined;
     const populate = derivePopulatePaths(itemText);
 
     // Reference items need their content fetched (with the derived populate) so
     // the template resolves; non-reference items ARE their content already.
     const itemQueries = useQueries({
         queries: (isRefItems ? items : []).map((item) => ({
-            queryKey: [withPopulate(`/content/${refParts[1]}/${refParts[2]}/${getHid(item as Parameters<typeof getHid>[0])}`, populate)],
+            queryKey: [withPopulate(`/content/${itemsRef?.bundle}/${itemsRef?.entity}/${getHid(item as Parameters<typeof getHid>[0])}`, populate)],
             staleTime: 1000 * 60 * 5,
             enabled: !!item,
         })),

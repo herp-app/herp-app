@@ -1,5 +1,6 @@
 import type { IFieldReferenceViewFormConfiguration } from '../FieldReferenceViewForm/FieldReferenceViewForm';
 import type { FieldPath, IEntity, IField, IFieldMultiple, IFieldReference, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import {  InputAdornment, Button, FormGroup, FormHelperText, Box } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
@@ -16,6 +17,12 @@ import HtmlComment from '../../../../../utils/HtmlComment';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import FieldMultipleReferenceViewFormItem from './FieldMultipleReferenceViewFormItem';
 import ReferenceSelectionModal from '../FieldReferenceViewForm/ReferenceSelectionModal';
+import { getHid } from '../../../../../utils/helper';
+
+/**
+ * @file Input widget of a multiple field of references: selects the referenced records through a view
+ * and creates or edits them through forms, each in a modal.
+ */
 
 
 export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidgetProps<string[], IFieldMultiple, IFieldWidget<IFieldReferenceViewFormConfiguration>>) {
@@ -36,9 +43,10 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
     // The action buttons name the referenced entity, not this field's label —
     // resolve it from the item field's `reference.type`, falling back to the
     // item label for non-Content reference types.
-    const referenceParts = (items as IFieldReference).reference?.type?.split("__") ?? [];
-    const entityUrl = referenceParts[0] === "Content" && referenceParts.length === 3
-        ? `/entities/${referenceParts[1]}/${referenceParts[2]}`
+    const itemsReferenceType = (items as IFieldReference).reference?.type;
+    const referenceRef = itemsReferenceType ? parseContentType(itemsReferenceType) : undefined;
+    const entityUrl = referenceRef
+        ? `/entities/${referenceRef.bundle}/${referenceRef.entity}`
         : undefined;
     const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl);
     const entityLabel = referencedEntity?.label ?? items.label;
@@ -111,7 +119,7 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
     return <>
         <HtmlComment text="Input Widget: FieldMultipleDefault" />
         <OutlinedFieldset
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}
             label={!widget?.configuration?.hideLabel

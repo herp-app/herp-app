@@ -1,4 +1,5 @@
 import type { DisplayLabelMode, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import { Skeleton } from '@mui/material';
 import { useMemo } from 'react';
 import { hasExpressions } from 'herp-expressions';
@@ -9,6 +10,11 @@ import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { MarkdownRenderer } from '../string/FieldStringMarkdown';
 import { derivePopulatePaths, resolveTemplate, withPopulate } from '../../../../utils/referenceTemplate';
 import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
+
+/**
+ * @file Display widget of a reference field that renders a markdown template against the
+ * referenced document.
+ */
 
 interface IFieldReferenceTextWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -39,9 +45,9 @@ function FieldReferenceTextDisplay(props: IFieldsDisplayWidgetProps<string | IVa
     // per-item, React-Query-cached fetch reference widgets use.
     let contentUrl: string | undefined;
     if (field.reference.type.startsWith('Content__') && value) {
-        const referenceType = field.reference.type.split('__');
-        contentUrl = referenceType.length === 3
-            ? withPopulate(`/content/${referenceType[1]}/${referenceType[2]}/${getHid(value)}`, populate)
+        const referenceRef = parseContentType(field.reference.type);
+        contentUrl = referenceRef
+            ? withPopulate(`/content/${referenceRef.bundle}/${referenceRef.entity}/${getHid(value)}`, populate)
             : undefined;
     }
     const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });

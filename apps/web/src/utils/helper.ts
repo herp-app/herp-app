@@ -1,7 +1,14 @@
 import { colors } from "@mui/material";
 import type { HerpId, IBundle, IValues } from "herp-types";
+import { getHid, isHid, parseContentType } from "herp-types";
 import _ from "lodash";
 import * as Colors from '@mui/material/colors';
+
+/**
+ * @file Shared web helpers: type checks, labels of documents, hid helpers (the web entry point of
+ * the herp-types hid module: `getHid`, `isValidHid`, `parseContentType`), deep omit/iterate, colors
+ * and checksums.
+ */
 
 /**
  * Checks if a object is of an typescript type via an unique key
@@ -133,25 +140,10 @@ export const getLabel = (item: IValues, labelField?: string, separator: string =
  * "empty string". `isValidHid` is the stricter cousin for "is this a
  * fully-formed hid".
  *
- * Before the ReferenceValue refactor this also unwrapped a
- * `{ _type, _objectId, _value }` HerpId-serialized blob and called
- * `.toString()` on String-subclass instances (the old ReferenceValue
- * shape). The backend now emits primitive `_hid` strings on the wire,
- * so those branches are gone.
+ * The web entry point of herp-types' `getHid` (the hid module owns the
+ * implementation; CLAUDE.md: stringify hid values with this function).
  */
-export function getHid (object: unknown): string {
-    if (object === null || object === undefined) return "";
-    if (typeof object === "string") return object;
-    if (typeof object !== "object") return "";
-    const obj = object as { _hid?: unknown };
-    if (obj._hid !== undefined && obj._hid !== object) {
-        // Recurse — `_hid` may itself be a string or a populated object
-        // (e.g. a populated entity inside a form payload).
-        const nested = getHid(obj._hid);
-        if (nested) return nested;
-    }
-    return "";
-}
+export { getHid };
 
 /**
  * Is `value` a fully-formed herp content hid? Hids look like
@@ -169,7 +161,7 @@ export function isValidHid(value: unknown): value is string {
     // Allow tempHids the designer uses (`__tmp_…` / `__sim_…`) — those go
     // through their own resolution path, not REST.
     if (value.startsWith('__tmp_') || value.startsWith('__sim_')) return true;
-    return /^[A-Za-z][A-Za-z0-9_]*\.[a-f0-9]{24}$/.test(value);
+    return isHid(value);
 }
 
 
@@ -180,15 +172,10 @@ export function getBundleName (object: string | IBundle): string {
 
 /**
  * Parses a content type string like "Content__bundle__entity" into its parts.
- * Returns undefined if the string is not a valid content type.
+ * Returns undefined if the string is not a valid content type. The web entry
+ * point of herp-types' `parseContentType`.
  */
-export function parseContentType(contentType: string): {bundle: string; entity: string} | undefined {
-    const parts = contentType.split('__');
-    if (parts.length === 3 && parts[0] === 'Content') {
-        return {bundle: parts[1], entity: parts[2]};
-    }
-    return undefined;
-}
+export { parseContentType };
 
 export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: string, value: unknown) => boolean): IValues {
     var keysToOmitIndex =  _.keyBy(Array.isArray(keysToOmit) ? keysToOmit : [keysToOmit] ); // create an index object of the keys that should be omitted

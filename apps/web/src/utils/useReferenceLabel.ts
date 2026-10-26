@@ -1,10 +1,16 @@
 import type { IEntity, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import type { ContextData } from 'herp-context';
 import { hasExpressions } from 'herp-expressions';
 import { get } from 'lodash';
 import { getLabel, getLabelKey } from './helper';
 import { resolveTemplate } from './referenceTemplate';
 import useConfiguration from './useConfiguration';
+
+/**
+ * @file Labels of referenced documents: the entity's default reference label, the effective label
+ * template and the resolution order (widget template, label fields, entity default, heuristic).
+ */
 
 /**
  * How a referenced document is labelled.
@@ -20,9 +26,9 @@ import useConfiguration from './useConfiguration';
  *  references resolve to an entity — config references (Menu, Display, …) carry
  *  their own `label` and yield undefined. */
 export function useEntityReferenceLabel(referenceType?: string): string | undefined {
-    const [kind, bundle, entityName] = (referenceType ?? '').split('__');
+    const ref = parseContentType(referenceType ?? '');
     const { data: entity } = useConfiguration<IEntity>(
-        kind === 'Content' && bundle && entityName ? `/entities/${bundle}/${entityName}` : undefined,
+        ref?.bundle && ref.entity ? `/entities/${ref.bundle}/${ref.entity}` : undefined,
         { staleTime: 1000 * 60 * 5 },
     );
     return entity?.defaultReferenceLabel;

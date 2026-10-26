@@ -1,4 +1,5 @@
 import type { IEntity, IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import { FormGroup, FormHelperText, CircularProgress, Button } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 import FieldFrame from "../../../FieldFrame";
@@ -22,6 +23,11 @@ import HtmlComment from '../../../../../utils/HtmlComment';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
 import { isFieldInputDisabled } from '../../../FieldUtils';
+
+/**
+ * @file Backwards-reference input widget that lists the referencing records and adds, removes, creates
+ * or edits them through a view and forms in modals.
+ */
 
 
 
@@ -89,7 +95,9 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
         return seed;
     }, [referenceField.reference.fieldKey, referenceField.reference.field, hid, resolvedCreateDefaults]);
     
-    const [, bundle, entity] = referenceField.reference.type.split("__");
+    const referenceRef = parseContentType(referenceField.reference.type);
+    const bundle = referenceRef?.bundle;
+    const entity = referenceRef?.entity;
     // The action buttons name the referenced entity, not this field's label —
     // resolve it from the entity config, falling back to the field label.
     const { data: referencedEntity } = useConfiguration<IEntity>(bundle && entity ? `/entities/${bundle}/${entity}` : undefined);
@@ -132,7 +140,6 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
      */
     const saveContent = async (contentHid: string, mode: "add" | "remove" = "add") => {
         const fieldKey = referenceField.reference.fieldKey;
-        const [, bundle, entity] = referenceField.reference.type.split("__");
         
         try {
             const existingContent = await axios.get<IValues>(`${Config.backend_uri}/content/${bundle}/${entity}/${contentHid}`);
@@ -191,7 +198,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
         // fieldset context is confusing. The frame is forced so the hint stays
         // framed even with hideLabel configured.
         return <OutlinedFieldset
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             required={!field.optional}
             label={!(widget && widget.configuration.hideLabel) ? <T>{field.label}</T> : undefined}
             showFrameWithoutLabel={true}
@@ -204,7 +211,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
         <HtmlComment text="Input Widget: FieldReferenceBackwardsViewForm" />
         <FieldFrame
             mode={widget?.configuration.frame === "none" ? "none" : "fieldset"}
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}
             label={!(widget && widget.configuration.hideLabel) ? field.label : undefined}

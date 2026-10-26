@@ -1,7 +1,7 @@
 import type { Edge, Node } from 'reactflow';
 import type { IField, IFieldDocument, ISchema } from 'herp-types';
 import type { WorkflowNodeData } from './workflowTypes';
-import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
+import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, contentTypeOf, parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import {
     contentReferenceBinding,
     elementFieldOf,
@@ -46,7 +46,7 @@ function documentField(nodeId: string, name: string, label: string, fields: ISch
  *  accept it through the picker's compatibility gate. */
 function hidField(binding: { bundle: string; entity: string }): IField {
     return syntheticField(`workflowDesignerContext.content.${binding.bundle}.${binding.entity}._hid`, '_hid', 'hid', 'Hid', {
-        idType: `Content__${binding.bundle}__${binding.entity}`,
+        idType: contentTypeOf(binding.bundle, binding.entity),
     });
 }
 

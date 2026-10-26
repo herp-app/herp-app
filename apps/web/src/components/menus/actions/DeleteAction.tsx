@@ -7,11 +7,17 @@ import DialogContentText from '@mui/material/DialogContentText';
 import DialogTitle from '@mui/material/DialogTitle';
 import { useDataContextById, useDataContextClear } from '../../../app/dataContext/DataContext';
 import T from '../../translation/Translation';
-import { getLabel } from '../../../utils/helper';
+import { getHid, getLabel } from '../../../utils/helper';
 import axios from 'axios';
 import Config from '../../../Config';
 import { useSetAtom } from 'jotai';
 import { addNotificationAtom } from '../../notifications/NotificationContext';
+import { parseContentHid } from 'herp-types';
+
+/**
+ * @file Delete confirmation of the record in the `delete` data context: deletes it through its content
+ * endpoint and clears the context.
+ */
 
 type Props = {
 }
@@ -32,12 +38,11 @@ export default function ActionDelete(props: Props) {
 
 
   const handleDelete= (e: React.MouseEvent<HTMLElement>) => {
-      const contentId = data._hid.toString();
-      const hidType = contentId.split(".")[0];
+      const contentId = getHid(data._hid);
+      const ref = parseContentHid(contentId);
 
-      if (hidType.startsWith("Content")) {
-          const [, bundle, entity] = hidType.split("__");
-            axios.delete(`${Config.backend_uri}/content/${bundle}/${entity}/${contentId}`).then(() => {
+      if (ref) {
+            axios.delete(`${Config.backend_uri}/content/${ref.bundle}/${ref.entity}/${contentId}`).then(() => {
                 notify({
                     title: getLabel(data),
                     message: `Deleted data`,

@@ -1,6 +1,6 @@
 import type { Connection, Edge, Node } from 'reactflow';
 import type { IField, ISchema, IWorkflow, IWorkflowEdge, IWorkflowNode } from 'herp-types';
-import { WORKFLOW_DEFAULT_BRANCH } from 'herp-types';
+import { WORKFLOW_DEFAULT_BRANCH, parseContentType } from 'herp-types';
 import type { INodeTypeDescriptor, WorkflowNodeData, WorkflowPlaceholderData } from './workflowTypes';
 import { nodeTypeBehavior } from './nodeTypeBehaviors';
 
@@ -59,9 +59,7 @@ export const DEFAULT_BRANCH = WORKFLOW_DEFAULT_BRANCH;
 export function contentReferenceBinding(field: IField): { bundle: string; entity: string } | undefined {
     const type = (field as IField & { reference?: { type?: string } }).reference?.type;
     if (typeof type !== 'string') return undefined;
-    const parts = type.split('__');
-    if (parts.length !== 3 || parts[0] !== 'Content') return undefined;
-    return { bundle: parts[1], entity: parts[2] };
+    return parseContentType(type);
 }
 
 /**

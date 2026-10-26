@@ -1,4 +1,5 @@
 import type { IDisplay, IEntity } from "herp-types";
+import { parseContentHid } from "herp-types";
 import { Alert, Box, IconButton, Tooltip } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { Modal } from "../../app/modal/Modal";
@@ -25,8 +26,8 @@ type Props = {
 
 /** `Content__<bundle>__<entity>.<id>` → the entity endpoint; undefined for anything else. */
 function entityPathOf(hid: string): string | undefined {
-    const parts = String(hid).split(".")[0].split("__");
-    return parts[0] === "Content" && parts.length >= 3 ? `/entities/${parts[1]}/${parts.slice(2).join("__")}` : undefined;
+    const ref = parseContentHid(String(hid));
+    return ref ? `/entities/${ref.bundle}/${ref.entity}` : undefined;
 }
 
 /**

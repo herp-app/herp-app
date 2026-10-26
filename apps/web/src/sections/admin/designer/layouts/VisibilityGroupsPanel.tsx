@@ -1,4 +1,5 @@
 import type { IEntity, ILayoutRegion, IVisibilityGroup } from 'herp-types';
+import { contentTypeOf } from 'herp-types';
 import { useMemo, useState } from 'react';
 import { Box, Button, Checkbox, Collapse, FormControlLabel, IconButton, TextField, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -12,6 +13,11 @@ import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import { useLayoutDesignerState, getElementKey, getElementData, ELEMENT_TYPE_LABELS } from './LayoutDesignerContext';
+
+/**
+ * @file Designer panel for visibility groups: named groups of layout nodes that share one
+ * visibility filter, stored on the layout config's `visibilityGroups`.
+ */
 
 /** Per-node auto-groups (`node:<id>`) are managed by the node Visibility section;
  *  the panel only deals with user-named, multi-member groups. */
@@ -54,7 +60,7 @@ export function VisibilityGroupsPanel() {
     const contentType = useMemo<string | undefined>(() => {
         if (fixedContentType) return fixedContentType;
         if (!entity?.name || !entity?.bundle) return undefined;
-        return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
+        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
     }, [fixedContentType, entity]);
 
     const nodes = useMemo(() => collectNodes(root), [root]);

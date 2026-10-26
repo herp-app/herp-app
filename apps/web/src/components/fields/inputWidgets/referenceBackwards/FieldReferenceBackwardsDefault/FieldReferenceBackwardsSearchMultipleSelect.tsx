@@ -1,5 +1,6 @@
 import type { IFieldReferenceBackwardsViewFormConfiguration } from './FieldReferenceBackwardsViewForm';
 import type { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import { TextField, InputAdornment } from '@mui/material';
 import  { useState, useMemo } from 'react';
 import { useFormActions } from '../../../../forms/formContext/FormContext';
@@ -8,8 +9,13 @@ import { useT } from '../../../../translation/Translation';
 import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import { getOverrides } from '../../../FieldUtils';
-import { getLabel, isOfType } from '../../../../../utils/helper';
+import { getLabel, isOfType, getHid } from '../../../../../utils/helper';
 import useContent from '../../../../../utils/useContent';
+
+/**
+ * @file Backwards-reference input widget that offers the referencing records in a searchable
+ * multiple select.
+ */
 
 type Option = {
     key: string;
@@ -27,8 +33,8 @@ function FieldReferenceBackwardsSearchMultipleSelect(props: IFieldsInputWidgetPr
 
     const referenceField = isOfType<IFieldMultiple>(field, "items") ? field.items : field;
     
-    const [, bundle, entity] = referenceField.reference.type.split("__");
-    const {data: optionsData} = useContent(`/content/${bundle}/${entity}` );
+    const referenceRef = parseContentType(referenceField.reference.type);
+    const {data: optionsData} = useContent(`/content/${referenceRef?.bundle}/${referenceRef?.entity}` );
 
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
 
@@ -55,7 +61,7 @@ function FieldReferenceBackwardsSearchMultipleSelect(props: IFieldsInputWidgetPr
         });
     };
 
-    const options = optionsData?.data ? optionsData.data.map((item) => ({key: item._hid.toString(), label: getLabel(item, referenceField.reference.labelField)})) : [];
+    const options = optionsData?.data ? optionsData.data.map((item) => ({key: getHid(item._hid), label: getLabel(item, referenceField.reference.labelField)})) : [];
     const values: Array<Option> = fieldValue.map(key => {
         const found = options.find(o => o.key === key);
         if (!found) return {key, label: key};
@@ -66,7 +72,7 @@ function FieldReferenceBackwardsSearchMultipleSelect(props: IFieldsInputWidgetPr
     return <>
         <Autocomplete
             multiple
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             options={options}
             getOptionLabel={(option) => option.label}
             value={values}

@@ -1,6 +1,6 @@
 import type { FieldPath, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { IFieldDynamicDocumentValues } from 'herp-types';
-import { sortSchema } from 'herp-types';
+import { parseContentHid, sortSchema } from 'herp-types';
 import { Box, FormHelperText, IconButton, Tooltip, Typography } from '@mui/material';
 import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
@@ -19,6 +19,11 @@ import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 import { isFieldInputDisabled } from '../../FieldUtils';
+
+/**
+ * @file Default input widget of a dynamic-document values field: renders the attributes the source
+ * record's effective schema defines, with defaults prefilled from a configured record.
+ */
 
 interface IConfiguration extends IValues {
     /** Shown while the reference that carries the schema is still empty. */
@@ -87,11 +92,9 @@ function FieldDynamicDocumentValuesDefault(
     // own entries with whatever they inherit (e.g. a product extending its
     // product type). Resolving that chain here would mean three requests and a
     // second implementation of a rule the backend already applies on save.
-    const [, sourceBundle, sourceEntity] = sourceHid.includes('.')
-        ? sourceHid.split('.')[0].split('__')
-        : [];
-    const schemaUrl = sourceHid.includes('.') && sourceBundle && sourceEntity && schemaField
-        ? `/content/${sourceBundle}/${sourceEntity}/${sourceHid}/schema/${schemaField}`
+    const sourceRef = sourceHid.includes('.') ? parseContentHid(sourceHid) : undefined;
+    const schemaUrl = sourceRef?.bundle && sourceRef.entity && schemaField
+        ? `/content/${sourceRef.bundle}/${sourceRef.entity}/${sourceHid}/schema/${schemaField}`
         : undefined;
     const { data: resolved, isFetching, isError, refetch: refetchSchema } = useConfiguration<{ schema?: ISchema, inheritedFrom?: string }>(
         schemaUrl,
@@ -192,11 +195,9 @@ function FieldDynamicDocumentValuesDefault(
     const prefillSourceValue = prefillReferenceField && prefillValuesField ? prefillReferenceState?.value : undefined;
     const prefillSourceHid = getHid(prefillSourceValue) || (prefillSourceValue ? String(prefillSourceValue) : '');
 
-    const [, prefillBundle, prefillEntity] = prefillSourceHid.includes('.')
-        ? prefillSourceHid.split('.')[0].split('__')
-        : [];
-    const prefillUrl = prefillSourceHid.includes('.') && prefillBundle && prefillEntity
-        ? `/content/${prefillBundle}/${prefillEntity}/${prefillSourceHid}`
+    const prefillRef = prefillSourceHid.includes('.') ? parseContentHid(prefillSourceHid) : undefined;
+    const prefillUrl = prefillRef?.bundle && prefillRef.entity
+        ? `/content/${prefillRef.bundle}/${prefillRef.entity}/${prefillSourceHid}`
         : undefined;
     const { data: prefillRecord, isFetching: prefillFetching, isError: prefillError, refetch: refetchPrefill } = useConfiguration<IValues>(
         prefillUrl,
@@ -376,7 +377,7 @@ function FieldDynamicDocumentValuesDefault(
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
             <OutlinedFieldset
-                id={field._hid?.toString()}
+                id={getHid(field._hid) || undefined}
                 error={showError}
                 required={!field.optional}
                 onFocus={onFocus}

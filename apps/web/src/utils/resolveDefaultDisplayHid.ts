@@ -1,5 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { IDisplay, IEntity } from "herp-types";
+import { parseContentHid } from "herp-types";
 import { queryClient as appQueryClient } from "./queryClient";
 import { getHid } from "./helper";
 
@@ -12,9 +13,8 @@ import { getHid } from "./helper";
 /** Bundle and entity name of a content hid (`Content__<bundle>__<entity>.<id>`); the entity name
  *  may itself contain `__`. Undefined for anything that is not a content hid. */
 export function contentEntityRef(contentHid: string): { bundle: string; entityName: string } | undefined {
-    const parts = String(contentHid).split(".")[0].split("__");
-    if (parts[0] !== "Content" || parts.length < 3) return undefined;
-    return { bundle: parts[1], entityName: parts.slice(2).join("__") };
+    const ref = parseContentHid(String(contentHid));
+    return ref ? { bundle: ref.bundle, entityName: ref.entity } : undefined;
 }
 
 /** The entity of a content hid, read through the (cached) config query. Undefined when the hid is

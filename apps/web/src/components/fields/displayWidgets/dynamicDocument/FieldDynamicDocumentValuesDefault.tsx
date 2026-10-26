@@ -1,4 +1,5 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IField, IFieldDynamicDocumentValues, IFieldsDisplayDefaultConfiguration, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import { parseContentHid } from 'herp-types';
 import { Typography } from '@mui/material';
 import { Box } from '@mui/system';
 import { useAtomValue } from 'jotai';
@@ -9,6 +10,11 @@ import FieldDisplay from '../../FieldDisplay';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Default display widget of a dynamic-document values field: shows the stored attributes in the
+ * order and with the labels of the source record's effective schema.
+ */
 
 interface IConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -73,10 +79,10 @@ function FieldDynamicDocumentValuesDefault(props: IFieldsDisplayWidgetProps<IVal
     const { values: hostValues } = useAtomValue(displayStateAtom);
     const source = field.schemaSource;
     const sourceHid = source ? getHid(hostValues?.[source.referenceField]) : '';
-    const [, sourceBundle, sourceEntity] = (sourceHid.split('.')[0] ?? '').split('__');
+    const sourceRef = parseContentHid(sourceHid);
     const { data: resolved } = useConfiguration<{ schema: ISchema }>(
-        sourceHid && sourceBundle && sourceEntity && source
-            ? `/content/${sourceBundle}/${sourceEntity}/${sourceHid}/schema/${source.schemaField}`
+        sourceHid && sourceRef?.bundle && sourceRef.entity && source
+            ? `/content/${sourceRef.bundle}/${sourceRef.entity}/${sourceHid}/schema/${source.schemaField}`
             : undefined,
     );
     const schema = resolved?.schema;

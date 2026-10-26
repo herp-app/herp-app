@@ -1,4 +1,5 @@
 import type { DisplayLabelMode, IDisplay, IEntity, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import { Skeleton, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { getHid } from '../../../../utils/helper';
@@ -11,6 +12,11 @@ import { displayStateAtom } from '../../../displays/DisplayContext';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
+/**
+ * @file Display widget `FieldReferenceContent`: renders the referenced document inside the current
+ * display, with the layouts of a configured display.
+ */
+
 interface IFieldReferenceDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     display?: IDisplay;
@@ -19,8 +25,8 @@ interface IFieldReferenceDisplayWidgetConfiguration extends IValues {
 function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReference, IFieldWidget<IFieldReferenceDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const [reference, setReference] = useState<IValues | undefined>(typeof value === 'string' ? undefined : value);
-    const [, bundle, entityName] = field.reference.type.split('__');
-    const { data: entity } = useConfiguration<IEntity>(`/entities/${bundle}/${entityName}`);
+    const referenceRef = parseContentType(field.reference.type);
+    const { data: entity } = useConfiguration<IEntity>(`/entities/${referenceRef?.bundle}/${referenceRef?.entity}`);
     const { data: content, error: contentError } = useContentById(value && typeof value === 'string' ? getHid(value) : undefined, undefined, { staleTime: 1000 * 60 * 5 });
     const { layouts: ambientLayouts } = useAtomValue(displayStateAtom);
     // Prefer the layouts of the display chosen in THIS widget's config —

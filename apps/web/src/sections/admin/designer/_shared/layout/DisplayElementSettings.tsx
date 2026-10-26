@@ -1,4 +1,5 @@
 import type { IDisplay, IElementDisplayVariant, ISchema, IValues } from 'herp-types';
+import { contentTypeOf } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
@@ -10,6 +11,11 @@ import { getHid, isValidHid } from '../../../../../utils/helper';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { contentId as contentIdContract, contentValues, hostContext } from 'herp-context';
 import DisplayChooser from '../../displays/DisplayChooser';
+
+/**
+ * @file Settings panel of the `display` slot-element variant: the picked Display and the record it
+ * shows (a reference to the display's content type, or a context pill).
+ */
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -62,7 +68,7 @@ export function DisplayElementSettings({
         const bundle = typeof displayDoc.entity.bundle === 'string'
             ? displayDoc.entity.bundle
             : getHid(displayDoc.entity.bundle as Parameters<typeof getHid>[0]);
-        return `Content__${bundle}__${displayDoc.entity.name}`;
+        return contentTypeOf(bundle, displayDoc.entity.name);
     }, [displayDoc?.entity]);
 
     // Stable hids — see header note.

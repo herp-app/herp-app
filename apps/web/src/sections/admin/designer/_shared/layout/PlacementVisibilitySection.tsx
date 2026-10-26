@@ -1,4 +1,5 @@
 import type { IEntity } from 'herp-types';
+import { contentTypeOf } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
@@ -8,6 +9,10 @@ import { useElementPlacerStateOptional } from './ElementPlacer';
 import { useLayoutEntity } from './LayoutEntityContext';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import type { PlacedField } from './placedField';
+
+/**
+ * @file "Visibility" editor of a single placement: an inline condition over the host content type.
+ */
 
 /**
  * "Visibility" editor for a single placement (`mapping.condition`). Shared by
@@ -24,7 +29,7 @@ export function PlacementVisibilitySection({ placementId }: { placementId?: stri
     const contentType = useMemo<string | undefined>(() => {
         if (fixedContentType) return fixedContentType;
         if (!entity?.name || !entity?.bundle) return undefined;
-        return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
+        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
     }, [fixedContentType, entity]);
 
     const placement = placementId

@@ -1,3 +1,9 @@
+import { parseContentType } from "herp-types";
+
+/**
+ * @file `getFetchPathById`: the REST list path of a reference type (`Entity` → `/entities`,
+ * `Content__<bundle>__<entity>` → `/content/<bundle>/<entity>`).
+ */
 export default function getFetchPathById(id: string): string {
 
     if (id.startsWith("Entity")) {
@@ -17,8 +23,8 @@ export default function getFetchPathById(id: string): string {
     }
 
     if (id.startsWith("Content__")) {
-        const referenceType = id.split("__");
-        return referenceType[0] === "Content"  && referenceType.length === 3 ? `/content/${referenceType[1]}/${referenceType[2]}` : id.toLowerCase() + "s";
+        const ref = parseContentType(id);
+        return ref ? `/content/${ref.bundle}/${ref.entity}` : id.toLowerCase() + "s";
     }
 
     return "/" + id.toLowerCase() + "s"; // auto add plural

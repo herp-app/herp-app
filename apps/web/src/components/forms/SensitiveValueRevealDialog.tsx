@@ -1,5 +1,5 @@
 import type { ISchema, IValues } from "herp-types";
-import { REVEAL_ONCE_KEY } from "herp-types";
+import { REVEAL_ONCE_KEY, hidHex } from "herp-types";
 import { Alert, Box, IconButton, TextField, Tooltip } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import CheckIcon from "@mui/icons-material/Check";
@@ -7,6 +7,11 @@ import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { Modal } from "../../app/modal/Modal";
 import { useT } from "../translation/Translation";
 import { getHid } from "../../utils/helper";
+
+/**
+ * @file Dialog that shows reveal-once values (e.g. a freshly issued api key) a single time after the
+ * save that generated them, with copy buttons.
+ */
 
 export interface IRevealedValue {
     /** Untranslated label; the dialog translates it. */
@@ -38,7 +43,7 @@ export function revealedValues(response: IValues | undefined, fields: ISchema | 
     if (revealed.length === 0) return [];
 
     const hid = getHid(response);
-    const id = hid.includes(".") ? hid.slice(hid.indexOf(".") + 1) : hid;
+    const id = hid.includes(".") ? hidHex(hid) : hid;
     if (!id) return revealed;
 
     const values: Array<IRevealedValue> = [{ label: "ID", value: id }, ...revealed];

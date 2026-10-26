@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 import type { IBundle, IEntity, IField, IFieldFilter, IFieldsInputWidgetProps, IFilter, IListResponse } from 'herp-types';
+import { contentTypeOf, parseContentType } from 'herp-types';
 import {
     Autocomplete, Box, TextField, Typography,
 } from '@mui/material';
@@ -14,7 +15,7 @@ import { buildIFilterFromState, buildStateFromIFilter } from '../../../../../com
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 
 /**
- * Form-widget override for the `reference` schema-path of a FieldReference.
+ * @file Form-widget override for the `reference` schema-path of a FieldReference.
  *
  * The default form rendering exposes the inner `{ type, filter }` document
  * with naive widgets — `type` is declared with `meta: reference: Entity`,
@@ -107,11 +108,9 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
     // Reverse-lookup: parse the persisted `Content__<bundle>__<entity>`
     // back to an Entity so the Autocomplete can highlight the active pick.
     const selectedEntity = useMemo<IEntity | undefined>(() => {
-        if (!currentType || !currentType.startsWith('Content__')) return undefined;
-        const match = /^Content__([^_]+(?:_[^_]+)*)__(.+)$/.exec(currentType);
-        if (!match) return undefined;
-        const [, bundleName, entityName] = match;
-        return entities.find((e) => e.name === entityName && resolveBundleName(e) === bundleName);
+        const ref = currentType ? parseContentType(currentType) : undefined;
+        if (!ref) return undefined;
+        return entities.find((e) => e.name === ref.entity && resolveBundleName(e) === ref.bundle);
     }, [currentType, entities, resolveBundleName]);
 
     const handlePickEntity = useCallback((entity: IEntity | null) => {
@@ -119,9 +118,7 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
             onChange(undefined, typePath);
             return;
         }
-        const bundleName = resolveBundleName(entity);
-        const contentType = `Content__${bundleName}__${entity.name}`;
-        onChange(contentType, typePath);
+        onChange(contentTypeOf(resolveBundleName(entity), entity.name), typePath);
         // NOTE: a stored filter is deliberately KEPT on a type change — same
         // house rule as WorkflowEntityFilterWidget ("editable data must never
         // disappear") and the vocabulary/allowedTerms precedent (a vocabulary
@@ -235,7 +232,7 @@ function ReferenceChooserButton(props: IFieldsInputWidgetProps<unknown>) {
                         <Box sx={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
                             <Typography variant="body2" noWrap>{e.label || e.name}</Typography>
                             <Typography variant="caption" color="text.secondary" noWrap>
-                                {`Content__${resolveBundleName(e)}__${e.name}`}
+                                {contentTypeOf(resolveBundleName(e), e.name)}
                             </Typography>
                         </Box>
                     </li>

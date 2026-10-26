@@ -1,10 +1,16 @@
 import type { IEntity, IFieldReferenceBackwards, IValues, IView } from "herp-types";
+import { parseContentType } from "herp-types";
 import { DialogContent, Grid, Skeleton } from "@mui/material";
 import { ViewProvider } from "../../../../views/ViewContext";
 import View from "../../../../views/View";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { getTableViewConfigFromSchema } from "../../../../views/ViewUtils";
 import { getLabelKey } from "../../../../../utils/helper";
+
+/**
+ * @file Selection view of a backwards-reference field: the configured view, or a table generated from
+ * the referencing entity's schema.
+ */
 
 type Props = {
     viewId?: string;
@@ -20,14 +26,14 @@ type Props = {
 export default function ReferenceBackwardsSelectionView (props: Props) {
     const { viewId, onSelectionChange, onSelectionApply, value, referenceBackwardsField} = props;
     const {data: view} = useConfiguration<IView>(viewId ? '/views/' + viewId : undefined);
-    const [, entityBundle, entityName] = referenceBackwardsField.reference.type.split("__");
-    const {data: entity} = useConfiguration<IEntity>(!viewId ? `/entities/${entityBundle}/${entityName}` : undefined);
+    const referenceRef = parseContentType(referenceBackwardsField.reference.type);
+    const {data: entity} = useConfiguration<IEntity>(!viewId ? `/entities/${referenceRef?.bundle}/${referenceRef?.entity}` : undefined);
 
     const defaultColumn = entity ? getLabelKey(entity.fields as IValues, undefined, true) : "";
     const configuration = view ? view : // Use view when set
-                                        entity ? getTableViewConfigFromSchema(entityName, entity.fields, { // Generate view data when not set as default
+                                        entity && referenceRef ? getTableViewConfigFromSchema(referenceRef.entity, entity.fields, { // Generate view data when not set as default
                                             columnsByName: [defaultColumn ? defaultColumn : ""],
-                                            bundle: entityBundle,
+                                            bundle: referenceRef.bundle,
                                         })
                                         : undefined;
 
