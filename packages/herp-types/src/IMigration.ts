@@ -1,5 +1,10 @@
 
 /**
+ * @file Shared contracts of migrations: the supported actions, a migration file's shape, the
+ * parameters of its operations and the progress a running migration reports.
+ */
+
+/**
  * Supported migration actions.
  *
  * "ensure" actions are idempotent (safe for first-time installs, cross-app usage).
@@ -121,7 +126,9 @@ export interface IMigrationOperationParams {
     collection?: string;
     /** Path (relative to the migration .yml file) of an external script module
      *  for the `databaseScript` action. The module's default export must be
-     *  `async function(db: Db, helpers): Promise<void>`. */
+     *  `async function(db: Db, stores, helpers): Promise<void>` — `stores` holds the native
+     *  handles of the other stores, `helpers.counters` the counter api (next, peek, set, compact),
+     *  so a script never imports core code by path. */
     scriptPath?: string;
     /** Set by MigrationExecutor at runtime — absolute path of the migration .yml
      *  the operation comes from. Used to resolve `scriptPath` relative imports. */
@@ -170,6 +177,12 @@ export interface IMigration {
     requires?: Record<string, number>;
     /** Ordered list of operations to execute */
     operations: IMigrationOperation[];
+    /**
+     * Never run at boot: only an operator runs it, through `POST /api/system/migrations/<mid>/run`,
+     * as often as needed (e.g. renumbering kanban weights, or a step that must follow an external
+     * sync). Boots neither run nor retry it.
+     */
+    onDemand?: boolean;
     /** Set by MigrationLoader at runtime — absolute filesystem path of the
      *  source .yml. Used to resolve script paths in databaseScript operations. */
     _sourcePath?: string;

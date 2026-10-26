@@ -93,3 +93,4 @@ export * from './ISystemLogMessage.js';
 export * from './IVersion.js';
 export * from './IComment.js';
 export * from './ITimeline.js';
+export * from './ICounter.js';
