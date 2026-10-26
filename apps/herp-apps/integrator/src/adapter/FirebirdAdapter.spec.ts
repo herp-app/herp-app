@@ -44,6 +44,24 @@ function failingPool(message: string): FakePool {
     };
 }
 
+describe("FirebirdAdapter info", () => {
+    it("reports the database file and creation time from MON$DATABASE", async () => {
+        const created = new Date(2026, 8, 22, 6, 49, 35); // what the driver builds from the raw (zone-less) fields
+        const pool: FakePool = {
+            get(cb) {
+                cb(undefined, {
+                    query(q, _params, qcb) {
+                        qcb(undefined, /MON\$DATABASE/.test(q) ? [{ DB_FILE: "C:\\AVERP\\DEMO.GDB", CREATED_AT: created }] : []);
+                    },
+                    detach() {},
+                });
+            },
+        };
+        const info = await buildAdapter(pool).info();
+        expect(info).toEqual({ database: expect.any(String), file: "C:\\AVERP\\DEMO.GDB", createdAt: "2026-09-22 06:49:35" });
+    });
+});
+
 describe("FirebirdAdapter query errors", () => {
     it("propagates query errors instead of resolving undefined", async () => {
         const err = jest.spyOn(console, "error").mockImplementation(() => {});

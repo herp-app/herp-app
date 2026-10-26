@@ -726,6 +726,59 @@ describe("Sync run reports & dry runs", () => {
         await sync.dispose();
         await cleanup();
     });
+    it("syncByTable with skipHashShortcut re-evaluates unchanged rows without writing or rehashing", async () => {
+        const { path, cleanup } = await withTempConfigDir({ "people.yml": peopleYml() });
+        const dir = Path.dirname(path);
+        await Fs.writeFile(Path.join(dir, "PEOPLE.csv"), "ID,NAME\n1,foo\n2,bar\n");
+
+        const herp = new InMemoryHerpClient();
+        const sync = new Sync(
+            {
+                services: [{ name: "csvsrc", adapter: "csv", location: dir, header: true }],
+                hashTable: { dialect: "sqlite", storage: ":memory:" },
+            },
+            {
+                configurationPath: path,
+                herp,
+                valueFns: ValueFunctions.fromObject({}),
+            },
+        );
+        await sync.init();
+
+        // Baseline: a real run creates both rows and records their hashes.
+        const real = await sync.syncByTable("people");
+        expect(real?.creates).toBe(2);
+        expect(herp.size("masterdata", "people")).toBe(2);
+
+        // A plain dry run skips both unchanged rows …
+        const dry = await sync.syncByTable("people", { dryRun: true });
+        expect(dry?.skips).toBe(2);
+        expect(dry?.updates).toBe(0);
+
+        // … the probe re-evaluates them as would-be updates, writes nothing …
+        const updateSpy = jest.spyOn(herp, "update");
+        const probe = await sync.syncByTable("people", {
+            dryRun: true,
+            skipHashShortcut: true,
+            hookParams: { probe: true },
+        });
+        expect(probe?.status).toBe("done");
+        expect(probe?.skips).toBe(0);
+        expect(probe?.updates).toBe(2);
+        expect(probe?.creates).toBe(0);
+        expect(probe?.processedElements).toBe(2);
+        expect(probe?.numberOfElements).toBe(2);
+        expect(updateSpy).not.toHaveBeenCalled();
+        expect(herp.size("masterdata", "people")).toBe(2);
+
+        // … and leaves the baselines alone: the next real run skips everything.
+        const after = await sync.syncByTable("people");
+        expect(after?.skips).toBe(2);
+        expect(after?.updates).toBe(0);
+
+        await sync.dispose();
+        await cleanup();
+    });
 });
 
 describe("Sync run lifecycle & failure surfacing", () => {

@@ -1,11 +1,12 @@
 import type { IService } from "./interfaces/interfaces.js";
-import type { ISyncTableStatus } from "./sync/Sync.js";
+import type { ISyncTableStatus, SyncAllOptions } from "./sync/Sync.js";
 import type { IClusterRunStatus, IClusterRulesModule } from "./cluster/clusterRun.js";
 import HerpApp from "herp-app";
 import * as Path from "node:path";
 import Sync from "./sync/Sync.js";
 import { createHerpClientFromApp } from "./sync/HerpClient.js";
 import { clusterTaskPath, loadClusterRules, runClustering } from "./cluster/clusterRun.js";
+import { refuseProbeWhenBusy } from "./sync/probeGuard.js";
 
 export interface IConfiguration {
     services: Array<IService>;
@@ -60,6 +61,43 @@ syncAllTask.onStatus(async () => {
     };
 });
 
+/** One entry per configured service: reachable or not, and what the adapter knows about its source. */
+export interface ISourceStatus {
+    name: string;
+    adapter: string;
+    ok: boolean;
+    error?: string;
+    info?: Record<string, unknown>;
+}
+
+const sourceStatus = async (): Promise<ISourceStatus[]> => {
+    const services = app.configuration.get().app.services ?? [];
+    return Promise.all(
+        services.map(async (svc): Promise<ISourceStatus> => {
+            const adapter = sync.adapter(svc.name);
+            if (!adapter) return { name: svc.name, adapter: svc.adapter, ok: false, error: "no adapter (the source was down at boot)" };
+            try {
+                return { name: svc.name, adapter: svc.adapter, ok: true, info: await adapter.info() };
+            } catch (e: unknown) {
+                return { name: svc.name, adapter: svc.adapter, ok: false, error: (e as Error).message };
+            }
+        }),
+    );
+};
+
+// Read-only: the nightly asks it whether the AvERP copy it is about to sync from is fresh.
+const sourceStatusTask = app.task<ISourceStatus[]>({
+    name: "sourceStatus",
+    title: "Source databases",
+    path: "/sources/status",
+    confirmDialogText: "Query every source database for its file and creation time?",
+    confirmDialogTitle: "Source databases",
+    confirmDialogButtonText: "Query",
+});
+
+sourceStatusTask.onStart(async () => ({ done: true, data: await sourceStatus() }));
+sourceStatusTask.onStatus(async () => ({ done: true, data: await sourceStatus() }));
+
 const clearHashesTask = app.task<{ cc: string }>({
     name: "clearHashtable",
     title: "Clear Sync Cache",
@@ -81,21 +119,62 @@ clearHashesTask.onStart(async () => {
  * table list only exists once the yml definitions are loaded — and before
  * app.app.start(), because task registration adds fastify routes.
  */
+/** One task variant per table: the real sync, its dry run and the probe. */
+interface ITableTaskVariant {
+    /** Appended to the task name and path (`sync-<table><suffix>`, `/sync/table/<table><suffix>`). */
+    suffix: "" | "-dry-run" | "-probe";
+    title: (tableName: string) => string;
+    confirmDialogText: (tableName: string) => string;
+    options: SyncAllOptions;
+    /** Refuse to start while the table is busy with a run this task did not start (see probeGuard.ts). */
+    refuseWhenBusy?: boolean;
+}
+
+const tableTaskVariants: ITableTaskVariant[] = [
+    {
+        suffix: "",
+        title: (tableName) => `Sync ${tableName}`,
+        confirmDialogText: (tableName) => `Do you really want to sync the "${tableName}" table?`,
+        options: {},
+    },
+    // Tasks are parameterless, so the dry-run variant is its own task: full
+    // mapping/hook/report pipeline, but no writes and no hash updates.
+    {
+        suffix: "-dry-run",
+        title: (tableName) => `Sync ${tableName} (dry run)`,
+        confirmDialogText: (tableName) =>
+            `Dry-run the "${tableName}" sync? Nothing is written; reports are produced.`,
+        options: { dryRun: true },
+    },
+    // Probe: a dry run WITHOUT the hash short-circuit, so every source row runs
+    // through mapping and the hooks again (rules may have changed while the
+    // rows did not), with `probe: true` in the hook params so the hooks can
+    // report into a probe target instead of the real one. One run per table
+    // at a time: while the table is busy (real sync, refresh, another probe)
+    // the probe is refused and answers the running status with `done: true`
+    // and `data.error` "table busy".
+    {
+        suffix: "-probe",
+        title: (tableName) => `Probe ${tableName}`,
+        confirmDialogText: (tableName) =>
+            `Probe the "${tableName}" sync? Every row is re-evaluated; nothing is written.`,
+        options: { dryRun: true, skipHashShortcut: true, hookParams: { probe: true } },
+        refuseWhenBusy: true,
+    },
+];
+
 const registerTableTasks = () => {
     for (const table of sync.tables) {
         const tableName = table.name;
-        // Tasks are parameterless, so the dry-run variant is its own task: full
-        // mapping/hook/report pipeline, but no writes and no hash updates.
-        for (const dryRun of [false, true]) {
-            const suffix = dryRun ? "-dry-run" : "";
+        for (const variant of tableTaskVariants) {
+            const { suffix } = variant;
+            const title = variant.title(tableName);
             const task = app.task<ISyncTableStatus | undefined>({
                 name: `sync-${tableName}${suffix}`,
-                title: dryRun ? `Sync ${tableName} (dry run)` : `Sync ${tableName}`,
+                title,
                 path: `/sync/table/${tableName}${suffix}`,
-                confirmDialogText: dryRun
-                    ? `Dry-run the "${tableName}" sync? Nothing is written; reports are produced.`
-                    : `Do you really want to sync the "${tableName}" table?`,
-                confirmDialogTitle: dryRun ? `Sync ${tableName} (dry run)` : `Sync ${tableName}`,
+                confirmDialogText: variant.confirmDialogText(tableName),
+                confirmDialogTitle: title,
                 confirmDialogButtonText: "Start",
             });
 
@@ -106,9 +185,13 @@ const registerTableTasks = () => {
             let running: Promise<void> | undefined;
 
             task.onStart(async () => {
+                if (variant.refuseWhenBusy) {
+                    const refused = refuseProbeWhenBusy(await sync.statusByTable(tableName), running !== undefined);
+                    if (refused) return { done: true, data: refused };
+                }
                 if (!running) {
                     running = sync
-                        .syncByTable(tableName, { dryRun })
+                        .syncByTable(tableName, variant.options)
                         .then(() => undefined)
                         .catch((e: unknown) =>
                             console.error(`sync-${tableName}${suffix} crashed:`, (e as Error).message),

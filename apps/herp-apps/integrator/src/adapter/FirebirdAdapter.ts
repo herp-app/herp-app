@@ -218,6 +218,23 @@ export default class FirebirdAdapter extends Adapter {
         return rows?.[0];
     }
 
+    /** The database file and its creation time from MON$DATABASE — a restored copy's creation time is the restore time. */
+    public async info(): Promise<Record<string, unknown>> {
+        const rows = await this._query<Array<Record<string, unknown>>>(
+            "SELECT MON$DATABASE_NAME AS DB_FILE, MON$CREATION_DATE AS CREATED_AT FROM MON$DATABASE",
+            [],
+        );
+        const row = rows?.[0] ?? {};
+        const created = row.CREATED_AT;
+        return {
+            database: (this.config as IServiceFirebird).database,
+            file: typeof row.DB_FILE === "string" ? row.DB_FILE : undefined,
+            // Firebird timestamps carry no zone: the driver builds a Date from the raw fields, so
+            // the same fields are handed on as a naive local timestamp of the database server.
+            createdAt: created instanceof Date ? naiveTimestamp(created) : created === undefined || created === null ? undefined : String(created),
+        };
+    }
+
     public async lookup(
         query: string,
         params: Record<string, unknown>,
@@ -354,6 +371,12 @@ export default class FirebirdAdapter extends Adapter {
         });
     }
 }
+
+/** `YYYY-MM-DD HH:MM:SS` from the Date's own fields — the zone-less time the server stored. */
+const naiveTimestamp = (date: Date): string => {
+    const two = (n: number) => String(n).padStart(2, "0");
+    return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())} ${two(date.getHours())}:${two(date.getMinutes())}:${two(date.getSeconds())}`;
+};
 
 export class FirebirdTimeoutError extends Error {}
 

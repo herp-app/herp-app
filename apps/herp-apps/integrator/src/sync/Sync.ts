@@ -38,6 +38,11 @@ export interface SyncAllOptions {
      * defaults apply; a future task-parameter protocol threads through here.
      */
     hookParams?: Record<string, unknown>;
+    /**
+     * Bypass the hash short-circuit so every source row runs through mapping
+     * and hooks (probe runs). See AdapterTable SyncRunOptions.
+     */
+    skipHashShortcut?: boolean;
 }
 
 export interface SyncOptions {
@@ -247,7 +252,12 @@ export default class Sync {
         for (const t of tables) {
             try {
                 await t.syncAllToHerpEnqueue();
-                await t.syncAllToHerpStart({ dryRun: opts.dryRun, report, hookParams: opts.hookParams });
+                await t.syncAllToHerpStart({
+                    dryRun: opts.dryRun,
+                    report,
+                    hookParams: opts.hookParams,
+                    skipHashShortcut: opts.skipHashShortcut,
+                });
             } catch (e) {
                 console.error(`sync: ${t.name} crashed:`, (e as Error).message);
             }

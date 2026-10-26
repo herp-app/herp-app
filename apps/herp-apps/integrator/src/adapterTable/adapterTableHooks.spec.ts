@@ -102,6 +102,53 @@ describe("AdapterTable table hooks", () => {
         expect(herp.all("masterdata", "things")).toHaveLength(0);
     });
 
+    it("skipHashShortcut: an unchanged row still runs the hook; by default the hash skips it", async () => {
+        const derive = jest.fn(async () => ({ values: { derived: true } }));
+        const seenParams: Array<Record<string, unknown>> = [];
+        const hooks: ITableHooksModule = {
+            prepareRun: async (ctx: ITableHookPrepareContext) => {
+                seenParams.push(ctx.params);
+                return undefined;
+            },
+            deriveValues: derive,
+        };
+        const { herp, table } = build(hooks, [{ ID: 1, NAME: "a" }]);
+        await table.init();
+
+        // A real run writes the row and records its source-hash baseline.
+        await table.syncAllToHerpStart();
+        expect(derive).toHaveBeenCalledTimes(1);
+        expect(herp.all("masterdata", "things")).toHaveLength(1);
+
+        // Default: the unchanged row is short-circuited, the hook never sees it.
+        const skipped = await table.syncAllToHerpStart({ dryRun: true });
+        expect(skipped.skips).toBe(1);
+        expect(skipped.updates).toBe(0);
+        expect(derive).toHaveBeenCalledTimes(1);
+
+        // Probe: the same unchanged row runs through the hook as a would-be
+        // update, with the probe flag in the hook params — nothing is written.
+        const updateSpy = jest.spyOn(herp, "update");
+        const createSpy = jest.spyOn(herp, "create");
+        const probed = await table.syncAllToHerpStart({
+            dryRun: true,
+            skipHashShortcut: true,
+            hookParams: { probe: true },
+        });
+        expect(probed.status).toBe("done");
+        expect(probed.skips).toBe(0);
+        expect(probed.updates).toBe(1);
+        expect(derive).toHaveBeenCalledTimes(2);
+        expect(seenParams[2]).toEqual({ probe: true });
+        expect(updateSpy).not.toHaveBeenCalled();
+        expect(createSpy).not.toHaveBeenCalled();
+
+        // The baseline is untouched: a following default run skips again.
+        const after = await table.syncAllToHerpStart({ dryRun: true });
+        expect(after.skips).toBe(1);
+        expect(derive).toHaveBeenCalledTimes(2);
+    });
+
     it("prepareRun runs once per bulk run and its state reaches every deriveValues call", async () => {
         const prepare = jest.fn(async () => ({ marker: "state-1" }));
         const seenStates: unknown[] = [];
@@ -249,5 +296,107 @@ describe("AdapterTable table hooks", () => {
         expect(status.status).toBe("error");
         expect(status.error).toContain("usage query exploded");
         expect(herp.all("masterdata", "things")).toHaveLength(0);
+    });
+
+    it("finishRun runs once after the bulk loop with the prepared state, not for single-item syncs", async () => {
+        const finish = jest.fn<(state: unknown, error?: string) => Promise<void>>(async () => undefined);
+        const rowsSeenBeforeFinish: number[] = [];
+        let rowsSeen = 0;
+        const hooks: ITableHooksModule = {
+            prepareRun: async () => ({ marker: "run-state" }),
+            deriveValues: async () => {
+                rowsSeen += 1;
+                return { values: {} };
+            },
+            finishRun: async (state, error) => {
+                rowsSeenBeforeFinish.push(rowsSeen);
+                await finish(state, error);
+            },
+        };
+        const { table } = build(hooks, [
+            { ID: 1, NAME: "a" },
+            { ID: 2, NAME: "b" },
+        ]);
+        await table.init();
+
+        const status = await table.syncAllToHerpStart();
+        expect(status.status).toBe("done");
+        expect(finish).toHaveBeenCalledTimes(1);
+        expect(finish).toHaveBeenCalledWith({ marker: "run-state" }, undefined);
+        // Called after every row went through deriveValues.
+        expect(rowsSeenBeforeFinish).toEqual([2]);
+
+        await table.syncItemToHerp(1);
+        expect(finish).toHaveBeenCalledTimes(1);
+    });
+
+    it("finishRun receives the error message when the run fails", async () => {
+        const finish = jest.fn<(state: unknown, error?: string) => Promise<void>>(async () => undefined);
+        const hooks: ITableHooksModule = {
+            prepareRun: async () => ({ marker: "run-state" }),
+            deriveValues: async () => ({ values: {} }),
+            finishRun: finish,
+        };
+        const { adapter, table } = build(hooks, [{ ID: 1, NAME: "a" }]);
+        await table.init();
+        adapter.pageAll = async () => {
+            throw new Error("source went away");
+        };
+
+        const status = await table.syncAllToHerpStart();
+        expect(status.status).toBe("error");
+        expect(finish).toHaveBeenCalledTimes(1);
+        expect(finish).toHaveBeenCalledWith({ marker: "run-state" }, expect.stringContaining("source went away"));
+    });
+
+    it("a throwing finishRun is logged and never fails the run", async () => {
+        const errorSpy = jest.spyOn(console, "error").mockImplementation(() => undefined);
+        try {
+            const hooks: ITableHooksModule = {
+                deriveValues: async () => ({ values: {} }),
+                finishRun: async () => {
+                    throw new Error("run end could not be posted");
+                },
+            };
+            const { herp, table } = build(hooks, [{ ID: 1, NAME: "a" }]);
+            await table.init();
+            const status = await table.syncAllToHerpStart();
+            expect(status.status).toBe("done");
+            expect(status.error).toBeUndefined();
+            expect(herp.all("masterdata", "things")).toHaveLength(1);
+            expect(errorSpy).toHaveBeenCalledWith(
+                expect.stringContaining("hooks.finishRun failed"),
+                expect.stringContaining("run end could not be posted"),
+            );
+        } finally {
+            errorSpy.mockRestore();
+        }
+    });
+
+    it("drops the prepared state after a dry run / probe so a single-item sync re-prepares with real params", async () => {
+        const seenParams: Array<Record<string, unknown>> = [];
+        const seenStates: unknown[] = [];
+        const hooks: ITableHooksModule = {
+            prepareRun: async (ctx: ITableHookPrepareContext) => {
+                seenParams.push(ctx.params);
+                return { probe: ctx.params.probe === true };
+            },
+            deriveValues: async ({ state }: ITableHookDeriveInput) => {
+                seenStates.push(state);
+                return { values: {} };
+            },
+        };
+        const { table } = build(hooks, [{ ID: 1, NAME: "a" }]);
+        await table.init();
+
+        await table.syncAllToHerpStart({ dryRun: true, skipHashShortcut: true, hookParams: { probe: true } });
+        await table.syncItemToHerp(1);
+        expect(seenParams).toEqual([{ probe: true }, {}]);
+        expect(seenStates).toEqual([{ probe: true }, { probe: false }]);
+
+        // A real bulk run keeps its state for the CDC syncs that follow.
+        await table.syncAllToHerpStart({ hookParams: { cutoffYears: 10 } });
+        await table.syncItemToHerp(1);
+        expect(seenParams).toEqual([{ probe: true }, {}, { cutoffYears: 10 }]);
     });
 });

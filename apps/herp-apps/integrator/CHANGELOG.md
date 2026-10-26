@@ -1,5 +1,23 @@
 # herp-app-integrator
 
+## 1.1.0
+
+### Minor Changes
+
+- A probe task per table (`sync-<table>-probe`, `POST /sync/table/<table>-probe`, title "Probelauf <table>"): a dry run that bypasses the hash short-circuit, so every source row runs through mapping and the hooks again, with `probe: true` in the hook params. Nothing is written, no hash baselines change, a second start while a probe runs returns the running status. Internally `skipHashShortcut` is a new option on `SyncRunOptions` / `SyncAllOptions`.
+
+## 1.0.4
+
+### Patch Changes
+
+- `sourceStatus` hands on a Firebird database's creation time as the zone-less local time of the database server (Firebird stores no zone); 1.0.3 labelled it UTC, which put a copy two hours into the future.
+
+## 1.0.3
+
+### Patch Changes
+
+- A `sourceStatus` task (`GET /sources/status`) reports every configured source: reachable or not, and for Firebird the database file and its creation time, which is the restore time of a copy — the nightly reads it to tell a stale copy from a fresh one.
+
 ## 1.0.2
 
 ### Patch Changes
