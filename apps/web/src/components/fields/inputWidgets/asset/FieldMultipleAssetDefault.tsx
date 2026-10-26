@@ -18,6 +18,11 @@ import AssetViewer from "../../../assets/AssetViewer";
 import { tileSizePx, uploadAsset } from "../../../assets/assetUtils";
 import { isFieldInputDisabled } from "../../FieldUtils";
 
+/**
+ * @file Default input widget of a multiple field of assets: the files as previews plus an upload
+ * drop-zone that appends the created Assets.
+ */
+
 /** The items definition rides on the multiple field — embedded IFieldAsset. */
 function itemsAssetType(field: IFieldMultiple): string {
     const items = field.items;
@@ -87,7 +92,7 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
     const active = Object.entries(uploads);
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <OutlinedFieldset id={field._hid.toString()} error={!!(errorShow && (error || uploadError))} required={!field.optional} label={<T>{field.label}</T>}>
+        <OutlinedFieldset id={getHid(field._hid)} error={!!(errorShow && (error || uploadError))} required={!field.optional} label={<T>{field.label}</T>}>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5 }} onFocus={onFocus}>
                 {fieldValue.map((item, index) => (
                     <Box key={`${getHid(item)}-${index}`} sx={{ position: "relative" }}>

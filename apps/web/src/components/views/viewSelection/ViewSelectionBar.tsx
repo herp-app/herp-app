@@ -11,6 +11,12 @@ import { randomId } from "../../systemLogMessages/utils";
 import ViewBulkActions from "../../bulkOperations/ViewBulkActions";
 import { clearViewSelectionAtom, setViewSelectionAtom, viewDataAtom, viewEffectiveQueryAtom, viewRequestPathAtom } from "../ViewContext";
 import { useViewSelection } from "./useViewSelection";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Selection bar of a view in selection mode: the selected count and limits, select page or more,
+ * clear, and the bulk actions.
+ */
 
 /** Query-string parameters of the `…/hids` endpoint for the view's live query. */
 export function hidsQueryParams(query: IQuery, limit: number): Record<string, string | number> {
@@ -38,7 +44,7 @@ export default function ViewSelectionBar() {
     const clearSelection = useSetAtom(clearViewSelectionAtom);
     const [loadingAll, setLoadingAll] = useState(false);
 
-    const pageHids = useMemo(() => (data?.data ?? []).map(item => item._hid.toString()), [data]);
+    const pageHids = useMemo(() => (data?.data ?? []).map(item => getHid(item._hid)), [data]);
     const pageSelected = pageHids.length > 0 && pageHids.every(hid => selected.includes(hid));
     const total = data?.length ?? 0;
     // Only content lists have a `…/hids` sibling endpoint.

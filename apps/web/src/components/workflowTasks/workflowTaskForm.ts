@@ -1,17 +1,15 @@
 import type { ILayout, ILayoutConfiguration, ISchema, LayoutField } from "herp-types";
 import { parseWorkflowUserForm, workflowUserFormSchema } from "herp-types";
+import { getHid } from "../../utils/helper";
+
+/**
+ * @file Render configuration of a workflow task's stored form: the hydrated schema plus the snapshotted
+ * designer layout.
+ */
 
 export interface IWorkflowTaskFormConfig {
     schema: ISchema;
     layouts?: LayoutField;
-}
-
-function hidOf(value: unknown): string {
-    if (typeof value === "string") return value;
-    if (value && typeof value === "object" && typeof (value as { _hid?: unknown })._hid === "string") {
-        return (value as { _hid: string })._hid;
-    }
-    return "";
 }
 
 /**
@@ -39,12 +37,12 @@ export function workflowTaskFormConfig(formSchema: unknown): IWorkflowTaskFormCo
     const { blob } = parsed;
     const layout = blob.layout;
     if (!layout) return { schema };
-    const layoutHid = hidOf(layout);
+    const layoutHid = getHid(layout);
     // Wire shape: `layouts[].layout` is a hid string into the snapshot.
     const entries = (blob.form.layouts ?? []) as unknown as Array<{ layout?: unknown; slots?: ILayoutConfiguration["slots"] }>;
     const layouts: LayoutField = [];
     for (const entry of entries) {
-        if (hidOf(entry.layout) !== layoutHid) continue;
+        if (getHid(entry.layout) !== layoutHid) continue;
         layouts.push({ layout: layout as ILayout, slots: entry.slots ?? [] });
     }
     return { schema, layouts: layouts.length > 0 ? layouts : undefined };

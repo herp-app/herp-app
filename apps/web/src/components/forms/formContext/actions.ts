@@ -19,6 +19,7 @@ import {
     localEditAtAtom,
     ownFocusPathAtom,
 } from './atoms';
+import { getHid } from '../../../utils/helper';
 
 /**
  * @file Write-only jotai action atoms of the form state: value, block, error, focus and
@@ -541,9 +542,9 @@ export const setPresenceActionAtom = atom(null, (get, set, p: { formId: FormId; 
     const sameLength = curr.length === next.length;
     let sameUsers = sameLength;
     if (sameUsers) {
-        const currIds = new Set(curr.map((e) => e.user?._hid?.toString()));
+        const currIds = new Set(curr.map((e) => getHid(e.user?._hid)));
         for (const entry of next) {
-            if (!currIds.has(entry.user?._hid?.toString())) {
+            if (!currIds.has(getHid(entry.user?._hid))) {
                 sameUsers = false;
                 break;
             }

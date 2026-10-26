@@ -5,6 +5,11 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Multiline input widget of a string field.
+ */
 
 interface IFieldStringMultilineConfiguration extends IValues {
     minRows?: number;
@@ -37,7 +42,7 @@ function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldStrin
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <TextField
             disabled={isFieldInputDisabled(field, formConfiguration)}
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             label={t(field.label)}
             required={field.optional ? false : true}
             error={errorShow && error ? true : false}

@@ -8,6 +8,10 @@ import { useDataContextSet } from "../../app/dataContext/DataContext";
 import { useEffect } from "react";
 import { getHid } from "../../utils/helper";
 
+/**
+ * @file The user's own profile form (self-service, outside the admin area).
+ */
+
 // Hardcoded user profile form. This form lives outside the admin area so non-admins
 // can edit their own profile. Kept as a custom component rather than a regular menu
 // entry so the form can be swapped later without changing the navigation structure.
@@ -25,7 +29,7 @@ export default function ProfileSection() {
     // Ensure the current user's id is set as contentId for the form
     useEffect(() => {
         if (user._hid) {
-            setContentId({ contentId: user._hid.toString() });
+            setContentId({ contentId: getHid(user._hid) });
         }
     }, [user._hid, setContentId]);
 

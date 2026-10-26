@@ -6,10 +6,15 @@ import { ScopeProvider } from 'jotai-scope';
 import * as _ from "lodash";
 import useContent from '../../utils/useContent';
 import { getKanbanColumnFieldName, getKanbanOrderFieldName } from './kanban/ViewKanbanUtils';
-import { isOfType } from '../../utils/helper';
+import { isOfType, getHid } from '../../utils/helper';
 import useSystemEvents from '../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
 import { mergeFilters, dropEmptyFilterValues } from '../filter/mergeFilters';
+
+/**
+ * @file State of a rendered view: data, query, settings and selection atoms, their persistence, and the
+ * provider that loads the view's data.
+ */
 
 const localStorageKey = "views";
 
@@ -203,7 +208,7 @@ export const setViewQueryAtom = atom(null, (get, set, queryPatch: Partial<IQuery
 
         const config = get(viewConfigAtom);
         const settings = get(viewSettingsAtom);
-        persistViewToLocalStorage(config._hid.toString(), newQuery, settings);
+        persistViewToLocalStorage(getHid(config._hid), newQuery, settings);
     }
 });
 setViewQueryAtom.debugLabel = 'View:setQuery';
@@ -291,7 +296,7 @@ export const setViewSettingsAtom = atom(null, (get, set, newSettings: IViewState
 
     const config = get(viewConfigAtom);
     const query = get(viewQueryAtom);
-    persistViewToLocalStorage(config._hid.toString(), query, { ...current, ...newSettings });
+    persistViewToLocalStorage(getHid(config._hid), query, { ...current, ...newSettings });
 });
 setViewSettingsAtom.debugLabel = 'View:setSettings';
 
@@ -309,7 +314,7 @@ activeFilterLabelAtom.debugLabel = 'View:activeFilterLabel';
 export const setActiveFilterLabelAtom = atom(null, (get, set, label: string | undefined) => {
     set(activeFilterLabelAtom, label);
     const config = get(viewConfigAtom);
-    if (config?._hid) persistActiveFilterLabelToLocalStorage(config._hid.toString(), label);
+    if (config?._hid) persistActiveFilterLabelToLocalStorage(getHid(config._hid), label);
 });
 setActiveFilterLabelAtom.debugLabel = 'View:setActiveFilterLabel';
 
@@ -318,7 +323,7 @@ export const addViewUserFilterAtom = atom(null, (get, set, filter: ISavedViewFil
     const next = [...get(viewUserFiltersAtom).filter((f) => f.label !== filter.label), filter];
     set(viewUserFiltersAtom, next);
     const config = get(viewConfigAtom);
-    if (config?._hid) persistUserFiltersToLocalStorage(config._hid.toString(), next);
+    if (config?._hid) persistUserFiltersToLocalStorage(getHid(config._hid), next);
 });
 addViewUserFilterAtom.debugLabel = 'View:addUserFilter';
 
@@ -327,7 +332,7 @@ export const removeViewUserFilterAtom = atom(null, (get, set, label: string) => 
     const next = get(viewUserFiltersAtom).filter((f) => f.label !== label);
     set(viewUserFiltersAtom, next);
     const config = get(viewConfigAtom);
-    if (config?._hid) persistUserFiltersToLocalStorage(config._hid.toString(), next);
+    if (config?._hid) persistUserFiltersToLocalStorage(getHid(config._hid), next);
 });
 removeViewUserFilterAtom.debugLabel = 'View:removeUserFilter';
 
@@ -399,7 +404,7 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
 
     const loadedViewData: ViewLocalSave = useMemo(() => {
         const views = JSON.parse(localStorage.getItem(localStorageKey) ? String(localStorage.getItem(localStorageKey)) : "{}") as {[keys: string] : IQuery | ViewLocalSave};
-        const resolved = views[configuration._hid.toString()] ? views[configuration._hid.toString()] : {};
+        const resolved = views[getHid(configuration._hid)] ? views[getHid(configuration._hid)] : {};
         if (!isOfType<ViewLocalSave>(resolved, "query")) {
             return {query: resolved};
         }
@@ -605,7 +610,7 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     useLayoutEffect(() => {
         if (data) {
             setData(data);
-            loadedIds.current = data.data.map((item: IValues) => item._hid.toString());
+            loadedIds.current = data.data.map((item: IValues) => getHid(item._hid));
         }
     }, [data, setData]);
 

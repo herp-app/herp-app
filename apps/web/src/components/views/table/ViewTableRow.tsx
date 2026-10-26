@@ -12,6 +12,11 @@ import { useViewSelection } from "../viewSelection/useViewSelection";
 import ViewTableRowActions from "./ViewTableRowActions";
 import { getReplaceOverride, getSyntheticColumns } from "./viewColumnComponents";
 import { useResolvedWidget } from "../../../sections/admin/designer/_shared/field/useResolved";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Row of the table view: one cell per column, rendered through the column's display widget.
+ */
 
 type Column = IViewTable["columns"][number];
 
@@ -89,7 +94,7 @@ function ViewTableRow(props: Props) {
     const configuration = useAtomValue(viewConfigAtom);
     const selection = useViewSelection();
     const {go} = useTabNavigate();
-    const hid = row._hid.toString();
+    const hid = getHid(row._hid);
     const isSelected = selection.isSelected(hid);
     const leadingColumns = getSyntheticColumns(columnComponents, table.columns, "start");
     const trailingColumns = getSyntheticColumns(columnComponents, table.columns, "end");
@@ -151,7 +156,7 @@ function ViewTableRow(props: Props) {
                             const override = getReplaceOverride(columnComponents, column);
 
                             return <ViewTableCell
-                                key={column.field._hid.toString()}
+                                key={getHid(column.field._hid)}
                                 row={row}
                                 column={column}
                                 value={value}

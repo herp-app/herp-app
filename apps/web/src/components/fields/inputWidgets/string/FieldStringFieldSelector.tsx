@@ -9,6 +9,10 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import { getHid, isValidHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 
+/**
+ * @file System-only input widget that picks a field key of a referenced entity.
+ */
+
 interface IFieldSelectorConfiguration extends IValues {
     /** The sibling field (in the same document) that holds the entity reference
      *  whose fields are offered. Defaults to "entity". */
@@ -51,7 +55,7 @@ function FieldStringFieldSelector(props: IFieldsInputWidgetProps<string, IFieldS
         <HtmlComment text="Input Widget: FieldStringFieldSelector" />
         <TextField
             select
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             label={widget?.configuration?.hideLabel ? null : t(field.label)}
             required={!field.optional}
             disabled={disabled}

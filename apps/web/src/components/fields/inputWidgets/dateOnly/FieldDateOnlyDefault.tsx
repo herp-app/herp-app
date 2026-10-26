@@ -8,6 +8,11 @@ import T, { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { isCompleteInput, useDateInputFormat } from '../../../../utils/dateFormats';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Default input widget of a date-only field: a date picker storing `YYYY-MM-DD`.
+ */
 
 /** "YYYY-MM-DD" → local Date (picker value); null when unset/invalid. */
 export function toLocalDate(value: string | null | undefined): Date | null {
@@ -83,7 +88,7 @@ function FieldDateOnlyDefault(props: IFieldsInputWidgetProps<string, IFieldDateO
         <DesktopDatePicker<Date, Date>
             renderInput={(params: TextFieldProps) =>
                 <TextField {...params}
-                    id={field._hid.toString()}
+                    id={getHid(field._hid)}
                     required={field.optional ? false : true}
                     error={errorShow && error ? true : false}
                     helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}

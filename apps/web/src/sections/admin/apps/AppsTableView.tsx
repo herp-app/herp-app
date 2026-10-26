@@ -19,6 +19,12 @@ import TableRowsIcon from "@mui/icons-material/TableRows";
 import GridViewIcon from "@mui/icons-material/GridView";
 import { useT } from "../../../components/translation/Translation";
 import AppAddManaged from "./AppAddManaged";
+import { getHid } from '../../../utils/helper';
+
+/**
+ * @file Apps admin view: the registered apps as a code-built view with health and update
+ * information.
+ */
 
 
 type Props = {
@@ -155,14 +161,14 @@ const AppsTableView = (props: Props) => {
             id: "health",
             header: "Status",
             position: "start",
-            component: ({ row }) => <AppHealthIndicator appId={row._hid.toString()} compact />,
+            component: ({ row }) => <AppHealthIndicator appId={getHid(row._hid)} compact />,
         },
         {
             id: "update",
             header: t("Update"),
             position: "start",
             component: ({ row }) => {
-                const version = updateByHid.get(row._hid.toString());
+                const version = updateByHid.get(getHid(row._hid));
                 return version ? <Chip size="small" color="warning" label={version} /> : null;
             },
         },

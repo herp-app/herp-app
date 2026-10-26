@@ -14,6 +14,10 @@ import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import getFetchPathById from '../../../../utils/getFetchPathById';
 import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
 
+/**
+ * @file Default input widget of a reference-multiple field: a select of documents of several types.
+ */
+
 interface IFieldReferenceMultipleDefaultConfiguration extends IValues {
     labelField?: string;
 }
@@ -117,8 +121,8 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
                 const name = getLabel(item, widget?.configuration?.labelField);
                 allOptions.push({
                     name,
-                    value: item._hid.toString(),
-                    key: item._hid.toString(),
+                    value: getHid(item._hid),
+                    key: getHid(item._hid),
                     typeName: ref.type,
                 });
             }
@@ -132,8 +136,8 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
             const name = getLabel(content, widget?.configuration?.labelField);
             allOptions.push({
                 name: content.deleted ? `${t("deleted")}: ${name}` : name,
-                value: content._hid.toString(),
-                key: content._hid.toString(),
+                value: getHid(content._hid),
+                key: getHid(content._hid),
                 typeName: '',
             });
         }
@@ -173,7 +177,7 @@ function FieldReferenceMultipleDefault(props: IFieldsInputWidgetProps<string, IF
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
             <Autocomplete
-                id={field._hid.toString()}
+                id={getHid(field._hid)}
                 open={open}
                 onOpen={() => setOpen(true)}
                 onClose={() => {

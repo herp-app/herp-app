@@ -4,6 +4,7 @@ import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import T,  { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
+import { getHid } from '../../../../utils/helper';
 
 /**
  * @file The default checkbox input of a boolean field. A value that is not there (undefined)
@@ -37,7 +38,7 @@ function FieldBooleanDefault(props: IFieldsInputWidgetProps<boolean, IFieldBoole
     }
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <FormControl component="fieldset" id={field._hid.toString()}  error={errorShow && error ? true : false} margin="normal">
+        <FormControl component="fieldset" id={getHid(field._hid)}  error={errorShow && error ? true : false} margin="normal">
             {field.description && !widget?.configuration?.hideLabel && <FormLabel 
                 component="legend" 
                 required={field.optional ? false : true}>

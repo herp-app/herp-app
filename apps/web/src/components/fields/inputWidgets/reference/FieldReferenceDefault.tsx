@@ -20,6 +20,10 @@ import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 import type { ReferenceOption } from './referenceWidgetHelpers';
 import { autoSearchLabelFields, buildReferenceSearchFilter, referenceOptionValue, withRawValueOption } from './referenceWidgetHelpers';
 
+/**
+ * @file Default input widget of a reference field: a select of the referenceable documents.
+ */
+
 export interface IFieldReferenceDefaultConfiguration extends IValues {
     labelField?: string;
     localFilter?: string;
@@ -148,7 +152,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
 
                 // The persisted option value: `values[valueKey]` when a
                 // valueKey is configured (hid fallback), plain hid otherwise.
-                return {name, value: referenceOptionValue(item, valueKey), key: item._hid.toString(), visible};
+                return {name, value: referenceOptionValue(item, valueKey), key: getHid(item._hid), visible};
             });
         }
 
@@ -168,7 +172,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             if (content!.deleted) {
                 name = t("deleted") + ": " + name;
             }
-            options.push({name, value: content!._hid.toString(), key: content!._hid.toString(), visible: true});
+            options.push({name, value: getHid(content!._hid), key: getHid(content!._hid), visible: true});
         }
 
         // The stored reference points to a record that no longer exists (404):
@@ -231,7 +235,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <Autocomplete
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             open={open}
             onOpen={() => {
                 setOpen(true);

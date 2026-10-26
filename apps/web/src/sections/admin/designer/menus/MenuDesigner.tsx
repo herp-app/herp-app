@@ -39,6 +39,11 @@ import MenuDesignerSidebar from './MenuDesignerSidebar';
 import useMenuDesignerSave from './useMenuDesignerSave';
 import MenuDesignerSaveModal from './MenuDesignerSaveModal';
 import T from '../../../../components/translation/Translation';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Menu designer: personas and their menu trees with drag-and-drop, edit sidebars and save.
+ */
 
 type Props = {
     predefinedPersonas?: IPersona[];
@@ -123,7 +128,7 @@ function MenuDesignerUi({
     );
 
     // Prioritize delete zone and persona drops, then fall back to closestCenter for menu sorting
-    const personaIdSet = useMemo(() => new Set(personas.map(p => p._hid.toString())), [personas]);
+    const personaIdSet = useMemo(() => new Set(personas.map(p => getHid(p._hid))), [personas]);
     const collisionDetection: CollisionDetection = useCallback((args) => {
         const pointerCollisions = pointerWithin(args);
         const deleteZone = pointerCollisions.find(c => c.id === 'delete-zone');
@@ -231,7 +236,7 @@ function MenuDesignerUi({
 
         // Drop on delete zone
         if (overIdStr === 'delete-zone') {
-            const isPersona = personas.some(p => p._hid.toString() === activeIdStr);
+            const isPersona = personas.some(p => getHid(p._hid) === activeIdStr);
             if (isPersona) {
                 dispatch({ type: "PERSONA_DELETE", id: activeIdStr });
             } else {
@@ -244,8 +249,8 @@ function MenuDesignerUi({
 
         // Persona reorder
         const sortedPersonas = [...personas].sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0));
-        const fromPersonaIdx = sortedPersonas.findIndex(p => p._hid.toString() === activeIdStr);
-        const toPersonaIdx = sortedPersonas.findIndex(p => p._hid.toString() === overIdStr);
+        const fromPersonaIdx = sortedPersonas.findIndex(p => getHid(p._hid) === activeIdStr);
+        const toPersonaIdx = sortedPersonas.findIndex(p => getHid(p._hid) === overIdStr);
         if (fromPersonaIdx >= 0 && toPersonaIdx >= 0) {
             dispatch({ type: "PERSONA_REORDER", fromIndex: fromPersonaIdx, toIndex: toPersonaIdx });
             return;
@@ -253,7 +258,7 @@ function MenuDesignerUi({
 
         // Menu dropped on a persona → move to that persona's root
         const activeMenu = menus.find(m => m._hid === activeIdStr);
-        const overPersona = personas.find(p => p._hid.toString() === overIdStr);
+        const overPersona = personas.find(p => getHid(p._hid) === overIdStr);
         if (activeMenu && overPersona) {
             const targetRoot = overPersona.primaryMenu.toString();
             const siblings = menus
@@ -282,7 +287,7 @@ function MenuDesignerUi({
     };
 
     const activeMenu = activeId ? menus.find(m => m._hid === activeId) : null;
-    const activePersona = activeId ? personas.find(p => p._hid.toString() === activeId) : null;
+    const activePersona = activeId ? personas.find(p => getHid(p._hid) === activeId) : null;
 
     return (
         <Section>

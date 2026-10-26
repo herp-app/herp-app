@@ -3,6 +3,12 @@ import HtmlComment from '../../../../utils/HtmlComment';
 import { useMemo } from 'react';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Display widget `FieldBlockContent`: renders a block field's variant with its fields, honouring
+ * per-variant display-widget overrides.
+ */
 
 interface IFieldBlockContentWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -59,7 +65,7 @@ function FieldBlockContent(props: IFieldsDisplayWidgetProps<IValues, IFieldBlock
 
     return (
         <div>
-            <HtmlComment text={`Display Widget: FieldBlockContent ${field._hid.toString()} `} />
+            <HtmlComment text={`Display Widget: FieldBlockContent ${getHid(field._hid)} `} />
             <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
                 {/* Intentionally no `layouts` prop — `for`-removal collapsed each
                     display to a single layouts entry, so inheriting the outer

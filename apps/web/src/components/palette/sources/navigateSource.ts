@@ -1,11 +1,12 @@
 import { t } from "../../translation/Translation";
 import { registerPaletteSource } from "../registry";
 import type { PaletteItem, PaletteSource } from "../types";
+import { getHid } from "../../../utils/helper";
 
 const NAV_LIMIT = 6;
 
 /**
- * Navigation source: matches loaded menus by label and navigates to the chosen
+ * @file Navigation source: matches loaded menus by label and navigates to the chosen
  * menu. Actions are coupled with their parent ("Order → add") for readability
  * and search; word-based matching; renders the menu icon.
  */
@@ -18,7 +19,7 @@ export const navigateSource: PaletteSource = {
         if (words.length === 0) {
             return [];
         }
-        const byId = new Map(ctx.menus.map((m) => [m._hid?.toString(), m]));
+        const byId = new Map(ctx.menus.map((m) => [getHid(m._hid), m]));
 
         return ctx.menus
             .map((menu) => {

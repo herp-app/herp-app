@@ -5,6 +5,11 @@ import useConfiguration from "../../../utils/useConfiguration";
 import MenuAction from "../../../components/menus/MenuAction";
 import { getAdminMenu } from "../adminMenuItems";
 import EntityResourceOverviewCard, { entityResourceFilterPath } from "./EntityResourceOverviewCard";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Per-entity card listing the entity's Timelines.
+ */
 
 type Props = {
     entity: IEntity;
@@ -13,7 +18,7 @@ type Props = {
 /** Per-entity Timelines card. A timeline references its entity via `target`. */
 export default function EntityManageTimelinesOverview({ entity }: Props) {
     const { data, isLoading } = useConfiguration<{ data: Array<ITimeline>; length: number }>(
-        entityResourceFilterPath("timelines", "target", entity._hid.toString()),
+        entityResourceFilterPath("timelines", "target", getHid(entity._hid)),
     );
 
     return <EntityResourceOverviewCard<ITimeline>

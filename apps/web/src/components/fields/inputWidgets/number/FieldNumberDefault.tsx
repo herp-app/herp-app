@@ -6,6 +6,11 @@ import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { evaluateNumberExpression, isPlainNumber } from './numberExpression';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Default input widget of a number field.
+ */
 
 function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>) {
     const t = useT();
@@ -65,7 +70,7 @@ function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <TextField
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             label={t(field.label)}
             type="text"
             disabled={isFieldInputDisabled(field, formConfiguration)}

@@ -5,6 +5,11 @@ import useConfiguration from "../../../utils/useConfiguration";
 import MenuAction from "../../../components/menus/MenuAction";
 import { getAdminMenu } from "../adminMenuItems";
 import EntityResourceOverviewCard, { entityResourceFilterPath } from "./EntityResourceOverviewCard";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Per-entity card listing the entity's Views.
+ */
 
 type Props = {
     entity: IEntity;
@@ -15,7 +20,7 @@ const viewKind = (view: IView): string =>
 
 export default function EntityManageViewsOverview({ entity }: Props) {
     const { data, isLoading } = useConfiguration<{ data: Array<IView>; length: number }>(
-        entityResourceFilterPath("views", "entity", entity._hid.toString()),
+        entityResourceFilterPath("views", "entity", getHid(entity._hid)),
     );
 
     return <EntityResourceOverviewCard<IView>

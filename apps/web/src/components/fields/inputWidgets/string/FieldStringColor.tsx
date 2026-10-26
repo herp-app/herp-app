@@ -12,6 +12,11 @@ import { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import HtmlComment from '../../../../utils/HtmlComment';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Input widget of a string field holding a color: a hex input with a palette picker.
+ */
 
 interface IFieldStringColorConfiguration extends IValues {
     hideLabel?: boolean;
@@ -112,7 +117,7 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldStringColor" />
         <TextField
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             label={widget?.configuration?.hideLabel ? null : t(field.label)}
             required={!field.optional}
             disabled={isFieldInputDisabled(field, formConfiguration)}

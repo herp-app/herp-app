@@ -8,6 +8,11 @@ import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormActions } from '../../../forms/formContext/FormContext';
 import { useVocabularyTerms, type IVocabularyOption } from './useVocabularyTerms';
 import { isFieldInputDisabled } from '../../FieldUtils';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Tags picker for a list of vocabulary values.
+ */
 
 interface IConfiguration extends IValues {
     /** Wording of the entry that creates a new value. */
@@ -70,7 +75,7 @@ function FieldVocabularyMultipleTags(
             <HtmlComment text="Input Widget: FieldVocabularyMultipleTags" />
             <Autocomplete<IVocabularyOption, true, false, false>
                 multiple
-                id={field._hid?.toString()}
+                id={getHid(field._hid) || undefined}
                 value={values}
                 options={options}
                 loading={creating}

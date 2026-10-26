@@ -8,6 +8,11 @@ import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Default input widget of a password field.
+ */
 
 interface IFieldPasswordDefaultConfiguration extends IValues {
 
@@ -35,7 +40,7 @@ function FieldPasswordDefault(props: IFieldsInputWidgetProps<string, IFieldStrin
     if (value !== undefined || !(formConfiguration && formConfiguration.mode === "edit") || inputOpen) {
         return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
             <TextField
-                id={field._hid.toString()}
+                id={getHid(field._hid)}
                 label={t(field.label)}
                 disabled={disabled}
                 required={field.optional ? false : true}

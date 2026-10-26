@@ -7,6 +7,11 @@ import FieldStringDefault from '../string/FieldStringDefault';
 import { useFormInitialValues } from '../../../forms/formContext/FormContext';
 import { getHid } from '../../../../utils/helper';
 
+/**
+ * @file Default input widget of a serial field: read-only (the value is generated on save), a plain
+ * string input in search forms.
+ */
+
 function FieldSerialNumberDefaultCreate(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringDefaultConfiguration>>) {
     const t = useT();
     const { field, error, errorShow, initialValue, overrides, path} = props;
@@ -22,7 +27,7 @@ function FieldSerialNumberDefaultCreate(props: IFieldsInputWidgetProps<string, I
     const overrideProps = getOverrides("TextField", overrides, path);
 
     return <TextField
-        id={field._hid.toString()}
+        id={getHid(field._hid)}
         label={t(field.label)}
         error={errorShow && error ? true : false}
         helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}

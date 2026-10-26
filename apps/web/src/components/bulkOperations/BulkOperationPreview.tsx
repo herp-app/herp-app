@@ -9,6 +9,11 @@ import { ViewProvider } from "../views/ViewContext";
 import { getTableViewConfigFromSchema } from "../views/ViewUtils";
 import { getHid, getLabelKey } from "../../utils/helper";
 
+/**
+ * @file Preview step of the bulk wizard: the dry-run sample as a table view of the entity, with
+ * before/after cells for an update.
+ */
+
 /** Wire delimiter of bulk field paths (see the api's BulkOperationFormSchema). */
 export const BULK_PATH_DELIMITER = "/";
 
@@ -51,7 +56,7 @@ export default function BulkOperationPreview({ view, action, operations, result 
 
     const columnComponents = useMemo<ViewColumnComponent[]>(() => touchedTopLevel.map(fieldName => ({
         match: fieldName,
-        component: (props: ViewColumnComponentProps) => <BeforeAfterCell {...props} changes={result.changes[props.row._hid.toString()] ?? {}} />,
+        component: (props: ViewColumnComponentProps) => <BeforeAfterCell {...props} changes={result.changes[getHid(props.row._hid)] ?? {}} />,
     })), [touchedTopLevel, result.changes]);
 
     return <Stack spacing={2}>

@@ -10,6 +10,11 @@ import { evaluate } from 'mathjs';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { evaluateNumberExpression } from './numberExpression';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Input widget of a number field with a unit selector; arithmetic input is resolved on commit.
+ */
 
 export type Unit = {
     label: string;
@@ -61,8 +66,8 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
     const lastChangedUnit = useRef<Unit>(units[0]);
 
     useEffect(() => {
-        if (widgets && widgets[widget._hid.toString()] && widgets[widget._hid.toString()] !== selectedUnit) {
-            setSelectedUnit(widgets[widget._hid.toString()] as Unit);
+        if (widgets && widgets[getHid(widget._hid)] && widgets[getHid(widget._hid)] !== selectedUnit) {
+            setSelectedUnit(widgets[getHid(widget._hid)] as Unit);
         }
     }, [widgets, setSelectedUnit, selectedUnit, widget._hid]);
     
@@ -70,7 +75,7 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
     const changeUnit = (e: SelectChangeEvent) => {
         const unit = units.find(item => item.label === e.target.value);
         if (unit && unit !== selectedUnit) {
-            setWidget({ key: widget._hid.toString(), value: unit });
+            setWidget({ key: getHid(widget._hid), value: unit });
         }
     }
 
@@ -169,7 +174,7 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <TextField
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             label={t(field.label)}
             disabled={disabled}
             required={field.optional ? false : true}

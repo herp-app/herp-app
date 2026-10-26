@@ -8,6 +8,11 @@ import DragBox from "../../../ui/components/DragBox";
 import SelectionControl from "../viewSelection/SelectionControl";
 import { useViewSelection } from "../viewSelection/useViewSelection";
 import { useKanbanDndState } from "./KanbanDndContext";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Card of the kanban view: one draggable item.
+ */
 
 
 type Props = {
@@ -23,7 +28,7 @@ export default function ViewKanbanCard(props: Props) {
     const setSelection = useSetAtom(setViewSelectionAtom);
     const clearSelection = useSetAtom(clearViewSelectionAtom);
     const configuration = useAtomValue(viewConfigAtom);
-    const hid = item._hid.toString();
+    const hid = getHid(item._hid);
     const isSelected = selection.isSelected(hid);
 
     // Normal mode: a click opens the card in the edit sidebar (one card at a

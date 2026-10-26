@@ -13,6 +13,11 @@ import { useMemo } from 'react';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { Masonry } from '@mui/lab';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Default input widget of a multiple field: the items with add, reorder and remove.
+ */
 
 interface IFieldMultipleDefaultConfiguration extends IValues {
     hideLabel?: boolean;
@@ -97,7 +102,7 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
     return <>
         <HtmlComment text="Input Widget: FieldMultipleDefault" />
         <OutlinedFieldset
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}
             label={!widget?.configuration?.hideLabel

@@ -19,6 +19,12 @@ import pillConfig from "../pillConfig";
 import MenuChooser from "../../../menus/MenuChooser";
 import useConfiguration from "../../../../utils/useConfiguration";
 import type { IMenu } from "herp-types";
+import { getHid } from "../../../../utils/helper";
+
+/**
+ * @file Utility pill picker of the pill selector: inserts helper pills (index, config, generate,
+ * parent index, menu link picked through the MenuChooser).
+ */
 
 type UtilOptionDef = {
     label: string;
@@ -47,7 +53,7 @@ export default function PillUtilsSelect(props: PillSelectorProps) {
         // Default text = the menu's label so the inserted pill is
         // self-explanatory. The user can edit it inline via the pill's
         // gear toggle. Style defaults to 'link' (inline text link).
-        const picked = (menus ?? []).find(m => m._hid.toString() === menuHid);
+        const picked = (menus ?? []).find(m => getHid(m._hid) === menuHid);
         const text = picked?.label ?? '';
         editor.dispatchCommand(INSERT_MENU_LINK_COMMAND, {
             menuHid,

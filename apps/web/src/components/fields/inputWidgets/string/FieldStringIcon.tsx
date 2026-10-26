@@ -10,6 +10,11 @@ import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import MATERIAL_ICON_NAMES from './iconNames';
 import HtmlComment from '../../../../utils/HtmlComment';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Input widget of a string field holding an icon name, with an icon picker.
+ */
 
 interface IFieldStringIconConfiguration extends IValues {
     hideLabel?: boolean;
@@ -46,7 +51,7 @@ function FieldStringIcon(props: IFieldsInputWidgetProps<string, IFieldString, IF
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldStringIcon" />
         <TextField
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             label={widget?.configuration?.hideLabel ? null : t(field.label)}
             required={!field.optional}
             disabled={isFieldInputDisabled(field, formConfiguration)}

@@ -11,9 +11,13 @@ import { Box } from "@mui/material";
 import { useMemo } from "react";
 import ViewKanbanSort from "./ViewKanbanSort";
 import { getKanbanOrderFieldName } from "./ViewKanbanUtils";
-import { isOfType } from "../../../utils/helper";
+import { isOfType, getHid } from "../../../utils/helper";
 import { ViewKanbanSettings } from "./ViewKanbanSettings";
 import ViewPagination from "./../ViewPagination";
+
+/**
+ * @file Kanban view: the board of a kanban view with its selection and edit sidebar.
+ */
 
 type Props = {
     view: IView;
@@ -79,7 +83,7 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView, disableActions
     const showFilterBar = !!view.filterSchema || !!filterAddons;
 
     return <SidebarRight
-        id={view._hid.toString()}
+        id={getHid(view._hid)}
         open={open}
         sidebar={<>
             {contentId && editForm && <ViewKanbanSidebar

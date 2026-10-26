@@ -2,6 +2,12 @@ import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } 
 import React, { useEffect, useRef } from 'react';
 import FieldReferenceDefault from './FieldReferenceDefault';
 import { isFieldInputDisabled } from '../../FieldUtils';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Reference input widget that remembers the last picked value (local storage) and prefills it
+ * for new records.
+ */
 
 const STORAGE_PREFIX = 'herp:sticky:';
 
@@ -15,7 +21,7 @@ function getStorageKey(field: IFieldReference, widget?: IFieldWidget<IFieldRefer
     if (widget?.configuration?.storageKey) {
         return STORAGE_PREFIX + widget.configuration.storageKey;
     }
-    return STORAGE_PREFIX + field._hid.toString();
+    return STORAGE_PREFIX + getHid(field._hid);
 }
 
 function FieldReferenceValueSticky(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceValueStickyConfiguration>>) {

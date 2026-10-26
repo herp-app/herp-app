@@ -23,6 +23,10 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import { useT } from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
 
+/**
+ * @file `MenuQuickCreate`: compact form that creates one menu entry with a pre-bound link target.
+ */
+
 const BUNDLE_SYSTEM = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 // The bundle picker's sticky widget persists the active bundle hid to
@@ -498,7 +502,7 @@ export default function MenuQuickCreate({
                 ? await Axios.put(`${Config.backend_uri}/menus/${editHid}`, payload)
                 : await Axios.post(`${Config.backend_uri}/menus`, payload);
             await queryClient.invalidateQueries({ queryKey: ['/menus'] });
-            onCreated?.(response.data._hid?.toString() ?? editHid ?? '');
+            onCreated?.(getHid(response.data._hid) || (editHid ?? ''));
             onClose();
         } catch (e) {
             const message = e instanceof Error ? e.message : String(e);

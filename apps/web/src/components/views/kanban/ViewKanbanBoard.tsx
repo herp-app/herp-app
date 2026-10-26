@@ -10,6 +10,11 @@ import ViewKanbanItemActions from "./ViewKanbanItemActions";
 import KanbanDndContext from "./KanbanDndContext";
 import Axios from "axios";
 import Config from "../../../Config";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Board of the kanban view: one column per configured column value, with its cards.
+ */
 
 type Props = {
     kanban: IViewKanban;
@@ -124,7 +129,7 @@ export default function ViewKanbanBoard(props: Props) {
                         </Box>}
                         {!dataFetching && data && data.data.filter(item => item[columnFieldKey] === column.name).map((item: IValues) => {
 
-                            return <React.Fragment key={item._hid.toString()}>
+                            return <React.Fragment key={getHid(item._hid)}>
                                 
                                 <ViewKanbanCard
                                     item={item}
