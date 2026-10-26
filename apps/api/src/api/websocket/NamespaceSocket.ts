@@ -6,6 +6,7 @@ import { Socket, Server, Namespace } from "socket.io";
 import * as Configs from '../../serverconfig/index.js';
 import User from "../../system/user/User.js";
 import UserService from "../../system/user/UserService.js";
+import SystemLogMessageService from "../../system/systemLogMessages/SystemLogMessageService.js";
 import crypto from "crypto";
 
 /**
@@ -14,7 +15,8 @@ import crypto from "crypto";
  * `update_token`), wires the SharedDocument protocol (`document-init`, `document-patch`, sync)
  * for namespaces that host rooms, and can hold a namespace's early client events (`holdUntilReady`)
  * until the namespace has loaded the user and joined the room, so a message sent right on connect
- * is not lost.
+ * is not lost. A client change dropped because it came before the room's listeners goes into the
+ * system log, once per socket.
  */
 
 interface EventsMap {
@@ -66,6 +68,9 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             socket.token = socket.handshake.auth.token;
             socket.signature = socket.handshake.auth.signature;
 
+            // First in the chain, so it sees the client's events in their arrival order.
+            const reportDroppedEvent = this._watchDroppedEvents(socket);
+
             // Registered before anything is awaited: a client emits right on its connect, and an
             // event that arrives while the user still loads has to pass the same check as any
             // later one (socket.io runs the middleware registered at the event's arrival).
@@ -110,6 +115,8 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             });
 
             this._holdEarlyEvents(socket);
+            // Last: an event reaches it when socket.io is about to dispatch it.
+            socket.use(reportDroppedEvent);
 
             if (socket.handshake.auth.token) {
                 try {
@@ -214,6 +221,52 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         for (const next of state.queue.splice(0)) {
             next();
         }
+    }
+
+    /**
+     * Makes a lost client change visible: the first one on a socket goes into the system log
+     * (Logs page, not shown to users), naming the namespace and the event. A namespace listens to
+     * `document-patch` and `set-values` only once its room is joined; socket.io drops one that
+     * arrives earlier without a trace. Not reported, because nothing is lost:
+     * - a patch that arrived before the socket's `document-default` — the client re-seeds the room
+     *   right on its connect with its optimistic document, which carries every patch it sent before;
+     * - an early `sync-1` or `presence-ping` — the join's `document-init` and presence ping
+     *   supersede them;
+     * - an event that is still held (see _holdEarlyEvents) or answered with `unauthenticated` (no
+     *   user yet; the client sends it again).
+     * Only observes: every event goes on as before. Registers the arrival-order middleware and
+     * returns the one the caller registers last, where an event is about to be dispatched.
+     */
+    private _watchDroppedEvents(socket: Socket): Parameters<Socket["use"]>[0] {
+        let seeded = false;
+        let reported = false;
+        /** The patches (socket.io's event arrays) that arrived after the room seed. */
+        const afterSeed = new WeakSet<unknown[]>();
+
+        socket.use((event, next) => {
+            if (event[0] === "document-default") {
+                seeded = true;
+            } else if (seeded && event[0] === "document-patch") {
+                afterSeed.add(event);
+            }
+            next();
+        });
+
+        return (event, next) => {
+            const name = String(event[0]);
+            const lost = name === "set-values" || (name === "document-patch" && afterSeed.has(event));
+            if (!reported && lost && socket.User && !socket.disconnected && socket.listenerCount(name) === 0) {
+                reported = true;
+                SystemLogMessageService.getInstance().log({
+                    message: `Socket namespace ${socket.nsp.name}: the client sent "${name}" before the namespace listened to it (its room was not joined yet), so it was dropped and the client's change is lost. Further drops on this socket are not reported.`,
+                    variant: "warning",
+                    source: "server",
+                    category: "administration",
+                    readableOnUi: false,
+                });
+            }
+            next();
+        };
     }
 
     /**

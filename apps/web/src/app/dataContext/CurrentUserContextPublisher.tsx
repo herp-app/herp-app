@@ -4,6 +4,11 @@ import { useAtomValue } from 'jotai';
 import { userAtom } from '../../components/user/UserContext';
 import { useDataContextSet, useDataContextClear } from './DataContext';
 
+/**
+ * @file Publishes the session's user as the root `currentUser` data context (client-owned, never
+ * synced to the server).
+ */
+
 /** Canonical reference type for user fields (see Field.tsx widget selection). */
 const USER_REFERENCE_TYPE = 'Content__system__users';
 
@@ -16,6 +21,13 @@ const USER_REFERENCE_TYPE = 'Content__system__users';
  *
  * The `currentUser` field is a `reference` to the users content type so it is
  * accepted as a value for user reference fields in the data-input pill picker.
+ *
+ * Client-owned by contract (`synced: false`, like `currentTenant`): the value
+ * never goes into the shared `/context/root` document, and the documents the
+ * server sends there never remove it. That matters because this publisher
+ * writes once per user, and the session's user usually arrives between the
+ * socket's connect and the server's `document-init` — a document that knows
+ * nothing of it and must not be able to wipe it.
  */
 export default function CurrentUserContextPublisher() {
     const user = useAtomValue(userAtom);
