@@ -1,0 +1,8 @@
+---
+"api": minor
+"web": minor
+---
+admin: 🧬 New workflow node "Clone data": it copies a record of the bound entity without its identity and audit fields, gives embedded sub-records new ids, keeps the tenant and plain references, and changes the copy through "Set fields" and "Clear fields". Wire its output into a Create node to save the copy. It reads with the job's permissions and fails with the reason, like every other node.
+admin: 🧯 A run that left records behind blocks its once-per-record trigger for that record until an administrator resolves it. This covers a failed undo, and a run cancelled or crashed after it created records. Starting such a workflow again answers "A previous run for this record left records behind that were not undone…". Check the records the trace lists, then use "Resolve" in the workflow designer's Runs or Trace view. This needs `update` on the workflow. Runs without leftovers can be retried as before.
+admin: 🧰 A workflow job ends consistently even when its state cannot be stored, for example when it grows beyond the database's 16 MB document limit: it is undone, marked failed with the reason and written to the system log, instead of being left half done. Debug copies, decision inputs and node log messages are budgeted (64 KB per copy, 4 MB per job) and trimmed with a marker, so debug mode no longer makes large jobs fail. Undo data is stored separately and is never trimmed.
+dev: 🧰 The Create node keeps only `{ _hid, tenant }` as its undo data. Trace copies can no longer fail a run. The live job projection carries `compensationIncomplete`, `leftovers` and the resolve fields.
