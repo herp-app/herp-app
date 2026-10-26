@@ -11,7 +11,7 @@ import LayoutFieldset from '../../../../../components/layout/components/LayoutFi
 import T, { useT } from '../../../../../components/translation/Translation';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useWorkflowDesignerActions, useWorkflowNodes, useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
-import { nodeTypeBehavior } from '../nodeTypeBehaviors';
+import { contentInputKeyOf, nodeTypeBehavior } from '../nodeTypeBehaviors';
 import { workflowNodeEditContracts } from '../workflowContracts';
 import { syntheticField } from '../utils/syntheticFields';
 import { stripFormHid } from '../utils/formValues';
@@ -77,16 +77,21 @@ const CONFIG_FORM_OVERRIDES: IFormOverrides = {
 };
 
 /**
- * Entity content form for the Create/Update data nodes' `content` input —
- * only their inputs form receives this override (selected per node type
- * below); every other node keeps the default widget chain. Module-level
- * constant for the same remount reasoning as CONFIG_FORM_OVERRIDES.
+ * Entity content form for the content input of the Create/Update/Clone data
+ * nodes (`content`, or the behavior's `contentInputKey` such as the Clone
+ * node's `set`) — only their inputs form receives this override (selected per
+ * node type below); every other node keeps the default widget chain. Built
+ * once per input key (memoised in the component) for the same remount
+ * reasoning as CONFIG_FORM_OVERRIDES.
  */
-const ENTITY_CONTENT_FORM_OVERRIDES: IFormOverrides = {
-    componentByPath: [
-        [/^content$/, WorkflowEntityContentWidget],
-    ],
-};
+function entityContentFormOverrides(inputKey: string): IFormOverrides {
+    const escaped = inputKey.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return {
+        componentByPath: [
+            [new RegExp(`^${escaped}$`), WorkflowEntityContentWidget],
+        ],
+    };
+}
 
 /** Entity filter builder for the Fetch node's `filter` input (selected per
  *  node type below). Module-level constant for the same remount reasoning. */
@@ -152,14 +157,17 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
         return rest;
     }, [descriptor.inputSchema, behavior]);
     const hasInputSchema = !!inputSchema && Object.keys(inputSchema).length > 0;
-    // Entity content form for the create/update data nodes, entity filter
-    // builder for the fetch nodes — all referenced values are module-stable,
-    // so the chosen overrides identity never changes for a given node type.
-    const inputsFormOverrides = behavior.contentEditMode !== undefined
-        ? ENTITY_CONTENT_FORM_OVERRIDES
-        : behavior.entityFilterStorage === 'filter'
-            ? FETCH_INPUTS_FORM_OVERRIDES
-            : undefined;
+    // Entity content form for the create/update/clone data nodes, entity
+    // filter builder for the fetch nodes — the content overrides are memoised
+    // on the behavior's (constant) input key, the filter overrides are
+    // module-stable, so the identity never changes for a given node type.
+    const contentInputKey = contentInputKeyOf(descriptor.id);
+    const contentFormOverrides = useMemo(
+        () => contentInputKey !== undefined ? entityContentFormOverrides(contentInputKey) : undefined,
+        [contentInputKey],
+    );
+    const inputsFormOverrides = contentFormOverrides
+        ?? (behavior.entityFilterStorage === 'filter' ? FETCH_INPUTS_FORM_OVERRIDES : undefined);
 
     // extent:'parent' makes dragging OUT of a loop container impossible —
     // leaving the loop is an explicit action (position becomes absolute,

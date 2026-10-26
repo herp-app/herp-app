@@ -117,6 +117,7 @@ export const WORKFLOW_NODE_TYPES = {
     fetchList: 'workflow/data/fetchList',
     search: 'workflow/data/search',
     create: 'workflow/data/create',
+    clone: 'workflow/data/clone',
     update: 'workflow/data/update',
     delete: 'workflow/data/delete',
     addAsset: 'workflow/data/addAsset',

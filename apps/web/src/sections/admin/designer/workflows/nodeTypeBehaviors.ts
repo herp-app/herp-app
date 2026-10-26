@@ -1,10 +1,10 @@
 import { WORKFLOW_NODE_TYPES, workflowSwitchBranches, workflowTaskButtonBranches } from 'herp-types';
 
 /**
- * @file The designer's per-node-type behavior switches (entity binding, condition and case
- * builders, the inline user form in task or scan-payload mode, the task-buttons editor and its
- * button semantics per task node, config-derived branch handles), keyed by the shared herp-types
- * node ids.
+ * @file The designer's per-node-type behavior switches (entity binding, the entity content form's
+ * mode and input key, condition and case builders, the inline user form in task or scan-payload
+ * mode, the task-buttons editor and its button semantics per task node, config-derived branch
+ * handles), keyed by the shared herp-types node ids.
  */
 
 /**
@@ -23,8 +23,11 @@ export interface INodeTypeBehavior {
     /** The bundle/entity config binding drives entity-schema fetching and
      *  the designer's schema expansions (useEntitySchemas). */
     entityBound?: boolean;
-    /** The `content` INPUT renders the entity content form in this mode. */
+    /** The content INPUT (`contentInputKey`) renders the entity content form in this mode. */
     contentEditMode?: 'create' | 'update';
+    /** The input key the entity content form edits — default `content` (Create/Update); the
+     *  Clone node's field overrides live under `set`. */
+    contentInputKey?: string;
     /** Storage shape of the entity filter builder's value: the Fetch nodes
      *  keep the IFilter wrapper the engine consumes, the scheduled-query
      *  trigger the plain mingo condition map. */
@@ -65,6 +68,8 @@ const BEHAVIORS: Readonly<Partial<Record<string, INodeTypeBehavior>>> = {
     [WORKFLOW_NODE_TYPES.fetchList]: { entityBound: true, entityFilterStorage: 'filter' },
     [WORKFLOW_NODE_TYPES.create]: { entityBound: true, contentEditMode: 'create' },
     [WORKFLOW_NODE_TYPES.update]: { entityBound: true, contentEditMode: 'update' },
+    // Clone: `set` holds partial field overrides — the update-mode content form (add/remove rows).
+    [WORKFLOW_NODE_TYPES.clone]: { entityBound: true, contentEditMode: 'update', contentInputKey: 'set' },
     // Entity-bound for the TARGET record the asset is attached to — the
     // binding is optional here (an asset may be created without a target),
     // the schema fetching stays the same.
@@ -112,4 +117,11 @@ const NO_BEHAVIOR: INodeTypeBehavior = Object.freeze({});
 /** The behavior entry of a node type — empty for plain (or unknown) types. */
 export function nodeTypeBehavior(nodeTypeId: string | undefined): INodeTypeBehavior {
     return (nodeTypeId !== undefined ? BEHAVIORS[nodeTypeId] : undefined) ?? NO_BEHAVIOR;
+}
+
+/** The input key the entity content form edits for a node type (`content`, or the behavior's
+ *  `contentInputKey`) — undefined for types without a content form. */
+export function contentInputKeyOf(nodeTypeId: string | undefined): string | undefined {
+    const behavior = nodeTypeBehavior(nodeTypeId);
+    return behavior.contentEditMode !== undefined ? behavior.contentInputKey ?? 'content' : undefined;
 }

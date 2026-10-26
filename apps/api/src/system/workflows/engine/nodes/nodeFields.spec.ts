@@ -5,7 +5,7 @@ import NodeTypeService from "../NodeTypeService.js";
 import { field } from "./nodeFields.js";
 
 /**
- * Regression: node descriptor schemas are fed straight into the web's <Form>
+ * @file Regression: node descriptor schemas are fed straight into the web's <Form>
  * (WorkflowSidebarNodeEdit), whose widgets dereference `_hid` unconditionally
  * and use it as the React key. Every field must therefore ship a `_hid`, and
  * the hid must be STABLE across requests / registry re-inits — a random hid
@@ -99,6 +99,7 @@ describe("nodeFields / node type descriptor hids", () => {
 
         const boundNodeTypes = [
             "workflow/data/create",
+            "workflow/data/clone",
             "workflow/data/update",
             "workflow/data/delete",
             "workflow/data/fetch",
