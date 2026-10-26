@@ -9,6 +9,11 @@ import MigrationService from './MigrationService.js';
 import type MigrationAdapter from './MigrationAdapter.js';
 import type { ConfigChangeKind, IMigration, MigrationAction } from 'herp-types';
 
+/**
+ * @file Tests of MigrationService against an in-memory Mongo: boot runs (on-demand migrations
+ * excepted), applying and creating migrations, version bookkeeping and status.
+ */
+
 
 function createMigration(overrides: Partial<IMigration> = {}): IMigration {
     return {
@@ -124,6 +129,29 @@ describe('MigrationService', () => {
             expect(status.onDisk).toHaveLength(1);
             expect(status.applied).toHaveLength(1);
             expect(status.pending).toHaveLength(0);
+        });
+
+
+        it('never runs an on-demand migration at boot, but runs it when asked', async () => {
+            const migration = createMigration({ _mid: 'Migration.testbundle.2', sequence: 2, onDemand: true });
+            await writeMigrationFile(tmpDir, 'testbundle/migrations/0002__on-demand.migration.yml', migration);
+
+            const app = MigrationService.getInstance();
+            const adapter = createMockAdapter('test', ['ensureEntity']);
+            app.registerAdapter(adapter);
+
+            await app.init(tmpDir);
+            expect(adapter.ensureEntity as jest.Mock).not.toHaveBeenCalled();
+
+            const result = await app.runMigration('Migration.testbundle.2');
+            expect(result).toEqual(expect.objectContaining({ mid: 'Migration.testbundle.2', applied: true }));
+            expect(adapter.ensureEntity as jest.Mock).toHaveBeenCalledTimes(1);
+
+            // A second boot still leaves it alone, a second request runs it again.
+            await app.init(tmpDir);
+            expect(adapter.ensureEntity as jest.Mock).toHaveBeenCalledTimes(1);
+            await app.runMigration('Migration.testbundle.2');
+            expect(adapter.ensureEntity as jest.Mock).toHaveBeenCalledTimes(2);
         });
 
 
