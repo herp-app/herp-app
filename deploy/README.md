@@ -36,6 +36,12 @@ bundled web SPA. This folder holds everything needed to run it on herp-live with
   one file store), so it must contain every key — not just overrides. `server.dev` must be `false`.
 - Persistent state lives in the `herp-data` (blobs + assets), `mongo-data` and `meili-data` volumes;
   back these up together with `configurations/`.
+- The serial counters behind `{{index(…)}}` (order numbers, SKUs, kanban weights) live in the main
+  database (`_herp_counters`) since 0.9.0, so a database backup or dump carries them. A
+  `configurations/indexes.yml` of an older core is imported on the first boot and renamed to
+  `indexes.yml.imported`. Before rolling back below 0.9.0, write the file back with
+  `pnpm --filter api export-counters` (in the image: `node build/cli/exportCounters.js`), or the
+  older core starts every counter at 0.
 - **Leave `herp-keys` out of every backup.** It holds Cloud Connect's instance key
   (`cloud.keyPath`, default `keys/cloud/instance.pem`), which lets the core speak for this
   installation to herp Cloud. A restored backup must not be able to do that. A lost key costs a new
