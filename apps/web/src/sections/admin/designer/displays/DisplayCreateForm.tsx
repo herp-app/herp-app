@@ -17,6 +17,11 @@ import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
 import { buildCreateSchema } from "../_shared/buildCreateSchema";
+import { getHid } from "../../../../utils/helper";
+
+/**
+ * @file Create form for a Display; opens the display designer after save.
+ */
 
 /** Create form for a Display. Mirrors `FormCreateForm`: loads the Display schema from the API,
  *  hides fields that are auto-supplied (`_hid`, `type`, `layouts`, plus `entity` + `bundle` when
@@ -72,7 +77,7 @@ export default function DisplayCreateForm() {
                             // Pass the new display as `item` so useTabNavigate sets the contentId
                             // synchronously with the navigation (calling `go(menu)` without an item
                             // would `clearContentId` first and the bridge would re-sync to undefined).
-                            go(getAdminMenu("displayDesigner"), { _hid: newDisplay.data._hid.toString() });
+                            go(getAdminMenu("displayDesigner"), { _hid: getHid(newDisplay.data._hid) });
                         }
                     } catch (e) {
                         console.log("Error creating a display", displayToSave);

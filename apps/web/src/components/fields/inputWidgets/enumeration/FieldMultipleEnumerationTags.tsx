@@ -9,6 +9,11 @@ import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { enumerationItemText } from '../../enumerationItemText';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Tags input widget of a multiple field of enumeration values.
+ */
 
 type Option = {
     key: string;
@@ -75,7 +80,7 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <Autocomplete
             multiple
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             options={options}
             getOptionLabel={(option) => enumerationItemText(itemField, option.key, t)}
             value={values}

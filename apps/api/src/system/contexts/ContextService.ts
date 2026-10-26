@@ -7,8 +7,12 @@ import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 import { getConfigurationValues } from "../../serverconfig/index.js";
-import IndexProvider from "../utils/indexProvider/index.js";
 import ContextDocument from "./ContextDocument.js";
+
+/**
+ * @file Registry of the named context documents and the system resolver context (date, server
+ * configuration) every server-side expression resolution starts from.
+ */
 
 class ContextService {
     private static instance: ContextService;
@@ -70,13 +74,11 @@ class ContextService {
      * Decoupled from Schema so any caller can use it for expression resolution.
      */
     getSystemResolverContext(): ResolverContext {
+        // No counters: resolving an expression never draws a number. Generated values draw theirs
+        // in the preparation pass of the write that stores them (CounterService).
         return {
             currentDate: new Date(),
             serverConfig: getConfigurationValues() as Record<string, unknown>,
-            indexResolver: (indexName: string): number => {
-                IndexProvider.registerIndex(indexName);
-                return IndexProvider.indexUp(indexName).value;
-            },
         };
     }
 

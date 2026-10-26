@@ -15,12 +15,18 @@ import BundleService from "../system/bundles/BundleService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import PermissionError from "../system/permissions/PermissionError.js";
-import { userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
+import { ENTITY_STRUCTURE_ACTIONS, userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
 import { viewerOf } from "../system/permissions/guardedEntities.js";
 import ContentResolver from "./ContentResolver.js";
+
+/**
+ * @file Timeline resolver: config CRUD on timeline documents and the permission-filtered feed of a
+ * record, gated on the content of the timeline's target entity (config reads on read, create or
+ * update, the feed on read).
+ */
 
 const TIMELINE_SCHEMA = "Timeline";
 
@@ -71,11 +77,11 @@ class TimelineResolver {
         const built = filter
             ? FilterService.getInstance().getFilterSchema(new TimelineSchema()).build(filter)
             : undefined;
-        // Couple the config read to its host entity — a timeline config exposes
-        // the entity's field structure, so only surface it to users who may read
-        // that entity's content.
+        // Couple the config read to its target entity — a timeline config exposes
+        // the entity's field structure, so only surface it to users with a content
+        // right (read, create or update) on that entity, as for its forms.
         return TimelineConfigService.getInstance().getTimelines({ filter: built }).data
-            .filter(t => userHasEntityContentAccess(t.values.entity, roles, ["read"], subjectOf(user)))
+            .filter(t => userHasEntityContentAccess(t.values.target, roles, ENTITY_STRUCTURE_ACTIONS, subjectOf(user)))
             .map(t => t.cloneValues());
     }
 
@@ -86,7 +92,7 @@ class TimelineResolver {
             return undefined;
         }
         const roles = await user.getRoles();
-        if (!userHasEntityContentAccess(timeline.values.entity, roles, ["read"], subjectOf(user))) {
+        if (!userHasEntityContentAccess(timeline.values.target, roles, ENTITY_STRUCTURE_ACTIONS, subjectOf(user))) {
             throw new PermissionError(PermissionService.getInstance().createPermission({
                 label: "Read a Timeline", type: "allow", schema: TIMELINE_SCHEMA, actions: ["read"],
             }));
@@ -137,7 +143,7 @@ class TimelineResolver {
     public async getTimeline(args: { user: User; timelineId: string; parentHid: string; before?: string }): Promise<ITimelinePage> {
         const config = TimelineConfigService.getInstance().getTimelineById(args.timelineId);
         if (!config || !args.parentHid) return { entries: [], hasMore: false };
-        const fetch = await this._buildFetch(args.user, config.values.sources as ITimelineSources | undefined, args.parentHid);
+        const fetch = await this._buildFetch(args.user, config.values.target, config.values.sources as ITimelineSources | undefined, args.parentHid);
         if (!fetch) return { entries: [], hasMore: false };
         const pageSize = typeof config.values.pageSize === "number" ? config.values.pageSize : undefined;
         return TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, before: args.before, pageSize });
@@ -171,7 +177,7 @@ class TimelineResolver {
             throw e;
         }
 
-        const fetch = await this._buildFetch(args.user, sources, args.parentHid);
+        const fetch = await this._buildFetch(args.user, args.config?.target, sources, args.parentHid);
         if (!fetch) return [];
         const page = await TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, limitPerSource: args.limitPerSource ?? 2 });
         return page.entries;
@@ -188,10 +194,12 @@ class TimelineResolver {
      * denies, other users' roles). The parent's history follows the parent as
      * the caller reads it (see ContentResolver.historyReaderFor). Undefined when
      * the caller may not read the parent (its type, the role's record filters,
-     * another user's api key or device session): there is no feed then.
+     * another user's api key or device session), and when the caller may not
+     * read the content of the timeline's target entity: there is no feed then.
      */
-    private async _buildFetch(user: User, sources: ITimelineSources | undefined, parentHid: string): Promise<ITimelineFetch | undefined> {
+    private async _buildFetch(user: User, target: unknown, sources: ITimelineSources | undefined, parentHid: string): Promise<ITimelineFetch | undefined> {
         const roles = await user.getRoles();
+        if (!userHasEntityContentAccess(target, roles, ["read"], subjectOf(user))) return undefined;
         const viewer = viewerOf(user, roles);
         const history = await ContentResolver.getInstance().historyReaderFor({ roles, viewer, parentHid });
         if (!history?.visible) return undefined;

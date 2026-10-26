@@ -1,4 +1,4 @@
-import { isHid } from "../Hid.js";
+import { isHid } from "../hid/index.js";
 import type {
     MobilePageErrorCode,
     MobilePageMessage,
@@ -15,7 +15,7 @@ import type {
  * WebView bridge, in either direction, is read through `parseMobileShellMessage` /
  * `parseMobilePageMessage`, which validate each field and drop unknown ones; `toMobileTaskButton`
  * shapes a configured task button into a `taskButtons` entry the parser accepts. Dependency-free
- * besides `Hid.js`, so `herp-types/mobile` can re-export it.
+ * besides the hid module, so `herp-types/mobile` can re-export it.
  */
 
 /** The bridge protocol version both parsers accept. */

@@ -1,10 +1,17 @@
 import type { IEntity, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import type { ContextData } from 'herp-context';
 import { hasExpressions } from 'herp-expressions';
 import { get } from 'lodash';
 import { getLabel, getLabelKey } from './helper';
 import { resolveTemplate } from './referenceTemplate';
 import useConfiguration from './useConfiguration';
+import { QUIET_FORBIDDEN } from './quietStatuses';
+
+/**
+ * @file Labels of referenced documents: the entity's default reference label, the effective label
+ * template and the resolution order (widget template, label fields, entity default, heuristic).
+ */
 
 /**
  * How a referenced document is labelled.
@@ -18,12 +25,14 @@ import useConfiguration from './useConfiguration';
 
 /** The label template configured on the referenced entity. Only content
  *  references resolve to an entity — config references (Menu, Display, …) carry
- *  their own `label` and yield undefined. */
+ *  their own `label` and yield undefined. Callers pass no type while there is
+ *  nothing to label (an empty field), so no entity is read for it; a user without
+ *  any content right on the entity gets a quiet 403 and the generic label. */
 export function useEntityReferenceLabel(referenceType?: string): string | undefined {
-    const [kind, bundle, entityName] = (referenceType ?? '').split('__');
+    const ref = parseContentType(referenceType ?? '');
     const { data: entity } = useConfiguration<IEntity>(
-        kind === 'Content' && bundle && entityName ? `/entities/${bundle}/${entityName}` : undefined,
-        { staleTime: 1000 * 60 * 5 },
+        ref?.bundle && ref.entity ? `/entities/${ref.bundle}/${ref.entity}` : undefined,
+        { staleTime: 1000 * 60 * 5, ...QUIET_FORBIDDEN },
     );
     return entity?.defaultReferenceLabel;
 }

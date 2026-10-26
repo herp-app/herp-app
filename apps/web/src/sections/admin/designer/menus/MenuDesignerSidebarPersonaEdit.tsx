@@ -5,6 +5,11 @@ import type { FormActionRef } from '../../../../components/forms/FormAction';
 import Form from '../../../../components/forms/Form';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Menu designer sidebar that edits the selected persona and its root menu.
+ */
 
 export default function MenuDesignerSidebarPersonaEdit() {
     const { personas, menus, selectedPersonaId, personaSchema, menuSchema } = useMenuDesignerState();
@@ -30,7 +35,7 @@ export default function MenuDesignerSidebarPersonaEdit() {
         const { _hid, ...updates } = changedValues;
         dispatch({
             type: "PERSONA_UPDATE",
-            id: persona._hid.toString(),
+            id: getHid(persona._hid),
             persona: updates,
         });
     };
@@ -46,7 +51,7 @@ export default function MenuDesignerSidebarPersonaEdit() {
         const { _hid, ...updates } = changedValues;
         dispatch({
             type: "MENU_UPDATE",
-            id: rootMenu._hid.toString(),
+            id: getHid(rootMenu._hid),
             menu: updates as Partial<IMenu>,
         });
     };
@@ -57,7 +62,7 @@ export default function MenuDesignerSidebarPersonaEdit() {
                 <T>Persona Settings</T>
             </Typography>
             <Form
-                key={persona._hid.toString()}
+                key={getHid(persona._hid)}
                 schema={schemaForForm}
                 name="personaEdit"
                 hid={persona._hid}
@@ -73,7 +78,7 @@ export default function MenuDesignerSidebarPersonaEdit() {
                         <T>Default Action</T>
                     </Typography>
                     <Form
-                        key={rootMenu._hid.toString()}
+                        key={getHid(rootMenu._hid)}
                         schema={actionSchema}
                         name="rootMenuAction"
                         hid={rootMenu._hid}

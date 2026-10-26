@@ -7,6 +7,11 @@ import { useSortable } from '@dnd-kit/sortable';
 import Icon from '../../../../ui/Icon';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file One entry of the menu designer tree.
+ */
 
 type Props = {
     menu: IMenu;
@@ -18,9 +23,9 @@ type Props = {
 
 export default function MenuDesignerTreeItem({ menu, depth, hasChildren, isExpanded, onToggleExpand }: Props) {
     const { menus, selectedMenuId, menuErrors } = useMenuDesignerState();
-    const errors = menuErrors[menu._hid.toString()];
+    const errors = menuErrors[getHid(menu._hid)];
     const dispatch = useMenuDesignerDispatch();
-    const hid = menu._hid.toString();
+    const hid = getHid(menu._hid);
 
     // Also highlight when a child action (hiddenInLeftSidebar) is selected
     const selectedMenu = selectedMenuId ? menus.find(m => m._hid === selectedMenuId) : undefined;

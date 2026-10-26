@@ -13,9 +13,18 @@
  *  - `deriveValues(input)` runs per source row AFTER the yml mapping. Returned
  *    `values` are merged over the mapped values (top-level keys, hook wins);
  *    `skip: true` drops the row entirely (counted as `hookSkips`).
+ *  - `finishRun(state, error?)` (optional) runs once per BULK run after the
+ *    row loop, on success and on failure alike (`error` carries the run's
+ *    error message on the failure path; `state` is undefined when prepareRun
+ *    itself threw). Never for CDC-driven single-item syncs. A throwing
+ *    finishRun is logged and never fails the run. The hook flushes pending
+ *    batches / posts the run end here.
  *
- * Dry runs execute both hooks (they must not write on their own — everything
- * they touch goes through the returned values); the engine gates all writes.
+ * Dry runs and probes (`skipHashShortcut`) execute all hooks (they must not
+ * write on their own — everything they touch goes through the returned
+ * values); the engine gates all writes. After such a run the engine drops the
+ * prepared state, so a later single-item sync prepares again with real
+ * parameters instead of reusing a probe state.
  * Loading mirrors `loadClusterRules`: a missing file means the table runs
  * without hooks (warned), an existing-but-invalid module throws a boot
  * validation error naming the file.
@@ -80,13 +89,15 @@ export interface ITableHookDeriveResult {
 export interface ITableHooksModule {
     prepareRun?(ctx: ITableHookPrepareContext): Promise<unknown>;
     deriveValues?(input: ITableHookDeriveInput): Promise<ITableHookDeriveResult | undefined>;
+    /** Once per bulk run after the row loop; `error` is set on the failure path. */
+    finishRun?(state: unknown, error?: string): Promise<void>;
 }
 
 function fail(file: string, problem: string): never {
     throw new Error(
         `Invalid table hooks in ${file}: ${problem}. ` +
-            "The file must export { prepareRun?(ctx), deriveValues?(input) } " +
-            "with at least one of the two functions.",
+            "The file must export { prepareRun?(ctx), deriveValues?(input), finishRun?(state, error?) } " +
+            "with at least one of prepareRun / deriveValues.",
     );
 }
 
@@ -99,7 +110,7 @@ export function validateTableHooks(value: unknown, file: string): ITableHooksMod
         fail(file, "module.exports must be an object");
     }
     const mod = value as Record<string, unknown>;
-    for (const name of ["prepareRun", "deriveValues"] as const) {
+    for (const name of ["prepareRun", "deriveValues", "finishRun"] as const) {
         if (mod[name] !== undefined && typeof mod[name] !== "function") {
             fail(file, `"${name}" must be a function when present`);
         }

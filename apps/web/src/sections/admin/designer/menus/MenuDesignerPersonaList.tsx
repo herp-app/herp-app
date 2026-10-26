@@ -11,7 +11,11 @@ import { useTheme } from '@mui/material/styles';
 import Icon from '../../../../ui/Icon';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
-import { resolvePersonaColor } from '../../../../utils/helper';
+import { resolvePersonaColor, getHid } from '../../../../utils/helper';
+
+/**
+ * @file Sortable persona list of the menu designer.
+ */
 
 function SortablePersonaItem({ persona }: { persona: IPersona }) {
     const { selectedPersonaId, personas } = useMenuDesignerState();
@@ -19,7 +23,7 @@ function SortablePersonaItem({ persona }: { persona: IPersona }) {
     const theme = useTheme();
     const resolvedColor = resolvePersonaColor(persona.color, theme.palette.mode, theme.palette);
     const isLocked = persona.name === 'administration';
-    const hid = persona._hid.toString();
+    const hid = getHid(persona._hid);
     const {
         attributes,
         listeners,
@@ -33,7 +37,7 @@ function SortablePersonaItem({ persona }: { persona: IPersona }) {
 
     // Highlight when a menu item (not a persona) is dragged over this persona
     const isMenuDragOver = isOver && active && active.id !== hid
-        && !personas.some(p => p._hid.toString() === String(active.id));
+        && !personas.some(p => getHid(p._hid) === String(active.id));
 
     const style = {
         transform: CSS.Transform.toString(transform),
@@ -86,10 +90,10 @@ export default function MenuDesignerPersonaList() {
             <Typography variant="subtitle2" sx={{ px: 2, py: 1, color: 'text.secondary' }}>
                 <T>Personas</T>
             </Typography>
-            <SortableContext items={sortedPersonas.map(p => p._hid.toString())} strategy={verticalListSortingStrategy}>
+            <SortableContext items={sortedPersonas.map(p => getHid(p._hid))} strategy={verticalListSortingStrategy}>
                 <List dense disablePadding>
                     {sortedPersonas.map(persona => (
-                        <SortablePersonaItem key={persona._hid.toString()} persona={persona} />
+                        <SortablePersonaItem key={getHid(persona._hid)} persona={persona} />
                     ))}
                 </List>
             </SortableContext>

@@ -16,6 +16,11 @@ import { queryClient } from "../../../../Initializer";
 import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
+import { getHid } from "../../../../utils/helper";
+
+/**
+ * @file Create form for a Timeline; opens the timeline designer after save.
+ */
 
 /**
  * Create form for a Timeline. Mirrors `DisplayCreateForm`: loads the Timeline
@@ -74,7 +79,7 @@ export default function TimelineCreateForm() {
                         // Refresh cached timeline lists (e.g. the per-entity overview).
                         queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey?.[0] ?? "").startsWith("/timelines") });
                         if (created?.data?._hid) {
-                            go(getAdminMenu("timelineDesigner"), { _hid: created.data._hid.toString() });
+                            go(getAdminMenu("timelineDesigner"), { _hid: getHid(created.data._hid) });
                         }
                     } catch (e) {
                         console.log("Error creating a timeline", timelineToSave);

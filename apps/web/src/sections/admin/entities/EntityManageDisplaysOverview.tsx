@@ -5,6 +5,11 @@ import useConfiguration from "../../../utils/useConfiguration";
 import MenuAction from "../../../components/menus/MenuAction";
 import { getAdminMenu } from "../adminMenuItems";
 import EntityResourceOverviewCard, { entityResourceFilterPath } from "./EntityResourceOverviewCard";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Per-entity card listing the entity's Displays.
+ */
 
 type Props = {
     entity: IEntity;
@@ -12,7 +17,7 @@ type Props = {
 
 export default function EntityManageDisplaysOverview({ entity }: Props) {
     const { data, isLoading } = useConfiguration<{ data: Array<IDisplay>; length: number }>(
-        entityResourceFilterPath("displays", "entity", entity._hid.toString()),
+        entityResourceFilterPath("displays", "entity", getHid(entity._hid)),
     );
 
     return <EntityResourceOverviewCard<IDisplay>

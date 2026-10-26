@@ -7,6 +7,13 @@ import SharedDocumentInstance from "../../sharedDocument/SharedDocumentInstance.
 import { projectJobDocument } from "./jobProjection.js";
 import { consoleError } from "../../utils/helper.js";
 
+/**
+ * @file The live projection of observed workflow jobs: one lazily created, server-authoritative
+ * SharedDocument per job (`/workflowJob/<jobId>`) that the engine publishes persisted state
+ * changes into — including the leftovers state (incomplete compensation, the effects of a job
+ * cancelled or crashed after taking effect, the admin resolution) that the trace notice reads.
+ */
+
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /** Socket namespace prefix — the FE joins `/workflowJob/<jobId>`. */
@@ -34,6 +41,10 @@ export const PROJECTED_KEYS = [
     "timeoutSeconds",
     "cancellationRequested",
     "error",
+    "compensationIncomplete",
+    "leftovers",
+    "compensationResolvedAt",
+    "compensationResolvedByHid",
     "createdAt",
     "updatedAt",
     "startedAt",

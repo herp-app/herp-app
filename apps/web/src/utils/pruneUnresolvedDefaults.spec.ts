@@ -2,9 +2,11 @@ import type { IField, IFieldExpressions, ISchema, IValues } from "herp-types";
 import pruneUnresolvedDefaults from "./pruneUnresolvedDefaults";
 
 /**
- * Locks the default-prune contract: an unresolved `{{…}}` expression default
+ * @file Locks the default-prune contract: an unresolved `{{…}}` expression default
  * is NO default — except for `expressions.mode === 'store'` fields, whose raw
- * template IS the value. Mirror of the backend rule in `Schema.build`.
+ * template IS the value. Mirror of the backend rule in `Schema.build`. A default
+ * that resolved to an empty text ('') is no default either, whatever the mode —
+ * the rule the shared generateFieldState and defaultValuesFromSchema seed by.
  */
 
 const TEMPLATE = "{{context(currentTenant:/currentTenant)}}";
@@ -175,6 +177,21 @@ describe("pruneUnresolvedDefaults", () => {
         };
         const out = pruneUnresolvedDefaults(values({ a: null, b: undefined }), schema);
         expect(out).toEqual({ _hid: "" });
+    });
+
+    it("drops a default that resolved to an empty text (''), at any depth and in any mode", () => {
+        const schema: ISchema = {
+            phone: stringField({ mode: "resolve", allowed: ["context"] }),
+            message: stringField({ mode: "store", allowed: ["context"] }),
+            title: stringField(),
+            tags: makeField({ fieldType: "multiple", items: stringField() }),
+            address: makeField({ fieldType: "document", fields: { city: stringField(), owner: stringField() } }),
+        };
+        const out = pruneUnresolvedDefaults(
+            values({ phone: "", message: "", title: "Ada", tags: ["", "a"], address: { _hid: "", city: "", owner: "" } }),
+            schema,
+        );
+        expect(out).toEqual({ _hid: "", title: "Ada", tags: ["a"] });
     });
 
     it("returns only the _hid for empty inputs and preserves an incoming _hid", () => {

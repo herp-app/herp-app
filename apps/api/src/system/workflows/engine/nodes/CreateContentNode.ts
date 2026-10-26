@@ -8,6 +8,14 @@ import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
 import { ambientTenant, requiredEntityBinding } from "./nodeInputs.js";
 import { validateEntityBinding } from "./configValidation.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
+import { hidOf } from "../../../utils/helper.js";
+
+/**
+ * @file The core "Create data" workflow node: creates one content record through the
+ * ContentResolver with the job's execution identity and undoes it on a failed job
+ * (compensation deletes the record again; the run keeps only its hid and tenant for that, and
+ * names that hid in the leftovers of a job that ended without the undo).
+ */
 
 interface IContentNodeConfig {
     /** Bundle name (e.g. "his"). */
@@ -78,6 +86,21 @@ export class CreateContentNode extends WorkflowNodeType {
             tenant,
         });
         return { outputs: { content } };
+    }
+
+    /** The undo needs the created record's hid and tenant only — the full
+     *  record (possibly large) would be stored on every run's trace. */
+    public override compensationSnapshot(outputs: Record<string, unknown>): Record<string, unknown> {
+        const created = outputs.content as IValues | undefined;
+        const content: Record<string, unknown> = { _hid: hidOf(created) };
+        if (created?.tenant !== undefined && created.tenant !== null) content.tenant = hidOf(created.tenant) || String(created.tenant);
+        return { content };
+    }
+
+    /** The record the run created, named in the leftovers of a job that ended
+     *  without undoing it. */
+    public override compensationTarget(compensation: Record<string, unknown>): string | undefined {
+        return hidOf(compensation.content) || undefined;
     }
 
     /** Undo the create: delete the record this run published as

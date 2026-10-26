@@ -2,6 +2,11 @@ import type { IValues } from "herp-types";
 import { Box, Card, CardContent } from "@mui/material";
 import SelectionControl from "../viewSelection/SelectionControl";
 import { useViewSelection } from "../viewSelection/useViewSelection";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Card of the card-list view: frames one item's Display, with selection and activation.
+ */
 
 type Props = {
     children: React.ReactNode;
@@ -22,7 +27,7 @@ type Props = {
 export default function ViewCardListCard(props: Props) {
     const { children, item, onActivate } = props;
     const selection = useViewSelection();
-    const hid = item._hid.toString();
+    const hid = getHid(item._hid);
 
     // Only selectable in selection mode. A plain display card list shouldn't
     // highlight on click.

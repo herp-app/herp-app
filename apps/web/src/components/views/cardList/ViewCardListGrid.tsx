@@ -8,6 +8,11 @@ import { viewDataAtom, viewConfigAtom, viewDataFetchingAtom } from "../ViewConte
 import ViewKanbanItemActions from "../kanban/ViewKanbanItemActions";
 import ViewCardListCard from "./ViewCardListCard";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Grid of the card-list view: one card per item.
+ */
 
 /** Code-only slot overrides for card displays: a factory per `slotId` that
  *  renders a host component for a given record (e.g. a live status probe).
@@ -69,9 +74,9 @@ export default function ViewCardListGrid(props: Props) {
 
             {!dataFetching && data && data.data.map((item: IValues) => (
                 <ViewCardListCard
-                    key={item._hid.toString()}
+                    key={getHid(item._hid)}
                     item={item}
-                    onActivate={firstAction ? () => go(firstAction, { _hid: item._hid.toString() }) : undefined}
+                    onActivate={firstAction ? () => go(firstAction, { _hid: getHid(item._hid) }) : undefined}
                 >
                     <Display
                         schema={configuration.entity.fields}

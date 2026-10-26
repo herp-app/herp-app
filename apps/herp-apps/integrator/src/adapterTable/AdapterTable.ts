@@ -67,6 +67,14 @@ export interface SyncRunOptions {
      * thread its payload through here. Defaults live in the hooks module.
      */
     hookParams?: Record<string, unknown>;
+    /**
+     * Bypass the hash short-circuit: every source row (or group) runs through
+     * mapping and the hooks even when its source hash is unchanged. The hash
+     * table is still consulted for the conflict check and is never updated
+     * here — combine with `dryRun` for a probe that re-evaluates everything
+     * without touching herp or the baselines.
+     */
+    skipHashShortcut?: boolean;
 }
 
 /** Thrown by the mapping step when a `mandatory: true` field ends up missing. */
@@ -472,7 +480,7 @@ export default class AdapterTable {
         const check = this.hashTableModel
             ? await this.hashTable.inspect(this.hashTableModel, id, { herp: values })
             : undefined;
-        if (check && !check.herpChanged && check.previous?.table) {
+        if (check && !check.herpChanged && check.previous?.table && !opts.skipHashShortcut) {
             this._status.skips = (this._status.skips ?? 0) + 1;
             return "unchanged";
         }
@@ -631,7 +639,7 @@ export default class AdapterTable {
             const check = this.hashTableModel
                 ? await this.hashTable.inspect(this.hashTableModel, id, { source: row })
                 : undefined;
-            if (check && !check.sourceChanged && check.previous?.herp) {
+            if (check && !check.sourceChanged && check.previous?.herp && !opts.skipHashShortcut) {
                 this._status.skips = (this._status.skips ?? 0) + 1;
                 return undefined;
             }
@@ -660,7 +668,8 @@ export default class AdapterTable {
             // Note: rows short-circuited by the source hash above never reach
             // this point — derivations that depend on data OUTSIDE the source
             // row (e.g. usage windows) only refresh after clearing the hash
-            // table (or when the row itself changed).
+            // table (or when the row itself changed), unless the run sets
+            // `skipHashShortcut` (probe runs).
             let doc: HerpContent | undefined;
             if (this.hooks?.deriveValues) {
                 const state = await this._ensureHookState(opts);
@@ -824,8 +833,32 @@ export default class AdapterTable {
         } finally {
             this._skipKeys = undefined;
             this._docsByKey = undefined;
+            await this._finishHookRun();
+            // A dry run / probe prepared its state with its own parameters
+            // (e.g. `probe: true`); drop it so a later CDC-driven single-item
+            // sync prepares again with real parameters instead of reusing it.
+            if (opts.dryRun || opts.skipHashShortcut) {
+                this._hookState = undefined;
+                this._hookStatePrepared = false;
+            }
         }
         return this._status;
+    }
+
+    /**
+     * Call the hooks module's optional `finishRun` once per bulk run, after
+     * the row loop, on success and on failure alike (the error message is
+     * handed over on the failure path). Never for single-item CDC syncs. A
+     * throwing finishRun is logged — it never changes the run's outcome.
+     */
+    private async _finishHookRun(): Promise<void> {
+        if (!this.hooks?.finishRun) return;
+        const error = this._status.status === "error" ? this._status.error : undefined;
+        try {
+            await this.hooks.finishRun(this._hookState, error);
+        } catch (e) {
+            console.error(`[${this.name}] hooks.finishRun failed:`, describeError(e));
+        }
     }
 
     /**
@@ -993,7 +1026,7 @@ export default class AdapterTable {
             const check = this.hashTableModel
                 ? await this.hashTable.inspect(this.hashTableModel, syncId, { source: sorted })
                 : undefined;
-            if (check && !check.sourceChanged && check.previous?.herp) {
+            if (check && !check.sourceChanged && check.previous?.herp && !opts.skipHashShortcut) {
                 this._status.skips = (this._status.skips ?? 0) + 1;
                 return undefined;
             }

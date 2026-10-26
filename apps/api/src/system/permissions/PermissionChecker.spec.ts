@@ -14,6 +14,12 @@ import ContentService from "../content/ContentService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import tenantSystemConfiguration from "../configurations/TenantSystemConfigurations.js";
 
+/**
+ * @file Specs of the permission checker: loose and strict access, filters and fields, populated
+ * references, `Special` grants, own actions, and grant schemas that cover their schema and its
+ * descendants by whole `__` segment only.
+ */
+
 describe("PermissionChecker tests", () => {
 
     const test = new TestSetup();
@@ -929,6 +935,134 @@ describe("PermissionChecker tests", () => {
                 expect(new PermissionChecker(check, [deniedAdmin, admin]).hasAccessStrict({_hid: "x"})).toBeTruthy();
             }
             expect(ps.isAdministrator([deniedAdmin])).toBe(false);
+        });
+    });
+
+    describe("anchored grant matching", () => {
+        const may = (roles: ReturnType<typeof test.createRole>[], schema: string, action: string): boolean =>
+            new PermissionChecker(ps.schema.build(ContentGenerator.users.permission(schema, [action])), roles).hasAccess() === true;
+        const grant = (schema: string, actions: Array<string>, params?: Partial<IPermission>) =>
+            test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission(schema, actions, params)]));
+
+        it("a grant never covers a sibling that merely begins with its name", () => {
+            const role = grant("Content__ordermanagement__calculation", ["all"]);
+
+            expect(may([role], "Content__ordermanagement__calculation", "read")).toBe(true);
+            for (const sibling of ["Content__ordermanagement__calculationResult", "Content__ordermanagement__calculationMargin"]) {
+                expect([sibling, may([role], sibling, "read"), may([role], sibling, "delete")]).toEqual([sibling, false, false]);
+            }
+        });
+
+        it("a deny never reaches a sibling either", () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__ordermanagement__order", ["delete"], {type: "disallow"}),
+            ]));
+
+            expect(may([role], "Content__ordermanagement__order", "delete")).toBe(false);
+            expect(may([role], "Content__ordermanagement__orderPosition", "delete")).toBe(true);
+        });
+
+        it("a grant still covers its schema and every schema below it", () => {
+            for (const [schema, checked] of [
+                ["Content", "Content__ordermanagement__calculationResult"],
+                ["Content__ordermanagement", "Content__ordermanagement__calculationResult"],
+                ["Content__ordermanagement__calculationResult", "Content__ordermanagement__calculationResult"],
+                ["Version", "Version__his__order"],
+                ["Comment__his", "Comment__his__order"],
+                ["System", "System__cloud"],
+            ]) {
+                expect([schema, checked, may([grant(schema, ["read"])], checked, "read")]).toEqual([schema, checked, true]);
+            }
+        });
+
+        it("reads the workflow execute chain by whole segments", () => {
+            const trigger = "Workflow__ordermanagement__workflowNewOrderFromInquiry__inquiry-to-order";
+
+            expect(may([grant("Workflow", ["execute"])], trigger, "execute")).toBe(true);
+            expect(may([grant("Workflow__ordermanagement", ["execute"])], trigger, "execute")).toBe(true);
+            expect(may([grant("Workflow__ordermanagement__workflowNewOrderFromInquiry", ["execute"])], trigger, "execute")).toBe(true);
+            expect(may([grant(trigger, ["execute"])], trigger, "execute")).toBe(true);
+            expect(may([grant("Workflow__ordermanagement__workflowNewOrder", ["execute"])], trigger, "execute")).toBe(false);
+            expect(may([grant(`${trigger}-2`, ["execute"])], trigger, "execute")).toBe(false);
+        });
+
+        it("keeps a deliberate pattern working, anchored at segment ends", () => {
+            const wildcard = grant("Content__his.*", ["read"]);
+            const alternatives = grant("Content__(crm|shop)", ["read"]);
+
+            expect(may([wildcard], "Content__his__order", "read")).toBe(true);
+            expect(may([wildcard], "Content__hisGeneral__article", "read")).toBe(true);
+            expect(may([wildcard], "Content__ordermanagement__order", "read")).toBe(false);
+            expect(may([alternatives], "Content__shop__orders", "read")).toBe(true);
+            expect(may([alternatives], "Content__shopping__orders", "read")).toBe(false);
+        });
+
+        it("every grant the installation, the app manifests and the stored roles use keeps its intended coverage", () => {
+            // [grant schema, checks it covers, checks it must not cover] — the schemas granted by
+            // the installation's roles, the herp-apps / his-apps manifests and the local roles.
+            const inventory: Array<[string, Array<string>, Array<string>]> = [
+                ["Content", ["Content__system__users", "Content__system__assets", "Content__ordermanagement__calculationResult"], ["Version__his__order", "Comment__his__order"]],
+                ["Content__system__users", ["Content__system__users"], ["Content__system__userApiKeys", "Content__system__userDevicesLoggedIn"]],
+                ["Content__system__assets", ["Content__system__assets"], ["Content__system__users"]],
+                ["Content__system__vocabularies", ["Content__system__vocabularies"], ["Content__system__versions"]],
+                ["Content__system__comments", ["Content__system__comments"], ["Content__system__users"]],
+                ["Content__system", ["Content__system__tenants", "Content__system__roles"], ["Content__shipping__parcels"]],
+                ["Content__ordermanagement", ["Content__ordermanagement__calculationResult", "Content__ordermanagement__order", "Content__ordermanagement__orderPosition"], ["Content__masterdata__customers"]],
+                ["Content__ordermanagement__complaint", ["Content__ordermanagement__complaint"], ["Content__ordermanagement__order"]],
+                ["Content__masterdata", ["Content__masterdata__customers", "Content__masterdata__productVariant"], ["Content__manufacturing__jobs"]],
+                ["Content__masterdata__material", ["Content__masterdata__material"], ["Content__masterdata__machine"]],
+                ["Content__backup__backupJob", ["Content__backup__backupJob"], ["Content__backup__backupClient"]],
+                ["Content__his", ["Content__his__order"], ["Content__hisGeneral__article"]],
+                ["Content__shipping", ["Content__shipping__parcels"], ["Content__system__users"]],
+                ["Asset", ["Asset"], ["AssetType"]],
+                ["AssetType", ["AssetType"], ["Asset"]],
+                ["Form", ["Form"], ["FormCollaboration"]],
+                ["FormCollaboration", ["FormCollaboration"], ["Form"]],
+                ["Field", ["Field", "Field__reference"], ["FieldWidget", "FieldWidgetType"]],
+                ["FieldWidget", ["FieldWidget"], ["FieldWidgetType"]],
+                ["FieldWidgetType", ["FieldWidgetType"], ["FieldWidget"]],
+                ["Layout", ["Layout"], ["LayoutEmbedded"]],
+                ["LayoutEmbedded", ["LayoutEmbedded"], ["Layout"]],
+                ["Version", ["Version", "Version__his__order"], ["Content__his__order"]],
+                ["Comment", ["Comment", "Comment__his__order"], ["Content__system__comments"]],
+                ["Workflow", ["Workflow", "Workflow__ordermanagement__workflowNewOrderFromInquiry__inquiry-to-order"], ["WorkflowTask"]],
+                ["Workflow__ordermanagement__workflowNewOrderFromInquiry", ["Workflow__ordermanagement__workflowNewOrderFromInquiry__inquiry-to-order"], ["Workflow__ordermanagement__workflowNewOrder"]],
+                ["Special__content__createdFields", ["Special__content__createdFields"], ["Content__ordermanagement__order"]],
+                ["Entity", ["Entity"], []],
+                ["Bundle", ["Bundle"], []],
+                ["Menu", ["Menu"], []],
+                ["View", ["View"], []],
+                ["Display", ["Display"], []],
+                ["Dashboard", ["Dashboard"], []],
+                ["Timeline", ["Timeline"], []],
+                ["Persona", ["Persona"], []],
+                ["Notification", ["Notification"], []],
+                ["Vocabulary", ["Vocabulary"], []],
+                ["App", ["App"], []],
+                ["System", ["System", "System__identity", "System__cloud"], []],
+            ];
+
+            for (const [schema, covered, uncovered] of inventory) {
+                const role = grant(schema, ["all"]);
+                const outcome = [...covered, ...uncovered].map((checked) => `${checked}:${may([role], checked, "read")}`);
+                expect([schema, outcome]).toEqual([schema, [...covered.map((checked) => `${checked}:true`), ...uncovered.map((checked) => `${checked}:false`)]]);
+            }
+        });
+
+        it("the installation's User role no longer administers asset types through its asset grant", () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Asset", ["read", "create", "update", "delete"]),
+                ContentGenerator.users.permission("AssetType", ["read"]),
+                ContentGenerator.users.permission("Form", ["read"]),
+                ContentGenerator.users.permission("FormCollaboration", ["all"]),
+            ]));
+
+            expect(may([role], "Asset", "delete")).toBe(true);
+            expect(may([role], "AssetType", "read")).toBe(true);
+            expect(may([role], "AssetType", "create")).toBe(false);
+            expect(may([role], "FormCollaboration", "join")).toBe(true);
+            expect(may([role], "Form", "update")).toBe(false);
         });
     });
 

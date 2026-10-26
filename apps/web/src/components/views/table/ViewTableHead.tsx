@@ -9,6 +9,11 @@ import { styled } from "@mui/material/styles"
 import { getSyntheticColumns } from "./viewColumnComponents";
 import SelectionControl from "../viewSelection/SelectionControl";
 import { useViewSelection } from "../viewSelection/useViewSelection";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Head of the table view: column headers with sorting and the page selection checkbox.
+ */
 
 const VisuallyHidden = styled("span")(({theme}) => ({
     border: 0,
@@ -51,7 +56,7 @@ export default function ViewTableHead (props: Props) {
     const setSelection = useSetAtom(setViewSelectionAtom);
 
     // Header control of a multi selection: selects / deselects the current page.
-    const pageHids = (data?.data ?? []).map(item => item._hid.toString());
+    const pageHids = (data?.data ?? []).map(item => getHid(item._hid));
     const pageSelectedCount = pageHids.filter(hid => selection.selected.includes(hid)).length;
     const pageSelected = pageHids.length > 0 && pageSelectedCount === pageHids.length;
     const togglePage = () => {
@@ -115,7 +120,7 @@ export default function ViewTableHead (props: Props) {
             const active = sort.hasOwnProperty(fieldName);
             const direction = sort.hasOwnProperty(fieldName) && sort[fieldName] === 1 ? 'desc' : 'asc';
 
-            return <StyledTableCell key={column.field._hid.toString()}>
+            return <StyledTableCell key={getHid(column.field._hid)}>
                 {disableSorting ? (
                     <T>{column.field.label}</T>
                 ) : (

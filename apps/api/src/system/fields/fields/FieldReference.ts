@@ -1,7 +1,8 @@
 import type { IValues } from '../BaseCollection.js';
-import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { FieldPath, IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldReference as IFieldReferenceBase, Hid } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import { hidType } from 'herp-types';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import { consoleError, isOfType } from '../../utils/helper.js';
@@ -11,6 +12,48 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
+import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
+
+/**
+ * @file The single reference field: stores the hid of a record of one type (`reference.type`).
+ *
+ * A hid or a populated record of another type is a mismatch. In this release a write only REPORTS it
+ * (`_isReferencedType`, once per reference type, path (list positions and map keys aside) and foreign type) and
+ * takes the value as it always did: a hid string or HerpId is rewritten into the field's type, a populated record keeps its
+ * own hid but is not primed into the Resolver cache. Refusing it follows once the known writers of
+ * foreign hids are fixed and the production logs stay clean — the calculator app stored hids of
+ * inquiry positions in a field referencing order positions, which the rewrite turned into references
+ * to nothing. That step is switching on `REFUSE_FOREIGN_TYPES`, a one-line change.
+ */
+
+
+/**
+ * Whether a write with a hid of another type than `reference.type` is refused (ValidationError)
+ * instead of reported. Off while known writers of such hids are being fixed; switching it on is the
+ * whole enforcement step.
+ */
+const REFUSE_FOREIGN_TYPES = false;
+
+/**
+ * Modes that read stored data back instead of writing it. A stored value can carry a stale prefix
+ * (an entity renamed after the record was written), which its writer cannot fix — so a read neither
+ * reports nor refuses a foreign type, it only keeps such a record out of the Resolver cache.
+ */
+const READ_MODES: ReadonlyArray<ValidationMode> = [ValidationMode.read, ValidationMode.saveLoad, ValidationMode.saveRead];
+
+/** Bound of the foreign-type reports per process, so a broken import cannot flood the system log. */
+const MAX_FOREIGN_TYPE_REPORTS = 200;
+
+/**
+ * Longest hid, type or path a foreign-type report takes into its key and its log line. A populated
+ * record's `_hid` (and a map key in the path) is whatever the writer sent.
+ */
+const MAX_REPORTED_LENGTH = 200;
+
+/** `text` cut to `MAX_REPORTED_LENGTH`, marked with an ellipsis when it was longer. */
+function clipReported(text: string): string {
+    return text.length > MAX_REPORTED_LENGTH ? `${text.slice(0, MAX_REPORTED_LENGTH)}…` : text;
+}
 
 
 export interface IFieldReference extends OverrideKeys<IFieldReferenceBase, {
@@ -36,6 +79,9 @@ export default class FieldReference extends Field {
 
     public readonly storageType = StorageTypes.Reference;
     declare public readonly defaultValue: string;
+
+    /** The foreign-type mismatches already reported (`_reportForeignType`), for the process lifetime. */
+    private static readonly _reportedForeignTypes = new Set<string>();
 
     private _type: string;
     private _filter?: string;
@@ -169,13 +215,17 @@ export default class FieldReference extends Field {
         if (value && (typeof value === "string" || value instanceof String)) {
             // Accept primitive hid strings and legacy String-wrapper
             // instances (the old ReferenceValue shape).
-            hidString = this._toHidString(String(value), value);
+            hidString = this._toHidString(String(value), value, validationOptions);
         } else if (value && isOfType<IValues>(value, "_hid")) {
             hidString = String(value._hid);
-            Resolver.primeRaw(hidString, value);
+            // Only a record of the referenced type is primed: one of another type must not reach the
+            // Resolver cache through a field that does not vouch for it.
+            if (this._isReferencedType(hidString, hidString, value, validationOptions)) {
+                Resolver.primeRaw(hidString, value);
+            }
         } else if (typeof value === "object") {
             // case it is an ObjectID-like type with a toString
-            hidString = this._toHidString(value.toString(), value);
+            hidString = this._toHidString(value.toString(), value, validationOptions);
         } else {
             throw new ValidationError({
                 path: this._path,
@@ -193,10 +243,15 @@ export default class FieldReference extends Field {
      * plain label or a stale token stored in a reference would surface as a
      * bare "input must be a 24 character hex string" server error. Name the
      * field and the value instead, as every other validation failure does.
+     *
+     * A bare ObjectId (what the database stores) takes the field's type. So does
+     * a hid of another type — `HerpId` keeps only the hex part — which is why
+     * such a hid goes through `_isReferencedType`.
      */
-    private _toHidString(candidate: string, value: unknown): string {
+    private _toHidString(candidate: string, value: unknown, validationOptions: IValidationOptions): string {
+        let hidString: string;
         try {
-            return new HerpId(this._type, candidate).toString();
+            hidString = new HerpId(this._type, candidate).toString();
         } catch {
             throw new ValidationError({
                 path: this._path,
@@ -204,6 +259,62 @@ export default class FieldReference extends Field {
                 value,
             });
         }
+        this._isReferencedType(candidate, hidString, value, validationOptions);
+        return hidString;
+    }
+
+    /**
+     * Whether `hid` is of the referenced type (an order offered as a customer is not). A hid without
+     * a type part and a field without a reference type have nothing to compare. On a write a
+     * mismatch is reported and the value kept (`stored` is what the field makes of it); with
+     * `REFUSE_FOREIGN_TYPES` it is refused instead. A read only gets the answer (see `READ_MODES`).
+     */
+    private _isReferencedType(hid: string, stored: string, value: unknown, validationOptions: IValidationOptions): boolean {
+        const foreignType = hidType(hid);
+        if (!this._type || !foreignType || foreignType === this._type) {
+            return true;
+        }
+        if (READ_MODES.includes(validationOptions.validationMode)) {
+            return false;
+        }
+        if (REFUSE_FOREIGN_TYPES) {
+            throw new ValidationError({
+                path: this._path,
+                message: `The value "${hid}" references ${foreignType}, but this field references ${this._type}`,
+                value,
+            });
+        }
+        this._reportForeignType(hid, foreignType, stored, validationOptions.keyValuePaths ?? []);
+        return false;
+    }
+
+    /**
+     * Puts a foreign-type write in the system log, once per reference type, path and foreign type for
+     * the process lifetime (a bulk write of one mismatch is one line), at most
+     * `MAX_FOREIGN_TYPE_REPORTS` of them. A list stamps each item's position into the path, a
+     * key-value field each entry's key (the segment right after one of `keyValuePaths`); the key
+     * leaves both out, so the entries of one list or map share a report instead of using up the
+     * bound. Hids, types and paths go into key and line cut to `MAX_REPORTED_LENGTH`.
+     */
+    private _reportForeignType(hid: string, foreignType: string, stored: string, keyValuePaths: ReadonlyArray<FieldPath>): void {
+        const reported = FieldReference._reportedForeignTypes;
+        const path = this._path.join(".");
+        const isMapKey = (position: number) => keyValuePaths.some(container =>
+            container.length === position && container.every((segment, index) => segment === this._path[index]));
+        const fieldPath = this._path.map((segment, position) => /^\d+$/.test(segment) || isMapKey(position) ? "*" : segment).join(".");
+        const key = `${this._type}\n${clipReported(fieldPath)}\n${clipReported(foreignType)}`;
+        if (reported.has(key) || reported.size >= MAX_FOREIGN_TYPE_REPORTS) {
+            return;
+        }
+        reported.add(key);
+        const last = reported.size === MAX_FOREIGN_TYPE_REPORTS ? " Further mismatches are not reported until the next restart." : "";
+        SystemLogMessageService.getInstance().log({
+            message: `The reference field [${clipReported(path)}] references ${this._type}, but was given "${clipReported(hid)}" of ${clipReported(foreignType)}; it is stored as "${clipReported(stored)}". A later release refuses such values.${last}`,
+            variant: "warning",
+            source: "server",
+            category: "data",
+            readableOnUi: false,
+        });
     }
 
     public getDefinition(): IFieldReference {

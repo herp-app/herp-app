@@ -4,8 +4,9 @@ import type { ISchemaValidationOptions, PreparedFieldValues } from "../schemas/I
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { Populate } from "../schemas/Population.js";
 import type { Hid } from "herp-types";
+import type { IValues } from "../fields/BaseCollection.js";
 import { ValidationMode } from "../schemas/ISchema.js";
-import MongoAdapter from "../../adapters/MongoAdapter.js";
+import MongoAdapter, { type IStorageSchemaOptions } from "../../adapters/MongoAdapter.js";
 import BundleService from "../bundles/BundleService.js";
 import Entity from "../entities/Entity.js";
 import EntityService from "../entities/EntityService.js";
@@ -22,6 +23,12 @@ import SchemaCache from "../schemas/SchemaCache.js";
 import { timedSync } from "../utils/requestTiming.js";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
+import { releaseCounterDraws } from "../counters/counterDraws.js";
+
+/**
+ * @file The content store: one schema per entity, and the reads and writes of content records
+ * through the storage adapter (create, update with a strict re-validation, find, count).
+ */
 
 /**
  * Service singleton to work with content
@@ -77,7 +84,7 @@ class ContentService {
             SchemaService.getInstance().setSchemaGeneric(entry.schema); // send custom schemas over to SchemaService cause other parts of this software using this api.
 
             // Send Schema to MongoDB to create MongoDB Schemas
-            MongoAdapter.getInstance().createSchema(this._getCollectionName(entry.bundleName, entry.schema.entity), entry.schema);
+            MongoAdapter.getInstance().createSchema(this._getCollectionName(entry.bundleName, entry.schema.entity), entry.schema, "main", this._storageOptions(entry.bundleName, entry.schema.entity));
         }
     }
 
@@ -159,7 +166,18 @@ class ContentService {
         await MongoAdapter.getInstance().updateSchema(
             this._getCollectionName(bundleName, entityName),
             newSchema,
+            this._storageOptions(bundleName, entityName),
         );
+    }
+
+    /**
+     * How an entity's collection is stored beyond its schema: an entity the search engine covers
+     * (`search.enabled`) sends its free-text search there, so it needs no Mongo full-text index —
+     * the one index that pays on every write for every string of every record.
+     */
+    private _storageOptions(bundleName: string, entityName: string): IStorageSchemaOptions {
+        const search = EntityService.getInstance().getEntityByName(bundleName, entityName)?.values.search as { enabled?: boolean } | undefined;
+        return { textIndex: search?.enabled !== true };
     }
 
     private _getSchema(bundleId: string | Hid<"Bundle"> | IBundle, entity: string) {
@@ -203,6 +221,11 @@ class ContentService {
      */
     getContentSchemas(): Array<ContentSchema> {
         return this._contentSchemas;
+    }
+
+    /** The storage collection a content schema's records live in. */
+    getCollectionName(schema: ContentSchema): string {
+        return this._getCollectionName(schema.bundle, schema.entity);
     }
 
 
@@ -250,12 +273,22 @@ class ContentService {
             // re-validation, and resolving twice would re-read the source. A
             // caller that already prepared (ContentResolver.updateContent) hands
             // its pass down, so one REST update resolves each source only once.
-            const prepared = options?.prepared ?? await schema.prepare(content.values);
+            // A pass of our own is a write's pass: it draws the counter numbers of generated
+            // values still missing (kanban weights of older records), and gives them back when
+            // the update fails. A caller's pass is the caller's to give back (writeWithCounters).
+            const ownPass = options?.prepared === undefined;
+            const prepared = options?.prepared ?? await schema.prepare(content.values, undefined, { allocateCounters: true });
             // Shared across both builds: runtime sub-schemas are constructed once
             // per operation instead of once per build (see the fields' cacheKey).
             const schemaCache = options?.schemaCache ?? new SchemaCache();
-            const contentToUpdate = schema.build(content.values, undefined, { prepared, schemaCache });
-            const contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate);
+            let contentUpdated: IValues;
+            try {
+                const contentToUpdate = schema.build(content.values, undefined, { prepared, schemaCache });
+                contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate);
+            } catch (error) {
+                if (ownPass) await releaseCounterDraws(prepared);
+                throw error;
+            }
             return schema.build(contentUpdated, undefined, { prepared, schemaCache }); // No SaveLoad here because the freshly updated content has to be valid strict!
         } else {
             throw new Error("Schema not found");

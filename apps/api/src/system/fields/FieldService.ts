@@ -23,6 +23,11 @@ import { registerFieldService } from "./fieldServiceAccessor.js";
 import { rebuildRegistry } from "../configurations/ConfigurationUtils.js";
 
 /**
+ * @file The field registry: loads the field configurations, creates, updates and deletes fields
+ * (through migrations) and refreshes the content schemas of the entities using a changed field.
+ */
+
+/**
  * Service singleton to work with content
  *
  * @class ContentService
@@ -326,11 +331,18 @@ class FieldService {
             );
         }
 
-        // Refresh the affected entity's ContentSchema + mongoose model so the updated Field instance
-        // is what the next save sees (stale resolved references / storage type after the update).
-        if (entity) {
+        // Refresh the ContentSchema + mongoose model of EVERY entity using the field, so the updated
+        // Field instance is what the next save sees (stale resolved references / storage type after
+        // the update) — a shared field (e.g. averpId) sits on many entities, and an `index` flag
+        // set on it has to reach each of their collections, not only the first one's.
+        const users = EntityService.getInstance().getEntities().data
+            .filter(e => Object.values(e.fields || {}).some(ref => ref.toString() === id));
+        if (users.length > 0) {
             const { default: ContentService } = await import("../content/ContentService.js");
-            await ContentService.getInstance().refreshSchema(bundleName, entity.name);
+            for (const user of users) {
+                const userBundle = BundleService.getInstance().getBundleById(user.bundle.toString()).name;
+                await ContentService.getInstance().refreshSchema(userBundle, user.name);
+            }
         }
 
         return updatedField;

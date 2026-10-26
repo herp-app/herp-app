@@ -4,6 +4,7 @@ import {
     CLOUD_PERMISSION_SCHEMA,
     IDENTITY_PERMISSION_SCHEMA,
     OWN_ACTIONS,
+    grantSchemaCovers,
     isAdministratorEntry,
     isAdministratorGrant,
     isCloudManageEntry,
@@ -14,6 +15,63 @@ import {
     ownActionOf,
     specialFlagSchema,
 } from "./permissionSchema.js";
+
+/**
+ * @file Specs of the shared permission schema rules: grant coverage by whole segments, `Special`
+ * flags, the administrator, identity and Cloud Connect entries, and the own actions.
+ */
+
+describe("grantSchemaCovers", () => {
+    it("covers the schema it names and its descendants by whole segment", () => {
+        assert.equal(grantSchemaCovers("Content", "Content"), true);
+        assert.equal(grantSchemaCovers("Content", "Content__ordermanagement__calculationResult"), true);
+        assert.equal(grantSchemaCovers("Content__ordermanagement", "Content__ordermanagement__order"), true);
+        assert.equal(grantSchemaCovers("Content__ordermanagement__calculation", "Content__ordermanagement__calculation"), true);
+        assert.equal(grantSchemaCovers("Version", "Version__his__order"), true);
+        assert.equal(grantSchemaCovers("Workflow__ordermanagement__workflowNewOrderFromInquiry", "Workflow__ordermanagement__workflowNewOrderFromInquiry__inquiry-to-order"), true);
+        assert.equal(grantSchemaCovers("Workflow__ordermanagement__workflowNewOrderFromInquiry__inquiry-to-order", "Workflow__ordermanagement__workflowNewOrderFromInquiry__inquiry-to-order"), true);
+    });
+
+    it("never covers a schema that merely begins with the same letters", () => {
+        assert.equal(grantSchemaCovers("Content__ordermanagement__calculation", "Content__ordermanagement__calculationResult"), false);
+        assert.equal(grantSchemaCovers("Content__his", "Content__hisGeneral__article"), false);
+        assert.equal(grantSchemaCovers("Form", "FormCollaboration"), false);
+        assert.equal(grantSchemaCovers("Asset", "AssetType"), false);
+        assert.equal(grantSchemaCovers("Field", "FieldWidgetType"), false);
+        assert.equal(grantSchemaCovers("Workflow__ordermanagement__workflowNewOrder", "Workflow__ordermanagement__workflowNewOrderFromInquiry"), false);
+    });
+
+    it("never covers a parent, a sibling or a schema it only appears in", () => {
+        assert.equal(grantSchemaCovers("Content__ordermanagement__order", "Content__ordermanagement"), false);
+        assert.equal(grantSchemaCovers("Content__ordermanagement__order", "Content__ordermanagement__inquiry"), false);
+        assert.equal(grantSchemaCovers("ordermanagement", "Content__ordermanagement__order"), false);
+        assert.equal(grantSchemaCovers("Content", "Version__Content"), false);
+    });
+
+    it("lets a grant ending in __ cover what follows it", () => {
+        assert.equal(grantSchemaCovers("Content__his__", "Content__his__order"), true);
+        assert.equal(grantSchemaCovers("Content__his__", "Content__hisGeneral__article"), false);
+    });
+
+    it("anchors a regular expression the same way, reaching into a segment only where it says so", () => {
+        assert.equal(grantSchemaCovers("Content__his.*", "Content__his__order"), true);
+        assert.equal(grantSchemaCovers("Content__his.*", "Content__hisGeneral__article"), true);
+        assert.equal(grantSchemaCovers("Content__(crm|shop)", "Content__shop__orders"), true);
+        assert.equal(grantSchemaCovers("Content__(crm|shop)", "Content__shopping__orders"), false);
+        assert.equal(grantSchemaCovers(".*__notes", "Content__crm__notes"), true);
+        assert.equal(grantSchemaCovers("__notes", "Content__crm__notes"), false);
+        assert.equal(grantSchemaCovers("^Content__crm$", "Content__crm"), true);
+        assert.equal(grantSchemaCovers("^Content__crm$", "Content__crm__notes"), false);
+        assert.equal(grantSchemaCovers("Content__(crm|shop)__", "Content__crm__notes"), true);
+    });
+
+    it("keeps a pattern inside its group and throws on one that is no regular expression", () => {
+        assert.equal(grantSchemaCovers("Content|Version", "Version__his__order"), true);
+        assert.equal(grantSchemaCovers("Content|Version", "VersionHistory"), false);
+        assert.throws(() => grantSchemaCovers("Content__(", "Content__crm"), SyntaxError);
+        assert.throws(() => grantSchemaCovers("Content__crm)|(.*", "Version__his"), SyntaxError);
+    });
+});
 
 describe("specialFlagSchema", () => {
     it("joins flat fields onto Special", () => {

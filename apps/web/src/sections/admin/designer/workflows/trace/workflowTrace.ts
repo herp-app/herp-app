@@ -1,8 +1,11 @@
-import type { IWorkflowNodeRun, WorkflowNodeRunStatus } from '../workflowTypes';
+import type { WorkflowJobLeftoversCause } from 'herp-types';
+import type { IWorkflowJobRecord, IWorkflowNodeRun, WorkflowNodeRunStatus } from '../workflowTypes';
 
 /**
- * Pure aggregation of a job's `nodeRuns[]` trace into per-canvas-node
- * information (no React, no Jotai — unit-tested in workflowTrace.spec).
+ * @file Pure aggregation of a job's `nodeRuns[]` trace into per-canvas-node
+ * information, and the leftovers of a job that may have left records behind —
+ * its undo failed, or it was cancelled or crashed after creating them (no
+ * React, no Jotai — unit-tested in workflowTrace.spec).
  *
  * Loop child runs carry their real node id plus structured
  * `containerId`/`iteration` fields (see the engine's SubgraphRunner) — they
@@ -94,4 +97,41 @@ export function formatDurationMs(ms: number): string {
     if (minutes < 60) return `${minutes}m ${Math.round(seconds % 60)}s`;
     const hours = Math.floor(minutes / 60);
     return `${hours}h ${minutes % 60}m`;
+}
+
+/** The failure sweep could not undo everything (or the job was cancelled or
+ *  crashed after creating records) and no admin resolved the job yet: records
+ *  of the job may still exist, its once-per-record trigger is blocked for the
+ *  record. */
+export function hasUnresolvedLeftovers(job: Pick<IWorkflowJobRecord, 'compensationIncomplete' | 'compensationResolvedAt'> | undefined): boolean {
+    return job?.compensationIncomplete === true && !job.compensationResolvedAt;
+}
+
+/** The undos that failed, per node run ("compensation failed: …" entries the
+ *  engine logs on the run), in trace order. */
+export function failedUndos(nodeRuns: IWorkflowNodeRun[]): Array<{ nodeId: string; message: string }> {
+    const prefix = 'compensation failed: ';
+    return nodeRuns.flatMap(run => run.logs
+        .filter(entry => entry.level === 'error' && entry.message.startsWith(prefix))
+        .map(entry => ({ nodeId: run.nodeId, message: entry.message.slice(prefix.length) })));
+}
+
+/** Why records of a run may still exist: its undo failed, or it was cancelled
+ *  or crashed after creating them (neither runs an undo). */
+export type LeftoversCause = 'undoFailed' | WorkflowJobLeftoversCause;
+
+/** A job's leftovers for its notice: the cause and, per node, what remained —
+ *  the undos that failed, or the records a cancelled or crashed job created
+ *  (as the server names them; `omitted` counts those beyond its list). */
+export function jobLeftovers(job: Pick<IWorkflowJobRecord, 'leftovers' | 'nodeRuns'>): {
+    cause: LeftoversCause;
+    items: Array<{ nodeId: string; message: string }>;
+    omitted: number;
+} {
+    if (!job.leftovers) return { cause: 'undoFailed', items: failedUndos(job.nodeRuns), omitted: 0 };
+    return {
+        cause: job.leftovers.cause,
+        items: job.leftovers.effects.map(effect => ({ nodeId: effect.nodeId, message: effect.target ?? '' })),
+        omitted: job.leftovers.omitted ?? 0,
+    };
 }

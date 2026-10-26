@@ -1,4 +1,5 @@
 import type { IEntity, IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import { InputAdornment, FormGroup, FormHelperText, Typography, CircularProgress, Button } from '@mui/material';
 import OutlinedFieldset from "../../../../forms/fieldsLayer/OutlinedFieldset";
 
@@ -14,12 +15,19 @@ import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers
 import DisplayLoader from '../../../../displays/DisplayLoader';
 import { getHid, getLabel } from '../../../../../utils/helper';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import { QUIET_FORBIDDEN } from '../../../../../utils/quietStatuses';
 import useContentById, { isNotFoundError } from '../../../../../utils/useContentById';
 import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
+import { describeUnresolved } from '../../../../../app/dataContext/unresolvedContext';
 import { fillValuesFromItem, parseFillFields, withoutFallbackConditions } from '../referenceWidgetHelpers';
 import { isFieldInputDisabled } from '../../../FieldUtils';
+
+/**
+ * @file Reference input widget that selects the referenced record through a view and creates or edits
+ * it through forms, each in a modal.
+ */
 
 export interface ReferenceOption {
     name: string;
@@ -52,11 +60,11 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     // list"), not this field's label — resolve it from `reference.type`. Only
     // `Content__<bundle>__<entity>` types have an entity endpoint; anything else
     // falls back to the field label.
-    const referenceParts = field.reference?.type?.split("__") ?? [];
-    const entityUrl = referenceParts[0] === "Content" && referenceParts.length === 3
-        ? `/entities/${referenceParts[1]}/${referenceParts[2]}`
+    const referenceRef = field.reference?.type ? parseContentType(field.reference.type) : undefined;
+    const entityUrl = referenceRef
+        ? `/entities/${referenceRef.bundle}/${referenceRef.entity}`
         : undefined;
-    const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl);
+    const { data: referencedEntity } = useConfiguration<IEntity>(entityUrl, QUIET_FORBIDDEN);
     const entityLabel = referencedEntity?.label ?? field.label;
 
     // The reference filter resolves HERE, not in the modal: the modal opens its
@@ -67,10 +75,13 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     // list is BLOCKED instead of silently unfiltered. A pill with an EMPTY
     // `defaultValue:` instead drops just its condition — the list is then
     // unfiltered on purpose (pick a variant without choosing the product).
-    const {resolved: resolvedReferenceFilter, error: referenceFilterError, fallbackPaths} = useDataContextResolver(
+    const {resolved: resolvedReferenceFilter, error: referenceFilterError, fallbackPaths, unresolved: unresolvedReferenceFilter} = useDataContextResolver(
         field.reference?.filter ? JSON.parse(field.reference.filter) : undefined,
         { currentPosition: path },
     );
+    // A pill without any fallback of its own (only the "Could not resolve …"
+    // placeholder) blocks the list as well — the placeholder is no value.
+    const referenceFilterWaitsFor = useMemo(() => describeUnresolved(unresolvedReferenceFilter), [unresolvedReferenceFilter]);
     const effectiveReferenceFilter = useMemo(
         () => withoutFallbackConditions(resolvedReferenceFilter, fallbackPaths),
         [resolvedReferenceFilter, fallbackPaths],
@@ -144,7 +155,7 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
 
     return <>
         <OutlinedFieldset
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}
             label={!widget.configuration.hideLabel ? <T>{field.label}</T> : undefined}
@@ -211,8 +222,9 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
                 onChange(val);
             }}
             value={value ? value : undefined}
-            referenceFilter={field.reference?.filter && !referenceFilterError ? effectiveReferenceFilter : undefined}
+            referenceFilter={field.reference?.filter && !referenceFilterError && referenceFilterWaitsFor.length === 0 ? effectiveReferenceFilter : undefined}
             referenceFilterError={referenceFilterError}
+            referenceFilterWaitsFor={referenceFilterWaitsFor}
         />
     </>
 }

@@ -1,6 +1,6 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { IFieldDynamicDocumentSchema } from 'herp-types';
-import { sortedSchemaEntries } from 'herp-types';
+import { parseContentHid, sortedSchemaEntries } from 'herp-types';
 import type { IEntryRow } from './entryModel';
 import { Box, Button, Divider, FormHelperText, IconButton, List, Tooltip, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
@@ -25,6 +25,11 @@ import { useSystemLogMessage } from '../../../systemLogMessages/SystemLogMessage
 import { clientMessage } from '../../../systemLogMessages/utils';
 import { isFieldInputDisabled } from '../../FieldUtils';
 import { ReadOnlyField } from '../../../forms/readOnlyFields';
+
+/**
+ * @file Default input widget of a dynamic-document schema field: edits the record's own attribute
+ * definitions next to the ones it inherits from a parent record.
+ */
 
 interface IConfiguration extends IValues {
     /** Wording of the add button, e.g. "Add attribute". */
@@ -73,10 +78,10 @@ function FieldDynamicDocumentSchemaDefault(
 
     const parentState = useFormField(parentPath);
     const parentHid = inheritFrom ? (getHid(parentState?.value) || String(parentState?.value ?? '')) : '';
-    const [, parentBundle, parentEntity] = parentHid.includes('.') ? parentHid.split('.')[0].split('__') : [];
+    const parentRef = parentHid.includes('.') ? parseContentHid(parentHid) : undefined;
     const { data: parentSchema, refetch: refetchParentSchema } = useConfiguration<{ schema?: ISchema, inheritedFrom?: string }>(
-        inheritFrom && parentHid.includes('.') && parentBundle && parentEntity
-            ? `/content/${parentBundle}/${parentEntity}/${parentHid}/schema/${inheritFrom.schemaField}`
+        inheritFrom && parentRef?.bundle && parentRef.entity
+            ? `/content/${parentRef.bundle}/${parentRef.entity}/${parentHid}/schema/${inheritFrom.schemaField}`
             : undefined,
         // Definitions edited elsewhere in this session must show up here: the
         // configuration cache never invalidates on its own (staleTime
@@ -347,7 +352,7 @@ function FieldDynamicDocumentSchemaDefault(
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>
             {/* Outlined like a regular input, so the whole manager reads as ONE field. */}
             <OutlinedFieldset
-                id={field._hid?.toString()}
+                id={getHid(field._hid) || undefined}
                 error={showError}
                 required={!field.optional}
                 // Report focus for the WHOLE manager. The form's collaboration

@@ -10,6 +10,12 @@ import TestSection from '../sections/user/TestSection';
 import SystemLogMessagesPage from '../components/systemLogMessages/SystemLogMessagesPage';
 import ProfileSection from '../sections/user/ProfileSection';
 import { useDataContextById } from "./dataContext/DataContext";
+import { getHid } from '../utils/helper';
+
+/**
+ * @file `ComponentSelector`: renders a tab's content (view, form, display, dashboard or custom page)
+ * from its DataContext action.
+ */
 
 /**
  * Renders a tab's content based on its DataContext action.
@@ -47,13 +53,13 @@ export default function ComponentSelector() {
             case "entity":
                 return <EntitySection entity={link as any} />;
             case "form":
-                return <FormSection form={link as any} key={link._hid.toString()} />;
+                return <FormSection form={link as any} key={getHid(link._hid)} />;
             case "display":
-                return <DisplaySection display={link as any} key={link._hid.toString()} />;
+                return <DisplaySection display={link as any} key={getHid(link._hid)} />;
             case "dashboard":
-                return <DashboardSection dashboard={link as any} key={link._hid.toString()} />;
+                return <DashboardSection dashboard={link as any} key={getHid(link._hid)} />;
             case "view":
-                return <ViewSection view={link as any} key={link._hid.toString()} />;
+                return <ViewSection view={link as any} key={getHid(link._hid)} />;
             case "admin":
                 return <AdminRouting link={link} />;
         }

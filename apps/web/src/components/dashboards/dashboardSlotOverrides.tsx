@@ -4,6 +4,7 @@ import SystemCoreCard from "../../sections/admin/system/SystemCoreCard";
 import SystemActionsCard from "../../sections/admin/system/SystemActionsCard";
 import SystemSearchCard from "../../sections/admin/system/SystemSearchCard";
 import SystemCloudCard from "../../sections/admin/system/SystemCloudCard";
+import SystemCountersCard from "../../sections/admin/system/SystemCountersCard";
 import AdminOnboardingCard from "../../sections/admin/dashboard/AdminOnboardingCard";
 import AdminInstallationCard from "../../sections/admin/dashboard/AdminInstallationCard";
 import AdminServicesCard from "../../sections/admin/dashboard/AdminServicesCard";
@@ -12,6 +13,11 @@ import AdminWorkflowJobsCard from "../../sections/admin/dashboard/AdminWorkflowJ
 import AdminOpenTasksCard from "../../sections/admin/dashboard/AdminOpenTasksCard";
 import AdminLatestLogsCard from "../../sections/admin/dashboard/AdminLatestLogsCard";
 import AdminBroadcastCard from "../../sections/admin/dashboard/AdminBroadcastCard";
+
+/**
+ * @file The code widgets mounted into slots of configured dashboards (System Manager, Admin
+ * Overview), keyed by dashboard hid and slot id.
+ */
 
 /**
  * Code widgets for configured dashboards, keyed by dashboard hid and slot id.
@@ -31,6 +37,7 @@ const DASHBOARD_SLOT_OVERRIDES: Record<string, Record<string, ReactNode>> = {
         actions: <SystemActionsCard />,
         search: <SystemSearchCard />,
         cloud: <SystemCloudCard />,
+        counters: <SystemCountersCard />,
     },
     // The Admin Overview's live tiles. The config tiles (onboarding, latest
     // changes) are placed in the dashboard configuration itself.

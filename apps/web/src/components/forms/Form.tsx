@@ -5,6 +5,7 @@ import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
 import React, { useEffect, useMemo } from "react"
 import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext"
 import useDataContextResolver from "../../app/dataContext/useDataContextResolver"
+import { withoutUnresolved } from "../../app/dataContext/unresolvedContext"
 import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher"
 import useConfiguration from "../../utils/useConfiguration"
 import { getHid } from "../../utils/helper"
@@ -20,6 +21,12 @@ import FormWindowCloseHandler from "./formHelper/FormWindowCloseHandler"
 import { SharedDocumentVersionProvider } from "../../utils/sharedDocumentVersionContext"
 import { FormComputeBarrierProvider } from "./formContext/FormComputeBarrier"
 import { FieldReadOnlyContext } from "./fieldsLayer/FieldReadOnlyContext"
+
+/**
+ * @file A form: seeds its field state from the values or the schema defaults (expressions resolved
+ * against the data context), publishes its values as `formValues` and its `contextSchema` as
+ * `hostContext`, and renders the fields with the submit action.
+ */
 
 type Props = {
     schema: ISchema;
@@ -90,7 +97,7 @@ export default function Form(props: Props) {
     const hasValues = values ? Object.keys(values).filter(key => key !== "_hid").length > 0 : false;
     const seedsDefaults = applySchemaDefaults && !hasValues;
     const schemaDefaults = useMemo(() => defaultValuesFromSchema(schema), [schema]);
-    const { resolved: resolvedDefaults } = useDataContextResolver(seedsDefaults ? schemaDefaults : undefined);
+    const { resolved: resolvedDefaults, unresolved: unresolvedDefaults } = useDataContextResolver(seedsDefaults ? schemaDefaults : undefined);
 
     const initialValues = useMemo(() => {
         if (hasValues && values) return values;
@@ -98,10 +105,11 @@ export default function Form(props: Props) {
         // map is the truth (a cleared value must not come back as its default).
         if (!applySchemaDefaults) return values ?? ({ _hid: "" } as IValues);
         // An expression default that nothing could resolve is no default — never
-        // hand the form a phantom entry (see pruneUnresolvedDefaults). The
-        // schema exempts store-mode fields, whose raw template IS the value.
-        return pruneUnresolvedDefaults(resolvedDefaults ?? schemaDefaults, schema);
-    }, [values, hasValues, applySchemaDefaults, schemaDefaults, resolvedDefaults, schema])
+        // hand the form a phantom entry (see pruneUnresolvedDefaults), nor a
+        // pill's "Could not resolve …" placeholder. The schema exempts
+        // store-mode fields, whose raw template IS the value.
+        return pruneUnresolvedDefaults(withoutUnresolved(resolvedDefaults, unresolvedDefaults) ?? schemaDefaults, schema);
+    }, [values, hasValues, applySchemaDefaults, schemaDefaults, resolvedDefaults, unresolvedDefaults, schema])
 
     useEffect(() => {
         if (!publishContext) return;

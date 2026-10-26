@@ -8,6 +8,11 @@ import { viewDataAtom, viewQueryAtom, viewDataFetchingAtom } from "../ViewContex
 import ViewTableRow from "./ViewTableRow";
 import { countSyntheticColumns } from "./viewColumnComponents";
 import { useViewSelection } from "../viewSelection/useViewSelection";
+import { getHid } from "../../../utils/helper";
+
+/**
+ * @file Body of the table view: one row per item.
+ */
 
 type Props = {
     table: IViewTable;
@@ -48,7 +53,7 @@ export default function ViewTableBody(props: Props) {
                 return <ViewTableRow
                     {...props}
                     row={row}
-                    key={row._hid.toString()}
+                    key={getHid(row._hid)}
                 />
             })}
         </TableBody>

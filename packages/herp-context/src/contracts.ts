@@ -1,19 +1,22 @@
 import { defineContext } from './registry.js';
 
 /**
- * The code-origin contracts that wrap today's context keys. Importing any of
+ * @file The code-origin contracts that wrap today's context keys. Importing any of
  * these named consts registers its definition (via `defineContext`), so the
  * registry is populated by use — no side-effect-only import required.
  */
 
-/** The authenticated user, published at the app root. */
+/** The authenticated user, published at the app root. Client-owned like
+ *  `currentTenant`: the browser publishes it from its session and never uploads
+ *  it into the shared root document (an arriving server document must not wipe
+ *  it); the backend fills its own `currentUser` from the executing user. */
 export const currentUser = defineContext({
     key: 'currentUser',
     availability: 'root',
     schemaSource: 'static',
     valueSource: 'session',
     side: 'both',
-    synced: true,
+    synced: false,
     description: 'The authenticated user (reference + real name).',
 });
 

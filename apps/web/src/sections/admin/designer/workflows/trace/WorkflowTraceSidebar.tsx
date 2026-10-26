@@ -1,10 +1,25 @@
-import type { IWorkflowNodeRun } from '../workflowTypes';
-import { Box, Button, Chip, Divider, Typography } from '@mui/material';
+import type { IWorkflowJobRecord, IWorkflowNodeRun } from '../workflowTypes';
+import { Alert, Box, Button, Chip, Divider, Typography } from '@mui/material';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import T from '../../../../../components/translation/Translation';
 import { useWorkflowDesignerActions, useWorkflowSelectedNode } from '../WorkflowDesignerContext';
 import { useWorkflowTrace } from './WorkflowTraceContext';
-import { RUN_STATUS_COLOR, formatDurationMs, runDurationMs } from './workflowTrace';
+import type { LeftoversCause } from './workflowTrace';
+import { RUN_STATUS_COLOR, formatDurationMs, hasUnresolvedLeftovers, jobLeftovers, runDurationMs } from './workflowTrace';
+import ResolveJobButton from './ResolveJobButton';
+
+/**
+ * @file Sidebar of the workflow designer's trace mode: the job summary (with the notice and
+ * resolve action of a run that left records behind — its undo failed, or it was cancelled or
+ * crashed after creating them) and the runs of the selected canvas node.
+ */
+
+/** The notice's explanation per cause of the leftovers. */
+const LEFTOVERS_NOTICE: Record<LeftoversCause, string> = {
+    undoFailed: 'Its undo failed: records this run created may still exist. Until it is resolved, the workflow cannot run again for the same record.',
+    cancelled: 'It was cancelled after creating records, which were not undone. Until it is resolved, the workflow cannot run again for the same record.',
+    crashed: 'It crashed after creating records, which were not undone. Until it is resolved, the workflow cannot run again for the same record.',
+};
 
 function JsonBlock({ label, value }: { label: string; value: unknown }) {
     return <Box sx={{ mt: 0.5 }}>
@@ -54,6 +69,33 @@ function NodeRunDetails({ run }: { run: IWorkflowNodeRun }) {
     </Box>;
 }
 
+/** A run that left records behind: why, what was left, and the admin's resolve action. */
+function LeftoversNotice({ job, onResolved }: { job: IWorkflowJobRecord; onResolved: () => void }) {
+    if (hasUnresolvedLeftovers(job)) {
+        const leftovers = jobLeftovers(job);
+        return <Alert severity="warning" sx={{ mt: 1 }}>
+            <T>{LEFTOVERS_NOTICE[leftovers.cause]}</T>
+            {leftovers.items.map((item, index) => (
+                <Typography key={index} variant="caption" component="div">
+                    {item.message ? `${item.nodeId}: ${item.message}` : item.nodeId}
+                </Typography>
+            ))}
+            {leftovers.omitted > 0 && (
+                <Typography variant="caption" component="div">… +{leftovers.omitted}</Typography>
+            )}
+            <Box sx={{ mt: 1 }}>
+                <ResolveJobButton jobId={job._id} onResolved={onResolved} />
+            </Box>
+        </Alert>;
+    }
+    if (job.compensationIncomplete && job.compensationResolvedAt) {
+        return <Typography variant="caption" color="text.secondary" component="div">
+            <T>Its leftovers were resolved</T> · {new Date(job.compensationResolvedAt).toLocaleString()}
+        </Typography>;
+    }
+    return null;
+}
+
 /**
  * Sidebar of the trace mode: job summary on top, then the runs of the
  * selected canvas node (loop children list one entry per iteration).
@@ -93,6 +135,7 @@ export default function WorkflowTraceSidebar() {
             {job?.error && (
                 <Typography variant="caption" color="error" component="div">{job.error}</Typography>
             )}
+            {job && <LeftoversNotice job={job} onResolved={trace.refresh} />}
         </Box>
 
         <Divider sx={{ my: 1.5 }} />

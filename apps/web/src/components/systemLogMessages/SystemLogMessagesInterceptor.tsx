@@ -4,6 +4,13 @@ import axios from 'axios';
 import { useSystemLogMessage } from './SystemLogMessagesContext';
 import { randomId } from './utils';
 import { t } from '../translation/Translation';
+import { isQuietError } from '../../utils/quietStatuses';
+import { serverErrorMessage } from '../../utils/serverErrorMessage';
+
+/**
+ * @file Axios response interceptor that turns server errors into system-log messages for the bar,
+ * except for cancelled requests, 401s, 404s and answers the request declared quiet.
+ */
 
 export default function SystemLogMessagesInterceptor() {
     const { addMessage } = useSystemLogMessage();
@@ -29,6 +36,12 @@ export default function SystemLogMessagesInterceptor() {
                     return Promise.reject(error);
                 }
 
+                // Skip answers the request declared quiet (quietStatuses), e.g. the expected 403 of a
+                // structure read a widget makes on the side: the widget degrades in place.
+                if (isQuietError(error)) {
+                    return Promise.reject(error);
+                }
+
                 const responseData = error?.response?.data;
 
                 // Respect the backend's readableOnUi across all statuses (incl. 5xx): the server
@@ -37,14 +50,10 @@ export default function SystemLogMessagesInterceptor() {
                 // endpoint can deliberately silence an expected condition with readableOnUi:false.
                 const readableOnUi = responseData?.readableOnUi ?? true;
                 const category = responseData?.category ?? "administration";
-                // Translate once here (the bar renders raw). A ValidationError composes its
-                // message from errorText + field path + schema name — only the errorText is
-                // a reusable UI string; the composed text would land in untranslated per path.
-                const errorText = typeof responseData?.errorText === "string" ? responseData.errorText : undefined;
-                const path = Array.isArray(responseData?.path) ? responseData.path.join(".") : undefined;
-                const message = category === "validation" && errorText
-                    ? `${t(errorText)}${path ? ` [${path}]` : ""}`
-                    : t(responseData?.message ?? error?.message ?? "An unknown error occurred");
+                // Translate once here (the bar renders raw), by the rule an inline display of the
+                // same refusal shares (serverErrorMessage): a ValidationError's errorText, never
+                // its message composed per path, which would land in untranslated per path.
+                const message = serverErrorMessage(error, t);
                 const variant = responseData?.variant ?? "error";
 
                 const logEntry: ISystemLogMessage = {

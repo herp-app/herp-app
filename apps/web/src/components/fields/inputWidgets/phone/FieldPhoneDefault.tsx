@@ -7,6 +7,11 @@ import { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import HtmlComment from '../../../../utils/HtmlComment';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Default input widget of a phone field.
+ */
 
 function FieldPhoneDefault(props: IFieldsInputWidgetProps<string, IFieldPhone, IFieldWidget<IValues>>) {
     const t = useT();
@@ -18,7 +23,7 @@ function FieldPhoneDefault(props: IFieldsInputWidgetProps<string, IFieldPhone, I
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldPhoneDefault" />
         <TextField
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             label={t(field.label)}
             required={!field.optional}
             disabled={isFieldInputDisabled(field, formConfiguration)}

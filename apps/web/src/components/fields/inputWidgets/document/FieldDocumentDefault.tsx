@@ -6,6 +6,12 @@ import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useResolvedLayout } from '../../../../sections/admin/designer/_shared/field/useResolved';
 import FieldFrame from '../../FieldFrame';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Default input widget of a document field: its sub-fields in a field frame, optionally laid out
+ * by a configured layout.
+ */
 
 interface IFieldDocumentDefaultConfiguration extends IValues {
     hideLabel?: boolean;
@@ -35,9 +41,7 @@ export default function FieldDocumentDefault (props: Props) {
     // Resolve the layout reference — may be a string HID or an already-populated object
     const wLayout = widget?.configuration?.layout;
     const layoutRef = wLayout?.layout;
-    const layoutHid = typeof layoutRef === 'string' ? layoutRef
-        : (typeof layoutRef === 'object' && layoutRef !== null && '_hid' in (layoutRef as any)) ? (layoutRef as any)._hid?.toString()
-        : undefined;
+    const layoutHid = getHid(layoutRef) || undefined;
     // First consult the designer's change-set / saved-snapshot for the
     // layout — newly forked custom layouts live there under a tempHid that
     // can't be fetched from the backend yet. Falls back to the API fetch

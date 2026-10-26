@@ -1,7 +1,7 @@
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import type { IWorkflowNode, IWorkflowTaskDisplayTarget } from "herp-types";
 import type Workflow from "../../Workflow.js";
-import { WORKFLOW_NODE_TYPES, WORKFLOW_TASK_DIALOG_SIZES, workflowTaskAcknowledgeButtons, workflowTaskDialogSize } from "herp-types";
+import { WORKFLOW_NODE_TYPES, WORKFLOW_TASK_DIALOG_SIZES, parseContentHid, workflowTaskAcknowledgeButtons, workflowTaskDialogSize } from "herp-types";
 import { WorkflowNodeType } from "../NodeType.js";
 import DisplayService from "../../../displays/DisplayService.js";
 import EntityService from "../../../entities/EntityService.js";
@@ -32,9 +32,7 @@ const NODE_LABEL = "Show information node";
 /** Bundle and entity name of a content hid (`Content__<bundle>__<entity>.<id>`); undefined for
  *  anything else. */
 function contentEntityRef(contentId: string): { bundle: string; entity: string } | undefined {
-    const parts = contentId.split(".")[0].split("__");
-    if (parts[0] !== "Content" || parts.length < 3 || !contentId.includes(".")) return undefined;
-    return { bundle: parts[1], entity: parts.slice(2).join("__") };
+    return contentId.includes(".") ? parseContentHid(contentId) : undefined;
 }
 
 /** The `contentId` input: a content hid string, or a populated record (`{_hid}`) a pill may

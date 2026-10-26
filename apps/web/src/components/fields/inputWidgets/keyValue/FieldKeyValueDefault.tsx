@@ -10,8 +10,12 @@ import T, { useT } from '../../../translation/Translation';
 import { useCallback, useMemo, useState } from 'react';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import HtmlComment from '../../../../utils/HtmlComment';
-import { capitalizeFirstLetter } from '../../../../utils/helper';
+import { capitalizeFirstLetter, getHid } from '../../../../utils/helper';
 import fieldInputWidgets from '../index';
+
+/**
+ * @file Default input widget of a key-value field: editable key/value rows.
+ */
 
 type KeyValueMap = { [key: string]: unknown };
 
@@ -118,7 +122,7 @@ function FieldKeyValueDefault(
         <>
             <HtmlComment text="Input Widget: FieldKeyValueDefault" />
             <OutlinedFieldset
-                id={field._hid?.toString()}
+                id={getHid(field._hid) || undefined}
                 error={errorShow && error ? true : false}
                 required={!field.optional}
                 label={!widget?.configuration?.hideLabel

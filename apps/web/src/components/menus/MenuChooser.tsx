@@ -25,6 +25,11 @@ import T, { useT } from '../translation/Translation';
 import { Modal } from '../../app/modal/Modal';
 import { getMenuTree, type IMenuTreeNode } from '../../sections/admin/designer/menus/menuTreeUtils';
 import MenuQuickCreate from '../../sections/admin/designer/menus/MenuQuickCreate';
+import { getHid } from '../../utils/helper';
+
+/**
+ * @file `MenuChooser`: modal menu picker that browses the personas' menu trees.
+ */
 
 /**
  * Reusable modal menu picker. Browses all personas' menu trees and lets the
@@ -216,7 +221,7 @@ export default function MenuChooser({
                     )}
                     {treesByPersona.map(({ persona, tree }) => (
                         <PersonaSection
-                            key={persona._hid.toString()}
+                            key={getHid(persona._hid)}
                             persona={persona}
                             tree={tree}
                             staged={staged}
@@ -294,7 +299,7 @@ function PersonaSection({
             <List dense disablePadding>
                 {tree.map((node) => (
                     <TreeRow
-                        key={node.menu._hid.toString()}
+                        key={getHid(node.menu._hid)}
                         node={node}
                         depth={0}
                         staged={staged}
@@ -320,7 +325,7 @@ function TreeRow({
 }) {
     const [expanded, setExpanded] = useState(true);
     const open = forceExpanded || expanded;
-    const hid = node.menu._hid.toString();
+    const hid = getHid(node.menu._hid);
     const isSelf = matches(node.menu);
     // Pull children up to keep the search match visible. A node is shown
     // when it matches or any descendant matches.
@@ -360,7 +365,7 @@ function TreeRow({
             </ListItemButton>
             {open && node.children.map((child) => (
                 <TreeRow
-                    key={child.menu._hid.toString()}
+                    key={getHid(child.menu._hid)}
                     node={child}
                     depth={depth + 1}
                     staged={staged}

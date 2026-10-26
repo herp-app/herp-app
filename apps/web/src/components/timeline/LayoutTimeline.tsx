@@ -16,6 +16,12 @@ import TimelineEntry from "./TimelineRows";
 import CommentInput from "./CommentInput";
 import TimelineSettings from "./TimelineSettings";
 import { timelineOrderAtom } from "../../app/AppContext";
+import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
+
+/**
+ * @file The timeline layout element: the aggregated, collapsible activity feed of the host record
+ * with its composer and actions, and the listeners that keep it live.
+ */
 
 /**
  * LayoutTimeline — aggregated activity feed for the open content document,
@@ -35,8 +41,12 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     // Reading order — one setting for every timeline (see TimelineSettings).
     const newestFirst = useAtomValue(timelineOrderAtom) === "newest-first";
 
+    // Without a host record (a create form) there is no feed: nothing to read the config and the
+    // target entity for. Both are structure reads on the side, quiet on 403.
+    const hasHost = isValidHid(parentHid);
     const { data: fetchedConfig } = useConfiguration<ITimeline>(
-        !configOverride && isValidHid(configurationId) ? `/timelines/${configurationId}` : undefined,
+        !configOverride && hasHost && isValidHid(configurationId) ? `/timelines/${configurationId}` : undefined,
+        QUIET_FORBIDDEN,
     );
     const config = configOverride ?? fetchedConfig;
     // Skip the network feed when a preview feed is supplied.
@@ -50,7 +60,7 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     // they are walked through the (deeply populated) entity schema.
     const t = useT();
     const targetHid = getHid(config?.target);
-    const { data: entity } = useConfiguration<IEntity>(isValidHid(targetHid) ? `/entities/${targetHid}` : undefined);
+    const { data: entity } = useConfiguration<IEntity>(hasHost && isValidHid(targetHid) ? `/entities/${targetHid}` : undefined, QUIET_FORBIDDEN);
     const resolveChange: ResolveChangeField = (path) => resolveChangeField(entity?.fields as ISchema | undefined, path, t);
 
     // Refresh when the open document changes (a version is written) or a comment
@@ -328,11 +338,13 @@ function TimelineActions({ actions, item }: { actions?: IMenu[]; item: IValues }
  *  Plug-in entries are separate documents, so their content events carry their
  *  own hid (not the parent's) and the parent-scoped listener misses them. This
  *  resolves the plug-in entity's bundle/name and subscribes to its content
- *  events (`["content", <bundle>, <entity>]`). Renders nothing. */
+ *  events (`["content", <bundle>, <entity>]`). Renders nothing. A source whose
+ *  entity the user holds no content right on (a quiet 403) is not in the feed
+ *  either: no subscription then. */
 function PluginChangeListener({ entityHid, onChange }: { entityHid: string; onChange: () => void }) {
-    const { data: entity } = useConfiguration<IEntity>(isValidHid(entityHid) ? `/entities/${entityHid}` : undefined);
+    const { data: entity } = useConfiguration<IEntity>(isValidHid(entityHid) ? `/entities/${entityHid}` : undefined, QUIET_FORBIDDEN);
     const bundleHid = entity ? getHid(entity.bundle) : "";
-    const { data: bundle } = useConfiguration<IBundle>(isValidHid(bundleHid) ? `/bundles/${bundleHid}` : undefined);
+    const { data: bundle } = useConfiguration<IBundle>(isValidHid(bundleHid) ? `/bundles/${bundleHid}` : undefined, QUIET_FORBIDDEN);
     const bundleName = bundle?.name ?? "";
     const entityName = entity?.name ?? "";
     useSystemEvents(["content", bundleName, entityName], ["create", "update", "delete"], () => {

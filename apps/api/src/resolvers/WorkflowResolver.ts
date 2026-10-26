@@ -25,6 +25,7 @@ import type { INodeTypeDescriptor } from "../system/workflows/engine/NodeType.js
 import type { IWorkflowJobRecord, JobStatus } from "../system/workflows/engine/types.js";
 import BundleService from "../system/bundles/BundleService.js";
 import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
+import SystemLogMessageService from "../system/systemLogMessages/SystemLogMessageService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import User from "../system/user/User.js";
 import EventLogResolver from "./EventLogResolver.js";
@@ -34,7 +35,9 @@ import EventLogResolver from "./EventLogResolver.js";
  * designer (with populated config widgets), and everything gated by the per-workflow execute
  * permission chain — starting a workflow (manual, menu, mobile and scan triggers; an unknown
  * workflow is a NotFoundError), joining a job's live document and listing the mobile trigger
- * cards of the phone app. The only place that registers execute permissions.
+ * cards of the phone app. The only place that registers execute permissions. Job administration
+ * (list, trace, cancel, resolving the leftovers of a failed undo) shares the Workflow
+ * permissions.
  */
 
 const WORKFLOW_SCHEMA = "Workflow";
@@ -280,7 +283,8 @@ class WorkflowResolver {
 
     // ── Job administration ─────────────────────────────────────────────
     // Jobs are runtime state of the admin-only workflow domain: reading
-    // shares the Workflow read permission, cancelling the update permission.
+    // shares the Workflow read permission, cancelling and resolving the
+    // update permission.
 
     /** The waitState correlation token is the resume gate — it must never
      *  leave the engine, not even towards admins reading job traces. Shared
@@ -323,6 +327,27 @@ class WorkflowResolver {
             }
         }
         return { cancelled };
+    }
+
+    /**
+     * An admin checked the records a job left behind when its undo failed
+     * (compensationIncomplete): the job stops blocking its once-per-record
+     * trigger. `resolved: false` when the job has nothing (left) to resolve.
+     */
+    public async resolveJob(user: User, id: string): Promise<{ resolved: boolean }> {
+        await this._checkConfig(user, "update");
+        const resolved = await JobStore.getInstance().resolveCompensation(id, user._hid.toString());
+        if (resolved) {
+            const job = await JobStore.getInstance().getById(id);
+            SystemLogMessageService.getInstance().log({
+                message: `Workflow "${job?.workflowName ?? ""}": the leftovers of job ${id} were resolved — the workflow can run again for its record`,
+                variant: "info",
+                source: "server",
+                details: `job ${id} resolved by ${user._hid.toString()}`,
+            });
+            if (job && JobDocumentService.getInstance().isObserved(id)) JobDocumentService.getInstance().publish(job);
+        }
+        return { resolved };
     }
 
     /**

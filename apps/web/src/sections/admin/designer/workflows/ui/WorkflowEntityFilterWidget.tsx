@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import type { FieldPath, IDataInputScope, IField, IFieldFilter, IFieldsInputWidgetProps, IFilter } from 'herp-types';
 import { useCallback, useMemo, useState } from 'react';
 import { Typography } from '@mui/material';
-import { isOperatorObject, parseWorkflowConditions } from 'herp-types';
+import { contentTypeOf, isOperatorObject, parseWorkflowConditions } from 'herp-types';
 import { stableStringify } from 'herp-types/utils';
 import FieldFilterChips from '../../../../../components/fields/inputWidgets/filter/FieldFilterChips';
 import FieldUnknownDefault from '../../../../../components/fields/inputWidgets/unknown/FieldUnknownDefault';
@@ -14,7 +14,7 @@ import { useNodeEdit } from './NodeEditContext';
 import { nodeTypeBehavior } from '../nodeTypeBehaviors';
 
 /**
- * Entity filter builder for the Fetch node's `filter` INPUT and the
+ * @file Entity filter builder for the Fetch node's `filter` INPUT and the
  * scheduled-query trigger's `conditions` CONFIG: both are herp content
  * filters over the node's configured entity, so they render through the
  * EXISTING filter machinery — this wrapper only adapts the context. It
@@ -46,7 +46,7 @@ export function entityFilterStorage(nodeTypeId: string | undefined): EntityFilte
 /** Content-type string of an entity — the `filterSchema` format the `filter`
  *  field type declares (see parseContentType in utils/helper). */
 export function entityContentType(bundle: string, entity: string): string {
-    return `Content__${bundle}__${entity}`;
+    return contentTypeOf(bundle, entity);
 }
 
 /** Logical group operators the FilterWidget represents natively as groups. */

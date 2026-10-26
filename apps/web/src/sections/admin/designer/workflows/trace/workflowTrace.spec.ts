@@ -2,10 +2,19 @@ import { describe, it, expect } from "vitest";
 import type { IWorkflowNodeRun } from "../workflowTypes";
 import {
     buildNodeTraceMap,
+    failedUndos,
     formatDurationMs,
+    hasUnresolvedLeftovers,
+    jobLeftovers,
     lastRunCanvasNodeId,
     runDurationMs,
 } from "./workflowTrace";
+
+/**
+ * @file Specs of the pure trace helpers: per-canvas-node aggregation (loop children, iterations),
+ * the execution frontier, durations and the leftovers of a job whose undo failed or that was
+ * cancelled or crashed after creating records.
+ */
 
 function run(nodeId: string, overrides: Partial<IWorkflowNodeRun> = {}): IWorkflowNodeRun {
     return {
@@ -92,5 +101,39 @@ describe("durations", () => {
         expect(formatDurationMs(2500)).toBe("2.5s");
         expect(formatDurationMs(200_000)).toBe("3m 20s");
         expect(formatDurationMs(3_840_000)).toBe("1h 4m");
+    });
+});
+
+describe("leftovers of a run that left records behind", () => {
+    it("are unresolved while the job is flagged and no admin resolved it", () => {
+        expect(hasUnresolvedLeftovers(undefined)).toBe(false);
+        expect(hasUnresolvedLeftovers({})).toBe(false);
+        expect(hasUnresolvedLeftovers({ compensationIncomplete: true })).toBe(true);
+        expect(hasUnresolvedLeftovers({ compensationIncomplete: true, compensationResolvedAt: "2026-10-25T10:00:00.000Z" })).toBe(false);
+    });
+
+    it("lists the undos that failed per run, in trace order", () => {
+        const at = "2026-10-25T10:00:00.000Z";
+        expect(failedUndos([
+            run("order", { logs: [{ level: "info", message: "compensated", at }] }),
+            childRun("line", "loop", 0, { logs: [{ level: "error", message: "compensation failed: no permission", at }] }),
+            run("dbg", { logs: [{ level: "info", message: "compensation failed: looks alike, but info", at }] }),
+        ])).toEqual([{ nodeId: "line", message: "no permission" }]);
+    });
+
+    it("names the cause and what remained: the failed undos, or the records of a cancelled or crashed run", () => {
+        const at = "2026-10-25T10:00:00.000Z";
+        const nodeRuns = [run("line", { logs: [{ level: "error", message: "compensation failed: no permission", at }] })];
+        expect(jobLeftovers({ nodeRuns })).toEqual({ cause: "undoFailed", items: [{ nodeId: "line", message: "no permission" }], omitted: 0 });
+        expect(jobLeftovers({
+            nodeRuns: [run("order"), run("gone")],
+            leftovers: { cause: "cancelled", effects: [{ nodeId: "order", target: "Content__a__orders.1" }, { nodeId: "gone" }], omitted: 3 },
+        })).toEqual({
+            cause: "cancelled",
+            items: [{ nodeId: "order", message: "Content__a__orders.1" }, { nodeId: "gone", message: "" }],
+            omitted: 3,
+        });
+        expect(jobLeftovers({ nodeRuns: [], leftovers: { cause: "crashed", effects: [{ nodeId: "order" }] } }))
+            .toEqual({ cause: "crashed", items: [{ nodeId: "order", message: "" }], omitted: 0 });
     });
 });

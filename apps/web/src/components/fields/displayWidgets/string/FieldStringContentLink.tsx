@@ -1,10 +1,16 @@
 import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
+import { parseContentHid } from 'herp-types';
 import { Link } from '@mui/material';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { getLabel } from '../../../../utils/helper';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import useTabNavigate from '../../../../app/tabs/useTabNavigate';
+
+/**
+ * @file Display widget `FieldStringContentLink`: a string holding a content hid, shown as a link to
+ * the record.
+ */
 
 interface IFieldStringContentLinkConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -32,11 +38,9 @@ function FieldStringContentLink(props: IFieldsDisplayWidgetProps<string, IFieldS
     const hid = value ? String(value) : '';
 
     // Parse the polymorphic hid prefix: `Content__<bundle>__<entity>.<oid>`.
-    const parts = hid.startsWith('Content__') && hid.includes('.') ? hid.split('__') : [];
-    const isContent = parts.length === 3;
-    const bundle = isContent ? parts[1] : undefined;
-    const entity = isContent ? parts[2].split('.')[0] : undefined;
-    const contentUrl = isContent ? `/content/${bundle}/${entity}/${hid}` : undefined;
+    const ref = hid.includes('.') ? parseContentHid(hid) : undefined;
+    const isContent = ref !== undefined;
+    const contentUrl = ref ? `/content/${ref.bundle}/${ref.entity}/${hid}` : undefined;
 
     const { data: content } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
 

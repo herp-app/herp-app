@@ -1,5 +1,10 @@
 import type User from "../src/system/user/User.js";
 
+/**
+ * @file Mock socket.io socket and server for namespace specs: handshake credentials, listeners,
+ * the middleware chain and what the server emits, plus socket.io's dispatch of an inbound event.
+ */
+
 type Handler = (...args: unknown[]) => unknown;
 type Middleware = (event: unknown[], next: () => void) => unknown;
 
@@ -44,6 +49,37 @@ export class MockSocket {
                 void middleware(event, resolve);
             });
         }
+    }
+
+    /**
+     * Delivers an inbound event as socket.io does: through the middleware registered at its
+     * arrival (all of them get the same event array), then a tick later to the listeners
+     * registered by then. An event without a listener is dropped. Resolves once the event was
+     * dispatched; never for an event a middleware holds.
+     */
+    public deliver(event: [string, ...unknown[]]): Promise<void> {
+        const chain = [...this._middleware];
+        return new Promise<void>((resolve) => {
+            const run = (index: number): void => {
+                if (index >= chain.length) {
+                    process.nextTick(() => {
+                        const [name, ...args] = event;
+                        for (const handler of this._handlers.get(name) ?? []) {
+                            void handler(...args);
+                        }
+                        resolve();
+                    });
+                    return;
+                }
+                void chain[index](event, () => run(index + 1));
+            };
+            run(0);
+        });
+    }
+
+    /** How many listeners the socket has for `event`. */
+    public listenerCount(event: string): number {
+        return this._handlers.get(event)?.length ?? 0;
     }
 
     public disconnect(): void {

@@ -13,6 +13,11 @@ import Axios from "axios";
 import Config from "../../../../Config";
 import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
+import { getHid } from "../../../../utils/helper";
+
+/**
+ * @file Create form for a Dashboard; opens the dashboard designer after save.
+ */
 
 /** Create form for a Dashboard. Loads the Dashboard schema from the API,
  *  hides fields that are auto-supplied (`_hid`, `type`, `layouts`), and
@@ -59,7 +64,7 @@ export default function DashboardCreateForm() {
                             // Pass the new dashboard as `item` so useTabNavigate sets the contentId
                             // synchronously with the navigation (calling `go(menu)` without an item
                             // would `clearContentId` first and the bridge would re-sync to undefined).
-                            go(getAdminMenu("dashboardDesigner"), { _hid: newDashboard.data._hid.toString() });
+                            go(getAdminMenu("dashboardDesigner"), { _hid: getHid(newDashboard.data._hid) });
                         }
                     } catch (e) {
                         console.log("Error creating a dashboard", values);

@@ -1,7 +1,7 @@
 import type { Edge, Node } from 'reactflow';
 import type { IField, IFieldDocument, ISchema } from 'herp-types';
 import type { WorkflowNodeData } from './workflowTypes';
-import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
+import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, contentTypeOf, parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import {
     contentReferenceBinding,
     elementFieldOf,
@@ -46,7 +46,7 @@ function documentField(nodeId: string, name: string, label: string, fields: ISch
  *  accept it through the picker's compatibility gate. */
 function hidField(binding: { bundle: string; entity: string }): IField {
     return syntheticField(`workflowDesignerContext.content.${binding.bundle}.${binding.entity}._hid`, '_hid', 'hid', 'Hid', {
-        idType: `Content__${binding.bundle}__${binding.entity}`,
+        idType: contentTypeOf(binding.bundle, binding.entity),
     });
 }
 
@@ -119,6 +119,33 @@ function contentOutputResolver(node: Pick<Node<WorkflowNodeData>, 'id' | 'data'>
     return fields ? { content: documentField(node.id, 'content', 'Content', fields) } : undefined;
 }
 
+/** The entity fields a clone carries (api cloneContentValues): no backwards references (resolved
+ *  at read time, never stored) and no non-optional serials or hids (the create path assigns
+ *  them anew). */
+function cloneCarriedFields(fields: ISchema): ISchema {
+    const out: ISchema = {};
+    for (const [name, field] of Object.entries(fields)) {
+        if (!field || typeof field !== 'object') continue;
+        if (field.fieldType === 'referenceBackwards') continue;
+        if ((field.fieldType === 'serial' || field.fieldType === 'hid') && field.optional !== true) continue;
+        out[name] = field;
+    }
+    return out;
+}
+
+/** Clone: `content` carries the entity's fields WITHOUT the record `_hid`, system fields and
+ *  what the create path assigns (the clone drops them — the record a Create node saves gets its
+ *  own), `source` the original record's shape. */
+function cloneOutputResolver(node: Pick<Node<WorkflowNodeData>, 'id' | 'data'>, helpers: IOutputResolverHelpers): ISchema | undefined {
+    const binding = entityBindingOf(node);
+    const fields = binding ? helpers.entitySchemas[`${binding.bundle}/${binding.entity}`] : undefined;
+    if (!binding || !fields || Object.keys(fields).length === 0) return undefined;
+    return {
+        content: documentField(node.id, 'content', 'Clone', cloneCarriedFields(fields)),
+        source: documentField(node.id, 'source', 'Source', contentFields(fields, binding)),
+    };
+}
+
 /**
  * Design-time output-schema resolvers by node type: each returns the fields
  * to merge OVER the descriptor's declared output schema (undefined = nothing
@@ -129,6 +156,8 @@ const NODE_OUTPUT_RESOLVERS: Record<string, (node: Pick<Node<WorkflowNodeData>, 
     [WORKFLOW_NODE_TYPES.fetch]: contentOutputResolver,
     [WORKFLOW_NODE_TYPES.create]: contentOutputResolver,
     [WORKFLOW_NODE_TYPES.update]: contentOutputResolver,
+    // Clone: `content` is the new record's values, `source` the original.
+    [WORKFLOW_NODE_TYPES.clone]: cloneOutputResolver,
     // Fetch list: `items` becomes a list of entity documents.
     [WORKFLOW_NODE_TYPES.fetchList]: (node, helpers) => {
         const fields = boundEntityFields(node, helpers);

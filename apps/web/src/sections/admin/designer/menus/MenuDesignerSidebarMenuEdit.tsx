@@ -5,6 +5,11 @@ import type { FormActionRef, FormError } from '../../../../components/forms/Form
 import Form from '../../../../components/forms/Form';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Menu designer sidebar that edits the selected menu.
+ */
 
 export default function MenuDesignerSidebarMenuEdit() {
     const { menus, selectedMenuId, menuSchema, menuErrors, newMenuIds } = useMenuDesignerState();
@@ -12,7 +17,7 @@ export default function MenuDesignerSidebarMenuEdit() {
     const actionRef = useRef<FormActionRef>(null);
 
     const menu = menus.find(m => m._hid === selectedMenuId);
-    const menuHid = menu?._hid?.toString() ?? null;
+    const menuHid = getHid(menu?._hid) || null;
 
     const handleErrors = useCallback((errors: FormError[]) => {
         if (!menuHid) return;
@@ -67,7 +72,7 @@ export default function MenuDesignerSidebarMenuEdit() {
         const { _hid, ...updates } = changedValues;
         dispatch({
             type: "MENU_UPDATE",
-            id: menu._hid.toString(),
+            id: getHid(menu._hid),
             menu: updates as Partial<IMenu>,
         });
     };
@@ -78,7 +83,7 @@ export default function MenuDesignerSidebarMenuEdit() {
                 <T>Menu Item Settings</T>
             </Typography>
             <Form
-                key={menu._hid.toString()}
+                key={getHid(menu._hid)}
                 schema={schemaForForm}
                 name="menuEdit"
                 hid={menu._hid}

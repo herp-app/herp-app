@@ -4,6 +4,11 @@ import FilterService from "../filters/FilterService.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { VersionAction } from "./buildVersionValues.js";
 
+/**
+ * @file The full-snapshot store of record versions, on the versions database: writes a snapshot per
+ * versioned save and reads them back for reconstruction.
+ */
+
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /** Collection name for full snapshots; lives on the versions store. */
@@ -57,7 +62,9 @@ class VersionSnapshotService {
 
     /** Register the snapshot collection on the versions store. */
     public async init(): Promise<void> {
-        await MongoAdapter.getInstance().createSchema(SNAPSHOT_COLLECTION, this._schema, "versions");
+        // No full-text index: nobody searches snapshots, and it would index every string of the
+        // whole serialized record on every save.
+        await MongoAdapter.getInstance().createSchema(SNAPSHOT_COLLECTION, this._schema, "versions", { textIndex: false });
     }
 
     /** Persist one full snapshot to the versions store. */

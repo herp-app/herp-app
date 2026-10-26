@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import useSystemEvents from "../utils/socket/useSystemEvents";
+import { parseContentHid } from "herp-types";
 
 /**
  * @file `useLiveQueryRefresh`: refetches react-query data when the server announces content or
@@ -20,11 +21,10 @@ export default function useLiveQueryRefresh(): void {
     // When content updates from backend, clear all queries from cache with the url of the content
     // Consider: This handles not a reload when the contend appears inside a listing of a view. Each view must handle this by its own.
     useSystemEvents(["content"], ["update"], (updateEvent) => {
-        if (!updateEvent.payload?.content || !updateEvent.payload.content.startsWith("Content__")) return;
-        const [, bundle, entity] = updateEvent.payload.content.split(".")[0].split("__");
-        if (!bundle || !entity) return;
+        const ref = updateEvent.payload?.content ? parseContentHid(updateEvent.payload.content) : undefined;
+        if (!ref?.bundle || !ref.entity) return;
 
-        const queryKey = [`/content/${bundle}/${entity}/${updateEvent.id}`];
+        const queryKey = [`/content/${ref.bundle}/${ref.entity}/${updateEvent.id}`];
         queryClient.refetchQueries({ queryKey, exact: false });
     });
 

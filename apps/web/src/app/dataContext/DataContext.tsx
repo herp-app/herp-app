@@ -9,7 +9,9 @@ import { useSharedDocument } from '../../utils/useSharedDocument';
 /**
  * @file DataContext: a chain of scoped key/value data instances (root, tab, form, record) that
  * pills and expressions read through `{{context(...)}}`. Only root and shared providers sync their
- * document over `/context/<name>`; every other provider stays local and opens no socket.
+ * document over `/context/<name>`; every other provider stays local and opens no socket. Keys
+ * whose contract is `synced: false` (e.g. `currentUser`, `currentTenant`) are client-owned: they
+ * never reach the shared document and survive every document the server sends.
  */
 
 // ===== Types =====
@@ -43,6 +45,12 @@ function generateToken(n: number = 32): string {
         token += chars[Math.floor(Math.random() * chars.length)];
     }
     return token;
+}
+
+/** The part of a context's data that replicates to the shared document: every key except the
+ *  client-owned ones (contract `synced: false`). */
+function syncableData(data: IDataContextInstance['data']): IDataContextInstance['data'] {
+    return Object.fromEntries(Object.entries(data).filter(([key]) => getContract(key)?.synced !== false));
 }
 
 // ===== Internal action atoms (write-only, take instanceId via args) =====
@@ -401,13 +409,17 @@ function DataContextInit(props: DataContextProviderProps & { instanceId: string 
 
     // SharedDocument sync — only for root/shared providers. A non-synced provider opens no
     // socket at all (an undefined namespace would otherwise fall back to the default "/" socket).
+    // The default document (the room's seed) holds only the syncable initial data: seeded with
+    // client-owned keys, the first local push would be a patch removing them again — sent right
+    // at start-up, before the server joined the room, where it is dropped.
+    const defaultData = useMemo(() => syncableData(props.initialData ?? {}), [props.initialData]);
     const { document: syncedDocument, updateDocument } = useSharedDocument<IDataContextState>({
         enabled: Boolean(shouldSync),
         namespace: shouldSync ? `/context/${props.contextName}` : undefined,
         defaultDocument: shouldSync ? {
             _hid: transferId.current,
             owner: user,
-            data: props.initialData ?? {},
+            data: defaultData,
             root: props.root ?? false,
         } : undefined,
     });
@@ -430,10 +442,12 @@ function DataContextInit(props: DataContextProviderProps & { instanceId: string 
 
     // Server → Client: apply server document changes to local instance.
     // Keys whose contract says their values do NOT replicate (`synced: false`,
-    // e.g. `currentTenant`) are client-owned — an arriving shared document must
-    // never delete them. Without this, a publisher that just wrote such a key
-    // loses it the moment a document that predates the write lands, and every
-    // expression referencing it resolves to undefined.
+    // e.g. `currentUser`, `currentTenant`) are client-owned — an arriving shared
+    // document must never delete them. Without this, a publisher that just wrote
+    // such a key loses it the moment a document that predates the write lands
+    // (the start-up `document-init`, a `sync-2`), and every expression
+    // referencing it resolves to its fallback. Publishers write once per value,
+    // so nothing would restore it.
     useEffect(() => {
         if (!shouldSync || !syncedDocument?.data) return;
         if (syncedDocument.data === lastServerDataRef.current) return;
@@ -458,18 +472,18 @@ function DataContextInit(props: DataContextProviderProps & { instanceId: string 
         if (!shouldSync || !updateDocument || !instanceData) return;
         // Skip if this change originated from server
         if (instanceData === lastServerDataRef.current) return;
-        // Client-owned keys (contract `synced: false`, e.g. `currentTenant`)
-        // must never reach the shared document: their contract says the backend
-        // never receives them, and once uploaded they exist in the server copy
-        // — so the preservation guard above (`!(key in syncedDocument.data)`)
-        // stops firing and a stale arriving document rewinds a fresh publish
-        // (e.g. a just-switched tenant). Filtering keeps them local-only, which
-        // keeps the guard protecting them forever.
-        const syncableData = Object.fromEntries(
-            Object.entries(instanceData).filter(([key]) => getContract(key)?.synced !== false),
-        );
+        // Client-owned keys (contract `synced: false`, e.g. `currentUser`,
+        // `currentTenant`) must never reach the shared document: their contract
+        // says the backend never receives them, and once uploaded they exist in
+        // the server copy — so the preservation guard above
+        // (`!(key in syncedDocument.data)`) stops firing and a stale arriving
+        // document rewinds a fresh publish (e.g. a just-switched tenant).
+        // Filtering keeps them local-only, which keeps the guard protecting them
+        // forever — also against an upload the server dropped (a patch sent
+        // before it joined the room).
+        const next = syncableData(instanceData);
         updateDocument((doc) => {
-            doc.data = syncableData;
+            doc.data = next;
         });
     }, [instanceData, shouldSync, updateDocument]);
 

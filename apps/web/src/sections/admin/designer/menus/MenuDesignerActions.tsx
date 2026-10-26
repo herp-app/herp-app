@@ -4,6 +4,11 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Icon from '../../../../ui/Icon';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Menu designer list of the actions of the selected menu.
+ */
 
 export default function MenuDesignerActions() {
     const { menus, selectedMenuId } = useMenuDesignerState();
@@ -46,7 +51,7 @@ export default function MenuDesignerActions() {
 function ActionItem({ action }: { action: IMenu }) {
     const { selectedMenuId } = useMenuDesignerState();
     const dispatch = useMenuDesignerDispatch();
-    const hid = action._hid.toString();
+    const hid = getHid(action._hid);
 
     return (
         <ListItemButton

@@ -107,7 +107,7 @@ export default function useTabNavigate() {
                     menuHid: menu._hid,
                     push: shouldPush,
                     currentResolvedLabel: shouldPush ? rawTab?.label : undefined,
-                    personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
+                    personaHid: opts?.personaHid ?? (getHid(activePersona?._hid) || undefined),
                 });
             });
             return;
@@ -142,7 +142,7 @@ export default function useTabNavigate() {
                     menuHid: menu._hid,
                     push: shouldPush,
                     currentResolvedLabel: shouldPush ? rawTab?.label : undefined,
-                    personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
+                    personaHid: opts?.personaHid ?? (getHid(activePersona?._hid) || undefined),
                 });
             });
             return;
@@ -173,13 +173,13 @@ export default function useTabNavigate() {
                     type: "TAB_NAVIGATE",
                     action,
                     menuHid: menu._hid,
-                    contentId: item?._hid.toString(),
+                    contentId: getHid(item?._hid) || undefined,
                     push: shouldPush,
                     currentResolvedLabel: shouldPush ? rawTab?.label : undefined,
                     // Caller-provided override wins over the live atom read —
                     // PersonaSwitcher needs this because persistPersona's atom
                     // update isn't visible yet inside the same event handler.
-                    personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
+                    personaHid: opts?.personaHid ?? (getHid(activePersona?._hid) || undefined),
                 });
             });
             return;
@@ -217,7 +217,7 @@ export default function useTabNavigate() {
 
         // Deep-links always open in a NEW tab so they never replace (and
         // menu-less-ify) whatever the user currently has active.
-        const personaHid = activePersona?._hid?.toString();
+        const personaHid = getHid(activePersona?._hid) || undefined;
 
         // 1. Explicit default menu — full navigation context.
         const defaultMenuHid = entity?.defaultMenu ? getHid(entity.defaultMenu) : "";
@@ -366,8 +366,8 @@ export default function useTabNavigate() {
             type: "TAB_OPEN",
             action: cloneAction(menu),
             menuHid: menu._hid,
-            contentId: opts?.item?._hid?.toString(),
-            personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
+            contentId: getHid(opts?.item?._hid) || undefined,
+            personaHid: opts?.personaHid ?? (getHid(activePersona?._hid) || undefined),
             focus: opts?.focus,
         });
     };
@@ -381,8 +381,8 @@ export default function useTabNavigate() {
             type: "TAB_OPEN_IN_SPLIT",
             action: cloneAction(menu),
             menuHid: menu._hid,
-            contentId: opts?.item?._hid?.toString(),
-            personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
+            contentId: getHid(opts?.item?._hid) || undefined,
+            personaHid: opts?.personaHid ?? (getHid(activePersona?._hid) || undefined),
             focus: opts?.focus,
         });
     };

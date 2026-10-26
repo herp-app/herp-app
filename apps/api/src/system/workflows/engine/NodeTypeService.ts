@@ -12,6 +12,7 @@ import { LogMessageNode } from "./nodes/LogMessageNode.js";
 import { FetchNode } from "./nodes/FetchNode.js";
 import { FetchListNode } from "./nodes/FetchListNode.js";
 import { CreateContentNode } from "./nodes/CreateContentNode.js";
+import { CloneContentNode } from "./nodes/CloneContentNode.js";
 import { UpdateContentNode } from "./nodes/UpdateContentNode.js";
 import { DeleteContentNode } from "./nodes/DeleteContentNode.js";
 import { AddAssetNode } from "./nodes/AddAssetNode.js";
@@ -81,6 +82,7 @@ class NodeTypeService {
             new FetchListNode(),
             new SearchContentNode(),
             new CreateContentNode(),
+            new CloneContentNode(),
             new UpdateContentNode(),
             new DeleteContentNode(),
             new AddAssetNode(),

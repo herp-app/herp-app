@@ -1,5 +1,7 @@
+import { parseContentHid as parseHid } from "herp-types";
+
 /**
- * Pure helpers of the workflow menu-action button — the entity-gate check
+ * @file Pure helpers of the workflow menu-action button — the entity-gate check
  * against the hid of the record in the button's data context.
  */
 
@@ -10,10 +12,7 @@ export interface IWorkflowTriggerGate {
 
 /** Bundle/entity names encoded in a content hid ("Content__<b>__<e>.<id>"). */
 export function parseContentHid(contentId: string | undefined): { bundle: string; entity: string } | undefined {
-    if (!contentId) return undefined;
-    const parts = contentId.split(".")[0].split("__");
-    if (parts.length !== 3 || parts[0] !== "Content") return undefined;
-    return { bundle: parts[1], entity: parts[2] };
+    return contentId ? parseHid(contentId) : undefined;
 }
 
 /**

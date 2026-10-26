@@ -1,15 +1,22 @@
 import type { DisplayLabelMode, IDisplay, IEntity, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import { Skeleton, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import useContentById, { isNotFoundError } from '../../../../utils/useContentById';
+import { QUIET_FORBIDDEN } from '../../../../utils/quietStatuses';
 import T from '../../../translation/Translation';
 import { useAtomValue } from 'jotai';
 import { displayStateAtom } from '../../../displays/DisplayContext';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+
+/**
+ * @file Display widget `FieldReferenceContent`: renders the referenced document inside the current
+ * display, with the layouts of a configured display.
+ */
 
 interface IFieldReferenceDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -19,8 +26,12 @@ interface IFieldReferenceDisplayWidgetConfiguration extends IValues {
 function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReference, IFieldWidget<IFieldReferenceDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const [reference, setReference] = useState<IValues | undefined>(typeof value === 'string' ? undefined : value);
-    const [, bundle, entityName] = field.reference.type.split('__');
-    const { data: entity } = useConfiguration<IEntity>(`/entities/${bundle}/${entityName}`);
+    const referenceRef = parseContentType(field.reference.type);
+    // The referenced entity's fields lay the document out: read only for a filled field.
+    const { data: entity, error: entityError } = useConfiguration<IEntity>(
+        value && referenceRef ? `/entities/${referenceRef.bundle}/${referenceRef.entity}` : undefined,
+        QUIET_FORBIDDEN,
+    );
     const { data: content, error: contentError } = useContentById(value && typeof value === 'string' ? getHid(value) : undefined, undefined, { staleTime: 1000 * 60 * 5 });
     const { layouts: ambientLayouts } = useAtomValue(displayStateAtom);
     // Prefer the layouts of the display chosen in THIS widget's config —
@@ -43,11 +54,14 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
     const embeddedLayouts = configuredDisplay && typeof configuredDisplay === 'object'
         ? (configuredDisplay as { layouts?: typeof ambientLayouts }).layouts
         : undefined;
-    // Skip the fetch when we already have the populated object's layouts.
+    // Skip the fetch when we already have the populated object's layouts, and for an empty field
+    // (nothing to lay out). The display of the referenced entity is a structure read on the side:
+    // quiet on 403, the ambient layouts stand in.
     const { data: fetchedDisplay } = useConfiguration<IDisplay>(
-        configuredDisplayHid && !embeddedLayouts
+        value && configuredDisplayHid && !embeddedLayouts
             ? `/displays/${configuredDisplayHid}`
             : undefined,
+        QUIET_FORBIDDEN,
     );
     const configuredLayouts = embeddedLayouts ?? fetchedDisplay?.layouts;
     const layouts = configuredLayouts ?? ambientLayouts;
@@ -72,6 +86,17 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
                 <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
                     <Typography variant="body2" color="warning.main"><T>The referenced record no longer exists.</T></Typography>
                 </FieldDisplayLabel>
+            </div>
+        );
+    }
+
+    // Without the entity's fields (no content right on it) there is nothing to lay out: the
+    // field shows as empty instead of loading forever.
+    if (hasValue && !entity && entityError) {
+        return (
+            <div>
+                <HtmlComment text="Display Widget: FieldReferenceContent " />
+                <FieldDisplayLabel field={field} hasValue={false} mode={labelMode}>{null}</FieldDisplayLabel>
             </div>
         );
     }

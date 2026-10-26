@@ -6,10 +6,14 @@ import React from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
-import { isOfType } from '../../../../utils/helper';
+import { isOfType, getHid } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import HtmlComment from '../../../../utils/HtmlComment';
 import DataInput from '../../dataInputField/DataInput';
+
+/**
+ * @file Default input widget of a string field.
+ */
 
 export interface IFieldStringDefaultConfiguration extends IValues {
     hideLabel?: boolean;
@@ -98,7 +102,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldStringDefault" />
         <TextField
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             label={hideLabel ? null : t(field.label)}
             required={!field.optional}
             disabled={disabled}

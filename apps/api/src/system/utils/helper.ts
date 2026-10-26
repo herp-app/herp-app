@@ -5,6 +5,13 @@ import { getServerConfigs } from "../../serverconfig/index.js";
 import HerpId from "./idProvider/IdProvider.js";
 import _ from 'lodash';
 import {createHash} from "crypto";
+import { getHid } from "herp-types";
+
+/**
+ * @file Shared api helpers: console logging, hid extraction (`getHid` from the herp-types hid
+ * module, `hidOf` for the api's `HerpId` class), query composition, type checks, deep omit and
+ * hashing.
+ */
 
 // Console logging
 export const consoleLog = function(...args: any[]) {
@@ -32,7 +39,7 @@ export const consoleWarn = function(...args: any[]) {
 
 /**
  * Extract a bare hid string from a hid-value, whatever shape it arrives in
- * (mirrors the web `getHid`):
+ * (the herp-types hid module's `getHid`, shared with the web):
  *   - bare hid string (`"Menu.xxx"`)
  *   - populated IValues with `_hid: "Menu.xxx"`
  *   - populated IValues whose `_hid` is itself a wrapper (recurses)
@@ -41,17 +48,7 @@ export const consoleWarn = function(...args: any[]) {
  * numbers) — guard with `getHid(x) || undefined` when "no hid" must be
  * distinguished from an empty string.
  */
-export function getHid(object: unknown): string {
-    if (object === null || object === undefined) return "";
-    if (typeof object === "string") return object;
-    if (typeof object !== "object") return "";
-    const obj = object as { _hid?: unknown };
-    if (obj._hid !== undefined && obj._hid !== object) {
-        const nested = getHid(obj._hid);
-        if (nested) return nested;
-    }
-    return "";
-}
+export { getHid };
 
 /**
  * The plain hid of a reference in any of its shapes: a hid string, a HerpId (a user's own `_hid`)
@@ -60,6 +57,12 @@ export function getHid(object: unknown): string {
 export function hidOf(value: unknown): string {
     if (value instanceof HerpId) {
         return value.toString();
+    }
+    // A populated record or a BaseCollection carries its hid in `_hid`, possibly as a HerpId,
+    // which getHid does not know: unwrap here so the HerpId case applies at every level.
+    const nested = value !== null && typeof value === "object" ? (value as { _hid?: unknown })._hid : undefined;
+    if (nested !== undefined && nested !== value) {
+        return hidOf(nested);
     }
     return getHid(value);
 }

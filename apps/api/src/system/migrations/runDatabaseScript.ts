@@ -1,6 +1,12 @@
 import type Mongoose from "mongoose";
 import { pathToFileURL } from "node:url";
 import MongoAdapter from "../../adapters/MongoAdapter.js";
+import CounterService, { type ICounterScriptApi } from "../counters/CounterService.js";
+
+/**
+ * @file Runs a data migration's `databaseScript` module with the main database, the native handles
+ * of the other stores and the core helpers a script may use instead of importing core code.
+ */
 
 /** The native store handles a `databaseScript` receives next to the main database. */
 export interface IDatabaseScriptStores {
@@ -8,12 +14,19 @@ export interface IDatabaseScriptStores {
     versions?: Mongoose.mongo.Db;
 }
 
-type DatabaseScript = (db: Mongoose.mongo.Db, stores: IDatabaseScriptStores) => Promise<unknown>;
+/** The core apis a `databaseScript` receives as its third argument. */
+export interface IDatabaseScriptHelpers {
+    /** The counters behind `{{index(…)}}` (draw, read, set, raise). */
+    counters: ICounterScriptApi;
+}
+
+type DatabaseScript = (db: Mongoose.mongo.Db, stores: IDatabaseScriptStores, helpers: IDatabaseScriptHelpers) => Promise<unknown>;
 
 /**
  * Runs a `databaseScript` module (see MongoMigrationAdapter.databaseScript): imports the file and
- * awaits its default export with the main database and the native handles of the other stores. The
- * stores are built here, in one place, so every caller hands a script the same contract.
+ * awaits its default export with the main database, the native handles of the other stores and
+ * the core helpers. They are built here, in one place, so every caller hands a script the same
+ * contract.
  *
  * @param scriptPath the resolved path of the script file
  * @param db the main database
@@ -31,5 +44,6 @@ export async function runDatabaseScript(scriptPath: string, db: Mongoose.mongo.D
     // Typed explicitly: a value narrowed to Function would return `any` when called.
     const script = module.default as DatabaseScript;
     const stores: IDatabaseScriptStores = { versions: MongoAdapter.getInstance().getNativeDb("versions") };
-    return await script(db, stores);
+    const helpers: IDatabaseScriptHelpers = { counters: CounterService.getInstance().scriptApi() };
+    return await script(db, stores, helpers);
 }

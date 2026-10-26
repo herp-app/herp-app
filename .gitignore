@@ -10,6 +10,8 @@
 # …but the source folder of the same name is code, not app data. Without this every new file in it
 # is silently ignored — `git add -A` skips it and only a force-add gets it in.
 !/apps/api/src/system/configurations/*
+# Same for api source folders named configuration (e.g. system/apps/configuration): code, not app data.
+!/apps/api/src/**/configuration/*
 # Integrator sync definitions (yml tables + value functions) are authored configuration, not
 # runtime app data — keep them versioned. Credentials (config.json), the hash DB and run
 # reports in the same folder stay ignored.

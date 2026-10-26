@@ -12,6 +12,11 @@ import { useCallback } from 'react';
 import { useMemo } from 'react';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { styled } from "@mui/material/styles";
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Input widget of a multiple field that lays its items out in one line.
+ */
 
 
 const FieldBox = styled(Box)(({theme}) => ({
@@ -109,7 +114,7 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
 
 
     return <OutlinedFieldset
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}
             label={overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>}

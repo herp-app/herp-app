@@ -3,6 +3,7 @@ import type { OwnAction } from "herp-types/utils";
 import {
     IDENTITY_PERMISSION_SCHEMA,
     OWN_ACTIONS,
+    grantSchemaCovers,
     isAdministratorEntry,
     isAdministratorGrant,
     isIdentityEntry,
@@ -10,6 +11,13 @@ import {
     ownActionOf,
     specialFlagSchema,
 } from "herp-types/utils";
+
+/**
+ * @file Pure model of the role editor's permission matrix: rows from the registered permission
+ * catalogue, the state of each cell for a role's permission list as the core's PermissionChecker
+ * reads it (a grant covers its schema and the schemas below it by whole `__` segment), and the
+ * next permission list on a toggle.
+ */
 
 /** A role's permission item: stored documents carry a hid, ones added in the widget do not yet. */
 export interface IRolePermission {
@@ -32,8 +40,9 @@ export interface IRolePermission {
  * (bundle › entity) are the row's title. Field-restricted registrations
  * (`fields: [...]`) nest under the schema-level row of the same schema.
  *
- * PermissionChecker matches a role's schema as a prefix of the needed one, so
- * every level of a registered chain is grantable whether or not a resolver
+ * PermissionChecker matches a role's schema against the needed one by whole
+ * `__` segments (`grantSchemaCovers`), so every level of a registered chain
+ * is grantable whether or not a resolver
  * registered it: `Content__his__order` implies the rows `Content` and
  * `Content__his`. Missing levels are derived, with the union of the actions
  * below them. A `Special` flag and identity management (`System__identity`)
@@ -308,8 +317,9 @@ export function isDirectFor(permission: IRolePermission, row: IMatrixRow, filter
  * core, it ignores a filter stored on it. Any other `Special` permission is a
  * flag: it covers only the rows checked by the same flag name (the `Special`
  * row and the flat `Special__…` row of one override) and is never a pattern
- * for other schemas. Every other permission's schema is an unanchored regex
- * against the row's checked name; a field-restricted one only reaches rows
+ * for other schemas. Every other permission's schema covers the row's checked
+ * name and the names below it by whole `__` segment, a regex anchored alike
+ * (`grantSchemaCovers`); a field-restricted one only reaches rows
  * that share a field, and `all` covers every action. The administrator row
  * itself is held directly or not at all, and every other filtered permission
  * is conditional and never covers. The identity row follows the core's
@@ -329,7 +339,7 @@ function covers(permission: IRolePermission, row: IMatrixRow, actions: Array<str
     }
     let matches = false;
     try {
-        matches = new RegExp(permission.schema).test(checkedName(row));
+        matches = grantSchemaCovers(permission.schema, checkedName(row));
     } catch {
         return false;
     }

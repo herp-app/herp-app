@@ -1,5 +1,5 @@
 import _ from "lodash";
-import { hidType } from "herp-types";
+import { hidType, parseContentType } from "herp-types";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import type EventLog from "../system/eventLogs/EventLog.js";
 import type { IEventLog } from "../system/eventLogs/EventLog.js";
@@ -13,6 +13,11 @@ import type Role from "../system/user/Role.js";
 import type User from "../system/user/User.js";
 import { memoizePerKey } from "../system/utils/memoizePerKey.js";
 import { hidOf } from "../system/utils/helper.js";
+
+/**
+ * @file Delivery rules of the event bus: which user may hear of which event (content events by the
+ * read permission of the record's type and row, other sources by registered guards).
+ */
 
 /**
  * Whether a viewer may hear of a bus event of one source (its first source segment). A feature that
@@ -172,11 +177,11 @@ class EventLogResolver {
 
     /** Whether the audience may read a stored content record, by the read checker of the type its `_hid` names. */
     private _mayReadRecord(audience: IEventAudience, record: IValues): boolean {
-        const [root, bundleName, entityName] = hidType(hidOf(record._hid)).split("__");
-        if (root !== "Content" || !bundleName || !entityName) {
+        const ref = parseContentType(hidType(hidOf(record._hid)));
+        if (!ref?.bundle || !ref.entity) {
             return false;
         }
-        const reader = this._readerOf(audience, bundleName, entityName);
+        const reader = this._readerOf(audience, ref.bundle, ref.entity);
         return reader.hasAccess() === true && (reader.fullAccess === true || reader.hasAccessStrict(record));
     }
 

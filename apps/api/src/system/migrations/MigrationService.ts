@@ -15,6 +15,11 @@ import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
 import { isConfigOnlyMigration } from './migrationClassification.js';
 
+/**
+ * @file Runs the migrations of the configuration tree: every pending one at boot (on-demand ones
+ * excepted), one on an operator's request (runMigration), and the version bookkeeping.
+ */
+
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
 
@@ -92,8 +97,10 @@ class MigrationService {
         const allMigrations = await this._loader.loadMigrations(this._configurationsPath);
         consoleLog(`Found ${allMigrations.length} migration(s) on disk`);
 
-        // 3. Filter to pending only
-        const pendingMigrations = await this._tracker.filterPending(allMigrations);
+        // 3. Filter to pending only. An on-demand migration is never a boot's business — only
+        // runMigration runs it, when an operator asks.
+        const bootMigrations = allMigrations.filter((migration) => migration.onDemand !== true);
+        const pendingMigrations = await this._tracker.filterPending(bootMigrations);
 
         if (pendingMigrations.length === 0) {
             consoleLog('No pending migrations');

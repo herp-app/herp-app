@@ -5,7 +5,7 @@ import type { IMigration } from "herp-types";
 import type { SystemLogVariant } from "../systemLogMessages/SystemLogMessageError.js";
 import type { GuardedType } from "../permissions/guardedTypes.js";
 import { parseMigrations } from "herp-types/app";
-import { IDENTITY_PERMISSION_SCHEMA, isAdministratorEntry, isAdministratorGrant, isIdentityGrant } from "herp-types/utils";
+import { IDENTITY_PERMISSION_SCHEMA, grantSchemaCovers, isAdministratorEntry, isAdministratorGrant, isIdentityGrant } from "herp-types/utils";
 import MongoAdapter from "../../adapters/MongoAdapter.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { runDatabaseScript } from "../migrations/runDatabaseScript.js";
@@ -15,6 +15,12 @@ import { appMigrationKey } from "../apps/configuration/applyAppMigrations.js";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 import { GUARDED_TYPES } from "../permissions/guardedTypes.js";
 import { consoleError, consoleLog, consoleWarn } from "../utils/helper.js";
+
+/**
+ * @file Security reconciliation on a release's first normal boot: redacts credentials in the
+ * change history once more and writes the one-time security review of the installation's roles
+ * to the system log (see SecurityReconciliation).
+ */
 
 type Db = Mongoose.mongo.Db;
 
@@ -121,13 +127,13 @@ function idOf(reference: unknown): string {
     return raw.includes(".") ? raw.slice(raw.lastIndexOf(".") + 1) : raw;
 }
 
-/** The role editor documents `schema` as a regular expression, matched unanchored (PermissionChecker). */
+/** Whether a stored `schema` covers `target` as PermissionChecker reads it: by whole `__` segments, a regular expression anchored alike. */
 function schemaCovers(schema: unknown, target: string): boolean {
     if (typeof schema !== "string" || schema === "" || schema.startsWith("Special")) {
         return false;
     }
     try {
-        return new RegExp(schema).test(target);
+        return grantSchemaCovers(schema, target);
     } catch {
         return schema === target;
     }

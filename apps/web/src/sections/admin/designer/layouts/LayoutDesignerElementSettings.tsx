@@ -1,4 +1,5 @@
 import type { IEntity, ILayoutRegion, IVisibilityGroup, LayoutGapSize, LayoutLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues } from 'herp-types';
+import { contentTypeOf } from 'herp-types';
 import { Box, Button, Chip, IconButton, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import AddIcon from '@mui/icons-material/Add';
@@ -22,6 +23,11 @@ import {
     nextId,
 } from './LayoutDesignerContext';
 import _ from 'lodash';
+
+/**
+ * @file Settings sidebar of the layout designer: the settings of the selected region, slot, heading,
+ * tabs, fieldset or wrapper, and a node's visibility condition.
+ */
 
 const GAP_OPTIONS: LayoutGapSize[] = ['none', 'xs', 'sm', 'md', 'lg', 'xl'];
 const LAYOUT_OPTIONS: LayoutLayoutMode[] = ['stack', 'grid'];
@@ -502,7 +508,7 @@ function NodeVisibilitySection({ nodeId }: { nodeId: string | undefined }) {
     const contentType = useMemo<string | undefined>(() => {
         if (fixedContentType) return fixedContentType;
         if (!entity?.name || !entity?.bundle) return undefined;
-        return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
+        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
     }, [fixedContentType, entity]);
 
     if (!placer || !contentType || !nodeId) return null;

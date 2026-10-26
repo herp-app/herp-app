@@ -7,6 +7,7 @@ import {
 import CancelIcon from '@mui/icons-material/Cancel';
 import ErrorIcon from '@mui/icons-material/Error';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import WarningAmberIcon from '@mui/icons-material/WarningAmber';
 import Axios from 'axios';
 import { useSetAtom } from 'jotai';
 import Config from '../../../../../Config';
@@ -15,7 +16,14 @@ import { addNotificationAtom } from '../../../../../components/notifications/Not
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { useWorkflowDesignerActions, useWorkflowMeta } from '../WorkflowDesignerContext';
 import { isActiveJobStatus } from '../workflowTypes';
-import { formatDurationMs } from './workflowTrace';
+import { formatDurationMs, hasUnresolvedLeftovers } from './workflowTrace';
+import ResolveJobButton from './ResolveJobButton';
+
+/**
+ * @file The workflow designer's "Runs" tab: the jobs of the loaded workflow with status, cancel
+ * for active jobs and the resolve action for runs that left records behind (a failed undo, or
+ * cancelled or crashed after creating them).
+ */
 
 const STATUS_CHIP_COLOR: Record<WorkflowJobStatus, 'default' | 'info' | 'warning' | 'success' | 'error'> = {
     pending: 'default',
@@ -39,9 +47,11 @@ function jobDurationMs(job: IWorkflowJobRecord): number | undefined {
 /**
  * The "Runs" sidebar tab: jobs of the loaded workflow, newest first.
  * Selecting one enters trace mode (canvas overlay); active jobs can be
- * cancelled right here. The list itself is a one-shot fetch with a manual
- * refresh — LIVE updates happen per selected job via the SharedDocument
- * join in WorkflowTraceProvider.
+ * cancelled right here, and a run that left records behind (a failed undo,
+ * or cancelled or crashed after creating them) is marked and can be
+ * resolved. The list itself is a one-shot fetch with a
+ * manual refresh — LIVE updates happen per selected job via the
+ * SharedDocument join in WorkflowTraceProvider.
  */
 export default function WorkflowRunsPanel() {
     const meta = useWorkflowMeta();
@@ -102,6 +112,7 @@ export default function WorkflowRunsPanel() {
             {jobs.map((job) => {
                 const duration = jobDurationMs(job);
                 const active = isActiveJobStatus(job.status);
+                const leftovers = hasUnresolvedLeftovers(job);
                 return (
                     <ListItemButton key={job._id} onClick={() => setTraceJob(job._id)}>
                         <ListItemText
@@ -111,6 +122,11 @@ export default function WorkflowRunsPanel() {
                                     {job.error && (
                                         <Tooltip title={job.error}>
                                             <ErrorIcon color="error" fontSize="small" />
+                                        </Tooltip>
+                                    )}
+                                    {leftovers && (
+                                        <Tooltip title={<T>Records of this run were not undone and may still exist</T>}>
+                                            <WarningAmberIcon color="warning" fontSize="small" />
                                         </Tooltip>
                                     )}
                                 </Box>
@@ -139,6 +155,7 @@ export default function WorkflowRunsPanel() {
                                 </span>
                             </Tooltip>
                         )}
+                        {leftovers && <ResolveJobButton compact jobId={job._id} onResolved={() => { void refetch(); }} />}
                     </ListItemButton>
                 );
             })}

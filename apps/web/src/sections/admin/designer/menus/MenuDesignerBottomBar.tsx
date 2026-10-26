@@ -7,6 +7,11 @@ import MenuIcon from '@mui/icons-material/Menu';
 import BoltIcon from '@mui/icons-material/Bolt';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Bottom bar of the menu designer: add menu, action or persona, and a delete drop zone.
+ */
 
 function DeleteDropZone() {
     const { isOver, setNodeRef } = useDroppable({ id: 'delete-zone' });
@@ -65,7 +70,7 @@ export default function MenuDesignerBottomBar() {
         };
 
         dispatch({ type: "MENU_ADD", menu: newMenu });
-        dispatch({ type: "SELECT_MENU", id: newMenu._hid.toString() });
+        dispatch({ type: "SELECT_MENU", id: getHid(newMenu._hid) });
     };
 
     const addNewAction = () => {
@@ -92,7 +97,7 @@ export default function MenuDesignerBottomBar() {
         };
 
         dispatch({ type: "MENU_ADD", menu: newAction });
-        dispatch({ type: "SELECT_MENU", id: newAction._hid.toString() });
+        dispatch({ type: "SELECT_MENU", id: getHid(newAction._hid) });
     };
 
     const addNewPersona = () => {
@@ -123,7 +128,7 @@ export default function MenuDesignerBottomBar() {
 
         dispatch({ type: "MENU_ADD", menu: rootMenu });
         dispatch({ type: "PERSONA_ADD", persona: newPersona });
-        dispatch({ type: "SELECT_PERSONA", id: newPersona._hid.toString() });
+        dispatch({ type: "SELECT_PERSONA", id: getHid(newPersona._hid) });
     };
 
     return (

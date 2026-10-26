@@ -1,4 +1,4 @@
-import type { IWorkflowEdge, IWorkflowNode } from "herp-types";
+import type { IWorkflowEdge, IWorkflowJobLeftovers, IWorkflowNode } from "herp-types";
 import type { IJobContext, INodeRun, IWaitState, IWorkflowJobRecord, JobLogLevel, JobStatus } from "./types.js";
 import type User from "../../user/User.js";
 import type Workflow from "../Workflow.js";
@@ -6,13 +6,32 @@ import { JobContext } from "./JobContext.js";
 import { SubgraphCancelledError, SubgraphRunner } from "./SubgraphRunner.js";
 import { executeNodeOnce } from "./nodeExecution.js";
 import { nextReadyNode, stuckNodes } from "./scheduler.js";
+import { TraceSnapshotBudget, compactJobState, describePersistError } from "./jobStateSize.js";
+import { awaitsUndo, jobLeftovers, logLeftovers } from "./jobLeftovers.js";
 import JobStore from "./JobStore.js";
 import JobDocumentService from "./JobDocumentService.js";
 import NodeTypeService from "./NodeTypeService.js";
 import WorkflowSchema from "../WorkflowSchema.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import UserService from "../../user/UserService.js";
+import SystemLogMessageService from "../../systemLogMessages/SystemLogMessageService.js";
 import { consoleError } from "../../utils/helper.js";
+
+/**
+ * @file The workflow engine: executes one claimed job over its workflow snapshot — scheduling,
+ * per-node progress persistence, suspend, terminal finish and the compensation sweep — and ends
+ * the job consistently when its state cannot be stored. A sweep that cannot undo everything
+ * flags the job (compensationIncomplete) and reports it to the system log; so does a cancellation
+ * after compensable runs took effect (it runs no undo, the effects stay as the job's leftovers).
+ */
+
+type TerminalStatus = Extract<JobStatus, "done" | "failed" | "cancelled" | "compensated">;
+
+/** Outcome of a compensation sweep: anything undone, and every undo that failed. */
+interface ICompensationSweep {
+    compensatedAny: boolean;
+    failures: string[];
+}
 
 /**
  * Executes one claimed job: walks the control-flow graph of the job's
@@ -24,6 +43,14 @@ import { consoleError } from "../../utils/helper.js";
  * Progress (context + nodeRuns) is persisted after every node, so a crashed
  * runner's job resumes where it stopped: completed nodes are never
  * re-executed (their outputs are already in the context).
+ *
+ * A write of the job state that fails (the document outgrew MongoDB's 16 MB
+ * limit, or any other write error) ends the job like a node failure:
+ * compensation of everything done, then a failed terminal status with the
+ * reason and a system log entry. A job left `running` would be reclaimed and
+ * re-run its nodes; a job ended without compensation would leave its records
+ * while the once-guard lets a retry create them again. Size limits:
+ * jobStateSize.ts.
  *
  * Container nodes (loops): nodes with `parent` set — and every edge touching
  * them — belong to their container's subgraph and are INVISIBLE to this main
@@ -86,6 +113,8 @@ class Engine {
         const deadline = job.timeoutSeconds && job.startedAt
             ? job.startedAt.getTime() + job.timeoutSeconds * 1000
             : undefined;
+        // One trace budget per job, continued from the persisted runs.
+        const trace = TraceSnapshotBudget.forRuns(nodeRuns);
 
         for (;;) {
             if (deadline && Date.now() > deadline) {
@@ -96,7 +125,7 @@ class Engine {
                 return;
             }
             if (await store.isCancellationRequested(job._id)) {
-                await this._finishTerminal({ job, instanceId, status: "cancelled", context, nodeRuns });
+                await this._finishCancelled({ job, instanceId, context, nodeRuns });
                 return;
             }
 
@@ -117,13 +146,13 @@ class Engine {
                 return;
             }
 
-            const { run, childRuns, suspendState, terminate, cancelled } = await this._executeNode(job, workflow, nextNode, context, user, deadline);
+            const { run, childRuns, suspendState, terminate, cancelled } = await this._executeNode(job, workflow, nextNode, context, user, deadline, trace);
             nodeRuns.push(...childRuns, run);
 
             if (cancelled) {
                 // A loop container aborted because cancellation was requested
                 // mid-loop: the job ends cancelled, never failed.
-                await this._finishTerminal({ job, instanceId, status: "cancelled", context, nodeRuns });
+                await this._finishCancelled({ job, instanceId, context, nodeRuns });
                 return;
             }
             if (run.status === "failed") {
@@ -136,14 +165,20 @@ class Engine {
             if (run.status === "suspended") {
                 // Phase 4 wires the wake-ups; the engine already parks cleanly.
                 const waitState: IWaitState = { reason: "callback", ...suspendState, nodeId: nextNode.id };
-                const parked = await store.suspend(job._id, instanceId, {
-                    context: context.data, nodeRuns, waitState,
-                });
+                let parked: boolean;
+                try {
+                    parked = await store.suspend(job._id, instanceId, {
+                        context: context.data, nodeRuns, waitState,
+                    });
+                } catch (e) {
+                    await this._failOnPersistError({ job, instanceId, workflow, context, nodeRuns, user, nodeId: nextNode.id, error: e });
+                    return;
+                }
                 if (!parked) {
                     // Either cancellation was requested while the node ran
                     // (suspend refuses atomically) or the claim was lost.
                     if (await store.isCancellationRequested(job._id)) {
-                        await this._finishTerminal({ job, instanceId, status: "cancelled", context, nodeRuns });
+                        await this._finishCancelled({ job, instanceId, context, nodeRuns });
                     }
                     return;
                 }
@@ -155,12 +190,19 @@ class Engine {
                 // End node: the job finishes NOW with the configured status —
                 // the shared terminal path also closes open user tasks.
                 // Cancelled terminations never compensate (same rule as
-                // external cancellation).
-                await this._finishTerminal({ job, instanceId, status: terminate, context, nodeRuns });
+                // external cancellation) and keep their leftovers like it.
+                if (terminate === "cancelled") await this._finishCancelled({ job, instanceId, context, nodeRuns });
+                else await this._finishTerminal({ job, instanceId, status: terminate, context, nodeRuns });
                 return;
             }
 
-            const owned = await store.saveProgress(job._id, instanceId, { context: context.data, nodeRuns });
+            let owned: boolean;
+            try {
+                owned = await store.saveProgress(job._id, instanceId, { context: context.data, nodeRuns });
+            } catch (e) {
+                await this._failOnPersistError({ job, instanceId, workflow, context, nodeRuns, user, nodeId: nextNode.id, error: e });
+                return;
+            }
             if (!owned) {
                 // Claim lost (reclaimed as stale while a node ran long) —
                 // another runner owns the job now; abort without writing.
@@ -191,43 +233,158 @@ class Engine {
      *  the live document. The task sweep also runs on "done" — the generic
      *  token resume can complete a job while its task record is still open.
      *  Both cascades only when finish() owned the claim (a lost claim means
-     *  another runner still drives the job and may keep its tasks). */
+     *  another runner still drives the job and may keep its tasks). Returns
+     *  whether this runner finished the job. */
     private async _finishTerminal(args: {
         job: IWorkflowJobRecord;
         instanceId: string;
-        status: Extract<JobStatus, "done" | "failed" | "cancelled" | "compensated">;
+        status: TerminalStatus;
         context: JobContext;
         nodeRuns: INodeRun[];
         error?: string;
-    }): Promise<void> {
-        const finished = await JobStore.getInstance().finish(args.job._id, args.instanceId, args.status, {
-            context: args.context.data, nodeRuns: args.nodeRuns, error: args.error,
-        });
-        if (!finished) return;
+        compensationIncomplete?: boolean;
+        leftovers?: IWorkflowJobLeftovers;
+    }): Promise<boolean> {
+        const stored = await this._storeTerminal(args);
+        if (!stored.finished) return false;
         await this._cancelOpenUserTasks(args.job._id);
         this._publishLive(args.job, {
             status: args.status,
-            context: args.context.data,
-            nodeRuns: args.nodeRuns,
+            context: stored.context,
+            nodeRuns: stored.nodeRuns,
             error: args.error,
+            ...(args.compensationIncomplete ? { compensationIncomplete: true } : {}),
+            ...(args.leftovers ? { leftovers: args.leftovers } : {}),
             endedAt: new Date(),
         });
+        return true;
+    }
+
+    /**
+     * Terminal cancel (requested cancellation, a loop aborted by it, an End
+     * node ending `cancelled`): never compensates. Runs that took effect stay
+     * as the job's leftovers — flagged compensationIncomplete like a failed
+     * undo, so the job blocks its once-per-record trigger until an admin
+     * resolves it (a retry would create the records again), and reported to
+     * the system log. A cancel without effects ends plain cancelled.
+     */
+    private async _finishCancelled(args: {
+        job: IWorkflowJobRecord;
+        instanceId: string;
+        context: JobContext;
+        nodeRuns: INodeRun[];
+    }): Promise<void> {
+        const leftovers = jobLeftovers("cancelled", args.nodeRuns, args.context.data);
+        const finished = await this._finishTerminal({
+            ...args, status: "cancelled",
+            ...(leftovers ? { compensationIncomplete: true, leftovers } : {}),
+        });
+        if (finished && leftovers) logLeftovers({ _id: args.job._id, workflowName: args.job.workflowName, context: args.context.data }, leftovers);
+    }
+
+    /**
+     * The terminal write, degrading instead of leaving the job `running`:
+     * the full state first; when that cannot be stored, a compacted state
+     * (snapshots and large context values trimmed — a finished job is never
+     * resumed, see compactJobState); last the status alone over the last
+     * persisted progress. Throws only when even that write fails (the
+     * runner's crash path takes over). Returns what was stored. The
+     * compensationIncomplete flag and the leftovers land with every variant.
+     */
+    private async _storeTerminal(args: {
+        job: IWorkflowJobRecord;
+        instanceId: string;
+        status: TerminalStatus;
+        context: JobContext;
+        nodeRuns: INodeRun[];
+        error?: string;
+        compensationIncomplete?: boolean;
+        leftovers?: IWorkflowJobLeftovers;
+    }): Promise<{ finished: boolean; context: IJobContext; nodeRuns: INodeRun[] }> {
+        const store = JobStore.getInstance();
+        const { job, instanceId, status, error, compensationIncomplete, leftovers } = args;
+        let fullError: unknown;
+        try {
+            const finished = await store.finish(job._id, instanceId, status, { context: args.context.data, nodeRuns: args.nodeRuns, error, compensationIncomplete, leftovers });
+            return { finished, context: args.context.data, nodeRuns: args.nodeRuns };
+        } catch (e) {
+            fullError = e;
+        }
+        const reason = describePersistError(fullError, args.context.data, args.nodeRuns);
+        const compacted = compactJobState(args.context.data, args.nodeRuns,
+            `The trace of this job was trimmed: its full state could not be stored (${reason})`);
+        // A write that matched nothing (claim lost) ended nothing: no "ended" entry then — the
+        // runner that owns the job now reports its end.
+        try {
+            const finished = await store.finish(job._id, instanceId, status, { context: compacted.context, nodeRuns: compacted.nodeRuns, error, compensationIncomplete, leftovers });
+            if (finished) this._logSystem(job, "warning", `ended ${status} with a trimmed trace — its full state could not be stored`, reason);
+            return { finished, ...compacted };
+        } catch (e) {
+            const finished = await store.finishPreservingProgress(job._id, instanceId, status, error, compensationIncomplete === true, leftovers);
+            if (finished) {
+                this._logSystem(job, "error", `ended ${status} keeping its last stored progress — not even a trimmed state could be stored`,
+                    `${reason}\ntrimmed state: ${describePersistError(e, compacted.context, compacted.nodeRuns)}`);
+            }
+            return { finished, ...compacted };
+        }
+    }
+
+    /** A failed job-state write mid-run: the job ends like on a node failure
+     *  (compensation of every done run — the in-memory trace holds them all,
+     *  including those the failed write was about to store), with the reason
+     *  as the job error and a system log entry naming the largest parts. */
+    private async _failOnPersistError(args: {
+        job: IWorkflowJobRecord;
+        instanceId: string;
+        workflow: Workflow;
+        context: JobContext;
+        nodeRuns: INodeRun[];
+        user: User;
+        nodeId: string;
+        error: unknown;
+    }): Promise<void> {
+        const reason = describePersistError(args.error, args.context.data, args.nodeRuns);
+        const error = `Storing the job state after node "${args.nodeId}" failed: ${reason}`;
+        consoleError(`Workflow job ${args.job._id}: ${error}`, args.error);
+        const status = await this._finishFailed({ ...args, error });
+        this._logSystem(args.job, "error", status
+            ? `could not store its state after node "${args.nodeId}" and ended ${status}`
+            : `could not store its state after node "${args.nodeId}"; its claim was lost meanwhile, another runner continues it`, error);
+    }
+
+    /** Job diagnostics (storage, incomplete compensation) go to the system
+     *  log (never notifications). */
+    private _logSystem(job: IWorkflowJobRecord, variant: "warning" | "error", message: string, details: string): void {
+        try {
+            SystemLogMessageService.getInstance().log({
+                message: `Workflow "${job.workflowName}": job ${job._id} ${message}`,
+                variant,
+                source: "server",
+                details: `workflow ${job.workflowName} (job ${job._id}): ${details}`,
+            });
+        } catch (e) {
+            consoleError(`Workflow job ${job._id}: writing the system log failed`, e);
+        }
     }
 
     /**
      * Terminal failure with a best-effort compensation sweep (plan decision:
-     * failed → compensated, no ACID): walk the DONE runs in reverse execution
-     * order — loop child runs included — and call compensate() on every
-     * compensable node type. Each attempt is logged onto its nodeRun
+     * failed → compensated, no ACID): walk the DONE runs (and failed runs
+     * carrying their compensation snapshot) in reverse execution order —
+     * loop child runs included — and call compensate() on every compensable
+     * node type. Each attempt is logged onto its nodeRun
      * ("compensated" / "compensation failed: …"). At least one success
      * finishes the job as `compensated`, otherwise `failed`; the error stays
      * either way. Applies to node failures, timeouts and deadlocks — never to
-     * cancellations or pre-execution identity failures.
+     * cancellations or pre-execution identity failures. Any failed undo
+     * flags the job compensationIncomplete (it blocks its once-per-record
+     * trigger until an admin resolves it) with a system log entry.
      *
      * The sweep is fenced: beginCompensation transitions running →
      * compensating atomically on the claim, so a stale runner (job reclaimed
      * meanwhile) never deletes records of a job another runner legitimately
-     * re-executes.
+     * re-executes. Returns the final status, or undefined when the claim was
+     * lost (another runner owns the job).
      */
     private async _finishFailed(args: {
         job: IWorkflowJobRecord;
@@ -237,62 +394,85 @@ class Engine {
         nodeRuns: INodeRun[];
         user: User;
         error: string;
-    }): Promise<void> {
+    }): Promise<"compensated" | "failed" | undefined> {
         const store = JobStore.getInstance();
-        let compensatedAny = false;
+        let sweep: ICompensationSweep = { compensatedAny: false, failures: [] };
         if (await store.beginCompensation(args.job._id, args.instanceId)) {
-            compensatedAny = await this._compensate(args);
+            sweep = await this._compensate(args);
         }
-        const status = compensatedAny ? "compensated" as const : "failed" as const;
-        await this._finishTerminal({
+        const status = sweep.compensatedAny ? "compensated" as const : "failed" as const;
+        const compensationIncomplete = sweep.failures.length > 0;
+        const finished = await this._finishTerminal({
             job: args.job, instanceId: args.instanceId, status,
             context: args.context, nodeRuns: args.nodeRuns, error: args.error,
+            compensationIncomplete,
         });
+        if (finished && compensationIncomplete) {
+            const contentId = args.context.data.trigger.contentId;
+            this._logSystem(args.job, "error",
+                `ended ${status} but could not undo everything — records it created may still exist`,
+                `an administrator must check them and resolve the job in the workflow's runs`
+                + (typeof contentId === "string" && contentId ? `; until then its once-per-record trigger stays blocked for ${contentId}` : "")
+                + `\n${sweep.failures.join("\n")}`);
+        }
+        return finished ? status : undefined;
     }
 
     /** The compensation sweep itself: reverse order (undo later effects
      *  first) over ALL done runs — top-level and loop children alike (child
      *  runs carry their real node id; their outputs are snapshotted on the
-     *  run because the child scope is discarded after the loop). */
+     *  run because the child scope is discarded after the loop) — plus every
+     *  failed run that carries its compensation snapshot (its effect happened
+     *  before a later step of the run failed). Returns whether anything was
+     *  undone and every undo that failed. */
     private async _compensate(args: {
         job: IWorkflowJobRecord;
         workflow: Workflow;
         context: JobContext;
         nodeRuns: INodeRun[];
         user: User;
-    }): Promise<boolean> {
+    }): Promise<ICompensationSweep> {
         const nodesById = new Map(args.workflow.nodes.map(n => [n.id, n]));
-        let compensatedAny = false;
+        const sweep: ICompensationSweep = { compensatedAny: false, failures: [] };
         for (let index = args.nodeRuns.length - 1; index >= 0; index--) {
             const run = args.nodeRuns[index];
-            if (run.status !== "done") continue;
+            // Same selection as the leftovers of a job ending without an undo (jobLeftovers.ts).
+            const nodeType = NodeTypeService.getInstance().getNodeType(run.nodeType);
+            if (!awaitsUndo(run, nodeType)) continue;
             const node = nodesById.get(run.nodeId);
             if (!node) continue;
-            const nodeType = NodeTypeService.getInstance().getNodeType(run.nodeType);
-            if (!nodeType?.compensable) continue;
             const log = (level: JobLogLevel, message: string) => {
                 run.logs.push({ level, message, at: new Date() });
             };
+            if (!nodeType) {
+                // Undo data without a node type to apply it (e.g. its app was removed).
+                const message = `node type "${run.nodeType}" is not registered`;
+                log("error", `compensation failed: ${message}`);
+                sweep.failures.push(`node "${run.nodeId}": ${message}`);
+                continue;
+            }
             try {
                 await nodeType.compensate({
                     workflow: args.workflow, node,
                     config: (node.config ?? {}) as Record<string, unknown>,
-                    // Compensable runs always snapshot their outputs; the
-                    // context fallback covers legacy runs persisted before.
-                    outputs: run.outputs ?? args.context.data.nodes[run.nodeId] ?? {},
+                    // Compensable runs always carry their compensation
+                    // snapshot; the fallbacks cover runs persisted before
+                    // (outputs snapshot, then the published context).
+                    outputs: run.compensation ?? run.outputs ?? args.context.data.nodes[run.nodeId] ?? {},
                     context: args.context,
                     user: args.user,
                     jobId: args.job._id,
                     log,
                 });
                 log("info", "compensated");
-                compensatedAny = true;
+                sweep.compensatedAny = true;
             } catch (e) {
                 log("error", `compensation failed: ${(e as Error).message}`);
+                sweep.failures.push(`node "${run.nodeId}": ${(e as Error).message}`);
                 consoleError(`Workflow job ${args.job._id}: compensation of node "${run.nodeId}" failed`, e);
             }
         }
-        return compensatedAny;
+        return sweep;
     }
 
     /** Best-effort cascade after a terminal finish: the job will never
@@ -313,6 +493,7 @@ class Engine {
         context: JobContext,
         user: User,
         deadline: number | undefined,
+        trace: TraceSnapshotBudget,
     ): Promise<{ run: INodeRun; childRuns: INodeRun[]; suspendState?: Omit<IWaitState, "nodeId">; terminate?: "done" | "cancelled"; cancelled?: boolean }> {
         // Top-level attempts count containerId-free runs only — loop child
         // runs carry the real child id and must never inflate a top-level
@@ -327,6 +508,7 @@ class Engine {
             workflow, user, deadline,
             jobId: job._id,
             debug: job.debug,
+            trace,
             recordRun: childRun => childRuns.push(childRun),
             shouldAbort: () => JobStore.getInstance().isCancellationRequested(job._id),
         });
@@ -335,6 +517,7 @@ class Engine {
             workflow, node, context, user,
             jobId: job._id,
             debug: job.debug,
+            trace,
             attempt: previousRuns.length + 1,
             subgraph,
             resuming: previousRuns.at(-1)?.status === "suspended",

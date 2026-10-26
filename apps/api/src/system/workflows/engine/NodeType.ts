@@ -8,7 +8,8 @@ import type User from "../../user/User.js";
 
 /**
  * @file Base classes of workflow node types: the meta/schema/branch declaration, the execute and
- * compensate contracts, save-time config validation and the serializable designer descriptor
+ * compensate contracts (incl. naming what a run affected for the leftovers of a job that ended
+ * without undoing it), save-time config validation and the serializable designer descriptor
  * (incl. the creation-time `initialConfig` preset).
  */
 
@@ -65,14 +66,15 @@ export interface INodeExecuteArgs {
     log: (level: JobLogLevel, message: string) => void;
 }
 
-/** What a compensation call receives: the node's design-time shape plus its
- *  published outputs (`context.nodes[nodeId]`) — everything needed to undo
- *  the effect (e.g. delete the record the run created). */
+/** What a compensation call receives: the node's design-time shape plus the
+ *  compensation snapshot of its run — everything needed to undo the effect
+ *  (e.g. delete the record the run created). */
 export interface ICompensateArgs {
     workflow: Workflow;
     node: IWorkflowNode;
     config: Record<string, unknown>;
-    /** The outputs this node published (`context.nodes[nodeId]`). */
+    /** The run's compensation snapshot (compensationSnapshot of the outputs
+     *  this node published; the full outputs for runs persisted before). */
     outputs: Record<string, unknown>;
     context: JobContext;
     user: User;
@@ -89,13 +91,14 @@ export interface INodeOutcome {
     suspend?: Omit<IWaitState, "nodeId">;
     /** Ends the WHOLE job after this run (End node): the engine finishes the
      *  job with this status instead of scheduling further nodes. Cancelled
-     *  terminations never compensate (same rule as external cancellation). */
+     *  terminations never compensate (same rule as external cancellation):
+     *  effects of earlier runs stay as the job's leftovers. */
     terminate?: "done" | "cancelled";
     /** Everything a decision node looked at (condition context paths /
      *  computed expression keys → observed values). Stored as the run's
      *  `inputs` snapshot UNCONDITIONALLY — the trace must show WHY a branch
-     *  was taken, debug flag or not (mirrors the always-on compensable
-     *  output snapshots). */
+     *  was taken, debug flag or not (mirrors the always-on compensation
+     *  snapshots); trimmed by the job's trace budget. */
     traceInputs?: Record<string, unknown>;
 }
 
@@ -170,11 +173,30 @@ export abstract class WorkflowNodeType {
     public validateConfig(_node: IWorkflowNode, _workflow: Workflow): void {}
 
     /** Undo this node's effect. Called by the engine on a failed job for
-     *  every DONE main-graph run whose node type is compensable (reverse
-     *  execution order). Override together with `compensable = true`; the
-     *  base implementation refuses. */
+     *  every run of a compensable node type that is done or carries its
+     *  compensation snapshot (loop children included, reverse execution
+     *  order). Override together with `compensable = true`; the base
+     *  implementation refuses. */
     public async compensate(_args: ICompensateArgs): Promise<void> {
         throw new Error(`Node type ${this.meta.id} is not compensable`);
+    }
+
+    /** What the engine stores on every run of a compensable type right after
+     *  execute() for a later compensate() call (its `outputs` argument). It
+     *  is kept on the job document for each run — loop iterations included —
+     *  and never trimmed, so override it to keep only the identifiers the
+     *  undo needs. Default: the full outputs — also what the engine keeps
+     *  when an override throws. */
+    public compensationSnapshot(outputs: Record<string, unknown>): Record<string, unknown> {
+        return outputs;
+    }
+
+    /** What a run of this type affected, read from its compensation snapshot
+     *  — named in the leftovers of a job that ended without undoing the run
+     *  (cancelled, or crashed while running; jobLeftovers.ts), e.g. the hid of
+     *  the record it created. Default: nothing beyond the node itself. */
+    public compensationTarget(_compensation: Record<string, unknown>): string | undefined {
+        return undefined;
     }
 
     /** Serializable descriptor for the designer (node palette, config and

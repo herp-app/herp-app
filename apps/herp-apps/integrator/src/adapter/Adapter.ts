@@ -50,6 +50,15 @@ export default abstract class Adapter {
     }
 
     /**
+     * What the source is right now, for operators and the nightly: the database file and when
+     * it was created (for a restored copy: the time of the restore), plus whatever else the
+     * source can tell about itself. Adapters without such a notion answer `{}`.
+     */
+    public async info(): Promise<Record<string, unknown>> {
+        return {};
+    }
+
+    /**
      * Total row count of the SQL/source-side query used as `toHerp.sources.main.count`.
      * For CSV-style adapters where `countQuery` is meaningless, the implementation
      * is free to return the dataset row count instead.

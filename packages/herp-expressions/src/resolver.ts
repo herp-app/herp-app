@@ -3,6 +3,25 @@ import { parse } from './parser.js';
 import { translateText } from './translate.js';
 import { format as formatDate } from 'date-fns';
 
+/**
+ * @file Resolves parsed herp-expressions (`{{context(…)}}`, `{{date(…)}}`, `{{index(…)}}`, …)
+ * against a ResolverContext. Pure and synchronous: anything that needs I/O, such as drawing a
+ * counter number, is done by the caller beforehand and handed in through the context.
+ */
+
+/**
+ * Week semantics of `{{date(…)}}` format strings: ISO 8601 weeks (they start on Monday, week 1
+ * holds the first Thursday). `ww` is the ISO week and `YY`/`YYYY` its week-numbering year, so
+ * `{{date(YY)}}{{date(ww)}}` never repeats across a year boundary and matches the week period of
+ * a counter. Without these options date-fns counts US weeks (Sunday start, week 1 = the week of
+ * 1 January), which made 27–31 Dec 2026 format as week 01 of 2026.
+ */
+const DATE_FORMAT_OPTIONS = {
+  weekStartsOn: 1,
+  firstWeekContainsDate: 4,
+  useAdditionalWeekYearTokens: true,
+} as const;
+
 /** Result of a detailed resolve call. `usedFallback` is true when at least one
  *  context/config expression in the template fell back to its defaultValue
  *  (or returned undefined because the underlying source was not present). */
@@ -111,9 +130,7 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
     }
 
     case 'index': {
-      const current = ctx.indexResolver
-        ? ctx.indexResolver(expr.indexName)
-        : (ctx.indices?.[expr.indexName] ?? 0);
+      const current = ctx.indices?.[expr.indexName] ?? 0;
       return { value: String(current).padStart(expr.length, '0') };
     }
 
@@ -210,7 +227,7 @@ function resolveDateType(dateType: string, date: Date): string {
         return d.toISOString();
       }
       // Otherwise a date-fns format string like "YY", "ww", "MM".
-      return formatDate(date, dateType);
+      return formatDate(date, dateType, DATE_FORMAT_OPTIONS);
     }
   }
 }

@@ -1,5 +1,6 @@
 import type { IParseMobileConnectionOptions } from "../IMobile.js";
 import { parseMobileConnection } from "./mobileConnection.js";
+import { hidPattern } from "../hid/index.js";
 
 /**
  * @file The plaintext herp scan code (v1) a printed QR code carries to start a workflow through
@@ -8,7 +9,8 @@ import { parseMobileConnection } from "./mobileConnection.js";
  * the only way a scanned text reaches a request path, and `classifyScannedCode` sorts any scanned
  * text into a herp scan code, a pairing (connection) code or a foreign code. The payload `d` is
  * plain data the scan trigger's schema validates; it is never a secret or an authorisation.
- * Dependency-free on purpose: `herp-types/mobile` re-exports it (see `mobile.test.ts`).
+ * Dependency-free on purpose (besides the dependency-free hid module): `herp-types/mobile`
+ * re-exports it (see `mobile.test.ts`).
  */
 
 /** Value of the `herp` marker of a scan code. */
@@ -28,7 +30,7 @@ export const SCAN_CODE_KEY_MAX_LENGTH = 64;
 export const SCAN_CODE_KEY_PATTERN = /^[A-Za-z0-9_.-]{1,64}$/;
 
 /** The workflow a scan code names: a `Workflow` hid with its 24-digit hex object id. */
-export const SCAN_CODE_WORKFLOW_PATTERN = /^Workflow\.[0-9a-f]{24}$/;
+export const SCAN_CODE_WORKFLOW_PATTERN = hidPattern("Workflow");
 
 /** One payload value of a scan code: flat only. */
 export type ScanCodeValue = string | number | boolean | string[];

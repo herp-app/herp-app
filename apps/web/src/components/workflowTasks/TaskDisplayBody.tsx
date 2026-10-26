@@ -10,6 +10,7 @@ import T, { useT } from "../translation/Translation";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
 import { contentEntityRef, resolveDefaultDisplayHid } from "../../utils/resolveDefaultDisplayHid";
+import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
 
 /**
  * @file One record read-only through a display, with the record published into its own data
@@ -39,7 +40,8 @@ export default function TaskDisplayBody({ contentHid, displayHid, onSettled }: P
     const t = useT();
     const queryClient = useQueryClient();
     const ref = useMemo(() => contentEntityRef(contentHid), [contentHid]);
-    const { data: entity, error: entityError } = useConfiguration<IEntity>(ref ? `/entities/${ref.bundle}/${ref.entityName}` : undefined);
+    // Quiet on 403: the body says in place that the display could not be loaded.
+    const { data: entity, error: entityError } = useConfiguration<IEntity>(ref ? `/entities/${ref.bundle}/${ref.entityName}` : undefined, QUIET_FORBIDDEN);
 
     // Without an explicit display: the entity's default, else its first registered display.
     const { data: resolvedDisplayHid, isFetched: displayResolved } = useQuery<string | null>({

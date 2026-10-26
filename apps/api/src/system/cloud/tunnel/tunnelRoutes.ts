@@ -77,7 +77,8 @@ export const CLOUD_TUNNEL_ROUTES: ReadonlyArray<ICloudTunnelRoute> = [
     { method: 'GET', url: '/api/usages/:hid' },
     { method: 'GET', url: '/api/timelines/:id/feed/:parentHid' },
 
-    // Starting a workflow through its manual trigger, gated per workflow by its execute permission.
+    // Starting a workflow through one of its external triggers (manual, menu, mobile), gated per
+    // workflow and trigger key by its execute permission.
     { method: 'POST', url: '/api/workflows/:id/trigger' },
     { method: 'GET', url: '/api/workflows/:id/trigger-info' },
 ];

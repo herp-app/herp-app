@@ -51,6 +51,10 @@ import type { IUser } from "herp-types";
 import { ValidationMode } from "../schemas/ISchema.js";
 import { namesGuardedType } from "../permissions/guardedTypes.js";
 
+/**
+ * @file The Resolver: turns a hid into its populated BaseCollection through the service that owns
+ * the type, and caches the result per hid until a write invalidates it.
+ */
 
 /**
  * Registry of resolvable types. Each entry pairs a type name (= hid
@@ -135,11 +139,17 @@ class ResolverImpl {
      */
     private _pendingRaw: Map<string, { raw: IValues; schemaName?: string }> = new Map();
     /**
-     * Per-hid version counter bumped by EventLog `update`/`create`/`delete`.
-     * A cache entry is valid iff its captured version matches the current
-     * counter for the same hid (or both are absent).
+     * Per-hid version counter bumped by `invalidate` (EventLog `update`/`create`/`delete` and
+     * direct callers). A read notes it, with `_generation`, before it awaits its source and caches
+     * its result only if neither moved meanwhile (`_isCurrent`): a write that landed while the read
+     * was in flight may postdate what it read, so the caller gets that result, the cache does not.
      */
     private _versions: Map<string, number> = new Map();
+    /**
+     * Bumped by `clearCache`. That also forgets `_versions`, so a hid's version alone could come
+     * back to the value a read noted before the clear.
+     */
+    private _generation = 0;
     private _cachedAt: Map<string, number> = new Map();
     private _listenerRegistered = false;
 
@@ -185,14 +195,28 @@ class ResolverImpl {
 
 
     /**
-     * Drop the entire cache. Test helper; the EventLog-driven path
-     * should be sufficient in production.
+     * Drop the entire cache, and keep reads in flight from writing back what they read before.
+     * Used when configurations change wholesale (MigrationService after a migration,
+     * ConfigurationReloadService around each registry it rebuilds) and by tests.
      */
     public clearCache(): void {
         this._cache.clear();
         this._pendingRaw.clear();
         this._versions.clear();
         this._cachedAt.clear();
+        this._generation += 1;
+    }
+
+
+    /** The cache state a read starts from, to check with `_isCurrent` before caching its result. */
+    private _snapshot(id: string): { generation: number; version: number } {
+        return { generation: this._generation, version: this._versions.get(id) ?? 0 };
+    }
+
+
+    /** Whether no `invalidate(id)` and no `clearCache` ran since the snapshot was taken. */
+    private _isCurrent(id: string, snapshot: { generation: number; version: number }): boolean {
+        return snapshot.generation === this._generation && snapshot.version === (this._versions.get(id) ?? 0);
     }
 
     /**
@@ -248,6 +272,8 @@ class ResolverImpl {
         const id = String(hid);
         const cached = this._cache.get(id);
         if (cached) return cached as ResolverOutputs[T]["value"];
+        // Every path below awaits before it caches; see `_versions`.
+        const snapshot = this._snapshot(id);
 
         // A populated value staged by `validate` — build it instead of fetching,
         // but ONLY when it is complete. `read` strips sensitive fields (password)
@@ -262,7 +288,7 @@ class ResolverImpl {
             const schema = await this.getSchema((pending.schemaName ?? id.split(".")[0]) as keyof ResolverOutputs);
             try {
                 const built = schema.build(pending.raw, undefined, { validationMode: ValidationMode.read });
-                this._cache.set(id, built);
+                if (this._isCurrent(id, snapshot)) this._cache.set(id, built);
                 return built as ResolverOutputs[T]["value"];
             } catch {
                 // Incomplete prime — ignore it and fetch the authoritative record below.
@@ -294,7 +320,7 @@ class ResolverImpl {
             loaded = new UserModule.default(loaded.values as IUser, schema);
         }
 
-        this._cache.set(id, loaded);
+        if (this._isCurrent(id, snapshot)) this._cache.set(id, loaded);
         return loaded as ResolverOutputs[T]["value"];
     }
 
@@ -337,8 +363,11 @@ class ResolverImpl {
 
         if (isAuthoritativeSystemType(id, schemaName)) return;
 
+        const snapshot = this._snapshot(id);
         const typePrefix = schemaName ?? id.split(".")[0];
         const schema = await this.getSchema(typePrefix as keyof ResolverOutputs);
+        // While the schema loaded, a write may have outdated `raw`, or a resolve cached the record.
+        if (!this._isCurrent(id, snapshot) || this._cache.has(id)) return;
         try {
             // Only cache complete values — `read` enforces required and strips
             // sensitive fields, so a partial raw is rejected and a later resolve()

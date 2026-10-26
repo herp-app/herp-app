@@ -11,8 +11,13 @@ import FieldMultipleBlockDefaultSelector from './FieldMultipleBlockDefaultSelect
 import { Masonry } from '@mui/lab';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import defaultValuesFromSchema from '../../../../../utils/defaultValuesFromSchema';
-import { isOfType } from '../../../../../utils/helper';
+import { isOfType, getHid } from '../../../../../utils/helper';
 import { applyBlockVariantInputWidgets } from '../blockVariantOverrides';
+
+/**
+ * @file Default input widget of a multiple field of blocks: the block items with add, reorder and
+ * remove.
+ */
 
 interface IFieldMultipleBlockDefaultConfiguration extends IValues {
     columns?: number;
@@ -72,7 +77,7 @@ export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProp
     return <>
         <HtmlComment text="Input Widget: FieldMultipleBlockDefault" />
         <OutlinedFieldset
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             error={errorShow && error ? true : false}
             required={!field.optional}
             label={!widget?.configuration?.hideLabel

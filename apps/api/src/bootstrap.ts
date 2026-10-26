@@ -54,7 +54,8 @@ import CommentResolver from "./resolvers/CommentResolver.js";
 import NotificationResolver from "./resolvers/NotificationResolver.js";
 import NotificationService from "./system/notifications/NotificationService.js";
 import CronService from "./system/cron/CronService.js";
-import IndexService from "./system/utils/indexProvider/IndexService.js";
+import CounterService from "./system/counters/CounterService.js";
+import { importLegacyIndexes, reportLegacyResets } from "./system/counters/legacyIndexImport.js";
 import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
 import TimelineResolver from "./resolvers/TimelineResolver.js";
 import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
@@ -115,6 +116,11 @@ export const bootstrapSystem = async (): Promise<void> => {
     SystemLogMessageService.getInstance().init(serverConfigs.logDir ?? "logs");
 
     await MongoAdapter.getInstance().init();
+    // Counters before the boot migrations can draw from them: the values of a former
+    // indexes.yml move into the database first. A candidate boot leaves the file alone — it
+    // shares the configuration folder with the core it may be rolled back to.
+    await CounterService.getInstance().init();
+    const legacyResets = isUpdateCandidateBoot() ? [] : await importLegacyIndexes();
 
     // Load all SystemConfigurations
     contentSystemConfiguration();
@@ -155,6 +161,8 @@ export const bootstrapSystem = async (): Promise<void> => {
         await CoreIdentityService.getInstance().stampVersion();
     }
     await ConfigurationService.getInstance().loadConfigurations();
+    // A former reset cron needs a counter definition with a period now — logged until it has one.
+    await reportLegacyResets(legacyResets);
     // Lists must precede the field registry: enumeration fields with
     // options.itemsSource resolve their items from ListService at construction.
     await ListService.getInstance().init();
@@ -203,8 +211,6 @@ export const bootstrapSystem = async (): Promise<void> => {
     // register their scheduled jobs (e.g. notification retention).
     await CronService.getInstance().init();
     NotificationService.getInstance().init();
-    // Reset scheduled index counters (e.g. weekly serial reset for inquiry/order numbers).
-    IndexService.getInstance().init();
     // Timeline host — load configs (read), register permissions.
     await TimelineConfigService.getInstance().init();
     TimelineResolver.getInstance();

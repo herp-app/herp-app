@@ -18,6 +18,10 @@ import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { showOnlyHumanUsersAtom } from '../../../../app/AppContext';
 import { isHumanUser } from '../../../../utils/userTypes';
 
+/**
+ * @file Input widget of a user reference (single or multiple): a user picker with avatars.
+ */
+
 type FieldSingle = IFieldsInputWidgetProps<string, IFieldReference>;
 type FieldMultiple = IFieldsInputWidgetProps<Array<string>, IFieldMultiple<IFieldReference>>;
 
@@ -131,7 +135,7 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldReferenceUser" />
         <Autocomplete
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             open={open}
             multiple
             onOpen={() => {

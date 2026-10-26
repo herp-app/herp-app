@@ -7,6 +7,7 @@ import useConfiguration from "../../utils/useConfiguration";
 import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
 import { useSharedDocument } from "../../utils/useSharedDocument";
 import { getHid } from "../../utils/helper";
+import { serverErrorMessage } from "../../utils/serverErrorMessage";
 import { useT } from "../translation/Translation";
 import useRegisterFiredJob from "../workflowTasks/useRegisterFiredJob";
 import { gateLabel, gateSatisfied, type IWorkflowTriggerGate } from "./workflowActionGate";
@@ -143,10 +144,11 @@ export default function useWorkflowMenuTrigger(menu: IMenu | undefined, recordHi
                 setRun({ kind: "watching", jobId: response.data.jobId });
             } else setRun({ kind: "finished", status: "dropped" });
         } catch (error) {
-            const data = (error as { response?: { data?: { message?: string; error?: string } } }).response?.data;
-            setRun({ kind: "finished", status: "failed", error: data?.error ?? data?.message ?? String(error) });
+            // The refusal (a 409 of a blocked retry, a disabled workflow …) reads in the tooltip as
+            // the log bar shows it: translated by the interceptor's rule.
+            setRun({ kind: "finished", status: "failed", error: serverErrorMessage(error, t) });
         }
-    }, [workflowHid, triggerKey, contentId, registerFiredJob]);
+    }, [workflowHid, triggerKey, contentId, registerFiredJob, t]);
 
     const gateOk = gateSatisfied(info?.gate, contentId);
     const liveStatus = run.kind === "watching" && (jobDoc?._id === run.jobId || jobDoc?._hid === run.jobId)

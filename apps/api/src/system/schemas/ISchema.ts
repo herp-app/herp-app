@@ -7,6 +7,11 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type Schema from "./Schema.js";
 import SchemaCache from "./SchemaCache.js";
 
+/**
+ * @file Schema and validation contracts of the api core: validation modes, the options a schema
+ * build hands to every field, field paths and the asynchronous field preparation pass.
+ */
+
 export enum ValidationMode {
     update = "UPDATE",
     create = "CREATE",
@@ -23,6 +28,19 @@ export interface ISchemaValidationOptions {
     resolverContext?: ResolverContext;
     /** Results of `Schema.prepare` — see IFieldWithPreparation. */
     prepared?: PreparedFieldValues;
+    /**
+     * Write intent for `Schema.buildPrepared`: its preparation pass draws the counter numbers the
+     * generated values need (see IFieldPreparation.allocateCounters). Only paths that persist the
+     * built record set it.
+     */
+    allocateCounters?: boolean;
+    /**
+     * Paths of the key-value fields the validated value sits in, outermost first. The segment
+     * right after each is an entry key, not a field name. Set by FieldKeyValue for its entries;
+     * read where path-keyed bookkeeping folds the entries of one map together (the foreign-type
+     * report of FieldReference).
+     */
+    keyValuePaths?: ReadonlyArray<FieldPath>;
 }
 
 export interface IValidationOptions extends ISchemaValidationOptions {
@@ -57,6 +75,19 @@ export interface IFieldPreparation {
      * `Schema.prepare` (tests) — fall back to the stamped path then.
      */
     path?: FieldPath;
+    /**
+     * The pass runs for a write that persists the record: fields that generate a value from a
+     * counter (`{{index(…)}}` in a serial format or a number default) draw its number now. Every
+     * other pass — reads, dry-runs, collaboration checks — leaves it unset, so no number is ever
+     * drawn for a value that is not stored, and `validate` generates nothing without a draw.
+     */
+    allocateCounters?: boolean;
+}
+
+/** Options of `Schema.prepare`. */
+export interface IPrepareOptions {
+    /** See IFieldPreparation.allocateCounters. */
+    allocateCounters?: boolean;
 }
 
 /**
@@ -66,6 +97,9 @@ export interface IFieldPreparation {
  * `Schema.prepare` runs the pass and collects each result under the field's own
  * path; `validate` reads it back from `IValidationOptions.prepared`. Write paths
  * (resolvers) await the pass, read paths skip it and stay tolerant.
+ *
+ * A result that drew counter numbers carries them as `counterDraws` (see
+ * `counters/counterDraws.ts`), so a write that fails can give them back.
  */
 export interface IFieldWithPreparation {
     prepare(preparation: IFieldPreparation): Promise<unknown>;

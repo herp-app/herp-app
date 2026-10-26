@@ -1,4 +1,5 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import { Typography, Skeleton } from '@mui/material';
 import { useMemo } from 'react';
 import { has } from 'lodash';
@@ -10,6 +11,11 @@ import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { derivePopulatePaths, withPopulate } from '../../../../utils/referenceTemplate';
 import { effectiveLabelTemplate, resolveReferenceLabel, useEntityReferenceLabel } from '../../../../utils/useReferenceLabel';
 import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
+
+/**
+ * @file Default display widget of a reference field: the referenced document's label, from the
+ * populated value or a fetch of the document.
+ */
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -32,7 +38,8 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     // `defaultReferenceLabel`. Resolved before the fetch, because the reference
     // chains it walks (`referencedContent:/a/b`) decide what has to be
     // populated for the nested paths to resolve.
-    const entityTemplate = useEntityReferenceLabel(field.reference.type);
+    // An empty field labels nothing: no entity read for it.
+    const entityTemplate = useEntityReferenceLabel(value ? field.reference.type : undefined);
     const template = effectiveLabelTemplate(widget?.configuration?.template, entityTemplate);
     const templatePopulate = derivePopulatePaths(template);
 
@@ -46,9 +53,9 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     let contentUrl: string | undefined;
     if (value && !embedded) {
         if (field.reference.type.startsWith('Content__')) {
-            const referenceType = field.reference.type.split('__');
-            contentUrl = referenceType[0] === 'Content' && referenceType.length === 3
-                ? withPopulate(`/content/${referenceType[1]}/${referenceType[2]}/${getHid(value)}`, templatePopulate)
+            const referenceRef = parseContentType(field.reference.type);
+            contentUrl = referenceRef
+                ? withPopulate(`/content/${referenceRef.bundle}/${referenceRef.entity}/${getHid(value)}`, templatePopulate)
                 : undefined;
         } else {
             // Config-type reference (Entity / Bundle / View / Form / AssetType / …):

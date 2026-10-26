@@ -10,7 +10,7 @@ import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 
 /**
- * Reusable single-field preview.
+ * @file Reusable single-field preview.
  *
  * INPUT mode mounts a real `<Form>` so all widget classes work uniformly:
  * single widgets (props.onChange), combined-multi widgets (formActions via
@@ -20,6 +20,10 @@ import type { FormActionRef } from '../../../../../components/forms/FormAction';
  *
  * DISPLAY mode mounts the resolved display widget directly (display widgets
  * are read-only and don't need a Form).
+ *
+ * Without an `initialValue` the input preview starts with the value not there
+ * (undefined), so the field's default shows as it would in a new record — the
+ * form fills a default only for a missing value, never over an explicit null.
  *
  * Pair with `<PreviewSlot>` when the consumer expects to switch the chosen
  * widget on the same field — see `PreviewSlot` for the unmount/remount race
@@ -87,7 +91,9 @@ function FieldPreviewInputForm({ field, widget, initialValue, onValueChange }: F
     const previewField = useMemo<IField>(() => buildPreviewField(field, widget, 'input'), [field, widget]);
     const schema = useMemo<ISchema>(() => ({ [field.name]: previewField }), [field.name, previewField]);
     const values = useMemo<IValues>(
-        () => ({ _hid: '', [field.name]: initialValue === undefined ? null : initialValue }),
+        // No initial value is a value not there (undefined), never a cleared one (null): the form
+        // fills the field's default only for the former.
+        () => ({ _hid: '', [field.name]: initialValue }),
         [field.name, initialValue],
     );
     const handleChange = useCallback((vals: IValues) => {

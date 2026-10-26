@@ -17,6 +17,11 @@ import AssetViewer from "../../../assets/AssetViewer";
 import { tileSizePx, uploadAsset } from "../../../assets/assetUtils";
 import { isFieldInputDisabled } from "../../FieldUtils";
 
+/**
+ * @file Default input widget of a single asset field: preview of the current file plus an upload
+ * drop-zone that links the created Asset.
+ */
+
 type AssetValue = string | IValues | null | undefined;
 
 /**
@@ -70,7 +75,7 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
     }, [assetTypeHid, commit]);
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <OutlinedFieldset id={field._hid.toString()} error={!!(errorShow && (error || uploadError))} required={!field.optional} label={<T>{field.label}</T>}>
+        <OutlinedFieldset id={getHid(field._hid)} error={!!(errorShow && (error || uploadError))} required={!field.optional} label={<T>{field.label}</T>}>
             <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, mt: 0.5 }}>
                 {hid && (
                     <Box sx={{ position: "relative" }}>

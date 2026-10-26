@@ -10,6 +10,11 @@ import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { isValidDate, sameDate } from '../dateOnly/FieldDateOnlyDefault';
 import { isCompleteInput, useDateInputFormat } from '../../../../utils/dateFormats';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Default input widget of a date field: a date-time picker.
+ */
 
 interface IFieldDateDefaultConfiguration extends IValues {
 
@@ -87,7 +92,7 @@ function FieldDateDefault(props: IFieldsInputWidgetProps<Date, IFieldDate, IFiel
         <DesktopDatePicker<Date, Date>
             renderInput={(params: TextFieldProps) =>
                 <TextField {...params}
-                    id={field._hid.toString()}
+                    id={getHid(field._hid)}
                     required={field.optional ? false : true}
                     error={errorShow && error ? true : false}
                     helperText={errorShow && error ? t(error) : field.description ? t(field.description) : ""}

@@ -1,4 +1,5 @@
 import type { IDisplay, IEntity } from "herp-types";
+import { parseContentHid } from "herp-types";
 import { Alert, Box, IconButton, Tooltip } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { Modal } from "../../app/modal/Modal";
@@ -7,6 +8,7 @@ import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
+import { QUIET_FORBIDDEN } from "../../utils/quietStatuses";
 import { getHid } from "../../utils/helper";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import Display from "../displays/Display";
@@ -25,8 +27,8 @@ type Props = {
 
 /** `Content__<bundle>__<entity>.<id>` → the entity endpoint; undefined for anything else. */
 function entityPathOf(hid: string): string | undefined {
-    const parts = String(hid).split(".")[0].split("__");
-    return parts[0] === "Content" && parts.length >= 3 ? `/entities/${parts[1]}/${parts.slice(2).join("__")}` : undefined;
+    const ref = parseContentHid(String(hid));
+    return ref ? `/entities/${ref.bundle}/${ref.entity}` : undefined;
 }
 
 /**
@@ -39,10 +41,12 @@ export default function RecordModal(props: Props) {
     const { hid, onClose } = props;
     const t = useT();
     const { goToContent } = useTabNavigate();
-    const { data: entity } = useConfiguration<IEntity>(entityPathOf(hid));
+    // The entity read is quiet on 403: the record read beside it reports the missing right.
+    const { data: entity, error: entityError } = useConfiguration<IEntity>(entityPathOf(hid), QUIET_FORBIDDEN);
     const displayHid = entity?.defaultDisplay ? getHid(entity.defaultDisplay) : undefined;
     const { data: display } = useConfiguration<IDisplay>(displayHid ? `/displays/${displayHid}` : undefined);
-    const { data: values, error } = useContentById(hid);
+    const { data: values, error: valuesError } = useContentById(hid);
+    const error = valuesError ?? entityError;
     const label = entity ? t(entity.label) : "…";
 
     return (

@@ -4,6 +4,12 @@ import React, { useEffect } from 'react';
 import { produce } from 'immer';
 import { getDescendantIds } from './menuTreeUtils';
 import { createHistoryAtomStore, buildHistoryReducer } from '../../../../utils/jotai';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file State of the menu designer: the history-backed reducer over personas and menus, its provider
+ * and hooks.
+ */
 
 // ── State ──────────────────────────────────────────────────────────────────
 
@@ -101,14 +107,14 @@ export const innerReducer = (state: IMenuDesignerState, action: MenuDesignerActi
                 const idx = draft.personas.findIndex(p => p._hid === action.id);
                 if (idx >= 0) {
                     const persona = draft.personas[idx];
-                    draft.deletedPersonaIds.push(persona._hid.toString());
+                    draft.deletedPersonaIds.push(getHid(persona._hid));
 
                     // Also delete all menus belonging to this persona
                     const menusToDelete = getMenusForPersonaFromDraft(draft.menus as IMenu[], persona as IPersona);
                     for (const menu of menusToDelete) {
-                        draft.deletedMenuIds.push(menu._hid.toString());
+                        draft.deletedMenuIds.push(getHid(menu._hid));
                     }
-                    draft.menus = draft.menus.filter(m => !menusToDelete.some(d => d._hid.toString() === m._hid.toString()));
+                    draft.menus = draft.menus.filter(m => !menusToDelete.some(d => getHid(d._hid) === getHid(m._hid)));
 
                     draft.personas.splice(idx, 1);
 
@@ -135,7 +141,7 @@ export const innerReducer = (state: IMenuDesignerState, action: MenuDesignerActi
             // ── Menu ───────────────────────────────────────────────────
             case "MENU_ADD": {
                 draft.menus.push(action.menu);
-                draft.newMenuIds.push(action.menu._hid.toString());
+                draft.newMenuIds.push(getHid(action.menu._hid));
                 break;
             }
             case "MENU_UPDATE": {

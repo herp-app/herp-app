@@ -1,10 +1,17 @@
 import type { IEntity, IFieldReferenceBackwards, IValues, IView } from "herp-types";
+import { parseContentType } from "herp-types";
 import { DialogContent, Grid, Skeleton } from "@mui/material";
 import { ViewProvider } from "../../../../views/ViewContext";
 import View from "../../../../views/View";
 import useConfiguration from "../../../../../utils/useConfiguration";
+import { QUIET_FORBIDDEN } from "../../../../../utils/quietStatuses";
 import { getTableViewConfigFromSchema } from "../../../../views/ViewUtils";
 import { getLabelKey } from "../../../../../utils/helper";
+
+/**
+ * @file Selection view of a backwards-reference field: the configured view, or a table generated from
+ * the referencing entity's schema.
+ */
 
 type Props = {
     viewId?: string;
@@ -20,21 +27,21 @@ type Props = {
 export default function ReferenceBackwardsSelectionView (props: Props) {
     const { viewId, onSelectionChange, onSelectionApply, value, referenceBackwardsField} = props;
     const {data: view} = useConfiguration<IView>(viewId ? '/views/' + viewId : undefined);
-    const [, entityBundle, entityName] = referenceBackwardsField.reference.type.split("__");
-    const {data: entity} = useConfiguration<IEntity>(!viewId ? `/entities/${entityBundle}/${entityName}` : undefined);
+    const referenceRef = parseContentType(referenceBackwardsField.reference.type);
+    const {data: entity, error: entityError} = useConfiguration<IEntity>(!viewId ? `/entities/${referenceRef?.bundle}/${referenceRef?.entity}` : undefined, QUIET_FORBIDDEN);
 
     const defaultColumn = entity ? getLabelKey(entity.fields as IValues, undefined, true) : "";
     const configuration = view ? view : // Use view when set
-                                        entity ? getTableViewConfigFromSchema(entityName, entity.fields, { // Generate view data when not set as default
+                                        entity && referenceRef ? getTableViewConfigFromSchema(referenceRef.entity, entity.fields, { // Generate view data when not set as default
                                             columnsByName: [defaultColumn ? defaultColumn : ""],
-                                            bundle: entityBundle,
+                                            bundle: referenceRef.bundle,
                                         })
                                         : undefined;
 
     return <>
 
-        {/* LOADING FORM SCREEN */}
-        {(!configuration) && <Grid container spacing={3}>
+        {/* LOADING FORM SCREEN (not when the entity cannot be read: nothing to wait for) */}
+        {(!configuration && !entityError) && <Grid container spacing={3}>
             {Array.from(Array(42).keys()).map(item => <Grid key={item} item xs={4}>
                 <Skeleton variant="rectangular" width="100%" height={30} />
             </Grid>

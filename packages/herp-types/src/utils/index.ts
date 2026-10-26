@@ -10,7 +10,7 @@ export { appSafeName } from "./appSafeName.js";
 export { APP_CALLER_HEADER, TENANT_HEADER, callerOf, tenantOf } from "./appCaller.js";
 export { ITEM_HID_TYPE, itemHidOf, newItemHid } from "./itemHid.js";
 export { decodeDataUri, isAppFileReference, isFileReference, isInlineFileReference } from "./fileReference.js";
-export { CLOUD_PERMISSION_SCHEMA, IDENTITY_PERMISSION_SCHEMA, OWN_ACTIONS, isAdministratorEntry, isAdministratorGrant, isCloudManageEntry, isCloudManageGrant, isIdentityEntry, isIdentityGrant, isOwnAction, ownActionOf, specialFlagSchema } from "./permissionSchema.js";
+export { CLOUD_PERMISSION_SCHEMA, IDENTITY_PERMISSION_SCHEMA, OWN_ACTIONS, grantSchemaCovers, isAdministratorEntry, isAdministratorGrant, isCloudManageEntry, isCloudManageGrant, isIdentityEntry, isIdentityGrant, isOwnAction, ownActionOf, specialFlagSchema } from "./permissionSchema.js";
 export type { OwnAction } from "./permissionSchema.js";
 export { MOBILE_BRIDGE_MAX_MESSAGE_BYTES, MOBILE_BRIDGE_VERSION, MOBILE_OPEN_EXTERNAL_PROTOCOLS, MOBILE_SCREEN_KINDS, MOBILE_TASK_BUTTON_COLORS, MOBILE_TASK_BUTTON_MAX_KEY_LENGTH, MOBILE_TASK_BUTTON_MAX_LABEL_LENGTH, MOBILE_TASK_BUTTONS_MAX, MOBILE_VIEWPORT_MAX_BOTTOM_INSET, parseMobilePageMessage, parseMobileShellMessage, toMobileTaskButton } from "./mobileBridge.js";
 export type { MobileTaskButtonInput } from "./mobileBridge.js";

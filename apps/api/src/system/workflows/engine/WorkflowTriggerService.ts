@@ -1,5 +1,5 @@
 import type { IWorkflowNode } from "herp-types";
-import { SCAN_CODE_MAX_BYTES, WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES } from "herp-types";
+import { SCAN_CODE_MAX_BYTES, WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, parseContentHid } from "herp-types";
 import type EventLog from "../../eventLogs/EventLog.js";
 import type User from "../../user/User.js";
 import type Workflow from "../Workflow.js";
@@ -20,6 +20,7 @@ import { SCHEDULED_QUERY_DEFAULT_LIMIT } from "./nodes/ScheduledQueryTrigger.js"
 import { scanPayloadSchema } from "./nodes/ScanTrigger.js";
 import { parseConditions } from "./nodes/conditions.js";
 import JobStore from "./JobStore.js";
+import type { ITriggerBlock } from "./JobStore.js";
 import JobDocumentService from "./JobDocumentService.js";
 import TriggerStateStore from "./TriggerStateStore.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
@@ -39,7 +40,9 @@ import ValidationError from "../../schemas/ValidationError.js";
  * schedules, and external starts (manual, menu, mobile and scan triggers, selected by source and
  * key; the source is recorded as `context.trigger.source`; a scan payload is validated by the
  * scan trigger's payload schema). An unknown workflow trigger is a NotFoundError (404), a
- * disabled workflow a DataError (409), an invalid scan payload a ValidationError (400).
+ * disabled workflow a DataError (409), an invalid scan payload a ValidationError (400), a
+ * once-per-record start blocked by unresolved leftovers (records an earlier run left behind: its
+ * undo failed, or it was cancelled or crashed after creating them) a DataError (409).
  * It only creates jobs under the workflow's concurrency policy; permissions are checked by
  * WorkflowResolver, execution belongs to the runners.
  */
@@ -453,22 +456,40 @@ class WorkflowTriggerService {
                 if (!contentId) {
                     throw new Error(`Workflow "${args.workflow.name}": the menu trigger fires once per record — none was passed`);
                 }
-                if (await this.hasAlreadyRun(args.workflow, node, contentId)) {
-                    throw new Error(`Workflow "${args.workflow.name}" already ran for this record`);
-                }
+                const block = await this._onceGuardBlock(args.workflow, node, contentId);
+                if (block) throw this._onceGuardRefusal(args.workflow, block);
                 // Race backstop: the check above and the insert are apart —
                 // re-check inside the serialized creation chain, where no
                 // second creation can interleave.
-                beforeCreate = () => this.hasAlreadyRun(args.workflow, node, contentId).then(ran => !ran);
+                beforeCreate = () => this._onceGuardBlock(args.workflow, node, contentId).then(found => found === undefined);
             }
         }
         return this._createJob(args.workflow, node, occurrence, args.userHid, beforeCreate);
     }
 
-    /** Once-guard state of a menu trigger: an active or done job of this
-     *  trigger node for this record counts as "ran". */
-    public hasAlreadyRun(workflow: Workflow, node: IWorkflowNode, contentId: string): Promise<boolean> {
-        return JobStore.getInstance().hasBlockingJobForTrigger(workflow._hid.toString(), node.id, contentId);
+    /** Once-guard state of a menu trigger for a record: the job that blocks
+     *  another start — an active or done one ("ran"), or unresolved leftovers
+     *  of an earlier run (JobStore.findBlockingJobForTrigger). */
+    private _onceGuardBlock(workflow: Workflow, node: IWorkflowNode, contentId: string): Promise<ITriggerBlock | undefined> {
+        return JobStore.getInstance().findBlockingJobForTrigger(workflow._hid.toString(), node.id, contentId);
+    }
+
+    /** Has the menu trigger already run for the record (an active or done
+     *  job)? The button state; unresolved leftovers keep the button enabled
+     *  so that pressing it explains the block (_onceGuardRefusal). */
+    public async hasAlreadyRun(workflow: Workflow, node: IWorkflowNode, contentId: string): Promise<boolean> {
+        return (await this._onceGuardBlock(workflow, node, contentId))?.reason === "ran";
+    }
+
+    private _onceGuardRefusal(workflow: Workflow, block: ITriggerBlock): Error {
+        if (block.reason === "ran") return new Error(`Workflow "${workflow.name}" already ran for this record`);
+        // One message for every cause (failed undo, cancelled or crashed after creating
+        // records); the run's trace names the cause and the records.
+        return new DataError({
+            message: "A previous run for this record left records behind that were not undone. "
+                + "An administrator must check them and resolve that run before the workflow can run again.",
+            details: `workflow ${workflow.name}: job ${block.jobId} left records that were not undone`,
+        });
     }
 
     /** The source's trigger node, selected by its configured `key` —
@@ -545,12 +566,12 @@ class WorkflowTriggerService {
         const gateBundle = (config.bundle ?? "").trim();
         const gateEntity = (config.entity ?? "").trim();
         if (!gateBundle && !gateEntity) return;
-        const parts = (contentId ?? "").split(".")[0].split("__");
-        const [prefix, bundleName, entityName] = parts;
-        if (prefix !== "Content" || parts.length !== 3) {
+        const ref = parseContentHid(contentId ?? "");
+        if (!ref) {
             throw new Error(`Workflow "${workflow.name}": the menu trigger requires a record of `
                 + `${gateBundle || "*"}/${gateEntity || "*"} — none was passed`);
         }
+        const { bundle: bundleName, entity: entityName } = ref;
         if ((gateBundle && bundleName !== gateBundle) || (gateEntity && entityName !== gateEntity)) {
             throw new Error(`Workflow "${workflow.name}": the menu trigger only accepts records of `
                 + `${gateBundle || "*"}/${gateEntity || "*"} (got ${bundleName}/${entityName})`);

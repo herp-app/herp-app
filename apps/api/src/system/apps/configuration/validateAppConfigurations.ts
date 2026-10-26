@@ -1,4 +1,5 @@
 import type { IAppInstallationData, IValues } from 'herp-types';
+import { isHid } from 'herp-types';
 import SchemaService from '../../schemas/SchemaService.js';
 import FieldService from '../../fields/FieldService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
@@ -7,10 +8,13 @@ import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js
 import type { IFieldWidgetType } from '../../fieldWidgets/FieldWidgetType.js';
 import AppError from '../AppError.js';
 
-type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
+/**
+ * @file Validation of the configurations an app delivers, before they are written: duplicate
+ * hids, a build through each type's schema, and references to hids that neither the delivery
+ * nor the system knows.
+ */
 
-/** `Type.<24 hex>` — a hid, whatever the type in front of the dot looks like. */
-const HID_PATTERN = /^[A-Za-z][A-Za-z0-9_]*\.[a-f0-9]{24}$/;
+type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
 
 /** How a configuration is named in a message — not every type has a `name`. */
 function describe(configuration: ServiceConfiguration): string {
@@ -50,7 +54,8 @@ function buildThroughSchema(configuration: ServiceConfiguration): void {
  */
 function collectReferences(value: unknown, into: Set<string>): void {
     if (typeof value === 'string') {
-        if (HID_PATTERN.test(value)) {
+        // `Type.<24 hex>` — a hid, whatever the type in front of the dot looks like.
+        if (isHid(value)) {
             into.add(value);
         }
         return;

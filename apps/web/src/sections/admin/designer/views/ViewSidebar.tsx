@@ -1,4 +1,5 @@
 import type { FieldDesignMode, IView, IViewTableBlockSettings, IValues, ISavedViewFilter } from 'herp-types';
+import { contentTypeOf } from 'herp-types';
 import {
     Box,
     Button,
@@ -26,6 +27,11 @@ import { KanbanColumnItemsEditor } from './viewSidebar/KanbanColumnItemsEditor';
 import { CardListSidebar } from './viewSidebar/CardListSidebar';
 import { ViewMenuBlock } from './viewSidebar/ViewMenuBlock';
 import { ActionsList } from './viewSidebar/ActionsList';
+
+/**
+ * @file Right sidebar of the view designer: view type, block settings, actions, filters and
+ * metadata (the editors live in `viewSidebar/`).
+ */
 
 export interface ViewSidebarProps {
     view: IView;
@@ -86,7 +92,7 @@ function RootPanel({
     const filterContentType = useMemo<string | undefined>(() => {
         const entity = view.entity;
         if (!entity || !entity.name || !entity.bundle) return undefined;
-        return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
+        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
     }, [view.entity]);
     const kind: 'table' | 'kanban' | 'cardList' | undefined = view.viewType?.table
         ? 'table'

@@ -1,17 +1,23 @@
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
-import IndexProvider from '../../utils/indexProvider/index.js';
 import Field from '../Field.js';
 import type { IField } from '../Field.js';
-import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldPreparation, IFieldWithPreparation, IValidationOptions } from '../../schemas/ISchema.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import type { IFieldNumber as IFieldNumberBase, IFieldNumberOptions } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
-import { resolve as resolveExpression, hasExpressions } from "herp-expressions";
+import { resolve as resolveExpression, hasExpressions, parse } from "herp-expressions";
 import type { ResolverContext } from "herp-expressions";
+import { counterNamesOf, drawCounters, type IPreparedCounters } from '../../counters/counterDraws.js';
+
+/**
+ * @file The number field. A string default with expressions is resolved when the record is
+ * written; `{{index(name)}}` in it (kanban weights) draws a counter number in the write's
+ * preparation pass.
+ */
 
 
 export interface IFieldNumber extends OverrideKeys<IFieldNumberBase, IField<IFieldNumberOptions>> {}
@@ -24,7 +30,7 @@ export interface IFieldNumber extends OverrideKeys<IFieldNumberBase, IField<IFie
  * @class FieldNumber
  * @extends {Field}
  */
-export default class FieldNumber extends Field {
+export default class FieldNumber extends Field implements IFieldWithPreparation {
     static fieldType = 'number';
     static fieldInformation = { label: "Number", description: "A numeric field with optional min/max constraints" };
 
@@ -55,7 +61,29 @@ export default class FieldNumber extends Field {
         super(field, FieldNumber.schema);
     }
 
-    private _generateDefaultValue(format: string): number {
+    /** The counters the string default draws from; empty for plain or counter-free defaults. */
+    private _counterNames(): Array<string> {
+        if (typeof this.defaultValue !== "string" || !hasExpressions(this.defaultValue)) return [];
+        return this._defaultCounters ??= counterNamesOf(parse(this.defaultValue));
+    }
+    private _defaultCounters?: Array<string>;
+
+    /**
+     * Draws the numbers of a counter default (`{{index(name)}}`) for a write that stores the
+     * record — only when the field has no value on either side, the same gate `validate` applies.
+     * Every other pass draws nothing, and `validate` then leaves the field empty.
+     */
+    public async prepare({ values, valuesBefore, path, allocateCounters }: IFieldPreparation): Promise<IPreparedCounters | undefined> {
+        if (allocateCounters !== true) return undefined;
+        const names = this._counterNames();
+        if (names.length === 0) return undefined;
+        const fieldPath = path ?? this._path;
+        const ownKey = fieldPath[fieldPath.length - 1] ?? this.name;
+        if (values?.[ownKey] !== undefined || valuesBefore?.[ownKey] !== undefined) return undefined;
+        return drawCounters(names);
+    }
+
+    private _generateDefaultValue(format: string, validationOptions: IValidationOptions): number | undefined {
         if (!format) return 1;
 
         // No herp-expression in the string → take it as a literal number.
@@ -64,14 +92,16 @@ export default class FieldNumber extends Field {
             return Number.isFinite(literal) ? literal : 1;
         }
 
-        // Resolve via herp-expressions. {{index(name)}} drives the persistent
-        // IndexProvider counter; other expressions are passed through.
-        const ctx: ResolverContext = {
-            indexResolver: (name: string) => {
-                IndexProvider.registerIndex(name);
-                return IndexProvider.indexUp(name).value;
-            },
-        };
+        // Resolve via herp-expressions. {{index(name)}} takes the number the
+        // write's preparation pass drew; without one (a read, a dry-run) the
+        // field stays empty instead of showing a number that is never stored.
+        let indices: Record<string, number> | undefined;
+        if (this._counterNames().length > 0) {
+            const prepared = validationOptions.prepared?.get(this._path.join("/")) as IPreparedCounters | undefined;
+            if (!prepared) return undefined;
+            indices = prepared.indices;
+        }
+        const ctx: ResolverContext = { indices };
         const resolved = resolveExpression(format, ctx);
         const num = Number(resolved as string | number);
         return Number.isFinite(num) ? num : 1;
@@ -120,7 +150,7 @@ export default class FieldNumber extends Field {
             valueBeforeUpdate === undefined
         ) {
             if (typeof this.defaultValue === "string") {
-                return this._generateDefaultValue(this.defaultValue);
+                return this._generateDefaultValue(this.defaultValue, validationOptions);
             }
             return this.defaultValue;
         }

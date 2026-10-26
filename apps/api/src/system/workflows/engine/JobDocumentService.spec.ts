@@ -8,6 +8,13 @@ import JobDocumentService, { PROJECTED_KEYS } from "./JobDocumentService.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import { projectJobDocument, sanitizeJobRecord } from "./jobProjection.js";
 
+/**
+ * @file Specs of the job projection (token and buffer stripping, milestone vs. debug level, ISO
+ * dates, loop child-run fields, the drift guard of the projected-key whitelist incl. the leftovers
+ * state), of the lazy, server-authoritative live document service and of the permission-gated
+ * join.
+ */
+
 const workflowSnapshot = (name: string, extra: Partial<IWorkflow> = {}): IWorkflow => ({
     _hid: `Workflow.${name}0000000000000000`,
     type: "workflow",
@@ -148,8 +155,13 @@ describe("jobProjection", () => {
             timeoutSeconds: 60,
             cancellationRequested: true,
             error: "boom",
+            compensationIncomplete: true,
+            leftovers: { cause: "cancelled", effects: [{ nodeId: "n1", target: "Content__a__orders.62fdfc4ef03c9f6631ad5b8f" }] },
+            compensationResolvedAt: new Date("2026-07-01T10:05:00.000Z"),
+            compensationResolvedByHid: "Content__system__users.60225da27a5b7d4bff0bf776",
             endedAt: new Date("2026-07-01T10:00:09.000Z"),
         }));
+        expect(document.leftovers).toEqual({ cause: "cancelled", effects: [{ nodeId: "n1", target: "Content__a__orders.62fdfc4ef03c9f6631ad5b8f" }] });
         const allowed = new Set<string>([...PROJECTED_KEYS, "_hid"]);
         for (const key of Object.keys(document)) {
             expect(allowed).toContain(key);

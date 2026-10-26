@@ -14,6 +14,11 @@ import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
 
 import HerpId from "../../utils/idProvider/IdProvider.js";
 
+/**
+ * @file The key-value field: a map whose entries all follow one items field. Each entry is
+ * validated through a single-field schema stamped with the entry's key as last path segment.
+ */
+
 type KeyValue = {[key: string]: unknown};
 
 export interface IFieldKeyValue extends OverrideKeys<MakeHidOptional<IFieldKeyValueBase>, {
@@ -181,6 +186,11 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
             });
         }
         let validValues: KeyValue = joiValidation.value as KeyValue;
+        // The entries' paths end in their key; tell the fields below which segment that is.
+        const entryOptions: IValidationOptions = {
+            ...validationOptions,
+            keyValuePaths: [...(validationOptions.keyValuePaths ?? []), [...this._path]],
+        };
 
         // validate items on creation
         if (validationMode !== ValidationMode.update && typeof validValues === "object") {
@@ -188,7 +198,7 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
                 // we are using a schema with a single field to validate each entry.
                 const tmpSchema = this._itemsSchema;
                 tmpSchema.fields.items.setPath([...this._path, String(index)]);
-                validValues[index] = tmpSchema.build({items: entry}, undefined, validationOptions).values.items;
+                validValues[index] = tmpSchema.build({items: entry}, undefined, entryOptions).values.items;
             }
         }
 
@@ -215,7 +225,7 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
                     });
                 }
 
-                validValues[index]  = tmpSchema.build({items: valueToUpdate}, {items: valueBeforeUpdate[index]}, validationOptions).values.items;
+                validValues[index]  = tmpSchema.build({items: valueToUpdate}, {items: valueBeforeUpdate[index]}, entryOptions).values.items;
             }
         }
 

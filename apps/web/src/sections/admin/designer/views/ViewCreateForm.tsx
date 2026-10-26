@@ -16,6 +16,11 @@ import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
 import { buildCreateSchema } from "../_shared/buildCreateSchema";
+import { getHid } from "../../../../utils/helper";
+
+/**
+ * @file Create form for a View; opens the view designer after save.
+ */
 
 /** Create form for a View. Mirrors `DisplayCreateForm`: loads the View schema from the API,
  *  hides fields that are auto-supplied (`_hid`, `type`, `viewType`, plus `entity` + `bundle`
@@ -77,7 +82,7 @@ export default function ViewCreateForm() {
                         const newView = await Axios.post<IValues>(`${Config.backend_uri}/views`, viewToSave);
 
                         if (newView?.data?._hid) {
-                            go(getAdminMenu("viewDesigner"), { _hid: newView.data._hid.toString() });
+                            go(getAdminMenu("viewDesigner"), { _hid: getHid(newView.data._hid) });
                         }
                     } catch (e) {
                         // Surface the server's explanation when available

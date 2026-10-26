@@ -5,6 +5,12 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { useResolvedLayout } from '../../../../sections/admin/designer/_shared/field/useResolved';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Default display widget of a document field: its sub-fields as a Display, optionally laid out
+ * by a configured layout.
+ */
 
 interface IFieldDocumentDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -32,9 +38,7 @@ function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
 
     const wLayout = widget?.configuration?.layout;
     const layoutRef = wLayout?.layout;
-    const layoutHid = typeof layoutRef === 'string' ? layoutRef
-        : (typeof layoutRef === 'object' && layoutRef !== null && '_hid' in (layoutRef as any)) ? (layoutRef as any)._hid?.toString()
-        : undefined;
+    const layoutHid = getHid(layoutRef) || undefined;
     // See `inputWidgets/document/FieldDocumentDefault` for the rationale —
     // tempHid layouts forked in the designer live in the change-set only,
     // and a runtime `/layouts/<hid>` fetch would 404 for them. Consult the

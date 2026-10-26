@@ -1,12 +1,22 @@
 import { jest } from "@jest/globals";
+import type { ITimelinePage, ITimelineSources } from "herp-types";
+import type Timeline from "../system/timelines/Timeline.js";
+import type { ITimeline } from "../system/timelines/Timeline.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
 import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import TimelineResolver from "./TimelineResolver.js";
 import TimelineService from "../system/timelines/TimelineService.js";
 import TimelineConfigService from "../system/timelines/TimelineConfigService.js";
+import EntityService from "../system/entities/EntityService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import ValidationError from "../system/schemas/ValidationError.js";
+
+/**
+ * @file Unit tests of TimelineResolver: the per-source permission filtering of the feed and the
+ * designer preview, the gate on the timeline's target entity (config reads on read, create or
+ * update; the feed on read), and the Timeline permission on config CRUD.
+ */
 
 void ConfigurationGenerator;
 
@@ -19,100 +29,173 @@ describe("TimelineResolver", () => {
     beforeEach(async () => { await test.beforeEach(); });
     afterEach(async () => { await test.afterEach(); jest.restoreAllMocks(); });
 
+    const PARENT = "Content__his__order.5e46457051e6aab371ec6667";
+    const EMPTY_PAGE: ITimelinePage = { entries: [], hasMore: false };
+
     // The feed follows its record (ContentResolver.historyReaderFor): every user here reads the orders.
-    const userWith = (schema: string, actions: string[]) =>
+    const userWith = (schema: string, actions: string[], ...more: Array<[string, string[]]>) =>
         test.createUser(ContentGenerator.users.user([
             ContentGenerator.users.permission(schema, actions),
             ContentGenerator.users.permission("Content__his__order", ["read"]),
+            ...more.map(([extraSchema, extraActions]) => ContentGenerator.users.permission(extraSchema, extraActions)),
         ]));
 
+    /** A stored timeline as the config service hands it out (only what the resolver reads). */
+    const storedTimeline = (values: Partial<ITimeline>): Timeline =>
+        ({ _hid: "Timeline.6a16fadff77f06604de51400", values, cloneValues: () => values }) as unknown as Timeline;
+
+    /** The hid of a real entity the test setup registers: the system users. */
+    const usersEntityHid = (): string => EntityService.getInstance().getEntityByName("system", "users")._hid.toString();
+
     describe("feed", () => {
-        const bothSourcesConfig = { values: { sources: { versions: true, comments: true } } };
+        const bothSourcesConfig = storedTimeline({ sources: { versions: true, comments: true } });
 
         it("includes only sources the user may read", async () => {
-            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(bothSourcesConfig as any);
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(bothSourcesConfig);
             const user = userWith("Version__his__order", ["read"]);
-            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue([] as any);
+            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue(EMPTY_PAGE);
 
             await TimelineResolver.getInstance().getTimeline({
-                user, timelineId: "Timeline.6a16fadff77f06604de51400", parentHid: "Content__his__order.5e46457051e6aab371ec6667",
+                user, timelineId: "Timeline.6a16fadff77f06604de51400", parentHid: PARENT,
             });
 
-            const fetch = mock.mock.calls[0][1] as any;
+            const fetch = mock.mock.calls[0][1];
             expect(fetch.versions).toBe(true);   // Version read granted + source enabled
             expect(fetch.comments).toBe(false);  // Comment read missing
             expect(fetch.plugins).toEqual([]);
         });
 
         it("drops versions when the user lacks Version read", async () => {
-            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(bothSourcesConfig as any);
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(bothSourcesConfig);
             const user = userWith("Comment__his__order", ["read"]);
-            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue([] as any);
+            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue(EMPTY_PAGE);
 
             await TimelineResolver.getInstance().getTimeline({
-                user, timelineId: "Timeline.6a16fadff77f06604de51400", parentHid: "Content__his__order.5e46457051e6aab371ec6667",
+                user, timelineId: "Timeline.6a16fadff77f06604de51400", parentHid: PARENT,
             });
 
-            const fetch = mock.mock.calls[0][1] as any;
+            const fetch = mock.mock.calls[0][1];
             expect(fetch.versions).toBe(false);
             expect(fetch.comments).toBe(true);
         });
 
         it("returns empty when the timeline config does not exist", async () => {
-            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(undefined as any);
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(undefined);
             const user = userWith("Version__his__order", ["read"]);
             const result = await TimelineResolver.getInstance().getTimeline({
-                user, timelineId: "Timeline.missing", parentHid: "Content__his__order.5e46457051e6aab371ec6667",
+                user, timelineId: "Timeline.missing", parentHid: PARENT,
             });
             expect(result.entries).toEqual([]);
             expect(result.hasMore).toBe(false);
         });
+
+        // The timeline config names its target entity in `target`; the gate once read a field
+        // `entity` no timeline has, found nothing, and let every caller through.
+        it("has no feed for a user who may not read the timeline's target entity", async () => {
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(
+                storedTimeline({ target: usersEntityHid(), sources: { versions: true, comments: true } }),
+            );
+            const user = userWith("Version__his__order", ["read"]);
+            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue(EMPTY_PAGE);
+
+            const result = await TimelineResolver.getInstance().getTimeline({
+                user, timelineId: "Timeline.6a16fadff77f06604de51400", parentHid: PARENT,
+            });
+
+            expect(mock).not.toHaveBeenCalled();
+            expect(result).toEqual(EMPTY_PAGE);
+        });
+
+        it("serves the feed when the user may read the timeline's target entity", async () => {
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(
+                storedTimeline({ target: usersEntityHid(), sources: { versions: true, comments: true } }),
+            );
+            const user = userWith("Version__his__order", ["read"], ["Content__system__users", ["read"]]);
+            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue(EMPTY_PAGE);
+
+            await TimelineResolver.getInstance().getTimeline({
+                user, timelineId: "Timeline.6a16fadff77f06604de51400", parentHid: PARENT,
+            });
+
+            expect(mock).toHaveBeenCalledTimes(1);
+            expect(mock.mock.calls[0][1].versions).toBe(true);
+        });
+
+        // The config opens for create/update (structure), the feed stays a read of the records.
+        it("has no feed for a user who may only create records of the target entity", async () => {
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(
+                storedTimeline({ target: usersEntityHid(), sources: { versions: true, comments: true } }),
+            );
+            const user = userWith("Version__his__order", ["read"], ["Content__system__users", ["create"]]);
+            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue(EMPTY_PAGE);
+
+            const result = await TimelineResolver.getInstance().getTimeline({
+                user, timelineId: "Timeline.6a16fadff77f06604de51400", parentHid: PARENT,
+            });
+
+            expect(mock).not.toHaveBeenCalled();
+            expect(result).toEqual(EMPTY_PAGE);
+        });
     });
 
     describe("preview", () => {
-        // A complete, schema-valid timeline config (preview validates via the schema).
-        const validConfig = (sources: any) => ({
+        // A complete, schema-valid timeline config (preview validates via the schema); its target
+        // is the system users entity.
+        const validConfig = (sources: ITimelineSources): ITimeline => ({
             bundle: "Bundle.63a075cd2126653ed166c502",
             name: "previewTimeline",
             label: "Preview",
             target: "Entity.60225caf44a0b4492923d4f3",
             sources,
-        });
+        }) as ITimeline;
 
         it("builds a capped feed from an in-flight config (no stored timeline)", async () => {
             const lookup = jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById");
-            const user = userWith("Version__his__order", ["read"]);
-            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue([] as any);
+            const user = userWith("Version__his__order", ["read"], ["Content__system__users", ["read"]]);
+            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue(EMPTY_PAGE);
 
             await TimelineResolver.getInstance().previewTimeline({
                 user,
-                config: validConfig({ versions: true, comments: true }) as any,
-                parentHid: "Content__his__order.5e46457051e6aab371ec6667",
+                config: validConfig({ versions: true, comments: true }),
+                parentHid: PARENT,
             });
 
             // The config is passed in, not loaded from the store.
             expect(lookup).not.toHaveBeenCalled();
-            const fetch = mock.mock.calls[0][1] as any;
+            const fetch = mock.mock.calls[0][1];
             expect(fetch.versions).toBe(true);          // permission-filtered like the live feed
             expect(fetch.comments).toBe(false);
             expect(fetch.limitPerSource).toBe(2);       // capped for the designer
         });
 
+        it("previews nothing for a target entity the user may not read", async () => {
+            const user = userWith("Version__his__order", ["read"]);
+            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue(EMPTY_PAGE);
+
+            const result = await TimelineResolver.getInstance().previewTimeline({
+                user, config: validConfig({ versions: true }), parentHid: PARENT,
+            });
+
+            expect(mock).not.toHaveBeenCalled();
+            expect(result).toEqual([]);
+        });
+
         it("returns empty without a parent", async () => {
             const user = userWith("Version__his__order", ["read"]);
             const result = await TimelineResolver.getInstance().previewTimeline({
-                user, config: validConfig({ versions: true }) as any, parentHid: "",
+                user, config: validConfig({ versions: true }), parentHid: "",
             });
             expect(result).toEqual([]);
         });
 
         it("rejects an incomplete plug-in source with a ValidationError (400)", async () => {
             const user = userWith("Version__his__order", ["read"]);
+            // plug-in missing parentReferenceField / datetimeField
+            const incomplete = { plugins: [{ entity: "Entity.60225caf44a0b4492923d4f3" }] } as unknown as ITimelineSources;
             await expect(TimelineResolver.getInstance().previewTimeline({
                 user,
-                // plug-in missing parentReferenceField / datetimeField
-                config: validConfig({ plugins: [{ entity: "Entity.60225caf44a0b4492923d4f3" }] }) as any,
-                parentHid: "Content__his__order.5e46457051e6aab371ec6667",
+                config: validConfig(incomplete),
+                parentHid: PARENT,
             })).rejects.toBeInstanceOf(ValidationError);
         });
     });
@@ -125,15 +208,66 @@ describe("TimelineResolver", () => {
 
         it("getTimelines delegates when Timeline read is granted", async () => {
             const user = userWith("Timeline", ["read"]);
-            jest.spyOn(TimelineConfigService.getInstance(), "getTimelines").mockReturnValue({ data: [], length: 0 } as any);
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelines").mockReturnValue({ data: [], length: 0 });
             const result = await TimelineResolver.getInstance().getTimelines(user);
             expect(result).toEqual([]);
+        });
+
+        it("getTimelines leaves out a timeline whose target entity the user may not read", async () => {
+            const target = usersEntityHid();
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelines").mockReturnValue({
+                data: [storedTimeline({ name: "userTimeline", target })],
+                length: 1,
+            });
+
+            const denied = await TimelineResolver.getInstance().getTimelines(userWith("Timeline", ["read"]));
+            const granted = await TimelineResolver.getInstance().getTimelines(
+                userWith("Timeline", ["read"], ["Content__system__users", ["read"]]),
+            );
+
+            expect(denied).toEqual([]);
+            expect(granted.map((timeline) => timeline.name)).toEqual(["userTimeline"]);
+        });
+
+        it("getTimelineById refuses a timeline whose target entity the user may not read", async () => {
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(
+                storedTimeline({ name: "userTimeline", target: usersEntityHid() }),
+            );
+
+            await expect(TimelineResolver.getInstance().getTimelineById(userWith("Timeline", ["read"]), "Timeline.6a16fadff77f06604de51400"))
+                .rejects.toBeInstanceOf(PermissionError);
+            const granted = await TimelineResolver.getInstance().getTimelineById(
+                userWith("Timeline", ["read"], ["Content__system__users", ["read"]]),
+                "Timeline.6a16fadff77f06604de51400",
+            );
+            expect(granted?.name).toBe("userTimeline");
+        });
+
+        it("reads the timeline config for a user who may only create or only update target records", async () => {
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(
+                storedTimeline({ name: "userTimeline", target: usersEntityHid() }),
+            );
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelines").mockReturnValue({
+                data: [storedTimeline({ name: "userTimeline", target: usersEntityHid() })],
+                length: 1,
+            });
+
+            for (const action of ["create", "update"]) {
+                const user = userWith("Timeline", ["read"], ["Content__system__users", [action]]);
+                const byId = await TimelineResolver.getInstance().getTimelineById(user, "Timeline.6a16fadff77f06604de51400");
+                const listed = await TimelineResolver.getInstance().getTimelines(user);
+                expect([action, byId?.name, listed.map((timeline) => timeline.name)]).toEqual([action, "userTimeline", ["userTimeline"]]);
+            }
+            await expect(TimelineResolver.getInstance().getTimelineById(
+                userWith("Timeline", ["read"], ["Content__system__users", ["delete"]]),
+                "Timeline.6a16fadff77f06604de51400",
+            )).rejects.toBeInstanceOf(PermissionError);
         });
 
         it("createTimeline requires Timeline create", async () => {
             const user = userWith("Timeline", ["read"]);
             await expect(
-                TimelineResolver.getInstance().createTimeline({ type: "timeline" } as any, user),
+                TimelineResolver.getInstance().createTimeline({ type: "timeline" } as ITimeline, user),
             ).rejects.toBeInstanceOf(PermissionError);
         });
     });

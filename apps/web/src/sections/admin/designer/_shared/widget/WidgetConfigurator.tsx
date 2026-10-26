@@ -1,4 +1,5 @@
 import type { IEntity, IField, IFieldMultiple, IFieldReference, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
+import { parseContentType } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import { makeItemWidgetChooserButton } from './ItemWidgetChooserButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -34,6 +35,11 @@ import { DataContextProvider } from '../../../../../app/dataContext/DataContext'
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { usePublishContext } from '../../../../../app/dataContext/usePublishContext';
 import { contentId, contentValues, currentUser, documentValues, hostContext, referencedContent, type ContextContract } from 'herp-context';
+
+/**
+ * @file `WidgetConfigurator`: chooses and configures the input or display widget of a field in the
+ * designers (widget type, configuration form with the pill scope it offers, preview).
+ */
 
 /**
  * InputWidgetConfigurator / DisplayWidgetConfigurator.
@@ -1087,11 +1093,12 @@ function OuterFieldDataContext({ field, previewValue }: { field: IField; preview
     // possibly-undefined url) to keep Hook order stable across fieldType
     // switches inside the chooser.
     const directSchema = (effectiveField as IField & { fields?: ISchema }).fields;
-    const referenceParts = (effectiveField.fieldType === 'reference' || effectiveField.fieldType === 'referenceBackwards')
-        ? ((effectiveField as IFieldReference).reference?.type?.split('__') ?? [])
-        : [];
-    const referenceUrl = referenceParts[0] === 'Content' && referenceParts.length === 3
-        ? `/entities/${referenceParts[1]}/${referenceParts[2]}`
+    const referenceType = (effectiveField.fieldType === 'reference' || effectiveField.fieldType === 'referenceBackwards')
+        ? (effectiveField as IFieldReference).reference?.type
+        : undefined;
+    const referenceRef = referenceType ? parseContentType(referenceType) : undefined;
+    const referenceUrl = referenceRef
+        ? `/entities/${referenceRef.bundle}/${referenceRef.entity}`
         : undefined;
     const { data: referencedEntity } = useConfiguration<IEntity>(referenceUrl);
     const baseSchema = directSchema ?? (referencedEntity?.fields as ISchema | undefined);

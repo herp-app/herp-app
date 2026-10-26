@@ -16,6 +16,11 @@ import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
 import { buildCreateSchema } from "../_shared/buildCreateSchema";
+import { getHid } from "../../../../utils/helper";
+
+/**
+ * @file Create form for a Form; opens the form designer after save.
+ */
 
 /** Create form for a Form. After save, navigates to `formDesigner` for the
  *  newly created form. Mirrors `DisplayCreateForm`: passes the new form as
@@ -68,7 +73,7 @@ export default function FormCreateForm() {
                         const newForm = await Axios.post<IValues>(`${Config.backend_uri}/forms`, formToSave);
 
                         if (newForm?.data?._hid) {
-                            go(getAdminMenu("formDesigner"), { _hid: newForm.data._hid.toString() });
+                            go(getAdminMenu("formDesigner"), { _hid: getHid(newForm.data._hid) });
                         }
                     } catch (e) {
                         console.log("Error creating a form", formToSave);

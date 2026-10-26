@@ -3,8 +3,16 @@ import type { IWorkflowJobRecord } from "./types.js";
 import JobStore from "./JobStore.js";
 import JobDocumentService from "./JobDocumentService.js";
 import Engine from "./Engine.js";
+import { logLeftovers } from "./jobLeftovers.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
+import SystemLogMessageService from "../../systemLogMessages/SystemLogMessageService.js";
 import { consoleError } from "../../utils/helper.js";
+
+/**
+ * @file The embedded workflow runner: polls, claims and executes jobs with a heartbeat, wakes
+ * due delays, reclaims stale claims and ends a crashed execution (failed, keeping its progress;
+ * effects it had taken stay flagged as its leftovers and go to the system log).
+ */
 
 const POLL_INTERVAL_MS = 5_000;
 const HEARTBEAT_INTERVAL_MS = 10_000;
@@ -165,9 +173,27 @@ class RunnerHost {
                 // holds the stale claim-time snapshot.
                 const updated = await JobStore.getInstance().getById(job._id);
                 if (updated) JobDocumentService.getInstance().publish(updated);
+                // Crashed while running after taking effect (no undo ran), or inside the undo.
+                if (updated?.leftovers?.cause === "crashed") logLeftovers(updated, updated.leftovers);
+                else if (updated?.compensationIncomplete) this._logInterruptedCompensation(updated);
             }
         } finally {
             clearInterval(heartbeat);
+        }
+    }
+
+    /** A crash inside the compensation sweep left the undo unfinished (JobStore.failPreservingProgress). */
+    private _logInterruptedCompensation(job: IWorkflowJobRecord): void {
+        try {
+            SystemLogMessageService.getInstance().log({
+                message: `Workflow "${job.workflowName}": job ${job._id} crashed while undoing its effects — records it created may still exist`,
+                variant: "error",
+                source: "server",
+                details: `workflow ${job.workflowName} (job ${job._id}): an administrator must check them and resolve the job in the workflow's runs; `
+                    + `until then its once-per-record trigger stays blocked. ${job.error ?? ""}`.trim(),
+            });
+        } catch (e) {
+            consoleError(`RunnerHost: writing the system log for ${job._id} failed`, e);
         }
     }
 }

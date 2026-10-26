@@ -8,6 +8,11 @@ import { useT } from '../../../translation/Translation';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import { getHid } from '../../../../utils/helper';
+
+/**
+ * @file Default input widget of a multiple field of strings.
+ */
 
 function FieldMultipleStringDefault(props: IFieldsInputWidgetProps<Array<string>, IFieldString>) {
     const t = useT();
@@ -47,7 +52,7 @@ function FieldMultipleStringDefault(props: IFieldsInputWidgetProps<Array<string>
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <Autocomplete
             multiple
-            id={field._hid.toString()}
+            id={getHid(field._hid)}
             options={emptyOptions}
             value={fieldValue}
             freeSolo

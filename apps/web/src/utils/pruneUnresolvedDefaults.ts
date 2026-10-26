@@ -2,6 +2,12 @@ import type { IField, IFieldMultiple, ISchema, IValues } from "herp-types";
 import { hasExpressions } from "herp-expressions";
 import { isOfType } from "./helper";
 
+/**
+ * @file Strips the create-mode defaults a form must not start from once their expressions were
+ * resolved: a template that stayed a template, an absent value, and an empty text ('') — never a
+ * default, the rule the shared generateFieldState and defaultValuesFromSchema seed by.
+ */
+
 /** A template that stayed a template (no context published, no fallback). */
 function isUnresolvedTemplate(value: unknown): boolean {
     return typeof value === "string" && hasExpressions(value);
@@ -41,7 +47,9 @@ function pruneValue(value: unknown, field: IField | undefined, storeScope: boole
 
     // An absent default is no default — mode-independent (a resolver that found
     // nothing yields undefined/null, which must never become a phantom value).
-    if (value === undefined || value === null) return undefined;
+    // Nor is an empty text: '' is never a default, also when an expression
+    // resolved to it.
+    if (value === undefined || value === null || value === "") return undefined;
 
     if (isUnresolvedTemplate(value)) {
         return inStoreScope ? value : undefined;
@@ -93,7 +101,8 @@ function pruneValue(value: unknown, field: IField | undefined, storeScope: boole
  * the value (e.g. a message template entity), so such a default survives.
  * Every other field (mode 'resolve' or no expressions config) is
  * resolution-eligible, so its leftover `{{…}}` template is pruned. Absent
- * values (undefined/null) are always dropped, whatever the mode.
+ * values (undefined/null) and empty texts ('') are always dropped, whatever
+ * the mode.
  *
  * Mirrors the backend rule in `Schema.build` ("an unresolvable expression
  * default is no default, unless the field stores raw templates"), keeping both

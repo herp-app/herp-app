@@ -9,7 +9,14 @@ import SchemaBase from "./SchemaBase.js";
 import _ from 'lodash';
 import { resolveLabelTemplate } from "../labels/referenceLabelTemplate.js";
 import { defaultLabelOf } from "herp-types/utils";
+import { hidType, isHid } from "herp-types";
 import Schema from "./Schema.js";
+
+/**
+ * @file Schema utilities: walking the fields of a schema and the values of a collection, partial
+ * schemas, populating references by path (with their labels), populating schema widgets and
+ * finding a field by path.
+ */
 
 /**
  * Runs through each field inside a schema and puts the field as argument in a given function. Deep means through the complete hierarchical field tree.
@@ -137,19 +144,18 @@ export function partialSchema<S extends Schema>(schema: S): S {
  * @return {*}  {Promise<IValues>}
  */
 /**
- * Hid string pattern. References are stored as primitive strings of the
+ * Hid string check. References are stored as primitive strings of the
  * form `<TypePrefix>.<24-hex-char ObjectId>`. The prefix may include
  * underscores for compound types (Field__string, Content__bundle__entity).
  *
  * Used as a cheap sanity check before resolving — even when the schema
  * says a field is a reference, the runtime value could be empty/invalid
  * and `Resolver.resolve` would throw. The dispatch itself is schema-
- * driven (see `isReferenceField` below).
+ * driven (see `isReferenceField` below). Stricter than `isHid`: the type
+ * prefix must start with an uppercase letter.
  */
-const HID_PATTERN = /^[A-Z][A-Za-z0-9_]*\.[a-f0-9]{24}$/;
-
 function isHidString(value: unknown): value is string {
-    return typeof value === "string" && HID_PATTERN.test(value);
+    return isHid(value) && /^[A-Z]/.test(value);
 }
 
 /**
@@ -240,7 +246,7 @@ function populatedValuesOf(populated: BaseCollection): IValues {
 
 async function resolveReference(hid: string): Promise<BaseCollection | undefined> {
     if (!isHidString(hid)) return undefined;
-    const refType = hid.split(".")[0];
+    const refType = hidType(hid);
     try {
         return await Resolver.resolve(refType as "BaseCollection", hid);
     } catch {

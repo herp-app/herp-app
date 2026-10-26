@@ -5,6 +5,11 @@ import FileAdapter from '../../adapters/FileAdapter.js';
 import { consoleWarn } from '../utils/helper.js';
 
 /**
+ * @file Loads the `*.migration.yml` files of the configuration tree, validates their shape and
+ * orders them by bundle, sequence and their `requires`.
+ */
+
+/**
  * Scans configuration directories for *.migration.yml files,
  * parses them, validates basic structure, and returns a sorted list.
  * Uses FileAdapter for consistent YAML parsing.
@@ -130,6 +135,11 @@ class MigrationLoader {
                 consoleWarn(`Migration field "${field.key}" has wrong type (expected ${field.type}): ${filePath}`);
                 return false;
             }
+        }
+
+        if (migration.onDemand !== undefined && typeof migration.onDemand !== 'boolean') {
+            consoleWarn(`Migration field "onDemand" must be true or false: ${filePath}`);
+            return false;
         }
 
         if (!Array.isArray(migration.operations)) {

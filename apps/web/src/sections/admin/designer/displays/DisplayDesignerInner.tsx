@@ -1,4 +1,5 @@
 import type { FieldDesignMode, IDisplay, IField, ILayout, ILayoutConfiguration, ISchema, IValues } from 'herp-types';
+import { contentTypeOf } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { get } from 'lodash';
@@ -29,6 +30,11 @@ import { HostContextPublisher } from '../../../../app/dataContext/HostContextPub
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 import { FieldDesignContext } from '../../../../components/fields/displayWidgets/FieldDisplayLabel';
+
+/**
+ * @file The display designer's inner shell: loads the display, builds its placements and mounts
+ * the layout designer with the display editor, plus the designer data scope its pills read.
+ */
 
 const LAYOUT_CHOICE_MODULE_ID = 'displayDesigner.layoutChoice';
 
@@ -443,7 +449,7 @@ function DisplayDesignerScopePublisher({
                 ? String((entityBundle as { _hid?: unknown })._hid ?? '')
                 : '';
         if (!bundleStr) return 'Content';
-        return `Content__${bundleStr}__${entityName}`;
+        return contentTypeOf(bundleStr, entityName);
     }, [entityBundle, entityName]);
 
     const contentIdSchema = useMemo<ISchema>(() => ({

@@ -14,9 +14,14 @@ import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { useActiveTab } from "../../app/tabs/TabContext";
 import { addNotificationAtom } from "../notifications/NotificationContext";
 import { useT } from "../translation/Translation";
-import { resolvePersonaColor } from "../../utils/helper";
+import { getHid, resolvePersonaColor } from "../../utils/helper";
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import VerticalSplitIcon from '@mui/icons-material/VerticalSplit';
+
+/**
+ * @file Persona switcher of the app bar: the personas as avatars, activating one navigates to its
+ * primary menu; the active persona follows the tab's current menu.
+ */
 
 const colors = Colors as {[key: string]: {[key: string | number]: string}}
 
@@ -99,7 +104,7 @@ export default function PersonaSwitcher() {
 
         const explicitHid = activeTab.personaHid;
         let targetPersona: IPersona | undefined = explicitHid
-            ? personas.find(p => p._hid?.toString() === explicitHid)
+            ? personas.find(p => getHid(p._hid) === explicitHid)
             : undefined;
 
         // Fallback: walk the menu tree up from the tab's current entry to
@@ -119,7 +124,7 @@ export default function PersonaSwitcher() {
         }
 
         if (!targetPersona) return;
-        if (activePersona?._hid?.toString() === targetPersona._hid?.toString()) return;
+        if (getHid(activePersona?._hid) === getHid(targetPersona._hid)) return;
         persistPersona(targetPersona);
     }, [activeTab, activeMenuHid, personas, menus, activePersona, persistPersona]);
 
@@ -150,7 +155,7 @@ export default function PersonaSwitcher() {
         applyPersonaSelection(persona);
         const personaMenu = menus.find(menu => menu._hid === persona.primaryMenu);
         if (personaMenu) {
-            go(personaMenu, undefined, { personaHid: persona._hid?.toString() });
+            go(personaMenu, undefined, { personaHid: getHid(persona._hid) || undefined });
         }
     }
 
@@ -158,7 +163,7 @@ export default function PersonaSwitcher() {
         applyPersonaSelection(persona);
         const personaMenu = menus.find(menu => menu._hid === persona.primaryMenu);
         if (personaMenu) {
-            openInNewTab(personaMenu, { personaHid: persona._hid?.toString() });
+            openInNewTab(personaMenu, { personaHid: getHid(persona._hid) || undefined });
         }
     }
 
@@ -166,7 +171,7 @@ export default function PersonaSwitcher() {
         applyPersonaSelection(persona);
         const personaMenu = menus.find(menu => menu._hid === persona.primaryMenu);
         if (personaMenu) {
-            openInSplit(personaMenu, { personaHid: persona._hid?.toString() });
+            openInSplit(personaMenu, { personaHid: getHid(persona._hid) || undefined });
         }
     }
 

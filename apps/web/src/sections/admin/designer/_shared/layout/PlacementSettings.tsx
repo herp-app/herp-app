@@ -1,4 +1,5 @@
 import type { IEntity, ILayoutSlotElement } from 'herp-types';
+import { contentTypeOf } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useElementPlacer } from './ElementPlacer';
@@ -9,6 +10,11 @@ import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getBundleName, isValidHid } from '../../../../../utils/helper';
 import T from '../../../../../components/translation/Translation';
+
+/**
+ * @file Right-sidebar settings of a non-field placement: the per-variant panel plus the shared
+ * Visibility section.
+ */
 
 /**
  * Right-sidebar entry point for non-field placement settings. Dispatches by
@@ -41,7 +47,7 @@ export function PlacementSettings({ placementId, entityHid }: { placementId: str
     const contentType = useMemo<string | undefined>(() => {
         if (fixedContentType) return fixedContentType;
         if (!entity?.name || !entity?.bundle) return undefined;
-        return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
+        return contentTypeOf(getBundleName(entity.bundle as never), entity.name);
     }, [fixedContentType, entity]);
 
     // Defer the element dispatch by one animation frame so the settings-form's

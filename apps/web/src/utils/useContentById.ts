@@ -1,10 +1,16 @@
 import type { QueryKey, QueryObserverResult, RefetchOptions, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
 import type { ErrorResponse } from "./queryErrorNotification";
 import type { IQuery, IValues } from "herp-types";
+import { CONTENT_TYPE_SEPARATOR, parseContentType, typeOfHidOrType } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useDataContextHid } from "../app/dataContext/DataContext";
 import getFetchPathById from "./getFetchPathById";
+
+/**
+ * @file `useContentById`: fetches one record (or configuration) by its hid through the endpoint its
+ * type names.
+ */
 
 /**
  * True when a by-id request answered 404: the record no longer exists (a
@@ -26,11 +32,11 @@ export function isNotFoundError(error?: ErrorResponse | null): boolean {
 export default function useContentById<R extends IValues = IValues>(contentId?: string, query?: Pick<IQuery, "populateLevel" | "populate">, options?: Omit<UseQueryOptions<R, ErrorResponse, R, QueryKey>, "queryKey">): UseQueryResult<R, ErrorResponse> {
     const contextId = useDataContextHid();
     let queryString: Array<string> = [];
-    const [contentType] = contentId ? contentId?.split(".") : [undefined, undefined];
-    const referenceType = contentType ? contentType.split("__") : undefined;
-    
-    if (referenceType && referenceType[0] === "Content" && referenceType.length === 3) {  
-        queryString.push(`/content/${referenceType[1]}/${referenceType[2]}/${contentId}`);
+    const type = contentId ? typeOfHidOrType(contentId) : undefined;
+    const contentRef = type ? parseContentType(type) : undefined;
+
+    if (contentRef) {
+        queryString.push(`/content/${contentRef.bundle}/${contentRef.entity}/${contentId}`);
         if (query && query.populateLevel) queryString.push("populateLevel=" + JSON.stringify(query.populateLevel));
         if (query && query.populate) {
             query.populate.forEach(p => {
@@ -39,8 +45,8 @@ export default function useContentById<R extends IValues = IValues>(contentId?: 
         } 
     }
 
-    if (referenceType?.length === 1) {
-        queryString.push(`${getFetchPathById(referenceType[0])}/${contentId}`);
+    if (type && !type.includes(CONTENT_TYPE_SEPARATOR)) {
+        queryString.push(`${getFetchPathById(type)}/${contentId}`);
     }
 
     const queryState= useQuery<R, ErrorResponse>(queryString, {

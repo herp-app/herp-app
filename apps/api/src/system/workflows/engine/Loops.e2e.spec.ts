@@ -27,6 +27,11 @@ import type User from "../../user/User.js";
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
 SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
 
+/**
+ * @file Loop containers (ForEach/While subgraphs), best-effort compensation (failed →
+ * compensated, loop-body creates included) and job/trigger-state retention, end to end.
+ */
+
 /** Always-failing node — triggers the compensation sweep deterministically. */
 class FailNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
@@ -502,12 +507,14 @@ describe("Loop containers, compensation and retention e2e", () => {
 
         expect(job?.status).toBe("compensated");
         expect(job?.error).toContain('Node "boom" failed: boom');
-        // Every loop-body create was undone (their outputs live on the run
-        // snapshot — the child scope is discarded after the loop).
+        // Every loop-body create was undone (their undo data lives on the run's
+        // compensation snapshot — the child scope is discarded after the loop).
         const makeRuns = job?.nodeRuns.filter(r => r.nodeId === "make" && r.containerId === "loop") ?? [];
         expect(makeRuns).toHaveLength(2);
         for (const run of makeRuns) {
-            expect(run.outputs).toBeDefined(); // snapshotted although the job is not in debug mode
+            // Recorded although the job is not in debug mode — the created record's identity only.
+            expect(Object.keys(run.compensation ?? {})).toEqual(["content"]);
+            expect(run.outputs).toBeUndefined();
             expect(run.logs.map(l => l.message)).toContain("compensated");
         }
         const remaining = await ContentResolver.getInstance().findContent({

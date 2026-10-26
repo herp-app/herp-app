@@ -6,6 +6,11 @@ import LayoutService from '../layout/LayoutService.js';
 import MenuService from '../menu/MenuService.js';
 
 /**
+ * @file Tests of the System dashboard's built-in configuration: the dashboard, its layout slots and
+ * the System menu build through their real schemas at boot.
+ */
+
+/**
  * The boot path, exactly: register the System Manager's system configurations, then let the
  * three owning apps build them through their real schemas. This is the test that catches a
  * config the schema refuses (e.g. the empty-slots dashboard that once failed the whole boot)
@@ -54,7 +59,7 @@ describe('systemDashboardConfiguration', () => {
         // The slots the web fills with code widgets come first, `cloud` among them; the
         // designer's spare slots follow.
         const root = layout.values.root as { elements: Array<{ slot?: { id: string } }> };
-        expect(root.elements.map((element) => element.slot?.id)).toEqual(['core', 'actions', 'search', 'cloud', 'left', 'right']);
+        expect(root.elements.map((element) => element.slot?.id)).toEqual(['core', 'actions', 'search', 'cloud', 'counters', 'left', 'right']);
 
         const menu = MenuService.getInstance().getMenus().data.find(
             (entry) => entry._hid.toString() === SYSTEM_MENU_HID,

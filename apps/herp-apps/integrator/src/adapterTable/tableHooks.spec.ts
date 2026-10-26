@@ -26,6 +26,20 @@ describe("validateTableHooks", () => {
     it("rejects non-object exports", () => {
         expect(() => validateTableHooks(null, "x.cjs")).toThrow(/must be an object/);
     });
+
+    it("accepts an optional finishRun next to the row hooks", () => {
+        const mod = { deriveValues: async () => undefined, finishRun: async () => undefined };
+        expect(validateTableHooks(mod, "x.cjs")).toBe(mod);
+    });
+
+    it("rejects a non-function finishRun and a module with only finishRun", () => {
+        expect(() => validateTableHooks({ deriveValues: async () => undefined, finishRun: 1 }, "x.cjs")).toThrow(
+            /"finishRun" must be a function/,
+        );
+        expect(() => validateTableHooks({ finishRun: async () => undefined }, "x.cjs")).toThrow(
+            /at least one of prepareRun \/ deriveValues/,
+        );
+    });
 });
 
 describe("loadTableHooks", () => {

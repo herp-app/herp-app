@@ -6,10 +6,16 @@ import { ScopeProvider } from 'jotai-scope';
 import * as _ from "lodash";
 import useContent from '../../utils/useContent';
 import { getKanbanColumnFieldName, getKanbanOrderFieldName } from './kanban/ViewKanbanUtils';
-import { isOfType } from '../../utils/helper';
+import { isOfType, getHid } from '../../utils/helper';
 import useSystemEvents from '../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
+import useContextRequestGate, { type IContextRequestGate } from '../../app/dataContext/useContextRequestGate';
 import { mergeFilters, dropEmptyFilterValues } from '../filter/mergeFilters';
+
+/**
+ * @file State of a rendered view: data, query, settings and selection atoms, their persistence, and the
+ * provider that loads the view's data.
+ */
 
 const localStorageKey = "views";
 
@@ -203,7 +209,7 @@ export const setViewQueryAtom = atom(null, (get, set, queryPatch: Partial<IQuery
 
         const config = get(viewConfigAtom);
         const settings = get(viewSettingsAtom);
-        persistViewToLocalStorage(config._hid.toString(), newQuery, settings);
+        persistViewToLocalStorage(getHid(config._hid), newQuery, settings);
     }
 });
 setViewQueryAtom.debugLabel = 'View:setQuery';
@@ -291,7 +297,7 @@ export const setViewSettingsAtom = atom(null, (get, set, newSettings: IViewState
 
     const config = get(viewConfigAtom);
     const query = get(viewQueryAtom);
-    persistViewToLocalStorage(config._hid.toString(), query, { ...current, ...newSettings });
+    persistViewToLocalStorage(getHid(config._hid), query, { ...current, ...newSettings });
 });
 setViewSettingsAtom.debugLabel = 'View:setSettings';
 
@@ -309,7 +315,7 @@ activeFilterLabelAtom.debugLabel = 'View:activeFilterLabel';
 export const setActiveFilterLabelAtom = atom(null, (get, set, label: string | undefined) => {
     set(activeFilterLabelAtom, label);
     const config = get(viewConfigAtom);
-    if (config?._hid) persistActiveFilterLabelToLocalStorage(config._hid.toString(), label);
+    if (config?._hid) persistActiveFilterLabelToLocalStorage(getHid(config._hid), label);
 });
 setActiveFilterLabelAtom.debugLabel = 'View:setActiveFilterLabel';
 
@@ -318,7 +324,7 @@ export const addViewUserFilterAtom = atom(null, (get, set, filter: ISavedViewFil
     const next = [...get(viewUserFiltersAtom).filter((f) => f.label !== filter.label), filter];
     set(viewUserFiltersAtom, next);
     const config = get(viewConfigAtom);
-    if (config?._hid) persistUserFiltersToLocalStorage(config._hid.toString(), next);
+    if (config?._hid) persistUserFiltersToLocalStorage(getHid(config._hid), next);
 });
 addViewUserFilterAtom.debugLabel = 'View:addUserFilter';
 
@@ -327,7 +333,7 @@ export const removeViewUserFilterAtom = atom(null, (get, set, label: string) => 
     const next = get(viewUserFiltersAtom).filter((f) => f.label !== label);
     set(viewUserFiltersAtom, next);
     const config = get(viewConfigAtom);
-    if (config?._hid) persistUserFiltersToLocalStorage(config._hid.toString(), next);
+    if (config?._hid) persistUserFiltersToLocalStorage(getHid(config._hid), next);
 });
 removeViewUserFilterAtom.debugLabel = 'View:removeUserFilter';
 
@@ -337,6 +343,11 @@ removeViewUserFilterAtom.debugLabel = 'View:removeUserFilter';
  *  runtime-attribute filter schema. */
 export const viewResolvedBaseFilterAtom = atom<IFilter | undefined>(undefined);
 viewResolvedBaseFilterAtom.debugLabel = 'View:resolvedBaseFilter';
+
+/** Why the list sends no request: set once the wait for a missing context value
+ *  of its filter stalled (see useContextRequestGate), undefined otherwise. */
+export const viewContextWaitAtom = atom<Pick<IContextRequestGate, "waitingFor" | "error"> | undefined>(undefined);
+viewContextWaitAtom.debugLabel = 'View:contextWait';
 
 // --- All atoms that must be scoped per ViewProvider instance ---
 
@@ -348,7 +359,7 @@ const scopedAtoms = [
     setViewQueryAtom, selectViewItemAtom, applyViewSelectionAtom, setViewSelectionAtom, clearViewSelectionAtom,
     startViewSelectionAtom, closeViewSelectionAtom, setViewSettingsAtom,
     addViewUserFilterAtom, removeViewUserFilterAtom, setActiveFilterLabelAtom,
-    viewResolvedBaseFilterAtom,
+    viewResolvedBaseFilterAtom, viewContextWaitAtom,
 ];
 
 // --- Provider (scoped via jotai-scope -- global atoms like tabAtom remain accessible) ---
@@ -396,10 +407,11 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     const setSettings = useSetAtom(viewSettingsAtom);
     const setUserFilters = useSetAtom(viewUserFiltersAtom);
     const setActiveFilterLabel = useSetAtom(activeFilterLabelAtom);
+    const setContextWait = useSetAtom(viewContextWaitAtom);
 
     const loadedViewData: ViewLocalSave = useMemo(() => {
         const views = JSON.parse(localStorage.getItem(localStorageKey) ? String(localStorage.getItem(localStorageKey)) : "{}") as {[keys: string] : IQuery | ViewLocalSave};
-        const resolved = views[configuration._hid.toString()] ? views[configuration._hid.toString()] : {};
+        const resolved = views[getHid(configuration._hid)] ? views[getHid(configuration._hid)] : {};
         if (!isOfType<ViewLocalSave>(resolved, "query")) {
             return {query: resolved};
         }
@@ -537,13 +549,24 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         } as unknown as IValues;
     }, [configuration, placementFilter, liveFilterHasExpr, liveQuery.filter]);
 
-    const { resolved: resolvedBase } = useDataContextResolver(baseFilterResolveInput);
+    const { resolved: resolvedBase, error: resolveError, unresolved, errorExpressions } = useDataContextResolver(baseFilterResolveInput);
+
+    // Fail-closed: a filter expression without a value (its leaf holds the pill's
+    // "Could not resolve …" placeholder, or an `error:` pill threw) blocks the
+    // request — sending the placeholder is invalid, dropping the condition would
+    // widen the list. Mostly a short wait (currentUser / contentId are published
+    // right after mount); a wait that stalls shows a hint instead of the list.
+    // Static data (no request path) sends nothing, so it never waits.
+    const contextGate = useContextRequestGate(
+        requestPath ? { unresolved, error: resolveError, errorExpressions, unavailable: !!baseFilterResolveInput && !resolvedBase } : {},
+        { diagnostic: `View ${getHid(configuration._hid)}` },
+    );
 
     const baseFilter = useMemo<IFilter | undefined>(() => {
         if (!resolvedBase) return undefined;
-        // Drop conditions whose values didn't resolve (e.g. a contentId that
-        // isn't available yet, or a designer preview without a picked record)
-        // so we never send an invalid empty reference like `{$in: [""]}`.
+        // Drop conditions whose values are empty (a pill with an explicitly
+        // empty fallback) so we never send an invalid empty reference like
+        // `{$in: [""]}`. A pill without a value blocks the request instead.
         return dropEmptyFilterValues(mergeFilters(
             resolvedBase.view as IFilter | undefined,
             resolvedBase.placement as IFilter | undefined,
@@ -554,8 +577,8 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     // switches the runtime-attribute filter offer from aggregate to scoped.
     const setResolvedBaseFilter = useSetAtom(viewResolvedBaseFilterAtom);
     useEffect(() => {
-        setResolvedBaseFilter(baseFilter);
-    }, [baseFilter, setResolvedBaseFilter]);
+        if (!contextGate.blocked) setResolvedBaseFilter(baseFilter);
+    }, [baseFilter, contextGate.blocked, setResolvedBaseFilter]);
 
     // The live filter, with any expressions resolved (pass-through when it
     // has none). ALWAYS drop empty values — a half-built condition in the
@@ -584,9 +607,20 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         return { ...liveQuery, filter: filter ?? undefined, ...(columnPopulate ? { populate: columnPopulate } : {}) };
     }, [liveQuery, baseFilter, resolvedLiveFilter, columnPopulate]);
 
+    // While blocked, the view keeps its last sendable query: the rows it shows,
+    // "select all matching" and refetches stay on that query, and nothing with a
+    // placeholder ever reaches the request. None yet → no request at all.
+    const lastSendableQuery = useRef<IQuery | undefined>(undefined);
+    if (!contextGate.blocked) lastSendableQuery.current = effectiveQuery;
+    const requestQuery = contextGate.blocked ? lastSendableQuery.current : effectiveQuery;
+
     useEffect(() => {
-        setEffectiveQuery(effectiveQuery);
-    }, [effectiveQuery, setEffectiveQuery]);
+        if (requestQuery) setEffectiveQuery(requestQuery);
+    }, [requestQuery, setEffectiveQuery]);
+
+    useEffect(() => {
+        setContextWait(contextGate.stalled ? { waitingFor: contextGate.waitingFor, error: contextGate.error } : undefined);
+    }, [contextGate, setContextWait]);
 
     // Callbacks change identity on every host render — keep the latest one.
     useEffect(() => {
@@ -594,29 +628,38 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     }, [onSelectionApply, setSelectionApply]);
 
     const {data, isInitialLoading, refetch} = useContent(
-        requestPath ? "/" + requestPath : undefined,
-        effectiveQuery,
+        requestPath && requestQuery ? "/" + requestPath : undefined,
+        requestQuery,
+        { enabled: !!requestPath && !!requestQuery && !contextGate.blocked },
     );
 
     // Hydrate the scoped data atom from react-query's result — the cached
     // value on (re)mount AND every subsequent (background) refetch. A layout
     // effect runs before paint, so a remount shows the cached rows without an
     // empty-then-skeleton flash. `setData` applies the kanban sort.
+    // A stalled wait shows no rows: they belong to a filter the view no longer has.
     useLayoutEffect(() => {
+        if (contextGate.stalled) {
+            setData({ data: [], length: 0 });
+            loadedIds.current = [];
+            return;
+        }
         if (data) {
             setData(data);
-            loadedIds.current = data.data.map((item: IValues) => item._hid.toString());
+            loadedIds.current = data.data.map((item: IValues) => getHid(item._hid));
         }
-    }, [data, setData]);
+    }, [data, setData, contextGate.stalled]);
 
     // Skeleton only for the genuine initial load (nothing cached yet).
     // `isInitialLoading` is false whenever react-query has a cached value, so a
     // stale-refetch updates the list silently instead of flashing skeletons —
     // and false for a DISABLED query (static `data` prop, no request path),
     // where plain `isLoading` would report loading forever.
+    // A first load that waits for a context value looks like loading, too.
+    const awaitingFirstQuery = contextGate.blocked && !contextGate.stalled && !requestQuery;
     useLayoutEffect(() => {
-        setFetching(isInitialLoading);
-    }, [isInitialLoading, setFetching]);
+        setFetching(isInitialLoading || awaitingFirstQuery);
+    }, [isInitialLoading, awaitingFirstQuery, setFetching]);
 
     // Fetch data on update Event
     useSystemEvents(["content"], ["update", "delete"], (updateEvent) => {

@@ -4,9 +4,15 @@ import { Tooltip } from "@mui/material";
 import ActionDelete from "./actions/DeleteAction";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
+import { withoutUnresolved } from "../../app/dataContext/unresolvedContext";
 import useWorkflowMenuTrigger from "./useWorkflowMenuTrigger";
 import WorkflowTriggerStatusIcon from "./WorkflowTriggerStatusIcon";
 import { getHid } from "../../utils/helper";
+
+/**
+ * @file A menu entry's click target: navigates with the resolved prefill, fires the workflow trigger
+ * of a workflow arm, or deletes.
+ */
 
 type Props = {
     children: React.ReactNode;
@@ -30,7 +36,7 @@ export default function MenuAction (props: Props) {
         for (const p of prefill) if (p.field) input[p.field] = p.source;
         return input;
     }, [menu]);
-    const { resolved: resolvedPrefill } = useDataContextResolver<IValues>(prefillInput);
+    const { resolved: resolvedPrefill, unresolved: unresolvedPrefill } = useDataContextResolver<IValues>(prefillInput);
 
     // Workflow arm: fires the trigger instead of navigating (inert for every
     // other arm). The passed row/card record wins over the ambient context.
@@ -71,9 +77,10 @@ export default function MenuAction (props: Props) {
 
     const onClickHandler = () => {
         if (beforeOnClick) beforeOnClick();
-        // Drop empty values from the resolved prefill before navigating.
+        // Drop empty values (and any pill without a value — never its
+        // "Could not resolve …" placeholder) from the resolved prefill before navigating.
         const prefill: IValues = { _hid: "" };
-        for (const [k, v] of Object.entries(resolvedPrefill ?? {})) {
+        for (const [k, v] of Object.entries(withoutUnresolved(resolvedPrefill, unresolvedPrefill) ?? {})) {
             if (k !== "_hid" && v !== undefined && v !== null && v !== "") prefill[k] = v;
         }
         go(menu, item as { _hid: string } | undefined, { prefill });
