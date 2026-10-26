@@ -1,10 +1,15 @@
 import type { ISelectionOptions, IValues, IView } from "herp-types";
 import { useMemo } from "react";
-import { Alert, DialogContent, Grid, Skeleton } from "@mui/material";
+import { DialogContent, Grid, Skeleton } from "@mui/material";
 import { ViewProvider } from "../../../../views/ViewContext";
 import View from "../../../../views/View";
-import T from "../../../../translation/Translation";
+import ContextWaitHint from "../../../../views/ContextWaitHint";
 import useConfiguration from "../../../../../utils/useConfiguration";
+
+/**
+ * @file Select tab of the reference modal: the configured view in selection mode, scoped by the
+ * resolved reference filter — or, while that filter cannot resolve, the reason instead of the list.
+ */
 
 type Props = {
     viewId: string;
@@ -22,10 +27,12 @@ type Props = {
     referenceFilter?: IValues;
     /** The filter's unresolved-pill error — blocks the list instead of showing it unfiltered. */
     referenceFilterError?: string;
+    /** Context values the filter still lacks (`key:path`) — they block the list, too. */
+    referenceFilterWaitsFor?: string[];
 }
 
 export default function ReferenceSelectionView (props: Props) {
-    const { viewId, onSelectionChange, onSelectionApply, selected, selection, referenceFilter, referenceFilterError} = props;
+    const { viewId, onSelectionChange, onSelectionApply, selected, selection, referenceFilter, referenceFilterError, referenceFilterWaitsFor} = props;
     const {data: configuration} = useConfiguration<IView>('/views/' + viewId)
     // ViewProvider takes the base filter JSON-serialized; the values arrive
     // already resolved (see FieldReferenceViewForm), so nothing is dropped as
@@ -35,9 +42,9 @@ export default function ReferenceSelectionView (props: Props) {
     // A reference filter that cannot resolve yet (e.g. the sibling field it
     // depends on is still empty) must BLOCK the list — an unfiltered list
     // would offer exactly the entries the filter exists to exclude.
-    if (referenceFilterError) {
+    if (referenceFilterError || (referenceFilterWaitsFor && referenceFilterWaitsFor.length > 0)) {
         return <DialogContent dividers={true}>
-            <Alert severity="info"><T>{referenceFilterError}</T></Alert>
+            <ContextWaitHint error={referenceFilterError} waitingFor={referenceFilterWaitsFor} />
         </DialogContent>;
     }
 

@@ -23,6 +23,7 @@ import { randomId } from '../../../../systemLogMessages/utils';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
+import { withoutUnresolved } from '../../../../../app/dataContext/unresolvedContext';
 import { isFieldInputDisabled } from '../../../FieldUtils';
 
 /**
@@ -75,7 +76,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     // opens its own data-context scope, and the expressions (e.g.
     // `{{context(formValues:/product)}}`) must resolve against the HOSTING
     // form's scope — mirroring how the forward widget resolves its filter.
-    const { resolved: resolvedCreateDefaults } = useDataContextResolver(
+    const { resolved: resolvedCreateDefaults, unresolved: unresolvedCreateDefaults } = useDataContextResolver(
         widget?.configuration.createDefaults,
         { currentPosition: path },
     );
@@ -89,12 +90,13 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
             _hid: "",
             [referenceField.reference.fieldKey]: referenceField.reference.field.startsWith("Field__multiple") ? [hid] : hid,
         };
-        for (const [key, value] of Object.entries(resolvedCreateDefaults ?? {})) {
+        // A pill without a value seeds nothing (never its "Could not resolve …" placeholder).
+        for (const [key, value] of Object.entries(withoutUnresolved(resolvedCreateDefaults, unresolvedCreateDefaults) ?? {})) {
             if (key === "_hid" || value === undefined || value === null || value === "") continue;
             seed[key] = value;
         }
         return seed;
-    }, [referenceField.reference.fieldKey, referenceField.reference.field, hid, resolvedCreateDefaults]);
+    }, [referenceField.reference.fieldKey, referenceField.reference.field, hid, resolvedCreateDefaults, unresolvedCreateDefaults]);
     
     const referenceRef = parseContentType(referenceField.reference.type);
     const bundle = referenceRef?.bundle;

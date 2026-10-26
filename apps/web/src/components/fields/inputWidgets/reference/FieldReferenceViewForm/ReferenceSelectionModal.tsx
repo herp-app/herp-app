@@ -16,6 +16,11 @@ import EditIcon from '@mui/icons-material/Edit';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
 
+/**
+ * @file Modal of the view/form reference widget: set the reference by selecting from a view or by
+ * creating or editing the referenced record in a form.
+ */
+
 type Props = {
     title: string;
     open?: boolean;
@@ -43,6 +48,8 @@ type Props = {
     referenceFilter?: IValues;
     /** The filter's unresolved-pill error — blocks the select list. */
     referenceFilterError?: string;
+    /** Context values the filter still lacks (`key:path`) — they block the select list, too. */
+    referenceFilterWaitsFor?: string[];
 }
 
 const TabPanelDialog = styled(TabPanel)<TabPanelProps>(({ theme }) => ({
@@ -72,7 +79,7 @@ const ActionCard = styled(Card)(({theme}) => ({
 
 export default function ReferenceSelectionModal (props: Props) {
     const t = useT();
-    const { open, handleClose, title, configuration, onChange, value, referenceFilter, referenceFilterError, initialAction, multiple, selection, initialSelection, onApply } = props;
+    const { open, handleClose, title, configuration, onChange, value, referenceFilter, referenceFilterError, referenceFilterWaitsFor, initialAction, multiple, selection, initialSelection, onApply } = props;
     const availableKeys = Object.keys(configuration).filter(key => [...value ? ["editForm"] : [], "createForm", "selectView"].includes(key)); // add editForm field only when values for editing are available
     const defaultAction = initialAction && availableKeys.includes(initialAction)
         ? initialAction
@@ -226,6 +233,7 @@ export default function ReferenceSelectionModal (props: Props) {
                     selection={selectionOptions}
                     referenceFilter={referenceFilter}
                     referenceFilterError={referenceFilterError}
+                    referenceFilterWaitsFor={referenceFilterWaitsFor}
                 />}
             </TabPanelDialog>
 

@@ -4,6 +4,7 @@ import Autocomplete from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
 import React, { useMemo } from 'react';
 import useDataContextResolver from '../../../../app/dataContext/useDataContextResolver';
+import { describeUnresolved } from '../../../../app/dataContext/unresolvedContext';
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import useContentById, { isNotFoundError } from '../../../../utils/useContentById';
@@ -42,9 +43,14 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const [searchTerm, setSearchTerm] = React.useState("");
     const debouncedSearchTerm = useDebouncedValue(searchTerm.trim(), 300);
     const formActions = useFormActions();
-    const {resolved: resolvedFilter, error: resolveError} = useDataContextResolver(field.reference?.filter ? JSON.parse(field.reference.filter) : undefined, {
+    const {resolved: resolvedFilter, error: resolveError, unresolved: unresolvedFilter} = useDataContextResolver(field.reference?.filter ? JSON.parse(field.reference.filter) : undefined, {
        currentPosition: path,
     });
+    // A filter pill without a value holds only its "Could not resolve …"
+    // placeholder: like an `error:` pill it blocks the options request (and
+    // the check of the selected value) until it resolves.
+    const filterWaitsFor = describeUnresolved(unresolvedFilter);
+    const filterBlocked = !!resolveError || filterWaitsFor.length > 0;
     const {resolved: resolvedLocalFilter, error: resolveLocalFilterError} = useDataContextResolver(widget?.configuration?.localFilter ? JSON.parse(widget?.configuration?.localFilter) : undefined, {
        currentPosition: path,
     });
@@ -100,10 +106,10 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const [autoLabelField, setAutoLabelField] = React.useState<string | undefined>(undefined);
     const searchLabelField = configuredLabelField ?? autoLabelField;
     const requestFilter = useMemo<IFilter | undefined>(() => buildReferenceSearchFilter({
-        base: resolvedFilter && !resolveError ? resolvedFilter as IFilter : undefined,
+        base: resolvedFilter && !filterBlocked ? resolvedFilter as IFilter : undefined,
         term: debouncedSearchTerm,
         labelField: searchLabelField,
-    }), [resolvedFilter, resolveError, debouncedSearchTerm, searchLabelField]);
+    }), [resolvedFilter, filterBlocked, debouncedSearchTerm, searchLabelField]);
 
     // Load options list — only once the picker opens (or a search term is
     // active). The selected value displays through its own by-id fetch above,
@@ -111,12 +117,12 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     // per field the moment its schema arrives.
     const optionsWanted = open || !!debouncedSearchTerm;
     const {data: optionsList, refetch: reloadReferenceList, isFetching: optionsFetching} = useContent(
-        (!resolveError && contentUrl) ? contentUrl  : undefined,
+        (!filterBlocked && contentUrl) ? contentUrl  : undefined,
         {
             filter: requestFilter,
             populate: populate.length > 0 ? populate : undefined,
         },
-        { enabled: !!contentUrl && !resolveError && optionsWanted },
+        { enabled: !!contentUrl && !filterBlocked && optionsWanted },
     );
     const loading = isFetching || optionsFetching;
 
@@ -162,7 +168,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         // independently of the list. A value whose content still satisfies the
         // reference filter is valid; deleted content is kept too (shown with a
         // "deleted" prefix).
-        const referenceFilterQuery = new Query((resolvedFilter as IFilter | undefined)?.fields ?? {});
+        const referenceFilterQuery = new Query((!filterBlocked ? (resolvedFilter as IFilter | undefined)?.fields : undefined) ?? {});
         const selectedContentMatchesValue = !!(content && value && getHid(content) === value);
         const selectedValueValid = selectedContentMatchesValue &&
             (!!content!.deleted || referenceFilterQuery.find([content!]).count() > 0);
@@ -213,7 +219,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         }
 
         return [fieldValue, options, visibleOptions > 0];
-    }, [content, referenceMissing, value, optionsList, widget?.configuration?.labelField, formActions, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter, resolvedFilter, debouncedSearchTerm, t, valueKey]);
+    }, [content, referenceMissing, value, optionsList, widget?.configuration?.labelField, formActions, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter, resolvedFilter, filterBlocked, debouncedSearchTerm, t, valueKey]);
 
 
 
@@ -271,7 +277,9 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
                   </Box>
                 );
               }}
-            noOptionsText={resolveError ? resolveError : t("No $reference to select.", {"$reference": field.label})}
+            noOptionsText={resolveError ? resolveError
+                : filterWaitsFor.length > 0 ? t("The filter of this list uses $values, which has no value here.", {"$values": filterWaitsFor.join(", ")})
+                : t("No $reference to select.", {"$reference": field.label})}
             options={showInvisible ? options : hasInvisibleOptions ? options.filter(o => o.visible) : options} 
             loading={loading}
             renderInput={(params) => (

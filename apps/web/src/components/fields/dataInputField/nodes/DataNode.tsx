@@ -2,6 +2,12 @@ import { $applyNodeReplacement, $getNodeByKey, DecoratorNode } from 'lexical';
 import type { DOMConversionMap, DOMConversionOutput, DOMExportOutput, EditorConfig, LexicalEditor, LexicalNode, NodeKey, SerializedLexicalNode, Spread } from 'lexical';
 import PillComponent from './PillComponent';
 import type { PillParamDef, PillParams } from './PillComponent';
+import { isDebugFallbackText } from '../../../../app/dataContext/unresolvedContext';
+
+/**
+ * @file Lexical node of a `{{context(key:path;fallback)}}` pill: its import/export and the inline
+ * pill with the fallback mode and value transform.
+ */
 
 
 /**
@@ -14,14 +20,12 @@ import type { PillParamDef, PillParams } from './PillComponent';
  */
 type FallbackMode = 'debug' | 'default' | 'error' | 'empty';
 
-const DEBUG_FALLBACK_RE = /^Could not resolve [^:]+:[^ ]* ?$/;
-
 function parseFallback(raw: string): { mode: FallbackMode; value: string } {
     if (raw === '') return { mode: 'empty', value: '' };
     if (raw.startsWith('error:')) return { mode: 'error', value: raw.slice('error:'.length) };
     if (raw.startsWith('defaultValue:')) {
         const value = raw.slice('defaultValue:'.length);
-        if (DEBUG_FALLBACK_RE.test(value)) return { mode: 'debug', value: '' };
+        if (isDebugFallbackText(value)) return { mode: 'debug', value: '' };
         return { mode: 'default', value };
     }
     return { mode: 'default', value: raw };

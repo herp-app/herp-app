@@ -14,6 +14,7 @@ import { getHid } from '../../../../utils/helper';
 import defaultValuesFromSchema from '../../../../utils/defaultValuesFromSchema';
 import pruneUnresolvedDefaults from '../../../../utils/pruneUnresolvedDefaults';
 import useDataContextResolver from '../../../../app/dataContext/useDataContextResolver';
+import { withoutUnresolved } from '../../../../app/dataContext/unresolvedContext';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import OutlinedFieldset from '../../../forms/fieldsLayer/OutlinedFieldset';
@@ -349,7 +350,7 @@ function FieldDynamicDocumentValuesDefault(
         const defaults = defaultValuesFromSchema(schema);
         return Object.keys(withoutHid(defaults)).length > 0 ? defaults : undefined;
     }, [isExistingRecord, schema]);
-    const { resolved: resolvedSchemaDefaults } = useDataContextResolver(schemaDefaults);
+    const { resolved: resolvedSchemaDefaults, unresolved: unresolvedSchemaDefaults } = useDataContextResolver(schemaDefaults);
     /** The schema key the defaults were last committed for — once per schema. */
     const committedDefaultsRef = useRef<string | undefined>(undefined);
 
@@ -363,14 +364,16 @@ function FieldDynamicDocumentValuesDefault(
         // Only a still-empty value receives defaults — a value typed, echoed
         // back or brought by a collaborator stays.
         if (Object.keys(withoutHid(appliedRef.current)).length > 0 || Object.keys(withoutHid(incoming)).length > 0) return;
-        const defaults = withoutHid(pruneUnresolvedDefaults(resolvedSchemaDefaults ?? schemaDefaults, schema));
+        // Pruned exactly like the embedded Form prunes its own seed (placeholder of
+        // a pill without a value included), so the commit matches what it shows.
+        const defaults = withoutHid(pruneUnresolvedDefaults(withoutUnresolved(resolvedSchemaDefaults, unresolvedSchemaDefaults) ?? schemaDefaults, schema));
         committedDefaultsRef.current = seedKey;
         if (Object.keys(defaults).length === 0) return;
         // The embedded form seeds exactly these values itself, so the commit is
         // recorded as our own: its echo must not re-seed (remount) the form.
         appliedRef.current = defaults as IValues;
         onChange(defaults, path);
-    }, [disabled, schema, schemaDefaults, resolvedSchemaDefaults, prefillUrl, prefillFetching, sourceDefaults, seedKey, incoming, onChange, path]);
+    }, [disabled, schema, schemaDefaults, resolvedSchemaDefaults, unresolvedSchemaDefaults, prefillUrl, prefillFetching, sourceDefaults, seedKey, incoming, onChange, path]);
 
     const showError = !!error && errorShow;
 

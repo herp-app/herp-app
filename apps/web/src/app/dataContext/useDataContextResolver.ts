@@ -4,12 +4,20 @@ import { useContext, useEffect, useMemo, useRef } from "react";
 import { isOfType } from "../../utils/helper";
 import { DataContextChainContext, dataContextInstancesAtom, useDataContext } from "./DataContext";
 import Path from "path-browserify";
-import { resolveDetailed as resolveTemplateDetailed } from "herp-expressions";
+import { parse, resolveDetailed as resolveTemplateDetailed } from "herp-expressions";
 import type { ResolverContext } from "herp-expressions";
 import { resolveContextValue, type ContextData } from "herp-context";
 import { getTranslations, reportMissingTranslationKey } from "../../components/translation/Translation";
 import { atom, useAtomValue } from "jotai";
 import { selectAtom } from "jotai/utils";
+import { unresolvedExpressionsOf, type IUnresolvedContextExpression } from "./unresolvedContext";
+
+/**
+ * @file Resolves herp-expression templates against the merged data-context chain: the pure
+ * `resolveContextDetailed` and the `useDataContextResolver` hook, which also reports the context
+ * expressions that found no value, so request-sending callers can wait for them, and the `error:`
+ * pills whose fallback fired, so a caller can tell a context key nobody publishes from an empty one.
+ */
 
 export interface IResolveContextResult {
     resolved: IValues;
@@ -18,11 +26,61 @@ export interface IResolveContextResult {
      *  `defaultValue:` — lets a caller treat "could not resolve" per leaf,
      *  e.g. drop that one filter condition instead of blocking the list. */
     fallbackPaths?: FieldPath[];
+    /** The context expressions that found no value and fell back to the pill's
+     *  diagnostic placeholder. Their leaves carry that text: fine to display,
+     *  never a value — a request built from them must wait (useContextRequestGate). */
+    unresolved: IUnresolvedContextExpression[];
 }
 
+/** What resolveContextDetailed throws when an `error:` pill found no value: the pill's message
+ *  (the author's hint) and the context expression(s) whose error fallback fired. */
+export class ContextExpressionError extends Error {
+    readonly expressions: IUnresolvedContextExpression[];
+
+    constructor(message: string, expressions: IUnresolvedContextExpression[]) {
+        super(message);
+        this.name = "ContextExpressionError";
+        this.expressions = expressions;
+    }
+}
+
+/** The context expressions of `template` whose `error:` fallback fired: their lookup found nothing
+ *  (`missed`, as for unresolvedExpressionsOf). Resolving stops at the first one, so it is one. */
+function errorExpressionsOf(template: string, missed: ReadonlySet<string>, path: FieldPath): IUnresolvedContextExpression[] {
+    const out: IUnresolvedContextExpression[] = [];
+    for (const expression of parse(template)) {
+        if (expression.type !== "context" || !expression.fallback.startsWith("error:")) continue;
+        if (!missed.has(`${expression.contextKey}:${expression.path}`)) continue;
+        out.push({ path, contextKey: expression.contextKey, contextPath: expression.path });
+    }
+    return out;
+}
+
+/** Resolves every string leaf of `resolveValues`. Throws a {@link ContextExpressionError} when an
+ *  `error:` pill finds no value. */
 export function resolveContextDetailed(resolveValues: IValues, context: IDataContextState, currentPosition?: FieldPath): IResolveContextResult {
     let usedFallback: boolean | undefined;
     const fallbackPaths: FieldPath[] = [];
+    const unresolved: IUnresolvedContextExpression[] = [];
+    // `<contextKey>:<path>` of every lookup of the current leaf that found nothing.
+    const missedLookups = new Set<string>();
+
+    const lookupPath = (contextKey: string, path: string): unknown => {
+        // Relative path → resolve against the current field position first.
+        if (path.startsWith(".")) {
+            path = Path.join(...(currentPosition ? currentPosition : ["/"]), path);
+        }
+        // One shared lookup across FE designer/runtime + backend.
+        const gotten = resolveContextValue(context.data as ContextData, contextKey, path);
+        // FE presentation extras: drop an empty array, compact a sparse one.
+        if (Array.isArray(gotten) && gotten.length === 0) {
+            return undefined;
+        }
+        if (Array.isArray(gotten)) {
+            return compact(gotten);
+        }
+        return gotten;
+    };
 
     const resolverContext: ResolverContext = {
         // Feed the loaded translation strings so `translate` pills resolve
@@ -32,20 +90,9 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
         // untranslated store — same collection as the frontend `t()`/`<T>`.
         onMissingKey: reportMissingTranslationKey,
         resolvePath(contextKey: string, path: string): unknown {
-            // Relative path → resolve against the current field position first.
-            if (path.startsWith(".")) {
-                path = Path.join(...(currentPosition ? currentPosition : ["/"]), path);
-            }
-            // One shared lookup across FE designer/runtime + backend.
-            const gotten = resolveContextValue(context.data as ContextData, contextKey, path);
-            // FE presentation extras: drop an empty array, compact a sparse one.
-            if (Array.isArray(gotten) && gotten.length === 0) {
-                return undefined;
-            }
-            if (Array.isArray(gotten)) {
-                return compact(gotten);
-            }
-            return gotten;
+            const found = lookupPath(contextKey, path);
+            if (found === undefined || found === null) missedLookups.add(`${contextKey}:${path}`);
+            return found;
         },
     };
 
@@ -73,10 +120,19 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
 
         // String Value to resolve
         if (typeof value === "string") {
-            const result = resolveTemplateDetailed(value, resolverContext);
+            missedLookups.clear();
+            let result: ReturnType<typeof resolveTemplateDetailed>;
+            try {
+                result = resolveTemplateDetailed(value, resolverContext);
+            } catch (e: unknown) {
+                const fired = errorExpressionsOf(value, missedLookups, path);
+                if (fired.length === 0) throw e;
+                throw new ContextExpressionError(e instanceof Error ? e.message : String(e), fired);
+            }
             if (result.usedFallback) {
                 usedFallback = true;
                 fallbackPaths.push(path);
+                unresolved.push(...unresolvedExpressionsOf(value, missedLookups, path));
             }
             return result.value;
         }
@@ -85,7 +141,7 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
         return value;
     };
 
-    return { resolved: runner(resolveValues) as IValues, usedFallback, fallbackPaths };
+    return { resolved: runner(resolveValues) as IValues, usedFallback, fallbackPaths, unresolved };
 }
 
 export function resolveContext(resolveValues: IValues, context: IDataContextState, currentPosition?: FieldPath): IValues {
@@ -97,6 +153,10 @@ interface IResolverResult<T extends IValues> {
     error: string | undefined,
     usedFallback?: boolean,
     fallbackPaths?: FieldPath[],
+    /** See IResolveContextResult.unresolved — absent while nothing resolved. */
+    unresolved?: IUnresolvedContextExpression[],
+    /** With `error`: the `error:` pill(s) that found no value (see ContextExpressionError). */
+    errorExpressions?: IUnresolvedContextExpression[],
 }
 
 interface IResolveOptions {
@@ -152,9 +212,13 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
                 const merged: IDataContextState = { _hid: "", owner: {} as IDataContextState["owner"], root: false, data };
                 try {
                     const out = resolveContextDetailed(stableResolve, merged, stablePosition);
-                    return { resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback, fallbackPaths: out.fallbackPaths };
-                } catch (e: any) {
-                    return { resolved: undefined, error: e.message };
+                    return { resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback, fallbackPaths: out.fallbackPaths, unresolved: out.unresolved };
+                } catch (e: unknown) {
+                    // An `error:` fallback without a message is an error all the same: callers
+                    // test `error` for truthiness, and an empty one would let a request through.
+                    const message = e instanceof Error ? e.message : String(e);
+                    const errorExpressions = e instanceof ContextExpressionError ? e.expressions : undefined;
+                    return { resolved: undefined, error: message || "A context value this expression needs is missing.", errorExpressions };
                 }
             },
             isEqual,

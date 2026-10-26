@@ -20,6 +20,7 @@ import useContentById, { isNotFoundError } from '../../../../../utils/useContent
 import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 import useDataContextResolver from '../../../../../app/dataContext/useDataContextResolver';
+import { describeUnresolved } from '../../../../../app/dataContext/unresolvedContext';
 import { fillValuesFromItem, parseFillFields, withoutFallbackConditions } from '../referenceWidgetHelpers';
 import { isFieldInputDisabled } from '../../../FieldUtils';
 
@@ -74,10 +75,13 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     // list is BLOCKED instead of silently unfiltered. A pill with an EMPTY
     // `defaultValue:` instead drops just its condition — the list is then
     // unfiltered on purpose (pick a variant without choosing the product).
-    const {resolved: resolvedReferenceFilter, error: referenceFilterError, fallbackPaths} = useDataContextResolver(
+    const {resolved: resolvedReferenceFilter, error: referenceFilterError, fallbackPaths, unresolved: unresolvedReferenceFilter} = useDataContextResolver(
         field.reference?.filter ? JSON.parse(field.reference.filter) : undefined,
         { currentPosition: path },
     );
+    // A pill without any fallback of its own (only the "Could not resolve …"
+    // placeholder) blocks the list as well — the placeholder is no value.
+    const referenceFilterWaitsFor = useMemo(() => describeUnresolved(unresolvedReferenceFilter), [unresolvedReferenceFilter]);
     const effectiveReferenceFilter = useMemo(
         () => withoutFallbackConditions(resolvedReferenceFilter, fallbackPaths),
         [resolvedReferenceFilter, fallbackPaths],
@@ -218,8 +222,9 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
                 onChange(val);
             }}
             value={value ? value : undefined}
-            referenceFilter={field.reference?.filter && !referenceFilterError ? effectiveReferenceFilter : undefined}
+            referenceFilter={field.reference?.filter && !referenceFilterError && referenceFilterWaitsFor.length === 0 ? effectiveReferenceFilter : undefined}
             referenceFilterError={referenceFilterError}
+            referenceFilterWaitsFor={referenceFilterWaitsFor}
         />
     </>
 }
