@@ -8,7 +8,8 @@ import type User from "../../user/User.js";
 
 /**
  * @file Base classes of workflow node types: the meta/schema/branch declaration, the execute and
- * compensate contracts, save-time config validation and the serializable designer descriptor
+ * compensate contracts (incl. naming what a run affected for the leftovers of a job that ended
+ * without undoing it), save-time config validation and the serializable designer descriptor
  * (incl. the creation-time `initialConfig` preset).
  */
 
@@ -87,7 +88,8 @@ export interface INodeOutcome {
     suspend?: Omit<IWaitState, "nodeId">;
     /** Ends the WHOLE job after this run (End node): the engine finishes the
      *  job with this status instead of scheduling further nodes. Cancelled
-     *  terminations never compensate (same rule as external cancellation). */
+     *  terminations never compensate (same rule as external cancellation):
+     *  effects of earlier runs stay as the job's leftovers. */
     terminate?: "done" | "cancelled";
     /** Everything a decision node looked at (condition context paths /
      *  computed expression keys → observed values). Stored as the run's
@@ -184,6 +186,14 @@ export abstract class WorkflowNodeType {
      *  when an override throws. */
     public compensationSnapshot(outputs: Record<string, unknown>): Record<string, unknown> {
         return outputs;
+    }
+
+    /** What a run of this type affected, read from its compensation snapshot
+     *  — named in the leftovers of a job that ended without undoing the run
+     *  (cancelled, or crashed while running; jobLeftovers.ts), e.g. the hid of
+     *  the record it created. Default: nothing beyond the node itself. */
+    public compensationTarget(_compensation: Record<string, unknown>): string | undefined {
+        return undefined;
     }
 
     /** Serializable descriptor for the designer (node palette, config and

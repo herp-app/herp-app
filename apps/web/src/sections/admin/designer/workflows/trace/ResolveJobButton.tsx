@@ -9,10 +9,11 @@ import { useSystemLogMessage } from '../../../../../components/systemLogMessages
 import { clientMessage } from '../../../../../components/systemLogMessages/utils';
 
 /**
- * @file Admin action on a workflow run whose undo failed: after a confirmation it marks the
- * records the run left behind as checked (`POST /workflows/jobs/:id/resolve`), which unblocks the
- * workflow's once-per-record trigger for that record. Feedback goes to the system log bar; server
- * errors arrive there through the axios interceptor.
+ * @file Admin action on a workflow run that left records behind (its undo failed, or it was
+ * cancelled or crashed after creating them): after a confirmation it marks those records as
+ * checked (`POST /workflows/jobs/:id/resolve`), which unblocks the workflow's once-per-record
+ * trigger for that record. Feedback goes to the system log bar; server errors arrive there
+ * through the axios interceptor.
  */
 
 export default function ResolveJobButton({ jobId, onResolved, compact = false }: {
@@ -67,7 +68,7 @@ export default function ResolveJobButton({ jobId, onResolved, compact = false }:
             <DialogTitle><T>Resolve this run</T></DialogTitle>
             <DialogContent>
                 <Typography variant="body2">
-                    {t('The undo of this run failed, so records it created may still exist. Check them and clean them up first: once resolved, the workflow can run again for the same record.')}
+                    {t('Records this run created were not undone and may still exist. Check them and clean them up first: once resolved, the workflow can run again for the same record.')}
                 </Typography>
             </DialogContent>
             <DialogActions>

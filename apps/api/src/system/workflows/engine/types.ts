@@ -1,10 +1,11 @@
-import type { WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus } from "herp-types";
+import type { IWorkflowJobLeftovers, WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
 
 /**
  * @file Engine-internal job model: the persisted `workflow__jobs` record, its node runs (the
- * trace), the layered job context, the wait state of a suspended job and the leftovers flag of an
- * incomplete compensation. Size limits of what a job stores: jobStateSize.ts.
+ * trace), the layered job context, the wait state of a suspended job and the leftovers of an
+ * incomplete compensation (or of a job cancelled or crashed after taking effect). Size limits of
+ * what a job stores: jobStateSize.ts.
  */
 
 /** Single source of truth is herp-types (shared with the REST enum and the
@@ -128,10 +129,15 @@ export interface IWorkflowJobRecord {
     claimHeartbeat?: Date;
     error?: string;
     /** The compensation sweep of this failed job could not undo everything (an
-     *  undo threw, its node type is gone, or the runner died mid-sweep): records
-     *  it created may still exist. Until an admin resolves it, the job blocks its
-     *  once-per-record trigger like a done run and retention keeps it. */
+     *  undo threw, its node type is gone, or the runner died mid-sweep), or the
+     *  job ended without any undo after compensable runs took effect (cancelled,
+     *  or crashed while running — see `leftovers`): records it created may still
+     *  exist. Until an admin resolves it, the job blocks its once-per-record
+     *  trigger like a done run and retention keeps it. */
     compensationIncomplete?: boolean;
+    /** Cancelled or crashed after taking effect: the effects no undo ran over
+     *  (jobLeftovers.ts). Set together with compensationIncomplete. */
+    leftovers?: IWorkflowJobLeftovers;
     /** An admin checked what an incomplete compensation left behind (resolveJob). */
     compensationResolvedAt?: Date;
     compensationResolvedByHid?: string;

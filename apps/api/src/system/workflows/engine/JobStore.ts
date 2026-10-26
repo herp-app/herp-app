@@ -1,7 +1,9 @@
+import type { IWorkflowJobLeftovers } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
 import type { IJobContext, INodeRun, IWaitState, IWorkflowJobRecord, JobStatus } from "./types.js";
 import MongoAdapter from "../../../adapters/MongoAdapter.js";
 import { generateNewId } from "../../utils/idProvider/IdProvider.js";
+import { jobLeftovers, logLeftovers } from "./jobLeftovers.js";
 // Deferred use only (poke after an applied early resume) — the import cycle
 // RunnerHost → JobStore is safe at evaluation time.
 import RunnerHost from "./RunnerHost.js";
@@ -9,7 +11,9 @@ import RunnerHost from "./RunnerHost.js";
 /**
  * @file The `workflow__jobs` store: job creation, atomic multi-runner claiming, fenced progress
  * and terminal writes, suspend/resume delivery, cancellation, retention, the once-guard query and
- * the admin resolution of an incomplete compensation.
+ * the admin resolution of an incomplete compensation. A job that ends without an undo after
+ * taking effect (cancelled while pending/suspended, crashed while running) keeps its leftovers
+ * flagged like a failed undo (jobLeftovers.ts).
  */
 
 const COLLECTION = "workflow__jobs";
@@ -21,12 +25,14 @@ const ACTIVE_STATUSES: JobStatus[] = ["pending", "running", "suspended", "compen
 
 type TerminalJobStatus = Extract<JobStatus, "done" | "failed" | "cancelled" | "compensated">;
 
-/** Finished jobs whose compensation could not undo everything and that no admin resolved yet:
- *  their records may still exist (see IWorkflowJobRecord.compensationIncomplete). */
+/** Finished jobs whose compensation could not undo everything (or that ended without an undo
+ *  after taking effect) and that no admin resolved yet: their records may still exist (see
+ *  IWorkflowJobRecord.compensationIncomplete). */
 const UNRESOLVED_LEFTOVERS = { compensationIncomplete: true, compensationResolvedAt: { $exists: false } };
 
 /** What blocks another run of a once-per-record trigger (findBlockingJobForTrigger): a job that
- *  still counts as "ran", or the unresolved leftovers of a failed undo. */
+ *  still counts as "ran", or unresolved leftovers (a failed undo, or effects of a job cancelled or
+ *  crashed without one). */
 export interface ITriggerBlock {
     jobId: string;
     reason: "ran" | "leftovers";
@@ -307,8 +313,10 @@ class JobStore {
         context: IJobContext;
         nodeRuns: INodeRun[];
         error?: string;
-        /** The compensation sweep could not undo everything. */
+        /** The compensation sweep could not undo everything — or no undo ran
+         *  over the effects in `leftovers`. */
         compensationIncomplete?: boolean;
+        leftovers?: IWorkflowJobLeftovers;
     }): Promise<boolean> {
         const result = await this._collection().updateOne(
             // "compensating": the failure path transitions there (fenced)
@@ -321,6 +329,7 @@ class JobStore {
                     nodeRuns: args.nodeRuns,
                     error: args.error,
                     ...(args.compensationIncomplete ? { compensationIncomplete: true } : {}),
+                    ...(args.leftovers ? { leftovers: args.leftovers } : {}),
                     endedAt: new Date(),
                     updatedAt: new Date(),
                 },
@@ -336,32 +345,45 @@ class JobStore {
      *  snapshot. Fenced like every post-claim write. A crash inside the
      *  compensation sweep (status `compensating`) left the undo unfinished —
      *  and its trace unstored, so nobody can tell what was undone: the job is
-     *  flagged compensationIncomplete. */
+     *  flagged compensationIncomplete. A crash while running runs no undo at
+     *  all: persisted runs that took effect stay as the job's `leftovers`
+     *  ("crashed") and flag it as well — the caller reports them. Effects of a
+     *  run that was not persisted yet (the node that crashed, an unfinished
+     *  loop) are not known. */
     public async failPreservingProgress(id: string, instanceId: string, error: string): Promise<boolean> {
-        if (await this._finishPreserving({ _id: id, claimedBy: instanceId, status: "compensating" }, "failed", error, true)) return true;
-        return this._finishPreserving({ _id: id, claimedBy: instanceId, status: "running" }, "failed", error, false);
+        if (await this._finishPreserving({ _id: id, claimedBy: instanceId, status: "compensating" }, "failed", error, { compensationIncomplete: true })) return true;
+        const running = { _id: id, claimedBy: instanceId, status: "running" as const };
+        // The crashed engine wrote its last progress already; while this
+        // runner holds the claim nobody else writes the runs.
+        const job = await this._collection().findOne(running);
+        if (!job) return false;
+        const leftovers = jobLeftovers("crashed", job.nodeRuns, job.context);
+        return this._finishPreserving(running, "failed", error, { compensationIncomplete: leftovers !== undefined, leftovers });
     }
 
     /** Terminal write of the status alone (plus error and end time), keeping
      *  the last persisted context/nodeRuns: the crash path, and the engine's
      *  last resort when not even a compacted terminal state can be stored —
      *  the job must never stay `running` (a reclaim would re-run its nodes). */
-    public async finishPreservingProgress(id: string, instanceId: string, status: TerminalJobStatus, error?: string, compensationIncomplete = false): Promise<boolean> {
+    public async finishPreservingProgress(
+        id: string, instanceId: string, status: TerminalJobStatus, error?: string, compensationIncomplete = false, leftovers?: IWorkflowJobLeftovers,
+    ): Promise<boolean> {
         // "compensating" too: a crash inside the compensation sweep must
         // not strand the job in a non-terminal status forever.
-        return this._finishPreserving({ _id: id, claimedBy: instanceId, status: { $in: ["running", "compensating"] } }, status, error, compensationIncomplete);
+        return this._finishPreserving({ _id: id, claimedBy: instanceId, status: { $in: ["running", "compensating"] } }, status, error, { compensationIncomplete, leftovers });
     }
 
     private async _finishPreserving(
         filter: { _id: string; claimedBy: string; status: JobStatus | { $in: JobStatus[] } },
         status: TerminalJobStatus,
         error: string | undefined,
-        compensationIncomplete: boolean,
+        flags: { compensationIncomplete: boolean; leftovers?: IWorkflowJobLeftovers },
     ): Promise<boolean> {
         const result = await this._collection().updateOne(filter, {
             $set: {
                 status, error,
-                ...(compensationIncomplete ? { compensationIncomplete: true } : {}),
+                ...(flags.compensationIncomplete ? { compensationIncomplete: true } : {}),
+                ...(flags.leftovers ? { leftovers: flags.leftovers } : {}),
                 endedAt: new Date(), updatedAt: new Date(),
             },
             $unset: { claimedBy: "", claimHeartbeat: "" },
@@ -377,14 +399,40 @@ class JobStore {
         if (result.matchedCount !== 1) return false;
         // Pending/suspended jobs have no runner polling the flag — transition
         // them terminally right away (running jobs cancel between nodes).
-        await this._collection().updateOne(
-            { _id: id, status: { $in: ["pending", "suspended"] } },
-            {
-                $set: { status: "cancelled", endedAt: new Date(), updatedAt: new Date() },
-                $unset: { waitState: "" },
-            },
-        );
+        await this._cancelUnclaimed(id);
         return true;
+    }
+
+    /** Terminal cancel of a pending/suspended job. Cancelling runs no undo:
+     *  persisted runs that took effect (e.g. records created before a user
+     *  task suspended the job) stay as its `leftovers` ("cancelled"), flagged
+     *  and reported like a failed undo. Read-then-write, fenced on the read
+     *  status and the number of runs (the trace only grows): a concurrent
+     *  transition (resume, claim) or progress fails the write and the loop
+     *  decides again on the fresh state — bounded, every retry needs another
+     *  concurrent write, and once cancellation is requested a claimed job
+     *  cannot park again (suspend refuses), the engine then ends it cancelled
+     *  itself. */
+    private async _cancelUnclaimed(id: string): Promise<void> {
+        for (;;) {
+            const job = await this.getById(id);
+            if (!job || (job.status !== "pending" && job.status !== "suspended")) return;
+            const leftovers = jobLeftovers("cancelled", job.nodeRuns, job.context);
+            const now = new Date();
+            const result = await this._collection().updateOne(
+                { _id: id, status: job.status, nodeRuns: { $size: job.nodeRuns.length } },
+                {
+                    $set: {
+                        status: "cancelled", endedAt: now, updatedAt: now,
+                        ...(leftovers ? { compensationIncomplete: true, leftovers } : {}),
+                    },
+                    $unset: { waitState: "" },
+                },
+            );
+            if (result.matchedCount !== 1) continue;
+            if (leftovers) logLeftovers(job, leftovers);
+            return;
+        }
     }
 
     public async getById(id: string): Promise<IWorkflowJobRecord | undefined> {
@@ -440,7 +488,8 @@ class JobStore {
         return result.deletedCount;
     }
 
-    /** Admin resolution of an incomplete compensation: the leftovers were
+    /** Admin resolution of an incomplete compensation (or of the leftovers of
+     *  a job cancelled or crashed after taking effect): the leftovers were
      *  checked, the job stops blocking its once-per-record trigger (and
      *  retention may purge it). Only a flagged, not yet resolved job matches. */
     public async resolveCompensation(id: string, userHid: string): Promise<boolean> {
@@ -464,11 +513,12 @@ class JobStore {
      * Once-guard of external triggers: the job THIS trigger node created for
      * THIS record that blocks another run — one that still counts as "ran"
      * (active or done), else a finished one whose compensation could not
-     * undo everything and that no admin resolved yet ("leftovers": its
+     * undo everything — or that was cancelled or crashed after taking effect
+     * without any undo — and that no admin resolved yet ("leftovers": its
      * records may still exist, a retry could duplicate them). Failed,
-     * cancelled and fully compensated runs do not block a retry. The
-     * trigger's done-run is seeded at job creation, so a just-created job is
-     * immediately visible to the query.
+     * cancelled and fully compensated runs without leftovers do not block a
+     * retry. The trigger's done-run is seeded at job creation, so a
+     * just-created job is immediately visible to the query.
      */
     public async findBlockingJobForTrigger(workflowHid: string, triggerNodeId: string, contentId: string): Promise<ITriggerBlock | undefined> {
         const occurrence = {

@@ -21,7 +21,8 @@ import ResolveJobButton from './ResolveJobButton';
 
 /**
  * @file The workflow designer's "Runs" tab: the jobs of the loaded workflow with status, cancel
- * for active jobs and the resolve action for runs whose undo failed.
+ * for active jobs and the resolve action for runs that left records behind (a failed undo, or
+ * cancelled or crashed after creating them).
  */
 
 const STATUS_CHIP_COLOR: Record<WorkflowJobStatus, 'default' | 'info' | 'warning' | 'success' | 'error'> = {
@@ -46,8 +47,9 @@ function jobDurationMs(job: IWorkflowJobRecord): number | undefined {
 /**
  * The "Runs" sidebar tab: jobs of the loaded workflow, newest first.
  * Selecting one enters trace mode (canvas overlay); active jobs can be
- * cancelled right here, and a run whose undo failed (records left behind)
- * is marked and can be resolved. The list itself is a one-shot fetch with a
+ * cancelled right here, and a run that left records behind (a failed undo,
+ * or cancelled or crashed after creating them) is marked and can be
+ * resolved. The list itself is a one-shot fetch with a
  * manual refresh — LIVE updates happen per selected job via the
  * SharedDocument join in WorkflowTraceProvider.
  */
@@ -123,7 +125,7 @@ export default function WorkflowRunsPanel() {
                                         </Tooltip>
                                     )}
                                     {leftovers && (
-                                        <Tooltip title={<T>Its undo failed: records of this run may still exist</T>}>
+                                        <Tooltip title={<T>Records of this run were not undone and may still exist</T>}>
                                             <WarningAmberIcon color="warning" fontSize="small" />
                                         </Tooltip>
                                     )}

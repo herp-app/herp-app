@@ -40,7 +40,8 @@ import ValidationError from "../../schemas/ValidationError.js";
  * key; the source is recorded as `context.trigger.source`; a scan payload is validated by the
  * scan trigger's payload schema). An unknown workflow trigger is a NotFoundError (404), a
  * disabled workflow a DataError (409), an invalid scan payload a ValidationError (400), a
- * once-per-record start blocked by the unresolved leftovers of a failed undo a DataError (409).
+ * once-per-record start blocked by unresolved leftovers (records an earlier run left behind: its
+ * undo failed, or it was cancelled or crashed after creating them) a DataError (409).
  * It only creates jobs under the workflow's concurrency policy; permissions are checked by
  * WorkflowResolver, execution belongs to the runners.
  */
@@ -462,25 +463,27 @@ class WorkflowTriggerService {
     }
 
     /** Once-guard state of a menu trigger for a record: the job that blocks
-     *  another start — an active or done one ("ran"), or the unresolved
-     *  leftovers of a failed undo (JobStore.findBlockingJobForTrigger). */
+     *  another start — an active or done one ("ran"), or unresolved leftovers
+     *  of an earlier run (JobStore.findBlockingJobForTrigger). */
     private _onceGuardBlock(workflow: Workflow, node: IWorkflowNode, contentId: string): Promise<ITriggerBlock | undefined> {
         return JobStore.getInstance().findBlockingJobForTrigger(workflow._hid.toString(), node.id, contentId);
     }
 
     /** Has the menu trigger already run for the record (an active or done
-     *  job)? The button state; leftovers of a failed undo keep the button
-     *  enabled so that pressing it explains the block (_onceGuardRefusal). */
+     *  job)? The button state; unresolved leftovers keep the button enabled
+     *  so that pressing it explains the block (_onceGuardRefusal). */
     public async hasAlreadyRun(workflow: Workflow, node: IWorkflowNode, contentId: string): Promise<boolean> {
         return (await this._onceGuardBlock(workflow, node, contentId))?.reason === "ran";
     }
 
     private _onceGuardRefusal(workflow: Workflow, block: ITriggerBlock): Error {
         if (block.reason === "ran") return new Error(`Workflow "${workflow.name}" already ran for this record`);
+        // One message for every cause (failed undo, cancelled or crashed after creating
+        // records); the run's trace names the cause and the records.
         return new DataError({
-            message: "A previous run for this record left records behind because its undo failed. "
+            message: "A previous run for this record left records behind that were not undone. "
                 + "An administrator must check them and resolve that run before the workflow can run again.",
-            details: `workflow ${workflow.name}: job ${block.jobId} could not undo everything`,
+            details: `workflow ${workflow.name}: job ${block.jobId} left records that were not undone`,
         });
     }
 

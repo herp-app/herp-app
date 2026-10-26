@@ -3,13 +3,15 @@ import type { IWorkflowJobRecord } from "./types.js";
 import JobStore from "./JobStore.js";
 import JobDocumentService from "./JobDocumentService.js";
 import Engine from "./Engine.js";
+import { logLeftovers } from "./jobLeftovers.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import SystemLogMessageService from "../../systemLogMessages/SystemLogMessageService.js";
 import { consoleError } from "../../utils/helper.js";
 
 /**
  * @file The embedded workflow runner: polls, claims and executes jobs with a heartbeat, wakes
- * due delays, reclaims stale claims and ends a crashed execution (failed, keeping its progress).
+ * due delays, reclaims stale claims and ends a crashed execution (failed, keeping its progress;
+ * effects it had taken stay flagged as its leftovers and go to the system log).
  */
 
 const POLL_INTERVAL_MS = 5_000;
@@ -171,7 +173,9 @@ class RunnerHost {
                 // holds the stale claim-time snapshot.
                 const updated = await JobStore.getInstance().getById(job._id);
                 if (updated) JobDocumentService.getInstance().publish(updated);
-                if (updated?.compensationIncomplete) this._logInterruptedCompensation(updated);
+                // Crashed while running after taking effect (no undo ran), or inside the undo.
+                if (updated?.leftovers?.cause === "crashed") logLeftovers(updated, updated.leftovers);
+                else if (updated?.compensationIncomplete) this._logInterruptedCompensation(updated);
             }
         } finally {
             clearInterval(heartbeat);

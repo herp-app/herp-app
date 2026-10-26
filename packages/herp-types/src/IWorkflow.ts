@@ -286,6 +286,27 @@ export interface IWorkflowNodeRunWire {
     outputs?: Record<string, unknown>;
 }
 
+/** Why effects of a job were never undone: it was cancelled, or its execution
+ *  crashed, after compensable runs had taken effect — neither path runs an undo. */
+export type WorkflowJobLeftoversCause = 'cancelled' | 'crashed';
+
+/** One effect no undo ran over: the run's node and what it affected, as its
+ *  node type names it (e.g. the hid of the record a Create run made). */
+export interface IWorkflowJobLeftoverEffect {
+    nodeId: string;
+    target?: string;
+}
+
+/** What a job left behind without an undo attempt. Always comes with
+ *  `compensationIncomplete`, so it blocks the once-per-record trigger the same
+ *  way until an admin resolves the job. */
+export interface IWorkflowJobLeftovers {
+    cause: WorkflowJobLeftoversCause;
+    /** In execution order, capped; `omitted` counts the effects beyond the list. */
+    effects: IWorkflowJobLeftoverEffect[];
+    omitted?: number;
+}
+
 /** A workflow job as it arrives over the wire — REST (`/workflows/jobs`) or
  *  the live SharedDocument projection (`/workflowJob/<jobId>`). */
 export interface IWorkflowJobWire {
@@ -308,10 +329,13 @@ export interface IWorkflowJobWire {
         workflow: Record<string, unknown>;
     };
     cancellationRequested?: boolean;
-    /** The failure sweep could not undo everything: records of this job may
-     *  still exist. Until an admin resolves it (`POST /workflows/jobs/:id/resolve`)
-     *  the job blocks its once-per-record trigger. */
+    /** The failure sweep could not undo everything, or the job was cancelled or
+     *  crashed after taking effect: records of this job may still exist. Until an
+     *  admin resolves it (`POST /workflows/jobs/:id/resolve`) the job blocks its
+     *  once-per-record trigger. */
     compensationIncomplete?: boolean;
+    /** Cancelled or crashed after taking effect: what was never undone. */
+    leftovers?: IWorkflowJobLeftovers;
     compensationResolvedAt?: string;
     compensationResolvedByHid?: string;
     createdAt: string;
