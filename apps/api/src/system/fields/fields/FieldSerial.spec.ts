@@ -2,7 +2,20 @@ import { jest } from '@jest/globals';
 import type { PreparedFieldValues } from '../../schemas/ISchema.js';
 import type { IValues } from '../BaseCollection.js';
 import type { IFieldSerial, IPreparedSerialContext } from './FieldSerial.js';
-import IndexProvider from '../../utils/indexProvider/index.js';
+import type { ICounterDraw } from '../../counters/CounterService.js';
+
+/**
+ * @file Tests of the serial field: generation only for a write (the preparation pass draws the
+ * counter numbers), context expressions over the record, and serials inside containers.
+ */
+
+// Counter draws go through CounterService (lazily imported by counterDraws) — mocked so every
+// draw returns 13 and the tests can see whether a number was drawn at all.
+const next = jest.fn<(name: string) => Promise<ICounterDraw>>();
+
+jest.unstable_mockModule('../../counters/CounterService.js', () => ({
+    default: { getInstance: () => ({ next }) },
+}));
 
 // FieldSerial loads referenced records lazily through ContentService when a
 // format reads the record via {{context(record:…)}} — mocked so the reference
@@ -21,10 +34,6 @@ const { default: NotFoundError } = await import('../../systemLogMessages/NotFoun
 const { default: Schema } = await import('../../schemas/Schema.js');
 
 describe('FieldSerial Tests', () => {
-    jest.spyOn(IndexProvider, 'getIndex').mockImplementation((name: string) => ({ name: name, value: 13 }));
-    jest.spyOn(IndexProvider, 'registerIndex').mockImplementation((name: string) => IndexProvider.getIndex(name));
-    jest.spyOn(IndexProvider, 'indexUp').mockImplementation((name: string) => IndexProvider.getIndex(name));
-
     jest.useFakeTimers({now: new Date('2020-02-14T14:10:00Z')});
 
     const fieldConfiguration: IFieldSerial = {
@@ -40,13 +49,53 @@ describe('FieldSerial Tests', () => {
 
     beforeEach(() => {
         getByHerpId.mockReset();
+        next.mockReset();
+        next.mockImplementation(async (name: string) => ({ name, value: 13, periodKey: null }));
     });
+
+    /** Runs the field like a write path does: `prepare` with allocateCounters first, then `validate`. */
+    async function generateFor(field: InstanceType<typeof FieldSerial>, values: IValues = {}, options: Partial<Parameters<InstanceType<typeof FieldSerial>['validate']>[0]> = {}) {
+        const result = await field.prepare({ values, path: field.path, allocateCounters: true });
+        const prepared: PreparedFieldValues = new Map();
+        if (result !== undefined) prepared.set(field.path.join('/'), result);
+        return field.validate({ validationMode: ValidationMode.create, ...options, prepared });
+    }
 
     it('should validate data', async () => {
         const field = new FieldSerial(fieldConfiguration);
-        const valid = field.validate({validationMode: ValidationMode.create});
+        field.setPath(['test']);
+        const valid = await generateFor(field);
 
         expect(valid).toBe('100-02-13');
+        expect(next).toHaveBeenCalledWith('articleNumber');
+    });
+
+    it('generates nothing without a write\'s preparation pass — a read draws no number', async () => {
+        const field = new FieldSerial(fieldConfiguration);
+        field.setPath(['test']);
+
+        expect(field.validate({validationMode: ValidationMode.saveRead})).toBeUndefined();
+        expect(field.validate({validationMode: ValidationMode.create})).toBeUndefined();
+        expect(await field.prepare({ values: {}, path: field.path })).toBeUndefined();
+        expect(next).not.toHaveBeenCalled();
+    });
+
+    it('draws one number per counter, also when the format uses it twice', async () => {
+        const field = new FieldSerial({ ...fieldConfiguration, format: '{{index(articleNumber)}}/{{index(articleNumber;3)}}' });
+        field.setPath(['test']);
+
+        expect(await generateFor(field)).toBe('13/013');
+        expect(next).toHaveBeenCalledTimes(1);
+    });
+
+    it('hands the draws to the preparation result, so a failed write can give them back', async () => {
+        const field = new FieldSerial(fieldConfiguration);
+        field.setPath(['test']);
+
+        const result = await field.prepare({ values: {}, path: field.path, allocateCounters: true }) as IPreparedSerialContext;
+
+        expect(result.indices).toEqual({ articleNumber: 13 });
+        expect(result.counterDraws).toEqual([{ name: 'articleNumber', value: 13, periodKey: null }]);
     });
 
     it('should validate optional data', async () => {
@@ -59,14 +108,15 @@ describe('FieldSerial Tests', () => {
         expect(valid).toBeUndefined();
     });
 
-    it('draws generated secrets from Web Crypto, never from Math.random', () => {
+    it('draws generated secrets from Web Crypto, never from Math.random', async () => {
         const randomSpy = jest.spyOn(Math, 'random');
         const cryptoSpy = jest.spyOn(globalThis.crypto, 'getRandomValues');
         const field = new FieldSerial({
             ...fieldConfiguration,
             format: '{{generate(32;abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456789$%&/?!)}}',
         });
-        const secret = field.validate({validationMode: ValidationMode.create});
+        field.setPath(['test']);
+        const secret = await generateFor(field);
 
         expect(String(secret)).toMatch(/^[a-zA-Z1-9$%&/?!]{32}$/);
         expect(cryptoSpy).toHaveBeenCalled();
@@ -130,18 +180,18 @@ describe('FieldSerial Tests', () => {
         expect(value2).toEqual('100-02-22');
     });
 
-    it('generate Index with parent item', () => {
+    it('generate Index with parent item', async () => {
         const field = new FieldSerial({ ...fieldConfiguration, format: '{{parentIndex(3)}}' });
         field.setPath(['document', '2', 'serialField']);
-        const value = field.validate({validationMode: ValidationMode.create});
+        const value = await generateFor(field);
 
         expect(value).toBe('003');
     });
 
-    it('generate Index with parent item but not valid', () => {
+    it('generate Index with parent item but not valid', async () => {
         const field = new FieldSerial({ ...fieldConfiguration, format: '{{parentIndex(3)}}' });
         field.setPath(['serialField']);
-        const value = field.validate({validationMode: ValidationMode.create});
+        const value = await generateFor(field);
 
         expect(value).toBe('001');
     });
@@ -172,7 +222,7 @@ describe('FieldSerial Tests', () => {
 
         /** Runs the field like a write path does: `prepare` first, then `validate`. */
         async function generate(field: InstanceType<typeof FieldSerial>, values: IValues) {
-            const result = await field.prepare({ values }) as IPreparedSerialContext | undefined;
+            const result = await field.prepare({ values, allocateCounters: true }) as IPreparedSerialContext | undefined;
             const prepared: PreparedFieldValues = new Map();
             if (result !== undefined) prepared.set(field.path.join('/'), result);
             return field.validate({ validationMode: ValidationMode.create, prepared });
@@ -217,6 +267,8 @@ describe('FieldSerial Tests', () => {
             // the reference is empty — nothing to resolve through
             await expect(generate(field, {})).rejects.toThrow(/record:\/product\.productType\.code/);
             expect(getByHerpId).not.toHaveBeenCalled();
+            // a create that fails on its context draws no number
+            expect(next).not.toHaveBeenCalled();
         });
 
 
@@ -253,15 +305,18 @@ describe('FieldSerial Tests', () => {
         it('skips the preparation pass when a value is supplied', async () => {
             const field = makeField('{{context(record:/product.code)}}-{{index(productSku)}}');
 
-            expect(await field.prepare({ values: { sku: 'TSH-13', product: PRODUCT_HID } })).toBeUndefined();
+            expect(await field.prepare({ values: { sku: 'TSH-13', product: PRODUCT_HID }, allocateCounters: true })).toBeUndefined();
             expect(getByHerpId).not.toHaveBeenCalled();
+            expect(next).not.toHaveBeenCalled();
         });
 
 
-        it('skips the preparation pass for formats without context expressions', async () => {
+        it('prepares formats without context expressions only for writes', async () => {
             const field = makeField('100-{{date(MM)}}-{{index(articleNumber)}}');
 
             expect(await field.prepare({ values: { code: 'TSH' } })).toBeUndefined();
+            expect(await field.prepare({ values: { code: 'TSH' }, allocateCounters: true }))
+                .toEqual({ values: {}, indices: { articleNumber: 13 }, counterDraws: [{ name: 'articleNumber', value: 13, periodKey: null }] });
             expect(getByHerpId).not.toHaveBeenCalled();
         });
 
@@ -270,7 +325,7 @@ describe('FieldSerial Tests', () => {
             getByHerpId.mockRejectedValue(new Error('database unreachable'));
             const field = makeField('{{context(record:/product.code)}}-{{index(productSku)}}');
 
-            await expect(field.prepare({ values: { product: PRODUCT_HID } })).rejects.toThrow('database unreachable');
+            await expect(field.prepare({ values: { product: PRODUCT_HID }, allocateCounters: true })).rejects.toThrow('database unreachable');
         });
 
 
@@ -326,11 +381,11 @@ describe('FieldSerial Tests', () => {
         });
 
 
-        it('resolves each context path exactly once per generation', () => {
+        it('resolves each context path exactly once per generation', async () => {
             const resolvePath = jest.fn<(contextKey: string, path: string) => unknown>().mockReturnValue('WF');
             const field = makeField('{{context(flow:/step)}}-{{context(flow:/step)}}-{{index(productSku)}}');
 
-            const value = field.validate({ validationMode: ValidationMode.create, resolverContext: { resolvePath } });
+            const value = await generateFor(field, {}, { resolverContext: { resolvePath } });
 
             expect(value).toBe('WF-WF-13');
             expect(resolvePath).toHaveBeenCalledTimes(1);
@@ -366,7 +421,7 @@ describe('FieldSerial Tests', () => {
             } as unknown as Parameters<InstanceType<typeof Schema>['load']>[0]);
 
             const values: IValues = { positions: [{ ref: PRODUCT_HID }, { ref: PRODUCT_TYPE_HID }] };
-            const prepared = await schema.prepare(values);
+            const prepared = await schema.prepare(values, undefined, { allocateCounters: true });
             const built = schema.build(values, undefined, { validationMode: ValidationMode.create, prepared });
 
             expect(built.values.positions).toEqual([
@@ -390,7 +445,7 @@ describe('FieldSerial Tests', () => {
             // …the next record still has to gate entry "b" on entry "b" (which is
             // empty and generates), not on the stamped key "a" (which has a value).
             const values: IValues = { tags: { a: 'EXISTING', b: undefined } };
-            const prepared = await schema.prepare(values);
+            const prepared = await schema.prepare(values, undefined, { allocateCounters: true });
             const built = schema.build(values, undefined, { validationMode: ValidationMode.create, prepared });
 
             expect(built.values.tags).toEqual({ a: 'EXISTING', b: 'EXISTING-13' });

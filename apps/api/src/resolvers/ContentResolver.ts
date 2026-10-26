@@ -54,6 +54,7 @@ import SystemLogMessageError from "../system/systemLogMessages/SystemLogMessageE
 import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { omitGeneratedSensitive } from "../system/utils/sensitiveValues.js";
+import { writeWithCounters } from "../system/counters/writeWithCounters.js";
 import {
     assertOwnCreate,
     assertPrivilegedCreate,
@@ -1096,20 +1097,26 @@ class ContentResolver {
             updatedAt: new Date(),
         };
         const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
-        // buildPrepared: fields whose schema is resolved at runtime need their
-        // asynchronous preparation pass before the synchronous validation.
-        const contentToCreate = overrideDatePermissionChecker.hasAccessStrict(content)
-            ? await schema.buildPrepared({ ...audit, ...permittedContent }) // payload wins → keeps original author/timestamps
-            : await schema.buildPrepared({ ...permittedContent, ...audit }); // audit wins → acting user + now
-        
-        let contentCreated;
+        const payload = overrideDatePermissionChecker.hasAccessStrict(content)
+            ? { ...audit, ...permittedContent } // payload wins → keeps original author/timestamps
+            : { ...permittedContent, ...audit }; // audit wins → acting user + now
 
-        // Special case for user creation -> Proxy information to UserService
-        if (contentToCreate.bundle.toString() === "Bundle.60225c7f7b6d3248e45a5f00" && contentToCreate.entity === "users") {
-            contentCreated = await UserService.getInstance().createUser(contentToCreate.cloneValues() as IUser);
-        } else {
-            contentCreated = await ContentService.getInstance().create(contentToCreate);
-        }
+        // The asynchronous preparation pass runs before the synchronous validation: fields whose
+        // schema is resolved at runtime need it, and generated values (serials, counter defaults)
+        // draw their counter numbers there. A create that fails gives the numbers back, one that
+        // hits a taken counter value draws again (writeWithCounters).
+        const contentCreated = await writeWithCounters(
+            `${bundleName}/${entity}`,
+            () => schema.prepare(payload, undefined, { allocateCounters: true }),
+            async (prepared) => {
+                const contentToCreate = schema.build(payload, undefined, { prepared });
+                // Special case for user creation -> Proxy information to UserService
+                if (contentToCreate.bundle.toString() === "Bundle.60225c7f7b6d3248e45a5f00" && contentToCreate.entity === "users") {
+                    return await UserService.getInstance().createUser(contentToCreate.cloneValues() as IUser);
+                }
+                return await ContentService.getInstance().create(contentToCreate);
+            },
+        );
 
         
         // Run content again through the permission filter before returning.
@@ -1246,12 +1253,19 @@ class ContentResolver {
         // are shared with ContentService.update below, so the whole REST update
         // resolves each runtime schema source once and builds each sub-schema once.
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-        const prepared = await schema.prepare(contentToUpdate, loadedContent.values);
         const schemaCache = new SchemaCache();
-        const contentUpdateData = schema.build(contentToUpdate, loadedContent.values, { prepared, schemaCache });
-
-        // perform the update and getting the complete data without handling permission back
-        const updatedContent = await ContentService.getInstance().update(id, contentUpdateData, { prepared, schemaCache });
+        // The pass draws counter numbers for generated values still missing (a new entry of a
+        // multiple, a record stored before its serial field existed); a failed update gives them
+        // back (writeWithCounters).
+        const updatedContent = await writeWithCounters(
+            `${bundleName}/${entity}`,
+            () => schema.prepare(contentToUpdate, loadedContent.values, { allocateCounters: true }),
+            async (prepared) => {
+                const contentUpdateData = schema.build(contentToUpdate, loadedContent.values, { prepared, schemaCache });
+                // perform the update and getting the complete data without handling permission back
+                return await ContentService.getInstance().update(id, contentUpdateData, { prepared, schemaCache });
+            },
+        );
         const contentToReturnWithPermission = this.readerFor({ roles, viewer, bundleName, entity }).project(updatedContent);
 
         // Trigger events over Socket. `payload.data` carries before/after so

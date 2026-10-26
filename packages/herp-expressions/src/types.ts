@@ -1,4 +1,9 @@
 /**
+ * @file Types of herp-expressions: the parsed expression shapes and the ResolverContext the
+ * resolver reads from.
+ */
+
+/**
  * All supported expression types in the {{function(args)}} syntax.
  */
 export type ExpressionType =
@@ -161,12 +166,13 @@ export interface ResolverContext {
   formValues?: Record<string, unknown>;
   serverConfig?: Record<string, unknown>;
   currentUser?: { id: string; name: string };
+  /** Counter values by name for {{index(name;length)}}. Resolving never draws a number: the
+   *  server draws them beforehand (CounterService, in the async prepare pass of a write) and
+   *  hands them in here; without an entry the expression resolves to 0. */
   indices?: Record<string, number>;
   translations?: Record<string, string>;
   currentDate?: Date;
   resolvePath?: (contextKey: string, path: string) => unknown;
-  /** Resolve and increment an index by name. Returns the current value. Used by {{index(name;length)}}. */
-  indexResolver?: (indexName: string) => number;
   /** Invoked with a source string that has no entry in `translations`, so the
    *  caller can register it for translation (e.g. report to the untranslated
    *  store). Mirrors `translateText`'s `onMissingKey`; lets `translate` / `t`

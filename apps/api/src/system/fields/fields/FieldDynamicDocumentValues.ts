@@ -15,6 +15,11 @@ import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 import { getHid } from "../../utils/helper.js";
 
+/**
+ * @file The values half of a dynamic document: its schema is read at runtime from a source record
+ * (e.g. a product's attribute schema), resolved in the preparation pass and validated against.
+ */
+
 export interface IFieldDynamicDocumentValues extends OverrideKeys<IFieldDynamicDocumentValuesBase, {
     bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
@@ -97,7 +102,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
      * write path (see `Schema.prepare`); returns `undefined` when there is no
      * reference yet or the source carries no schema.
      */
-    public async prepare({ values, valuesBefore }: IFieldPreparation): Promise<IPreparedDynamicSchema | undefined> {
+    public async prepare({ values, valuesBefore, allocateCounters }: IFieldPreparation): Promise<IPreparedDynamicSchema | undefined> {
         const reference = values?.[this.schemaSource.referenceField] ?? valuesBefore?.[this.schemaSource.referenceField];
         // getHid covers plain hids and populated records; anything else that
         // still stringifies to a hid (e.g. a HerpId instance) is taken as-is.
@@ -170,7 +175,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             // Both revisions: the effective schema changes when either side does.
             cacheKey: `${sourceHid}:${revision}|${parentHid}:${parentRevision}`,
             schema,
-            prepared: await this._prepareRuntimeFields(schema, values, valuesBefore),
+            prepared: await this._prepareRuntimeFields(schema, values, valuesBefore, allocateCounters),
         };
     }
 
@@ -182,7 +187,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
      * cannot nest this field type again (forbidden entry types), so this does
      * not recurse further.
      */
-    private async _prepareRuntimeFields(schema: ISchemaBase, values?: IValues, valuesBefore?: IValues): Promise<PreparedFieldValues | undefined> {
+    private async _prepareRuntimeFields(schema: ISchemaBase, values?: IValues, valuesBefore?: IValues, allocateCounters?: boolean): Promise<PreparedFieldValues | undefined> {
         if (Object.keys(schema).length === 0) return undefined;
 
         const ownKey = this._path[this._path.length - 1] ?? "";
@@ -200,7 +205,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             const subSchema = new Schema(`Field_dynamicDocumentValues_${this._hid}_prepare`, { generateHid: false })
                 .setPath(this._path)
                 .load(stripEmbeddedWidgets(schema as Record<string, unknown>) as unknown as ISchemaInternal);
-            const prepared = await subSchema.prepare(valueMap, beforeMap);
+            const prepared = await subSchema.prepare(valueMap, beforeMap, { allocateCounters });
             return prepared.size > 0 ? prepared : undefined;
         } catch {
             return undefined; // an unloadable runtime schema fails at validation, not here

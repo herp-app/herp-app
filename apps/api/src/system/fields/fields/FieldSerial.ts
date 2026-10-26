@@ -15,6 +15,8 @@ import { normalizeContextPath } from 'herp-context';
 import { isHid } from 'herp-types';
 import ContextService from '../../contexts/ContextService.js';
 import { getHid } from '../../utils/helper.js';
+import { counterNamesOf, drawCounters } from '../../counters/counterDraws.js';
+import type { ICounterDraw } from '../../counters/CounterService.js';
 
 export interface IFieldSerial extends OverrideKeys<IFieldSerialBase, {
     bundle: string | Hid<"Bundle">;
@@ -22,6 +24,11 @@ export interface IFieldSerial extends OverrideKeys<IFieldSerialBase, {
     defaultDisplayWidget?: string;
 }> {}
 import HerpId from '../../utils/idProvider/IdProvider.js';
+
+/**
+ * @file The serial field: a human-readable identifier generated once, when the record is written,
+ * from a format of counters (`{{index(…)}}`), dates and the record's own data.
+ */
 
 /** The context key a serial format uses to read the record being created. */
 const RECORD_CONTEXT_KEY = 'record';
@@ -35,6 +42,14 @@ export interface IPreparedSerialContext {
      * that into a create-time error, because a serial must be complete.
      */
     values: Record<string, unknown>;
+    /**
+     * The numbers drawn for the format's counters, by counter name — handed to the resolver as
+     * `indices`. Empty when a record path stayed unresolved: the create fails then, and a failed
+     * create must not draw a number.
+     */
+    indices: Record<string, number>;
+    /** The draws behind `indices`, so a failed write can give them back (counterDraws.ts). */
+    counterDraws: Array<ICounterDraw>;
 }
 
 /**
@@ -50,8 +65,13 @@ export interface IPreparedSerialContext {
  * loads run in the asynchronous preparation pass (`IFieldWithPreparation`,
  * awaited by every write path via `Schema.prepare`); `validate` reads the
  * resolved values back and fails the CREATE when a context path stayed
- * unresolved — a serial number must be complete. Formats without context
- * expressions skip the pass entirely and behave exactly as before.
+ * unresolved — a serial number must be complete.
+ *
+ * A serial is generated only for a write: the pass runs with `allocateCounters`
+ * and draws the numbers of the format's counters there (CounterService, one
+ * atomic draw per counter). Without that pass — reads, dry-runs, plain `build`
+ * calls — `validate` leaves a missing serial empty instead of handing out a
+ * number that would never be stored.
  *
  * @export
  * @class FieldSerial
@@ -119,8 +139,10 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
      * cannot happen anyway (value supplied, optional field, no context
      * expressions), so legacy formats pay nothing.
      */
-    public async prepare({ values, valuesBefore, path }: IFieldPreparation): Promise<IPreparedSerialContext | undefined> {
+    public async prepare({ values, valuesBefore, path, allocateCounters }: IFieldPreparation): Promise<IPreparedSerialContext | undefined> {
         if (this._format === undefined || this.optional === true) return undefined;
+        // Only a write that stores the record generates its serial.
+        if (allocateCounters !== true) return undefined;
 
         // Generation only happens when no value exists on either side — the
         // same gate `validate` applies (and updates never regenerate). The
@@ -134,7 +156,6 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
 
         const contextExpressions = this._expressions()
             .filter((expression): expression is ContextExpression => expression.type === 'context');
-        if (contextExpressions.length === 0) return undefined;
 
         // Other context keys are not the record's business — they resolve at
         // validate time through an explicitly passed resolverContext (e.g. a
@@ -155,7 +176,23 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
             const value = await this._resolveRecordPath(values, expressionPath, loaded);
             if (value !== undefined) resolved[key] = value;
         }));
-        return { values: resolved };
+
+        // A record expression that resolves to nothing fails the create in validate — draw nothing
+        // for it. Judged by the same grammar validate uses, so an authored fallback or a `count`
+        // over an absent list counts as complete. Other context keys resolve at validate time.
+        const complete = contextExpressions.every((expression) => {
+            if (expression.contextKey !== RECORD_CONTEXT_KEY) return true;
+            try {
+                const value = resolveExpressionDetailed(expression, {
+                    resolvePath: (contextKey, contextPath) => resolved[`${contextKey}:${contextPath}`],
+                }).value;
+                return value !== undefined && value !== null;
+            } catch {
+                return false; // an authored `error:` fallback
+            }
+        });
+        const counters = complete ? await drawCounters(counterNamesOf(this._expressions())) : undefined;
+        return { values: resolved, indices: counters?.indices ?? {}, counterDraws: counters?.counterDraws ?? [] };
     }
 
     /**
@@ -228,10 +265,14 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         return load;
     }
 
-    private _generateSerialNumber(validationOptions: IValidationOptions) {
+    /** The preparation result of this field at its current path, if a write prepared it. */
+    private _prepared(validationOptions: IValidationOptions): IPreparedSerialContext | undefined {
+        return validationOptions.prepared?.get(this._path.join("/")) as IPreparedSerialContext | undefined;
+    }
+
+    private _generateSerialNumber(validationOptions: IValidationOptions, prepared: IPreparedSerialContext) {
         const expressions = this._expressions();
 
-        const prepared = validationOptions.prepared?.get(this._path.join("/")) as IPreparedSerialContext | undefined;
         const external = validationOptions.resolverContext; // e.g. a workflow-bound context
 
         // Record values resolved by the preparation pass come first; every
@@ -242,7 +283,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         const resolvePath = (contextKey: string, path: string): unknown => {
             const key = `${contextKey}:${path}`;
             if (resolvedPaths.has(key)) return resolvedPaths.get(key);
-            const value = prepared && key in prepared.values
+            const value = key in prepared.values
                 ? prepared.values[key]
                 : external?.resolvePath?.(contextKey, path);
             resolvedPaths.set(key, value);
@@ -255,7 +296,9 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         // they will in the final resolution (a `count` over an absent list is
         // an honest 0, an authored `error:` fallback carries its own message).
         // Checked BEFORE the full format resolves, so a failed create burns no
-        // index number. Other modes stay tolerant, like every read path.
+        // index number: the preparation pass drew the counters only when every
+        // record path resolved, and a failed write gives drawn numbers back.
+        // Other modes stay tolerant, like every read path.
         if (validationOptions.validationMode === ValidationMode.create) {
             for (const expression of expressions) {
                 if (expression.type !== 'context') continue;
@@ -281,6 +324,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         const resolverContext = {
             ...ContextService.getInstance().getSystemResolverContext(),
             indices: {
+                ...prepared.indices,
                 _parent: Number(this._path[this._path.length - 2]) >= 0
                     ? Number(this._path[this._path.length - 2]) + 1
                     : 1,
@@ -330,9 +374,11 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         ) {
             if (this.optional === true) {
                 return this.defaultValue;
-            } else {
-                return this._generateSerialNumber(validationOptions);
             }
+            // Generated only when a write's preparation pass drew the numbers; anything else
+            // (a read of a record stored without it, a dry-run) leaves the serial empty.
+            const prepared = this._prepared(validationOptions);
+            return prepared ? this._generateSerialNumber(validationOptions, prepared) : undefined;
         }
 
         // this field should be reset

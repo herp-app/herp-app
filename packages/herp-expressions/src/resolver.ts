@@ -5,7 +5,8 @@ import { format as formatDate } from 'date-fns';
 
 /**
  * @file Resolves parsed herp-expressions (`{{context(…)}}`, `{{date(…)}}`, `{{index(…)}}`, …)
- * against a ResolverContext.
+ * against a ResolverContext. Pure and synchronous: anything that needs I/O, such as drawing a
+ * counter number, is done by the caller beforehand and handed in through the context.
  */
 
 /**
@@ -129,9 +130,7 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
     }
 
     case 'index': {
-      const current = ctx.indexResolver
-        ? ctx.indexResolver(expr.indexName)
-        : (ctx.indices?.[expr.indexName] ?? 0);
+      const current = ctx.indices?.[expr.indexName] ?? 0;
       return { value: String(current).padStart(expr.length, '0') };
     }
 

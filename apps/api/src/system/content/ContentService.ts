@@ -4,6 +4,7 @@ import type { ISchemaValidationOptions, PreparedFieldValues } from "../schemas/I
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { Populate } from "../schemas/Population.js";
 import type { Hid } from "herp-types";
+import type { IValues } from "../fields/BaseCollection.js";
 import { ValidationMode } from "../schemas/ISchema.js";
 import MongoAdapter from "../../adapters/MongoAdapter.js";
 import BundleService from "../bundles/BundleService.js";
@@ -22,6 +23,12 @@ import SchemaCache from "../schemas/SchemaCache.js";
 import { timedSync } from "../utils/requestTiming.js";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
+import { releaseCounterDraws } from "../counters/counterDraws.js";
+
+/**
+ * @file The content store: one schema per entity, and the reads and writes of content records
+ * through the storage adapter (create, update with a strict re-validation, find, count).
+ */
 
 /**
  * Service singleton to work with content
@@ -205,6 +212,11 @@ class ContentService {
         return this._contentSchemas;
     }
 
+    /** The storage collection a content schema's records live in. */
+    getCollectionName(schema: ContentSchema): string {
+        return this._getCollectionName(schema.bundle, schema.entity);
+    }
+
 
     /**
      * Returns all content schemas created from entities
@@ -250,12 +262,22 @@ class ContentService {
             // re-validation, and resolving twice would re-read the source. A
             // caller that already prepared (ContentResolver.updateContent) hands
             // its pass down, so one REST update resolves each source only once.
-            const prepared = options?.prepared ?? await schema.prepare(content.values);
+            // A pass of our own is a write's pass: it draws the counter numbers of generated
+            // values still missing (kanban weights of older records), and gives them back when
+            // the update fails. A caller's pass is the caller's to give back (writeWithCounters).
+            const ownPass = options?.prepared === undefined;
+            const prepared = options?.prepared ?? await schema.prepare(content.values, undefined, { allocateCounters: true });
             // Shared across both builds: runtime sub-schemas are constructed once
             // per operation instead of once per build (see the fields' cacheKey).
             const schemaCache = options?.schemaCache ?? new SchemaCache();
-            const contentToUpdate = schema.build(content.values, undefined, { prepared, schemaCache });
-            const contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate);
+            let contentUpdated: IValues;
+            try {
+                const contentToUpdate = schema.build(content.values, undefined, { prepared, schemaCache });
+                contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate);
+            } catch (error) {
+                if (ownPass) await releaseCounterDraws(prepared);
+                throw error;
+            }
             return schema.build(contentUpdated, undefined, { prepared, schemaCache }); // No SaveLoad here because the freshly updated content has to be valid strict!
         } else {
             throw new Error("Schema not found");

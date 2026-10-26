@@ -1,5 +1,5 @@
 import type { IValues } from "../fields/BaseCollection.js";
-import type { FieldPosition, ISchema, ISchemaValidationOptions, IFieldWithPreparation, IFieldWithSubFields, PreparedFieldValues } from "./ISchema.js";
+import type { FieldPosition, IPrepareOptions, ISchema, ISchemaValidationOptions, IFieldWithPreparation, IFieldWithSubFields, PreparedFieldValues } from "./ISchema.js";
 import { ValidationMode } from "./ISchema.js";
 import Field from "../fields/Field.js";
 import BaseCollection from "../fields/BaseCollection.js";
@@ -10,6 +10,13 @@ import FieldHid from "../fields/fields/FieldHid.js";
 import ValidationError from "./ValidationError.js";
 import type { ResolverContext } from "herp-expressions";
 import { hasExpressions, resolve as resolveExpression } from "herp-expressions";
+import { releaseCounterDraws } from "../counters/counterDraws.js";
+
+/**
+ * @file The field-backed schema: builds and validates values field by field (`build`), runs the
+ * asynchronous preparation pass write paths need first (`prepare`) and resolves the expressions
+ * of fields in resolve mode.
+ */
 
 /**
  * A Schema variant that handles the schema structure with Field instances.
@@ -148,12 +155,12 @@ export default class Schema extends SchemaBase {
      * nothing. Array/key entries pair data and before by position, matching the
      * containers' own update semantics.
      */
-    async prepare(data?: IValues, dataBeforeUpdate?: IValues): Promise<PreparedFieldValues> {
+    async prepare(data?: IValues, dataBeforeUpdate?: IValues, options?: IPrepareOptions): Promise<PreparedFieldValues> {
         const prepared: PreparedFieldValues = new Map();
         // Rooted at the schema's own position: a POSITIONED sub-schema (e.g. a
         // runtime schema prepared by a values field) keys its results with the
         // same full paths its fields carry at validate time.
-        await this._collectPreparations(this._fields, this.path, data, dataBeforeUpdate, prepared);
+        await this._collectPreparations(this._fields, this.path, data, dataBeforeUpdate, prepared, options?.allocateCounters === true);
         return prepared;
     }
 
@@ -164,6 +171,7 @@ export default class Schema extends SchemaBase {
         values: IValues | undefined,
         valuesBefore: IValues | undefined,
         prepared: PreparedFieldValues,
+        allocateCounters: boolean,
     ): Promise<void> {
         for (const [fieldName, field] of Object.entries(fields)) {
             const path = [...basePath, fieldName];
@@ -172,7 +180,7 @@ export default class Schema extends SchemaBase {
             if (typeof preparable.prepare === "function") {
                 // `path` handed along because container entries share ONE field
                 // instance — its stamped `_path` cannot name the entry, this can.
-                const result = await preparable.prepare({ values, valuesBefore, path });
+                const result = await preparable.prepare({ values, valuesBefore, path, allocateCounters });
                 if (result !== undefined) {
                     prepared.set(path.join("/"), result);
                 }
@@ -202,6 +210,7 @@ export default class Schema extends SchemaBase {
                         childValues,
                         childBefore,
                         prepared,
+                        allocateCounters,
                     );
                 }
                 continue;
@@ -209,7 +218,7 @@ export default class Schema extends SchemaBase {
 
             // Keyed containers (document, block): sub-fields sit under their own
             // names, one level down.
-            await this._collectPreparations(subFields, path, childValues, childBefore, prepared);
+            await this._collectPreparations(subFields, path, childValues, childBefore, prepared, allocateCounters);
         }
     }
 
@@ -228,8 +237,14 @@ export default class Schema extends SchemaBase {
      * calling `build` directly and stay tolerant.
      */
     async buildPrepared(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Promise<BaseCollection> {
-        const prepared = await this.prepare(data, dataBeforeUpdate);
-        return this.build(data, dataBeforeUpdate, { ...options, prepared });
+        const prepared = await this.prepare(data, dataBeforeUpdate, { allocateCounters: options?.allocateCounters });
+        try {
+            return this.build(data, dataBeforeUpdate, { ...options, prepared });
+        } catch (error) {
+            // A build that fails never stores its counter numbers — give them back.
+            await releaseCounterDraws(prepared);
+            throw error;
+        }
     }
 
 

@@ -20,7 +20,7 @@ import { consoleLog, isOfType } from "../system/utils/helper.js";
 import ContentService from "../system/content/ContentService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
-import IndexProvider from "../system/utils/indexProvider/index.js";
+import CounterService from "../system/counters/CounterService.js";
 import { parse } from "herp-expressions";
 import SchemaService from "../system/schemas/SchemaService.js";
 import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
@@ -31,6 +31,11 @@ import { userHasEntityContentAccess } from "../system/permissions/entityConfigAc
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import { mapWithConcurrency } from "../system/utils/concurrency.js";
 import ContentResolver from "./ContentResolver.js";
+
+/**
+ * @file Views: reading and writing view configurations with their permissions, and the kanban
+ * card move (column change plus weight reordering, drawing parking weights from the counter).
+ */
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -371,7 +376,7 @@ class ViewResolver {
                     const expressions = parse(weightField.defaultValue);
                     const indexExpr = expressions.find(e => e.type === 'index');
                     if (!indexExpr || indexExpr.type !== 'index') continue;
-                    const newIndex = IndexProvider.indexUp(indexExpr.indexName);
+                    const newIndex = await CounterService.getInstance().next(indexExpr.indexName);
                     const updateParkingContent = contentSchema.build({[indexKey]: newIndex.value}, toUpdate.cloneValues());
                     await ContentService.getInstance().update(updateParkingContent._hid.toString(), updateParkingContent);   
                 }

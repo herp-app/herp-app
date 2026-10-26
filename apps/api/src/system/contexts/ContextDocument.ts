@@ -4,7 +4,12 @@ import type { IValues } from "../fields/BaseCollection.js";
 import SharedDocumentInstance from "../sharedDocument/SharedDocumentInstance.js";
 import ContextSchema from "./ContextSchema.js";
 import { getConfigurationValues } from "../../serverconfig/index.js";
-import IndexProvider from "../utils/indexProvider/index.js";
+import CounterService from "../counters/CounterService.js";
+
+/**
+ * @file A context document (shared over websocket): the data a context publishes, enriched for the
+ * root context with the system keys the pill picker offers (_indexes, _config, _date, _generate).
+ */
 
 
 export default class ContextDocument extends SharedDocumentInstance<IContext> {
@@ -18,11 +23,13 @@ export default class ContextDocument extends SharedDocumentInstance<IContext> {
      * to enrich a root context's data.
      */
     static buildSystemContextData(): IContextData {
-        const indexes = IndexProvider.getAllIndexes();
+        // Counter names only: the picker lists them, a value shown here would be stale the moment
+        // another record draws (CounterService keeps the names in memory for this sync call).
+        const counterNames = CounterService.getInstance().getNames();
         const config = getConfigurationValues() as Record<string, unknown>;
 
         const indexSchema: ISchema = {};
-        for (const name of Object.keys(indexes)) {
+        for (const name of counterNames) {
             indexSchema[name] = {
                 _hid: `Field__number__${name}`,
                 type: "field",
@@ -46,9 +53,6 @@ export default class ContextDocument extends SharedDocumentInstance<IContext> {
         }
 
         const indexValues: IValues = { _hid: "" };
-        for (const [name, index] of Object.entries(indexes)) {
-            indexValues[name] = index.value;
-        }
 
         return {
             _indexes: {
