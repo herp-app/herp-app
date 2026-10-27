@@ -6,8 +6,12 @@
  * bottleneck. So an app node publishes a small REFERENCE and the core fetches
  * the bytes exactly once, when a node actually needs them (Add asset).
  *
- * Two shapes, one mixed input: authors bind `{{context(nodes:/render/pdf;)}}`
+ * Three shapes, one mixed input: authors bind `{{context(nodes:/render/pdf;)}}`
  * and never pick a variant.
+ *
+ * @file The file-reference wire contract between producing nodes (app nodes, the core's capture
+ * task nodes) and the core's Add-asset node: app-parked files, inline payloads and files parked at
+ * a workflow user task.
  */
 
 /** Discriminators of {@link IFileReference} — the wire contract between an app
@@ -17,6 +21,8 @@ export const FILE_REFERENCE_KINDS = {
     app: 'appFile',
     /** Bytes ride along base64-encoded — small payloads only. */
     inline: 'inlineFile',
+    /** Bytes were uploaded to a workflow user task and park in the core's blob store. */
+    task: 'taskFile',
 } as const;
 
 /** Header carrying {@link IAppFileReference.token} on the core's fetch. */
@@ -58,4 +64,20 @@ export interface IInlineFileReference {
     data: string;
 }
 
-export type IFileReference = IAppFileReference | IInlineFileReference;
+/**
+ * A file an assignee uploaded to a workflow user task (Capture photo node). The bytes park in the
+ * core's own blob store, listed on the task record, until the task's job ends; the core reads them
+ * itself, so no token is needed. Add asset accepts it only inside the job that owns the task.
+ */
+export interface ITaskFileReference {
+    kind: typeof FILE_REFERENCE_KINDS.task;
+    /** Hid of the workflow user task the file was uploaded to. */
+    task: string;
+    /** Id of the file within that task. */
+    file: string;
+    filename: string;
+    contentType?: string;
+    size?: number;
+}
+
+export type IFileReference = IAppFileReference | IInlineFileReference | ITaskFileReference;

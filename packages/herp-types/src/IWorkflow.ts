@@ -1,11 +1,13 @@
 import type { IValues } from "./general.js";
 import type { ISchema } from "./ISchema.js";
 import type { IWorkflowTaskDisplayTarget, IWorkflowTaskPresentation, WorkflowTaskKind, WorkflowTaskOpenOn } from "./utils/workflowTask.js";
+import type { IWorkflowTaskFileIntake } from "./utils/workflowTaskCapture.js";
 
 /**
  * @file Workflow wire contract shared by api, web and phone: the workflow document, node type
- * ids and descriptors, job and user-task wire shapes, and the small tolerant readers of node
- * configs (switch cases, task buttons, acknowledge buttons and their branches, dialog size).
+ * ids and descriptors, job and user-task wire shapes (including a task's file intake and uploaded
+ * files), and the small tolerant readers of node configs (switch cases, task buttons, acknowledge
+ * buttons and their branches, dialog size).
  */
 
 /**
@@ -125,6 +127,8 @@ export const WORKFLOW_NODE_TYPES = {
     askUser: 'workflow/data/askUser',
     showInformation: 'workflow/data/showInformation',
     scanCode: 'workflow/data/scanCode',
+    capturePhoto: 'workflow/data/capturePhoto',
+    scanDocument: 'workflow/data/scanDocument',
     if: 'workflow/logic/if',
     switch: 'workflow/logic/switch',
     forEach: 'workflow/logic/forEach',
@@ -384,12 +388,34 @@ export interface IWorkflowTaskWire {
     /** The record a `display` task shows (Show information node) — read it
      *  with `workflowTaskDisplayTarget`. Absent on `form` tasks. */
     displayTarget?: IWorkflowTaskDisplayTarget;
+    /** Which files the task takes (Capture photo, Scan document) — read it with
+     *  `workflowTaskFileIntake`; absent or unreadable = the task takes no files.
+     *  A form task with an intake and no readable form submits no values. */
+    fileIntake?: IWorkflowTaskFileIntake;
+    /** The files uploaded to the task so far, oldest first. Only the API's
+     *  task routes fill it (projected from the stored entries); absent on a
+     *  task that takes no files. */
+    files?: IWorkflowTaskFileWire[];
     values?: Record<string, unknown>;
     submittedBy?: string;
     /** Key of the button that completed the task. */
     button?: string;
     createdAt?: string;
     updatedAt?: string;
+}
+
+/** One file uploaded to a workflow user task, as the task routes list it.
+ *  Its bytes are served by `GET /workflows/tasks/:task/files/:file`. */
+export interface IWorkflowTaskFileWire {
+    /** Id of the file within its task. */
+    file: string;
+    filename: string;
+    contentType: string;
+    size: number;
+    /** Hid of the user who uploaded it. */
+    uploadedBy: string;
+    /** ISO timestamp of the upload. */
+    at: string;
 }
 
 /**

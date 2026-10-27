@@ -1,7 +1,8 @@
 /**
  * @file Narrow entry for the native phone shell (`herp-types/mobile`): the bridge parsers and the
  * task button shaper, the QR connection parser, the herp scan code (build, parse, classify), the
- * tenant header and the workflow task readers (open-on, kind, presentation, scanner presentation, display target),
+ * tenant header and the workflow task readers (open-on, kind, presentation, scanner presentation, display target,
+ * file intake, camera and document scanner presentations),
  * without the `./utils` barrel, which pulls in herp-expressions and date-fns. Besides its own
  * modules, the runtime import graph of this entry is the dependency-free hid module (`hid/`) only;
  * `mobile.test.ts` guards that.
@@ -62,6 +63,19 @@ export {
     workflowScanPatternProblem,
     workflowTaskScannerPresentation,
 } from "./utils/workflowTaskScanner.js";
+export {
+    WORKFLOW_TASK_CAMERA_DEFAULT_MAX_LONG_EDGE,
+    WORKFLOW_TASK_CAMERA_MAX_LONG_EDGE,
+    WORKFLOW_TASK_CAMERA_MIN_LONG_EDGE,
+    WORKFLOW_TASK_CAMERA_RENDERER,
+    WORKFLOW_TASK_DOCUMENT_SCANNER_RENDERER,
+    WORKFLOW_TASK_FILE_MAX_BYTES,
+    WORKFLOW_TASK_FILE_MAX_COUNT,
+    workflowTaskCameraPresentation,
+    workflowTaskDocumentScannerPresentation,
+    workflowTaskFileIntake,
+    workflowTaskFileIntakeAccepts,
+} from "./utils/workflowTaskCapture.js";
 
 export type * from "./IMobile.js";
 export type * from "./IMobileBridge.js";
@@ -69,3 +83,4 @@ export type * from "./utils/mobileBridge.js";
 export type * from "./utils/scanCode.js";
 export type * from "./utils/workflowTask.js";
 export type * from "./utils/workflowTaskScanner.js";
+export type * from "./utils/workflowTaskCapture.js";
