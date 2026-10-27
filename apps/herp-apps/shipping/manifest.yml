@@ -29,8 +29,8 @@ permissions:
     required: false
   - label: Form Collaboration
     type: allow
-    schema: formCollaboration
-    actions: [read]
+    schema: FormCollaboration
+    actions: [read, join]
 
 # The default folders are used as they are, so `paths` is left out. Declare an area here to move it:
 #
