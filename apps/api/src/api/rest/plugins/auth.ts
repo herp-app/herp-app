@@ -6,6 +6,8 @@ import FastifyAuth from "@fastify/auth";
  * refresh, phone pairing, install, health, app registration, docs, …) must pass the api-key or
  * the JWT check. String entries match unanchored, so a public route that shares a prefix with a
  * protected one (`/api/users/pair` vs `/api/users/pairing-token`) needs an anchored RegExp.
+ * Read-only media GETs (asset blobs, previews and versions, files of workflow tasks) also accept
+ * the media cookie, because browser-native loads cannot send the Authorization header.
  */
 
 export function pluginAuth(fastify: FastifyInstance) {
@@ -59,6 +61,8 @@ export function pluginAuth(fastify: FastifyInstance) {
         /^\/api\/assets\/[^/]+\/blob$/,
         /^\/api\/assets\/[^/]+\/preview$/,
         /^\/api\/assets\/[^/]+\/versions\/[^/]+\/blob$/,
+        // A file uploaded to a workflow task (the task dialog's image preview).
+        /^\/api\/workflows\/tasks\/[^/]+\/files\/[^/]+$/,
       ];
       if (request.method === "GET" || request.method === "HEAD") {
         for (const matcher of mediaAuthenticationList) {

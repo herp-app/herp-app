@@ -17,7 +17,8 @@ import { isConfigOnlyMigration } from './migrationClassification.js';
 
 /**
  * @file Runs the migrations of the configuration tree: every pending one at boot (on-demand ones
- * excepted), one on an operator's request (runMigration), and the version bookkeeping.
+ * excepted), one on an operator's request (runMigration), and the version bookkeeping. Writes the
+ * migrations designers and apps create — config-only ones only when writeEnsureMigrations is on.
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -177,9 +178,10 @@ class MigrationService {
     /**
      * Creates a migration file, saves it to disk, and applies it.
      * Used by the UI (Form Designer) when a user changes entity structure.
-     * Returns null if the operations would not produce any changes.
+     * Returns null if the operations would not produce any changes, or if they were config-only
+     * and applied without a file (configurationManagement.writeEnsureMigrations off).
      *
-     * @returns The created migration, or null if no changes detected
+     * @returns The created migration, or null if no file was written
      */
     public async createAndApplyMigration(
         bundle: string,
@@ -216,6 +218,20 @@ class MigrationService {
         const wouldChange = await this._executor.wouldOperationsChange(operations);
         if (!wouldChange) {
             consoleLog(`No changes detected for "${label}", skipping migration creation`);
+            return null;
+        }
+
+        // A config-only migration says nothing the ymls it writes do not already say: an instance
+        // that receives those ymls is in this state without replaying anything. So its file is the
+        // operator's choice (configurationManagement.writeEnsureMigrations), and without one it is
+        // applied untracked, like applyConfigurationOperations. Anything that changes data keeps
+        // its file — it is the only trace of a change another database still has to make.
+        if (isConfigOnlyMigration({ operations }) && !configs.getWriteEnsureMigrations()) {
+            await this._executor.applyOperations(operations, onOperation);
+            if (options?.reloadConfiguration) {
+                await this._reloadConfiguration();
+            }
+            await this._emitConfigChanges(operations);
             return null;
         }
 

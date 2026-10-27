@@ -2,7 +2,7 @@ import type { IWorkflowTaskButton, IWorkflowTaskWire } from "herp-types";
 import type { FormCloseRef } from "../../components/forms/formHelper/FormWindowCloseHandler";
 import type { PageBridge } from "../bridge/pageBridge";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDisplayTarget, workflowTaskKind } from "herp-types";
+import { workflowTaskAcknowledgeButtons, workflowTaskButtons, workflowTaskDisplayTarget, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
 import Axios from "axios";
 import { Alert, Box, Button, CircularProgress, Typography } from "@mui/material";
@@ -11,12 +11,14 @@ import T from "../../components/translation/Translation";
 import { workflowTaskFormConfig } from "../../components/workflowTasks/workflowTaskForm";
 import useWorkflowTaskSubmit from "../../components/workflowTasks/useWorkflowTaskSubmit";
 import TaskDisplayBody from "../../components/workflowTasks/TaskDisplayBody";
+import TaskCaptureFiles from "../../components/workflowTasks/TaskCaptureFiles";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import useShellTaskBar from "../bridge/useShellTaskBar";
 
 /**
  * @file Mobile task screen: one workflow user task — a `form` task with its form and live
- * collaboration, a `display` task with its record read-only through a display; the configured
+ * collaboration (and the file area of a task that takes files, e.g. Capture photo opened as the
+ * page), a `display` task with its record read-only through a display; the configured
  * (acknowledge) buttons are drawn by the shell's native task bar (useShellTaskBar), never in the
  * page. Submits through useWorkflowTaskSubmit, reports `submitted` to the shell and keeps the form
  * mounted when only a background refetch fails.
@@ -85,6 +87,9 @@ export default function TaskScreen({ bridge, taskHid, closeRef, onLoaded, onSubm
         [task],
     );
     const values = useMemo(() => (task?.initialValues ? { _hid: "", ...task.initialValues } : undefined), [task]);
+    const intake = useMemo(() => (task && workflowTaskKind(task.kind) === "form" ? workflowTaskFileIntake(task.fileIntake) : undefined), [task]);
+    const [uploading, setUploading] = useState(false);
+    const refreshFiles = useCallback(() => { void refetch(); }, [refetch]);
 
     const onSuccess = useCallback((button: IWorkflowTaskButton) => {
         setCompletedWith(button);
@@ -99,16 +104,18 @@ export default function TaskScreen({ bridge, taskHid, closeRef, onLoaded, onSubm
     const { actionRef, onSubmit, press, busy, error: submitError, blocked } = useWorkflowTaskSubmit({
         taskHid: task ? taskHid : undefined,
         buttons,
-        withoutForm: isDisplay,
+        // A task that only takes files has no form: its buttons complete it without values.
+        withoutForm: isDisplay || (!config && Boolean(intake)),
         onSuccess,
         onInvalid,
         containerRef,
     });
 
     const stillOpen = task?.status === "open" && !completedWith;
-    const showsTask = Boolean(task) && !(error && isTaskGone(error)) && (Boolean(config) || Boolean(displayTarget));
+    const showsTask = Boolean(task) && !(error && isTaskGone(error)) && (Boolean(config) || Boolean(displayTarget) || Boolean(intake));
     const barButtons = stillOpen && showsTask ? buttons : NO_BUTTONS;
-    const bottomInset = useShellTaskBar({ bridge, buttons: barButtons, busy, onPress: press });
+    // The bar waits while a file uploads; the server refuses a submit below the task's minimum.
+    const bottomInset = useShellTaskBar({ bridge, buttons: barButtons, busy: busy || uploading, onPress: press });
 
     const title = task?.title;
     const settled = Boolean(task) || Boolean(error);
@@ -166,7 +173,7 @@ export default function TaskScreen({ bridge, taskHid, closeRef, onLoaded, onSubm
                     <T>The form cannot be saved because of a value this form does not show.</T>
                 </Alert>
             )}
-            {stillOpen && !isDisplay && !config && (
+            {stillOpen && !isDisplay && !config && !intake && (
                 <Alert severity="error" sx={{ mb: 2 }}><T>The task form cannot be rendered</T></Alert>
             )}
             {stillOpen && isDisplay && !displayTarget && (
@@ -177,6 +184,19 @@ export default function TaskScreen({ bridge, taskHid, closeRef, onLoaded, onSubm
                 <Box sx={{ flex: 1 }}>
                     <TaskDisplayBody key={taskHid} contentHid={displayTarget.contentId} displayHid={displayTarget.display} />
                 </Box>
+            )}
+
+            {stillOpen && intake && (
+                <TaskCaptureFiles
+                    key={taskHid}
+                    taskHid={taskHid}
+                    intake={intake}
+                    files={task.files ?? []}
+                    onChanged={refreshFiles}
+                    onUploadingChange={setUploading}
+                    capture
+                    disabled={busy}
+                />
             )}
 
             {stillOpen && config && (

@@ -5,14 +5,17 @@ import { NATIVE_TASK_RENDERERS, openTaskIcon, openedTaskView, taskPresentation }
 import { mayAutoOpen, mayOpenInSlot, parseWorkflowTaskEvent, taskToOpenForSignal, type ITaskEventContext } from "./taskEvents";
 
 /**
- * @file Tests for taskPresentation (inboxOnly | page | scanner per openOn, firedHere, the
- * presentation hint and the kind; the Open tasks row icon) and taskEvents (parsing `/events/workflowTask`, the task the phone opens for
- * a signal and whether it may open over what is on screen).
+ * @file Tests for taskPresentation (inboxOnly | page | scanner | camera | documentScanner per
+ * openOn, firedHere, the presentation hint, the file intake and the kind; the Open tasks row icon)
+ * and taskEvents (parsing `/events/workflowTask`, the task the phone opens for a signal and whether
+ * it may open over what is on screen).
  */
 
 const TASK = "Content__system__workflowTasks.aaaaaaaaaaaaaaaaaaaaaaaa";
 const OTHER = "Content__system__workflowTasks.bbbbbbbbbbbbbbbbbbbbbbbb";
 const ROLE = "Content__system__roles.cccccccccccccccccccccccc";
+const INTAKE = { minFiles: 1, maxFiles: 5, maxBytes: 10_000_000, contentTypes: ["image/jpeg", "image/png", "image/webp"] };
+const PDF_INTAKE = { minFiles: 1, maxFiles: 1, maxBytes: 20 * 1024 * 1024, contentTypes: ["application/pdf"] };
 
 function task(overrides: Partial<IWorkflowTaskWire> = {}): IWorkflowTaskWire {
     return { _hid: TASK, title: "Approve", assigneeRole: ROLE, status: "open", jobId: "job-1", nodeId: "ask", ...overrides };
@@ -47,12 +50,12 @@ describe("taskPresentation", () => {
         assert.deepEqual(taskPresentation(scan, { firedHere: true, renderers: ["scanner"] }),
             { kind: "scanner", presentation: { renderer: "scanner", field: "code", options: {} } });
         assert.deepEqual(taskPresentation(scan, { firedHere: false, renderers: ["scanner"] }), { kind: "inboxOnly" });
-        const other = task({ openOn: "allDevices", presentation: { renderer: "documentScanner", field: "file" } });
-        assert.deepEqual(taskPresentation(other, { firedHere: true, renderers: ["documentScanner"] }), { kind: "page" });
+        const other = task({ openOn: "allDevices", presentation: { renderer: "signature", field: "file" } });
+        assert.deepEqual(taskPresentation(other, { firedHere: true, renderers: ["signature"] }), { kind: "page" });
     });
 
     it("opens a code scan task as the scanner by default, with its tolerant hints", () => {
-        assert.deepEqual(NATIVE_TASK_RENDERERS, ["scanner"]);
+        assert.deepEqual(NATIVE_TASK_RENDERERS, ["scanner", "camera", "documentScanner"]);
         const scan = task({
             openOn: "triggerDevice",
             presentation: {
@@ -81,6 +84,65 @@ describe("taskPresentation", () => {
         const broken = task({ presentation: { renderer: "" } });
         assert.deepEqual(openedTaskView(broken, [""]), { kind: "page" });
         assert.deepEqual(openedTaskView(task()), { kind: "page" });
+    });
+});
+
+describe("camera tasks (Capture photo)", () => {
+    it("open as the camera with the read presentation and intake", () => {
+        const camera = task({
+            openOn: "triggerDevice",
+            presentation: { renderer: "camera", options: { allowGallery: true, maxLongEdge: 1600 } },
+            fileIntake: INTAKE,
+        });
+        assert.deepEqual(taskPresentation(camera, { firedHere: true }), {
+            kind: "camera",
+            presentation: { renderer: "camera", options: { allowGallery: true, maxLongEdge: 1600 } },
+            intake: INTAKE,
+        });
+        assert.deepEqual(taskPresentation(camera, { firedHere: false }), { kind: "inboxOnly" });
+        // Tolerant hints: no options are the defaults (no gallery, 2560 px).
+        const plain = task({ presentation: { renderer: "camera" }, fileIntake: INTAKE });
+        assert.deepEqual(openedTaskView(plain), {
+            kind: "camera",
+            presentation: { renderer: "camera", options: { allowGallery: false, maxLongEdge: 2560 } },
+            intake: INTAKE,
+        });
+    });
+
+    it("show as the page without a readable intake, unknown to the shell, or as a display", () => {
+        const presentation = { renderer: "camera", options: { allowGallery: true } };
+        assert.deepEqual(openedTaskView(task({ presentation })), { kind: "page" });
+        assert.deepEqual(openedTaskView(task({ presentation, fileIntake: {} as IWorkflowTaskWire["fileIntake"] })), { kind: "page" });
+        assert.deepEqual(openedTaskView(task({ presentation, fileIntake: INTAKE }), ["scanner"]), { kind: "page" });
+        assert.deepEqual(openedTaskView(task({ kind: "display", presentation, fileIntake: INTAKE })), { kind: "page" });
+    });
+
+    it("an unknown renderer with an intake stays the page", () => {
+        const other = task({ presentation: { renderer: "signature" }, fileIntake: INTAKE });
+        assert.deepEqual(openedTaskView(other), { kind: "page" });
+        assert.deepEqual(openedTaskView(other, ["signature"]), { kind: "page" });
+    });
+});
+
+describe("document scanner tasks (Scan document)", () => {
+    it("open as the document scanner with its intake; stored options are dropped", () => {
+        const scan = task({ openOn: "triggerDevice", presentation: { renderer: "documentScanner" }, fileIntake: PDF_INTAKE });
+        assert.deepEqual(taskPresentation(scan, { firedHere: true }), {
+            kind: "documentScanner",
+            presentation: { renderer: "documentScanner" },
+            intake: PDF_INTAKE,
+        });
+        assert.deepEqual(taskPresentation(scan, { firedHere: false }), { kind: "inboxOnly" });
+        const withOptions = task({ presentation: { renderer: "documentScanner", options: { pages: 3 } }, fileIntake: PDF_INTAKE });
+        assert.deepEqual(openedTaskView(withOptions), { kind: "documentScanner", presentation: { renderer: "documentScanner" }, intake: PDF_INTAKE });
+    });
+
+    it("show as the page without a readable intake, unknown to the shell, or as a display", () => {
+        const presentation = { renderer: "documentScanner" };
+        assert.deepEqual(openedTaskView(task({ presentation })), { kind: "page" });
+        assert.deepEqual(openedTaskView(task({ presentation, fileIntake: { maxFiles: 0 } as IWorkflowTaskWire["fileIntake"] })), { kind: "page" });
+        assert.deepEqual(openedTaskView(task({ presentation, fileIntake: PDF_INTAKE }), ["scanner", "camera"]), { kind: "page" });
+        assert.deepEqual(openedTaskView(task({ kind: "display", presentation, fileIntake: PDF_INTAKE })), { kind: "page" });
     });
 });
 
@@ -113,6 +175,20 @@ describe("openTaskIcon", () => {
         assert.equal(openTaskIcon(task({ presentation })), "qr-code-scanner");
         assert.equal(openTaskIcon(task({ kind: "display", presentation })), "info-outline");
         assert.equal(openTaskIcon(task({ presentation: { renderer: "scanner" } })), "assignment");
+    });
+
+    it("marks a camera task only with its intake; a display task with a camera hint stays a display", () => {
+        const presentation = { renderer: "camera" };
+        assert.equal(openTaskIcon(task({ presentation, fileIntake: INTAKE })), "photo-camera");
+        assert.equal(openTaskIcon(task({ presentation })), "assignment");
+        assert.equal(openTaskIcon(task({ kind: "display", presentation, fileIntake: INTAKE })), "info-outline");
+    });
+
+    it("marks a document scanner task only with its intake; a display task with that hint stays a display", () => {
+        const presentation = { renderer: "documentScanner" };
+        assert.equal(openTaskIcon(task({ presentation, fileIntake: PDF_INTAKE })), "document-scanner");
+        assert.equal(openTaskIcon(task({ presentation })), "assignment");
+        assert.equal(openTaskIcon(task({ kind: "display", presentation, fileIntake: PDF_INTAKE })), "info-outline");
     });
 
     it("tells a form from a display task; unknown and missing kinds are forms", () => {

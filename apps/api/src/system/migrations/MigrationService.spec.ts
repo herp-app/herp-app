@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as yaml from 'js-yaml';
 import { jest } from '@jest/globals';
 import Mongoose from 'mongoose';
+import nconf from 'nconf';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import MigrationService from './MigrationService.js';
 import type MigrationAdapter from './MigrationAdapter.js';
@@ -11,7 +12,8 @@ import type { ConfigChangeKind, IMigration, MigrationAction } from 'herp-types';
 
 /**
  * @file Tests of MigrationService against an in-memory Mongo: boot runs (on-demand migrations
- * excepted), applying and creating migrations, version bookkeeping and status.
+ * excepted), applying and creating migrations (config-only ones written only on request), version
+ * bookkeeping and status.
  */
 
 
@@ -334,11 +336,10 @@ describe('MigrationService', () => {
         });
 
 
-        it('should create migration when changes are detected', async () => {
+        // The ymls the ensure ops write already hold the state; a file would only repeat them.
+        it('applies a config-only migration without a file or tracker entry by default', async () => {
             const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['ensureForm']);
-            // Add a detector that reports work to do
-            (adapter as any).changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('update');
             app.registerAdapter(adapter);
             await app.init(tmpDir);
 
@@ -349,13 +350,57 @@ describe('MigrationService', () => {
                 [{ action: 'ensureForm', params: { name: 'myForm', bundle: 'masterdata', label: 'My Form' } }],
             );
 
-            // Should return the migration
-            expect(result).not.toBeNull();
-            expect(result!._mid).toBe('Migration.masterdata.1');
+            expect(result).toBeNull();
+            expect((adapter as unknown as Record<string, jest.Mock>).ensureForm).toHaveBeenCalled();
+            await expect(Fs.promises.readdir(Path.join(tmpDir, 'masterdata', 'migrations'))).rejects.toThrow();
+            expect((await app.getStatus()).applied).toHaveLength(0);
+        });
 
-            // Migration file should be created
+
+        it('writes a config-only migration when writeEnsureMigrations is on', async () => {
+            nconf.set('configurationManagement:writeEnsureMigrations', 'on');
+            try {
+                const app = MigrationService.getInstance();
+                const adapter = createMockAdapter('test', ['ensureForm']);
+                app.registerAdapter(adapter);
+                await app.init(tmpDir);
+
+                const result = await app.createAndApplyMigration(
+                    'masterdata',
+                    'user',
+                    'Update form',
+                    [{ action: 'ensureForm', params: { name: 'myForm', bundle: 'masterdata', label: 'My Form' } }],
+                );
+
+                expect(result?._mid).toBe('Migration.masterdata.1');
+                const files = await Fs.promises.readdir(Path.join(tmpDir, 'masterdata', 'migrations'));
+                expect(files).toHaveLength(1);
+            } finally {
+                nconf.set('configurationManagement:writeEnsureMigrations', undefined);
+            }
+        });
+
+
+        // One data-bearing operation makes the whole migration run-once, so it keeps its file.
+        it('writes a migration that mixes ensure ops with a data change', async () => {
+            const app = MigrationService.getInstance();
+            const adapter = createMockAdapter('test', ['ensureField', 'renameField']);
+            app.registerAdapter(adapter);
+            await app.init(tmpDir);
+
+            const result = await app.createAndApplyMigration(
+                'masterdata',
+                'user',
+                'Rename field',
+                [
+                    { action: 'ensureField', params: { name: 'title', bundle: 'masterdata' } },
+                    { action: 'renameField', params: { entity: 'article', from: 'name', to: 'title' } },
+                ],
+            );
+
+            expect(result?._mid).toBe('Migration.masterdata.1');
             const files = await Fs.promises.readdir(Path.join(tmpDir, 'masterdata', 'migrations'));
-            expect(files).toHaveLength(1);
+            expect(files).toEqual(['0001__rename-field.migration.yml']);
         });
 
 

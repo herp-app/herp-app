@@ -52,7 +52,8 @@ import { nodeTypeBehavior } from "./nodeTypeBehaviors";
  * @file Unit tests of the pure workflow designer mapping: canvas <-> config conversion, branch
  * and connection rules, placement helpers (incl. the new-node config preset), validation, the
  * upstream/output field helpers (incl. the Scan trigger's typed `trigger.data`) and the task
- * nodes' behavior entries (Ask user, Show information, Scan code, Scan trigger payload form).
+ * nodes' behavior entries (Ask user, Show information, Scan code, Capture photo, Scan document,
+ * Scan trigger payload form).
  */
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -568,6 +569,26 @@ describe("branchesOf", () => {
         });
         expect(branchesOf(node)).toEqual([DEFAULT_BRANCH, "btn1"]);
         expect(branchesOf(createNode("n2", scanDescriptor))).toEqual([DEFAULT_BRANCH]);
+    });
+
+    it("derives capture-photo branches from its custom buttons (e.g. \"No damage\")", () => {
+        const photoDescriptor = createDescriptor({ id: WORKFLOW_NODE_TYPES.capturePhoto, label: "Capture photo" });
+        const node = createNode("n1", photoDescriptor, {
+            config: { minFiles: 1, buttons: [
+                { key: "submit", label: "Done" },
+                { key: "btn1", label: "No damage", submit: false },
+            ] },
+        });
+        expect(branchesOf(node)).toEqual([DEFAULT_BRANCH, "btn1"]);
+        expect(branchesOf(createNode("n2", photoDescriptor))).toEqual([DEFAULT_BRANCH]);
+    });
+
+    it("derives scan-document branches from its custom buttons (e.g. \"No paper\")", () => {
+        const scanDescriptor = createDescriptor({ id: WORKFLOW_NODE_TYPES.scanDocument, label: "Scan document" });
+        const node = createNode("n1", scanDescriptor, {
+            config: { buttons: [{ key: "submit", label: "Done" }, { key: "btn1", label: "No paper", submit: false }] },
+        });
+        expect(branchesOf(node)).toEqual([DEFAULT_BRANCH, "btn1"]);
     });
 
     it("a descriptor explicitly declaring NO branches gets no handles (End node)", () => {

@@ -9,7 +9,7 @@ import { SessionEndedError, type ISessionClient } from "../session/sessionClient
 import type { IServerEndpoints } from "../session/sessionStore";
 import { FIRED_JOBS_CAPACITY, HANDLED_TASKS_CAPACITY, createIdRing } from "./idRing";
 import { triggerRequestBody, triggerRequestPath, type IRunStart, type RunSource } from "./runStart";
-import { scannerCustomButtons } from "./scannerTask";
+import { taskCustomButtons, taskSubmitButton } from "./scannerTask";
 import { openedTaskView, taskPresentation, type OpenedTaskView } from "./taskPresentation";
 import { parseTriggerResponse, triggerOutcomeMessage, triggerOutcomeStaleCards, type TriggerOutcome } from "./triggerOutcome";
 import {
@@ -36,9 +36,10 @@ import {
  * moves pages through the pure webStack and reports the result in the status strip. It remembers
  * the jobs this phone fired (cards and the pages' `jobFired`) and the tasks it already showed;
  * taskPresentation decides whether a reported task opens or waits in Open tasks, and whether it
- * opens as the page or natively (the code scanner, a native webStack entry that submits through
- * the same `onSubmitted` as a page and can hand over to the task's page with `onShowForm`; it
- * carries the task's custom buttons, `scannerCustomButtons`).
+ * opens as the page or natively (the code scanner, the camera or the document scanner, a native
+ * webStack entry that submits through the same `onSubmitted` as a page and can hand over to the
+ * task's page with `onShowForm`; it carries the task's custom buttons, `taskCustomButtons`, and
+ * the camera and the document scanner also its standard submit button, `taskSubmitButton`).
  */
 
 /** Open tasks refresh this long after an unconfirmed start: the job may exist already. */
@@ -190,8 +191,8 @@ export function useRun({ client, endpoints, refreshTasks, refreshTriggers }: IUs
     }, []);
 
     /**
-     * Shows a task as the only visible page: the page, or its native view (the code scanner) with
-     * the page kept prewarmed for the task's form.
+     * Shows a task as the only visible page: the page, or its native view (the code scanner, the
+     * camera, the document scanner) with the page kept prewarmed for the task's form.
      */
     const showTask = useCallback((task: IWorkflowTaskWire, view: OpenedTaskView) => {
         const run = runRef.current;
@@ -202,12 +203,14 @@ export function useRun({ client, endpoints, refreshTasks, refreshTriggers }: IUs
             commit((current) => reveal(current, screen));
             return;
         }
-        const buttons = scannerCustomButtons(task.buttons);
+        const buttons = taskCustomButtons(task.buttons);
         const native = {
             view,
             title: task.title,
             ...(task.description ? { description: task.description } : {}),
             ...(buttons.length > 0 ? { buttons } : {}),
+            // The camera and the document scanner draw the hand-over themselves; the scanner's code is its submit.
+            ...(view.kind === "camera" || view.kind === "documentScanner" ? { submit: taskSubmitButton(task.buttons) } : {}),
         };
         commit((current) => prewarm(showNative(current, screen, native)));
     }, [commit]);

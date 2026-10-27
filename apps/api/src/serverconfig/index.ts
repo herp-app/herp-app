@@ -94,6 +94,15 @@ export interface ISearchConfiguration {
 
 export interface IConfigurationManagement {
   path: string;
+  /**
+   * Whether a config-only migration — every operation an idempotent `ensure*` — is written to
+   * `<bundle>/migrations/` (default off). The config ymls the same change writes already hold that
+   * state, so the file only matters where structure has to reach instances without those ymls, e.g.
+   * while developing an app. Migrations that change data (`rename*`, `setDefault`, `remove*`,
+   * scripts) are written either way. Env: `configurationManagement__writeEnsureMigrations=true`;
+   * `true`, `1`, `on` and `yes` mean on, anything else off.
+   */
+  writeEnsureMigrations?: boolean | string;
 }
 
 export type ContainerRuntimeProvider = "docker" | "none";
@@ -260,6 +269,12 @@ export function getConfigurationManagement(): IConfigurationManagement {
   return nconf.get("configurationManagement");
 }
 
+/** See `IConfigurationManagement.writeEnsureMigrations`; read anew on every call. */
+export function getWriteEnsureMigrations(): boolean {
+  const value = (nconf.get("configurationManagement") as IConfigurationManagement | undefined)?.writeEnsureMigrations;
+  return value !== undefined && SWITCH_ON.includes(String(value).trim().toLowerCase());
+}
+
 export function getContainerRuntimeConfig(): IContainerRuntimeConfiguration {
   const config = nconf.get("containerRuntime") ?? {};
   return { provider: "none", socketPath: "/var/run/docker.sock", appDataPath: "data/apps", ...config };
@@ -276,8 +291,8 @@ function isPathWithin(folder: string, target: string): boolean {
   return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
-const CLOUD_SWITCH_ON = ["true", "1", "on", "yes"];
-const CLOUD_SWITCH_OFF = ["false", "0", "off", "no"];
+const SWITCH_ON = ["true", "1", "on", "yes"];
+const SWITCH_OFF = ["false", "0", "off", "no"];
 
 /**
  * The Cloud Connect settings, read anew on every call, so a spec can switch them with `nconf.set`
@@ -295,8 +310,8 @@ export function getCloudConfig(): ICloudSettings {
   let enabled = true;
   if (configured.enabled !== undefined) {
     const value = String(configured.enabled).trim().toLowerCase();
-    enabled = CLOUD_SWITCH_ON.includes(value);
-    if (!enabled && !CLOUD_SWITCH_OFF.includes(value)) {
+    enabled = SWITCH_ON.includes(value);
+    if (!enabled && !SWITCH_OFF.includes(value)) {
       warnings.push(`cloud.enabled is ${JSON.stringify(configured.enabled)}, which is neither on (true, 1, on, yes) nor off (false, 0, off, no); Cloud Connect stays off.`);
     }
   }

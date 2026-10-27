@@ -67,6 +67,7 @@ import JobStore from "./system/workflows/engine/JobStore.js";
 import TriggerStateStore from "./system/workflows/engine/TriggerStateStore.js";
 import WorkflowTriggerService from "./system/workflows/engine/WorkflowTriggerService.js";
 import WorkflowRetentionService from "./system/workflows/engine/WorkflowRetentionService.js";
+import WorkflowTaskService from "./system/workflows/tasks/WorkflowTaskService.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import CoreIdentityService from "./system/coreUpdate/CoreIdentityService.js";
 import CoreUpdateService from "./system/coreUpdate/CoreUpdateService.js";
@@ -233,6 +234,8 @@ export const bootstrapSystem = async (): Promise<void> => {
     WorkflowTriggerService.getInstance().init();
     // Daily retention sweep: finished jobs + orphaned trigger states.
     WorkflowRetentionService.getInstance().init();
+    // The blob GC keeps the files parked at tasks of running jobs.
+    WorkflowTaskService.getInstance().init();
 
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());

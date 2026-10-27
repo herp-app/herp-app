@@ -3,6 +3,12 @@ import Axios from "axios";
 import Config from "../../Config";
 import { queryClient } from "../../Initializer";
 
+/**
+ * @file Shared helpers of the asset UI: blob, preview and version URLs, tile sizes, file-type
+ * badges, upload / replace / delete calls, the readable reason of a failed upload and the
+ * internal viewer kind of a mime type.
+ */
+
 /** Stream URL of an asset's original bytes (range-capable endpoint). */
 export function assetBlobUrl(hid: string): string {
     return `${Config.backend_uri}/assets/${hid}/blob`;
@@ -83,6 +89,14 @@ export async function uploadAsset({ file, assetType, onProgress }: IUploadAssetA
         },
     });
     return response.data as IValues;
+}
+
+/** The readable reason of a failed upload: the server's message, else the transport error. */
+export function uploadErrorMessage(error: unknown): string {
+    if (Axios.isAxiosError<{ message?: string; error?: string } | undefined>(error)) {
+        return error.response?.data?.message ?? error.response?.data?.error ?? error.message;
+    }
+    return error instanceof Error ? error.message : "Upload failed";
 }
 
 /** Drop the cached record of an asset (e.g. after replace/delete). */

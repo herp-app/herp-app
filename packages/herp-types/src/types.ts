@@ -85,6 +85,7 @@ export * from './IWorkflow.js';
 export * from './IWorkflowUserForm.js';
 export * from './utils/workflowTask.js';
 export * from './utils/workflowTaskScanner.js';
+export * from './utils/workflowTaskCapture.js';
 export * from './utils/scanCode.js';
 export * from "./api.js";
 export * from './IMigration.js';

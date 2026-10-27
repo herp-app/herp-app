@@ -3,8 +3,8 @@ import { WORKFLOW_NODE_TYPES, workflowSwitchBranches, workflowTaskButtonBranches
 /**
  * @file The designer's per-node-type behavior switches (entity binding, the entity content form's
  * mode and input key, condition and case builders, the inline user form in task or scan-payload
- * mode, the task-buttons editor and its button semantics per task node, config-derived branch
- * handles), keyed by the shared herp-types node ids.
+ * mode, the task-buttons editor and its button semantics per task node incl. Capture photo and
+ * Scan document, config-derived branch handles), keyed by the shared herp-types node ids.
  */
 
 /**
@@ -102,6 +102,19 @@ const BEHAVIORS: Readonly<Partial<Record<string, INodeTypeBehavior>>> = {
         taskButtons: 'dismiss',
         // Same button reading: the standard key fires "default", every
         // custom button its own branch.
+        configBranches: workflowTaskButtonBranches,
+    },
+    [WORKFLOW_NODE_TYPES.capturePhoto]: {
+        // No form: only the standard button hands over the photos (the node
+        // forces `submit: false` on every custom button at runtime).
+        taskButtons: 'dismiss',
+        // Same button reading: the standard key fires "default", every
+        // custom button its own branch.
+        configBranches: workflowTaskButtonBranches,
+    },
+    [WORKFLOW_NODE_TYPES.scanDocument]: {
+        // Same as Capture photo: only the standard button hands over the scan.
+        taskButtons: 'dismiss',
         configBranches: workflowTaskButtonBranches,
     },
     // Payload fields of a printed scan code, edited with the same inline

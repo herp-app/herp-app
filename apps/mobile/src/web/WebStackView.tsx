@@ -3,9 +3,11 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GlassIconButton } from "../components/GlassButton";
 import { useLiquidGlass } from "../components/GlassSurface";
+import { CameraOverlay } from "../run/CameraOverlay";
+import { DocumentScanOverlay } from "../run/DocumentScanOverlay";
 import { ScannerOverlay } from "../run/ScannerOverlay";
 import type { IRunPageHandlers } from "../run/useRun";
-import { topEntry, visibleEntries, type IWebStack } from "../run/webStack";
+import { topEntry, visibleEntries, type IWebEntry, type IWebStack } from "../run/webStack";
 import type { ISessionClient } from "../session/sessionClient";
 import type { IServerEndpoints } from "../session/sessionStore";
 import { IOS_BAR_HEIGHT, colors, font, spacing } from "../theme/theme";
@@ -16,10 +18,10 @@ import { WebScreen, type IWebScreenHandle } from "./WebScreen";
  * back bar and page title; keeps each page's handle for back and resume. On iOS 26+ the bar's back
  * chevron is an interactive Liquid Glass button and the bar drops its hairline (the bar stays a
  * black strip in the layout: the page starts below it, so nothing would show through glass).
- * A native entry (the code scanner) renders its own full-screen view over everything, without the
- * bar; the prewarmed page stays mounted underneath for its form. Each page draws its own floating
- * task bar while it is the top visible one; on iOS the pages extend under the home indicator, so
- * they get the bottom safe area to keep the bar clear of it.
+ * A native entry (the code scanner, the camera, the document scanner) renders its own full-screen
+ * view over everything, without the bar; the prewarmed page stays mounted underneath for its form.
+ * Each page draws its own floating task bar while it is the top visible one; on iOS the pages
+ * extend under the home indicator, so they get the bottom safe area to keep the bar clear of it.
  */
 
 export interface IWebStackViewProps {
@@ -112,24 +114,54 @@ export function WebStackView({ stack, endpoints, tenant, client, handlers, handl
                     />
                 ))}
             </View>
-            {natives.map((entry) => entry.native && entry.screen?.kind === "task" && entry.native.view.kind === "scanner" && (
-                <ScannerOverlay
-                    key={entry.key}
-                    entryKey={entry.key}
-                    taskHid={entry.screen.taskHid}
-                    presentation={entry.native.view.presentation}
-                    title={entry.native.title}
-                    {...(entry.native.description ? { description: entry.native.description } : {})}
-                    continuing={entry.continuing}
-                    client={client}
-                    onSubmitted={handlers.onSubmitted}
-                    onClose={handlers.onClose}
-                    onShowForm={handlers.onShowForm}
-                    {...(entry.native.buttons ? { buttons: entry.native.buttons } : {})}
-                />
-            ))}
+            {natives.map((entry) => <NativeTaskOverlay key={entry.key} entry={entry} client={client} handlers={handlers} />)}
         </View>
     );
+}
+
+/** The full-screen view of a native entry, by its view kind. */
+function NativeTaskOverlay({ entry, client, handlers }: { entry: IWebEntry; client: ISessionClient; handlers: IRunPageHandlers }) {
+    const native = entry.native;
+    if (!native || entry.screen?.kind !== "task") return null;
+    const taskHid = entry.screen.taskHid;
+    const common = {
+        entryKey: entry.key,
+        taskHid,
+        title: native.title,
+        ...(native.description ? { description: native.description } : {}),
+        continuing: entry.continuing,
+        client,
+        onSubmitted: handlers.onSubmitted,
+        onClose: handlers.onClose,
+        onShowForm: handlers.onShowForm,
+        ...(native.buttons ? { buttons: native.buttons } : {}),
+    };
+    switch (native.view.kind) {
+        case "scanner":
+            return <ScannerOverlay {...common} presentation={native.view.presentation} />;
+        case "camera":
+            return (
+                <CameraOverlay
+                    // A following camera task takes this entry over: it starts with its own photos.
+                    key={taskHid}
+                    {...common}
+                    presentation={native.view.presentation}
+                    intake={native.view.intake}
+                    {...(native.submit ? { submit: native.submit } : {})}
+                />
+            );
+        case "documentScanner":
+            return (
+                <DocumentScanOverlay
+                    // A following document scanner task takes this entry over: it starts with its own scan.
+                    key={taskHid}
+                    {...common}
+                    presentation={native.view.presentation}
+                    intake={native.view.intake}
+                    {...(native.submit ? { submit: native.submit } : {})}
+                />
+            );
+    }
 }
 
 const styles = StyleSheet.create({
