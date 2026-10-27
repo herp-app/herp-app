@@ -4,10 +4,23 @@ import { parseContentHid } from "herp-types";
 
 /**
  * @file `useLiveQueryRefresh`: refetches react-query data when the server announces content or
- * configuration changes. Shared by the desktop app and the mobile entry.
+ * configuration changes (a record's queries by the hid the content event names). Shared by the
+ * desktop app and the mobile entry.
  */
 
 const CHANGED = ["create", "update", "delete"];
+
+/**
+ * The query key prefix of a record a content event names (`payload.content`, its hid): the key
+ * `useContentById` reads it under (`/content/<bundle>/<entity>/<hid>`, followed by its populate
+ * options). Undefined for anything that is no content hid.
+ */
+export function contentQueryKeyOf(content: unknown): [string] | undefined {
+    if (typeof content !== "string" || content.length === 0) return undefined;
+    const ref = parseContentHid(content);
+    if (!ref?.bundle || !ref.entity) return undefined;
+    return [`/content/${ref.bundle}/${ref.entity}/${content}`];
+}
 
 /**
  * Keeps the react-query cache in step with the server's event stream: content updates refetch
@@ -18,13 +31,12 @@ const CHANGED = ["create", "update", "delete"];
 export default function useLiveQueryRefresh(): void {
     const queryClient = useQueryClient();
 
-    // When content updates from backend, clear all queries from cache with the url of the content
-    // Consider: This handles not a reload when the contend appears inside a listing of a view. Each view must handle this by its own.
+    // A content update refetches every cached query of that record — the open displays and the
+    // cache a form opened later starts from (a form seeds its values once). Listings of a view are
+    // not covered: each view handles its own rows.
     useSystemEvents(["content"], ["update"], (updateEvent) => {
-        const ref = updateEvent.payload?.content ? parseContentHid(updateEvent.payload.content) : undefined;
-        if (!ref?.bundle || !ref.entity) return;
-
-        const queryKey = [`/content/${ref.bundle}/${ref.entity}/${updateEvent.id}`];
+        const queryKey = contentQueryKeyOf(updateEvent.payload?.content);
+        if (!queryKey) return;
         queryClient.refetchQueries({ queryKey, exact: false });
     });
 
