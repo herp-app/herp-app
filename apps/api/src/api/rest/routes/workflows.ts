@@ -6,10 +6,12 @@ import type { ExternalTriggerSource } from "../../../system/workflows/engine/Wor
 import { EXTERNAL_TRIGGER_NODE_TYPES } from "../../../system/workflows/engine/WorkflowTriggerService.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
+import { WORKFLOW_TASK_FILE_MAX_BYTES } from "herp-types";
+import { requireFile } from "../general/multipart.js";
 
 /**
  * @file REST routes of workflows: configuration CRUD, node types, the phone app's mobile trigger
- * cards, user tasks (inbox, task, submit), jobs (list, trace, cancel, resolve, resume) and external starts
+ * cards, user tasks (inbox, task, submit, task files), jobs (list, trace, cancel, resolve, resume) and external starts
  * (`POST /api/workflows/:id/trigger` for manual, menu, mobile and scan sources). Routes only call
  * the workflow resolvers.
  */
@@ -152,6 +154,90 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 button: request.body.button,
             });
             reply.status(200).send(result);
+        },
+    });
+
+    // ── Files of a task that takes files (assignees only, resolver-gated) ──
+
+    fastify.route<{ Params: { taskId: string } }>({
+        method: "POST",
+        url: "/api/workflows/tasks/:taskId/files",
+        schema: {
+            description: "Upload a file to an open workflow task that takes files (multipart: file)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { taskId: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            // Transport cap one byte above the ceiling and no limit error: a longer stream is cut
+            // there, and the stored size above every intake's maxBytes is refused by the task.
+            const file = await requireFile(request, {
+                limits: { files: 1, fileSize: WORKFLOW_TASK_FILE_MAX_BYTES + 1 },
+                throwFileSizeLimit: false,
+            });
+            const data = await WorkflowTaskResolver.getInstance().uploadTaskFile({
+                user: request.User,
+                taskId: request.params.taskId,
+                data: file.file,
+                filename: file.filename,
+                contentType: file.mimetype,
+            });
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { taskId: string; fileId: string } }>({
+        method: "DELETE",
+        url: "/api/workflows/tasks/:taskId/files/:fileId",
+        schema: {
+            description: "Remove a file from an open workflow task",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: {
+                type: "object",
+                properties: { taskId: { type: "string" }, fileId: { type: "string" } },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowTaskResolver.getInstance().removeTaskFile({
+                user: request.User,
+                taskId: request.params.taskId,
+                fileId: request.params.fileId,
+            });
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { taskId: string; fileId: string } }>({
+        method: "GET",
+        url: "/api/workflows/tasks/:taskId/files/:fileId",
+        schema: {
+            description: "Read a file uploaded to a workflow task (inline; media-cookie readable for <img>)",
+            tags: ["workflows"],
+            security: [{ "Authorization": [] }],
+            params: {
+                type: "object",
+                properties: { taskId: { type: "string" }, fileId: { type: "string" } },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const file = await WorkflowTaskResolver.getInstance().getTaskFile({
+                user: request.User,
+                taskId: request.params.taskId,
+                fileId: request.params.fileId,
+            });
+            reply.header("content-type", file.contentType);
+            reply.header("content-length", file.size);
+            reply.header("content-disposition", `inline; filename="${encodeURIComponent(file.filename)}"`);
+            reply.header("cache-control", "private, no-store");
+            // The type is the uploader's claim (checked against the task's intake): never sniff.
+            reply.header("x-content-type-options", "nosniff");
+            // Async-handler contract: return the reply after send(), or the stream is cut off.
+            return reply.status(200).send(file.stream);
         },
     });
 

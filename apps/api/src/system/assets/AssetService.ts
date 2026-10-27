@@ -20,6 +20,12 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 import { getBlobConfig } from "../../serverconfig/index.js";
 import { consoleError, consoleLog } from "../utils/helper.js";
 
+/**
+ * @file Byte side of the asset module: validated blob intake, the mark half of the blob GC
+ * (asset records, version history and the keys of BlobService's registered reference
+ * collectors), version pruning, the disaster-recovery manifest and the folder export.
+ */
+
 const ASSET_BUNDLE = "system";
 const ASSET_ENTITY = "assets";
 const VERSION_BUNDLE = "system";
@@ -163,7 +169,8 @@ class AssetService {
 
     /**
      * Collect every blob key the system still references: live Asset records
-     * (blob + preview) AND the version history of assets — a blob may only
+     * (blob + preview), the keys of the registered reference collectors
+     * (BlobService) AND the version history of assets — a blob may only
      * be swept when no version points at it anymore, otherwise file history
      * would break (see FILE_MANAGEMENT_PLAN, GC/Versions coupling).
      */
@@ -198,6 +205,9 @@ class AssetService {
                 consoleError(`AssetService: snapshot scan failed for ${parent}`, error);
             }
         }
+
+        // Keys other modules still hold (e.g. files parked at workflow tasks).
+        await BlobService.getInstance().collectRegisteredReferences(referenced);
 
         return referenced;
     }

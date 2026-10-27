@@ -1,16 +1,17 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
-import type { MultipartFile, MultipartValue } from "@fastify/multipart";
+import type { MultipartFile } from "@fastify/multipart";
 import type { IValues } from "../../../system/fields/BaseCollection.js";
 import type { IBlobRange } from "../../../system/blobs/BlobStorageAdapter.js";
 import AssetResolver from "../../../resolvers/AssetResolver.js";
 import { BlobNotFoundError } from "../../../system/blobs/BlobStorageAdapter.js";
 import DataError from "../../../system/systemLogMessages/DataError.js";
+import { fieldValue, requireFile } from "../general/multipart.js";
 
-/** Read a text field off a multipart request ({@link MultipartFile.fields}). */
-function fieldValue(file: MultipartFile, name: string): string | undefined {
-    const field = file.fields[name] as MultipartValue<string> | undefined;
-    return field && "value" in field ? String(field.value) : undefined;
-}
+/**
+ * @file REST routes of assets: multipart upload, blob and preview streaming with ranges and
+ * conditional requests, version downloads, byte replacement and meta updates, all through
+ * AssetResolver. The multipart helpers live in general/multipart.ts.
+ */
 
 function parseMeta(file: MultipartFile): IValues | undefined {
     const raw = fieldValue(file, "meta");
@@ -20,14 +21,6 @@ function parseMeta(file: MultipartFile): IValues | undefined {
     } catch {
         throw new DataError({ message: "Invalid meta JSON on upload", readableOnUi: true, variant: "warning" });
     }
-}
-
-async function requireFile(request: FastifyRequest): Promise<MultipartFile> {
-    const file = await request.file();
-    if (!file) {
-        throw new DataError({ message: "Multipart upload requires a file part", readableOnUi: true, variant: "warning" });
-    }
-    return file;
 }
 
 /**

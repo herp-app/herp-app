@@ -11,6 +11,13 @@ import type { BlobStorageAdapter, IBlobHandle, IBlobRange, IBlobStat } from "./B
  */
 const DEFAULT_GC_GRACE_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * Marks the blob keys one module still references besides assets (e.g. files parked at workflow
+ * tasks). It adds them to `referenced`; the asset module's mark asks every registered collector,
+ * so the GC never needs to import the modules that park bytes.
+ */
+export type BlobReferenceCollector = (referenced: Set<string>) => Promise<void>;
+
 export interface ISweepResult {
     scanned: number;
     deleted: number;
@@ -22,13 +29,19 @@ export interface ISweepResult {
  * {@link BlobStorageAdapter} (content-addressed disk by default, see
  * `blobs.path` server config; S3/MinIO is the documented scale-out) and the
  * sweep half of mark-and-sweep GC: the asset module collects every
- * referenced key (Assets + Versions = the mark), {@link sweep} deletes what
- * is stored but unreferenced.
+ * referenced key (Assets + Versions + the registered reference collectors =
+ * the mark), {@link sweep} deletes what is stored but unreferenced.
+ *
+ * @file Binary storage entry point: the configured blob adapter, the registry of
+ * modules that reference blob keys besides assets, and the sweep half of the GC.
  */
 class BlobService {
     private static instance: BlobService;
 
     private _adapter?: BlobStorageAdapter;
+
+    /** Reference collectors by module name (see {@link registerReferenceCollector}). */
+    private readonly _collectors = new Map<string, BlobReferenceCollector>();
 
     public static getInstance(): BlobService {
         if (!BlobService.instance) {
@@ -64,6 +77,25 @@ class BlobService {
 
     public listKeys(): AsyncIterable<string> {
         return this._getAdapter().listKeys();
+    }
+
+    /** Register (or replace) the reference collector of a module that keeps blob keys outside
+     *  the asset records; the mark half of the GC runs it (see {@link collectRegisteredReferences}). */
+    public registerReferenceCollector(name: string, collector: BlobReferenceCollector): void {
+        this._collectors.set(name, collector);
+    }
+
+    /** Run every registered reference collector into `referenced`. A failing collector is logged
+     *  and the GC run is aborted: sweeping without its marks would delete bytes still in use. */
+    public async collectRegisteredReferences(referenced: Set<string>): Promise<void> {
+        for (const [name, collector] of this._collectors) {
+            try {
+                await collector(referenced);
+            } catch (error) {
+                consoleError(`BlobService: reference collector "${name}" failed`, error);
+                throw error;
+            }
+        }
     }
 
     /**

@@ -1,30 +1,68 @@
+import type { Readable } from "node:stream";
+import { randomBytes } from "node:crypto";
 import ContentService from "../../content/ContentService.js";
 import EventLogService from "../../eventLogs/EventLogService.js";
 import FilterService from "../../filters/FilterService.js";
+import BlobService from "../../blobs/BlobService.js";
+import JobStore from "../engine/JobStore.js";
 import NotFoundError from "../../systemLogMessages/NotFoundError.js";
+import DataError from "../../systemLogMessages/DataError.js";
+import WriteConflictError from "../../systemLogMessages/WriteConflictError.js";
 import WorkflowUserFormSchema from "./WorkflowUserFormSchema.js";
+import { consoleError } from "../../utils/helper.js";
 import type { ISchema } from "../../schemas/ISchema.js";
 import type { IValues } from "../../fields/BaseCollection.js";
 import type { IFilter } from "../../filters/Filter.js";
-import type { Hid, IWorkflowTaskButton, IWorkflowTaskDisplayTarget, IWorkflowTaskPresentation, IWorkflowTaskWire as IWorkflowTaskBase, IWorkflowUserForm, WorkflowTaskDialogSize, WorkflowTaskKind, WorkflowTaskOpenOn, WorkflowTaskStatus } from "herp-types";
+import type { JobStatus } from "../engine/types.js";
+import type { Hid, ITaskFileReference, IWorkflowTaskButton, IWorkflowTaskDisplayTarget, IWorkflowTaskFileIntake, IWorkflowTaskFileWire, IWorkflowTaskPresentation, IWorkflowTaskWire as IWorkflowTaskBase, IWorkflowUserForm, WorkflowTaskDialogSize, WorkflowTaskKind, WorkflowTaskOpenOn, WorkflowTaskStatus } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
-import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskKind } from "herp-types";
+import { FILE_REFERENCE_KINDS, WORKFLOW_TASK_SUBMIT_KEY, parseWorkflowUserForm, workflowTaskFileIntake, workflowTaskKind } from "herp-types";
 
 /**
  * @file Persistence primitives of workflow user tasks (permission-less; WorkflowTaskResolver
- * gates): create with kind / openOn / presentation / display target, inbox listing, per-kind submission
- * validation, submit, cancel, and the task change events on the `/events` stream.
+ * gates): create with kind / openOn / presentation / display target / file intake, inbox listing,
+ * per-kind submission validation, submit, cancel, the files parked at a task (add, remove,
+ * release once the job has ended, the GC mark of their blob keys) and the task change events on
+ * the `/events` stream. Every write is optimistic: it lands only on the revision it read, so
+ * concurrent writes on any number of API instances never overwrite each other.
  */
 
 const WORKFLOW_TASK_BUNDLE = "system";
 const WORKFLOW_TASK_ENTITY = "workflowTasks";
 
+/** Attempts of one optimistic write before its conflict reaches the caller. */
+const WRITE_ATTEMPTS = 5;
+
+/** Page size of the GC mark's walk over all tasks. */
+const MARK_PAGE_SIZE = 500;
+
+/** Longest stored filename of a parked file. */
+const MAX_FILENAME_LENGTH = 200;
+
+/** Job states after which nothing consumes a task or its files anymore. */
+const ENDED_JOB_STATUSES: ReadonlySet<JobStatus> = new Set<JobStatus>(["done", "failed", "cancelled", "compensated"]);
+
 export type { WorkflowTaskStatus } from "herp-types";
+
+/** One file uploaded to a task as the record stores it. Api-side only: the blob `key` never
+ *  reaches a client (WorkflowTaskResolver projects the entries with {@link filesOf}). */
+export interface IParkedTaskFile {
+    /** Blob key in BlobService (content-addressed, possibly shared with an asset). */
+    key: string;
+    filename: string;
+    contentType: string;
+    size: number;
+    /** Hid of the uploading user. */
+    uploadedBy: string;
+    /** ISO timestamp of the upload. */
+    at: string;
+}
 
 /** Api-side task record: the shared wire base (herp-types) with the keys
  *  the platform types differently — hids as `Hid`, dates as `Date`, the
- *  form as its real union (base/override pattern, see IPersona). */
-export interface IWorkflowTaskRecord extends OverrideKeys<IWorkflowTaskBase, {
+ *  form as its real union (base/override pattern, see IPersona). The wire's
+ *  `files` is a projection; the record holds `parkedFiles` instead. */
+export interface IWorkflowTaskRecord extends OverrideKeys<Omit<IWorkflowTaskBase, "files">, {
     /** Either a legacy plain field-definition map or the designer's
      *  `IWorkflowUserForm` blob — the FULL blob is stored so the inbox can
      *  render form/layout/widgets. Absent on `display` tasks. */
@@ -37,6 +75,10 @@ export interface IWorkflowTaskRecord extends OverrideKeys<IWorkflowTaskBase, {
 }>, IValues {
     _hid: Hid;
     deleted?: boolean;
+    /** Files uploaded to the task by file id; absent once released. */
+    parkedFiles?: Record<string, IParkedTaskFile>;
+    /** Counts every write; a write lands only on the revision it read (absent on old records = 0). */
+    revision?: number;
 }
 
 /** Create command of a task (the Ask-user-input / Show-information node call): the record
@@ -62,8 +104,41 @@ export interface IWorkflowTaskInput extends Pick<IWorkflowTaskRecord,
     /** The record a `display` task shows (the Show information node's
      *  resolved content + Display). */
     displayTarget?: IWorkflowTaskDisplayTarget;
+    /** Which files the task takes (already normalized); absent = none. */
+    fileIntake?: IWorkflowTaskFileIntake;
     /** User hid recorded as createdBy/updatedBy (the job's execution identity). */
     author: string;
+}
+
+/** A change of one optimistic write: the keys to set, `undefined` removes a key. Returning no
+ *  change at all (undefined) skips the write. */
+type TaskChange = Partial<Record<keyof IWorkflowTaskRecord, unknown>>;
+
+/** The parked files of a record (an absent or broken value is none). */
+function parkedFilesOf(task: Pick<IWorkflowTaskRecord, "parkedFiles">): Record<string, IParkedTaskFile> {
+    const files = task.parkedFiles;
+    return files && typeof files === "object" && !Array.isArray(files) ? files : {};
+}
+
+function revisionOf(task: Pick<IWorkflowTaskRecord, "revision">): number {
+    return typeof task.revision === "number" && Number.isFinite(task.revision) ? task.revision : 0;
+}
+
+/** A filename safe to store and to send back in a header: no path, no control characters. */
+function cleanFilename(raw: string): string {
+    const name = raw.replace(/[\\/]/g, "_").replace(/[\u0000-\u001f\u007f]/g, "").trim();
+    return (name.length > 0 ? name : "file").slice(0, MAX_FILENAME_LENGTH);
+}
+
+/** Bytes as megabytes for a message, with at most one decimal (`20`, `0.5`). */
+function megabytes(bytes: number): string {
+    return String(Math.round((bytes / (1024 * 1024)) * 10) / 10);
+}
+
+/** A content type without parameters, lower-cased. */
+function bareContentType(raw: string | undefined): string {
+    const type = (raw ?? "").split(";")[0].trim().toLowerCase();
+    return type.length > 0 ? type : "application/octet-stream";
 }
 
 /**
@@ -83,6 +158,11 @@ class WorkflowTaskService {
             WorkflowTaskService.instance = new WorkflowTaskService();
         }
         return WorkflowTaskService.instance;
+    }
+
+    /** Boot: the blob GC keeps the bytes of files parked at tasks whose job still runs. */
+    public init(): void {
+        BlobService.getInstance().registerReferenceCollector("workflowTasks", (referenced) => this.collectParkedBlobKeys(referenced));
     }
 
     private _schema() {
@@ -107,6 +187,40 @@ class WorkflowTaskService {
         }
     }
 
+    /**
+     * One optimistic write: read the record, compute the change from it, and replace the record
+     * only while its revision is still the one read (counting it up). A conflict re-reads and
+     * recomputes, up to {@link WRITE_ATTEMPTS} times, so `change` must be a pure function of the
+     * record it gets (it may throw to refuse the write). Emits the update event.
+     */
+    private async _write(id: string, change: (task: IWorkflowTaskRecord) => TaskChange | undefined): Promise<IWorkflowTaskRecord | undefined> {
+        for (let attempt = 1; ; attempt++) {
+            const existing = await ContentService.getInstance().getByNameAndId({
+                bundle: WORKFLOW_TASK_BUNDLE, entity: WORKFLOW_TASK_ENTITY, id,
+            });
+            const task = existing.values as IWorkflowTaskRecord;
+            const patch = change(task);
+            if (!patch) return undefined;
+            const merged: IValues = { ...existing.values, ...patch, revision: revisionOf(task) + 1, updatedAt: new Date() };
+            for (const [key, value] of Object.entries(patch)) {
+                if (value === undefined) delete merged[key];
+            }
+            try {
+                // Built as a whole record, not as an update of `existing`: an update merges keyValue
+                // fields with their previous value, so a removed file or a cleared submission would
+                // come back (ContentService.update rebuilds the record the same way).
+                const updated = await ContentService.getInstance().update(id, this._schema().build(merged), {
+                    expect: { revision: typeof task.revision === "number" ? task.revision : undefined },
+                });
+                const record = updated.values as IWorkflowTaskRecord;
+                this._emitEvent("update", record);
+                return record;
+            } catch (error) {
+                if (!(error instanceof WriteConflictError) || attempt >= WRITE_ATTEMPTS) throw error;
+            }
+        }
+    }
+
     /** Ask online assignees to open the task immediately (openOn
      *  `allDevices`, the Ask-user-input node's "direct" mode). */
     public announceDirectOpen(task: IWorkflowTaskRecord): void {
@@ -125,6 +239,7 @@ class WorkflowTaskService {
             ...(input.openOn ? { openOn: input.openOn } : {}),
             ...(input.presentation ? { presentation: input.presentation } : {}),
             ...(input.displayTarget ? { displayTarget: input.displayTarget } : {}),
+            ...(input.fileIntake ? { fileIntake: input.fileIntake } : {}),
             assigneeRole: input.assigneeRole,
             status: "open",
             jobId: input.jobId,
@@ -135,6 +250,7 @@ class WorkflowTaskService {
             dialogSize: input.dialogSize,
             ...(input.initialValues && Object.keys(input.initialValues).length > 0
                 ? { initialValues: input.initialValues } : {}),
+            revision: 0,
             createdBy: input.author,
             updatedBy: input.author,
             createdAt: now,
@@ -202,14 +318,32 @@ class WorkflowTaskService {
      * Validate a submission by the task's kind: a `form` task (and every task
      * stored before kinds existed) validates against its form schema through
      * {@link validateSubmission}; a `display` task takes no values and yields
-     * `{}` whatever was sent.
+     * `{}` whatever was sent. A form task that takes files (file intake) and
+     * has no readable form (absent or `{}`) takes no values either: its
+     * submission is the files.
      */
-    public validateTaskSubmission(task: Pick<IWorkflowTaskRecord, "kind" | "formSchema">, values: Record<string, unknown>): Record<string, unknown> {
+    public validateTaskSubmission(task: Pick<IWorkflowTaskRecord, "kind" | "formSchema" | "fileIntake">, values: Record<string, unknown>): Record<string, unknown> {
         if (workflowTaskKind(task.kind) === "display") return {};
+        if (workflowTaskFileIntake(task.fileIntake) && parseWorkflowUserForm(task.formSchema)?.kind === "empty") return {};
         if (task.formSchema === undefined) {
             throw new Error("The workflow task has no form to validate the submission against");
         }
         return this.validateSubmission(task.formSchema, values);
+    }
+
+    /** Refuses a submission of a task that takes files while fewer than its `minFiles` are
+     *  uploaded (submitting buttons only; a dismiss button completes without files). */
+    public assertFilesComplete(task: Pick<IWorkflowTaskRecord, "fileIntake" | "parkedFiles">): void {
+        const intake = workflowTaskFileIntake(task.fileIntake);
+        if (!intake) return;
+        const count = Object.keys(parkedFilesOf(task)).length;
+        if (count < intake.minFiles) {
+            throw new DataError({
+                message: `This task needs at least ${intake.minFiles} file${intake.minFiles === 1 ? "" : "s"} (${count} uploaded)`,
+                readableOnUi: true,
+                variant: "warning",
+            });
+        }
     }
 
     /** The definition of a task's dialog button. Unknown keys fall back to
@@ -222,50 +356,224 @@ class WorkflowTaskService {
             ?? { key: WORKFLOW_TASK_SUBMIT_KEY, submit: true };
     }
 
-    /** Complete an open task: validates `values` by the task's kind
-     *  (submitting buttons only — a dismiss button completes without
-     *  values), then persists status done + values + submittedBy + button. */
+    /** Complete an open task: validates `values` by the task's kind and
+     *  requires the task's minimum of files (submitting buttons only — a
+     *  dismiss button completes without values), then persists status done +
+     *  values + submittedBy + button. Optimistic: a file uploaded in the
+     *  meantime re-runs the checks on the record that gets sealed, so the
+     *  returned record holds exactly the files the submission carries. */
     public async submit(id: string, values: Record<string, unknown>, submittedByHid: string, buttonKey?: string): Promise<IWorkflowTaskRecord> {
-        const existing = await ContentService.getInstance().getByNameAndId({
-            bundle: WORKFLOW_TASK_BUNDLE, entity: WORKFLOW_TASK_ENTITY, id,
+        const record = await this._write(id, (task) => {
+            if (task.status !== "open") {
+                throw new Error(`Workflow task ${id} is not open (status: ${task.status})`);
+            }
+            const button = this.buttonDefinition(task, buttonKey);
+            const submitting = button.submit !== false;
+            const validated = submitting ? this.validateTaskSubmission(task, values) : {};
+            if (submitting) this.assertFilesComplete(task);
+            return { status: "done", values: validated, submittedBy: submittedByHid, button: button.key };
         });
-        const task = existing.values as IWorkflowTaskRecord;
-        if (task.status !== "open") {
-            throw new Error(`Workflow task ${id} is not open (status: ${task.status})`);
-        }
-        const button = this.buttonDefinition(task, buttonKey);
-        const validated = button.submit !== false ? this.validateTaskSubmission(task, values) : {};
-        const merged: IValues = {
-            ...existing.values,
-            status: "done",
-            values: validated,
-            submittedBy: submittedByHid,
-            button: button.key,
-            updatedAt: new Date(),
-        };
-        const updated = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
-        const record = updated.values as IWorkflowTaskRecord;
-        this._emitEvent("update", record);
-        return record;
+        return record as IWorkflowTaskRecord;
+    }
+
+    /**
+     * Undo a {@link submit} whose job could not be resumed: back to `open` while the job still
+     * exists and runs (it may wait for the task again), `cancelled` once the job has ended. Leaves
+     * the task alone when another write changed it since the submit.
+     */
+    public async reopenAfterFailedResume(sealed: IWorkflowTaskRecord): Promise<void> {
+        const ended = await this.jobEnded(sealed.jobId);
+        await this._write(String(sealed._hid), (task) => {
+            if (revisionOf(task) !== revisionOf(sealed)) return undefined;
+            return {
+                status: ended ? "cancelled" : "open",
+                values: undefined,
+                submittedBy: undefined,
+                button: undefined,
+            };
+        });
+        if (ended) await this.releaseFilesForJob(sealed.jobId);
     }
 
     /** Cancel every still-open task of a job (job failed/cancelled — nothing
-     *  will ever consume a submission again). Returns the number cancelled. */
+     *  will ever consume a submission again) and, once the job has ended,
+     *  release the files parked at its tasks. Returns the number cancelled. */
     public async cancelForJob(jobId: string): Promise<number> {
         const tasks = await this.listForJob(jobId);
         let cancelled = 0;
         for (const task of tasks) {
             if (task.status !== "open") continue;
-            const id = String(task._hid);
-            const existing = await ContentService.getInstance().getByNameAndId({
-                bundle: WORKFLOW_TASK_BUNDLE, entity: WORKFLOW_TASK_ENTITY, id,
-            });
-            const merged: IValues = { ...existing.values, status: "cancelled", updatedAt: new Date() };
-            const updated = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
-            this._emitEvent("update", updated.values as IWorkflowTaskRecord);
-            cancelled++;
+            const updated = await this._write(String(task._hid), (current) => (
+                current.status === "open" ? { status: "cancelled" } : undefined
+            ));
+            if (updated) cancelled++;
+        }
+        try {
+            await this.releaseFilesForJob(jobId);
+        } catch (error) {
+            // The GC mark releases what is left (collectParkedBlobKeys).
+            consoleError(`Workflow job ${jobId}: releasing the parked task files failed`, error);
         }
         return cancelled;
+    }
+
+    // ── Files parked at a task ───────────────────────────────────────────
+
+    /** Whether a job has ended (terminal) or no longer exists — nothing reads its tasks' files then. */
+    public async jobEnded(jobId: string): Promise<boolean> {
+        const job = await JobStore.getInstance().getById(jobId);
+        return !job || ENDED_JOB_STATUSES.has(job.status);
+    }
+
+    /**
+     * Store a file's bytes and list it on an open task that takes files. Size and count are checked
+     * against the task's intake (content type and assignee are the resolver's business). The bytes
+     * are written first; a refused or lost write leaves them to the blob GC — a key is never
+     * deleted directly, because content-addressed keys may be shared with assets.
+     */
+    public async addFile(id: string, file: { data: Readable; filename: string; contentType?: string; uploadedBy: string }): Promise<{ task: IWorkflowTaskRecord; fileId: string }> {
+        const handle = await BlobService.getInstance().put(file.data);
+        if (handle.size === 0) {
+            throw new DataError({ message: "The uploaded file is empty", readableOnUi: true, variant: "warning" });
+        }
+        const fileId = randomBytes(16).toString("hex");
+        const entry: IParkedTaskFile = {
+            key: handle.key,
+            filename: cleanFilename(file.filename),
+            contentType: bareContentType(file.contentType),
+            size: handle.size,
+            uploadedBy: file.uploadedBy,
+            at: new Date().toISOString(),
+        };
+        const task = await this._write(id, (current) => {
+            if (current.status !== "open") {
+                throw new DataError({ message: `The task is no longer open (status: ${current.status})`, readableOnUi: true, variant: "warning" });
+            }
+            const intake = workflowTaskFileIntake(current.fileIntake);
+            if (!intake) throw new DataError({ message: "This task takes no files", readableOnUi: true, variant: "warning" });
+            if (entry.size > intake.maxBytes) {
+                throw new DataError({ message: `"${entry.filename}" is larger than ${megabytes(intake.maxBytes)} MB`, readableOnUi: true, variant: "warning" });
+            }
+            const files = parkedFilesOf(current);
+            if (Object.keys(files).length >= intake.maxFiles) {
+                throw new DataError({ message: `This task takes at most ${intake.maxFiles} file${intake.maxFiles === 1 ? "" : "s"}`, readableOnUi: true, variant: "warning" });
+            }
+            return { parkedFiles: { ...files, [fileId]: entry } };
+        });
+        return { task: task as IWorkflowTaskRecord, fileId };
+    }
+
+    /** Take a file off an open task. False when the task does not list it. */
+    public async removeFile(id: string, fileId: string): Promise<boolean> {
+        let found = false;
+        await this._write(id, (current) => {
+            if (current.status !== "open") {
+                throw new DataError({ message: `The task is no longer open (status: ${current.status})`, readableOnUi: true, variant: "warning" });
+            }
+            const files = { ...parkedFilesOf(current) };
+            found = Object.prototype.hasOwnProperty.call(files, fileId);
+            if (!found) return undefined;
+            delete files[fileId];
+            return { parkedFiles: Object.keys(files).length > 0 ? files : undefined };
+        });
+        return found;
+    }
+
+    /** A parked file of a task with its blob key, or undefined. */
+    public parkedFile(task: Pick<IWorkflowTaskRecord, "parkedFiles">, fileId: string): IParkedTaskFile | undefined {
+        const files = parkedFilesOf(task);
+        return Object.prototype.hasOwnProperty.call(files, fileId) ? files[fileId] : undefined;
+    }
+
+    /** The parked files of a task as the wire lists them (no blob keys), oldest first. */
+    public filesOf(task: Pick<IWorkflowTaskRecord, "parkedFiles">): IWorkflowTaskFileWire[] {
+        return Object.entries(parkedFilesOf(task))
+            .map(([file, entry]) => ({
+                file,
+                filename: entry.filename,
+                contentType: entry.contentType,
+                size: entry.size,
+                uploadedBy: entry.uploadedBy,
+                at: entry.at,
+            }))
+            .sort((a, b) => a.at.localeCompare(b.at) || a.file.localeCompare(b.file));
+    }
+
+    /** The parked files of a task as the job reads them (Add asset input), oldest first. */
+    public fileReferencesOf(task: Pick<IWorkflowTaskRecord, "_hid" | "parkedFiles">): ITaskFileReference[] {
+        return this.filesOf(task).map((file) => ({
+            kind: FILE_REFERENCE_KINDS.task,
+            task: String(task._hid),
+            file: file.file,
+            filename: file.filename,
+            contentType: file.contentType,
+            size: file.size,
+        }));
+    }
+
+    /**
+     * Drop the parked files of every task of a job once the job has ended or is gone (a running or
+     * waiting job keeps them: a node may still read them). Only the references go; the blob GC
+     * deletes bytes nothing else holds. Idempotent. Returns the number of tasks released.
+     */
+    public async releaseFilesForJob(jobId: string): Promise<number> {
+        if (!(await this.jobEnded(jobId))) return 0;
+        let released = 0;
+        for (const task of await this.listForJob(jobId)) {
+            if (Object.keys(parkedFilesOf(task)).length === 0) continue;
+            const updated = await this._write(String(task._hid), (current) => (
+                Object.keys(parkedFilesOf(current)).length > 0 ? { parkedFiles: undefined } : undefined
+            ));
+            if (updated) released++;
+        }
+        return released;
+    }
+
+    /**
+     * GC mark of the parked files (registered at BlobService by {@link init}): the keys of tasks
+     * whose job still runs or waits are referenced. Tasks of ended or missing jobs that still list
+     * files are released on the way (the safety net for a cascade that failed); a failed release
+     * keeps its keys marked.
+     */
+    public async collectParkedBlobKeys(referenced: Set<string>): Promise<void> {
+        const ended = new Map<string, boolean>();
+        for await (const task of this._iterateAll()) {
+            const files = Object.values(parkedFilesOf(task));
+            if (files.length === 0) continue;
+            const jobId = String(task.jobId);
+            let jobEnded = ended.get(jobId);
+            if (jobEnded === undefined) {
+                jobEnded = await this.jobEnded(jobId);
+                ended.set(jobId, jobEnded);
+            }
+            if (jobEnded) {
+                try {
+                    await this.releaseFilesForJob(jobId);
+                    continue;
+                } catch (error) {
+                    consoleError(`Workflow job ${jobId}: releasing the parked task files failed`, error);
+                }
+            }
+            for (const file of files) {
+                if (typeof file?.key === "string" && file.key.length > 0) referenced.add(file.key);
+            }
+        }
+    }
+
+    private async *_iterateAll(): AsyncIterable<IWorkflowTaskRecord> {
+        const filter = FilterService.getInstance().getFilterSchema(this._schema()).build({ _hid: "", fields: {} });
+        let skip = 0;
+        while (true) {
+            const page = await ContentService.getInstance().get(WORKFLOW_TASK_BUNDLE, WORKFLOW_TASK_ENTITY, {
+                filter,
+                limit: MARK_PAGE_SIZE,
+                skip,
+                sort: { createdAt: 1 },
+            });
+            for (const task of page.data) yield task.cloneValues() as IWorkflowTaskRecord;
+            if (page.data.length < MARK_PAGE_SIZE) return;
+            skip += MARK_PAGE_SIZE;
+        }
     }
 
     private async _list(filterFields: IFilter["fields"]): Promise<IWorkflowTaskRecord[]> {
