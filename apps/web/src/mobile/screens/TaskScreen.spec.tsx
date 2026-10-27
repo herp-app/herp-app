@@ -19,7 +19,8 @@ import Axios, { AxiosError } from "axios";
  * first (blur-committed values reach the submit), an open page overlay removes the bar and blocks
  * presses, and the focused field is scrolled above the bar. A display task completes only
  * through a button and never through the shell's close; a form task with a presentation hint the
- * page does not render natively (Scan code's scanner) shows its form.
+ * page does not render natively (Scan code's scanner) shows its form; a task that only takes files
+ * (Capture photo) shows its file area with the camera picker and submits without values.
  */
 
 // The mounted task form: counts mounts and unmounts — an unmount loses the unsaved values. Its
@@ -56,8 +57,9 @@ vi.mock("../../components/forms/Form", () => ({
     },
 }));
 vi.mock("../../utils/socket/useSystemEvents", () => ({ default: () => undefined }));
+// Every task has a form here, except a task without a form schema (Capture photo opened as the page).
 vi.mock("../../components/workflowTasks/workflowTaskForm", () => ({
-    workflowTaskFormConfig: () => ({ schema: {} }),
+    workflowTaskFormConfig: (formSchema: unknown) => (formSchema === undefined ? undefined : { schema: {} }),
 }));
 // The record rendering is TaskDisplayBody's business (see DisplayScreen.spec): only what it is
 // asked to show is under test here.
@@ -69,6 +71,9 @@ vi.mock("../../components/workflowTasks/TaskDisplayBody", () => ({
 const submitWorkflowTask = vi.fn<(taskHid: string, values: Record<string, unknown>, button?: string) => Promise<void>>();
 vi.mock("../../components/workflowTasks/workflowTasksApi", () => ({
     submitWorkflowTask: (taskHid: string, values: Record<string, unknown>, button?: string) => submitWorkflowTask(taskHid, values, button),
+    uploadWorkflowTaskFile: async () => undefined,
+    removeWorkflowTaskFile: async () => undefined,
+    workflowTaskFileUrl: (taskHid: string, fileId: string) => `/files/${taskHid}/${fileId}`,
 }));
 
 const { TranslationProvider } = await import("../../components/translation/Translation");
@@ -507,5 +512,33 @@ describe("TaskScreen", () => {
         expect(document.documentElement.style.scrollPaddingBottom).toBe("100px");
         act(() => field.blur());
         scrollBy.mockRestore();
+    });
+
+    it("shows the file area of a task that only takes files and submits it without values", async () => {
+        submitWorkflowTask.mockReset();
+        submitWorkflowTask.mockResolvedValue(undefined);
+        const bridge = fakeBridge();
+        const onSubmitted = vi.fn();
+        const photoTask: IWorkflowTaskWire = {
+            ...TASK,
+            formSchema: undefined,
+            kind: "form",
+            fileIntake: { minFiles: 0, maxFiles: 2, maxBytes: 1024, contentTypes: ["image/jpeg"] },
+            presentation: { renderer: "camera", options: { allowGallery: false, maxLongEdge: 2560 } },
+            files: [{ file: "f1", filename: "damage.jpg", contentType: "image/jpeg", size: 5, uploadedBy: "Content__system__users.1", at: "2026-10-26T10:00:00.000Z" }],
+            buttons: [{ key: "submit", submit: true, label: "Done" }],
+        };
+        renderScreen(serverWith({}, photoTask), { bridge, onSubmitted });
+
+        expect((await screen.findByAltText("damage.jpg")).getAttribute("src")).toBe(`/files/${TASK_HID}/f1`);
+        expect(screen.queryByTestId("form")).toBeNull();
+        expect(screen.queryByText("The task form cannot be rendered")).toBeNull();
+        expect((document.querySelector('input[type="file"]') as HTMLInputElement).getAttribute("capture")).toBe("environment");
+        await waitFor(() => expect(lastTaskBar(bridge)?.buttons.map((button) => button.key)).toEqual(["submit"]));
+
+        pressButton(bridge, "submit");
+
+        await waitFor(() => expect(onSubmitted).toHaveBeenCalled());
+        expect(submitWorkflowTask).toHaveBeenCalledWith(TASK_HID, {}, "submit");
     });
 });
