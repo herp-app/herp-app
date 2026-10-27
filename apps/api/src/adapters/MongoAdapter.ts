@@ -11,6 +11,7 @@ import HerpId from '../system/utils/idProvider/IdProvider.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import DataError from '../system/systemLogMessages/DataError.js';
 import UniqueViolationError from '../system/systemLogMessages/UniqueViolationError.js';
+import WriteConflictError from '../system/systemLogMessages/WriteConflictError.js';
 import type { IFieldWithSubFields } from '../system/schemas/ISchema.js';
 import FieldReference from '../system/fields/fields/FieldReference.js';
 import FieldAsset from '../system/fields/fields/FieldAsset.js';
@@ -21,7 +22,7 @@ import type { IFieldMultiple } from '../system/fields/fields/FieldMultiple.js';
 import Filter from '../system/filters/Filter.js';
 import FieldReferenceBackwards from '../system/fields/fields/FieldReferenceBackwards.js';
 import type { Populate } from '../system/schemas/Population.js';
-import type { StorageAdapter } from './StorageAdapter.js';
+import type { IWriteExpectation, StorageAdapter } from './StorageAdapter.js';
 import { timed } from '../system/utils/requestTiming.js';
 import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
 import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
@@ -31,7 +32,7 @@ import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, 
  * converts hids and built filters into Mongo ids and queries, populates references, and reads
  * and writes records on the main or the versions store. Database failures that are the
  * client's leave it typed: a missing record as NotFoundError (404), a taken unique value as
- * UniqueViolationError (409).
+ * UniqueViolationError (409), a conditional replace that lost a race as WriteConflictError (409).
  */
 
 /** One storage index a field asked for (IField.index / IField.unique), collected while converting a schema. */
@@ -1096,14 +1097,25 @@ class MongoAdapter implements StorageAdapter {
      * @param {IValues} data
      * @memberof MongoAdapter
      */
-    public async updateDocumentById(collectionName: string, id: string, baseCollection: BaseCollection): Promise<IValues> {
+    public async updateDocumentById(collectionName: string, id: string, baseCollection: BaseCollection, options?: { expect?: IWriteExpectation }): Promise<IValues> {
         const selectedModel = this._models.get(collectionName);
         let dataToUpdate = this._addMongoId(baseCollection);
+        const mongoId = this._convertToMongoId(id);
+        // Optimistic concurrency: replace only while the record still holds the expected values
+        // (an absent key matches null, which also matches a missing field).
+        const expected: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(options?.expect ?? {})) {
+            expected[key] = value === undefined || value === null ? null : { $eq: value };
+        }
 
         const resultOfUpdate = await this._guardUnique(collectionName, () => timed("db", () =>
-            selectedModel.findOneAndReplace({_id: {$eq: this._convertToMongoId(id)}}, dataToUpdate, { overwrite: true, new: true })));
-        // No upsert: a missing record is replaced by nothing and answered like a read of it.
+            selectedModel.findOneAndReplace({ ...expected, _id: { $eq: mongoId } }, dataToUpdate, { overwrite: true, new: true })));
+        // No upsert: a missing record is replaced by nothing and answered like a read of it; an
+        // existing one that no longer matches the expectation lost a race.
         if (!resultOfUpdate) {
+            if (Object.keys(expected).length > 0 && await timed("db", () => selectedModel.exists({ _id: { $eq: mongoId } }))) {
+                throw new WriteConflictError({ collection: collectionName, id });
+            }
             throw this._notFound(collectionName, id);
         }
 

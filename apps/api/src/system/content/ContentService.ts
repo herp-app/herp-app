@@ -24,10 +24,12 @@ import { timedSync } from "../utils/requestTiming.js";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
 import { releaseCounterDraws } from "../counters/counterDraws.js";
+import type { IWriteExpectation } from "../../adapters/StorageAdapter.js";
 
 /**
  * @file The content store: one schema per entity, and the reads and writes of content records
- * through the storage adapter (create, update with a strict re-validation, find, count).
+ * through the storage adapter (create, update with a strict re-validation and an optional
+ * optimistic-concurrency expectation, find, count).
  */
 
 /**
@@ -265,7 +267,7 @@ class ContentService {
      * @return {*}  {Content}
      * @memberof ContentService
      */
-    async update(id: string, content: Content, options?: { prepared?: PreparedFieldValues; schemaCache?: SchemaCache }): Promise<Content> {
+    async update(id: string, content: Content, options?: { prepared?: PreparedFieldValues; schemaCache?: SchemaCache; expect?: IWriteExpectation }): Promise<Content> {
         const schema = this._getSchema(content.bundle, content.entity);
         if (schema) {
             // One preparation pass for both validations — fields with a runtime
@@ -284,7 +286,10 @@ class ContentService {
             let contentUpdated: IValues;
             try {
                 const contentToUpdate = schema.build(content.values, undefined, { prepared, schemaCache });
-                contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate);
+                // `expect`: optimistic concurrency, the write fails with a WriteConflictError when
+                // another write changed one of those values since the caller read the record.
+                contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate,
+                    options?.expect ? { expect: options.expect } : undefined);
             } catch (error) {
                 if (ownPass) await releaseCounterDraws(prepared);
                 throw error;
