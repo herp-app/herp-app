@@ -50,7 +50,10 @@ APP_VARIANT=development npx expo run:android --device
 `pnpm install` that adds or updates a native module, run `npx expo run:ios` / `npx expo run:android`
 again (with `APP_VARIANT=development` as above) before loading the new bundle; an old build crashes
 on the missing module. This applies to the sheet gestures (`react-native-gesture-handler`,
-`react-native-reanimated` with `react-native-worklets`) and Liquid Glass (`expo-glass-effect`).
+`react-native-reanimated` with `react-native-worklets`), Liquid Glass (`expo-glass-effect`), the
+Capture photo task (`expo-image-picker`, `expo-image-manipulator`, `expo-file-system`) and the
+Scan document task (`react-native-document-scanner-plugin`; its PDF is built with `pdf-lib`, pure
+JS, which needs no new build).
 The worklets Babel plugin needs no `babel.config.js`: `babel-preset-expo` adds it automatically
 when `react-native-worklets` is installed.
 

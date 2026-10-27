@@ -11,11 +11,12 @@ import type { NativeTaskView } from "./taskPresentation";
  *   entry; it gets its screen when a task is revealed.
  * - A visible page is `continuing` after its task was submitted: it stays under a native
  *   "Continuing…" overlay until the next task swaps in or the run ends.
- * - A task rendered natively (the code scanner) is a visible entry with `native` set and no
- *   WebView. It never takes the prewarmed page, which stays hidden for the task's form ("Type
- *   code" reveals it); a following native task of the same kind takes its entry over (same key),
- *   so the camera keeps running between two scans. It may carry task buttons it offers besides its
- *   own action (the scanner's custom buttons).
+ * - A task rendered natively (the code scanner, the camera, the document scanner) is a visible
+ *   entry with `native` set and no WebView. It never takes the prewarmed page, which stays hidden
+ *   for the task's form ("Type code" reveals it); a following native task of the same kind takes
+ *   its entry over (same key), so the scanner's camera keeps running between two scans. It may
+ *   carry task buttons it offers besides its own action (the custom buttons) and the standard
+ *   submit button it draws (the camera's and the document scanner's hand-over).
  */
 
 export const MAX_VISIBLE_DEPTH = 2;
@@ -37,6 +38,8 @@ export interface INativeEntry {
     description?: string;
     /** Task buttons the view offers besides its own action; each completes the task without values. */
     buttons?: MobileTaskButton[];
+    /** The task's standard submit button when the view draws it (the camera, the document scanner); the scanner's code submits instead. */
+    submit?: MobileTaskButton;
 }
 
 export interface IWebStack {

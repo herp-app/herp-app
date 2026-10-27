@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { IMobileConnectionTarget } from "herp-types/mobile";
 import {
+    DEFAULT_TIMEOUTS,
     HttpError,
     OfflineError,
     SessionEndedError,
@@ -21,7 +22,8 @@ import { SESSION_STORE_KEY, createSessionStore, endpointsFromApiBase, parseStore
 
 /**
  * @file Tests of sessionClient with a fake fetch and an in-memory store: token lifetime, device names,
- * store round-trip and endpoints, restore, single-flight refresh, apiFetch, logout, pairing,
+ * store round-trip and endpoints, restore, single-flight refresh, apiFetch (JSON and multipart
+ * uploads), logout, pairing,
  * health probe, user info parsing, tenant switching, the verified address change, re-pairing with
  * a new code and pasted connection strings.
  */
@@ -54,7 +56,10 @@ interface IRecordedCall {
     url: string;
     method: string;
     headers: Record<string, string>;
+    /** The JSON body, parsed; undefined for any other body. */
     body: unknown;
+    /** The body exactly as it was handed to fetch (e.g. a multipart form). */
+    rawBody: RequestInit["body"];
     credentials: RequestCredentials | undefined;
 }
 
@@ -91,6 +96,7 @@ function fakeFetch(routes: Record<string, Handler>) {
             method: init.method ?? "GET",
             headers,
             body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
+            rawBody: init.body,
             credentials: init.credentials,
         };
         calls.push(call);
@@ -381,6 +387,67 @@ describe("apiFetch", () => {
         assert.ok(error instanceof HttpError);
         assert.equal(error.message, "Workflow is disabled");
         assert.ok(isTransientError(error));
+    });
+
+    it("sends a multipart form as it is: no JSON content type, Bearer, x-tenant and Accept kept", async () => {
+        const token = jwt(0, 180);
+        const { client, calls } = await setup({
+            "POST /api/users/refresh": refreshWith(token),
+            "POST /api/workflows/tasks/Task.1/files": () => json(200, { file: "f1" }),
+        }, { stored: STORED });
+        const form = new FormData();
+        form.append("file", "bytes");
+        const result = await client.apiJson<{ file: string }>("/workflows/tasks/Task.1/files", {
+            method: "POST",
+            form,
+            // A caller's content type would lack the runtime's boundary: it is dropped.
+            headers: { "content-type": "application/json" },
+        });
+        assert.equal(result.file, "f1");
+        const call = calls.at(-1)!;
+        assert.equal(call.method, "POST");
+        assert.equal(call.rawBody, form);
+        assert.equal(Object.keys(call.headers).some((name) => name.toLowerCase() === "content-type"), false);
+        assert.equal(call.headers.Authorization, `Bearer ${token}`);
+        assert.equal(call.headers["x-tenant"], "Tenant.0001");
+        assert.equal(call.headers.Accept, "application/json");
+        assert.equal(call.credentials, "omit");
+    });
+
+    it("sends the form again with the fresh token after a 401 and a refresh", async () => {
+        let uploads = 0;
+        const { client, calls, count } = await setup({
+            "POST /api/users/refresh": () => json(200, { token: jwt(count("POST /api/users/refresh"), 180 + count("POST /api/users/refresh")) }),
+            "POST /api/workflows/tasks/Task.1/files": () => (++uploads === 1 ? json(401, {}) : json(200, { file: "f1" })),
+        }, { stored: STORED });
+        const form = new FormData();
+        form.append("file", "bytes");
+        const result = await client.apiJson<{ file: string }>("/workflows/tasks/Task.1/files", { method: "POST", form });
+        assert.equal(result.file, "f1");
+        assert.equal(uploads, 2);
+        assert.equal(count("POST /api/users/refresh"), 2);
+        const sent = calls.filter((call) => call.url.endsWith("/files"));
+        assert.notEqual(sent[0]!.headers.Authorization, sent[1]!.headers.Authorization);
+        for (const call of sent) {
+            assert.equal(call.rawBody, form);
+            assert.equal(call.headers["Content-Type"], undefined);
+            assert.equal(call.headers["x-tenant"], "Tenant.0001");
+        }
+    });
+
+    it("gives an upload the long upload timeout instead of the request timeout", async () => {
+        assert.equal(DEFAULT_TIMEOUTS.uploadMs, 120_000);
+        const { client } = await setup({
+            "POST /api/users/refresh": refreshWith(jwt(0, 180)),
+            "GET /api/workflows/tasks/Task.1": (_call, signal) => hang(signal),
+            "POST /api/workflows/tasks/Task.1/files": async () => {
+                await new Promise((resolve) => setTimeout(resolve, 30));
+                return json(200, { file: "f1" });
+            },
+        }, { stored: STORED, timeouts: { requestMs: 10, uploadMs: 1_000 } });
+        await assert.rejects(client.apiFetch("/workflows/tasks/Task.1"), OfflineError);
+        const response = await client.apiFetch("/workflows/tasks/Task.1/files", { method: "POST", form: new FormData() });
+        assert.equal(response.status, 200);
     });
 
     it("refuses paths that could leave the API base", async () => {

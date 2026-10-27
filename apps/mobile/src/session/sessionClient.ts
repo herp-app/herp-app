@@ -5,8 +5,9 @@ import { endpointsFromApiBase, isFromOtherInstallation, type IServerEndpoints, t
 
 /**
  * @file The phone's connection to its herp server (plan §3): pairing, the in-memory access token with
- * single-flight refresh, authenticated requests and the end of the session; plus the verified
- * address change and re-pairing with a new code (follow-ups plan §6 "Settings").
+ * single-flight refresh, authenticated requests (JSON, or a multipart upload such as a task photo)
+ * and the end of the session; plus the verified address change and re-pairing with a new code
+ * (follow-ups plan §6 "Settings").
  *
  * Pure module: `fetch`, the store, the clock and the timers are injected, so it runs in node tests.
  *
@@ -34,6 +35,8 @@ export const defaultTimers: ITimers = {
 export interface ISessionClientTimeouts {
     /** Every API request and the refresh. */
     requestMs: number;
+    /** An API request with a multipart body (`IApiRequestInit.form`), e.g. a photo upload. */
+    uploadMs: number;
     pairMs: number;
     logoutMs: number;
     /** One health probe. */
@@ -46,6 +49,7 @@ export interface ISessionClientTimeouts {
 
 export const DEFAULT_TIMEOUTS: Readonly<ISessionClientTimeouts> = Object.freeze({
     requestMs: 10_000,
+    uploadMs: 120_000,
     pairMs: 15_000,
     logoutMs: 5_000,
     healthMs: 10_000,
@@ -186,6 +190,11 @@ export interface IApiRequestInit {
     method?: string;
     /** JSON-serialised as the request body. */
     body?: unknown;
+    /**
+     * A multipart body (e.g. a file upload) sent as it is, instead of `body`: no JSON content type,
+     * the runtime sets `multipart/form-data` with its boundary. Its timeout defaults to `uploadMs`.
+     */
+    form?: FormData;
     headers?: Record<string, string>;
     timeoutMs?: number;
     /** `x-tenant` of this request: undefined sends the session's tenant, null sends none. */
@@ -203,7 +212,7 @@ export interface ISessionClient {
     getAccessToken(minValidityMs?: number): Promise<IAccessGrant>;
     /** Refreshes unless the held token already differs from `staleToken` (someone refreshed meanwhile). */
     refreshAccessToken(staleToken?: string): Promise<IAccessGrant>;
-    /** `<apiBase><path>` with Bearer and tenant header; one refresh and one retry on a 401. */
+    /** `<apiBase><path>` with Bearer and tenant header; one refresh and one retry on a 401 (a multipart `form` is sent again). */
     apiFetch(path: string, init?: IApiRequestInit): Promise<Response>;
     /** `apiFetch` plus JSON: throws `HttpError` on a non-2xx answer. The body is not validated. */
     apiJson<T>(path: string, init?: IApiRequestInit): Promise<T>;
@@ -576,12 +585,19 @@ export function createSessionClient(deps: ISessionClientDeps): ISessionClient {
         const headers: Record<string, string> = { Accept: "application/json", ...init.headers, Authorization: `Bearer ${token}` };
         delete headers[TENANT_HEADER];
         if (tenant) headers[TENANT_HEADER] = tenant;
-        let body: string | undefined;
-        if (init.body !== undefined) {
+        let body: string | FormData | undefined;
+        if (init.form !== undefined) {
+            // A content type without the runtime's boundary would break the multipart body.
+            for (const name of Object.keys(headers)) {
+                if (name.toLowerCase() === "content-type") delete headers[name];
+            }
+            body = init.form;
+        } else if (init.body !== undefined) {
             headers["Content-Type"] = "application/json";
             body = JSON.stringify(init.body);
         }
-        return timedFetch(deps.fetch, timers, url, { method: init.method ?? "GET", headers, ...(body !== undefined ? { body } : {}) }, init.timeoutMs ?? timeouts.requestMs)
+        const timeoutMs = init.timeoutMs ?? (init.form !== undefined ? timeouts.uploadMs : timeouts.requestMs);
+        return timedFetch(deps.fetch, timers, url, { method: init.method ?? "GET", headers, ...(body !== undefined ? { body } : {}) }, timeoutMs)
             .catch(() => {
                 throw new OfflineError();
             });

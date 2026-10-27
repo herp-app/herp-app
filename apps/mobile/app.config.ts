@@ -2,7 +2,8 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
 
 /**
  * @file Expo app config: name, bundle id, iOS ATS and Android cleartext rules per build variant
- * (APP_VARIANT), plus the camera, splash, secure-store and network-security plugins.
+ * (APP_VARIANT), plus the camera, image picker, document scanner, splash, secure-store and
+ * network-security plugins. The camera plugins share one camera permission text.
  */
 
 /**
@@ -16,6 +17,12 @@ const IS_DEV_VARIANT = process.env.APP_VARIANT === "development";
 const APP_ID = IS_DEV_VARIANT ? "app.herp.mobile.dev" : "app.herp.mobile";
 const APP_NAME = IS_DEV_VARIANT ? "herp dev" : "herp";
 const BACKGROUND = "#000000";
+
+/**
+ * The one camera permission text (iOS `NSCameraUsageDescription`): expo-camera, expo-image-picker
+ * and the document scanner each write it, so they must all write the same sentence.
+ */
+const CAMERA_PERMISSION = "herp uses the camera to scan connection codes, herp codes and barcodes, and to take photos and scan documents for tasks.";
 
 // The top-level NSAppTransportSecurity key replaces the template dict (which allows local
 // networking for every variant), so it is set explicitly per variant.
@@ -53,10 +60,20 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       "expo-camera",
       {
-        cameraPermission: "herp uses the camera to scan connection codes, herp codes and barcodes.",
+        cameraPermission: CAMERA_PERMISSION,
         recordAudioAndroid: false,
       },
     ],
+    [
+      "expo-image-picker",
+      {
+        photosPermission: "herp opens your photo library so you can add photos to a task.",
+        cameraPermission: CAMERA_PERMISSION,
+        microphonePermission: false,
+      },
+    ],
+    // The Scan document task's scanner (VisionKit on iOS, ML Kit on Android).
+    ["react-native-document-scanner-plugin", { cameraPermission: CAMERA_PERMISSION }],
     [
       "expo-splash-screen",
       {

@@ -50,7 +50,7 @@ export interface IScannerOverlayProps {
     onSubmitted(key: string, taskHid: string, button: string): void;
     onClose(key: string): void;
     onShowForm(key: string): void;
-    /** The task's custom buttons (`scannerCustomButtons`); each completes it without a code. */
+    /** The task's custom buttons (`taskCustomButtons`); each completes it without a code. */
     buttons?: ReadonlyArray<MobileTaskButton>;
 }
 
