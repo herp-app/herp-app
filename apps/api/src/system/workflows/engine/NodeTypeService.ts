@@ -25,6 +25,8 @@ import { CommentNode } from "./nodes/CommentNode.js";
 import { AskUserInputNode } from "./nodes/AskUserInputNode.js";
 import { ShowInformationNode } from "./nodes/ShowInformationNode.js";
 import { ScanCodeNode } from "./nodes/ScanCodeNode.js";
+import { CapturePhotoNode } from "./nodes/CapturePhotoNode.js";
+import { ScanDocumentNode } from "./nodes/ScanDocumentNode.js";
 import { IfNode } from "./nodes/IfNode.js";
 import { SwitchNode } from "./nodes/SwitchNode.js";
 import { ForEachNode } from "./nodes/ForEachNode.js";
@@ -39,9 +41,10 @@ import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
 
 /**
  * @file Registry of workflow node types: the core types (triggers incl. the mobile and scan
- * triggers, data nodes incl. the user-task nodes ask user input, show information and scan code,
- * flow and utility nodes) register at init, apps add theirs through the same `register()` call;
- * the designer reads their descriptors via `GET /api/workflows/nodeTypes`.
+ * triggers, data nodes incl. the user-task nodes ask user input, show information, scan code,
+ * capture photo and scan document, flow and utility nodes) register at init, apps add theirs
+ * through the same `register()` call; the designer reads their descriptors via
+ * `GET /api/workflows/nodeTypes`.
  */
 
 /**
@@ -94,6 +97,8 @@ class NodeTypeService {
             new AskUserInputNode(),
             new ShowInformationNode(),
             new ScanCodeNode(),
+            new CapturePhotoNode(),
+            new ScanDocumentNode(),
             new IfNode(),
             new SwitchNode(),
             new ForEachNode(),

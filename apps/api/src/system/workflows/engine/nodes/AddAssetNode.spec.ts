@@ -9,11 +9,14 @@ import Axios from "axios";
 import AppService from "../../../apps/AppService.js";
 import AssetResolver from "../../../../resolvers/AssetResolver.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
+import BlobService from "../../../blobs/BlobService.js";
+import WorkflowTaskService from "../../tasks/WorkflowTaskService.js";
 import { AddAssetNode } from "./AddAssetNode.js";
 
 /**
- * The mixed `file` input is the contract worth pinning: one input, three
- * shapes, and the bytes must never be expected inside the job context.
+ * @file Unit tests of the Add asset node. The mixed `file` input is the contract worth pinning:
+ * one input, four shapes (app file, task file, inline payload, asset hid) or a list of them, and
+ * the bytes must never be expected inside the job context.
  */
 describe("AddAssetNode", () => {
 
@@ -75,7 +78,7 @@ describe("AddAssetNode", () => {
             },
         }));
 
-        expect(outcome.outputs).toEqual({ assetHid: ASSET_HID, filename: "positions.csv", asset: expect.anything(), versioned: false });
+        expect(outcome.outputs).toEqual({ assetHid: ASSET_HID, assetHids: [ASSET_HID], filename: "positions.csv", asset: expect.anything(), versioned: false });
         const args = upload.mock.calls[0]?.[0] as { filename: string; mimeType: string; tenant?: string; data: Readable };
         expect(args.filename).toBe("positions.csv");
         expect(args.mimeType).toBe("application/octet-stream");
@@ -152,7 +155,7 @@ describe("AddAssetNode", () => {
         const outcome = await new AddAssetNode().execute(executeArgs({ inputs: { file: ASSET_HID } }));
 
         expect(upload).not.toHaveBeenCalled();
-        expect(outcome.outputs).toEqual({ assetHid: ASSET_HID, filename: "", versioned: false });
+        expect(outcome.outputs).toEqual({ assetHid: ASSET_HID, assetHids: [ASSET_HID], filename: "", versioned: false });
     });
 
     it("appends to a multiple field, keeping hids of populated entries", async () => {
@@ -290,6 +293,108 @@ describe("AddAssetNode", () => {
             config: { bundle: "ordermanagement", entity: "inquiry", field: "documents" },
             inputs: { file: ASSET_HID, id: "Content__om__inquiry.7" },
         }))).rejects.toThrow(/was refused/);
+    });
+
+    describe("file lists", () => {
+        const SECOND_HID = "Content__system__assets.66c0a4e2f1d3b40012a4b902";
+
+        function inline(filename: string) {
+            return { kind: "inlineFile", filename, data: Buffer.from(filename).toString("base64") };
+        }
+
+        it("stores every file of a list as its own asset and attaches them in one write", async () => {
+            const upload = jest.spyOn(AssetResolver.getInstance(), "upload")
+                .mockImplementationOnce(async () => ({ _hid: ASSET_HID }) as never)
+                .mockImplementationOnce(async () => ({ _hid: SECOND_HID }) as never);
+            jest.spyOn(ContentResolver.getInstance(), "getContentById")
+                .mockResolvedValue({ _hid: "Content__om__inquiry.7", documents: [] } as never);
+            const update = jest.spyOn(ContentResolver.getInstance(), "updateContent")
+                .mockResolvedValue({ _hid: "Content__om__inquiry.7" } as never);
+
+            const outcome = await new AddAssetNode().execute(executeArgs({
+                config: { bundle: "ordermanagement", entity: "inquiry", field: "documents" },
+                inputs: { file: [inline("a.jpg"), inline("b.jpg")], filename: "ignored.jpg", id: "Content__om__inquiry.7" },
+            }));
+
+            expect(upload).toHaveBeenCalledTimes(2);
+            expect((upload.mock.calls[1]?.[0] as { filename: string }).filename).toBe("b.jpg");
+            expect(update).toHaveBeenCalledTimes(1);
+            expect(update).toHaveBeenCalledWith(expect.objectContaining({ content: { documents: [ASSET_HID, SECOND_HID] } }));
+            expect(outcome.outputs).toEqual(expect.objectContaining({ assetHid: ASSET_HID, assetHids: [ASSET_HID, SECOND_HID], filename: "a.jpg" }));
+        });
+
+        it("replaces a field with the list of new assets", async () => {
+            jest.spyOn(AssetResolver.getInstance(), "upload")
+                .mockImplementationOnce(async () => ({ _hid: ASSET_HID }) as never)
+                .mockImplementationOnce(async () => ({ _hid: SECOND_HID }) as never);
+            const update = jest.spyOn(ContentResolver.getInstance(), "updateContent")
+                .mockResolvedValue({ _hid: "Content__om__inquiry.7" } as never);
+
+            await new AddAssetNode().execute(executeArgs({
+                config: { bundle: "ordermanagement", entity: "inquiry", field: "documents", mode: "replace" },
+                inputs: { file: [inline("a.jpg"), inline("b.jpg")], id: "Content__om__inquiry.7" },
+            }));
+
+            expect(update).toHaveBeenCalledWith(expect.objectContaining({ content: { documents: [ASSET_HID, SECOND_HID] } }));
+        });
+
+        it("stores nothing and attaches nothing for an empty list", async () => {
+            const upload = mockUpload();
+            const update = jest.spyOn(ContentResolver.getInstance(), "updateContent");
+
+            const outcome = await new AddAssetNode().execute(executeArgs({
+                config: { bundle: "ordermanagement", entity: "inquiry", field: "documents" },
+                inputs: { file: [], id: "Content__om__inquiry.7" },
+            }));
+
+            expect(upload).not.toHaveBeenCalled();
+            expect(update).not.toHaveBeenCalled();
+            expect(outcome.outputs).toEqual({ assetHids: [], versioned: false });
+        });
+    });
+
+    describe("task files", () => {
+        const TASK_HID = "Content__system__workflowTasks.66c0a4e2f1d3b40012a4b9aa";
+        const taskFile = { kind: "taskFile", task: TASK_HID, file: "f1", filename: "photo.jpg", contentType: "image/jpeg" };
+
+        function mockTask(jobId: string, parked: boolean = true) {
+            jest.spyOn(WorkflowTaskService.getInstance(), "getById").mockResolvedValue({
+                _hid: TASK_HID,
+                jobId,
+                parkedFiles: parked
+                    ? { f1: { key: "k".repeat(64), filename: "IMG_0001.jpg", contentType: "image/jpeg", size: 3, uploadedBy: "Content__system__users.1", at: "2026-10-26T10:00:00.000Z" } }
+                    : undefined,
+            } as never);
+        }
+
+        it("reads a file parked at a task of the same job from the blob store", async () => {
+            mockTask("job-1");
+            const read = jest.spyOn(BlobService.getInstance(), "getStream").mockResolvedValue(Readable.from(["abc"]));
+            const upload = mockUpload();
+
+            await new AddAssetNode().execute(executeArgs({ inputs: { file: taskFile } }));
+
+            expect(read).toHaveBeenCalledWith("k".repeat(64));
+            const args = upload.mock.calls[0]?.[0] as { filename: string; mimeType: string };
+            expect(args.filename).toBe("IMG_0001.jpg");
+            expect(args.mimeType).toBe("image/jpeg");
+        });
+
+        it("refuses a task file of another job", async () => {
+            mockTask("job-2");
+            const upload = mockUpload();
+
+            await expect(new AddAssetNode().execute(executeArgs({ inputs: { file: taskFile } })))
+                .rejects.toThrow("belongs to a task of another workflow run");
+            expect(upload).not.toHaveBeenCalled();
+        });
+
+        it("names a file that is no longer parked", async () => {
+            mockTask("job-1", false);
+
+            await expect(new AddAssetNode().execute(executeArgs({ inputs: { file: taskFile } })))
+                .rejects.toThrow("no longer parked");
+        });
     });
 
     it("rejects a file input of no known shape", async () => {

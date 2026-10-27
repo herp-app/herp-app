@@ -5,14 +5,22 @@ import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.
 import { Readable } from "node:stream";
 import Axios from "axios";
 import { APP_FILE_TOKEN_HEADER, WORKFLOW_NODE_TYPES } from "herp-types";
-import { decodeDataUri, isAppFileReference, isInlineFileReference } from "herp-types/utils";
+import { decodeDataUri, isAppFileReference, isInlineFileReference, isTaskFileReference } from "herp-types/utils";
 import { WorkflowNodeType } from "../NodeType.js";
 import AppService from "../../../apps/AppService.js";
+import BlobService from "../../../blobs/BlobService.js";
+import WorkflowTaskService from "../../tasks/WorkflowTaskService.js";
 import AssetResolver from "../../../../resolvers/AssetResolver.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
 import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
 import { ambientTenant, optionalString, requiredString } from "./nodeInputs.js";
 import { validateEntityBinding } from "./configValidation.js";
+
+/**
+ * @file Node type `workflow/data/addAsset`: stores files as assets under the job's identity and
+ * optionally attaches them to a record's field. The `file` input takes one file or a list of
+ * files (e.g. the photos of a Capture photo node).
+ */
 
 /** Asset records live in the system assets content collection. */
 const ASSET_CONTENT_TYPE = "Content__system__assets";
@@ -28,8 +36,16 @@ function isAssetHid(value: unknown): value is string {
     return typeof value === "string" && value.startsWith(`${ASSET_CONTENT_TYPE}.`);
 }
 
+/** One stored (or linked) file of the `file` input. */
+interface IStoredFile {
+    assetHid: string;
+    filename: string;
+    asset?: IValues;
+    versioned: boolean;
+}
+
 /**
- * Puts a FILE into an asset and, optionally, onto a record's field — the
+ * Puts FILES into assets and, optionally, onto a record's field — the
  * generic "a workflow produced a document" step. Apps therefore never need
  * asset write permissions of their own: an app node renders and publishes a
  * file reference, this node stores it under the job's identity.
@@ -37,7 +53,10 @@ function isAssetHid(value: unknown): value is string {
  * The `file` input is deliberately ONE mixed input instead of a variant
  * choice: authors bind `{{context(nodes:/render/pdf;)}}` and the node
  * branches on what arrives — a parked app file (bytes fetched from the app),
- * an inline base64 payload, or an existing asset hid (link only, no upload).
+ * a file parked at a user task of this job (read from the blob store), an
+ * inline base64 payload, or an existing asset hid (link only, no upload) —
+ * or a list of those, each becoming its own asset, all attached in one
+ * write.
  */
 export class AddAssetNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
@@ -74,9 +93,10 @@ export class AddAssetNode extends WorkflowNodeType {
                 replace: "Replace the field's value",
                 version: "New version of the same-named file",
             },
-            description: "append (default): keep what the field holds and add the new asset. "
-                + "A single-value field always replaces. "
-                + "version: when the field already holds an asset with the same filename, its file is "
+            description: "append (default): keep what the field holds and add the new assets. "
+                + "A single-value field always replaces and takes one file only. "
+                + "replace: the new assets become the field's value. "
+                + "version: per file, when the field already holds an asset with the same filename, its file is "
                 + "replaced and the old one kept as a version; otherwise the asset is appended",
         }),
     };
@@ -86,11 +106,12 @@ export class AddAssetNode extends WorkflowNodeType {
         // producing node published — an app file reference, an inline
         // payload or an asset hid. The node's own guards are the contract.
         file: field("file", "unknown", "File", {
-            description: "File reference of an app node, an inline {filename, data} payload, or an existing asset hid",
+            description: "File reference of an app node or a user task (e.g. Capture photo), an inline {filename, data} "
+                + "payload, an existing asset hid — or a list of those (each becomes its own asset)",
         }),
         filename: field("filename", "string", "Filename", {
             optional: true,
-            description: "Overrides the filename the file reference carries",
+            description: "Overrides the filename the file reference carries (a single file only)",
         }),
         id: field("id", "string", "Target id", {
             optional: true,
@@ -103,11 +124,18 @@ export class AddAssetNode extends WorkflowNodeType {
     };
 
     public override readonly outputSchema = {
-        assetHid: field("assetHid", "string", "Asset hid"),
-        filename: field("filename", "string", "Filename"),
+        assetHid: field("assetHid", "string", "Asset hid", {
+            optional: true,
+            description: "Hid of the (first) asset; absent for an empty file list",
+        }),
+        assetHids: field("assetHids", "multiple", "Asset hids", {
+            description: "Hids of all stored or linked assets, in the order of the file input",
+            items: field("hid", "string", "Asset hid"),
+        }),
+        filename: field("filename", "string", "Filename", { optional: true }),
         asset: field("asset", "unknown", "Asset record", { optional: true }),
         versioned: field("versioned", "boolean", "Stored as a new version", {
-            description: "true when an existing same-named asset got the new file as a version",
+            description: "true when an existing same-named asset got the (first) new file as a version",
         }),
     };
 
@@ -132,77 +160,109 @@ export class AddAssetNode extends WorkflowNodeType {
         }
     }
 
-    public async execute({ config, inputs, context, user, log }: INodeExecuteArgs): Promise<INodeOutcome> {
+    public async execute({ config, inputs, context, user, log, jobId }: INodeExecuteArgs): Promise<INodeOutcome> {
         const { assetType, bundle, entity, field: targetField, mode } = config as {
             assetType?: unknown; bundle?: unknown; entity?: unknown; field?: unknown; mode?: unknown;
         };
         const fileInput = inputs.file;
-        const filenameOverride = optionalString("Add asset node", inputs, "filename");
+        const files: unknown[] = Array.isArray(fileInput) ? fileInput : [fileInput];
+        // The override names ONE file; a list keeps the names its references carry.
+        const filenameOverride = files.length === 1 ? optionalString("Add asset node", inputs, "filename") : undefined;
         const tenant = ambientTenant(context);
-
-        let assetHid: string;
-        let asset: IValues | undefined;
-        let filename: string;
 
         const target = typeof targetField === "string" && targetField.length > 0
             ? this._target(bundle, entity, targetField, inputs)
             : undefined;
 
-        if (isAssetHid(fileInput)) {
-            // Already an asset: nothing to upload, the node only links it. There
-            // are no bytes to version with, so `version` links like `append`.
-            assetHid = fileInput;
-            filename = filenameOverride ?? "";
-            log("info", `Linking existing asset ${assetHid}`);
-        } else {
-            if (typeof assetType !== "string" || assetType.length === 0) {
-                throw new Error("Add asset node requires an asset type in its configuration");
-            }
-            const file = await this._readFile(fileInput, log);
-            filename = filenameOverride ?? file.filename;
-
-            const versioned = mode === "version" && target
-                ? await this._sameNamedAsset({ user, tenant, ...target, filename })
-                : undefined;
-            if (versioned) {
-                // Same document again: new bytes in the SAME asset. The field
-                // keeps its reference, the Versions module keeps the old file.
-                asset = await AssetResolver.getInstance().replaceBytes({
-                    user,
-                    id: versioned,
-                    filename,
-                    mimeType: file.contentType,
-                    data: file.data,
-                    tenant,
-                });
-                log("info", `Stored ${filename} as a new version of ${versioned}`);
-                return { outputs: { assetHid: versioned, filename, asset, versioned: true } };
-            }
-
-            asset = await AssetResolver.getInstance().upload({
-                user,
-                assetType,
-                filename,
-                mimeType: file.contentType,
-                data: file.data,
+        const stored: IStoredFile[] = [];
+        for (const file of files) {
+            stored.push(await this._store({
+                fileInput: file, filenameOverride, assetType, mode, target, user, tenant, jobId, log,
                 meta: inputs.meta as IValues | undefined,
-                tenant,
-            });
-            assetHid = String(asset._hid);
+            }));
         }
 
-        if (target) {
+        // A new version keeps its place in the field; everything else is attached in one write.
+        const attach = stored.filter((file) => !file.versioned).map((file) => file.assetHid);
+        if (target && attach.length > 0) {
             const updated = await this._attach({
                 user, tenant, ...target,
-                assetHid,
+                assetHids: attach,
                 replace: mode === "replace",
             });
             if (!updated) {
-                throw new Error(`Attaching ${assetHid} to ${target.id} was refused (not found or foreign tenant)`);
+                throw new Error(`Attaching ${attach.join(", ")} to ${target.id} was refused (not found or foreign tenant)`);
             }
         }
 
-        return { outputs: { assetHid, filename, ...(asset ? { asset } : {}), versioned: false } };
+        const first = stored[0];
+        return {
+            outputs: {
+                ...(first ? { assetHid: first.assetHid, filename: first.filename } : {}),
+                assetHids: stored.map((file) => file.assetHid),
+                ...(first?.asset ? { asset: first.asset } : {}),
+                versioned: first?.versioned ?? false,
+            },
+        };
+    }
+
+
+    /** Store one entry of the `file` input: link an existing asset, or read the file's bytes and
+     *  upload them as a new asset — or, in version mode, as a new version of the same-named asset
+     *  in the target field. */
+    private async _store(args: {
+        fileInput: unknown;
+        filenameOverride: string | undefined;
+        assetType: unknown;
+        mode: unknown;
+        target: { bundle: string; entity: string; id: string; field: string } | undefined;
+        user: INodeExecuteArgs["user"];
+        tenant: string | undefined;
+        jobId: string;
+        meta: IValues | undefined;
+        log: INodeExecuteArgs["log"];
+    }): Promise<IStoredFile> {
+        const { fileInput, filenameOverride, assetType, mode, target, user, tenant, jobId, meta, log } = args;
+        if (isAssetHid(fileInput)) {
+            // Already an asset: nothing to upload, the node only links it. There
+            // are no bytes to version with, so `version` links like `append`.
+            log("info", `Linking existing asset ${fileInput}`);
+            return { assetHid: fileInput, filename: filenameOverride ?? "", versioned: false };
+        }
+        if (typeof assetType !== "string" || assetType.length === 0) {
+            throw new Error("Add asset node requires an asset type in its configuration");
+        }
+        const file = await this._readFile(fileInput, log, jobId);
+        const filename = filenameOverride ?? file.filename;
+
+        const versioned = mode === "version" && target
+            ? await this._sameNamedAsset({ user, tenant, ...target, filename })
+            : undefined;
+        if (versioned) {
+            // Same document again: new bytes in the SAME asset. The field
+            // keeps its reference, the Versions module keeps the old file.
+            const asset = await AssetResolver.getInstance().replaceBytes({
+                user,
+                id: versioned,
+                filename,
+                mimeType: file.contentType,
+                data: file.data,
+                tenant,
+            });
+            log("info", `Stored ${filename} as a new version of ${versioned}`);
+            return { assetHid: versioned, filename, asset, versioned: true };
+        }
+
+        const asset = await AssetResolver.getInstance().upload({
+            user,
+            assetType,
+            filename,
+            mimeType: file.contentType,
+            data: file.data,
+            meta,
+            tenant,
+        });
+        return { assetHid: String(asset._hid), filename, asset, versioned: false };
     }
 
 
@@ -269,7 +329,29 @@ export class AddAssetNode extends WorkflowNodeType {
     private async _readFile(
         fileInput: unknown,
         log: INodeExecuteArgs["log"],
+        jobId: string,
     ): Promise<{ data: Readable; filename: string; contentType: string }> {
+        if (isTaskFileReference(fileInput)) {
+            // Parked at a user task by an assignee (Capture photo): the core reads its own blob
+            // store. Only the job that owns the task may take it — a reference copied into another
+            // run must not hand out another job's files.
+            const tasks = WorkflowTaskService.getInstance();
+            const task = await tasks.getById(fileInput.task);
+            if (!task || String(task.jobId) !== jobId) {
+                throw new Error(`The file "${fileInput.filename}" belongs to a task of another workflow run`);
+            }
+            const entry = tasks.parkedFile(task, fileInput.file);
+            if (!entry) {
+                throw new Error(`The file "${fileInput.filename}" is no longer parked at its task ${fileInput.task}`);
+            }
+            log("info", `Reading ${entry.filename} from task ${fileInput.task}`);
+            return {
+                data: await BlobService.getInstance().getStream(entry.key),
+                filename: entry.filename,
+                contentType: entry.contentType,
+            };
+        }
+
         if (isAppFileReference(fileInput)) {
             const url = this._appFileUrl(fileInput);
             log("info", `Fetching ${fileInput.filename} from app ${fileInput.app}`);
@@ -322,8 +404,8 @@ export class AddAssetNode extends WorkflowNodeType {
             };
         }
 
-        throw new Error("Add asset node requires a `file` input: a file reference of an app node, "
-            + "an inline { filename, data } payload, or an existing asset hid");
+        throw new Error("Add asset node requires a `file` input: a file reference of an app node or a user task, "
+            + "an inline { filename, data } payload, an existing asset hid, or a list of those");
     }
 
 
@@ -341,11 +423,12 @@ export class AddAssetNode extends WorkflowNodeType {
 
 
     /**
-     * Writes the asset onto the target field through the ContentResolver, so
+     * Writes the assets onto the target field through the ContentResolver, so
      * the job's identity, its permissions and the content events apply just
      * like on the REST path. Append reads the field first: a multiple keeps
      * what it holds, a single-value field has nothing to append to and
-     * replaces.
+     * replaces. One asset is written as the plain hid (a single-value field),
+     * several as a list — which a single-value field's validation refuses.
      */
     private async _attach(args: {
         user: INodeExecuteArgs["user"];
@@ -353,12 +436,12 @@ export class AddAssetNode extends WorkflowNodeType {
         entity: string;
         id: string;
         field: string;
-        assetHid: string;
+        assetHids: string[];
         replace: boolean;
         tenant?: string;
     }): Promise<IValues | undefined> {
-        const { user, bundle, entity, id, field: name, assetHid, replace, tenant } = args;
-        let value: unknown = assetHid;
+        const { user, bundle, entity, id, field: name, assetHids, replace, tenant } = args;
+        let value: unknown = assetHids.length === 1 ? assetHids[0] : assetHids;
 
         if (!replace) {
             const current = await ContentResolver.getInstance().getContentById({ user, bundle, entity, id, tenant });
@@ -371,7 +454,7 @@ export class AddAssetNode extends WorkflowNodeType {
                         ? entry
                         : (entry && typeof entry === "object" && "_hid" in entry ? String((entry as { _hid: unknown })._hid) : undefined))
                     .filter((entry): entry is string => entry !== undefined && entry.length > 0);
-                value = [...hids, assetHid];
+                value = [...hids, ...assetHids];
             }
         }
 
