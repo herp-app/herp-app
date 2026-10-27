@@ -14,7 +14,8 @@
         "consoleLogging": true
     },
     "configurationManagement": {
-        "path": "configurations"
+        "path": "configurations",
+        "writeEnsureMigrations": false
     },
     "app": {},
     "cloud": {

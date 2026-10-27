@@ -3,6 +3,7 @@ import * as Path from 'path';
 import * as os from 'os';
 import * as yaml from 'js-yaml';
 import Mongoose from 'mongoose';
+import nconf from 'nconf';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { IAppMigration } from 'herp-types';
 import MigrationService from '../../migrations/MigrationService.js';
@@ -10,6 +11,12 @@ import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import { applyAppMigrations, selectMigrations, appMigrationKey, validateAppMigrations } from './applyAppMigrations.js';
 import { applyAppConfigurations } from './applyAppConfigurations.js';
 import AppError from '../AppError.js';
+
+/**
+ * @file Tests of applying an app's shipped migrations against an in-memory Mongo and a temp
+ * configuration tree: merge into existing config, version-range selection, retry identity, and that
+ * config-only ones are written only when writeEnsureMigrations is on.
+ */
 
 const BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
 const ADMIN_FIELD_HID = 'Field__string.adminadminadminadmin000000';
@@ -87,7 +94,7 @@ describe('applyAppMigrations', () => {
     });
 
 
-    it('merges ensure ops into existing config and writes a tracked migration to the versioned folder', async () => {
+    it('merges ensure ops into existing config without writing a migration file by default', async () => {
         await seedBundle(tmpDir, 'shipping');
         await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
 
@@ -98,19 +105,39 @@ describe('applyAppMigrations', () => {
         expect(entity.fields.adminNote).toBe(ADMIN_FIELD_HID);
         expect(entity.fields.parcelWidth).toMatch(/^Field__number\.[a-f0-9]{24}$/);
 
-        // LANDED in the versioned config folder as an app-sourced migration
-        const migrationsDir = Path.join(tmpDir, 'shipping', 'migrations');
-        const files = Fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.migration.yml'));
-        expect(files).toHaveLength(1);
-        const migration = readYaml<MigrationYaml>(Path.join(migrationsDir, files[0]));
-        expect(migration.source).toBe(SERVICE);
-        expect(migration.bundle).toBe('shipping');
-        expect(migration._mid).toBe('Migration.shipping.1');
-
-        // TRACKED — the file's own mid, plus the stable AppMigration identity the retry skips by
+        // Config-only: the ymls already hold it, so no file — only the identity the retry skips by
+        expect(Fs.existsSync(Path.join(tmpDir, 'shipping', 'migrations'))).toBe(false);
         const status = await MigrationService.getInstance().getStatus();
-        expect(status.applied.filter((entry) => entry._mid.startsWith('Migration.'))).toHaveLength(1);
+        expect(status.applied.filter((entry) => entry._mid.startsWith('Migration.'))).toHaveLength(0);
         expect(status.applied.filter((entry) => entry._mid.startsWith('AppMigration.'))).toHaveLength(1);
+    });
+
+
+    it('writes a tracked migration to the versioned folder when writeEnsureMigrations is on', async () => {
+        nconf.set('configurationManagement:writeEnsureMigrations', true);
+        try {
+            await seedBundle(tmpDir, 'shipping');
+            await seedEntity(tmpDir, 'shipping', 'parcel', { adminNote: ADMIN_FIELD_HID });
+
+            await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
+            await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
+
+            // LANDED once in the versioned config folder as an app-sourced migration
+            const migrationsDir = Path.join(tmpDir, 'shipping', 'migrations');
+            const files = Fs.readdirSync(migrationsDir).filter((f) => f.endsWith('.migration.yml'));
+            expect(files).toHaveLength(1);
+            const migration = readYaml<MigrationYaml>(Path.join(migrationsDir, files[0]));
+            expect(migration.source).toBe(SERVICE);
+            expect(migration.bundle).toBe('shipping');
+            expect(migration._mid).toBe('Migration.shipping.1');
+
+            // TRACKED — the file's own mid, plus the stable AppMigration identity the retry skips by
+            const status = await MigrationService.getInstance().getStatus();
+            expect(status.applied.filter((entry) => entry._mid.startsWith('Migration.'))).toHaveLength(1);
+            expect(status.applied.filter((entry) => entry._mid.startsWith('AppMigration.'))).toHaveLength(1);
+        } finally {
+            nconf.set('configurationManagement:writeEnsureMigrations', undefined);
+        }
     });
 
 
@@ -121,10 +148,10 @@ describe('applyAppMigrations', () => {
         await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
         await applyAppMigrations(SERVICE, [ensureFieldMigration('parcelWidth')], UPDATE_RANGE);
 
-        const files = Fs.readdirSync(Path.join(tmpDir, 'shipping', 'migrations')).filter((f) => f.endsWith('.migration.yml'));
-        expect(files).toHaveLength(1);
+        const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
+        expect(Object.keys(entity.fields)).toEqual(['adminNote', 'parcelWidth']);
         const status = await MigrationService.getInstance().getStatus();
-        expect(status.applied.filter((entry) => entry._mid.startsWith('Migration.'))).toHaveLength(1);
+        expect(status.applied.filter((entry) => entry._mid.startsWith('AppMigration.'))).toHaveLength(1);
     });
 
 

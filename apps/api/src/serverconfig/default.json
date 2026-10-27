@@ -26,7 +26,8 @@
         "dev": true
     },
     "configurationManagement": {
-        "path": "configurations"
+        "path": "configurations",
+        "writeEnsureMigrations": false
     },
     "containerRuntime": {
         "provider": "none",

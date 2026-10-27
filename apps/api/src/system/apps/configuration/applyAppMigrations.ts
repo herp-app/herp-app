@@ -232,7 +232,8 @@ async function knownMigrationTargets(
  * Each is applied through {@link MigrationService.createAndApplyMigration}, which assigns the
  * sequence + `_mid` and writes it into `configurations/<bundle>/migrations/` — unlike the shipped
  * configuration, a migration is worth recording: it is the only trace of a change that the config
- * files cannot express. The app is trusted for its own `source` name only; sequencing stays
+ * files cannot express. A config-only one (all `ensure*`) is written only when the operator turned
+ * on `configurationManagement.writeEnsureMigrations`; the identity marked below covers it either way. The app is trusted for its own `source` name only; sequencing stays
  * collision-free because the core assigns it.
  *
  * Every selected migration is attempted, and then a single aggregate error names every failure —
