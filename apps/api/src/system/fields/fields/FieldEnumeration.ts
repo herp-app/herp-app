@@ -11,6 +11,11 @@ import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import { getListServiceInstance } from '../../lists/listServiceAccessor.js';
 
+/**
+ * @file The enumeration field type: one key out of fixed items or the items of a list
+ * configuration (inactive list items stay valid for stored values but are refused when authoring).
+ */
+
 
 export interface IFieldEnumeration extends OverrideKeys<MakeHidOptional<IFieldEnumerationBase>, {
     bundle: string | Hid<"Bundle">;
@@ -115,13 +120,11 @@ export default class FieldEnumeration extends Field {
     public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
         
-        // its a non changing update - no value should be updated
+        // An update that leaves the field out keeps its value, as every field type does: a partial
+        // update (a workflow's update node, an app writing one field) must not clear the others.
+        // Clearing is an explicit null, which the input widget sends (reset below).
         if (validationMode === ValidationMode.update && value === undefined && valueBeforeUpdate !== undefined) {
-            if (this.optional) {
-                return undefined;
-            } else {
-                return valueBeforeUpdate;
-            }
+            return valueBeforeUpdate;
         }
 
         // this field is protected
