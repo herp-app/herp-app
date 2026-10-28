@@ -15,11 +15,13 @@ import ContentResolver from "../../../../resolvers/ContentResolver.js";
 import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
 import { ambientTenant, optionalString, requiredString } from "./nodeInputs.js";
 import { validateEntityBinding } from "./configValidation.js";
+import { resolveAssetTarget, valueAt, type IAssetTarget } from "./assetTargetPath.js";
 
 /**
  * @file Node type `workflow/data/addAsset`: stores files as assets under the job's identity and
- * optionally attaches them to a record's field. The `file` input takes one file or a list of
- * files (e.g. the photos of a Capture photo node).
+ * optionally attaches them to a record's field — or to an asset field inside a document or dynamic
+ * document field, named by a path (assetTargetPath.ts). The `file` input takes one file or a list
+ * of files (e.g. the photos of a Capture photo node).
  */
 
 /** Asset records live in the system assets content collection. */
@@ -34,6 +36,26 @@ const FETCH_TIMEOUT_MS = 60_000;
 /** An already-stored asset: the node links instead of uploading. */
 function isAssetHid(value: unknown): value is string {
     return typeof value === "string" && value.startsWith(`${ASSET_CONTENT_TYPE}.`);
+}
+
+/** The record and asset field the assets go to, with the record read once for every step that needs it. */
+interface ITarget {
+    bundle: string;
+    entity: string;
+    id: string;
+    /** The configured path, for messages. */
+    field: string;
+    path: IAssetTarget;
+    /** The record's stored values (unpopulated, so a nested write puts a block back as it is stored). */
+    record: () => Promise<IValues | undefined>;
+}
+
+/** An entry of an asset field as a read returns it — a hid, or a record carrying one. */
+function assetHidOf(entry: unknown): string | undefined {
+    if (typeof entry === "string") return entry || undefined;
+    if (entry && typeof entry === "object" && "_hid" in entry) return String((entry as { _hid: unknown })._hid);
+    const text = entry ? String(entry) : "";
+    return text.startsWith(`${ASSET_CONTENT_TYPE}.`) ? text : undefined;
 }
 
 /** One stored (or linked) file of the `file` input. */
@@ -84,7 +106,8 @@ export class AddAssetNode extends WorkflowNodeType {
         }),
         field: field("field", "string", "Target field", {
             optional: true,
-            description: "Field name the asset is written to (an asset field, or a multiple of assets)",
+            description: "The record's field the asset is written to (an asset field, or a multiple of assets), by the "
+                + "record's key — or a path into a document or dynamic document field, e.g. specificationValues.files",
         }),
         mode: field("mode", "enumeration", "Write mode", {
             optional: true,
@@ -170,9 +193,14 @@ export class AddAssetNode extends WorkflowNodeType {
         const filenameOverride = files.length === 1 ? optionalString("Add asset node", inputs, "filename") : undefined;
         const tenant = ambientTenant(context);
 
+        // Resolved before anything is stored: a target that leads nowhere fails here instead of
+        // leaving assets behind that no record names.
         const target = typeof targetField === "string" && targetField.length > 0
-            ? this._target(bundle, entity, targetField, inputs)
+            ? await this._target({ bundle, entity, field: targetField, inputs, user, tenant })
             : undefined;
+        if (target && !target.path.multiple && files.length > 1) {
+            throw new Error(`Target field "${target.field}" holds one asset — ${files.length} files cannot go into it`);
+        }
 
         const stored: IStoredFile[] = [];
         for (const file of files) {
@@ -186,7 +214,7 @@ export class AddAssetNode extends WorkflowNodeType {
         const attach = stored.filter((file) => !file.versioned).map((file) => file.assetHid);
         if (target && attach.length > 0) {
             const updated = await this._attach({
-                user, tenant, ...target,
+                user, tenant, target,
                 assetHids: attach,
                 replace: mode === "replace",
             });
@@ -215,7 +243,7 @@ export class AddAssetNode extends WorkflowNodeType {
         filenameOverride: string | undefined;
         assetType: unknown;
         mode: unknown;
-        target: { bundle: string; entity: string; id: string; field: string } | undefined;
+        target: ITarget | undefined;
         user: INodeExecuteArgs["user"];
         tenant: string | undefined;
         jobId: string;
@@ -236,7 +264,7 @@ export class AddAssetNode extends WorkflowNodeType {
         const filename = filenameOverride ?? file.filename;
 
         const versioned = mode === "version" && target
-            ? await this._sameNamedAsset({ user, tenant, ...target, filename })
+            ? await this._sameNamedAsset({ user, tenant, target, filename })
             : undefined;
         if (versioned) {
             // Same document again: new bytes in the SAME asset. The field
@@ -266,17 +294,24 @@ export class AddAssetNode extends WorkflowNodeType {
     }
 
 
-    /** The record and field the asset goes to — config binding plus the `id` input. */
-    private _target(
-        bundle: unknown,
-        entity: unknown,
-        field: string,
-        inputs: Record<string, unknown>,
-    ): { bundle: string; entity: string; id: string; field: string } {
+    /** The record and field the asset goes to — config binding plus the `id` input — resolved on the record. */
+    private async _target(args: {
+        bundle: unknown;
+        entity: unknown;
+        field: string;
+        inputs: Record<string, unknown>;
+        user: INodeExecuteArgs["user"];
+        tenant: string | undefined;
+    }): Promise<ITarget> {
+        const { bundle, entity, field, inputs, user, tenant } = args;
         if (typeof bundle !== "string" || typeof entity !== "string" || !bundle || !entity) {
             throw new Error("Add asset node requires bundle and entity to attach the asset");
         }
-        return { bundle, entity, field, id: requiredString("Add asset node", inputs, "id") };
+        const id = requiredString("Add asset node", inputs, "id");
+        let read: Promise<IValues | undefined> | undefined;
+        const record = () => (read ??= ContentResolver.getInstance().getContentById({ user, bundle, entity, id, tenant }));
+        const path = await resolveAssetTarget({ bundle, entity, path: field, record });
+        return { bundle, entity, id, field, path, record };
     }
 
 
@@ -293,21 +328,15 @@ export class AddAssetNode extends WorkflowNodeType {
      */
     private async _sameNamedAsset(args: {
         user: INodeExecuteArgs["user"];
-        bundle: string;
-        entity: string;
-        id: string;
-        field: string;
+        target: ITarget;
         filename: string;
         tenant?: string;
     }): Promise<string | undefined> {
-        const { user, bundle, entity, id, field: name, filename, tenant } = args;
-        const current = await ContentResolver.getInstance().getContentById({ user, bundle, entity, id, tenant });
-        const held = current?.[name];
+        const { user, target, filename, tenant } = args;
+        const held = valueAt(await target.record(), target.path.segments);
         const entries = Array.isArray(held) ? held : (held ? [held] : []);
         for (const entry of entries) {
-            const hid = typeof entry === "string"
-                ? entry
-                : (entry && typeof entry === "object" && "_hid" in entry ? String((entry as { _hid: unknown })._hid) : undefined);
+            const hid = assetHidOf(entry);
             if (!hid) continue;
             const known = entry && typeof entry === "object" ? (entry as { filename?: unknown }).filename : undefined;
             const record = known === undefined
@@ -425,42 +454,53 @@ export class AddAssetNode extends WorkflowNodeType {
     /**
      * Writes the assets onto the target field through the ContentResolver, so
      * the job's identity, its permissions and the content events apply just
-     * like on the REST path. Append reads the field first: a multiple keeps
-     * what it holds, a single-value field has nothing to append to and
-     * replaces. One asset is written as the plain hid (a single-value field),
-     * several as a list — which a single-value field's validation refuses.
+     * like on the REST path. A multiple gets a list — appended to what it
+     * holds unless replacing — a single asset field the one hid. A field inside
+     * a document is written by putting its top field back with only that entry
+     * changed: an update replaces a document field as a whole.
      */
     private async _attach(args: {
         user: INodeExecuteArgs["user"];
-        bundle: string;
-        entity: string;
-        id: string;
-        field: string;
+        target: ITarget;
         assetHids: string[];
         replace: boolean;
         tenant?: string;
     }): Promise<IValues | undefined> {
-        const { user, bundle, entity, id, field: name, assetHids, replace, tenant } = args;
-        let value: unknown = assetHids.length === 1 ? assetHids[0] : assetHids;
+        const { user, target, assetHids, replace, tenant } = args;
+        const { segments, multiple } = target.path;
 
-        if (!replace) {
-            const current = await ContentResolver.getInstance().getContentById({ user, bundle, entity, id, tenant });
-            const held = current?.[name];
-            if (Array.isArray(held)) {
-                // Hids only: a populated entry would be written back as a
-                // whole record and fail the reference field's validation.
-                const hids = held
-                    .map((entry) => typeof entry === "string"
-                        ? entry
-                        : (entry && typeof entry === "object" && "_hid" in entry ? String((entry as { _hid: unknown })._hid) : undefined))
-                    .filter((entry): entry is string => entry !== undefined && entry.length > 0);
-                value = [...hids, ...assetHids];
+        let value: unknown = assetHids[0];
+        if (multiple) {
+            const held = replace ? undefined : valueAt(await target.record(), segments);
+            // Hids only: a populated entry would be written back as a whole
+            // record and fail the reference field's validation.
+            const hids = Array.isArray(held)
+                ? held.map(assetHidOf).filter((entry): entry is string => entry !== undefined)
+                : [];
+            value = [...hids, ...assetHids];
+        }
+
+        const [top, ...inner] = segments;
+        let content: IValues = { [top]: value } as unknown as IValues;
+        if (inner.length > 0) {
+            const record = await target.record();
+            if (!record) return undefined;
+            const block = (current: unknown): Record<string, unknown> =>
+                current !== null && typeof current === "object" && !Array.isArray(current) ? { ...(current as Record<string, unknown>) } : {};
+            const written = block(record[top]);
+            let level = written;
+            for (const key of inner.slice(0, -1)) {
+                const next = block(level[key]);
+                level[key] = next;
+                level = next;
             }
+            level[inner[inner.length - 1]] = value;
+            content = { [top]: written } as unknown as IValues;
         }
 
         return ContentResolver.getInstance().updateContent({
-            user, bundle, entity, id,
-            content: { [name]: value } as unknown as IValues,
+            user, bundle: target.bundle, entity: target.entity, id: target.id,
+            content,
             tenant,
         });
     }
