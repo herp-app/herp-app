@@ -32,7 +32,7 @@ import EventLogResolver from "./EventLogResolver.js";
 
 /**
  * @file Provider of workflows: CRUD on workflow configurations, the node-type descriptors for the
- * designer (with populated config widgets), and everything gated by the per-workflow execute
+ * designer (with populated config and input widgets), and everything gated by the per-workflow execute
  * permission chain — starting a workflow (manual, menu, mobile and scan triggers; an unknown
  * workflow is a NotFoundError), joining a job's live document and listing the mobile trigger
  * cards of the phone app. The only place that registers execute permissions. Job administration
@@ -190,17 +190,19 @@ class WorkflowResolver {
 
     /**
      * Node type descriptors for the designer palette and forms. The config
-     * schemas are populated like getWorkflowSchema: a `defaultInputWidget`
-     * hid (e.g. the mobile trigger's icon/color) only renders as its widget
-     * once it reaches the web as the widget object carrying `widgetType` —
-     * the workflow designer has no store that could resolve bare hids.
+     * and input schemas are populated like getWorkflowSchema: a
+     * `defaultInputWidget` hid (e.g. the mobile trigger's icon/color, an app
+     * node's multiline prompt input) only renders as its widget once it
+     * reaches the web as the widget object carrying `widgetType` — the
+     * workflow designer has no store that could resolve bare hids.
      */
     public async getNodeTypes(user: User): Promise<IListResponse<INodeTypeDescriptor>> {
         await this._checkConfig(user, "read");
-        const data = await Promise.all(NodeTypeService.getInstance().getNodeTypeDescriptors().map(async descriptor =>
-            descriptor.configurationSchema
-                ? { ...descriptor, configurationSchema: await populateSchemaWidgets(descriptor.configurationSchema) }
-                : descriptor));
+        const data = await Promise.all(NodeTypeService.getInstance().getNodeTypeDescriptors().map(async descriptor => ({
+            ...descriptor,
+            ...(descriptor.configurationSchema && { configurationSchema: await populateSchemaWidgets(descriptor.configurationSchema) }),
+            ...(descriptor.inputSchema && { inputSchema: await populateSchemaWidgets(descriptor.inputSchema) }),
+        })));
         return { data, length: data.length };
     }
 
