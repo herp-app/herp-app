@@ -7,12 +7,15 @@ import type { IValues } from '../fields/BaseCollection.js';
 import type Field from '../fields/Field.js';
 import FieldService from '../fields/FieldService.js';
 import Resolver from '../resolver/Resolver.js';
+import SystemLogMessageService from '../systemLogMessages/SystemLogMessageService.js';
+import HerpId from '../utils/idProvider/IdProvider.js';
 import ConfigurationService from './ConfigurationService.js';
 import ConfigurationReloadService from './ConfigurationReloadService.js';
 
 /**
  * @file Unit tests of ConfigurationReloadService: after a reload the Resolver answers with the
- * rebuilt configurations, not with the ones it cached before.
+ * rebuilt configurations, not with the ones it cached before, and a content schema that does not
+ * build is reported in the system log.
  */
 
 describe('ConfigurationReloadService', () => {
@@ -85,5 +88,47 @@ describe('ConfigurationReloadService', () => {
         expect(FieldService.getInstance().getFieldById(fieldHid)?.values.label).toBe('New label');
         expect((await Resolver.resolve('Field', fieldHid)).values.label).toBe('New label');
         expect(labelInContentSchema()).toBe('New label');
+    });
+
+    // An app install ends in a reload. An entity it delivered whose content schema does not build
+    // used to be reported on the console only; every read of it then failed with "Schema ... does
+    // not exist", and the system log had nothing on the cause.
+    describe('a content schema that does not build', () => {
+        const messages = (): Array<string> => logSpy.mock.calls.map(([entry]) => entry.message);
+        let logSpy: jest.SpiedFunction<SystemLogMessageService['log']>;
+
+        beforeEach(() => {
+            logSpy = jest.spyOn(SystemLogMessageService.getInstance(), 'log');
+            spies.push(logSpy);
+        });
+
+        it('is reported in the system log for an entity that arrived with the reload', async () => {
+            const arrived = ConfigurationGenerator.entities.entity({ numberOfFields: 0, bundle: bundle._hid.toString() });
+            (arrived.fields as Record<string, unknown>).ghost = new HerpId('Field__string').toString();
+            // Into the file snapshot directly: addConfiguration is for the boot, the reload reads this.
+            test.configurations.push(arrived as unknown as IValues);
+            try {
+                await ConfigurationReloadService.getInstance().reload();
+
+                expect(messages()).toContainEqual(expect.stringContaining(`The entity "${arrived.name}" has no valid content schema:`));
+            } finally {
+                test.configurations.splice(test.configurations.findIndex((item) => item._hid === arrived._hid), 1);
+            }
+        });
+
+        it('keeps the schema an entity had, and the log says so', async () => {
+            const stored = test.configurations.find((item) => item._hid === entity._hid);
+            if (!stored) throw new Error('The entity fixture is missing');
+            const fields = stored.fields as Record<string, unknown>;
+            fields.ghost = new HerpId('Field__string').toString();
+            try {
+                await ConfigurationReloadService.getInstance().reload();
+
+                expect(messages()).toContainEqual(expect.stringContaining(`The content schema of the entity "${entity.name}" could not be rebuilt and stays as it was:`));
+                expect(ContentService.getInstance().getContentSchemaByName(bundle.name, entity.name)).toBeDefined();
+            } finally {
+                delete fields.ghost;
+            }
+        });
     });
 });

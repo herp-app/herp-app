@@ -13,7 +13,7 @@ import EntityService from "../entities/EntityService.js";
 import Resolver from "../resolver/Resolver.js";
 import { populateByLevel } from "../schemas/SchemaUtils.js";
 import Filter from "../filters/Filter.js";
-import { consoleLog, isOfType } from "../utils/helper.js";
+import { isOfType } from "../utils/helper.js";
 import EventLogService from "../eventLogs/EventLogService.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import Content  from "./Content.js";
@@ -65,17 +65,7 @@ class ContentService {
                 const bundle = await Resolver.resolve("Bundle", entity.bundle);
                 return { schema: new ContentSchema(populatedEntity.fields, bundle.name, entity.name), bundleName: bundle.name };
             } catch (e) {
-                // The entity stays registered but has no content schema — every
-                // later read fails with "Schema ... does not exist", so make the
-                // cause visible where an operator looks, not only on the console.
-                SystemLogMessageService.getInstance().log({
-                    message: `The entity "${entity.name}" has no valid content schema: ${e instanceof Error ? e.message : String(e)}`,
-                    variant: "error",
-                    source: "server",
-                    category: "administration",
-                    readableOnUi: false,
-                    details: e instanceof Error ? e.stack : undefined,
-                });
+                this._reportInvalidSchema(entity.name, e);
                 return undefined;
             }
         });
@@ -116,7 +106,10 @@ class ContentService {
             try {
                 await this.refreshSchema(bundleName, entity.name);
             } catch (e) {
-                consoleLog('This Content is not valid', e);
+                // A reload runs after an app install or a configuration change: the entity it fails
+                // for is usually the one that just arrived, and nothing else would say so.
+                const kept = this._contentSchemas.some((schema) => schema.bundle === bundleName && schema.entity === entity.name);
+                this._reportInvalidSchema(entity.name, e, kept);
             }
         }
 
@@ -170,6 +163,27 @@ class ContentService {
             newSchema,
             this._storageOptions(bundleName, entityName),
         );
+    }
+
+    /**
+     * An entity whose content schema does not build stays registered without one: every later read
+     * fails with "Schema ... does not exist", far from the cause. The cause goes where an operator
+     * looks, the system log, not only to the console — at boot and on a reload alike.
+     *
+     * @param kept a reload that fails leaves the schema the entity had before in place
+     */
+    private _reportInvalidSchema(entityName: string, e: unknown, kept = false): void {
+        const outcome = kept
+            ? `The content schema of the entity "${entityName}" could not be rebuilt and stays as it was`
+            : `The entity "${entityName}" has no valid content schema`;
+        SystemLogMessageService.getInstance().log({
+            message: `${outcome}: ${e instanceof Error ? e.message : String(e)}`,
+            variant: "error",
+            source: "server",
+            category: "administration",
+            readableOnUi: false,
+            details: e instanceof Error ? e.stack : undefined,
+        });
     }
 
     /**
