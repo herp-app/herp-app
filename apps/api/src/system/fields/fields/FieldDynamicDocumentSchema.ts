@@ -17,6 +17,11 @@ import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 import { getHid } from "../../utils/helper.js";
 
+/**
+ * @file The definition half of the dynamic-document field pair: a schema authored on a record,
+ * each entry checked against its field type's definition schema.
+ */
+
 export interface IFieldDynamicDocumentSchema extends OverrideKeys<IFieldDynamicDocumentSchemaBase, {
     bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
@@ -349,9 +354,12 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
                 const joiFieldValidation = fieldSchema.schemaRaw.validate(stripped);
                 if (joiFieldValidation.error) {
                     const errorDetails = joiFieldValidation.error.details[0];
+                    // A custom rule carries its text in the context; Joi's own errors (a required
+                    // setting such as an asset field's asset type) only in the detail itself.
+                    const contextMessage: unknown = errorDetails.context?.message;
                     throw new ValidationError({
                         path: [...this._path, fieldName, ...errorDetails.path.map(item => item.toString())],
-                        message: errorDetails.context.message,
+                        message: typeof contextMessage === "string" ? contextMessage : errorDetails.message,
                         type: ValidationErrorType.required,
                         schemaName: this.name,
                     });

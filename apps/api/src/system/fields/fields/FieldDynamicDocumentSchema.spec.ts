@@ -13,6 +13,11 @@ jest.unstable_mockModule('../../utils/idProvider/IdProvider', () => {
 const { default: FieldDynamicDocumentSchema } = await import("./FieldDynamicDocumentSchema.js");
 const { ValidationMode } = await import("../../schemas/ISchema.js");
 
+/**
+ * @file Unit tests of FieldDynamicDocumentSchema: which entries a record-authored schema accepts,
+ * inheritance, updates, embedded widgets, and errors that name what an entry lacks.
+ */
+
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 function makeField(options?: Record<string, unknown>, inheritFrom?: { referenceField: string; schemaField: string }) {
@@ -305,6 +310,16 @@ describe("FieldDynamicDocumentSchema", () => {
         const field = makeField();
 
         expect(() => field.validate(CREATE, { broken: null })).toThrow(/not a field definition/);
+    });
+
+
+    // Joi's own errors carry their text in the detail, not in its context: the entry's message
+    // read "undefined for field [printFile.assetType]".
+    it("names the setting an entry lacks", () => {
+        const field = makeField();
+
+        expect(() => field.validate(CREATE, { printFile: entry("asset") })).toThrow(/"Asset type" is required/);
+        expect(() => field.validate(CREATE, { printFile: entry("asset", { assetType: "AssetType.6b0000000000000000000121" }) })).not.toThrow();
     });
 
 

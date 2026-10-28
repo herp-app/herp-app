@@ -12,6 +12,10 @@ import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
 
+/**
+ * @file The asset field type: a file slot holding one Asset hid, typed by the AssetType it accepts.
+ */
+
 /** Asset records live in the system assets content collection. */
 const ASSET_CONTENT_TYPE = "Content__system__assets";
 
@@ -44,10 +48,15 @@ export default class FieldAsset extends Field {
         .keys({
             _hid: Joi.string().default(() => new HerpId("Field__asset").toString()),
             fieldType: Joi.string().valid('asset').required(),
-            assetType: Joi.string().label("Asset type").meta({
-                fieldType: "reference",
-                reference: { type: "AssetType" },
-            }),
+            // Required: the upload widget stores a file under this type. Without one the field used to
+            // load and then break its entity's content schema — as the item of a multiple field its
+            // definition re-validates with an empty type, far from the field that lacks it.
+            assetType: Joi.string().required().label("Asset type")
+                .description("The kind of file this slot takes — an upload is stored as this asset type and checked against its allowed files.")
+                .meta({
+                    fieldType: "reference",
+                    reference: { type: "AssetType" },
+                }),
         })
         .id('FieldAsset');
 
@@ -55,7 +64,7 @@ export default class FieldAsset extends Field {
 
     constructor(field: IFieldAsset) {
         super(field, FieldAsset.schema);
-        this._assetType = String(field.assetType ?? "");
+        this._assetType = String(field.assetType);
     }
 
     /** The AssetType hid this slot accepts. */
