@@ -4,18 +4,19 @@ import type { IMailAsset } from "../template/images.js";
 import { currentTenant } from "herp-connect";
 
 /**
- * @file The herp side of the mail service: this app's own records (templates,
- * mailboxes, mails, threads) and the asset bytes a mail inlines or attaches.
- * Deliberately the only thing it reads: the record a mail is about arrives as
- * a node input from the workflow's fetch node, so the app needs no permission
- * on anyone's business data.
+ * @file The herp side of the mail service: this app's own records (send
+ * accounts, templates, mailboxes, mails, threads) and the asset bytes a mail
+ * inlines or attaches. Deliberately the only thing it reads: the record a
+ * mail is about arrives as a node input from the workflow's fetch node, so
+ * the app needs no permission on anyone's business data.
  *
  * Inside a workflow node every call goes to the job's tenant without being
- * told (the SDK runs the node in it). The preview route names its tenant
- * itself. A template is selected by KEY and falls back to the default
- * tenant's, so one shared template stays possible — its images, uploaded in
- * the default tenant, are read there next; a mailbox never falls back — it
- * belongs to one tenant, and a fallback would send as another tenant's sender.
+ * told (the SDK runs the node in it); the watcher runs each mailbox in the
+ * mailbox's tenant the same way. The preview route names its tenant itself.
+ * A template is selected by KEY and falls back to the default tenant's, so
+ * one shared template stays possible — its images, uploaded in the default
+ * tenant, are read there next; a mailbox never falls back — it belongs to one
+ * tenant, and a fallback would send as another tenant's sender.
  */
 
 /** Read options of a tenant-scoped read; `null` reads the installation's default tenant on purpose. */
@@ -29,6 +30,7 @@ export interface IMailContentClient {
     listRaw<T extends IValues>(bundle: string, entity: string, params?: RestApiQueryString, options?: IReadOptions): Promise<IListResponse<T>>;
     createRaw<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: IReadOptions): Promise<T>;
     updateRaw<T extends IValues>(id: string, content: Partial<T>, options?: IReadOptions): Promise<T>;
+    deleteRaw<T extends IValues>(id: string, options?: IReadOptions): Promise<T>;
 }
 
 /** The slices of herp-connect's REST client this source needs. */
@@ -43,24 +45,58 @@ export interface ITemplateRef {
     hid?: string;
 }
 
-export type SmtpSecurity = "starttls" | "tls" | "none";
+export type MailSecurity = "starttls" | "tls" | "none";
 
-/** A mailbox as the sender reads it. */
+/** A login to a mail server — SMTP for a send account, IMAP for a mailbox. */
+export interface IServerLogin {
+    host: string;
+    port?: number;
+    security: MailSecurity;
+    user?: string;
+    password?: string;
+}
+
+/** The SMTP account mailboxes send with. */
+export interface ISendAccount {
+    hid: string;
+    name: string;
+    smtp: IServerLogin;
+}
+
+/** Where reading a mailbox's server stopped — the `mailboxSync` document. */
+export interface IMailboxSync {
+    inboxUidValidity?: string;
+    inboxLastUid?: number;
+    sentFolder?: string;
+    sentUidValidity?: string;
+    sentLastUid?: number;
+    lastSyncAt?: string;
+    lastError?: string;
+}
+
+/** The sync state as it is written: every entry named, a cleared one as `null` (left out, it would keep its value). */
+export type IMailboxSyncWrite = { [K in keyof IMailboxSync]-?: IMailboxSync[K] | null };
+
+/** A mailbox: the address mails go out from and come in at. */
 export interface IMailbox {
     hid: string;
     key: string;
     address: string;
     senderName?: string;
-    smtp: {
-        host: string;
-        port?: number;
-        security: SmtpSecurity;
-        user?: string;
-        password?: string;
-    };
+    active: boolean;
+    /** The send account's hid; a mailbox without one only receives. */
+    sendAccount?: string;
+    /** Put the mails herp sends into the Sent folder. */
+    saveToSent: boolean;
+    /** The IMAP login; a mailbox without an IMAP host only sends. */
+    imap?: IServerLogin;
+    receive: boolean;
+    sync: IMailboxSync;
+    /** The tenant the record belongs to. */
+    tenant?: string;
 }
 
-/** What sending reads of an existing mail: the threading headers, its thread and its state. */
+/** What sending and receiving read of an existing mail: its headers, its place and its state. */
 export interface IMailRecord {
     hid: string;
     messageId?: string;
@@ -68,6 +104,11 @@ export interface IMailRecord {
     references: string[];
     subject?: string;
     thread?: string;
+    parent?: string;
+    mailbox?: string;
+    direction?: "in" | "out";
+    date?: string;
+    imapKey?: string;
     status?: "sending" | "sent" | "failed";
     /** The record's raw values — a reply's template reads them as scope `parent`. */
     values: IValues;
@@ -95,6 +136,13 @@ const TEMPLATE_ACTIVE = "templateActive";
 /** Fields of `mailbox`. */
 const MAILBOX_KEY = "mailboxKey";
 const MAILBOX_ACTIVE = "mailboxActive";
+const MAILBOX_RECEIVE = "mailboxReceive";
+
+/** Records a query hands back at most — mailboxes of a tenant, mails of a thread, tenants. */
+const LIST_LIMIT = 1000;
+
+/** Message-IDs per lookup: a GET carries its filter in the query string, which servers cap. */
+const IDS_PER_QUERY = 25;
 
 function text(value: unknown): string | undefined {
     return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
@@ -102,6 +150,10 @@ function text(value: unknown): string | undefined {
 
 function texts(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string" && entry.length > 0) : [];
+}
+
+function numberOf(value: unknown): number | undefined {
+    return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
 /** A reference field's value as a hid — populated or not. */
@@ -114,8 +166,48 @@ function hidOf(value: unknown): string | undefined {
     return undefined;
 }
 
-function securityOf(value: unknown): SmtpSecurity {
-    return value === "tls" || value === "none" ? value : "starttls";
+function securityOf(value: unknown, fallback: MailSecurity): MailSecurity {
+    return value === "tls" || value === "starttls" || value === "none" ? value : fallback;
+}
+
+/** A password as stored: kept as it is, spaces included. */
+function passwordOf(value: unknown): string | undefined {
+    return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+/** The mailbox a record describes. */
+export function readMailbox(record: IValues): IMailbox {
+    const imapHost = text(record.mailboxImapHost);
+    const sync = record.mailboxSync && typeof record.mailboxSync === "object" ? record.mailboxSync as Record<string, unknown> : {};
+    return {
+        hid: String(record._hid),
+        key: text(record[MAILBOX_KEY]) ?? "",
+        address: (text(record.mailboxAddress) ?? "").toLowerCase(),
+        senderName: text(record.mailboxSenderName),
+        active: record[MAILBOX_ACTIVE] !== false,
+        sendAccount: hidOf(record.mailboxSendAccount),
+        saveToSent: record.mailboxSaveToSent !== false,
+        ...(imapHost ? {
+            imap: {
+                host: imapHost,
+                port: numberOf(record.mailboxImapPort),
+                security: securityOf(record.mailboxImapSecurity, "tls"),
+                user: text(record.mailboxUser),
+                password: passwordOf(record.mailboxPassword),
+            },
+        } : {}),
+        receive: record[MAILBOX_RECEIVE] === true,
+        sync: {
+            inboxUidValidity: text(sync.inboxUidValidity),
+            inboxLastUid: numberOf(sync.inboxLastUid),
+            sentFolder: text(sync.sentFolder),
+            sentUidValidity: text(sync.sentUidValidity),
+            sentLastUid: numberOf(sync.sentLastUid),
+            lastSyncAt: text(sync.lastSyncAt),
+            lastError: text(sync.lastError),
+        },
+        tenant: hidOf(record.tenant),
+    };
 }
 
 function assetId(hid: string): string {
@@ -138,6 +230,7 @@ function readTemplate(value: unknown): IMailTemplate | undefined {
 
 export function readMailRecord(values: IValues): IMailRecord {
     const status = values.mailStatus;
+    const direction = values.mailDirection;
     return {
         hid: String(values._hid),
         messageId: text(values.mailMessageId),
@@ -145,9 +238,25 @@ export function readMailRecord(values: IValues): IMailRecord {
         references: texts(values.mailReferences),
         subject: text(values.mailSubject),
         thread: hidOf(values.mailThread),
+        parent: hidOf(values.mailParent),
+        mailbox: hidOf(values.mailMailbox),
+        direction: direction === "in" || direction === "out" ? direction : undefined,
+        date: text(values.mailDate),
+        imapKey: text(values.mailImapKey),
         status: status === "sending" || status === "sent" || status === "failed" ? status : undefined,
         values,
     };
+}
+
+/** The HTTP status of a failed herp-connect call (an axios error), if it has one. */
+export function statusOf(error: unknown): number | undefined {
+    const status = (error as { response?: { status?: unknown } } | undefined)?.response?.status;
+    return typeof status === "number" ? status : undefined;
+}
+
+/** A list filter on field values, as the core's list endpoint reads it. */
+function where(fields: Record<string, Record<string, unknown>>, limit: number): RestApiQueryString {
+    return { filter: JSON.stringify({ fields }), limit };
 }
 
 export class HerpMailSource {
@@ -171,46 +280,131 @@ export class HerpMailSource {
 
     /** The active mailbox of `key` in the job's tenant. Two of one key would make the sender a guess. */
     public async mailbox(key: string): Promise<IMailbox> {
-        const found = await this._content.listRaw(BUNDLE, "mailbox", {
-            filter: JSON.stringify({ fields: { [MAILBOX_KEY]: { $eq: key }, [MAILBOX_ACTIVE]: { $ne: false } } }),
-            limit: 2,
-        });
+        const found = await this._content.listRaw(BUNDLE, "mailbox", where({ [MAILBOX_KEY]: { $eq: key }, [MAILBOX_ACTIVE]: { $ne: false } }, 2));
         if (found.data.length > 1) throw new Error(`Mailbox key "${key}" is ambiguous in this tenant`);
         const record = found.data[0];
-        const address = text(record?.mailboxAddress);
-        const host = text(record?.mailboxSmtpHost);
-        if (!record || !address || !host) throw new Error(`No active mailbox "${key}" in this tenant`);
-        const port = record.mailboxSmtpPort;
+        const mailbox = record ? readMailbox(record) : undefined;
+        if (!mailbox || mailbox.address.length === 0) throw new Error(`No active mailbox "${key}" in this tenant`);
+        return mailbox;
+    }
+
+    /** A mailbox by hid in a tenant; undefined once it is gone. Any other failure is thrown — herp being
+     *  away for a moment is no reason to stop watching a mailbox. */
+    public async mailboxByHid(hid: string, tenant?: string | null): Promise<IMailbox | undefined> {
+        try {
+            const record = await this._content.getRaw<IValues>(hid, undefined, { tenant });
+            return record?._hid ? readMailbox(record) : undefined;
+        } catch (e) {
+            if (statusOf(e) === 404) return undefined;
+            throw e;
+        }
+    }
+
+    /** The mailboxes of a tenant that receive: active, "Receive" on, an IMAP host named. */
+    public async receivingMailboxes(tenant: string | null): Promise<IMailbox[]> {
+        const found = await this._content.listRaw<IValues>(BUNDLE, "mailbox", where({ [MAILBOX_RECEIVE]: { $eq: true }, [MAILBOX_ACTIVE]: { $ne: false } }, LIST_LIMIT), { tenant });
+        return found.data.map(readMailbox).filter((mailbox) => mailbox.imap !== undefined && mailbox.address.length > 0);
+    }
+
+    /** Every tenant of the installation, by hid — mailboxes are read tenant by tenant. */
+    public async tenants(): Promise<string[]> {
+        const found = await this._content.listRaw<IValues>("system", "tenants", { limit: LIST_LIMIT }, { tenant: null });
+        return found.data.map((record) => String(record._hid));
+    }
+
+    /** Where reading a mailbox stopped, written after a sync — the document as a whole. */
+    public async saveSync(mailbox: IMailbox, sync: IMailboxSyncWrite): Promise<void> {
+        await this._content.updateRaw<IValues>(mailbox.hid, { mailboxSync: sync }, { tenant: mailbox.tenant });
+    }
+
+    /**
+     * The send account a mailbox names; a mailbox without one cannot send. Send accounts belong to no
+     * tenant (one serves every mailbox), so the read works from any tenant's work.
+     */
+    public async sendAccount(mailbox: IMailbox): Promise<ISendAccount> {
+        if (!mailbox.sendAccount) throw new Error(`Mailbox "${mailbox.key}" has no send account; pick one on the mailbox`);
+        let record: IValues | undefined;
+        try {
+            record = await this._content.getRaw<IValues>(mailbox.sendAccount);
+        } catch (e) {
+            throw new Error(`The send account of mailbox "${mailbox.key}" could not be read: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        // A deleted record is still read by its hid: removing an account has to stop its use.
+        if (!record?._hid || record.deleted === true) throw new Error(`The send account of mailbox "${mailbox.key}" was deleted; pick another one on the mailbox`);
+        const host = text(record.sendAccountHost);
+        if (!host) throw new Error(`The send account of mailbox "${mailbox.key}" names no SMTP host`);
         return {
             hid: String(record._hid),
-            key,
-            address: address.toLowerCase(),
-            senderName: text(record.mailboxSenderName),
+            name: text(record.sendAccountName) ?? mailbox.sendAccount,
             smtp: {
                 host,
-                port: typeof port === "number" && Number.isFinite(port) ? port : undefined,
-                security: securityOf(record.mailboxSmtpSecurity),
-                user: text(record.mailboxUser),
-                password: typeof record.mailboxPassword === "string" && record.mailboxPassword.length > 0 ? record.mailboxPassword : undefined,
+                port: numberOf(record.sendAccountPort),
+                security: securityOf(record.sendAccountSecurity, "starttls"),
+                user: text(record.sendAccountUser),
+                password: passwordOf(record.sendAccountPassword),
             },
         };
     }
 
     /** A mail this one answers; it has to be one of this app's mails. */
-    public async mail(hid: string): Promise<IMailRecord> {
+    public async mail(hid: string, tenant?: string | null): Promise<IMailRecord> {
         if (!hid.startsWith(MAIL_PREFIX)) throw new Error(`${hid} is no e-mail`);
-        const values = await this._content.getRaw<IValues>(hid);
+        const values = await this._content.getRaw<IValues>(hid, undefined, { tenant });
         if (!values?._hid) throw new Error(`The e-mail ${hid} could not be read`);
         return readMailRecord(values);
     }
 
     /** The outgoing mail a mailbox already holds under a Message-ID — a re-run after a reclaim. */
     public async outgoing(messageId: string, mailbox: string): Promise<IMailRecord | undefined> {
-        const found = await this._content.listRaw<IValues>(BUNDLE, "mail", {
-            filter: JSON.stringify({ fields: { mailMessageId: { $eq: messageId }, mailDirection: { $eq: "out" }, mailMailbox: { $eq: mailbox } } }),
-            limit: 1,
-        });
+        const found = await this._content.listRaw<IValues>(BUNDLE, "mail", where({ mailMessageId: { $eq: messageId }, mailDirection: { $eq: "out" }, mailMailbox: { $eq: mailbox } }, 1));
         return found.data[0] ? readMailRecord(found.data[0]) : undefined;
+    }
+
+    /** The mails of the tenant under any of these Message-IDs, from every mailbox — asked in slices,
+     *  so the filter stays well inside a request line however many ids there are. */
+    public async mailsByMessageIds(messageIds: string[]): Promise<IMailRecord[]> {
+        const found: IMailRecord[] = [];
+        for (let start = 0; start < messageIds.length; start += IDS_PER_QUERY) {
+            const slice = messageIds.slice(start, start + IDS_PER_QUERY);
+            const page = await this._content.listRaw<IValues>(BUNDLE, "mail", where({ mailMessageId: { $in: slice } }, LIST_LIMIT));
+            found.push(...page.data.map(readMailRecord));
+        }
+        return found;
+    }
+
+    /** The mail stored for one place on the server. */
+    public async mailByImapKey(imapKey: string): Promise<IMailRecord | undefined> {
+        const found = await this._content.listRaw<IValues>(BUNDLE, "mail", where({ mailImapKey: { $eq: imapKey } }, 1));
+        return found.data[0] ? readMailRecord(found.data[0]) : undefined;
+    }
+
+    /** Mails that answer `messageId` — the replies that arrived before it did, and the ones already linked. */
+    public async repliesTo(messageId: string): Promise<IMailRecord[]> {
+        const found = await this._content.listRaw<IValues>(BUNDLE, "mail", where({ mailInReplyTo: { $eq: messageId } }, LIST_LIMIT));
+        return found.data.map(readMailRecord);
+    }
+
+    /** Mails that name `messageId` among their References. */
+    public async referencing(messageId: string): Promise<IMailRecord[]> {
+        const found = await this._content.listRaw<IValues>(BUNDLE, "mail", where({ mailReferences: { $in: [messageId] } }, LIST_LIMIT));
+        return found.data.map(readMailRecord);
+    }
+
+    /** The mails of a conversation. */
+    public async mailsOfThread(thread: string): Promise<IMailRecord[]> {
+        const found = await this._content.listRaw<IValues>(BUNDLE, "mail", where({ mailThread: { $eq: thread } }, LIST_LIMIT));
+        return found.data.map(readMailRecord);
+    }
+
+    /** A conversation's dates, to widen them for a mail that joins it. */
+    public async threadDates(thread: string): Promise<{ first?: string; last?: string }> {
+        const values = await this._content.getRaw<IValues>(thread).catch(() => undefined);
+        return { first: text(values?.threadFirstDate), last: text(values?.threadLastDate) };
+    }
+
+    /** A conversation whose mails all moved into another one. */
+    public async deleteThread(thread: string): Promise<void> {
+        await this._content.deleteRaw<IValues>(thread);
     }
 
     /**

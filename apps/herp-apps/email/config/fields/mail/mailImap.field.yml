@@ -1,0 +1,45 @@
+# Where a received mail lives on the IMAP server: its folder, the folder's UIDVALIDITY and its UID.
+# The app loads the attachments from there when they are asked for — they are not copied into herp.
+# The key joins the four parts with the mailbox and is unique, so a sync that runs twice (a restart, or
+# the second container of an app update) stores a mail once. Empty on mails herp sent and did not put
+# into a Sent folder.
+---
+_hid: Field__string.6ae1b245c540b1a539f3ce29
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailImapFolder
+label: IMAP folder
+description: The folder the mail was read from
+optional: true
+
+---
+_hid: Field__string.6ae1b2455fc1dc7826b607ac
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailImapUidValidity
+label: IMAP UIDVALIDITY
+description: The folder generation the UID belongs to
+optional: true
+
+---
+_hid: Field__number.6ae1b245a091894e74729a00
+type: field
+fieldType: number
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailImapUid
+label: IMAP UID
+description: The mail's UID in its folder
+optional: true
+
+---
+_hid: Field__string.6ae1b245cc9908b5eb691b2b
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailImapKey
+label: IMAP key
+description: Mailbox, folder, UIDVALIDITY and UID in one — a mail is stored once per place on the server
+optional: true
+unique: true

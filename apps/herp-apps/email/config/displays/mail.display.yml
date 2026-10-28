@@ -59,4 +59,8 @@ layouts:
       - slotId: main
         element:
           field:
+            fieldReference: Field__string.6ae1b2464dc6cac9574e04f9
+      - slotId: main
+        element:
+          field:
             fieldReference: Field__enumeration.6adbdc4c9b8f7f2d697e4ac7

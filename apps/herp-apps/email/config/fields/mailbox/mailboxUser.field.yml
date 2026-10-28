@@ -4,5 +4,5 @@ fieldType: string
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailboxUser
 label: User
-description: The SMTP login; empty sends without authentication.
+description: The IMAP login the inbox and the Sent folder are read with.
 optional: true

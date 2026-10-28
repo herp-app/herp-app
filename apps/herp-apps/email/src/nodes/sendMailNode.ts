@@ -5,8 +5,8 @@ import type { MailService } from "../mails/mailService.js";
 
 /**
  * @file The workflow node "Send e-mail": renders a template with the record
- * the workflow fetched, stores the mail as a Mail record and submits it over a
- * mailbox's SMTP. Field contracts, input normalization (recipients stay with
+ * the workflow fetched, stores the mail as a Mail record and submits it over
+ * the SMTP of the mailbox's send account. Field contracts, input normalization (recipients stay with
  * the service, overrides, scopes, attachments here) and the execute handler;
  * rendering and sending are the MailService's job.
  */

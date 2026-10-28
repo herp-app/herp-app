@@ -5,13 +5,27 @@ type: menu
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailboxes
 label: Mailboxes
-tooltip: The addresses mails are sent from and the SMTP accounts they go out through
+tooltip: The addresses mails are sent from and received at
 icon: inbox
 parent: Menu.6adbdc511080fd044f084bb7
 weight: 0
 action:
   _hid: Field_block_619f681c87672b759323153f_link.6adbdc52cbc990592de7f041
   link: View.6adbdc50ca40d4fb08124555
+
+---
+_hid: Menu.6ae1b24461ee3bd96643d2f6
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: show_mailbox
+label: Show
+icon: remove_red_eye
+parent: Menu.6adbdc52bc86fec3ea6d9811
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/mailboxName;defaultValue:Mailbox)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6ae1b244dd1c7c9d1b914901
+  display: Display.6ae1b244116d72467973ceb0
 
 ---
 _hid: Menu.6adbdc538733f9131b96c436

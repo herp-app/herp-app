@@ -1,0 +1,9 @@
+_hid: Field__boolean.6ae1b2420a63acf5a090f6aa
+type: field
+fieldType: boolean
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSaveToSent
+label: Save sent mails
+optional: false
+defaultValue: true
+description: Puts the mails herp sends into the Sent folder. Turn it off for Gmail and Microsoft 365, which do that themselves.

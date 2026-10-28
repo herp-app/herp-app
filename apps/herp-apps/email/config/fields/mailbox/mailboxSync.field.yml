@@ -1,0 +1,88 @@
+# Where reading the server stopped, per folder — written by the app after every sync, never by hand.
+# The mailbox form leaves it out, so saving the form cannot put an older state back; the mailbox
+# display shows it. A UIDVALIDITY is a 64-bit number on the wire, hence a string.
+---
+_hid: Field__document.6ae1b24286f8463b2af1085f
+type: field
+fieldType: document
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSync
+label: Sync state
+description: Where the app stopped reading the server, and its last error
+optional: true
+fields:
+  inboxUidValidity: Field__string.6ae1b2429f11ccab77f56f2d
+  inboxLastUid: Field__number.6ae1b2425ead17405e0fcc17
+  sentFolder: Field__string.6ae1b242401a2a0fad02d48c
+  sentUidValidity: Field__string.6ae1b2434bf8b67d96404137
+  sentLastUid: Field__number.6ae1b24389ec805cff337ada
+  lastSyncAt: Field__date.6ae1b243bdb6bf93e5285788
+  lastError: Field__string.6ae1b24438cd752ca60716fd
+
+---
+_hid: Field__string.6ae1b2429f11ccab77f56f2d
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSyncInboxUidValidity
+label: Inbox UIDVALIDITY
+description: The inbox generation the last UID belongs to; when the server changes it, the inbox is read again.
+optional: true
+
+---
+_hid: Field__number.6ae1b2425ead17405e0fcc17
+type: field
+fieldType: number
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSyncInboxLastUid
+label: Inbox last UID
+description: The highest inbox UID stored in herp
+optional: true
+
+---
+_hid: Field__string.6ae1b242401a2a0fad02d48c
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSyncSentFolder
+label: Sent folder
+description: The folder the server marks as Sent, as found on the last sync
+optional: true
+
+---
+_hid: Field__string.6ae1b2434bf8b67d96404137
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSyncSentUidValidity
+label: Sent UIDVALIDITY
+optional: true
+
+---
+_hid: Field__number.6ae1b24389ec805cff337ada
+type: field
+fieldType: number
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSyncSentLastUid
+label: Sent last UID
+description: The highest Sent-folder UID stored in herp
+optional: true
+
+---
+_hid: Field__date.6ae1b243bdb6bf93e5285788
+type: field
+fieldType: date
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSyncLastSyncAt
+label: Last sync
+optional: true
+
+---
+_hid: Field__string.6ae1b24438cd752ca60716fd
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSyncLastError
+label: Last error
+description: Why the last connection or sync failed; empty after a sync that worked
+optional: true

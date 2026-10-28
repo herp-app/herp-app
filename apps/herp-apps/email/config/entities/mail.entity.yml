@@ -34,3 +34,8 @@ fields:
   mailAssignment: Field__enumeration.6adbdc4c9b8f7f2d697e4ac7
   mailStatus: Field__enumeration.6adbdc4c0335f279f97724e9
   mailSendResult: Field__string.6adbdc4d378617937ed25883
+  mailAttachmentNames: Field__string.6ae1b2464dc6cac9574e04f9
+  mailImapFolder: Field__string.6ae1b245c540b1a539f3ce29
+  mailImapUidValidity: Field__string.6ae1b2455fc1dc7826b607ac
+  mailImapUid: Field__number.6ae1b245a091894e74729a00
+  mailImapKey: Field__string.6ae1b245cc9908b5eb691b2b

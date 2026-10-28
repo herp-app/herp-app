@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import type { MailComposerOptions, SMTPTransportOptions } from "nodemailer";
-import type { IMailTransport } from "./mailService.js";
+import type { IMailTransport, ISentFolder } from "./mailService.js";
+import type { IMailbox } from "./herpSource.js";
 import type { IMailTemplate } from "../template/types.js";
 import { runInTenant } from "herp-connect";
 import { HerpMailSource } from "./herpSource.js";
@@ -9,9 +10,10 @@ import { FakeHerp } from "../testing/fakeHerp.js";
 
 /**
  * @file Specs of sending one mail end to end against an in-memory herp and a
- * recording transport: stored before it goes out, threaded as a reply, sent
- * once however often the node runs, failed with the server's reason — and the
- * preview with its images inlined.
+ * recording transport: sent over the mailbox's send account, stored before it
+ * goes out, threaded as a reply, sent once however often the node runs, failed
+ * with the server's reason, copied into the Sent folder as the bytes that went
+ * out — and the preview with its images inlined.
  */
 
 const TENANT = "Content__system__tenants.6adbdd2b3c4f5a6b7c8d9e0f";
@@ -27,33 +29,58 @@ const offerMail: IMailTemplate = {
     ],
 };
 
+/** The bytes the recording transport says went out. */
+const RAW = Buffer.from("Message-ID: <x@his-print.de>\r\n\r\nHallo");
+
 /** A recording transport; `fail` makes the next send fail like an SMTP server refusing. */
-function transport(fail?: { code: string; responseCode: number; response: string }) {
+function transport(fail?: { code: string; responseCode: number; response: string } | Error) {
     const sent: Array<{ options: SMTPTransportOptions; message: MailComposerOptions }> = [];
     const send: IMailTransport = {
         async send(options, message) {
             sent.push({ options, message });
             await new Promise((resolve) => setTimeout(resolve, 5));
+            if (fail instanceof Error) throw fail;
             if (fail) throw Object.assign(new Error(fail.response), fail);
-            return { accepted: ["kunde@example.org"], rejected: [], response: "250 2.0.0 Ok: queued" };
+            return { accepted: ["kunde@example.org"], rejected: [], response: "250 2.0.0 Ok: queued", raw: RAW };
         },
     };
     return { sent, send };
 }
 
-function setup(fail?: Parameters<typeof transport>[0]) {
+/** A recording Sent folder; `refuse` makes the server turn the copy down. */
+function sentFolder(refuse?: string) {
+    const appended: Array<{ mailbox: IMailbox; raw: Buffer }> = [];
+    const folder: ISentFolder = {
+        async append(mailbox, raw) {
+            if (refuse) throw new Error(refuse);
+            appended.push({ mailbox, raw });
+            return { folder: "Sent", uidValidity: "1700000000", uid: 42 };
+        },
+    };
+    return { appended, folder };
+}
+
+function setup(fail?: Parameters<typeof transport>[0], options: { mailbox?: Record<string, unknown>; refuseCopy?: string } = {}) {
     const herp = new FakeHerp();
     herp.add("emailTemplate", { templateKey: "offerMail", templateActive: true, templateDocument: JSON.stringify(offerMail) }, TENANT);
+    const account = herp.add("sendAccount", {
+        sendAccountName: "Company server", sendAccountHost: "mail.his", sendAccountSecurity: "starttls", sendAccountUser: "verkauf", sendAccountPassword: "geheim",
+    }, TENANT);
     const mailbox = herp.add("mailbox", {
         mailboxKey: "sales", mailboxActive: true, mailboxAddress: "Verkauf@his-print.de", mailboxSenderName: "HIS Verkauf",
-        mailboxSmtpHost: "mail.his", mailboxSmtpSecurity: "starttls", mailboxUser: "verkauf", mailboxPassword: "geheim",
+        mailboxSendAccount: account, mailboxSaveToSent: true,
+        ...options.mailbox,
     }, TENANT);
     herp.assets.set("logo", { filename: "logo.png", mimeType: "image/png", data: Buffer.from("PNG") });
     herp.assets.set("offer", { filename: "Angebot A-1.pdf", mimeType: "application/pdf", data: Buffer.from("%PDF") });
     const { sent, send } = transport(fail);
-    const service = new MailService(new HerpMailSource(herp.content, herp.rest), send);
-    return { herp, mailbox, sent, service };
+    const { appended, folder } = sentFolder(options.refuseCopy);
+    const service = new MailService(new HerpMailSource(herp.content, herp.rest), send, undefined, folder);
+    return { herp, account, mailbox, sent, appended, service };
 }
+
+/** A mailbox that also reads its server. */
+const IMAP = { mailboxImapHost: "imap.his", mailboxImapSecurity: "tls", mailboxUser: "verkauf", mailboxPassword: "geheim" };
 
 const request = {
     template: { key: "offerMail" },
@@ -71,14 +98,14 @@ const inJob = <T>(work: () => Promise<T>) => runInTenant(TENANT, work);
 
 describe("MailService.send", () => {
 
-    it("stores the mail, sends it from the mailbox and marks it sent — all in the job's tenant", async () => {
+    it("stores the mail, sends it from the mailbox over its send account and marks it sent — all in the job's tenant", async () => {
         const { herp, mailbox, sent, service } = setup();
 
         const result = await inJob(() => service.send(request));
 
         expect(sent).toHaveLength(1);
         const { options, message } = sent[0]!;
-        expect(options).toMatchObject({ host: "mail.his", auth: { user: "verkauf", pass: "geheim" } });
+        expect(options).toMatchObject({ host: "mail.his", auth: { user: "verkauf", pass: "geheim" }, name: "his-print.de" });
         expect(message).toMatchObject({
             from: { name: "HIS Verkauf", address: "verkauf@his-print.de" },
             to: [{ name: "Max Muster", address: "kunde@example.org" }],
@@ -164,6 +191,20 @@ describe("MailService.send", () => {
         expect(mail?.values).toMatchObject({ mailStatus: "failed", mailSendResult: "EENVELOPE 550 550 5.1.1 User unknown" });
     });
 
+    it("names each address's reason when the server refused the connection on all of them", async () => {
+        // What Node and nodemailer raise when nothing listens on localhost: no message of its own.
+        const refused = Object.assign(new AggregateError([
+            new Error("connect ECONNREFUSED ::1:1025"),
+            new Error("connect ECONNREFUSED 127.0.0.1:1025"),
+        ], ""), { code: "ESOCKET" });
+        const { herp, service } = setup(refused);
+
+        await expect(inJob(() => service.send(request))).rejects.toThrow("Sending failed: ESOCKET connect ECONNREFUSED ::1:1025, connect ECONNREFUSED 127.0.0.1:1025");
+
+        const mail = [...herp.records.values()].find((record) => String(record.values._hid).startsWith("Content__email__mail."));
+        expect(mail?.values).toMatchObject({ mailStatus: "failed", mailSendResult: "ESOCKET connect ECONNREFUSED ::1:1025, connect ECONNREFUSED 127.0.0.1:1025" });
+    });
+
     it("refuses before writing anything: no recipient, an unknown mailbox, missing data, an unreadable attachment", async () => {
         const { herp, sent, service } = setup();
 
@@ -180,7 +221,7 @@ describe("MailService.send", () => {
 
     it("refuses a mailbox key two mailboxes share", async () => {
         const { herp, service } = setup();
-        herp.add("mailbox", { mailboxKey: "sales", mailboxActive: true, mailboxAddress: "b@his-print.de", mailboxSmtpHost: "mail.his" }, TENANT);
+        herp.add("mailbox", { mailboxKey: "sales", mailboxActive: true, mailboxAddress: "b@his-print.de" }, TENANT);
 
         await expect(inJob(() => service.send(request))).rejects.toThrow('Mailbox key "sales" is ambiguous in this tenant');
     });
@@ -192,6 +233,48 @@ describe("MailService.send", () => {
         // A While loop re-run from its first pass after a reclaim: same key, another record.
         await expect(inJob(() => service.send({ ...request, to: "other@example.org" }))).rejects.toThrow(/is no re-run of it/);
         expect(sent).toHaveLength(1);
+    });
+
+    it("refuses a mailbox without a send account before writing anything", async () => {
+        const { herp, sent, service } = setup(undefined, { mailbox: { mailboxSendAccount: undefined } });
+
+        await expect(inJob(() => service.send(request))).rejects.toThrow('Mailbox "sales" has no send account; pick one on the mailbox');
+        expect(sent).toHaveLength(0);
+        expect(herp.writes).toHaveLength(0);
+    });
+
+    it("puts the sent mail into the Sent folder as the bytes that went out, and records where it lies", async () => {
+        const { herp, mailbox, appended, service } = setup(undefined, { mailbox: IMAP });
+
+        const result = await inJob(() => service.send(request));
+
+        expect(appended).toHaveLength(1);
+        expect(appended[0]?.raw).toBe(RAW);
+        expect(herp.get(result.mail)).toMatchObject({
+            mailStatus: "sent", mailImapFolder: "Sent", mailImapUidValidity: "1700000000", mailImapUid: 42,
+            mailImapKey: `${mailbox}/Sent/1700000000/42`,
+        });
+        expect(result.warning).toBeUndefined();
+    });
+
+    it("keeps a mail sent that the Sent folder refused, with a warning", async () => {
+        const { herp, sent, service } = setup(undefined, { mailbox: IMAP, refuseCopy: "NO [OVERQUOTA] Quota exceeded" });
+
+        const result = await inJob(() => service.send(request));
+
+        expect(sent).toHaveLength(1);
+        expect(herp.get(result.mail)?.mailStatus).toBe("sent");
+        expect(result.warning).toBe("The mail went out, but no copy reached the Sent folder: NO [OVERQUOTA] Quota exceeded");
+    });
+
+    it("puts no copy anywhere when the mailbox says so or reads no server", async () => {
+        const off = setup(undefined, { mailbox: { ...IMAP, mailboxSaveToSent: false } });
+        await inJob(() => off.service.send(request));
+        expect(off.appended).toHaveLength(0);
+
+        const sendOnly = setup();
+        await inJob(() => sendOnly.service.send(request));
+        expect(sendOnly.appended).toHaveLength(0);
     });
 
     it("takes the default tenant's template when the job's tenant has none, with its images", async () => {

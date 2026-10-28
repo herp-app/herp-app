@@ -1,0 +1,15 @@
+# App-provided widget type: the attachments of a mail as named chips. The names come from the field;
+# a chip downloads its file from the mail server through this app, so a list of mails costs nothing
+# until somebody opens an attachment.
+_hid: FieldWidgetType.6ae1b2463bf1c7195297c7e6
+type: fieldWidgetType
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailAttachmentList
+label: Mail attachments
+description: Lists a mail's attachments and downloads them from the mail server.
+widgetType: display
+forFieldsOf: Field__string
+source:
+  app: App.6adbdc44cc1c353a41909631
+  entry: widgets/widgets.js
+  export: mailAttachmentList

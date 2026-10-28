@@ -1,0 +1,24 @@
+# The SMTP server mails go out through — one account usually serves every mailbox: a mailbox names
+# only its address and the account it sends with. Not tenant-scoped: the one account of an
+# installation serves the mailboxes of every tenant, and every tenant's mailbox form can pick it.
+_hid: Entity.6ae1b23a720237f12cd96c3a
+type: entity
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: sendAccount
+label: Send account
+description: An SMTP account mails go out through; every mailbox names the one it sends with
+disableVersion: true
+disableTenantScope: true
+defaultReferenceLabel: '{{context(referencedContent:/sendAccountName;defaultValue:-)}}'
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  sendAccountName: Field__string.6ae1b23a0074222db18a0868
+  sendAccountHost: Field__string.6ae1b23b73b1307ab2222be0
+  sendAccountPort: Field__number.6ae1b23b23457d4f314a3193
+  sendAccountSecurity: Field__enumeration.6ae1b23ba66e824924e7b052
+  sendAccountUser: Field__string.6ae1b23cda98854ef4faf1b3
+  sendAccountPassword: Field__string.6ae1b23c07b565f202b77286

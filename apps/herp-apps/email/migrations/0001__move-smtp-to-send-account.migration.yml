@@ -1,0 +1,26 @@
+# 0.2.0 moved the SMTP server off the mailbox into a send account of its own: one account serves
+# every mailbox, and a mailbox names its address, the account it sends with and its IMAP login.
+# Shipped config is merged, never deleted, so the removal travels as a migration. What a mailbox
+# held there is not carried over — create the send account once and pick it on each mailbox.
+#
+# The version places this in the update path: the core applies what lies above the installed
+# version up to the new one. A fresh installation never runs it, there is nothing to remove.
+bundle: email
+version: 0.2.0
+label: Move the SMTP server from the mailbox to the send account
+operations:
+  - action: removeField
+    params:
+      entity: mailbox
+      bundle: email
+      name: mailboxSmtpHost
+  - action: removeField
+    params:
+      entity: mailbox
+      bundle: email
+      name: mailboxSmtpPort
+  - action: removeField
+    params:
+      entity: mailbox
+      bundle: email
+      name: mailboxSmtpSecurity

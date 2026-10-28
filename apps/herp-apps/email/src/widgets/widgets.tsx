@@ -6,3 +6,4 @@
 export { HERP_WIDGET_API_VERSION as widgetApiVersion } from "herp-widget/version";
 export { default as mailPreview } from "./MailPreview.js";
 export { default as mailBody } from "./MailBody.js";
+export { default as mailAttachmentList } from "./MailAttachmentList.js";

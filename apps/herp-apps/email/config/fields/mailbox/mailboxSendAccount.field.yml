@@ -1,0 +1,10 @@
+_hid: Field__reference.6ae1b240815b467a68db2ec1
+type: field
+fieldType: reference
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSendAccount
+label: Send account
+description: The SMTP account this mailbox sends with; without one it only receives.
+optional: true
+reference:
+  type: Content__email__sendAccount
