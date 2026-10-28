@@ -1,5 +1,7 @@
+import type { HerpWidgetRuntime } from "./contract.js";
+
 /**
- * `herp-widget` — what a widget imports.
+ * @file `herp-widget` — what a widget imports.
  *
  * This module has no implementation of its own: the host web app provides every value below at
  * runtime (see `HerpWidgetRuntime`), and the browser resolves the bare `herp-widget` import to the
@@ -8,7 +10,6 @@
  *
  * The declarations here give a widget the types; `lib/index.js` is empty on purpose.
  */
-import type { HerpWidgetRuntime } from "./contract.js";
 
 export type * from "./types.js";
 export type {
@@ -20,6 +21,7 @@ export type {
     OutlinedFieldsetProps,
     SystemLogMessageActions,
     TranslationReplacements,
+    ViewedFile,
 } from "./contract.js";
 export type { AppQueryOptions } from "./runtime/useAppQuery.js";
 
@@ -42,6 +44,7 @@ export declare const T: HerpWidgetRuntime["T"];
 export declare const useSystemLogMessage: HerpWidgetRuntime["useSystemLogMessage"];
 export declare const OutlinedFieldset: HerpWidgetRuntime["OutlinedFieldset"];
 export declare const useOpenRecord: HerpWidgetRuntime["useOpenRecord"];
+export declare const useOpenFile: HerpWidgetRuntime["useOpenFile"];
 
 export declare const createAppApi: HerpWidgetRuntime["createAppApi"];
 export declare const useAppApi: HerpWidgetRuntime["useAppApi"];

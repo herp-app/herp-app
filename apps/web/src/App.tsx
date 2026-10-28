@@ -16,6 +16,7 @@ import CommandPalette from './components/palette/CommandPalette';
 import PaletteTrigger from './components/palette/PaletteTrigger';
 import ModalRoot from './app/modal/ModalRoot';
 import { RecordModalHost } from './components/records/openRecord';
+import { FileViewerHost } from './components/assets/openFile';
 import TaskInboxButton from './components/workflowTasks/TaskInboxButton';
 import WorkflowNavigateSync from './components/workflowNavigation/WorkflowNavigateSync';
 import WorkflowMessageSync from './components/workflowNavigation/WorkflowMessageSync';
@@ -57,6 +58,7 @@ const App = () => {
     <CommandPalette />
     <ModalRoot />
     <RecordModalHost />
+    <FileViewerHost />
     <SystemLogMessagesBar />
   </>)
 }
