@@ -1,0 +1,28 @@
+import HerpApp from "herp-app";
+import { registerAiPromptNode } from "./nodes/aiPromptNode.js";
+import { languageModel } from "./providers/languageModel.js";
+import { loadProvider } from "./providers/providerProfile.js";
+import { generateStructured } from "./structured/generateStructured.js";
+
+/**
+ * @file Entry of the AI app: wires the AI Prompt node to the provider records in herp and to the
+ * model calls, and starts the app.
+ */
+
+// Identity, version, permissions and the folders this app ships are declared in manifest.yml,
+// next to this source and read from the working directory at startup.
+const app = new HerpApp();
+
+// Nodes must exist before the first request: fastify freezes routing once it serves.
+registerAiPromptNode(app, {
+    loadProvider: (hid) => loadProvider(app.connector.content, hid),
+    languageModel,
+    generate: generateStructured,
+});
+
+try {
+    await app.app.start();
+} catch (error) {
+    console.error("ai app failed to start", error);
+    process.exit(1);
+}

@@ -1,0 +1,12 @@
+# Plain text on purpose: the app sends it to the provider, so it has to be able to read it back — a
+# password field keeps only a hash, and a sensitive field is handed out to nobody, the app included.
+# The provider keeps no version history (disableVersion), so a changed key leaves no copy behind.
+# Becomes a secret field once herp has one; the app is not released before.
+_hid: Field__string.6ae1ccbb858a8b1435b58f94
+type: field
+fieldType: string
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: providerApiKey
+label: API key
+description: The provider's access key; empty for a local server without one. It is stored as plain text until herp has a secret field.
+optional: true
