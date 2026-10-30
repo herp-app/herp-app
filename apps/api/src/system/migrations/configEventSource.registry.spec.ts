@@ -1,3 +1,4 @@
+import _ from 'lodash';
 import { CONFIG_TYPES } from 'herp-types';
 import type { IMigrationOperation } from 'herp-types';
 import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
@@ -18,12 +19,11 @@ import { configEvents } from './configEventSource.js';
 const operation = (action: string, params: Record<string, unknown>): IMigrationOperation => ({ action, params } as IMigrationOperation);
 const sourcesOf = (op: IMigrationOperation): Array<Array<string>> => configEvents(op).map((event) => event.source);
 
-const capitalize = (type: string): string => type.charAt(0).toUpperCase() + type.slice(1);
 const COUNTER_HID = fixtureHid('Counter', 'counter');
 
 /** Every action a migration knows: ensure/remove of each migration type and the other instructions. */
 const ACTIONS: Array<string> = [
-    ...CONFIG_TYPES.flatMap((row) => (row.migration ? [`ensure${capitalize(row.type)}`, `remove${capitalize(row.type)}`] : [])),
+    ...CONFIG_TYPES.flatMap((row) => (row.migration ? [`ensure${_.upperFirst(row.type)}`, `remove${_.upperFirst(row.type)}`] : [])),
     'createEntity', 'renameEntity', 'ensureFieldInEntity', 'addField', 'renameField', 'changeFieldType', 'setDefault',
     'script', 'databaseScript',
 ];

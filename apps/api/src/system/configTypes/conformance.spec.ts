@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { hidType } from 'herp-types';
 import TestSetup from '../../../test/TestSetup.js';
 import { SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
@@ -61,7 +62,7 @@ async function expectConforms(descriptor: IConfigTypeDescriptor): Promise<void> 
         throw new Error(`"${descriptor.type}" is resolvable but RESOLVABLE_FIXTURES holds no document of it`);
     }
     const hid = String(fixture._hid);
-    expect([descriptor.type, hid.split('.')[0]]).toEqual([descriptor.type, descriptor.prefix]);
+    expect([descriptor.type, hidType(hid)]).toEqual([descriptor.type, descriptor.prefix]);
 
     const schemaClass = registry.schemaClassOf(descriptor.type);
     const schema = SchemaService.getInstance().getSchemaGeneric(descriptor.type);

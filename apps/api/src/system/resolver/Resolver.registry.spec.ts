@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { hidHex } from 'herp-types';
 import TestSetup from '../../../test/TestSetup.js';
 import { SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
@@ -30,7 +31,8 @@ import Resolver from './Resolver.js';
  * that is not linkable keeps the switch. The empty registry's dispatch is the safety net's
  * (`__safety__/resolverDispatch.spec.ts`). The built-in AppInstance (B8a) end to end over the real
  * AppService: resolveServer answers the live instance of a loaded app, every time anew, resolve
- * refuses it, and no forged prime stands in for it.
+ * refuses it, and no forged prime stands in for it. An id without a dot is read as its whole type,
+ * by the server gate and for a primed value too (BH: `typeOfHidOrType`, as `split('.')[0]` did).
  */
 
 const TIMELINE = fixtureHid('Timeline', 'timeline');
@@ -113,8 +115,8 @@ describe('Resolver with registered config types (B2b)', () => {
         it('matches a registered prefix in any letter case, as the switch does, and hands the hid on as given', async () => {
             const getById = lookup((hid) => fake(hid));
             await register(viewDescriptor, { linkable: true, getById });
-            const lower = VIEW.replace('View.', 'view.');
-            const upper = VIEW.replace('View.', 'VIEW.');
+            const lower = `view.${hidHex(VIEW)}`;
+            const upper = `VIEW.${hidHex(VIEW)}`;
 
             expect(await Resolver.resolve('View', lower)).toEqual(fake(lower));
             expect(await Resolver.resolve('View', upper)).toEqual(fake(upper));
@@ -146,6 +148,20 @@ describe('Resolver with registered config types (B2b)', () => {
             expect(timeline.schema === SchemaService.getInstance().getSchema('timeline')).toBe(true);
             expect(timeline.values.name).toBe('parcelFeed');
             expect(getById).not.toHaveBeenCalled();
+        });
+
+        it('reads an id without a dot as its whole type, also for a primed value (BH)', async () => {
+            const getById = lookup(() => undefined);
+            await register(timelineDescriptor, { linkable: true, getById });
+
+            Resolver.primeRaw('Timeline', TIMELINE_VALUES);
+            expect((await Resolver.resolve('BaseCollection', 'Timeline')).values.name).toBe('parcelFeed');
+            Resolver.clearCache();
+            await Resolver.primeCache('Timeline', TIMELINE_VALUES);
+            expect((await Resolver.resolve('BaseCollection', 'Timeline')).values.name).toBe('parcelFeed');
+            Resolver.clearCache();
+            await expect(Resolver.resolve('BaseCollection', 'Timeline')).rejects.toThrow('Resolver: timeline Timeline could not be resolved');
+            expect(getById.mock.calls).toEqual([['Timeline']]);
         });
 
         it('populate puts the resolved document into the output', async () => {
@@ -187,7 +203,7 @@ describe('Resolver with registered config types (B2b)', () => {
         it('cache false holds for a hid in any letter case, as the type is matched', async () => {
             const getById = lookup((hid) => fake(hid));
             await register(timelineDescriptor, { linkable: true, cache: false, getById });
-            const lower = TIMELINE.replace('Timeline.', 'timeline.');
+            const lower = `timeline.${hidHex(TIMELINE)}`;
 
             await Resolver.primeCache(lower, stored(TIMELINE_VALUES));
             await Resolver.resolve('BaseCollection', lower);
@@ -214,12 +230,23 @@ describe('Resolver with registered config types (B2b)', () => {
         it('resolve refuses it exactly like an unknown prefix, in any letter case, without asking the owner', async () => {
             const getById = lookup((hid) => fake(hid));
             await register(timelineDescriptor, { linkable: 'server', getById });
-            const lower = TIMELINE.replace('Timeline.', 'timeline.');
+            const lower = `timeline.${hidHex(TIMELINE)}`;
 
             await expect(Resolver.resolve('BaseCollection', TIMELINE)).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${TIMELINE}"`);
             await expect(Resolver.resolve('BaseCollection', lower)).rejects.toThrow(`Resolver: unknown type prefix "timeline" for hid "${lower}"`);
             expect(await Resolver.resolveOptional('BaseCollection', TIMELINE)).toBeUndefined();
             expect(getById).not.toHaveBeenCalled();
+        });
+
+        it('reads an id without a dot as its whole type: resolve refuses a bare "Timeline", resolveServer reads it (BH)', async () => {
+            const getById = lookup((hid) => fake(hid));
+            await register(timelineDescriptor, { linkable: 'server', getById });
+
+            await expect(Resolver.resolve('BaseCollection', 'Timeline')).rejects.toThrow('Resolver: unknown type prefix "Timeline" for hid "Timeline"');
+            expect(await Resolver.resolveOptional('BaseCollection', 'timeline')).toBeUndefined();
+            expect(getById).not.toHaveBeenCalled();
+            expect(await Resolver.resolveServer('BaseCollection', 'Timeline')).toEqual(fake('Timeline'));
+            expect(getById.mock.calls).toEqual([['Timeline']]);
         });
 
         it('the refusal is the unknown-prefix error character for character', async () => {
@@ -252,7 +279,7 @@ describe('Resolver with registered config types (B2b)', () => {
             await register(timelineDescriptor, { linkable: 'server', getById: lookup(() => undefined) });
 
             expect(await Resolver.resolveServer('View', VIEW)).toEqual(fake(VIEW));
-            await expect(Resolver.resolveServer('BaseCollection', `Nothing.${VIEW.split('.')[1]}`)).rejects.toThrow('Resolver: unknown type prefix "Nothing"');
+            await expect(Resolver.resolveServer('BaseCollection', `Nothing.${hidHex(VIEW)}`)).rejects.toThrow('Resolver: unknown type prefix "Nothing"');
             expect(getById.mock.calls).toEqual([[VIEW]]);
         });
 
@@ -260,7 +287,7 @@ describe('Resolver with registered config types (B2b)', () => {
             const getById = lookup((hid) => (hid === TIMELINE ? stored(TIMELINE_VALUES) : undefined));
             await register(timelineDescriptor, { linkable: 'server', cache: true, getById });
             const forged = { ...TIMELINE_VALUES, label: 'Forged' };
-            const foreign = `Foreign.${VIEW.split('.')[1]}`;
+            const foreign = `Foreign.${hidHex(VIEW)}`;
 
             Resolver.primeRaw(TIMELINE, forged);
             await Resolver.primeCache(TIMELINE, forged);
@@ -383,7 +410,7 @@ describe('Resolver with registered config types (B2b)', () => {
 
         it('no prime stands in for it: forged plain values, a built instance or a forged schema name', async () => {
             const forged = { _hid: INSTANCE, type: 'appInstance', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', app: APP, host: 'forged.example', port: 443 };
-            const foreign = `Foreign.${VIEW.split('.')[1]}`;
+            const foreign = `Foreign.${hidHex(VIEW)}`;
             Resolver.primeRaw(INSTANCE, forged);
             await Resolver.primeCache(INSTANCE, forged);
             await Resolver.primeCache(INSTANCE, stored(forged));

@@ -1,4 +1,6 @@
+import _ from 'lodash';
 import type { ConfigLinkable, IMigrationOperationParams, MigrationAction } from 'herp-types';
+import { typeFamilyOf, typeOfHidOrType } from 'herp-types';
 import type BaseCollection from '../fields/BaseCollection.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import type SchemaBase from '../schemas/SchemaBase.js';
@@ -16,20 +18,6 @@ import { reloadSlots, type IReloadStep, type IReloadedSlot } from './lifecycle.j
  * Import-light (pure descriptors, the ConfigStore; schemas and services are loaded lazily), so the
  * capture and the migration adapter can ask it without pulling in the system graph.
  */
-
-function capitalize(text: string): string {
-    return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-function lowerFirst(text: string): string {
-    return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
-/** The prefix of a hid (`Field__string.<hex>` → `Field__string`), or the prefix itself. */
-function prefixOf(hidOrPrefix: string): string {
-    const dot = hidOrPrefix.indexOf('.');
-    return dot < 0 ? hidOrPrefix : hidOrPrefix.slice(0, dot);
-}
 
 
 class ConfigTypeRegistry {
@@ -76,16 +64,16 @@ class ConfigTypeRegistry {
 
     /** The type a hid or prefix belongs to; `Field__<x>` reaches a `prefixFamily` type registered as `Field`. */
     public byPrefix(hidOrPrefix: string): IConfigTypeDescriptor | undefined {
-        const prefix = prefixOf(hidOrPrefix);
+        const prefix = typeOfHidOrType(hidOrPrefix);
         const exact = this._byPrefix.get(prefix);
         if (exact) {
             return exact;
         }
-        const separator = prefix.indexOf('__');
-        if (separator <= 0) {
+        const familyPrefix = typeFamilyOf(prefix);
+        if (familyPrefix === undefined) {
             return undefined;
         }
-        const family = this._byPrefix.get(prefix.slice(0, separator));
+        const family = this._byPrefix.get(familyPrefix);
         return family?.prefixFamily ? family : undefined;
     }
 
@@ -94,7 +82,7 @@ class ConfigTypeRegistry {
      * (`entity.<hex>` is an Entity), a prefix family's member (`Field__<x>`) only as written.
      */
     public byPrefixIgnoringCase(hidOrPrefix: string): IConfigTypeDescriptor | undefined {
-        return this.byPrefix(hidOrPrefix) ?? this._byLowerPrefix.get(prefixOf(hidOrPrefix).toLowerCase());
+        return this.byPrefix(hidOrPrefix) ?? this._byLowerPrefix.get(typeOfHidOrType(hidOrPrefix).toLowerCase());
     }
 
     public list(): ReadonlyArray<IConfigTypeDescriptor> {
@@ -110,7 +98,7 @@ class ConfigTypeRegistry {
         if (!match) {
             return undefined;
         }
-        const descriptor = this._byType.get(lowerFirst(match[2]));
+        const descriptor = this._byType.get(_.lowerFirst(match[2]));
         if (!descriptor || descriptor.persistence.kind !== 'migration') {
             return undefined;
         }
@@ -123,8 +111,8 @@ class ConfigTypeRegistry {
         for (const descriptor of this._byType.values()) {
             if (descriptor.persistence.kind === 'migration') {
                 // A migration type's row has `migration: true`, so both are ConfigMigrationActions.
-                actions.add(`ensure${capitalize(descriptor.type)}` as MigrationAction);
-                actions.add(`remove${capitalize(descriptor.type)}` as MigrationAction);
+                actions.add(`ensure${_.upperFirst(descriptor.type)}` as MigrationAction);
+                actions.add(`remove${_.upperFirst(descriptor.type)}` as MigrationAction);
             }
         }
         return actions;
@@ -274,7 +262,7 @@ class ConfigTypeRegistry {
         const entries: Array<{ type: string; action: MigrationAction; order: number }> = [];
         for (const descriptor of this._byType.values()) {
             if (typeof descriptor.capture === 'object' && descriptor.persistence.kind === 'migration') {
-                entries.push({ type: descriptor.type, action: `ensure${capitalize(descriptor.type)}` as MigrationAction, order: descriptor.capture.order });
+                entries.push({ type: descriptor.type, action: `ensure${_.upperFirst(descriptor.type)}` as MigrationAction, order: descriptor.capture.order });
             }
         }
         return entries.sort((a, b) => a.order - b.order);

@@ -1,7 +1,8 @@
 /**
- * @file The hid itself: the branded `Hid<T>` type, the hid shape (`<Type>.<24 hex>`) as regexes, and
- * the readers of a hid string (is it one, its type, its hex id part, the type of a hid or a bare type
- * name). Dependency-free, so every entry of herp-types (including `herp-types/mobile`) can load it.
+ * @file The hid itself: the branded `Hid<T>` type, the hid shape (`<Type>.<24 hex>`) as regexes, the
+ * readers of a hid string (is it one, its type, its hex id part, the type of a hid or a bare type
+ * name) and of a type (its family, the segment before `TYPE_SEPARATOR`). Dependency-free, so every
+ * entry of herp-types (including `herp-types/mobile`) can load it.
  */
 
 /**
@@ -109,4 +110,23 @@ export function typeOfHidOrType(value: Hid | string): string {
  */
 export function isHidOfType<T extends string>(hid: unknown, type: T): hid is Hid<T> {
     return typeof hid === "string" && hidType(hid) === type;
+}
+
+
+/**
+ * The separator between the segments of a type: `Field__string` (family `Field`, member `string`),
+ * `Content__<bundle>__<entity>`. Content types reuse it as `CONTENT_TYPE_SEPARATOR`.
+ */
+export const TYPE_SEPARATOR = "__";
+
+
+/**
+ * The family of a type: the segment before the first `TYPE_SEPARATOR` when it is non-empty.
+ * `"Field__string"` → `"Field"`, `"Content__a__b"` → `"Content"`; undefined for a type without the
+ * separator (`"Entity"`) or with nothing before it (`"__x"`). Takes a type, not a hid — read the
+ * hid's type first (`typeOfHidOrType`).
+ */
+export function typeFamilyOf(type: string): string | undefined {
+    const separator = type.indexOf(TYPE_SEPARATOR);
+    return separator > 0 ? type.slice(0, separator) : undefined;
 }

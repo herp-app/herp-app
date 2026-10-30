@@ -1,3 +1,4 @@
+import _ from 'lodash';
 import { CONFIG_TYPES } from 'herp-types';
 import type {
     ConfigCapture, ConfigChangeKind, ConfigLinkable, ConfigTypeName, IConfigTypeInfo, IMigrationOperationParams,
@@ -144,10 +145,6 @@ export function configTypeInfo(type: ConfigTypeName): IConfigTypeInfo {
     return info;
 }
 
-function lowerFirst(text: string): string {
-    return text.charAt(0).toLowerCase() + text.slice(1);
-}
-
 function checkMigrationPersistence(type: string, info: IConfigTypeInfo, persistence: IMigrationPersistence): void {
     const fail = (message: string): never => {
         throw new Error(`defineConfigType("${type}"): ${message}`);
@@ -200,7 +197,7 @@ function checkMigrationPersistence(type: string, info: IConfigTypeInfo, persiste
 export function defineConfigType<B extends BaseCollection>(definition: IConfigTypeDefinition<B>): IConfigTypeDescriptor<B> {
     const { info, persistence } = definition;
     const type = info.type;
-    if (type !== lowerFirst(info.prefix)) {
+    if (type !== _.lowerFirst(info.prefix)) {
         throw new Error(`defineConfigType("${type}"): the type must be the lower camel case of its prefix "${info.prefix}"`);
     }
     if (info.migration !== (persistence.kind === 'migration')) {

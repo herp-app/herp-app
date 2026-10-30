@@ -1,5 +1,6 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
+import _ from 'lodash';
 import type { IMigrationOperation } from 'herp-types';
 import FileAdapter from '../../src/adapters/FileAdapter.js';
 import type { ConfigOperationContext } from '../../src/system/migrations/configOperations/types.js';
@@ -30,7 +31,7 @@ const SKIPPED_TYPES = new Set(['list', 'untranslated']);
 
 /** The paired types by their `ensure<Type>` / `remove<Type>` actions: the legacy pairs and the counter's reference. */
 const PAIR_BY_ACTION = new Map<string, ILegacyPair>([...LEGACY_PAIRS, counterReferencePair].flatMap((pair) => {
-    const name = pair.descriptor.type.charAt(0).toUpperCase() + pair.descriptor.type.slice(1);
+    const name = _.upperFirst(pair.descriptor.type);
     return [[`ensure${name}`, pair], [`remove${name}`, pair]];
 }));
 

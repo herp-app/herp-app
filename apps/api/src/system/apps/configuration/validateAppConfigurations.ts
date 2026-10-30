@@ -1,5 +1,6 @@
+import _ from 'lodash';
 import type { IAppInstallationData, IValues } from 'herp-types';
-import { CONFIG_TYPES, isHid } from 'herp-types';
+import { CONFIG_TYPES, isHid, isHidOfType } from 'herp-types';
 import SchemaService from '../../schemas/SchemaService.js';
 import FieldService from '../../fields/FieldService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
@@ -42,8 +43,7 @@ function notShippableTypes(): ReadonlySet<string> {
  * `AppInstance` builds through the schema of `appInstance` and is refused like one.
  */
 function schemaTypeOf(configuration: ServiceConfiguration): string {
-    const type = String(configuration.type ?? '');
-    return type.charAt(0).toLocaleLowerCase() + type.slice(1);
+    return _.lowerFirst(String(configuration.type ?? ''));
 }
 
 /**
@@ -302,7 +302,7 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
     const isKnown = (hid: string): boolean => {
         if (delivered.has(hid)) return true;
         if (SystemConfigurationService.getInstance().hasHid(hid)) return true;
-        if (hid.startsWith('FieldWidgetType.')) {
+        if (isHidOfType(hid, 'FieldWidgetType')) {
             try {
                 return FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid) !== undefined;
             } catch {

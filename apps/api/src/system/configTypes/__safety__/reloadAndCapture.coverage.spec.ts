@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import * as Fs from 'fs';
 import * as Path from 'path';
 import { fileURLToPath } from 'node:url';
+import _ from 'lodash';
 import { CONFIG_TYPES } from 'herp-types';
 import type { IMigrationOperation, MigrationAction } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
@@ -528,7 +529,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
         const MIGRATION_TYPES = CONFIG_TYPES.flatMap((row) => (row.migration ? [row.type] : []));
         // Counter (BQ3) is captured through the registry alone: it has no legacy row to pin.
         const POSITIONS = CONFIG_TYPES.flatMap((row) => (typeof row.capture === 'object' && row.type !== 'counter' ? [{ type: row.type, order: row.capture.order }] : []));
-        const ensureOf = (type: string): string => `ensure${type.charAt(0).toUpperCase()}${type.slice(1)}`;
+        const ensureOf = (type: string): string => `ensure${_.upperFirst(type)}`;
 
         afterEach(() => {
             registry.resetForTests();

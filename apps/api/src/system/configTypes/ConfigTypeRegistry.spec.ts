@@ -1,4 +1,6 @@
 import { jest } from '@jest/globals';
+import _ from 'lodash';
+import { CONFIG_TYPES } from 'herp-types';
 import type { IConfigTypeInfo } from 'herp-types';
 import type BaseCollection from '../fields/BaseCollection.js';
 import type { IValues } from '../fields/BaseCollection.js';
@@ -24,7 +26,8 @@ import { reloadSlots } from './lifecycle.js';
  * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, the
  * names holding state of a globally named type from its runtime (Counter's draws, BQ3b; a runtime without it throws), capture
  * entries in order, the DAO store of a dao type, and `resetForTests`
- * (a built-in type keeps the schema class it had loaded, a probe does not).
+ * (a built-in type keeps the schema class it had loaded, a probe does not). The hid and type-name
+ * readers it takes from the herp-types hid module and lodash read as its former local helpers (BH).
  */
 
 const HEX = '6ae0c03022deadc225d9a689';
@@ -208,6 +211,62 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.byPrefix(`Timeline__x.${HEX}`)).toBeUndefined();
         expect(registry.byPrefix(`Layout.${HEX}`)).toBeUndefined();
         expect(registry.byPrefix('__x')).toBeUndefined();
+    });
+
+    it('reads a hid prefix and its family as its former local helpers did (BH)', () => {
+        registry.resetForTests([timelineDescriptor, layoutEmbeddedDescriptor, fieldFamily]);
+        const byPrefix = new Map(registry.list().map((descriptor) => [descriptor.prefix, descriptor]));
+        const byLowerPrefix = new Map(registry.list().map((descriptor) => [descriptor.prefix.toLowerCase(), descriptor]));
+        // byPrefix / byPrefixIgnoringCase up to BQ3b: prefixOf by indexOf('.'), the family by indexOf('__').
+        const prefixBefore = (hidOrPrefix: string): string => {
+            const dot = hidOrPrefix.indexOf('.');
+            return dot < 0 ? hidOrPrefix : hidOrPrefix.slice(0, dot);
+        };
+        const before = (hidOrPrefix: string): IConfigTypeDescriptor | undefined => {
+            const prefix = prefixBefore(hidOrPrefix);
+            const exact = byPrefix.get(prefix);
+            if (exact) {
+                return exact;
+            }
+            const separator = prefix.indexOf('__');
+            if (separator <= 0) {
+                return undefined;
+            }
+            const family = byPrefix.get(prefix.slice(0, separator));
+            return family?.prefixFamily ? family : undefined;
+        };
+        const values = [
+            'Timeline', `Timeline.${HEX}`, 'timeline', `TIMELINE.${HEX}`, 'LayoutEmbedded', 'LayoutEmbedded__x', 'Timeline__x',
+            'Field', `Field.${HEX}`, 'Field__string', `Field__string.${HEX}`, 'Field__', 'Field___x', 'field__x', `Field__a.b__c`,
+            '_Field__x', '__x', '___', '__', '', '.', `.${HEX}`, `.Field__x`, 'Item.', 'a__b.c', 'View', `View.${HEX}`,
+        ];
+        const now = values.map((value) => [value, registry.byPrefix(value)?.type, registry.byPrefixIgnoringCase(value)?.type]);
+        const then = values.map((value) => [value, before(value)?.type, (before(value) ?? byLowerPrefix.get(prefixBefore(value).toLowerCase()))?.type]);
+        expect(now).toEqual(then);
+        expect(now.filter(([, exact]) => exact !== undefined).length).toBe(10);
+    });
+
+    it('names every config type through lodash as its former local helpers did (BH)', () => {
+        // The first-letter helpers of ConfigTypeRegistry, defineConfigType, validateAppConfigurations,
+        // SchemaService, the Resolver and configEventSource up to BQ3b.
+        const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+        const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
+        const localeLowerFirst = (text: string): string => text.charAt(0).toLocaleLowerCase() + text.slice(1);
+        const names = [...new Set([
+            ...CONFIG_TYPES.flatMap((row) => [row.type, row.prefix]),
+            ...BUILT_IN_CONFIG_TYPES.flatMap((descriptor) => [descriptor.type, descriptor.prefix]),
+            '',
+        ])];
+        for (const name of names) {
+            expect([name, _.upperFirst(name), _.lowerFirst(name), _.lowerFirst(name)]).toEqual([name, capitalize(name), lowerFirst(name), localeLowerFirst(name)]);
+        }
+        registry.resetForTests();
+        for (const descriptor of registry.list()) {
+            if (descriptor.persistence.kind === 'migration') {
+                expect(registry.operationFor(`ensure${capitalize(descriptor.type)}`)).toEqual({ descriptor, verb: 'ensure' });
+                expect(registry.operationFor(`remove${capitalize(descriptor.type)}`)).toEqual({ descriptor, verb: 'remove' });
+            }
+        }
     });
 
     it('claims ensure / remove of its migration types only', () => {

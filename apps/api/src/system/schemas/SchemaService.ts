@@ -1,3 +1,4 @@
+import _ from "lodash";
 import AssetTypeSchema from "../assetTypes/AssetTypeSchema.js";
 import BundleSchema from "../bundles/BundleSchema.js";
 import ContextSchema from "../contexts/ContextSchema.js";
@@ -106,7 +107,7 @@ class SchemaService {
      * @returns 
      */
     public getSchema<T extends keyof SchemaRegistry>(type: T): SchemaRegistry[T] {
-        const t = type.charAt(0).toLocaleLowerCase() + type.slice(1);
+        const t: string = _.lowerFirst(type);
         const registered = ConfigTypeRegistry.getInstance().schemaClassOf(t);
         if (registered) {
             let schema = this._registeredSchemas.get(t);

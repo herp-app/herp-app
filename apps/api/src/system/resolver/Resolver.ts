@@ -1,4 +1,6 @@
+import _ from "lodash";
 import type { Hid } from "herp-types";
+import { typeOfHidOrType } from "herp-types";
 import type BaseCollection from "../fields/BaseCollection.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
@@ -302,7 +304,7 @@ class ResolverImpl {
             return schema;
         }
         const SchemaService = await import("../schemas/SchemaService.js");
-        const lowered = t.charAt(0).toLowerCase() + t.slice(1);
+        const lowered = _.lowerFirst(t);
         const schema = SchemaService.default.getInstance().getSchema(lowered as never) as SchemaBase | undefined;
         if (!schema) throw new Error(`Resolver: unknown type "${t}"`);
         return schema;
@@ -318,7 +320,7 @@ class ResolverImpl {
      */
     public async resolve<T extends keyof ResolverOutputs>(type: T, hid: Hid<T> | string): Promise<ResolverOutputs[T]["value"]> {
         const id = String(hid);
-        const typePrefix = id.split(".")[0];
+        const typePrefix = typeOfHidOrType(id);
         if (isServerOnlyType(typePrefix)) throw unknownTypePrefix(typePrefix, id);
         return this._resolve(type, id);
     }
@@ -353,7 +355,7 @@ class ResolverImpl {
         const pending = this._pendingRaw.get(id);
         if (pending) {
             this._pendingRaw.delete(id);
-            const schema = await this.getSchema((pending.schemaName ?? id.split(".")[0]) as keyof ResolverOutputs);
+            const schema = await this.getSchema((pending.schemaName ?? typeOfHidOrType(id)) as keyof ResolverOutputs);
             try {
                 const built = schema.build(pending.raw, undefined, { validationMode: ValidationMode.read });
                 if (this._isCurrent(id, snapshot)) this._cache.set(id, built);
@@ -363,7 +365,7 @@ class ResolverImpl {
             }
         }
 
-        const typePrefix = id.split(".")[0];
+        const typePrefix = typeOfHidOrType(id);
         let loaded: BaseCollection;
 
         if (typePrefix.startsWith("Content__")) {
@@ -440,7 +442,7 @@ class ResolverImpl {
         if (isAuthoritativeSystemType(id, schemaName)) return;
 
         const snapshot = this._snapshot(id);
-        const typePrefix = schemaName ?? id.split(".")[0];
+        const typePrefix = schemaName ?? typeOfHidOrType(id);
         const schema = await this.getSchema(typePrefix as keyof ResolverOutputs);
         // While the schema loaded, a write may have outdated `raw`, or a resolve cached the record.
         if (!this._isCurrent(id, snapshot) || this._cache.has(id)) return;

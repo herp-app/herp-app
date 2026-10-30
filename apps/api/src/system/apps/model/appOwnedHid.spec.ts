@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { isHid } from 'herp-types';
+import { hidHex, hidPattern, isHid } from 'herp-types';
 import { appOwnedHid } from './appOwnedHid.js';
 
 /**
@@ -15,11 +15,6 @@ function settingsFieldHidScheme(appHid: string, path: string): string {
     return `Field.${createHash('sha256').update(`${appHid}\u0000${path}`).digest('hex').slice(0, 24)}`;
 }
 
-/** The 24 hex characters of a hid. */
-function hexOf(hid: string): string {
-    return hid.slice(hid.indexOf('.') + 1);
-}
-
 
 describe('appOwnedHid', () => {
 
@@ -33,12 +28,12 @@ describe('appOwnedHid', () => {
     it('is a hid of its type, the same on every call', () => {
         const hid = appOwnedHid('AppInstance', APP_HID);
         expect(isHid(hid)).toBe(true);
-        expect(hid).toMatch(/^AppInstance\.[0-9a-f]{24}$/);
+        expect(hid).toMatch(hidPattern('AppInstance'));
         expect(appOwnedHid('AppInstance', APP_HID)).toBe(hid);
     });
 
     it('differs per type and per app', () => {
-        const hexes = [APP_HID, OTHER_APP_HID].flatMap((app) => [hexOf(appOwnedHid('AppInstance', app)), hexOf(appOwnedHid('AppSettings', app))]);
+        const hexes = [APP_HID, OTHER_APP_HID].flatMap((app) => [hidHex(appOwnedHid('AppInstance', app)), hidHex(appOwnedHid('AppSettings', app))]);
         expect(new Set(hexes).size).toBe(4);
     });
 
@@ -47,11 +42,11 @@ describe('appOwnedHid', () => {
     it('never shares its hex with a setting field of any app', () => {
         for (const app of [APP_HID, OTHER_APP_HID]) {
             for (const type of ['AppInstance', 'AppSettings'] as const) {
-                const owned = hexOf(appOwnedHid(type, app));
+                const owned = hidHex(appOwnedHid(type, app));
                 for (const path of [type, `herp:${type}`, app, 'url', '']) {
-                    expect(hexOf(settingsFieldHidScheme(app, path))).not.toBe(owned);
+                    expect(hidHex(settingsFieldHidScheme(app, path))).not.toBe(owned);
                 }
-                expect(hexOf(settingsFieldHidScheme(`herp:${type}`, app))).toBe(owned);
+                expect(hidHex(settingsFieldHidScheme(`herp:${type}`, app))).toBe(owned);
                 expect(isHid(`herp:${type}`)).toBe(false);
             }
         }

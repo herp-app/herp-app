@@ -1,3 +1,4 @@
+import _ from 'lodash';
 import type { IMigrationOperation } from 'herp-types';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 
@@ -104,7 +105,7 @@ export function configEvents(operation: IMigrationOperation): Array<IConfigEvent
     }
 
     const derived = operation.action.replace(/^(ensure|remove|create|add|rename|change|set)/, '');
-    const type = derived ? derived.charAt(0).toLowerCase() + derived.slice(1) : '';
+    const type = _.lowerFirst(derived);
     if (!type || type === operation.action) {
         // The verb carried no type — `script`, `databaseScript` and the other data-tier operations.
         return [];

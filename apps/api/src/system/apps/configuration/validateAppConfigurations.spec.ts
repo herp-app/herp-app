@@ -1,8 +1,10 @@
 import { jest } from '@jest/globals';
 import type { IAppInstallationData, IConfigTypeInfo, IValues } from 'herp-types';
+import { hidPattern } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
 import { fixtureHid } from '../../../../test/configSafetyNet/configTree.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
 import { defineConfigType } from '../../configTypes/defineConfigType.js';
 import CounterService from '../../counters/CounterService.js';
@@ -14,7 +16,8 @@ import { validateAppConfigurations } from './validateAppConfigurations.js';
 /**
  * @file Specs for validateAppConfigurations with app-provided field widget types: a widget delivered
  * next to its type validates, the type leaves no trace in the registry, unknown types and entries that
- * escape the app UI root are named instead of throwing. And with app-delivered counters (Q3, BQ3): a
+ * escape the app UI root are named instead of throwing, a widget pointing at a built-in type only
+ * FieldWidgetTypeService knows is no dangling reference (BH). And with app-delivered counters (Q3, BQ3): a
  * counter builds through CounterSchema (before, an unknown configuration type), a bare one too, an
  * invalid one is named, and — counter names being global — a name another bundle's counter holds, or
  * one the delivery defines twice, is refused before anything is written; the app's own counter of
@@ -107,6 +110,19 @@ describe('validateAppConfigurations — app-provided widget types', () => {
         const unknown = 'FieldWidgetType.aa00000000000000000000ff';
         await expect(validateAppConfigurations([priceField, priceWidget(unknown)]))
             .rejects.toThrow(`Unknown widget type ${unknown}`);
+    });
+
+    // A built-in widget type has no configuration document: FieldWidgetTypeService alone knows it, and
+    // isKnown asks it for every FieldWidgetType hid (BH reads that hid with isHidOfType).
+    it('accepts a fieldWidget pointing at a built-in widget type only FieldWidgetTypeService knows (BH)', async () => {
+        const builtInHid = String(FieldWidgetTypeService.getInstance().getFieldWidgetTypes().data.find((type) => type.values.name === 'stringDefault')?._hid);
+        const titleField: Delivered = {
+            _hid: 'Field__string.aa0000000000000000000022', type: 'field', bundle: BUNDLE_HID, fieldType: 'string', name: 'title', label: 'Title',
+        };
+
+        expect(builtInHid).toMatch(hidPattern('FieldWidgetType'));
+        expect(SystemConfigurationService.getInstance().hasHid(builtInHid)).toBe(false);
+        expect(await problemsOf([titleField, { ...priceWidget(builtInHid), forField: titleField._hid }])).toEqual([]);
     });
 
     it('rejects a widget type whose entry could escape the app UI root, and still validates the rest', async () => {

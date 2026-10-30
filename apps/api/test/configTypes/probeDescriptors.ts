@@ -1,3 +1,4 @@
+import _ from 'lodash';
 import { CONFIG_TYPES } from 'herp-types';
 import type { ConfigLinkable, ConfigTypeName, IConfigTypeInfo } from 'herp-types';
 import type BaseCollection from '../../src/system/fields/BaseCollection.js';
@@ -61,7 +62,7 @@ export function rowProbe(
     };
     return defineConfigType({
         info: { ...configTypeInfo(type), ...info },
-        noun: type, nounCapitalized: type.charAt(0).toUpperCase() + type.slice(1),
+        noun: type, nounCapitalized: _.upperFirst(type),
         schema: async () => {
             throw new Error(`rowProbe("${type}") has no schema`);
         },

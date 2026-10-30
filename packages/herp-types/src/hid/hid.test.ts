@@ -6,6 +6,7 @@ import {
     CONTENT_TYPE_ROOT,
     CONTENT_TYPE_SEPARATOR,
     HID_PATTERN,
+    TYPE_SEPARATOR,
     asHid,
     contentTypeOf,
     getHid,
@@ -16,14 +17,16 @@ import {
     isHidOfType,
     parseContentHid,
     parseContentType,
+    typeFamilyOf,
     typeOfHidOrType,
 } from "./index.js";
 import type { Hid } from "./index.js";
 
 /**
- * @file Covers the hid module: the hid shape, its readers, content types and `getHid`, including
- * the edge cases (`Field__x`, `Content__a__b`, `Item.`, uppercase/lowercase, wrong length), and that
- * the package root and the `Hid.js` compatibility entry export the same functions.
+ * @file Covers the hid module: the hid shape, its readers, the family of a type, content types and
+ * `getHid`, including the edge cases (`Field__x`, `Content__a__b`, `Item.`, `__x`, uppercase/lowercase,
+ * wrong length), and that the package root and the `Hid.js` compatibility entry export the same
+ * functions.
  */
 
 const HEX = "0123456789abcdef01234567";
@@ -170,8 +173,41 @@ describe("hid module", () => {
         });
     });
 
+    describe("typeFamilyOf", () => {
+        it("is the segment before the first separator", () => {
+            assert.equal(TYPE_SEPARATOR, "__");
+            assert.equal(typeFamilyOf("Field__string"), "Field");
+            assert.equal(typeFamilyOf("Content__a__b"), "Content");
+            assert.equal(typeFamilyOf("Field__"), "Field", "a family with an empty member");
+            assert.equal(typeFamilyOf("Field___x"), "Field", "the first separator wins");
+            assert.equal(typeFamilyOf("a__b.c"), "a", "a hid is not read first");
+        });
+
+        it("is undefined without a separator or without a family", () => {
+            assert.equal(typeFamilyOf("Entity"), undefined);
+            assert.equal(typeFamilyOf("Field_string"), undefined, "a single underscore is no separator");
+            assert.equal(typeFamilyOf("__x"), undefined);
+            assert.equal(typeFamilyOf("___x"), undefined);
+            assert.equal(typeFamilyOf("__"), undefined);
+            assert.equal(typeFamilyOf(""), undefined);
+        });
+
+        it("reads like the config type registry's family match before it", () => {
+            // ConfigTypeRegistry.byPrefix up to BQ3b: the part before the first `__`, when non-empty.
+            const before = (prefix: string): string | undefined => {
+                const separator = prefix.indexOf("__");
+                return separator <= 0 ? undefined : prefix.slice(0, separator);
+            };
+            const table = ["Field__string", "Field__", "Field___x", "Content__a__b", "Content__a", "Timeline__x", "Entity", "Field_string", "_Field__x", "__x", "___x", "__", "_", "", "a__b.c", ".__x", "x.__y"];
+            for (const value of table) {
+                assert.equal(typeFamilyOf(value), before(value), value);
+            }
+        });
+    });
+
     describe("contentTypeOf", () => {
-        it("joins root, bundle and entity", () => {
+        it("joins root, bundle and entity with the generic type separator", () => {
+            assert.equal(CONTENT_TYPE_SEPARATOR, TYPE_SEPARATOR);
             assert.equal(contentTypeOf("crm", "customers"), "Content__crm__customers");
             assert.equal(contentTypeOf("his_website", "product"), "Content__his_website__product");
             assert.equal(`${CONTENT_TYPE_ROOT}${CONTENT_TYPE_SEPARATOR}a`, "Content__a");
@@ -269,11 +305,12 @@ describe("hid module", () => {
 
     describe("exports", () => {
         it("are reachable from the package root and the Hid.js compatibility entry", () => {
-            for (const name of ["HID_PATTERN", "asHid", "contentTypeOf", "getHid", "hidHex", "hidPattern", "hidType", "isHid", "isHidOfType", "parseContentHid", "parseContentType", "typeOfHidOrType", "CONTENT_TYPE_ROOT", "CONTENT_TYPE_SEPARATOR"] as const) {
+            for (const name of ["HID_PATTERN", "asHid", "contentTypeOf", "getHid", "hidHex", "hidPattern", "hidType", "isHid", "isHidOfType", "parseContentHid", "parseContentType", "typeFamilyOf", "typeOfHidOrType", "CONTENT_TYPE_ROOT", "CONTENT_TYPE_SEPARATOR", "TYPE_SEPARATOR"] as const) {
                 assert.ok(name in root, `root exports ${name}`);
                 assert.equal(root[name], compat[name], `root and Hid.js export the same ${name}`);
             }
             assert.equal(root.isHidOfType, isHidOfType);
+            assert.equal(root.typeFamilyOf, typeFamilyOf);
         });
     });
 });

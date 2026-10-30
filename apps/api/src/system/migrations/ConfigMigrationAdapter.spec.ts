@@ -3,6 +3,7 @@ import * as Path from 'path';
 import * as os from 'os';
 import * as yaml from 'js-yaml';
 import type { ConfigChangeKind, IMigrationOperationParams, MigrationAction } from 'herp-types';
+import { hidPattern } from 'herp-types';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
 import type MigrationAdapter from './MigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
@@ -138,7 +139,7 @@ describe('ConfigMigrationAdapter', () => {
             const bundle = readYaml<IConfigYaml>(bundlePath);
             expect(bundle.type).toBe('bundle');
             expect(bundle.name).toBe('shop');
-            expect(bundle._hid).toMatch(/^Bundle\.[a-f0-9]{24}$/);
+            expect(bundle._hid).toMatch(hidPattern('Bundle'));
 
             // Entity should be created
             const entityPath = Path.join(tmpDir, 'shop', 'entities', 'article.entity.yml');
@@ -148,7 +149,7 @@ describe('ConfigMigrationAdapter', () => {
             expect(entity.name).toBe('article');
             expect(entity.label).toBe('Article');
             expect(entity.bundle).toBe(bundle._hid);
-            expect(entity._hid).toMatch(/^Entity\.[a-f0-9]{24}$/);
+            expect(entity._hid).toMatch(hidPattern('Entity'));
             expect(entity.fields).toEqual({});
         });
 
@@ -333,7 +334,7 @@ describe('ConfigMigrationAdapter', () => {
             const field = readYaml<IConfigYaml>(fieldPath);
             expect(field.name).toBe('title');
             expect(field.fieldType).toBe('string');
-            expect(field._hid).toMatch(/^Field__string\.[a-f0-9]{24}$/);
+            expect(field._hid).toMatch(hidPattern('Field__string'));
 
             // Entity should reference the field
             const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
@@ -434,7 +435,7 @@ describe('ConfigMigrationAdapter', () => {
             expect(field.name).toBe('price');
             expect(field.label).toBe('Price');
             expect(field.bundle).toBe(TEST_BUNDLE_HID);
-            expect(field._hid).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+            expect(field._hid).toMatch(hidPattern('Field__number'));
 
             // Entity updated
             const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
@@ -633,7 +634,7 @@ describe('ConfigMigrationAdapter', () => {
 
             const field = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'price.field.yml'));
             expect(field.fieldType).toBe('number');
-            expect(field._hid).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+            expect(field._hid).toMatch(hidPattern('Field__number'));
             expect(field._hid).not.toBe(TEST_FIELD_HID);
 
             // Entity should reference new HID
