@@ -1,4 +1,11 @@
 import type { IMigrationOperation } from 'herp-types';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+
+/**
+ * @file What a migration operation changed, as config events: one `[type, bundle, name, hid?]`
+ * announcement per changed configuration object, which MigrationService emits after a run. A
+ * document of a type registered in ConfigTypeRegistry is named by its descriptor's identity param.
+ */
 
 /** One announcement: which object changed, where it lives, and how. */
 export interface IConfigEvent {
@@ -15,7 +22,10 @@ const FIELD_IN_ENTITY_ACTIONS = new Set([
     'renameField', 'changeFieldType', 'setDefault',
 ]);
 
-/** Operations whose identity is not a `name`. A translation is one file per bundle and language. */
+/**
+ * Operations whose identity is not a `name`. A translation is one file per bundle and language.
+ * The legacy rows: a type registered in ConfigTypeRegistry is named by its descriptor instead.
+ */
 const NAME_PARAM_BY_TYPE: Record<string, string> = {
     translation: 'language',
 };
@@ -48,10 +58,11 @@ function path(type: string, bundle?: string, name?: string, hid?: string): Array
  * the name that is gone and an update on the new one. The old cache entry is then dropped and never
  * rebuilt, because nothing answers to that name any more.
  *
- * Everything is read from the operation's own parameters, with no registry lookup: the bundle may
- * have been created moments ago by an earlier operation of the same run. Where a parameter is absent
- * the source is simply shorter — a less specific announcement is still worth making, an invented one
- * is not.
+ * Everything is read from the operation's own parameters, with no lookup in the loaded
+ * configuration: the bundle may have been created moments ago by an earlier operation of the same
+ * run. Only which parameter names the object comes from its type's descriptor, for a type registered
+ * in ConfigTypeRegistry. Where a parameter is absent the source is simply shorter — a less specific
+ * announcement is still worth making, an invented one is not.
  */
 export function configEvents(operation: IMigrationOperation): Array<IConfigEvent> {
     const params = operation.params as Record<string, unknown> | undefined;
@@ -115,6 +126,7 @@ export function configEvents(operation: IMigrationOperation): Array<IConfigEvent
         return events;
     }
 
-    const name = asString(params[NAME_PARAM_BY_TYPE[type] ?? 'name']);
+    const nameParam = ConfigTypeRegistry.getInstance().nameParamOf(type) ?? NAME_PARAM_BY_TYPE[type] ?? 'name';
+    const name = asString(params[nameParam]);
     return [{ source: path(type, bundle, name, hid), action, hid }];
 }

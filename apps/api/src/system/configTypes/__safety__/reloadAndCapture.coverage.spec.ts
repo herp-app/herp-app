@@ -2,15 +2,21 @@ import { jest } from '@jest/globals';
 import * as Fs from 'fs';
 import * as Path from 'path';
 import { fileURLToPath } from 'node:url';
+import { CONFIG_TYPES } from 'herp-types';
 import type { IMigrationOperation, MigrationAction } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
 import { ConfigTree, SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid, renderChanges } from '../../../../test/configSafetyNet/configTree.js';
-import { expectGolden } from '../../../../test/configSafetyNet/golden.js';
+import { expectGolden, expectSameAsGolden } from '../../../../test/configSafetyNet/golden.js';
+import { LEGACY_PAIRS } from '../../../../test/configTypes/legacyDescriptors.js';
+import { everyRowProbe, rowProbe } from '../../../../test/configTypes/probeDescriptors.js';
+import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
 import ConfigurationReloadService from '../../configurations/ConfigurationReloadService.js';
 import ConfigurationService from '../../configurations/ConfigurationService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 import { captureBundle } from '../../migrations/captureBundle.js';
+import { configEvents, type IConfigEvent } from '../../migrations/configEventSource.js';
+import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import FieldService from '../../fields/FieldService.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
 import FieldWidgetService from '../../fieldWidgets/FieldWidgetService.js';
@@ -43,6 +49,9 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * ships a document's `_sourcePath` (B0s). A capture of a
  * bundle holding every captured type is locked as a golden, and so is the tree that capture
  * produces when it is applied to an empty configuration folder (the create path of every writer).
+ * With the types registered in ConfigTypeRegistry as their CONFIG_TYPES rows state them — all of
+ * them, each alone, and the seven test-local descriptors writing through the generic operations —
+ * the capture, its config events and that tree stay the same (B2c).
  *
  * The app-settings feature is not committed yet (D1): where it adds a reload entry or a skipped
  * capture type, the expectation depends on whether its service exists, so this spec holds both at
@@ -159,12 +168,38 @@ function bundleConfigs(): Array<IValues> {
     ];
 }
 
-/** The order captureBundle emits: bundle, entities, fields, docks, then DOC_TYPE_ORDER. */
+/** The order captureBundle emits: bundle, entities, fields, docks, then the document types by position. */
 const CAPTURED_ACTIONS: Array<MigrationAction> = [
     'ensureBundle', 'ensureEntity', 'ensureField', 'ensureField', 'ensureFieldInEntity', 'ensureFieldInEntity',
     'ensureFieldWidgetType', 'ensureLayout', 'ensureLayoutEmbedded', 'ensureView', 'ensureForm', 'ensureDisplay', 'ensureDashboard',
     'ensureMenu', 'ensureMenu', 'ensurePersona', 'ensureFieldWidget', 'ensureAssetType', 'ensureTimeline', 'ensureWorkflow', 'ensureTranslation',
 ];
+
+
+/** The fixture bundle's capture applied operation by operation to an empty configuration folder, rendered. */
+async function renderCaptureReplay(): Promise<string> {
+    const operations: Array<IMigrationOperation> = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B);
+    const tree = await ConfigTree.create({}, false);
+    try {
+        const before = await tree.snapshot();
+        const results: Array<string> = [];
+        for (const { action, params } of operations) {
+            results.push(`${action} ${String(params.name ?? params.language ?? params.key)}: ${await tree.apply(action, params)}`);
+        }
+        const after = await tree.snapshot();
+        return [
+            '# Golden: captureBundle of the fixture bundle, applied operation by operation to an empty',
+            '# configuration folder through MigrationExecutor → ConfigMigrationAdapter (the create path of',
+            '# every writer). Results first, then every file written, verbatim between ~~~ fences.',
+            '',
+            ...results,
+            '',
+            renderChanges(before, after, (text) => tree.mask(text)),
+        ].join('\n');
+    } finally {
+        await tree.dispose();
+    }
+}
 
 
 describe('reload and capture coverage per config type (BC registry step 0)', () => {
@@ -312,27 +347,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
 
     it('applying that capture to an empty configuration folder writes the same tree (golden)', async () => {
-        const operations: Array<IMigrationOperation> = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B);
-        const tree = await ConfigTree.create({}, false);
-        try {
-            const before = await tree.snapshot();
-            const results: Array<string> = [];
-            for (const { action, params } of operations) {
-                results.push(`${action} ${String(params.name ?? params.language ?? params.key)}: ${await tree.apply(action, params)}`);
-            }
-            const after = await tree.snapshot();
-            expectGolden(import.meta.url, 'capture-replay.golden.txt', [
-                '# Golden: captureBundle of the fixture bundle, applied operation by operation to an empty',
-                '# configuration folder through MigrationExecutor → ConfigMigrationAdapter (the create path of',
-                '# every writer). Results first, then every file written, verbatim between ~~~ fences.',
-                '',
-                ...results,
-                '',
-                renderChanges(before, after, (text) => tree.mask(text)),
-            ].join('\n'));
-        } finally {
-            await tree.dispose();
-        }
+        expectGolden(import.meta.url, 'capture-replay.golden.txt', await renderCaptureReplay());
     });
 
 
@@ -376,5 +391,100 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
         const document = { _hid: hid, type, bundle: B, name: 'probe', label: 'Probe' };
         expect(() => captureBundle([...bundleConfigs(), document], SAFETY_BUNDLE, B))
             .toThrow(`captureBundle: config type "${type}" (${hid}) has no emit mapping`);
+    });
+
+
+    // B2c: captureBundle asks ConfigTypeRegistry first — a registered type is emitted at its
+    // descriptor's capture order (the number its CONFIG_TYPES row states) in place of its legacy row,
+    // and the config events name its documents by its descriptor's identity. Registered as their
+    // rows say, the types must leave the capture, its events and the tree it writes as they are.
+    describe('registered in ConfigTypeRegistry, the capture is unchanged (B2c)', () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        const MIGRATION_TYPES = CONFIG_TYPES.flatMap((row) => (row.migration ? [row.type] : []));
+        const POSITIONS = CONFIG_TYPES.flatMap((row) => (typeof row.capture === 'object' ? [{ type: row.type, order: row.capture.order }] : []));
+        const ensureOf = (type: string): string => `ensure${type.charAt(0).toUpperCase()}${type.slice(1)}`;
+
+        afterEach(() => {
+            registry.resetForTests();
+        });
+
+        /** The capture of the fixture bundle, and the config events its operations announce. */
+        function captureWithEvents(): { operations: Array<IMigrationOperation>; events: Array<IConfigEvent> } {
+            const operations = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B);
+            return { operations, events: operations.flatMap((operation) => configEvents(operation)) };
+        }
+
+
+        it('every migration type registered: the same operations (golden) and the same config events', () => {
+            const unregistered = captureWithEvents();
+            registry.resetForTests(everyRowProbe());
+            expect(registry.list().map((descriptor) => descriptor.type)).toEqual(MIGRATION_TYPES);
+
+            const registered = captureWithEvents();
+            expect(registered.operations.map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+            expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(registered.operations, null, 2));
+            expect(registered.events).toEqual(unregistered.events);
+        });
+
+
+        // One type registered among the legacy rows: its position must interleave with theirs.
+        it.each(MIGRATION_TYPES)('%s registered alone: the same operations (golden)', (type) => {
+            registry.resetForTests([rowProbe(type)]);
+            expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2));
+        });
+
+
+        // The legacy rows sit at the positions the CONFIG_TYPES rows state, so a registered type lands
+        // where its row did: a counter probe one before a type's position is emitted right before
+        // it, one at its position right after it (on an equal position the legacy row comes first).
+        it.each(POSITIONS)('the legacy row of $type sits at its CONFIG_TYPES position $order', ({ type, order }) => {
+            const counter = { _hid: counterHid, type: 'counter', bundle: B, name: 'parcelNumber', label: 'Parcel number' };
+            const ensure = ensureOf(type);
+            const actionsWithCounterAt = (position: number): Array<string> => {
+                registry.resetForTests([rowProbe('counter', 'name', { migration: true, capture: { order: position } })]);
+                return captureBundle([...bundleConfigs(), counter], SAFETY_BUNDLE, B).map((operation): string => operation.action);
+            };
+
+            const before = actionsWithCounterAt(order - 1);
+            expect(before[before.indexOf('ensureCounter') + 1]).toBe(ensure);
+            const after = actionsWithCounterAt(order);
+            expect(after[after.indexOf('ensureCounter') - 1]).toBe(ensure);
+        });
+
+
+        it('every migration type registered: the app registration and the documents filed beside it are skipped as before', () => {
+            const app = { _hid: fixtureHid('App', 'app'), type: 'app', bundle: B, name: 'safety.app', label: 'Safety app' };
+            const beside = [
+                { type: 'appInstance', bundle: B, name: 'safety.app', host: 'localhost' },
+                { type: 'appSettings', bundle: B, name: 'safety.app', app: app._hid, values: {} },
+            ];
+            const outcome = (documents: Array<IValues>): string => {
+                try {
+                    return JSON.stringify(captureBundle([...bundleConfigs(), ...documents], SAFETY_BUNDLE, B));
+                } catch (error) {
+                    return `error: ${error instanceof Error ? error.message : String(error)}`;
+                }
+            };
+            const cases = [[app], ...beside.map((document) => [document])];
+            const unregistered = cases.map(outcome);
+
+            registry.resetForTests(everyRowProbe());
+            expect(cases.map(outcome)).toEqual(unregistered);
+        });
+
+
+        // The seven test-local descriptors write through the generic operations (B2a); captured and
+        // applied with them registered, the fixture bundle must leave the very tree it leaves today.
+        it('the seven test-local descriptors registered: the capture applied to an empty folder writes the same tree (golden)', async () => {
+            registry.resetForTests(LEGACY_PAIRS.map((pair) => pair.descriptor));
+            const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
+            try {
+                expectSameAsGolden(import.meta.url, 'capture-replay.golden.txt', await renderCaptureReplay());
+                const ensures = LEGACY_PAIRS.map((pair) => ensureOf(pair.descriptor.type));
+                expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual(ensures.sort());
+            } finally {
+                run.mockRestore();
+            }
+        });
     });
 });

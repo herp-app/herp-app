@@ -1,12 +1,15 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
 import * as yaml from 'js-yaml';
+import type { IMigrationOperation } from 'herp-types';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
 import { LEGACY_PAIRS, menuDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { everyRowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import {
     captureDelivery, captureTree, copySource, pairedOperations, readDocuments, replay, textsOf,
 } from '../../../test/configTypes/replay.js';
+import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { defineConfigType, type IMigrationPersistence } from './defineConfigType.js';
 
 /**
@@ -15,8 +18,10 @@ import { defineConfigType, type IMigrationPersistence } from './defineConfigType
  * layoutEmbedded operations are applied through the legacy writers and through the generic
  * operations, onto an empty tree and onto a copy of the tree itself; app deliveries likewise, grouped
  * per bundle as an installation groups them. Both sides must leave identical trees, results, change
- * kinds and log lines. Always runs on a small fixture tree (mixed multi-document file, hand-written
- * key order, soft-deleted documents, a delivered soft-deleted menu); real trees are local and opt in:
+ * kinds and log lines; the capture itself must stay the same with every migration type registered in
+ * ConfigTypeRegistry as its CONFIG_TYPES row states it (B2c). Always runs on a small fixture tree
+ * (mixed multi-document file, hand-written key order, soft-deleted documents, a delivered
+ * soft-deleted menu); real trees are local and opt in:
  *
  *   HERP_CONFIG_REPLAY_TREES=<tree>[:<tree>…]   installed trees, e.g. apps/api/configurations/his
  *   HERP_CONFIG_REPLAY_APPS=<dir>[:<dir>…]      app config folders, delivered onto the first tree
@@ -74,7 +79,15 @@ async function expectReplay(sourceRoot: string, installed: boolean, target: stri
     const targetCopy = target ? await copySource(target) : undefined;
     try {
         const documents = await readDocuments(source, installed);
-        const operations = pairedOperations(installed ? captureTree(documents) : captureDelivery(documents, knownBundles));
+        const capture = (): Array<IMigrationOperation> => (installed ? captureTree(documents) : captureDelivery(documents, knownBundles));
+        const captured = capture();
+        ConfigTypeRegistry.getInstance().resetForTests(everyRowProbe());
+        try {
+            expect(capture()).toEqual(captured);
+        } finally {
+            ConfigTypeRegistry.getInstance().resetForTests();
+        }
+        const operations = pairedOperations(captured);
         if (fixture) {
             expect(operations.length).toBeGreaterThan(0);
         }

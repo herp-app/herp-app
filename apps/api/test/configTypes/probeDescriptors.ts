@@ -1,4 +1,5 @@
-import type { ConfigLinkable, MigrationAction } from 'herp-types';
+import { CONFIG_TYPES } from 'herp-types';
+import type { ConfigLinkable, ConfigTypeName, IConfigTypeInfo, MigrationAction } from 'herp-types';
 import type BaseCollection from '../../src/system/fields/BaseCollection.js';
 import type SchemaBase from '../../src/system/schemas/SchemaBase.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from '../../src/system/configTypes/defineConfigType.js';
@@ -6,9 +7,11 @@ import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from '..
 /**
  * @file Probe descriptors for the specs that prove a consult point asks ConfigTypeRegistry first:
  * Counter as a migration type, as Q3 (a) would make it — `ensureCounter` / `removeCounter`, filed
- * in `<bundle>/counters/`, its keys written in rule order — and `resolutionProbe`, any descriptor
+ * in `<bundle>/counters/`, its keys written in rule order — `resolutionProbe`, any descriptor
  * restated as linkable true, "server" or false, with its own cache flag, resolver noun, lookup or
- * schema class. Registered only inside a test and removed again with `resetForTests`.
+ * schema class, and `rowProbe`, any migration type as its CONFIG_TYPES row states it, for the
+ * capture and the config events. Registered only inside a test and removed again with
+ * `resetForTests`.
  */
 
 /** An action no CONFIG_TYPES row declares yet (`ensureCounter`), typed as the action it is to become. */
@@ -57,4 +60,43 @@ export function resolutionProbe(base: IConfigTypeDescriptor, probe: IResolutionP
         runtime: getById ? async () => ({ getById }) : base.runtime,
         schema: schema ? async () => schema : base.schema,
     });
+}
+
+
+/** The identity a row probe names its documents by; default `name`, a translation by `language`. */
+export type RowProbeIdentity = 'name' | 'language';
+
+/**
+ * `type` as a migration type as its CONFIG_TYPES row states it — capture order, migration flag —
+ * and named by `identity`, which is all a capture and the config events read. No keys, and never
+ * written: its operations throw, so a probe that reaches a writer fails loud. `info` restates the
+ * row (a type that is no migration type yet needs `migration: true`).
+ */
+export function rowProbe(
+    type: ConfigTypeName,
+    identity: RowProbeIdentity = type === 'translation' ? 'language' : 'name',
+    info: Partial<Pick<IConfigTypeInfo, 'capture' | 'migration'>> = {},
+): IConfigTypeDescriptor {
+    const notWritten = async (): Promise<never> => {
+        throw new Error(`rowProbe("${type}") is never written`);
+    };
+    return defineConfigType({
+        info: { ...configTypeInfo(type), ...info },
+        noun: type, nounCapitalized: type.charAt(0).toUpperCase() + type.slice(1),
+        schema: async () => {
+            throw new Error(`rowProbe("${type}") has no schema`);
+        },
+        runtime: async () => ({ getById: () => undefined }),
+        lifecycle: { slot: type },
+        persistence: {
+            kind: 'migration', identity: [identity], writeIdentifiers: [identity, 'type'], keys: [],
+            remove: 'soft', changeKind: 'keys',
+            hooks: { ensure: notWritten, remove: notWritten, changeKind: notWritten },
+        },
+    });
+}
+
+/** A row probe of every migration type of CONFIG_TYPES. */
+export function everyRowProbe(): Array<IConfigTypeDescriptor> {
+    return CONFIG_TYPES.flatMap((row) => (row.migration ? [rowProbe(row.type)] : []));
 }
