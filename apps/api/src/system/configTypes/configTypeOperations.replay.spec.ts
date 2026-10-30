@@ -11,6 +11,7 @@ import {
 } from '../../../test/configTypes/replay.js';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import { counterConfigType } from '../counters/counter.configType.js';
+import { appInstanceConfigType } from '../apps/model/appInstance.configType.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { changeKindOf, ensureConfig } from './configTypeOperations.js';
 import { defineConfigType, type IMigrationPersistence } from './defineConfigType.js';
@@ -31,7 +32,9 @@ import { defineConfigType, type IMigrationPersistence } from './defineConfigType
  * skipped as a whole and leaves their comments; a batch that changes anything runs every operation
  * (MigrationExecutor), its unchanged counters included, and that first write of a hand-written
  * counter yml re-dumps it — the same data in the same key order, its comments gone (accepted with
- * Q3) — and onto an empty tree a counter is created with the same data, `_hid` first. Always runs
+ * Q3) — and onto an empty tree a counter is created with the same data, `_hid` first. A tree's
+ * app instance documents are skipped by the capture itself since B8a (`capture: 'never'`, G18
+ * closed), as its app records always were. Always runs
  * on a small fixture tree (mixed
  * multi-document file, hand-written key order, soft-deleted documents, a delivered soft-deleted
  * menu, a hand-written counter); real trees are local and opt in:
@@ -110,7 +113,8 @@ async function expectReplay(sourceRoot: string, installed: boolean, target: stri
         const documents = await readDocuments(source, installed);
         const capture = (): Array<IMigrationOperation> => (installed ? captureTree(documents) : captureDelivery(documents, knownBundles));
         const captured = capture();
-        ConfigTypeRegistry.getInstance().resetForTests(everyRowProbe());
+        // The built-in AppInstance (B8a) stays registered beside them: it is what skips a tree's instance documents.
+        ConfigTypeRegistry.getInstance().resetForTests([...everyRowProbe(), appInstanceConfigType]);
         try {
             expect(capture()).toEqual(captured);
         } finally {

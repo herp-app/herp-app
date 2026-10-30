@@ -25,6 +25,16 @@ import MigrationService from '../../migrations/MigrationService.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import type { IValues } from '../../fields/BaseCollection.js';
+import { appOwnedHid } from '../model/appOwnedHid.js';
+
+/**
+ * @file Spec of the registration: what an app may say about itself without credentials — never
+ * the name of another app, whatever bundle it names — that a first registration can still be
+ * installed, and, for settings, that a schema is taken over only before installation (and
+ * announced), parked for an admin after, ignored as a whole when this core cannot build it, and
+ * not parked again after a restart when nothing changed.
+ */
 
 /**
  * An app reporting in, on every start — the one endpoint that takes no authentication.
@@ -80,6 +90,15 @@ describe('registering an app', () => {
         // Assert
         // Record + instance.
         expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(2);
+        // The instance is filed under the hid derived from the app's, first, and names its app (B8a);
+        // the lookup by that hid answers what was written.
+        const [, [instance]] = test.mocks.ConfigurationDAO.set.mock.calls as Array<[IValues]>;
+        const instanceHid = appOwnedHid('AppInstance', String(mockApp._hid));
+        expect(instance).toStrictEqual({
+            _hid: instanceHid, type: 'appInstance', bundle: mockApp.bundle, name: mockApp.name, app: String(mockApp._hid), host: '127.0.0.1:1111', port: 1111,
+        });
+        expect(Object.keys(instance)[0]).toBe('_hid');
+        expect(appService.getAppInstanceByHid(instanceHid)?.values).toStrictEqual(instance);
     });
 
     // An app registers on every start. Answering that with "already exists" — as this did until
@@ -106,6 +125,8 @@ describe('registering an app', () => {
         expect(refreshed.values.label).toBe('App Foo');
         expect(refreshed.values.host).toBe('127.0.0.1:9001');
         expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalled();
+        // Where it runs now, at once — the lookup holds no copy of the registration before.
+        expect(appService.getAppInstanceByHid(appOwnedHid('AppInstance', String(app1._hid)))?.values).toMatchObject({ host: '127.0.0.1:9001', port: 9001 });
     });
 
     it('keeps what the operator decided when refreshing', async () => {

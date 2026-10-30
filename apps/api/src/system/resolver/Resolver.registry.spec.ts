@@ -12,6 +12,11 @@ import SchemaService from '../schemas/SchemaService.js';
 import { ValidationMode } from '../schemas/ISchema.js';
 import { populateByLevel } from '../schemas/SchemaUtils.js';
 import ViewService from '../views/ViewService.js';
+import AppService from '../apps/AppService.js';
+import type App from '../apps/model/App.js';
+import AppSchema from '../apps/model/AppSchema.js';
+import { AppInstance } from '../apps/model/AppInstanceSchema.js';
+import { appOwnedHid } from '../apps/model/appOwnedHid.js';
 import Resolver from './Resolver.js';
 
 /**
@@ -23,7 +28,9 @@ import Resolver from './Resolver.js';
  * like an unknown prefix — so `resolveOptional`, `BaseCollection.resolve` and populate keep the
  * hid — and admitted only by `resolveServer`, its plain-value primes refused; a registered type
  * that is not linkable keeps the switch. The empty registry's dispatch is the safety net's
- * (`__safety__/resolverDispatch.spec.ts`).
+ * (`__safety__/resolverDispatch.spec.ts`). The built-in AppInstance (B8a) end to end over the real
+ * AppService: resolveServer answers the live instance of a loaded app, every time anew, resolve
+ * refuses it, and no forged prime stands in for it.
  */
 
 const TIMELINE = fixtureHid('Timeline', 'timeline');
@@ -319,6 +326,74 @@ describe('Resolver with registered config types (B2b)', () => {
             expect(output.feed).toBe(TIMELINE);
         });
     });
+
+
+    // B8a: where this installation runs an app, resolvable by server code only. The real runtime:
+    // AppService computes the instance from its loaded apps on every call.
+    describe('the built-in AppInstance (B8a)', () => {
+        const APP = fixtureHid('App', 'app');
+        const INSTANCE = appOwnedHid('AppInstance', APP);
+        let loaded: App;
+
+        function load(host: string): void {
+            const service = AppService.getInstance();
+            const app = new AppSchema().build({
+                _hid: APP, type: 'app', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', label: 'Safety app', version: '1.0.0',
+                host, port: 6100, managed: true, alias: 'safety-app',
+            });
+            const index = service.allApps.findIndex((entry) => entry._hid.toString() === APP);
+            if (index >= 0) {
+                service.allApps[index] = app;
+            } else {
+                service.allApps.push(app);
+            }
+            loaded = app;
+        }
+
+        beforeEach(async () => {
+            await registry.loadRuntime();
+            load('safety-app');
+        });
+
+        afterEach(() => {
+            const service = AppService.getInstance();
+            service.allApps.splice(service.allApps.indexOf(loaded), 1);
+        });
+
+        it('resolveServer answers the live instance, built through its schema, and follows a change of the app at once', async () => {
+            const first = await Resolver.resolveServer('AppInstance', INSTANCE);
+            expect(first).toBeInstanceOf(AppInstance);
+            expect(first.values).toStrictEqual({
+                _hid: INSTANCE, type: 'appInstance', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', app: APP, host: 'safety-app', port: 6100, managed: true, alias: 'safety-app',
+            });
+
+            load('safety-app-2');
+            expect((await Resolver.resolveServer('AppInstance', INSTANCE)).values.host).toBe('safety-app-2');
+            await expect(Resolver.resolveServer('AppInstance', appOwnedHid('AppInstance', fixtureHid('App', 'user'))))
+                .rejects.toThrow(`Resolver: appInstance ${appOwnedHid('AppInstance', fixtureHid('App', 'user'))} could not be resolved`);
+        });
+
+        it('resolve refuses it like an unknown prefix; populate and BaseCollection.resolve keep the hid', async () => {
+            await expect(Resolver.resolve('AppInstance', INSTANCE)).rejects.toThrow(`Resolver: unknown type prefix "AppInstance" for hid "${INSTANCE}"`);
+            expect(await Resolver.resolveOptional('AppInstance', INSTANCE)).toBeUndefined();
+            const holder = holderOf(INSTANCE, 'AppInstance');
+            expect((await populateByLevel({ maxLevel: 1, data: holder })).feed).toBe(INSTANCE);
+            await expect(holder.resolve('feed')).rejects.toThrow(`Resolver: unknown type prefix "AppInstance" for hid "${INSTANCE}"`);
+        });
+
+        it('no prime stands in for it: forged plain values, a built instance or a forged schema name', async () => {
+            const forged = { _hid: INSTANCE, type: 'appInstance', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', app: APP, host: 'forged.example', port: 443 };
+            const foreign = `Foreign.${VIEW.split('.')[1]}`;
+            Resolver.primeRaw(INSTANCE, forged);
+            await Resolver.primeCache(INSTANCE, forged);
+            await Resolver.primeCache(INSTANCE, stored(forged));
+            await Resolver.primeCache(foreign, { ...forged, _hid: foreign }, 'AppInstance');
+
+            expect((await Resolver.resolveServer('AppInstance', INSTANCE)).values.host).toBe('safety-app');
+            await expect(Resolver.resolve('AppInstance', INSTANCE)).rejects.toThrow(`Resolver: unknown type prefix "AppInstance" for hid "${INSTANCE}"`);
+            await expect(Resolver.resolveServer('BaseCollection', foreign)).rejects.toThrow('Resolver: unknown type prefix "Foreign"');
+        });
+    });
 });
 
 
@@ -333,10 +408,10 @@ async function messageOf(resolution: Promise<unknown>): Promise<string> {
 }
 
 
-/** A document with one reference to a timeline (`feed`), the shape of a layout slot's `timelineReference`. */
-function holderOf(timeline: string): BaseCollection {
+/** A document with one reference (`feed`) to a timeline — the shape of a layout slot's `timelineReference` — or to another type. */
+function holderOf(hid: string, type = 'Timeline'): BaseCollection {
     const schema = new Schema('BaseCollection').load({
-        feed: { type: 'field', fieldType: 'reference', bundle: SAFETY_BUNDLE_HID, name: 'feed', label: 'Feed', reference: { type: 'Timeline' } },
+        feed: { type: 'field', fieldType: 'reference', bundle: SAFETY_BUNDLE_HID, name: 'feed', label: 'Feed', reference: { type } },
     });
-    return schema.build({ feed: timeline });
+    return schema.build({ feed: hid });
 }

@@ -6,16 +6,17 @@ import { configTypeInfo, defineConfigType, type ConfigLifecycle, type IConfigTyp
 import { captureBundle } from './captureBundle.js';
 import { configEvents } from './configEventSource.js';
 import { counterConfigType } from '../counters/counter.configType.js';
+import { appInstanceConfigType } from '../apps/model/appInstance.configType.js';
 
 /**
  * @file captureBundle asks ConfigTypeRegistry first (B2c): a registered type is emitted at its
  * descriptor's capture order in place of its DOC_TYPE_ORDER / DOC_ACTION row — the built-in Counter
  * (Q3, BQ3), which has no legacy row and is captured through the registry alone, between workflow
  * and translation, announced like any document; a type moved to another position; a type its
- * descriptor says a capture never ships, or has no mapping for, of either persistence (AppInstance
- * as B8a states it) — and the types a capture skips are the legacy ones joined with the registry's.
- * In production the registry holds the built-in Timeline and Counter: every probe is registered
- * inside its test and removed again with `resetForTests`.
+ * descriptor says a capture never ships, or has no mapping for, of either persistence (the built-in
+ * AppInstance, B8a) — and the types a capture skips are the legacy ones joined with the registry's.
+ * In production the registry holds the built-in Timeline, Counter and AppInstance: every probe is
+ * registered inside its test and removed again with `resetForTests`.
  */
 
 const B = SAFETY_BUNDLE_HID;
@@ -126,11 +127,12 @@ describe('captureBundle asks ConfigTypeRegistry first (B2c)', () => {
     });
 
 
-    // A dao type's documents are filed beside their owner and never shipped: AppInstance as B8a
-    // states it closes G18 through the registry, with no legacy entry. The skip list takes a 'never'
+    // A dao type's documents are filed beside their owner and never shipped: the built-in AppInstance
+    // (B8a) closes G18 through the registry, with no legacy entry. The skip list takes a 'never'
     // type of any persistence, and only those: a dao type without a mapping still fails loud.
     it('a registered dao type a capture never ships is skipped, one without a mapping fails loud', () => {
-        registry.resetForTests([daoProbe({ ...configTypeInfo('appInstance'), linkable: 'server', capture: 'never' }), daoProbe(GIZMO_INFO)]);
+        expect(capture(documents(APP_INSTANCE))).toEqual(capture(documents()));
+        registry.resetForTests([appInstanceConfigType, daoProbe(GIZMO_INFO)]);
         expect(capture(documents(APP_INSTANCE, GIZMO))).toEqual(capture(documents()));
 
         registry.resetForTests([daoProbe({ ...GIZMO_INFO, capture: 'unmapped' })]);

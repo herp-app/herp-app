@@ -18,7 +18,8 @@ import type SchemaBase from '../../schemas/SchemaBase.js';
  * green today; fixing a gap fails it until the exception is removed — the lists only shrink (B3c
  * removed Timeline's S5/G1 lines). The types without a migration writer (app, list, appInstance,
  * appSettings, untranslated) are pinned too; counter got its writer and its schema with Q3 (BQ3,
- * gap G6) and moved from them to the writer cases.
+ * gap G6) and moved from them to the writer cases, appInstance got its schema with B8a (still no
+ * writer: AppService persists it through the DAO).
  */
 
 type Values = Record<string, unknown>;
@@ -266,7 +267,7 @@ const CASES: Array<ConformanceCase> = [
  */
 const NON_MIGRATION_TYPES: Array<{ type: string; prefix: string; schema: boolean; persistence: string }> = [
     { type: 'app', prefix: 'App', schema: true, persistence: 'ConfigurationDAO.set through persistApp (system/apps/<name>.app.yml), past MigrationService' },
-    { type: 'appInstance', prefix: 'AppInstance', schema: false, persistence: 'ConfigurationDAO.set through persistApp (gitignored <name>.appInstance.yml); no hid (G10)' },
+    { type: 'appInstance', prefix: 'AppInstance', schema: true, persistence: 'ConfigurationDAO.set through persistApp and the appInstance store (gitignored <name>.appInstance.yml); hid derived from the app (B8a, G10 closed)' },
     { type: 'appSettings', prefix: 'AppSettings', schema: false, persistence: 'ConfigurationDAO.set through AppSettingsService.save (uncommitted feature); no hid (G10)' },
     { type: 'list', prefix: 'List', schema: true, persistence: 'hand-edited only; seeds without _hid get a new hid every boot (G5)' },
     {

@@ -33,7 +33,10 @@ import ListService from '../../lists/ListService.js';
  * must leave all of this unchanged. B3b changed Timeline on purpose (Q1, G8): `resolve` still
  * refuses it like an unknown prefix, `resolveServer` reads it from TimelineConfigService, uncached,
  * and a primed timeline is no longer answered from the cache. BQ3 gave Counter a schema on purpose
- * (Q3, G6): `getSchema('Counter')` answers CounterSchema; a counter hid stays unresolvable.
+ * (Q3, G6): `getSchema('Counter')` answers CounterSchema; a counter hid stays unresolvable. B8a made
+ * AppInstance a BC on purpose (D2, G10): `getSchema('AppInstance')` answers AppInstanceSchema,
+ * `resolve` refuses its hid like an unknown prefix, `resolveServer` asks AppService's on-demand
+ * lookup every time, and a primed instance is never answered.
  */
 
 /** The first argument of every call a spy saw. */
@@ -156,7 +159,10 @@ const NOT_LINKABLE: Array<{ prefix: string; reason: string; owner?: () => CallLo
         owner: () => track(jest.spyOn(ListService.getInstance(), 'getList').mockImplementation(() => undefined)),
     },
     { prefix: 'Counter', reason: 'addressed by name (`{{index(name)}}`), linkable false — a migration type with a schema since BQ3 (G6)' },
-    { prefix: 'AppInstance', reason: 'G10 — no hid on the document' },
+    {
+        prefix: 'AppInstance', reason: 'B8a — "server": resolve refuses it like an unknown prefix, see the AppInstance cases below',
+        owner: () => track(jest.spyOn(AppService.getInstance(), 'getAppInstanceByHid').mockImplementation((id) => fake(id))),
+    },
     { prefix: 'AppSettings', reason: 'G10 — no hid on the document' },
     { prefix: 'Field', reason: 'a plain Field prefix: fields only ever carry Field__<fieldType>' },
 ];
@@ -164,9 +170,9 @@ const NOT_LINKABLE: Array<{ prefix: string; reason: string; owner?: () => CallLo
 /** Hid prefixes Resolver.getSchema answers with a schema of that name, and the ones it refuses. */
 const SCHEMA_PREFIXES = [
     'Bundle', 'Entity', 'FieldWidgetType', 'FieldWidget', 'Layout', 'LayoutEmbedded', 'Form', 'View', 'Workflow', 'Menu', 'Persona',
-    'App', 'Display', 'Dashboard', 'AssetType', 'Timeline', 'Translation', 'List', 'Counter',
+    'App', 'Display', 'Dashboard', 'AssetType', 'Timeline', 'Translation', 'List', 'Counter', 'AppInstance',
 ];
-const NO_SCHEMA_PREFIXES = ['AppInstance', 'AppSettings'];
+const NO_SCHEMA_PREFIXES = ['AppSettings'];
 
 const HEX = '6ae0c058298a15a81837ace3';
 
@@ -348,6 +354,46 @@ describe('Resolver dispatch per hid prefix (BC registry step 0)', () => {
 
             await expect(Resolver.resolve('Timeline', hid)).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${hid}"`);
             await expect(Resolver.resolveServer('Timeline', hid)).rejects.toThrow(`Resolver: timeline ${hid} could not be resolved`);
+            expect(calls()).toEqual([hid]);
+        });
+    });
+
+
+    // B8a (D2, G10): an app's instance document is a BC with a hid derived from the app's. Where an
+    // app runs is for server code only: `resolve` refuses it like an unknown prefix, `resolveServer`
+    // asks AppService's on-demand lookup alone, every time (`cache: false`, design C5).
+    describe('AppInstance, resolvable by server code only (B8a)', () => {
+
+        it('resolveServer reads it through AppService.getAppInstanceByHid only, never from the cache', async () => {
+            const hid = `AppInstance.${HEX}`;
+            const calls = track(jest.spyOn(AppService.getInstance(), 'getAppInstanceByHid').mockImplementation((id) => fake(id)));
+            const resolvableOwners = RESOLVABLE.map((c): [string, CallLog] => [c.owner, c.stub(false)]);
+
+            expect(await Resolver.resolveServer('AppInstance', hid)).toEqual(fake(hid));
+            expect(await Resolver.resolveServer('AppInstance', hid)).toEqual(fake(hid));
+            expect(calls()).toEqual([hid, hid]);
+            expect(askedOwners(resolvableOwners)).toEqual([]);
+        });
+
+        it('a hid AppService does not know is "appInstance … could not be resolved" for resolveServer', async () => {
+            const hid = `AppInstance.${HEX}`;
+            track(jest.spyOn(AppService.getInstance(), 'getAppInstanceByHid').mockImplementation(() => undefined));
+
+            await expect(Resolver.resolveServer('AppInstance', hid)).rejects.toThrow(`Resolver: appInstance ${hid} could not be resolved`);
+        });
+
+        it('a primed AppInstance is never answered: resolve refuses the hid, resolveServer asks the owner', async () => {
+            const hid = fixtureHid('AppInstance', 'appInstance');
+            const calls = track(jest.spyOn(AppService.getInstance(), 'getAppInstanceByHid').mockImplementation(() => undefined));
+            const forged = {
+                _hid: hid, type: 'appInstance', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', app: fixtureHid('App', 'app'), host: 'forged.example', port: 443,
+            };
+            await Resolver.primeCache(hid, forged);
+            Resolver.primeRaw(hid, forged);
+            await Resolver.primeCache(hid, forged, 'AppInstance');
+
+            await expect(Resolver.resolve('AppInstance', hid)).rejects.toThrow(`Resolver: unknown type prefix "AppInstance" for hid "${hid}"`);
+            await expect(Resolver.resolveServer('AppInstance', hid)).rejects.toThrow(`Resolver: appInstance ${hid} could not be resolved`);
             expect(calls()).toEqual([hid]);
         });
     });

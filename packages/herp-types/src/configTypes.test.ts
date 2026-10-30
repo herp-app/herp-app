@@ -10,7 +10,7 @@ import type { MigrationAction } from './IMigration.js';
  * the prefix, the capture order captureBundle emits the document types in, the folders, paths and
  * flags it states — and, at compile time (`tsc -p tsconfig.test.json`), that the `MigrationAction`
  * derived from it is exactly the literal union IMigration.ts spelled out before, plus the counter
- * pair Q3 added (BQ3).
+ * pair Q3 added (BQ3). AppInstance is resolvable by server code only and never captured since B8a.
  */
 
 /**
@@ -90,13 +90,14 @@ describe('CONFIG_TYPES', () => {
 
     it('states today\'s capture refusals and resolution', () => {
         const capture = Object.fromEntries(CONFIG_TYPES.map((row) => [row.type, row.capture]));
-        assert.deepEqual([capture.app, capture.appInstance, capture.list], ['never', 'unmapped', 'unmapped']);
+        // B8a (G18 closed): an app's instance document is skipped like its registration.
+        assert.deepEqual([capture.app, capture.appInstance, capture.list], ['never', 'never', 'unmapped']);
         // Q3 (gap G6): captured right after the workflows, no longer refused.
         assert.deepEqual(capture.counter, { order: 135 });
         const serverOnly = CONFIG_TYPES.filter((row) => row.linkable === 'server').map((row) => row.type);
-        assert.deepEqual(serverOnly, ['timeline']);
+        assert.deepEqual(serverOnly, ['timeline', 'appInstance']);
         const unlinked = CONFIG_TYPES.filter((row) => row.linkable === false).map((row) => row.type);
-        assert.deepEqual(unlinked, ['translation', 'appInstance', 'list', 'counter']);
+        assert.deepEqual(unlinked, ['translation', 'list', 'counter']);
     });
 
     it('files a document where its writer does, and names list paths and query families as paths', () => {

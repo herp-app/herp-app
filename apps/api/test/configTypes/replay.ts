@@ -22,10 +22,11 @@ type ConfigObject = Record<string, unknown>;
 
 /**
  * Types a capture cannot take today and that no replayed writer handles: lists fail the capture
- * (G5), appInstance docs fail it at HEAD (G18), `untranslated` is a runtime store. Counters are
- * captured since BQ3 (G6 closed).
+ * (G5), `untranslated` is a runtime store. Counters are captured since BQ3 (G6 closed); appInstance
+ * docs, which failed the capture at HEAD (G18), are skipped by the capture itself since B8a, like
+ * the app records beside them.
  */
-const SKIPPED_TYPES = new Set(['list', 'appInstance', 'untranslated']);
+const SKIPPED_TYPES = new Set(['list', 'untranslated']);
 
 /** The paired types by their `ensure<Type>` / `remove<Type>` actions: the legacy pairs and the counter's reference. */
 const PAIR_BY_ACTION = new Map<string, ILegacyPair>([...LEGACY_PAIRS, counterReferencePair].flatMap((pair) => {

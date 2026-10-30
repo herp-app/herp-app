@@ -4,6 +4,7 @@ import { SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/con
 import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
 import { resolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
 import type { IValues } from '../fields/BaseCollection.js';
+import { appOwnedHid } from '../apps/model/appOwnedHid.js';
 import { ValidationMode } from '../schemas/ISchema.js';
 import SchemaService from '../schemas/SchemaService.js';
 import Resolver from '../resolver/Resolver.js';
@@ -18,7 +19,8 @@ import type { IConfigTypeDescriptor } from './defineConfigType.js';
  * to an instance of its registered schema class, misses with its resolver noun, and is handed out by
  * `resolve` only when linkable true; a type that is not linkable never asks its runtime. A newly
  * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
- * built-in Timeline ("server" since B3b) resolves its fixture.
+ * built-in Timeline ("server" since B3b) and AppInstance ("server" since B8a, its hid derived from
+ * its app's) resolve their fixtures.
  */
 
 /** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
@@ -26,6 +28,10 @@ const RESOLVABLE_FIXTURES: Record<string, IValues> = {
     timeline: {
         _hid: fixtureHid('Timeline', 'timeline'), type: 'timeline', bundle: SAFETY_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed',
         target: fixtureHid('Entity', 'entity'), sources: { versions: true },
+    },
+    appInstance: {
+        _hid: appOwnedHid('AppInstance', fixtureHid('App', 'app')), type: 'appInstance', bundle: SAFETY_BUNDLE_HID, name: 'safety.app',
+        app: fixtureHid('App', 'app'), host: 'safety-app', port: 6100, managed: true, alias: 'safety-app',
     },
 };
 
@@ -107,9 +113,9 @@ describe('config type conformance — resolution of every registered type (desig
 
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
-        // Timeline is resolvable since B3b ("server", uncached): checked against its fixture document.
+        // Timeline is resolvable since B3b, AppInstance since B8a ("server", uncached): checked against their fixture documents.
         expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
-            .toEqual([['timeline', 'server', false]]);
+            .toEqual([['timeline', 'server', false], ['appInstance', 'server', false]]);
         for (const descriptor of registry.list()) {
             await expectConforms(descriptor);
         }

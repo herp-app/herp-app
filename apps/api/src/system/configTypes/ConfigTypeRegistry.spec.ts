@@ -6,6 +6,8 @@ import TimelineSchema from '../timelines/TimelineSchema.js';
 import { layoutEmbeddedDescriptor, timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
+import { appInstanceConfigType } from '../apps/model/appInstance.configType.js';
+import AppService from '../apps/AppService.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import { configParams } from './configParams.js';
@@ -14,8 +16,8 @@ import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './
 import { reloadSlots } from './lifecycle.js';
 
 /**
- * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3;
- * every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
+ * AppInstance since B8a; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, capture
@@ -63,15 +65,15 @@ describe('ConfigTypeRegistry', () => {
     });
 
     it('holds the built-in types: Timeline, resolvable by server code only and never cached, captured and reloaded in its own slot', () => {
-        expect(BUILT_IN_CONFIG_TYPES).toEqual([timelineConfigType, counterConfigType]);
-        expect(registry.list()).toEqual([timelineConfigType, counterConfigType]);
+        expect(BUILT_IN_CONFIG_TYPES).toEqual([timelineConfigType, counterConfigType, appInstanceConfigType]);
+        expect(registry.list()).toEqual([timelineConfigType, counterConfigType, appInstanceConfigType]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
         expect([...registry.migrationActions()]).toEqual(['ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter']);
         expect(registry.captureEntries()).toEqual([
             { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'counter', action: 'ensureCounter', order: 135 },
         ]);
-        expect(registry.notCapturedTypes().size).toBe(0);
+        expect([...registry.notCapturedTypes()]).toEqual(['appInstance']);
         expect(registry.linkableOf(`Timeline.${HEX}`)).toBe('server');
         expect(registry.cacheOf(`Timeline.${HEX}`)).toBe(false);
         expect(registry.nameParamOf('timeline')).toBe('name');
@@ -95,6 +97,35 @@ describe('ConfigTypeRegistry', () => {
             registry.reloadPlan(reloadSlots().map((slot) => ({ name: slot.reloadName, reload: async () => undefined })));
             expect(runtimeOf.mock.calls.map(([type]) => type)).not.toContain('counter');
         } finally {
+            runtimeOf.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: AppInstance (B8a), written by AppService through the DAO, resolvable by server code only and never cached, never captured, loaded with the apps', async () => {
+        expect(registry.get('appInstance')).toBe(appInstanceConfigType);
+        expect(registry.byPrefix(`AppInstance.${HEX}`)).toBe(appInstanceConfigType);
+        expect(appInstanceConfigType).toMatchObject({
+            type: 'appInstance', prefix: 'AppInstance', linkable: 'server', cache: false, capture: 'never',
+            lifecycle: { owner: 'app' }, persistence: { kind: 'dao', read: 'substituted' },
+        });
+        expect(registry.operationFor('ensureAppInstance')).toBeUndefined();
+        expect(registry.nameParamOf('appInstance')).toBeUndefined();
+        expect(registry.store('appInstance')).toMatchObject({ directory: 'system/apps', read: 'substituted' });
+        expect(registry.cacheOf(`AppInstance.${HEX}`)).toBe(false);
+        // Looked up in AppService's loaded apps on every call.
+        const instance = { _hid: `AppInstance.${HEX}` } as unknown as ReturnType<AppService['getAppInstanceByHid']>;
+        const lookup = jest.spyOn(AppService.getInstance(), 'getAppInstanceByHid').mockImplementation((hid) => (hid === `AppInstance.${HEX}` ? instance : undefined));
+        const runtimeOf = jest.spyOn(registry, 'runtimeOf');
+        try {
+            expect(await registry.resolve(`AppInstance.${HEX}`)).toBe(instance);
+            expect(await registry.resolve(`AppInstance.${HEX.replace('6', '7')}`)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`AppInstance.${HEX}`, `AppInstance.${HEX.replace('6', '7')}`]);
+            // No lifecycle slot: a reload never loads its runtime.
+            runtimeOf.mockClear();
+            registry.reloadPlan(reloadSlots().map((slot) => ({ name: slot.reloadName, reload: async () => undefined })));
+            expect(runtimeOf.mock.calls.map(([type]) => type)).not.toContain('appInstance');
+        } finally {
+            lookup.mockRestore();
             runtimeOf.mockRestore();
         }
     });

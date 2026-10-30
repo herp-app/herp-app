@@ -9,6 +9,7 @@ import { ConfigTree, SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid, renderChanges
 import { expectGolden, expectSameAsGolden } from '../../../../test/configSafetyNet/golden.js';
 import { LEGACY_PAIRS } from '../../../../test/configTypes/legacyDescriptors.js';
 import { everyRowProbe, rowProbe } from '../../../../test/configTypes/probeDescriptors.js';
+import { appInstanceConfigType } from '../../apps/model/appInstance.configType.js';
 import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
 import ConfigurationReloadService from '../../configurations/ConfigurationReloadService.js';
 import ConfigurationService from '../../configurations/ConfigurationService.js';
@@ -57,7 +58,10 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * reload and the capture equal those of the emptied registry, the timelines reloaded through its runtime.
  * BQ3 closed G6 on purpose: the built-in Counter, which has no legacy row, ships a bundle's counters
  * right after its workflows (a counter made the capture throw before), and a reload still leaves
- * counters alone; with the registry emptied a counter fails loud as it did.
+ * counters alone; with the registry emptied a counter fails loud as it did. B8a closed G18 on
+ * purpose: the built-in AppInstance (`capture: 'never'`) is skipped like the app registration, so
+ * the capture of a bundle that owns an app no longer throws over its instance document; a reload
+ * leaves it to AppService as before.
  *
  * The app-settings feature is not committed yet (D1): where it adds a reload entry or a skipped
  * capture type, the expectation depends on whether its service exists, so this spec holds both at
@@ -366,9 +370,9 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     // registry emptied (every type on its legacy path): the timelines reload through the runtime of
     // its descriptor at their own place, and the capture ships them at the same position. The
     // built-in Counter (BQ3) changes neither: its slot is never reloaded, and the fixture holds no counter.
-    it('the built-in types: the same reloads in the same order, the timelines through its runtime, and the same capture (B3a, BQ3)', async () => {
+    it('the built-in types: the same reloads in the same order, the timelines through its runtime, and the same capture (B3a, BQ3, B8a)', async () => {
         const registry = ConfigTypeRegistry.getInstance();
-        expect(registry.list().map((descriptor) => descriptor.type)).toEqual(['timeline', 'counter']);
+        expect(registry.list().map((descriptor) => descriptor.type)).toEqual(['timeline', 'counter', 'appInstance']);
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
         spies.push(runtimeOf);
         try {
@@ -428,22 +432,39 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    it('skips the app registration, and with the app-settings feature the documents filed beside it', () => {
+    // G18 closed by B8a: at HEAD the capture of any bundle that owns an app threw over its instance
+    // document. The built-in AppInstance says `capture: 'never'`, so it is skipped like the record —
+    // an instance from before B8a (no hid) as one since (derived hid, app). The settings document
+    // is skipped with the app-settings feature only (until it is registered, B8b).
+    it('skips the app registration and its instance document, and with the app-settings feature its settings document', () => {
         const app = { _hid: fixtureHid('App', 'app'), type: 'app', bundle: B, name: 'safety.app', label: 'Safety app' };
-        const beside = [
+        const instances = [
             { type: 'appInstance', bundle: B, name: 'safety.app', host: 'localhost' },
-            { type: 'appSettings', bundle: B, name: 'safety.app', app: app._hid, values: {} },
+            { _hid: fixtureHid('AppInstance', 'appInstance'), type: 'appInstance', bundle: B, name: 'safety.app', app: app._hid, host: 'localhost' },
         ];
+        const settings = { type: 'appSettings', bundle: B, name: 'safety.app', app: app._hid, values: {} };
 
-        expect(captureBundle([...bundleConfigs(), app], SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
-        for (const document of beside) {
-            const capture = () => captureBundle([...bundleConfigs(), document], SAFETY_BUNDLE, B);
-            if (APP_SETTINGS_FEATURE) {
-                expect(capture().map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
-            } else {
-                // G18: at HEAD the capture of any bundle that owns an app throws over its appInstance.
-                expect(capture).toThrow(`captureBundle: config type "${document.type}" (undefined) has no emit mapping`);
+        expect(captureBundle([...bundleConfigs(), app, ...instances], SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+        const capture = () => captureBundle([...bundleConfigs(), settings], SAFETY_BUNDLE, B);
+        if (APP_SETTINGS_FEATURE) {
+            expect(capture().map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+        } else {
+            expect(capture).toThrow('captureBundle: config type "appSettings" (undefined) has no emit mapping');
+        }
+
+        // With the registry emptied the instance fails loud as at HEAD — unless the feature's skip list holds it.
+        ConfigTypeRegistry.getInstance().resetForTests([]);
+        try {
+            for (const instance of instances) {
+                const withInstance = () => captureBundle([...bundleConfigs(), instance], SAFETY_BUNDLE, B);
+                if (APP_SETTINGS_FEATURE) {
+                    expect(withInstance().map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+                } else {
+                    expect(withInstance).toThrow(`captureBundle: config type "appInstance" (${String(instance._hid)}) has no emit mapping`);
+                }
             }
+        } finally {
+            ConfigTypeRegistry.getInstance().resetForTests();
         }
     });
 
@@ -574,7 +595,8 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
             const cases = [[app], ...beside.map((document) => [document])];
             const unregistered = cases.map(outcome);
 
-            registry.resetForTests(everyRowProbe());
+            // The built-in AppInstance (B8a) stays registered beside them: it is what skips its documents.
+            registry.resetForTests([...everyRowProbe(), appInstanceConfigType]);
             expect(cases.map(outcome)).toEqual(unregistered);
         });
 

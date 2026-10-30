@@ -16,7 +16,9 @@ import { createHash } from 'node:crypto';
 import Semver from 'semver';
 import * as Generator from 'generate-password';
 import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
-import { APP_INSTANCE_TYPE, hasAppInstanceFields, mergeAppRecord, persistApp } from './model/appInstance.js';
+import { APP_INSTANCE_TYPE, hasAppInstanceFields, mergeAppRecord, persistApp, splitAppRecord, untrustedInstanceKeys } from './model/appInstance.js';
+import AppInstanceSchema, { type AppInstance } from './model/AppInstanceSchema.js';
+import { appOwnedHid } from './model/appOwnedHid.js';
 import Axios from 'axios';
 import AppError from './AppError.js';
 import DataError from '../systemLogMessages/DataError.js';
@@ -72,6 +74,13 @@ import NodeTypeService from '../workflows/engine/NodeTypeService.js';
 // CoreUpdateService → AppService is safe at module evaluation time.
 import CoreUpdateService from '../coreUpdate/CoreUpdateService.js';
 import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER } from '../coreUpdate/coreBoot.js';
+
+/**
+ * @file The registry of apps: the one list of app records the core knows, loaded at boot and kept
+ * correct at every write. The flows that act on an app — registration, install, update,
+ * provisioning, containers, settings schema — live in their own folders and reach the list
+ * through the seams this service offers.
+ */
 
 export interface IAppInstallation {
     configurations: Array<{
@@ -156,6 +165,9 @@ class AppService {
             } catch (e) {
                 consoleLog(`The configuration ${merged.name} is not valid`, e);
                 continue;
+            }
+            for (const message of untrustedInstanceKeys(instance, app._hid.toString())) {
+                consoleWarn(message);
             }
             const index = this._apps.findIndex((entry) => entry.name === merged.name && entry.bundle.toString() === merged.bundle.toString());
             if (index >= 0) {
@@ -672,6 +684,20 @@ class AppService {
      */
     getAppById(id: string): App {
         return this._apps.find(app => app._hid.toString() === id);
+    }
+
+
+    /**
+     * The instance document of an app by its hid — derived from the app's (appOwnedHid), so it is
+     * computed over the apps as they are now on every call: no map to fall behind a registration,
+     * an install, an update or a removal. Built through AppInstanceSchema from the record in memory,
+     * exactly what persistApp writes. Server code only (`Resolver.resolveServer`): it names where an
+     * app runs.
+     */
+    public getAppInstanceByHid(hid: string): AppInstance | undefined {
+        const id = String(hid);
+        const app = this._apps.find((entry) => appOwnedHid('AppInstance', entry._hid.toString()) === id);
+        return app ? new AppInstanceSchema().build(splitAppRecord(app.values).instance) : undefined;
     }
 
 

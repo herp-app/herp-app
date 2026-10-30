@@ -1,12 +1,18 @@
+import { jest } from '@jest/globals';
 import type { IApp } from './App.js';
 import type { IValues } from '../../fields/BaseCollection.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
 import EventLogService from '../../eventLogs/EventLogService.js';
-import { hasAppInstanceFields, mergeAppRecord, persistApp, splitAppRecord } from './appInstance.js';
+import { APP_CONFIGURATION_DIRECTORY, hasAppInstanceFields, mergeAppRecord, persistApp, splitAppRecord, untrustedInstanceKeys } from './appInstance.js';
 
 /**
- * The split is what lets a developer commit an app record without carrying their localhost
- * process to the live host, and pull it there without losing the managed container.
+ * @file Specs for the split of an app record into the committed record and this installation's
+ * instance document. The split is what lets a developer commit an app record without carrying their
+ * localhost process to the live host, and pull it there without losing the managed container. Since
+ * B8a the instance is a BC: its hid, derived from the app's, is its first key, it names its app, a
+ * stored hid or app that differs is reported and never trusted, and it is written through its config
+ * type's store.
  */
 describe('appInstance', () => {
 
@@ -22,7 +28,9 @@ describe('appInstance', () => {
         version: '1.0.0',
         endpoints: [{ task: { name: 'restart', title: 'Restart', path: '/restart' } }],
     };
-    const identifiers = { type: 'appInstance', bundle: record.bundle, name: record.name };
+    // AppInstance.<first 24 hex of sha256("herp:AppInstance\0" + record._hid)>, see appOwnedHid.spec.
+    const INSTANCE_HID = 'AppInstance.6e8a56439fffa3f90c3f847b';
+    const identifiers = { _hid: INSTANCE_HID, type: 'appInstance', bundle: record.bundle, name: record.name, app: record._hid };
 
     const dev = { host: 'localhost', port: 6103 };
     const live = {
@@ -36,6 +44,20 @@ describe('appInstance', () => {
 
         expect(committed).toStrictEqual(record);
         expect(instance).toStrictEqual({ ...identifiers, ...live });
+        // The order the yml is written in: the derived hid first, the app after the identifiers.
+        expect(Object.keys(instance)).toEqual(['_hid', 'type', 'bundle', 'name', 'app', ...Object.keys(live)]);
+    });
+
+
+    it('derives the instance hid from the app hid, the same on every split, and none for a record without a hid', () => {
+        const first = splitAppRecord({ ...record, ...live } as IApp).instance;
+        const again = splitAppRecord({ ...record, ...dev } as IApp).instance;
+        const other = splitAppRecord({ ...record, _hid: 'App.6ae0c02db369e2a6951eec0b', ...live } as IApp).instance;
+
+        expect(again._hid).toBe(first._hid);
+        expect(other).toMatchObject({ _hid: 'AppInstance.676f6129a621895a03d3ae33', app: 'App.6ae0c02db369e2a6951eec0b' });
+        const { _hid: _omitted, ...withoutHid } = record;
+        expect(splitAppRecord({ ...withoutHid, ...live } as IApp).instance).toStrictEqual({ type: 'appInstance', bundle: record.bundle, name: record.name, ...live });
     });
 
 
@@ -73,13 +95,61 @@ describe('appInstance', () => {
         }
 
         expect(writes.map((entry) => entry.type)).toEqual(['app', 'appInstance']);
+        expect(writes[1]).toStrictEqual({ ...identifiers, ...live });
         expect(seen).toEqual([{ source: ['app', record._hid], action: 'update', name: 'app:update', payload: { content: record._hid } }]);
+    });
+
+
+    // The record is no registered type (yet); the instance goes through its descriptor's store — the
+    // same ConfigurationDAO.set into the same folder as before B8a.
+    it('writes the instance through the appInstance store, into the folder of the record', async () => {
+        const directories: Array<[string, string | undefined]> = [];
+        const written: Array<IValues> = [];
+        const store = ConfigTypeRegistry.getInstance().store('appInstance');
+        const write = jest.spyOn(store, 'write');
+        const dao = ConfigurationDAO.getInstance();
+        const set = jest.spyOn(dao, 'set').mockImplementation(async (data, options) => {
+            directories.push([String(data.type), options?.directory]);
+        });
+        const emit = jest.spyOn(EventLogService.getInstance(), 'emit').mockImplementation(() => undefined);
+        try {
+            await persistApp({ ...record, ...live } as IApp);
+            written.push(...write.mock.calls.map(([document]) => document));
+        } finally {
+            write.mockRestore();
+            set.mockRestore();
+            emit.mockRestore();
+        }
+
+        expect(store.directory).toBe(APP_CONFIGURATION_DIRECTORY);
+        expect(written).toEqual([{ ...identifiers, ...live }]);
+        expect(directories).toEqual([['app', APP_CONFIGURATION_DIRECTORY], ['appInstance', APP_CONFIGURATION_DIRECTORY]]);
+    });
+
+
+    it('names a stored instance hid or app that is not its app\'s, and nothing for one that is or has none', () => {
+        expect(untrustedInstanceKeys({ ...identifiers, ...live }, record._hid)).toEqual([]);
+        expect(untrustedInstanceKeys({ type: 'appInstance', bundle: record.bundle, name: record.name, ...live }, record._hid)).toEqual([]);
+        expect(untrustedInstanceKeys(undefined, record._hid)).toEqual([]);
+
+        expect(untrustedInstanceKeys({ ...identifiers, _hid: 'AppInstance.676f6129a621895a03d3ae33', app: 'App.6ae0c02db369e2a6951eec0b' }, record._hid)).toEqual([
+            `The appInstance configuration of app "${record.name}" holds _hid AppInstance.676f6129a621895a03d3ae33, not ${INSTANCE_HID} — ignored, the next write of the app corrects it`,
+            `The appInstance configuration of app "${record.name}" holds app App.6ae0c02db369e2a6951eec0b, not ${record._hid} — ignored, the next write of the app corrects it`,
+        ]);
     });
 
 
     it('lays the instance over the record, and the instance wins', () => {
         // A record committed from a dev checkout still says localhost — the live host keeps its container.
         const merged = mergeAppRecord({ ...record, ...dev }, { ...identifiers, ...live });
+
+        expect(merged).toStrictEqual({ ...record, ...live });
+    });
+
+
+    // The instance's own hid and app never reach the record: the record keeps the app's hid.
+    it('takes nothing but the installation fields from the instance, its hid and app included', () => {
+        const merged = mergeAppRecord(record, { ...identifiers, _hid: 'AppInstance.676f6129a621895a03d3ae33', app: 'App.6ae0c02db369e2a6951eec0b', ...live });
 
         expect(merged).toStrictEqual({ ...record, ...live });
     });

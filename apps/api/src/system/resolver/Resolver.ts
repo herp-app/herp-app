@@ -35,6 +35,9 @@ import type { IPersona } from "../personas/Persona.js";
 import type App from "../apps/model/App.js";
 import type AppSchema from "../apps/model/AppSchema.js";
 import type { IApp } from "../apps/model/App.js";
+import type AppInstanceSchema from "../apps/model/AppInstanceSchema.js";
+import type { AppInstance } from "../apps/model/AppInstanceSchema.js";
+import type { IAppInstance } from "../apps/model/appInstance.js";
 import type FieldWidgetType from "../fieldWidgets/FieldWidgetType.js";
 import type FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema.js";
 import type { IFieldWidgetType } from "../fieldWidgets/FieldWidgetType.js";
@@ -91,6 +94,8 @@ export interface ResolverOutputs {
     "Persona": { value: Persona; schema: PersonaSchema; obj: IPersona; };
     /** Resolvable by server code only (`linkable: "server"`): through `resolveServer`, never `resolve`. */
     "Timeline": { value: Timeline; schema: TimelineSchema; obj: ITimeline; };
+    /** Resolvable by server code only: where this installation runs an app (AppService, B8a). */
+    "AppInstance": { value: AppInstance; schema: AppInstanceSchema; obj: IAppInstance; };
 }
 
 

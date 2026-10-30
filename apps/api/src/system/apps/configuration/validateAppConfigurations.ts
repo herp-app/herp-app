@@ -1,5 +1,5 @@
 import type { IAppInstallationData, IValues } from 'herp-types';
-import { isHid } from 'herp-types';
+import { CONFIG_TYPES, isHid } from 'herp-types';
 import SchemaService from '../../schemas/SchemaService.js';
 import FieldService from '../../fields/FieldService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
@@ -10,9 +10,10 @@ import type { IFieldWidgetType } from '../../fieldWidgets/FieldWidgetType.js';
 import AppError from '../AppError.js';
 
 /**
- * @file Validation of the configurations an app delivers, before they are written: duplicate
- * hids, a build through each type's schema, names of a globally named type (counter) that another
- * bundle already defines, and references to hids that neither the delivery nor the system knows.
+ * @file Validation of the configurations an app delivers, before they are written: types an app may
+ * never ship (those a capture never ships: app, appInstance), duplicate hids, a build through each
+ * type's schema, names of a globally named type (counter) that another bundle already defines, and
+ * references to hids that neither the delivery nor the system knows.
  */
 
 type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
@@ -21,6 +22,26 @@ type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[
 function describe(configuration: ServiceConfiguration): string {
     const identifier = configuration.name ?? configuration.language ?? configuration._hid;
     return `${configuration.type} "${identifier}"`;
+}
+
+/**
+ * The types a capture never ships (`capture: 'never'`): the ones a registered descriptor says so of,
+ * and the rows of unregistered types (app). They are this installation's own — an app's
+ * registration and where it runs, written by the core alone — so no app may deliver one, although
+ * some of them have a schema a delivered document would build through (design C10).
+ */
+function notShippableTypes(): ReadonlySet<string> {
+    const rows = CONFIG_TYPES.flatMap((row): Array<string> => (row.capture === 'never' ? [row.type] : []));
+    return new Set([...ConfigTypeRegistry.getInstance().notCapturedTypes(), ...rows]);
+}
+
+/**
+ * The type a delivered document builds as: SchemaService lower-cases the first letter, so an
+ * `AppInstance` builds through the schema of `appInstance` and is refused like one.
+ */
+function schemaTypeOf(configuration: ServiceConfiguration): string {
+    const type = String(configuration.type ?? '');
+    return type.charAt(0).toLocaleLowerCase() + type.slice(1);
 }
 
 /**
@@ -134,6 +155,15 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
     }
 
     const problems: Array<string> = [];
+
+    // Refused outright, and left out of every other check: what such a document would build to or
+    // point at is beside the point.
+    const notShippable = notShippableTypes();
+    const refused = configurations.filter((configuration) => notShippable.has(schemaTypeOf(configuration)));
+    for (const configuration of refused) {
+        problems.push(`${describe(configuration)}: an app may not ship ${schemaTypeOf(configuration)} configurations — the core alone writes them`);
+    }
+    configurations = configurations.filter((configuration) => !notShippable.has(schemaTypeOf(configuration)));
 
     // The same object delivered twice is always an authoring mistake — typically a stray copy of a
     // file that was meant to be edited in place. Applied, the later one wins by parse order; in the

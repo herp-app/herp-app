@@ -77,9 +77,10 @@ export const CONFIG_TYPES = [
     // The app registration: written by AppService, a capture never ships it. An app's install,
     // update or re-registration delivers its widget types anew.
     { type: 'app', prefix: 'App', folder: { root: 'system/apps' }, restPath: '/apps', migration: false, linkable: true, capture: 'never', liveRefresh: ['/fieldWidgets/types'] },
-    // Where this installation runs an app, filed beside its registration under the app's bundle; no
-    // hid yet (G10), and a capture of the app's bundle fails over it (G18).
-    { type: 'appInstance', prefix: 'AppInstance', folder: { root: 'system/apps' }, migration: false, linkable: false, capture: 'unmapped', liveRefresh: [] },
+    // Where this installation runs an app, filed beside its registration under the app's bundle and
+    // written by AppService alone (B8a): its hid is derived from the app's, resolvable by server code
+    // only, never shipped by a capture nor by an app (G10, G18 closed).
+    { type: 'appInstance', prefix: 'AppInstance', folder: { root: 'system/apps' }, migration: false, linkable: 'server', capture: 'never', liveRefresh: [] },
     // Hand-edited; seeds without a hid get a new one every boot (G5).
     { type: 'list', prefix: 'List', folder: { bundle: 'lists' }, migration: false, linkable: false, capture: 'unmapped', liveRefresh: [] },
     // A migration type since Q3 (2026-10-27, gap G6): ensureCounter / removeCounter, captured right
