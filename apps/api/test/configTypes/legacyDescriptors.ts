@@ -7,8 +7,9 @@ import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from '..
  * @file Test-local descriptors of seven migration types — timeline, view, assetType, menu, workflow,
  * fieldWidgetType and layoutEmbedded — stating today's `ensure<Type>` writers as key rules, each
  * paired with its legacy functions in `migrations/configOperations/`. The differential and replay
- * specs run the generic operations with these descriptors against the legacy functions (D5). Not
- * registered anywhere: a type's production descriptor arrives with its own package (Timeline: B3a)
+ * specs run the generic operations with these descriptors against the legacy functions (D5); a
+ * type with a lifecycle slot reloads through its service's reload, as ConfigurationReloadService
+ * calls it (B2d). Not registered anywhere: a type's production descriptor arrives with its own package (Timeline: B3a)
  * and must match the one here.
  */
 
@@ -27,7 +28,10 @@ export const timelineDescriptor = defineConfigType({
     schema: async () => (await import('../../src/system/timelines/TimelineSchema.js')).default,
     runtime: async () => {
         const { default: TimelineConfigService } = await import('../../src/system/timelines/TimelineConfigService.js');
-        return { getById: (hid: string) => TimelineConfigService.getInstance().getTimelineById(hid) };
+        return {
+            getById: (hid: string) => TimelineConfigService.getInstance().getTimelineById(hid),
+            reload: () => TimelineConfigService.getInstance().reload(),
+        };
     },
     lifecycle: { slot: 'timeline' },
     persistence: {
@@ -46,7 +50,10 @@ export const viewDescriptor = defineConfigType({
     schema: async () => (await import('../../src/system/views/ViewSchema.js')).default,
     runtime: async () => {
         const { default: ViewService } = await import('../../src/system/views/ViewService.js');
-        return { getById: (hid: string) => ViewService.getInstance().getViewById(hid) };
+        return {
+            getById: (hid: string) => ViewService.getInstance().getViewById(hid),
+            reload: () => ViewService.getInstance().reload(),
+        };
     },
     lifecycle: { slot: 'view' },
     persistence: {
@@ -70,7 +77,10 @@ export const assetTypeDescriptor = defineConfigType({
     schema: async () => (await import('../../src/system/assetTypes/AssetTypeSchema.js')).default,
     runtime: async () => {
         const { default: AssetTypeService } = await import('../../src/system/assetTypes/AssetTypeService.js');
-        return { getById: (hid: string) => AssetTypeService.getInstance().getAssetTypeById(hid) };
+        return {
+            getById: (hid: string) => AssetTypeService.getInstance().getAssetTypeById(hid),
+            reload: () => AssetTypeService.getInstance().reload(),
+        };
     },
     lifecycle: { slot: 'assetType' },
     persistence: {
@@ -98,7 +108,10 @@ export const menuDescriptor = defineConfigType({
     schema: async () => (await import('../../src/system/menu/MenuSchema.js')).default,
     runtime: async () => {
         const { default: MenuService } = await import('../../src/system/menu/MenuService.js');
-        return { getById: (hid: string) => MenuService.getInstance().getMenuById(hid) };
+        return {
+            getById: (hid: string) => MenuService.getInstance().getMenuById(hid),
+            reload: () => MenuService.getInstance().reload(),
+        };
     },
     lifecycle: { slot: 'menu' },
     persistence: {
@@ -120,7 +133,10 @@ export const workflowDescriptor = defineConfigType({
     schema: async () => (await import('../../src/system/workflows/WorkflowSchema.js')).default,
     runtime: async () => {
         const { default: WorkflowConfigService } = await import('../../src/system/workflows/WorkflowConfigService.js');
-        return { getById: (hid: string) => WorkflowConfigService.getInstance().getWorkflowById(hid) };
+        return {
+            getById: (hid: string) => WorkflowConfigService.getInstance().getWorkflowById(hid),
+            reload: () => WorkflowConfigService.getInstance().reload(),
+        };
     },
     lifecycle: { slot: 'workflow' },
     persistence: {
@@ -142,7 +158,10 @@ export const fieldWidgetTypeDescriptor = defineConfigType({
     schema: async () => (await import('../../src/system/fieldWidgets/FieldWidgetTypeSchema.js')).default,
     runtime: async () => {
         const { default: FieldWidgetTypeService } = await import('../../src/system/fieldWidgets/FieldWidgetTypeService.js');
-        return { getById: (hid: string) => FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid) };
+        return {
+            getById: (hid: string) => FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid),
+            reload: () => FieldWidgetTypeService.getInstance().reload(),
+        };
     },
     lifecycle: { slot: 'fieldWidgetType' },
     persistence: {

@@ -1,10 +1,12 @@
 import type { IConfigTypeInfo } from 'herp-types';
 import { configTypeInfo, defineConfigType, type IConfigTypeDefinition, type IMigrationPersistence } from './defineConfigType.js';
+import type { LifecycleSlot } from './lifecycle.js';
 
 /**
  * @file `defineConfigType`: a descriptor is completed from its herp-types row (type, prefix,
  * linkable, capture — never repeated), gets its defaults (resolverNoun = type, cache off for dao
- * types) and is refused when it states something the generic code cannot serve.
+ * types) and is refused when it states something the generic code cannot serve — a lifecycle slot
+ * other than the one named after its type included (B2d).
  */
 
 const schema = async () => (await import('../timelines/TimelineSchema.js')).default;
@@ -63,6 +65,9 @@ describe('defineConfigType', () => {
         ['a createOrder with an unknown key', withPersistence({ createOrder: ['description', 'nothing'] }), 'createOrder must list known keys'],
         ['a createOrder missing a written key', withPersistence({ keys: [{ key: 'a' }, { key: 'b' }], createOrder: ['a'] }), 'createOrder leaves out b'],
         ['changeKindKeys naming an unknown key', withPersistence({ changeKindKeys: ['label', 'nothing'] }), 'changeKindKeys names unknown keys: nothing'],
+        ['the lifecycle slot of another type', timeline({ lifecycle: { slot: 'workflow' } }), 'in the lifecycle slot named after it, not in "workflow"'],
+        ['the content schemas\' slot', timeline({ lifecycle: { slot: 'contentSchemas' } }), 'not in "contentSchemas"'],
+        ['a slot LIFECYCLE_SLOTS does not hold', timeline({ info: { ...configTypeInfo('timeline'), type: 'gizmo', prefix: 'Gizmo' }, lifecycle: { slot: 'gizmo' as LifecycleSlot } }), 'not in "gizmo"'],
     ])('refuses %s', (_title, definition, message) => {
         expect(() => defineConfigType(definition)).toThrow(message);
     });

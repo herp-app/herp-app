@@ -6,10 +6,11 @@ import type { IConfigTypeDescriptor, IConfigTypeRuntime } from './defineConfigTy
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import { configParams } from './configParams.js';
 import { DaoConfigStore } from './ConfigStore.js';
+import { reloadSlots, type IReloadStep, type IReloadedSlot } from './lifecycle.js';
 
 /**
  * @file The registry of configuration types: one descriptor per type, asked by every central place
- * (migration adapter, SchemaService, Resolver, capture, config events, reload) instead of a per-type
+ * (migration adapter, SchemaService, Resolver, capture, config events, reload plan) instead of a per-type
  * switch. Registered types take the generic path there; everything else keeps its legacy path.
  * Holds BUILT_IN_CONFIG_TYPES; tests register probe descriptors and restore with `resetForTests`.
  * Import-light (pure descriptors, the ConfigStore; schemas and services are loaded lazily), so the
@@ -192,6 +193,40 @@ class ConfigTypeRegistry {
             this._runtimes.set(type, runtime);
         }
         return runtime;
+    }
+
+
+    // ── lifecycle (D8) ────────────────────────────────────────────────
+
+    /**
+     * What a configuration reload runs, in LIFECYCLE_SLOTS' reload order: a slot a registered type
+     * takes reloads through that type's runtime, every other slot through the legacy step of its
+     * reload name. Legacy steps of no slot (yet) follow, in their order. A slot with neither throws:
+     * a registry left out of a reload would answer from before it.
+     */
+    public reloadPlan(legacy: ReadonlyArray<IReloadStep>): Array<IReloadStep> {
+        const slots = reloadSlots();
+        const plan = slots.map((slot): IReloadStep => {
+            const descriptor = this._byType.get(slot.slot);
+            if (descriptor && 'slot' in descriptor.lifecycle) {
+                return { name: slot.reloadName, reload: () => this._reloadThroughRuntime(descriptor, slot) };
+            }
+            const step = legacy.find((candidate) => candidate.name === slot.reloadName);
+            if (!step) {
+                throw new Error(`ConfigTypeRegistry: nothing reloads the ${slot.reloadName} (lifecycle slot "${slot.slot}")`);
+            }
+            return step;
+        });
+        const slotted = new Set(slots.map((slot): string => slot.reloadName));
+        return [...plan, ...legacy.filter((step) => !slotted.has(step.name))];
+    }
+
+    private async _reloadThroughRuntime(descriptor: IConfigTypeDescriptor, slot: IReloadedSlot): Promise<void> {
+        const runtime = await this.runtimeOf(descriptor.type);
+        if (!runtime.reload) {
+            throw new Error(`ConfigTypeRegistry: config type "${descriptor.type}" takes the reload slot "${slot.slot}" but its runtime has no reload`);
+        }
+        await runtime.reload();
     }
 
 

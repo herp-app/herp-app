@@ -51,7 +51,9 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * produces when it is applied to an empty configuration folder (the create path of every writer).
  * With the types registered in ConfigTypeRegistry as their CONFIG_TYPES rows state them — all of
  * them, each alone, and the seven test-local descriptors writing through the generic operations —
- * the capture, its config events and that tree stay the same (B2c).
+ * the capture, its config events and that tree stay the same (B2c). With those seven registered, a
+ * reload rebuilds the same registries in the same order, the six with a lifecycle slot of their own
+ * through their descriptor's runtime (B2d).
  *
  * The app-settings feature is not committed yet (D1): where it adds a reload entry or a skipped
  * capture type, the expectation depends on whether its service exists, so this spec holds both at
@@ -87,8 +89,9 @@ const RELOAD_ORDER: Array<[string, string, () => Reloadable]> = [
 /**
  * bootstrap.ts's order of the configuration registries (D8), as `<Service>.<method>` of its
  * `<Service>.getInstance().<method>()` calls. Read from the source: the boot needs a database, so
- * this is the cheapest lock on it. Step 2 moves the boot onto the registry's phases and has to
- * replace this text check with one against those phases — on purpose, with this list unchanged.
+ * this is the cheapest lock on it. LIFECYCLE_SLOTS states the same order (configTypes/lifecycle.spec
+ * holds it against this source, B2d); a type that later boots through the registry's phases has to
+ * keep this list unchanged.
  */
 const BOOTSTRAP_ORDER: Array<string> = [
     'SystemConfigurationService.init', 'MigrationService.init', 'ConfigurationService.loadConfigurations',
@@ -328,6 +331,29 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
         expect(before.length).toBeGreaterThan(0);
         for (const [name, hid] of before) {
             expect([name, after.get(name) === hid]).toEqual([name, false]);
+        }
+    });
+
+
+    // B2d: the reload plan comes from LIFECYCLE_SLOTS, and a registered type's slot reloads through
+    // its descriptor's runtime. The seven test-local descriptors reload their own service, so the
+    // reload must stay what it is — six of them through the runtime, layoutEmbedded with the layouts.
+    it('the seven test-local descriptors registered: the same reloads in the same order, through their runtimes (B2d)', async () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        registry.resetForTests(LEGACY_PAIRS.map((pair) => pair.descriptor));
+        const runtimeOf = jest.spyOn(registry, 'runtimeOf');
+        spies.push(runtimeOf);
+        try {
+            const calls: Array<string> = [];
+            spyReloads(calls);
+
+            await ConfigurationReloadService.getInstance().reload();
+
+            expect(calls).toEqual(expectedReloads());
+            expect(runtimeOf.mock.calls.map(([type]) => type).sort())
+                .toEqual(['assetType', 'fieldWidgetType', 'menu', 'timeline', 'view', 'workflow']);
+        } finally {
+            registry.resetForTests();
         }
     });
 

@@ -1,9 +1,11 @@
 import ConfigurationService from './ConfigurationService.js';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { consoleError, consoleLog } from '../utils/helper.js';
 
 /**
  * @file Re-read the configuration files and rebuild every registry built from them, in bootstrap
- * order — what an app installation and a hand edit of the yml tree call.
+ * order (LIFECYCLE_SLOTS, D8) — what an app installation and a hand edit of the yml tree call. A
+ * registered config type rebuilds through its descriptor's runtime, every other registry as before.
  */
 
 /**
@@ -21,7 +23,8 @@ import { consoleError, consoleLog } from '../utils/helper.js';
  *
  * Order is the bootstrap order and is not cosmetic — fields before entities before content, bundles
  * before anything that might write a config back (`ConfigurationDAO.set` resolves a bundle name
- * through BundleService and files the config under "unknown" when it cannot).
+ * through BundleService and files the config under "unknown" when it cannot). Both orders are the
+ * one table of `configTypes/lifecycle.ts`, which `ConfigTypeRegistry.reloadPlan` follows.
  *
  * `SystemConfigurationService.init()` is deliberately not repeated: it appends the code-seeded
  * configurations into its own list without clearing, so a second call would double every one of
@@ -111,8 +114,9 @@ class ConfigurationReloadService {
             import('../workflows/WorkflowConfigService.js'),
         ]);
 
-        // Sequential and in exactly the order bootstrap.ts uses (lines 107-178) — see the class
-        // comment. Copied rather than derived, so a change there has to be made here too.
+        // Sequential, in the bootstrap order — see the class comment. The order a reload runs them in
+        // is LIFECYCLE_SLOTS' (reloadPlan below), which picks each by its name; a registered config
+        // type's slot is rebuilt through its runtime.
         const registries: Array<{ name: string; reload: () => Promise<void> }> = [
             { name: 'fields', reload: () => FieldService.getInstance().reload() },
             { name: 'widget types', reload: () => FieldWidgetTypeService.getInstance().reload() },
@@ -139,7 +143,8 @@ class ConfigurationReloadService {
         const { default: Resolver } = await import('../resolver/Resolver.js');
 
         const failed: Array<string> = [];
-        for (const registry of registries) {
+        const plan = ConfigTypeRegistry.getInstance().reloadPlan(registries);
+        for (const registry of plan) {
             Resolver.clearCache();
             try {
                 await registry.reload();

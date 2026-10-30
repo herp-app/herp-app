@@ -2,7 +2,8 @@ import { CONFIG_TYPES } from 'herp-types';
 import type { ConfigLinkable, ConfigTypeName, IConfigTypeInfo, MigrationAction } from 'herp-types';
 import type BaseCollection from '../../src/system/fields/BaseCollection.js';
 import type SchemaBase from '../../src/system/schemas/SchemaBase.js';
-import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from '../../src/system/configTypes/defineConfigType.js';
+import { configTypeInfo, defineConfigType, type ConfigLifecycle, type IConfigTypeDescriptor } from '../../src/system/configTypes/defineConfigType.js';
+import { LIFECYCLE_OWNERS, isLifecycleSlot } from '../../src/system/configTypes/lifecycle.js';
 
 /**
  * @file Probe descriptors for the specs that prove a consult point asks ConfigTypeRegistry first:
@@ -10,8 +11,8 @@ import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from '..
  * in `<bundle>/counters/`, its keys written in rule order — `resolutionProbe`, any descriptor
  * restated as linkable true, "server" or false, with its own cache flag, resolver noun, lookup or
  * schema class, and `rowProbe`, any migration type as its CONFIG_TYPES row states it, for the
- * capture and the config events. Registered only inside a test and removed again with
- * `resetForTests`.
+ * capture and the config events, in the lifecycle slot (or under the owner) the type takes today
+ * (`lifecycleOf`). Registered only inside a test and removed again with `resetForTests`.
  */
 
 /** An action no CONFIG_TYPES row declares yet (`ensureCounter`), typed as the action it is to become. */
@@ -87,13 +88,25 @@ export function rowProbe(
             throw new Error(`rowProbe("${type}") has no schema`);
         },
         runtime: async () => ({ getById: () => undefined }),
-        lifecycle: { slot: type },
+        lifecycle: lifecycleOf(type),
         persistence: {
             kind: 'migration', identity: [identity], writeIdentifiers: [identity, 'type'], keys: [],
             remove: 'soft', changeKind: 'keys',
             hooks: { ensure: notWritten, remove: notWritten, changeKind: notWritten },
         },
     });
+}
+
+/** The lifecycle a type takes today: its own slot, or its owner's (layoutEmbedded, LIFECYCLE_OWNERS). */
+export function lifecycleOf(type: ConfigTypeName): ConfigLifecycle {
+    const owner = LIFECYCLE_OWNERS[type];
+    if (owner) {
+        return { owner };
+    }
+    if (!isLifecycleSlot(type)) {
+        throw new Error(`lifecycleOf("${type}"): the type has neither a lifecycle slot nor an owner`);
+    }
+    return { slot: type };
 }
 
 /** A row probe of every migration type of CONFIG_TYPES. */

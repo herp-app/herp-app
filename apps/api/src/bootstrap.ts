@@ -4,6 +4,7 @@ import ConfigMigrationAdapter from "./system/migrations/ConfigMigrationAdapter.j
 import MongoMigrationAdapter from "./system/migrations/MongoMigrationAdapter.js";
 import SystemConfigurationService from "./system/configurations/SystemConfigurationService.js";
 import ConfigurationService from "./system/configurations/ConfigurationService.js";
+import ConfigTypeRegistry from "./system/configTypes/ConfigTypeRegistry.js";
 import BundleService from "./system/bundles/BundleService.js";
 import EntityService from "./system/entities/EntityService.js";
 import ContentService from "./system/content/ContentService.js";
@@ -102,6 +103,11 @@ import { assertCoreCredentialsSensitive } from "./system/utils/sensitiveValues.j
 import { consoleError } from "./system/utils/helper.js";
 
 /**
+ * @file The boot sequence of the system layer, in dependency order — shared by the HTTP server and
+ * every other entry point (herp-cli maintenance commands, reindex).
+ */
+
+/**
  * Boots the herp system layer: database connection, system configurations,
  * migrations, and all Services/Resolvers — everything required before the
  * HTTP server (or any other entry point, e.g. herp-cli) can operate.
@@ -117,6 +123,9 @@ export const bootstrapSystem = async (): Promise<void> => {
     SystemLogMessageService.getInstance().init(serverConfigs.logDir ?? "logs");
 
     await MongoAdapter.getInstance().init();
+    // The schema classes of the registered config types, before the first service of a lifecycle
+    // slot boots (LIFECYCLE_SLOTS): SchemaService answers a registered type only after this.
+    await ConfigTypeRegistry.getInstance().loadRuntime();
     // Counters before the boot migrations can draw from them: the values of a former
     // indexes.yml move into the database first. A candidate boot leaves the file alone — it
     // shares the configuration folder with the core it may be rolled back to.

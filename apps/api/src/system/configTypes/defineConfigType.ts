@@ -6,14 +6,16 @@ import type BaseCollection from '../fields/BaseCollection.js';
 import type SchemaBase from '../schemas/SchemaBase.js';
 import type { ConfigOperationContext } from '../migrations/configOperations/types.js';
 import type { IConfigKeyRule } from './keyRules.js';
+import { isLifecycleSlot, type LifecycleSlot } from './lifecycle.js';
 
 /**
  * @file The shape of a configuration type descriptor and `defineConfigType`, which checks one when
  * it is defined. A descriptor states everything the core does with a configuration type in one
  * place — how its documents are written (key rules, identity, remove), where it boots and reloads,
  * how a capture ships it, whether and how the Resolver links it — on top of its herp-types
- * `CONFIG_TYPES` row, which it never repeats. Pure: type imports only besides herp-types; schema
- * classes and services are reached through lazy loaders (design 2.1, the Schema ↔ field-barrel cycle).
+ * `CONFIG_TYPES` row, which it never repeats. Pure: type imports only besides herp-types and the
+ * lifecycle table; schema classes and services are reached through lazy loaders (design 2.1, the
+ * Schema ↔ field-barrel cycle).
  */
 
 /** What the owning service offers the registry: its lifecycle and the lookup by hid. */
@@ -23,13 +25,12 @@ export interface IConfigTypeRuntime<B extends BaseCollection = BaseCollection> {
     getById(hid: string): B | undefined | Promise<B | undefined>;
 }
 
-/**
- * The boot / reload slot a type takes, named after the type. The ordered table of slots arrives
- * with the lifecycle wiring (B2d), which derives this type from it.
- */
-export type LifecycleSlot = ConfigTypeName;
+export type { LifecycleSlot };
 
-/** Booted and reloaded in its own slot, or loaded by another type's service (layoutEmbedded by layout). */
+/**
+ * Booted and reloaded in the LIFECYCLE_SLOTS slot named after the type, or loaded by another type's
+ * service (layoutEmbedded by layout, LIFECYCLE_OWNERS) — an owner the registry need not hold (C17).
+ */
 export type ConfigLifecycle = { readonly slot: LifecycleSlot } | { readonly owner: ConfigTypeName };
 
 /** Full overrides for the types the generic writer does not fit (bundle, entity, field, translation). */
@@ -191,6 +192,9 @@ export function defineConfigType<B extends BaseCollection>(definition: IConfigTy
     }
     if (persistence.kind === 'migration') {
         checkMigrationPersistence(type, info, persistence);
+    }
+    if ('slot' in definition.lifecycle && (definition.lifecycle.slot !== type || !isLifecycleSlot(definition.lifecycle.slot))) {
+        throw new Error(`defineConfigType("${type}"): a type boots and reloads in the lifecycle slot named after it, not in "${definition.lifecycle.slot}"`);
     }
     if (persistence.kind === 'dao' && !('root' in info.folder)) {
         throw new Error(`defineConfigType("${type}"): a dao type is filed in a root folder — its row names a bundle folder`);
