@@ -47,6 +47,12 @@ export interface IMigrationPersistence {
     readonly identity: ReadonlyArray<'name' | 'language'>;
     /** The keys FileAdapter.writeFile picks the document to replace by in a multi-document file. */
     readonly writeIdentifiers: ReadonlyArray<string>;
+    /**
+     * `'bundle'` (default): a name names a document within its bundle. `'global'`: the type's consumer
+     * addresses documents by name alone (counter, `{{index(name)}}`), so an app delivery may not
+     * define a name another bundle already defines (validateAppConfigurations).
+     */
+    readonly nameScope?: 'bundle' | 'global';
     /** File name of a created document without `.yml`; default `<name>.<type>`. */
     readonly fileName?: (params: IMigrationOperationParams) => string;
     /** The persisted keys besides _hid/type/bundle/name/label, in the order an update sets them. */

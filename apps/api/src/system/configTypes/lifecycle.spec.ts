@@ -7,7 +7,7 @@ import type { ConfigTypeName } from 'herp-types';
 import ConfigurationReloadService from '../configurations/ConfigurationReloadService.js';
 import ConfigurationService from '../configurations/ConfigurationService.js';
 import { layoutEmbeddedDescriptor, timelineDescriptor, workflowDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
-import { counterProbe } from '../../../test/configTypes/probeDescriptors.js';
+import { counterConfigType } from '../counters/counter.configType.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './defineConfigType.js';
 import { LIFECYCLE_OWNERS, LIFECYCLE_SLOTS, reloadSlots, type IReloadStep, type LifecyclePhase, type LifecycleSlot } from './lifecycle.js';
@@ -252,7 +252,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
             });
             // A type that has a slot but says another service loads it leaves that slot to its legacy step.
             const ownedTimeline = defineConfigType({ ...timelineDescriptor, lifecycle: { owner: 'workflow' } });
-            registry.resetForTests([counterProbe, app, layoutEmbeddedDescriptor, ownedTimeline]);
+            registry.resetForTests([counterConfigType, app, layoutEmbeddedDescriptor, ownedTimeline]);
             expect(registry.list().map((descriptor) => descriptor.lifecycle)).toEqual([{ slot: 'counter' }, { slot: 'app' }, { owner: 'layout' }, { owner: 'workflow' }]);
 
             const plan = registry.reloadPlan(steps);

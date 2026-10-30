@@ -1,10 +1,12 @@
 import type { IConfigTypeDescriptor } from './defineConfigType.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
+import { counterConfigType } from '../counters/counter.configType.js';
 
 /**
  * @file The configuration types registered at startup, one descriptor each: Timeline (step 3, B3a)
- * so far — every other type still takes its legacy path in the central places. Pure: imports only
- * the descriptor files, which reach schemas and services lazily.
+ * and Counter (Q3, BQ3; it never had a legacy path) so far — every other type still takes its
+ * legacy path in the central places. Pure: imports only the descriptor files, which reach schemas
+ * and services lazily.
  */
 
-export const BUILT_IN_CONFIG_TYPES: ReadonlyArray<IConfigTypeDescriptor> = [timelineConfigType];
+export const BUILT_IN_CONFIG_TYPES: ReadonlyArray<IConfigTypeDescriptor> = [timelineConfigType, counterConfigType];

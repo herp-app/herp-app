@@ -45,7 +45,7 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * it, which ones it leaves out and
  * why (list: S6/G5; app: deliberate; counter:
  * read per call), and which types captureBundle emits, in which order, which it skips (app and the
- * documents filed beside it) and which make it throw (list S6/G5, counter G6), and that it never
+ * documents filed beside it) and which make it throw (list S6/G5), and that it never
  * ships a document's `_sourcePath` (B0s). A capture of a
  * bundle holding every captured type is locked as a golden, and so is the tree that capture
  * produces when it is applied to an empty configuration folder (the create path of every writer).
@@ -55,6 +55,9 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * reload rebuilds the same registries in the same order, the six with a lifecycle slot of their own
  * through their descriptor's runtime (B2d). With only the built-in Timeline registered (B3a), the
  * reload and the capture equal those of the emptied registry, the timelines reloaded through its runtime.
+ * BQ3 closed G6 on purpose: the built-in Counter, which has no legacy row, ships a bundle's counters
+ * right after its workflows (a counter made the capture throw before), and a reload still leaves
+ * counters alone; with the registry emptied a counter fails loud as it did.
  *
  * The app-settings feature is not committed yet (D1): where it adds a reload entry or a skipped
  * capture type, the expectation depends on whether its service exists, so this spec holds both at
@@ -361,10 +364,11 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
     // B3a: Timeline is a built-in type. The reload and the capture are what they were with the
     // registry emptied (every type on its legacy path): the timelines reload through the runtime of
-    // its descriptor at their own place, and the capture ships them at the same position.
-    it('the built-in timeline: the same reloads in the same order, the timelines through its runtime, and the same capture (B3a)', async () => {
+    // its descriptor at their own place, and the capture ships them at the same position. The
+    // built-in Counter (BQ3) changes neither: its slot is never reloaded, and the fixture holds no counter.
+    it('the built-in types: the same reloads in the same order, the timelines through its runtime, and the same capture (B3a, BQ3)', async () => {
         const registry = ConfigTypeRegistry.getInstance();
-        expect(registry.list().map((descriptor) => descriptor.type)).toEqual(['timeline']);
+        expect(registry.list().map((descriptor) => descriptor.type)).toEqual(['timeline', 'counter']);
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
         spies.push(runtimeOf);
         try {
@@ -446,7 +450,6 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
     it.each([
         { type: 'list', hid: fixtureHid('List', 'list'), gap: 'S6/G5' },
-        { type: 'counter', hid: fixtureHid('Counter', 'counter'), gap: 'G6 — ordermanagement and graphics hold counters' },
         // The runtime catalog carries no bundle, so the capture's callers never hand it over.
         { type: 'untranslated', hid: fixtureHid('Translation', 'translationEn'), gap: 'runtime catalog, never filed under a bundle' },
         { type: 'gizmo', hid: 'Gizmo.6ae0c0581091ca8648c09940', gap: 'an unknown type fails loud' },
@@ -457,6 +460,44 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
+    // BQ3 (Q3 a, G6 closed on purpose): ordermanagement and graphics hold counters, whose capture
+    // threw. Counter is a built-in type with no legacy row: the registry alone ships a counter, right
+    // after the workflows, and the create path files it as the counter ymls are filed.
+    it('a counter document is captured right after the workflows and written to <bundle>/counters/ (BQ3)', async () => {
+        const counter = { _hid: counterHid, type: 'counter', bundle: B, name: 'parcelNumber', label: 'Parcel number', period: 'year', start: 1000, kind: 'serial' };
+        const operations = captureBundle([...bundleConfigs(), counter], SAFETY_BUNDLE, B);
+        const translation = CAPTURED_ACTIONS.indexOf('ensureTranslation');
+        expect(operations.map((operation) => operation.action)).toEqual([
+            ...CAPTURED_ACTIONS.slice(0, translation), 'ensureCounter', ...CAPTURED_ACTIONS.slice(translation),
+        ]);
+        const ensureCounter = operations[translation];
+        expect(ensureCounter.params).toStrictEqual({
+            _hid: counterHid, name: 'parcelNumber', label: 'Parcel number', period: 'year', start: 1000, kind: 'serial', bundle: SAFETY_BUNDLE, bundleHid: B,
+        });
+        expect(operations.filter((operation) => operation !== ensureCounter)).toEqual(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B));
+
+        const tree = await ConfigTree.create();
+        try {
+            expect(await tree.apply(ensureCounter.action, ensureCounter.params)).toBe('ok');
+            expect(await tree.read(`${SAFETY_BUNDLE}/counters/parcelNumber.counter.yml`)).toBe([
+                `_hid: ${counterHid}`, 'type: counter', `bundle: ${B}`, 'name: parcelNumber', 'label: Parcel number',
+                'period: year', 'start: 1000', 'kind: serial', '',
+            ].join('\n'));
+            expect(await tree.classify(ensureCounter.action, ensureCounter.params)).toBe('unchanged');
+        } finally {
+            await tree.dispose();
+        }
+
+        ConfigTypeRegistry.getInstance().resetForTests([]);
+        try {
+            expect(() => captureBundle([...bundleConfigs(), counter], SAFETY_BUNDLE, B))
+                .toThrow(`captureBundle: config type "counter" (${counterHid}) has no emit mapping`);
+        } finally {
+            ConfigTypeRegistry.getInstance().resetForTests();
+        }
+    });
+
+
     // B2c: captureBundle asks ConfigTypeRegistry first — a registered type is emitted at its
     // descriptor's capture order (the number its CONFIG_TYPES row states) in place of its legacy row,
     // and the config events name its documents by its descriptor's identity. Registered as their
@@ -464,7 +505,8 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     describe('registered in ConfigTypeRegistry, the capture is unchanged (B2c)', () => {
         const registry = ConfigTypeRegistry.getInstance();
         const MIGRATION_TYPES = CONFIG_TYPES.flatMap((row) => (row.migration ? [row.type] : []));
-        const POSITIONS = CONFIG_TYPES.flatMap((row) => (typeof row.capture === 'object' ? [{ type: row.type, order: row.capture.order }] : []));
+        // Counter (BQ3) is captured through the registry alone: it has no legacy row to pin.
+        const POSITIONS = CONFIG_TYPES.flatMap((row) => (typeof row.capture === 'object' && row.type !== 'counter' ? [{ type: row.type, order: row.capture.order }] : []));
         const ensureOf = (type: string): string => `ensure${type.charAt(0).toUpperCase()}${type.slice(1)}`;
 
         afterEach(() => {

@@ -9,22 +9,32 @@ import { everyRowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import {
     captureDelivery, captureTree, copySource, pairedOperations, readDocuments, replay, textsOf, type IReplayResult,
 } from '../../../test/configTypes/replay.js';
+import FileAdapter from '../../adapters/FileAdapter.js';
+import { counterConfigType } from '../counters/counter.configType.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
+import { changeKindOf, ensureConfig } from './configTypeOperations.js';
 import { defineConfigType, type IMigrationPersistence } from './defineConfigType.js';
 
 /**
  * @file Replay proof of the generic configuration operations (D5): every bundle of a configuration
  * tree is captured and its timeline, view, assetType, menu, workflow, fieldWidgetType and
  * layoutEmbedded operations are applied through the legacy writers and through the generic
- * operations, onto an empty tree and onto a copy of the tree itself; app deliveries likewise, grouped
+ * operations (its counters, BQ3, through their reference writer and the built-in descriptor),
+ * onto an empty tree and onto a copy of the tree itself; app deliveries likewise, grouped
  * per bundle as an installation groups them. Both sides must leave identical trees, results, change
  * kinds and log lines; the capture itself must stay the same with every migration type registered in
  * ConfigTypeRegistry as its CONFIG_TYPES row states it (B2c). B3c: a tree's timelines replayed
  * onto the tree itself by Timeline as it stood before B3c and as it is leave the same tree — their
  * ymls hold the counts the load saved back (H1), so writing the counts changes nothing a tree holds;
- * only a delivered value that differs shows. Always runs on a small fixture tree (mixed
+ * only a delivered value that differs shows. BQ3 (Q3 a, C9): a tree's captured counters are
+ * unchanged on the tree itself, so a replay or delivery of a batch in which nothing changes is
+ * skipped as a whole and leaves their comments; a batch that changes anything runs every operation
+ * (MigrationExecutor), its unchanged counters included, and that first write of a hand-written
+ * counter yml re-dumps it — the same data in the same key order, its comments gone (accepted with
+ * Q3) — and onto an empty tree a counter is created with the same data, `_hid` first. Always runs
+ * on a small fixture tree (mixed
  * multi-document file, hand-written key order, soft-deleted documents, a delivered soft-deleted
- * menu); real trees are local and opt in:
+ * menu, a hand-written counter); real trees are local and opt in:
  *
  *   HERP_CONFIG_REPLAY_TREES=<tree>[:<tree>…]   installed trees, e.g. apps/api/configurations/his
  *   HERP_CONFIG_REPLAY_APPS=<dir>[:<dir>…]      app config folders, delivered onto the first tree
@@ -64,6 +74,17 @@ const FIXTURE = {
     [`${SAFETY_BUNDLE}/workflows/notify.workflow.yml`]: doc('workflow', 'Workflow', 'workflow', 'notify', { debug: false, nodes: [{ id: 'a' }], edges: [] }),
     [`${SAFETY_BUNDLE}/fieldWidgetTypes/price.fieldWidgetType.yml`]: doc('fieldWidgetType', 'FieldWidgetType', 'fieldWidgetType', 'price', { multiple: false, description: '' }),
     [`${SAFETY_BUNDLE}/layouts/actions.layoutEmbedded.yml`]: doc('layoutEmbedded', 'LayoutEmbedded', 'layoutEmbedded', 'actions', { embeddedType: null }),
+    // As the counters of his are written: `type` before `_hid`, a comment above a setting.
+    [`${SAFETY_BUNDLE}/counters/parcelNumber.counter.yml`]: [
+        'type: counter',
+        `_hid: ${fixtureHid('Counter', 'counter')}`,
+        `bundle: ${SAFETY_BUNDLE_HID}`,
+        'name: parcelNumber',
+        'label: Parcel number',
+        '# Starts again at 1 every ISO week.',
+        'period: week',
+        '',
+    ].join('\n'),
 };
 
 /** An app delivery of the fixture's timeline with another page size (B3c). */
@@ -133,6 +154,52 @@ async function expectTimelinesKeptSinceB3c(sourceRoot: string, fixture: boolean)
         expect(result.difference).toBeUndefined();
     } finally {
         await Fs.promises.rm(source, { recursive: true, force: true });
+    }
+}
+
+/**
+ * BQ3: every counter the bundles of the installed tree `sourceRoot` hold, captured and applied by
+ * the built-in descriptor. On the tree itself each is unchanged, so a batch of nothing but unchanged
+ * operations is skipped as a whole and leaves its yml — comments included — as it is; the first
+ * ensure that writes it all the same (any batch that changes something else runs every operation)
+ * keeps its data and key order and drops its comments (js-yaml re-dump); onto an empty tree it is
+ * created with the same data, `_hid` first.
+ */
+async function expectCountersReplayed(sourceRoot: string, fixture: boolean): Promise<void> {
+    const source = await copySource(sourceRoot);
+    const empty = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-replay-counters-'));
+    try {
+        const counters = captureTree(await readDocuments(source, true)).filter((operation) => operation.action === 'ensureCounter');
+        if (fixture) {
+            expect(counters.length).toBeGreaterThan(0);
+        }
+        const onTree = { configurationsPath: source, fileAdapter: FileAdapter.getInstance() };
+        const onEmpty = { configurationsPath: empty, fileAdapter: FileAdapter.getInstance() };
+        for (const { params } of counters) {
+            const identity = { type: 'counter', name: params.name, bundle: params.bundleHid };
+            const stored = await FileAdapter.getInstance().findFile<Record<string, unknown>>(source, identity);
+            if (!stored) {
+                throw new Error(`counter ${String(params.name)} not found`);
+            }
+            const before = await Fs.promises.readFile(stored.fullPath, 'utf-8');
+            const documents = yaml.loadAll(before) as Array<Record<string, unknown>>;
+            expect([String(params.name), await changeKindOf(onTree, counterConfigType, params)]).toEqual([String(params.name), 'unchanged']);
+
+            await ensureConfig(onTree, counterConfigType, params);
+            const after = await Fs.promises.readFile(stored.fullPath, 'utf-8');
+            expect(yaml.loadAll(after)).toEqual(documents);
+            if (documents.length === 1) {
+                expect(after).toBe(yaml.dump(documents[0]));
+            }
+
+            await ensureConfig(onEmpty, counterConfigType, params);
+            const created = await Fs.promises.readFile(Path.join(empty, String(params.bundle), 'counters', `${String(params.name)}.counter.yml`), 'utf-8');
+            const { _hid, ...rest } = stored.data;
+            expect(created).toBe(yaml.dump({ _hid, ...rest }));
+        }
+    } finally {
+        await Fs.promises.rm(source, { recursive: true, force: true });
+        await Fs.promises.rm(empty, { recursive: true, force: true });
     }
 }
 
@@ -215,9 +282,28 @@ describe('generic config operations replay real captures like the legacy writers
         }
     });
 
+    it('BQ3: the fixture\'s hand-written counter is unchanged on the tree, re-dumped without its comment by a first write, and created with the same data', async () => {
+        const root = await fixtureTree(FIXTURE);
+        try {
+            await expectCountersReplayed(root, true);
+            // The comment is what a first write loses — also the write of an unchanged counter in a batch that changes something else.
+            const file = `${SAFETY_BUNDLE}/counters/parcelNumber.counter.yml`;
+            const ctx = { configurationsPath: root, fileAdapter: FileAdapter.getInstance() };
+            const [operation] = captureTree(await readDocuments(root, true)).filter((candidate) => candidate.action === 'ensureCounter');
+            await ensureConfig(ctx, counterConfigType, operation.params);
+            expect(await Fs.promises.readFile(Path.join(root, file), 'utf-8')).toBe(FIXTURE[file].replace('# Starts again at 1 every ISO week.\n', ''));
+        } finally {
+            await Fs.promises.rm(root, { recursive: true, force: true });
+        }
+    });
+
     for (const tree of TREES) {
         it(`local tree ${tree}`, async () => {
             await expectReplay(tree, true, undefined, [], false);
+        }, TIMEOUT);
+
+        it(`local tree ${tree}: its counters (BQ3)`, async () => {
+            await expectCountersReplayed(tree, false);
         }, TIMEOUT);
 
         it(`local tree ${tree}: its timelines replayed onto it by Timeline before and since B3c leave the same tree`, async () => {

@@ -10,13 +10,18 @@ import SystemLogMessageService from "../systemLogMessages/SystemLogMessageServic
 import ContentService from "../content/ContentService.js";
 import type ContentSchema from "../content/ContentSchema.js";
 import Schema from "../schemas/Schema.js";
+import FileAdapter from "../../adapters/FileAdapter.js";
+import { ensureConfig, removeConfig } from "../configTypes/configTypeOperations.js";
 import CounterService, { COUNTER_COLLECTION } from "./CounterService.js";
+import { counterConfigType } from "./counter.configType.js";
 import { importLegacyIndexes, reportLegacyResets } from "./legacyIndexImport.js";
 
 /**
  * @file Tests of CounterService against a real (in-memory) Mongo: atomic draws across concurrent
  * callers, period rollover and adoption, start values, compare-and-swap release, the compaction
- * of weight counters and the one-time import of a former indexes.yml.
+ * of weight counters and the one-time import of a former indexes.yml — and that a definition
+ * written by `ensureCounter` (counter as a migration type, Q3, BQ3) is one CounterService reads,
+ * until `removeCounter` soft-deletes it.
  */
 
 describe("CounterService", () => {
@@ -120,6 +125,30 @@ describe("CounterService", () => {
             ["orderNumber", 1, "serial"],
             ["viewOrdersUserListWeight", 0, "weight"],
         ]);
+    });
+
+    it("reads a definition ensureCounter wrote, and none once removeCounter soft-deleted it (BQ3)", async () => {
+        const root = await Fs.promises.mkdtemp(Path.join(Os.tmpdir(), "herp-counter-migration-"));
+        const ctx = { configurationsPath: root, fileAdapter: FileAdapter.getInstance() };
+        const params = { name: "inquiryNumber", bundle: "masterdata", bundleHid: "Bundle.60225c7f7b6d3248e45a5f00", label: "Inquiry number", period: "week", start: 5 };
+        /** The tree's counters as ConfigurationDAO loads them: soft-deleted documents left out. */
+        const load = async () => {
+            const files = await FileAdapter.getInstance().readFilesInDirectory<Record<string, unknown>>(root, ["yml"], true);
+            test.configurations.length = 0;
+            test.configurations.push(...files.map((file) => file.data).filter((data) => data?.type === "counter" && data.deleted !== true) as Array<Record<string, unknown>>);
+        };
+        try {
+            await ensureConfig(ctx, counterConfigType, params);
+            await load();
+            expect(await counters.getDefinition("inquiryNumber")).toMatchObject({ type: "counter", name: "inquiryNumber", label: "Inquiry number", period: "week", start: 5 });
+            expect(await counters.next("inquiryNumber", new Date("2026-11-02T08:00:00"))).toEqual({ name: "inquiryNumber", value: 5, periodKey: "2026-W45" });
+
+            await removeConfig(ctx, counterConfigType, params);
+            await load();
+            expect(await counters.getDefinition("inquiryNumber")).toBeUndefined();
+        } finally {
+            await Fs.promises.rm(root, { recursive: true, force: true });
+        }
     });
 
     it("ignores an invalid definition", async () => {

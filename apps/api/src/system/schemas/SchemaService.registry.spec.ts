@@ -1,6 +1,8 @@
 import TestSetup from '../../../test/TestSetup.js';
 import { timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
-import { counterProbe, resolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
+import { resolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
+import { counterConfigType } from '../counters/counter.configType.js';
+import CounterSchema from '../counters/CounterSchema.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import TimelineSchema from '../timelines/TimelineSchema.js';
 import ViewSchema from '../views/ViewSchema.js';
@@ -14,13 +16,14 @@ import SchemaService from './SchemaService.js';
  * registered type gets the schema class its descriptor names — before the switch, in either
  * spelling of the type, one instance per class, also for a type no switch knows (Counter) and
  * through `Resolver.getSchema` — only after `loadRuntime`; the empty registry keeps the switch, and
- * a reset hands the built-in Timeline back its loaded class (B3a).
+ * a reset hands the built-in Timeline back its loaded class (B3a). The built-in Counter (Q3, BQ3)
+ * has a schema of its own, which no switch knows: the registry is the only way to it.
  */
 
 /** A schema class no switch case builds: the registry is the only way to it. */
 class ProbeTimelineSchema extends TimelineSchema {}
 
-/** A schema for Counter, which has none today. */
+/** Another schema for Counter, which no switch knows either. */
 class CounterProbeSchema extends Schema {
     constructor() {
         super('Counter');
@@ -70,11 +73,29 @@ describe('SchemaService with registered config types (B2b)', () => {
     });
 
     it('answers a type no switch knows', async () => {
-        registry.resetForTests([resolutionProbe(counterProbe, { linkable: false, schema: CounterProbeSchema })]);
+        registry.resetForTests([resolutionProbe(counterConfigType, { linkable: false, schema: CounterProbeSchema })]);
         await registry.loadRuntime();
 
         expect(service.getSchemaGeneric('counter')?.constructor).toBe(CounterProbeSchema);
         expect((await Resolver.getSchema('Counter')).name).toBe('Counter');
+    });
+
+    // BQ3: an app may deliver a counter, so it is built through its schema like every delivered document.
+    it('the built-in counter answers CounterSchema, which builds a counter yml and refuses an unknown period or kind and a start below 1', async () => {
+        registry.resetForTests();
+        await registry.loadRuntime();
+        expect(registry.get('counter')).toBe(counterConfigType);
+        const schema = service.getSchemaGeneric('counter');
+        expect(schema?.constructor).toBe(CounterSchema);
+        expect((await Resolver.getSchema('Counter')) === schema).toBe(true);
+
+        // As the counter ymls of his hold them.
+        const counter = { type: 'counter', _hid: 'Counter.6adf0e13287ac7011007483c', bundle: 'Bundle.6179165c20b32aa362bfba11', name: 'orderNumber', label: 'Order number' };
+        expect(schema?.build({ ...counter, period: 'week' }).values).toMatchObject({ ...counter, period: 'week' });
+        expect(schema?.build({ ...counter, kind: 'weight', start: 1000 }).values).toMatchObject({ kind: 'weight', start: 1000 });
+        expect(() => schema?.build({ ...counter, period: 'fortnight' })).toThrow('"value" must be one of [day, week, month, year, null] for field [period]');
+        expect(() => schema?.build({ ...counter, kind: 'ordinal' })).toThrow('"value" must be one of [serial, weight, null] for field [kind]');
+        expect(() => schema?.build({ ...counter, start: 0 })).toThrow('"value" must be greater than or equal to 1 for field [start]');
     });
 
     it('a type registered with another class later gets an instance of that class', async () => {

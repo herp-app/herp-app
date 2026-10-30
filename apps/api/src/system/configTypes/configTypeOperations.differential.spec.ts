@@ -8,7 +8,7 @@ import {
     SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid, type FixtureHexName,
 } from '../../../test/configSafetyNet/configTree.js';
 import {
-    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, legacyTimelineParams, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
+    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, legacyTimelineParams, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
 } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
 import type { IValues } from '../fields/BaseCollection.js';
@@ -34,7 +34,10 @@ import type { IConfigKeyRule } from './keyRules.js';
  * (timeline.configType.ts), the six others with their test-local drafts. B3c's counts are held to
  * their contract over the whole value matrix besides: 0 (and every other value) written on create
  * and update, a cleared value (null or "") never written on create and deleting the key on update,
- * a value not sent leaving the key alone.
+ * a value not sent leaving the key alone. Counter (BQ3) has no legacy writer: its production
+ * descriptor runs the same matrix against a reference writer stating its contract by hand
+ * (legacyDescriptors' counterReferencePair) — period, start and kind written unless cleared,
+ * deleted when cleared on an update, `deleted` never written by a create, a soft remove.
  */
 
 type Values = Record<string, unknown>;
@@ -60,7 +63,7 @@ interface ITypeCase {
 }
 
 const pairOf = (type: string): ILegacyPair => {
-    const pair = LEGACY_PAIRS.find((candidate) => candidate.descriptor.type === type);
+    const pair = [...LEGACY_PAIRS, counterReferencePair].find((candidate) => candidate.descriptor.type === type);
     if (!pair) throw new Error(`no legacy pair for ${type}`);
     return pair;
 };
@@ -118,6 +121,11 @@ const CASES: Array<ITypeCase> = [
         pair: pairOf('layoutEmbedded'), doc: 'layoutEmbedded', sibling: 'layoutEmbeddedSibling',
         full: { description: 'Trigger actions', embeddedType: { app: { app: APP, endpoint: 'ui/actions' } } },
         ignored: { deleted: true, root: { elements: [LAYOUT] }, 'x-operator': 'kept' },
+    },
+    {
+        pair: pairOf('counter'), doc: 'counter', sibling: 'counterSibling',
+        full: { period: 'week', start: 1000, kind: 'weight' },
+        ignored: { 'x-operator': 'kept' },
     },
 ];
 
@@ -359,6 +367,17 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
                 bundle, ensureSteps({ ...IDENTITY, description: 'd', pageSize: 20, target: ENTITY })],
             ['timeline counts not compared by changeKind', mutate('timeline', () => ({ changeKindKeys: ['label', 'description', 'target', 'sources', 'actions', 'deleted'] })),
                 stale('timeline', { pageSize: 50 }), ensureSteps({ ...IDENTITY, pageSize: 20 })],
+            // BQ3: the counter's rules, each one misstated against its reference.
+            ['counter start written as null on create (onCreate "defined")', mutate('counter', (p) => ({ keys: withRule(p, 'start', { onCreate: 'defined', keepEmpty: 'nullOrEmptyString' }) })),
+                bundle, ensureSteps({ ...IDENTITY, start: null })],
+            ['counter cleared period kept as null on update (keepEmpty true)', mutate('counter', (p) => ({ keys: withRule(p, 'period', { onCreate: 'nullOrEmptyString' }) })),
+                stale('counter', { period: 'week' }), ensureSteps({ ...IDENTITY, period: null })],
+            ['counter start 0 left out of a create (onCreate "truthy")', mutate('counter', (p) => ({ keys: withRule(p, 'start', { keepEmpty: 'nullOrEmptyString' }) })),
+                bundle, ensureSteps({ ...IDENTITY, start: 0 })],
+            ['counter kind not compared by changeKind', mutate('counter', () => ({ changeKindKeys: ['label', 'period', 'start', 'deleted'] })),
+                stale('counter', { kind: 'serial' }), ensureSteps({ ...IDENTITY, kind: 'weight' })],
+            ['counter deleted written on create', mutate('counter', (p) => ({ keys: withRule(p, 'deleted', { param: false }) })), bundle, ensureSteps({ ...IDENTITY, deleted: true })],
+            ['counter removed by unlinking its file', mutate('counter', () => ({ remove: 'unlink' })), stale('counter', {}), [{ kind: 'remove', params: IDENTITY }]],
         ];
         const undetected: Array<string> = [];
         for (const [title, pair, seed, steps] of mutations) {

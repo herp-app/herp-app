@@ -1,6 +1,13 @@
+import * as Fs from 'fs';
+import * as Path from 'path';
+import * as yaml from 'js-yaml';
 import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 import type { ConfigOperationContext } from '../../src/system/migrations/configOperations/types.js';
 import * as ops from '../../src/system/migrations/configOperations/index.js';
+import { configChangeKind, findBundleHid } from '../../src/system/migrations/configOperations/helpers.js';
+import { generateNewId } from '../../src/system/utils/idProvider/IdProvider.js';
+import { consoleLog } from '../../src/system/utils/helper.js';
+import { counterConfigType } from '../../src/system/counters/counter.configType.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from '../../src/system/configTypes/defineConfigType.js';
 import { changeKindOf, ensureConfig, removeConfig } from '../../src/system/configTypes/configTypeOperations.js';
 import type { IValues } from '../../src/system/fields/BaseCollection.js';
@@ -17,7 +24,9 @@ import type { ITimeline } from '../../src/system/timelines/Timeline.js';
  * and its legacy functions write the four counts B3c added as it does; Timeline as it stood before
  * B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves a tree's timelines as they
  * are. The other six are test-local drafts, registered nowhere: a type's production descriptor
- * arrives with its own package and replaces its draft here.
+ * arrives with its own package and replaces its draft here. Counter (BQ3) never had a legacy writer:
+ * `counterReferencePair` holds its production descriptor against a reference writer written by hand
+ * in the legacy writers' shape, so the differential and the replay can hold it to its contract.
  */
 
 type Operation = (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<void>;
@@ -241,3 +250,81 @@ export const LEGACY_PAIRS: ReadonlyArray<ILegacyPair> = [
     { descriptor: fieldWidgetTypeDescriptor, legacy: { ensure: ops.ensureFieldWidgetType, remove: ops.removeFieldWidgetType, changeKind: ops.fieldWidgetTypeChangeKind } },
     { descriptor: layoutEmbeddedDescriptor, legacy: { ensure: ops.ensureLayoutEmbedded, remove: ops.removeLayoutEmbedded, changeKind: ops.layoutEmbeddedChangeKind } },
 ];
+
+
+/** The settings of a counter (BQ3): written unless cleared (null or ""), deleted from the yml when cleared on an update. */
+const COUNTER_SETTINGS = ['period', 'start', 'kind'];
+
+function isClearedSetting(value: unknown): boolean {
+    return value === null || value === '';
+}
+
+/**
+ * The counter contract written by hand in ensureTimeline's shape: the reference the built-in
+ * descriptor's generic writer is held to, since no legacy ensureCounter ever existed.
+ */
+async function ensureCounterReference(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
+    const { name, bundle, label } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
+
+    const existing = await ctx.fileAdapter.findFile(ctx.configurationsPath, { type: 'counter', name, bundle: bundleHid });
+    if (existing) {
+        const data = existing.data as Record<string, unknown>;
+        if (label !== undefined) {
+            data.label = label;
+        }
+        for (const key of COUNTER_SETTINGS) {
+            if (params[key] !== undefined && isClearedSetting(params[key])) {
+                delete data[key];
+            } else if (params[key] !== undefined) {
+                data[key] = params[key];
+            }
+        }
+        if (params.deleted !== undefined) {
+            data.deleted = params.deleted;
+        }
+        await ctx.fileAdapter.writeFile(data, existing.path, existing.filename, existing.fileFormat, ['name', 'type']);
+        consoleLog(`Updated counter "${name}"`);
+        return;
+    }
+
+    const counterData: Record<string, unknown> = {
+        _hid: (params._hid as string) || generateNewId('Counter').toString(),
+        type: 'counter',
+        bundle: bundleHid,
+        name: name as string,
+        label: (label || name) as string,
+    };
+    for (const key of COUNTER_SETTINGS) {
+        if (params[key] !== undefined && !isClearedSetting(params[key])) {
+            counterData[key] = params[key];
+        }
+    }
+    const dirPath = Path.join(ctx.configurationsPath, bundle as string, 'counters');
+    await Fs.promises.mkdir(dirPath, { recursive: true });
+    await Fs.promises.writeFile(Path.join(dirPath, `${name}.counter.yml`), yaml.dump(counterData));
+    consoleLog(`Created counter "${name}" in bundle "${bundle}"`);
+}
+
+async function removeCounterReference(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
+    const { name, bundle } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
+    const counterFile = await ctx.fileAdapter.findFile(ctx.configurationsPath, { type: 'counter', name, bundle: bundleHid });
+    if (!counterFile) {
+        throw new Error(`Counter "${name}" not found`);
+    }
+    const data = counterFile.data as Record<string, unknown>;
+    data.deleted = true;
+    await ctx.fileAdapter.writeFile(data, counterFile.path, counterFile.filename, counterFile.fileFormat, ['name', 'type']);
+    consoleLog(`Deleted counter "${name}"`);
+}
+
+/** The built-in counter descriptor against the hand-written reference of its contract (BQ3). */
+export const counterReferencePair: ILegacyPair = {
+    descriptor: counterConfigType,
+    legacy: {
+        ensure: ensureCounterReference,
+        remove: removeCounterReference,
+        changeKind: (ctx, params) => configChangeKind(ctx, 'counter', params, ['label', ...COUNTER_SETTINGS, 'deleted']),
+    },
+};

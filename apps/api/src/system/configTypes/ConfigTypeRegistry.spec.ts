@@ -5,15 +5,17 @@ import type { IValues } from '../fields/BaseCollection.js';
 import TimelineSchema from '../timelines/TimelineSchema.js';
 import { layoutEmbeddedDescriptor, timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
+import { counterConfigType } from '../counters/counter.configType.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import { configParams } from './configParams.js';
 import { DaoConfigStore } from './ConfigStore.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './defineConfigType.js';
+import { reloadSlots } from './lifecycle.js';
 
 /**
- * @file The config type registry: holding the built-in types (Timeline since B3a; every other type
- * keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3;
+ * every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, capture
@@ -61,17 +63,40 @@ describe('ConfigTypeRegistry', () => {
     });
 
     it('holds the built-in types: Timeline, resolvable by server code only and never cached, captured and reloaded in its own slot', () => {
-        expect(BUILT_IN_CONFIG_TYPES).toEqual([timelineConfigType]);
-        expect(registry.list()).toEqual([timelineConfigType]);
+        expect(BUILT_IN_CONFIG_TYPES).toEqual([timelineConfigType, counterConfigType]);
+        expect(registry.list()).toEqual([timelineConfigType, counterConfigType]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
-        expect([...registry.migrationActions()]).toEqual(['ensureTimeline', 'removeTimeline']);
-        expect(registry.captureEntries()).toEqual([{ type: 'timeline', action: 'ensureTimeline', order: 120 }]);
+        expect([...registry.migrationActions()]).toEqual(['ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter']);
+        expect(registry.captureEntries()).toEqual([
+            { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'counter', action: 'ensureCounter', order: 135 },
+        ]);
         expect(registry.notCapturedTypes().size).toBe(0);
         expect(registry.linkableOf(`Timeline.${HEX}`)).toBe('server');
         expect(registry.cacheOf(`Timeline.${HEX}`)).toBe(false);
         expect(registry.nameParamOf('timeline')).toBe('name');
+        expect(registry.isNamedGlobally('timeline')).toBe(false);
         expect(timelineConfigType.lifecycle).toEqual({ slot: 'timeline' });
+    });
+
+    it('holds the built-in types: Counter (Q3), written by ensureCounter / removeCounter, captured after workflow, named globally, not linkable, never reloaded', async () => {
+        expect(registry.get('counter')).toBe(counterConfigType);
+        expect(registry.byPrefix(`Counter.${HEX}`)).toBe(counterConfigType);
+        expect(registry.operationFor('ensureCounter')).toEqual({ descriptor: counterConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeCounter')).toEqual({ descriptor: counterConfigType, verb: 'remove' });
+        expect(registry.linkableOf(`Counter.${HEX}`)).toBe(false);
+        expect(await registry.resolve(`Counter.${HEX}`)).toBeUndefined();
+        expect(registry.nameParamOf('counter')).toBe('name');
+        expect(registry.isNamedGlobally('counter')).toBe(true);
+        expect(counterConfigType).toMatchObject({ type: 'counter', prefix: 'Counter', capture: { order: 135 }, lifecycle: { slot: 'counter' } });
+        // Its slot is never reloaded: the plan has no counter step and never loads its runtime.
+        const runtimeOf = jest.spyOn(registry, 'runtimeOf');
+        try {
+            registry.reloadPlan(reloadSlots().map((slot) => ({ name: slot.reloadName, reload: async () => undefined })));
+            expect(runtimeOf.mock.calls.map(([type]) => type)).not.toContain('counter');
+        } finally {
+            runtimeOf.mockRestore();
+        }
     });
 
     it('emptied: every central place keeps its legacy path', () => {
@@ -85,6 +110,8 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.schemaClassOf('timeline')).toBeUndefined();
         expect(registry.linkableOf(`Timeline.${HEX}`)).toBeUndefined();
         expect(registry.nameParamOf('timeline')).toBeUndefined();
+        expect(registry.operationFor('ensureCounter')).toBeUndefined();
+        expect(registry.isNamedGlobally('counter')).toBe(false);
     });
 
     it('refuses a second descriptor for a type or a prefix', () => {

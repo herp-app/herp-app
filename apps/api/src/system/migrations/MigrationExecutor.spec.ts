@@ -12,7 +12,7 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
 import type { ConfigChangeKind, IMigration, IMigrationOperationEvent, MigrationAction } from 'herp-types';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { counterProbe, futureMigrationAction } from '../../../test/configTypes/probeDescriptors.js';
+import { counterConfigType } from '../counters/counter.configType.js';
 import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
 
 /**
@@ -20,8 +20,9 @@ import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
  * adapter that supports it, in registration order; applied and failed migrations are tracked;
  * progress is reported per operation; classifyOperations says what operations would change. With a
  * probe descriptor in ConfigTypeRegistry, a registered type's actions go to an adapter's `run`
- * while everything else keeps the by-name dispatch and its "no implementation" error — and a type
- * only the registry knows runs end to end through a real ConfigMigrationAdapter.
+ * while everything else keeps the by-name dispatch and its "no implementation" error — and the
+ * built-in counter, a type only the registry knows (Q3, BQ3), runs end to end through a real
+ * ConfigMigrationAdapter.
  */
 
 
@@ -594,19 +595,22 @@ describe('MigrationExecutor', () => {
         });
 
 
-        it('runs a type only the registry knows end to end through a real ConfigMigrationAdapter', async () => {
+        it('runs the built-in counter, a type only the registry knows, end to end through a real ConfigMigrationAdapter (BQ3)', async () => {
             const root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-executor-registry-'));
             try {
                 await writeTree(root, { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE });
                 executor.registerAdapter(new ConfigMigrationAdapter(root));
-                const ensureCounter = futureMigrationAction('ensureCounter');
+                const ensureCounter = 'ensureCounter';
                 const operations: IMigration['operations'] = [{ action: ensureCounter, params: {
                     _hid: fixtureHid('Counter', 'counter'), name: 'orderNumber', bundle: SAFETY_BUNDLE, label: 'Order number', period: 'week',
                 } }];
                 const migration = createMigration({ _mid: 'Migration.safety.1', bundle: SAFETY_BUNDLE, operations });
+                // No adapter method: with the registry emptied, nothing supports it.
+                registry.resetForTests([]);
                 expect(executor.supportsAction(ensureCounter)).toBe(false);
 
-                registry.resetForTests([counterProbe]);
+                registry.resetForTests();
+                expect(registry.get('counter')).toBe(counterConfigType);
                 expect(executor.supportsAction(ensureCounter)).toBe(true);
                 expect(await executor.classifyOperations(operations)).toEqual(['create']);
                 expect(await executor.execute([migration])).toBe(1);

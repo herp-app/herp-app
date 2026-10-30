@@ -4,7 +4,7 @@ import type { IMigrationOperation } from 'herp-types';
 import FileAdapter from '../../src/adapters/FileAdapter.js';
 import type { ConfigOperationContext } from '../../src/system/migrations/configOperations/types.js';
 import { captureBundle } from '../../src/system/migrations/captureBundle.js';
-import { LEGACY_PAIRS, type ILegacyPair } from './legacyDescriptors.js';
+import { LEGACY_PAIRS, counterReferencePair, type ILegacyPair } from './legacyDescriptors.js';
 import { hexesOf, maskText, readTree, renderTree, runStep, tempBase, withLogs, type Side } from './twinTrees.js';
 
 /**
@@ -12,20 +12,23 @@ import { hexesOf, maskText, readTree, renderTree, runStep, tempBase, withLogs, t
  * captures every bundle of a real configuration tree — or groups an app's delivered configuration
  * per bundle the way an installation does — and applies the operations of the legacy-paired types
  * once through the legacy writers and once through the generic operations, onto an empty tree and
- * onto a copy of a target tree, with the change kind before and after every operation. Source trees
- * are only read: they are copied into the OS temp folder first.
+ * onto a copy of a target tree, with the change kind before and after every operation. Counters
+ * (BQ3) are captured since Q3 and replayed through their reference writer (counterReferencePair)
+ * against the generic operations. Source trees are only read: they are copied into the OS temp
+ * folder first.
  */
 
 type ConfigObject = Record<string, unknown>;
 
 /**
- * Types a capture cannot take today and that no replayed writer handles: counters and lists fail
- * the capture (G5, G6), appInstance docs fail it at HEAD (G18), `untranslated` is a runtime store.
+ * Types a capture cannot take today and that no replayed writer handles: lists fail the capture
+ * (G5), appInstance docs fail it at HEAD (G18), `untranslated` is a runtime store. Counters are
+ * captured since BQ3 (G6 closed).
  */
-const SKIPPED_TYPES = new Set(['counter', 'list', 'appInstance', 'untranslated']);
+const SKIPPED_TYPES = new Set(['list', 'appInstance', 'untranslated']);
 
-/** The legacy-paired types by their `ensure<Type>` / `remove<Type>` actions. */
-const PAIR_BY_ACTION = new Map<string, ILegacyPair>(LEGACY_PAIRS.flatMap((pair) => {
+/** The paired types by their `ensure<Type>` / `remove<Type>` actions: the legacy pairs and the counter's reference. */
+const PAIR_BY_ACTION = new Map<string, ILegacyPair>([...LEGACY_PAIRS, counterReferencePair].flatMap((pair) => {
     const name = pair.descriptor.type.charAt(0).toUpperCase() + pair.descriptor.type.slice(1);
     return [[`ensure${name}`, pair], [`remove${name}`, pair]];
 }));

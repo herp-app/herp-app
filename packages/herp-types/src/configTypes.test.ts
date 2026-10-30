@@ -9,10 +9,14 @@ import type { MigrationAction } from './IMigration.js';
  * @file Covers the config type table: unique types and prefixes, `type` as the lower camel case of
  * the prefix, the capture order captureBundle emits the document types in, the folders, paths and
  * flags it states — and, at compile time (`tsc -p tsconfig.test.json`), that the `MigrationAction`
- * derived from it is exactly the literal union IMigration.ts spelled out before.
+ * derived from it is exactly the literal union IMigration.ts spelled out before, plus the counter
+ * pair Q3 added (BQ3).
  */
 
-/** MigrationAction as IMigration.ts spelled it out before it was derived from CONFIG_TYPES (27a99830). */
+/**
+ * MigrationAction as IMigration.ts spelled it out before it was derived from CONFIG_TYPES (27a99830),
+ * plus ensureCounter / removeCounter: counter became a migration type (Q3, BQ3).
+ */
 const LITERAL_MIGRATION_ACTIONS = [
     'ensureBundle', 'removeBundle',
     'ensureEntity', 'createEntity', 'removeEntity', 'renameEntity',
@@ -31,6 +35,7 @@ const LITERAL_MIGRATION_ACTIONS = [
     'ensureTimeline', 'removeTimeline',
     'ensureWorkflow', 'removeWorkflow',
     'ensureTranslation', 'removeTranslation',
+    'ensureCounter', 'removeCounter',
     'script',
     'databaseScript',
 ] as const;
@@ -40,16 +45,15 @@ type LiteralMigrationAction = (typeof LITERAL_MIGRATION_ACTIONS)[number];
 /** Exact type equality: true only when each type is assignable to the other in every position. */
 type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
 
-// Compile-time proof: deriving the config actions from the table changed nothing.
+// Compile-time proof: deriving the config actions from the table changed nothing but the counter pair.
 const derivedIsLiteral: Equals<MigrationAction, LiteralMigrationAction> = true;
-// `ensureCounter` arrives with the counter package (Q3), not before.
-// @ts-expect-error counter is no migration type yet
+// The counter row says migration: true (Q3), so its pair is a config migration action.
 const counterAction: ConfigMigrationAction = 'ensureCounter';
 
 /** captureBundle's DOC_TYPE_ORDER: the document types in the order a capture emits them. */
 const CAPTURE_DOC_TYPE_ORDER = [
     'fieldWidgetType', 'layout', 'layoutEmbedded', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget',
-    'assetType', 'timeline', 'workflow', 'translation',
+    'assetType', 'timeline', 'workflow', 'counter', 'translation',
 ];
 
 const lowerFirst = (value: string): string => value.charAt(0).toLowerCase() + value.slice(1);
@@ -86,7 +90,9 @@ describe('CONFIG_TYPES', () => {
 
     it('states today\'s capture refusals and resolution', () => {
         const capture = Object.fromEntries(CONFIG_TYPES.map((row) => [row.type, row.capture]));
-        assert.deepEqual([capture.app, capture.appInstance, capture.list, capture.counter], ['never', 'unmapped', 'unmapped', 'unmapped']);
+        assert.deepEqual([capture.app, capture.appInstance, capture.list], ['never', 'unmapped', 'unmapped']);
+        // Q3 (gap G6): captured right after the workflows, no longer refused.
+        assert.deepEqual(capture.counter, { order: 135 });
         const serverOnly = CONFIG_TYPES.filter((row) => row.linkable === 'server').map((row) => row.type);
         assert.deepEqual(serverOnly, ['timeline']);
         const unlinked = CONFIG_TYPES.filter((row) => row.linkable === false).map((row) => row.type);

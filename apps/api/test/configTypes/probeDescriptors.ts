@@ -1,5 +1,5 @@
 import { CONFIG_TYPES } from 'herp-types';
-import type { ConfigLinkable, ConfigTypeName, IConfigTypeInfo, MigrationAction } from 'herp-types';
+import type { ConfigLinkable, ConfigTypeName, IConfigTypeInfo } from 'herp-types';
 import type BaseCollection from '../../src/system/fields/BaseCollection.js';
 import type SchemaBase from '../../src/system/schemas/SchemaBase.js';
 import { configTypeInfo, defineConfigType, type ConfigLifecycle, type IConfigTypeDescriptor } from '../../src/system/configTypes/defineConfigType.js';
@@ -7,35 +7,13 @@ import { LIFECYCLE_OWNERS, isLifecycleSlot } from '../../src/system/configTypes/
 
 /**
  * @file Probe descriptors for the specs that prove a consult point asks ConfigTypeRegistry first:
- * Counter as a migration type, as Q3 (a) would make it — `ensureCounter` / `removeCounter`, filed
- * in `<bundle>/counters/`, its keys written in rule order — `resolutionProbe`, any descriptor
- * restated as linkable true, "server" or false, with its own cache flag, resolver noun, lookup or
- * schema class, and `rowProbe`, any migration type as its CONFIG_TYPES row states it, for the
- * capture and the config events, in the lifecycle slot (or under the owner) the type takes today
- * (`lifecycleOf`). Registered only inside a test and removed again with `resetForTests`.
+ * `resolutionProbe`, any descriptor restated as linkable true, "server" or false, with its own cache
+ * flag, resolver noun, lookup or schema class, and `rowProbe`, any migration type as its CONFIG_TYPES
+ * row states it, for the capture and the config events, in the lifecycle slot (or under the owner)
+ * the type takes today (`lifecycleOf`). Registered only inside a test and removed again with
+ * `resetForTests`. The counter probe of Q3 (a) is gone: Counter is a built-in type since BQ3
+ * (counter.configType.ts), and the specs use its production descriptor.
  */
-
-/** An action no CONFIG_TYPES row declares yet (`ensureCounter`), typed as the action it is to become. */
-export function futureMigrationAction(action: string): MigrationAction {
-    return action as MigrationAction;
-}
-
-/** Counter as a migration type: an action only the registry knows, since the core's switches do not. */
-export const counterProbe = defineConfigType({
-    info: { ...configTypeInfo('counter'), migration: true, capture: { order: 135 } },
-    noun: 'counter', nounCapitalized: 'Counter',
-    schema: async () => {
-        throw new Error('No CounterSchema exists yet: the migration layer never loads a schema');
-    },
-    runtime: async () => ({ getById: () => undefined }),
-    lifecycle: { slot: 'counter' },
-    persistence: {
-        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
-        keys: [{ key: 'period' }, { key: 'start', onCreate: 'defined' }, { key: 'deleted', onCreate: 'omit', param: false }],
-        remove: 'soft', changeKind: 'keys',
-    },
-});
-
 
 /** What a resolution probe changes on the descriptor it starts from. */
 export interface IResolutionProbe {

@@ -1,7 +1,7 @@
 import { CONFIG_TYPES } from 'herp-types';
 import type { IMigrationOperation } from 'herp-types';
 import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { counterProbe, everyRowProbe, rowProbe } from '../../../test/configTypes/probeDescriptors.js';
+import { everyRowProbe, rowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configEvents } from './configEventSource.js';
 
@@ -10,8 +10,9 @@ import { configEvents } from './configEventSource.js';
  * its descriptor's identity param, every other one as before (NAME_PARAM_BY_TYPE, else `name`). With
  * every migration type registered as its CONFIG_TYPES row states it, every operation announces what
  * it announced before; probes named otherwise show that the registry is asked, ahead of the legacy
- * table, and that a field inside an entity, a bundle and a rename keep their own naming. Probes are
- * registered inside a test and removed again with `resetForTests`.
+ * table, and that a field inside an entity, a bundle and a rename keep their own naming; the built-in
+ * counter (Q3, BQ3), which no legacy table knows, by its name. Probes are registered inside a test and
+ * removed again with `resetForTests`.
  */
 
 const operation = (action: string, params: Record<string, unknown>): IMigrationOperation => ({ action, params } as IMigrationOperation);
@@ -67,6 +68,7 @@ describe('configEvents asks ConfigTypeRegistry first (B2c)', () => {
 
 
     it('a registered type the legacy table does not know is named by its identity', () => {
+        registry.resetForTests([]);
         const ensure = operation('ensureCounter', { bundle: 'his', name: 'parcelNumber', language: 'de', _hid: COUNTER_HID });
         const remove = operation('removeCounter', { bundle: 'his', name: 'parcelNumber', language: 'de' });
         expect([...sourcesOf(ensure), ...sourcesOf(remove)]).toEqual([
@@ -78,7 +80,8 @@ describe('configEvents asks ConfigTypeRegistry first (B2c)', () => {
             ['counter', 'his', 'de', COUNTER_HID], ['counter', 'his', 'de'],
         ]);
 
-        registry.resetForTests([counterProbe]);
+        // The built-in counter, named by its name.
+        registry.resetForTests();
         expect(configEvents(remove)).toEqual([{ source: ['counter', 'his', 'parcelNumber'], action: 'delete', hid: undefined }]);
     });
 

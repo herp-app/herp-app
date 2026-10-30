@@ -32,7 +32,8 @@ import ListService from '../../lists/ListService.js';
  * although some of them have a schema. Steps 1–2 route the Resolver through the registry first and
  * must leave all of this unchanged. B3b changed Timeline on purpose (Q1, G8): `resolve` still
  * refuses it like an unknown prefix, `resolveServer` reads it from TimelineConfigService, uncached,
- * and a primed timeline is no longer answered from the cache.
+ * and a primed timeline is no longer answered from the cache. BQ3 gave Counter a schema on purpose
+ * (Q3, G6): `getSchema('Counter')` answers CounterSchema; a counter hid stays unresolvable.
  */
 
 /** The first argument of every call a spy saw. */
@@ -154,7 +155,7 @@ const NOT_LINKABLE: Array<{ prefix: string; reason: string; owner?: () => CallLo
         prefix: 'List', reason: 'G5 — addressed by name (itemsSource), new hid every boot',
         owner: () => track(jest.spyOn(ListService.getInstance(), 'getList').mockImplementation(() => undefined)),
     },
-    { prefix: 'Counter', reason: 'G6 — addressed by name, no schema' },
+    { prefix: 'Counter', reason: 'addressed by name (`{{index(name)}}`), linkable false — a migration type with a schema since BQ3 (G6)' },
     { prefix: 'AppInstance', reason: 'G10 — no hid on the document' },
     { prefix: 'AppSettings', reason: 'G10 — no hid on the document' },
     { prefix: 'Field', reason: 'a plain Field prefix: fields only ever carry Field__<fieldType>' },
@@ -163,9 +164,9 @@ const NOT_LINKABLE: Array<{ prefix: string; reason: string; owner?: () => CallLo
 /** Hid prefixes Resolver.getSchema answers with a schema of that name, and the ones it refuses. */
 const SCHEMA_PREFIXES = [
     'Bundle', 'Entity', 'FieldWidgetType', 'FieldWidget', 'Layout', 'LayoutEmbedded', 'Form', 'View', 'Workflow', 'Menu', 'Persona',
-    'App', 'Display', 'Dashboard', 'AssetType', 'Timeline', 'Translation', 'List',
+    'App', 'Display', 'Dashboard', 'AssetType', 'Timeline', 'Translation', 'List', 'Counter',
 ];
-const NO_SCHEMA_PREFIXES = ['Counter', 'AppInstance', 'AppSettings'];
+const NO_SCHEMA_PREFIXES = ['AppInstance', 'AppSettings'];
 
 const HEX = '6ae0c058298a15a81837ace3';
 

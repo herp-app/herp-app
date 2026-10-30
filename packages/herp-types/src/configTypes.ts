@@ -82,9 +82,10 @@ export const CONFIG_TYPES = [
     { type: 'appInstance', prefix: 'AppInstance', folder: { root: 'system/apps' }, migration: false, linkable: false, capture: 'unmapped', liveRefresh: [] },
     // Hand-edited; seeds without a hid get a new one every boot (G5).
     { type: 'list', prefix: 'List', folder: { bundle: 'lists' }, migration: false, linkable: false, capture: 'unmapped', liveRefresh: [] },
-    // Hand-edited and read per call (G6). Q3 (2026-10-27): becomes a migration type — ensureCounter /
-    // removeCounter, captured after workflow, shippable by apps — in a behaviour package of its own.
-    { type: 'counter', prefix: 'Counter', folder: { bundle: 'counters' }, migration: false, linkable: false, capture: 'unmapped', liveRefresh: [] },
+    // A migration type since Q3 (2026-10-27, gap G6): ensureCounter / removeCounter, captured right
+    // after workflow, shippable by apps. CounterService reads the definitions per call; a counter is
+    // addressed by its name (`{{index(name)}}`), never by its hid.
+    { type: 'counter', prefix: 'Counter', folder: { bundle: 'counters' }, migration: true, linkable: false, capture: { order: 135 }, liveRefresh: [] },
 ] as const satisfies ReadonlyArray<IConfigTypeInfo>;
 
 export type ConfigTypeName = (typeof CONFIG_TYPES)[number]['type'];

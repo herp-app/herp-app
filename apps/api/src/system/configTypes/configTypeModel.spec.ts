@@ -12,6 +12,7 @@ import { timelineDescriptor, workflowDescriptor } from '../../../test/configType
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { changeKindOf, ensureConfig } from './configTypeOperations.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from './defineConfigType.js';
+import { counterConfigType as counter } from '../counters/counter.configType.js';
 import type { IConfigKeyRule } from './keyRules.js';
 
 /**
@@ -19,10 +20,10 @@ import type { IConfigKeyRule } from './keyRules.js';
  * special case in the generic code: Timeline as B3b / B3c made it — its production descriptor now
  * (linkable `'server'`, cache off, the four counts with `onCreate` and `keepEmpty`
  * `'nullOrEmptyString'`: the model had `onCreate: 'defined'`, which wrote a cleared count as null
- * on create) — Counter as a migration type (Q3 a: ensureCounter, captured after workflow) and
- * AppInstance / AppSettings as `dao` types (linkable `'server'`, cache off, never captured). Rows a
- * later package changes are stated here as that package will have them; those descriptors are
- * probes, registered only here.
+ * on create) — Counter as a migration type (Q3 a: ensureCounter, captured after workflow), its
+ * production descriptor since BQ3, and AppInstance / AppSettings as `dao` types (linkable
+ * `'server'`, cache off, never captured). Rows a later package changes are stated here as that
+ * package will have them; those descriptors are probes, registered only here.
  */
 
 const BUNDLE = { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE };
@@ -35,21 +36,6 @@ const PAGINATION_KEYS: ReadonlyArray<IConfigKeyRule> = ['pageSize', 'collapseThr
 
 /** Timeline after B3b (linkable 'server', cache off) and B3c (the counts, after `description`): its production descriptor. */
 const timelinePersistence = timelineDescriptor.persistence as IMigrationPersistence;
-
-/** Counter as Q3 (a) makes it: a migration type, captured right after workflow (order 130). */
-const counter = defineConfigType({
-    info: { ...configTypeInfo('counter'), migration: true, capture: { order: 135 } },
-    noun: 'counter', nounCapitalized: 'Counter',
-    // No CounterSchema exists yet; the Q3 package adds one.
-    schema: async () => TimelineSchema,
-    runtime: async () => ({ getById: () => undefined }),
-    lifecycle: { slot: 'counter' },
-    persistence: {
-        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
-        keys: [{ key: 'period' }, { key: 'start', onCreate: 'defined' }, { key: 'kind' }, { key: 'deleted', onCreate: 'omit', param: false }],
-        remove: 'soft', changeKind: 'keys',
-    },
-});
 
 function daoType(info: IConfigTypeInfo, read: 'raw' | 'substituted', getById: (hid: string) => BaseCollection | undefined): IConfigTypeDescriptor {
     return defineConfigType({
@@ -140,6 +126,10 @@ describe('the descriptor model states the types still to come without special ca
         });
     });
 
+    // Counter as Q3 (a) makes it — a migration type, captured right after workflow (order 130) — is
+    // its production descriptor since BQ3 (counter.configType.ts). The model had `start` with
+    // `onCreate: 'defined'`, which wrote a cleared start as null on create; period, start and kind
+    // now leave a cleared value out of a create and delete it on an update.
     describe('Counter as a migration type (Q3 a)', () => {
         const identity = { name: 'orderNumber', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
 

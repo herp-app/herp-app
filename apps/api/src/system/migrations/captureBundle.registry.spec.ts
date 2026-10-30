@@ -1,19 +1,21 @@
 import type { IConfigTypeInfo, IMigrationOperation } from 'herp-types';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { counterProbe, futureMigrationAction, rowProbe } from '../../../test/configTypes/probeDescriptors.js';
+import { rowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType, type ConfigLifecycle, type IConfigTypeDescriptor } from '../configTypes/defineConfigType.js';
 import { captureBundle } from './captureBundle.js';
 import { configEvents } from './configEventSource.js';
+import { counterConfigType } from '../counters/counter.configType.js';
 
 /**
  * @file captureBundle asks ConfigTypeRegistry first (B2c): a registered type is emitted at its
- * descriptor's capture order in place of its DOC_TYPE_ORDER / DOC_ACTION row — Counter as Q3 (a)
- * would make it, between workflow and translation, announced like any document; a type moved to
- * another position; a type its descriptor says a capture never ships, or has no mapping for, of
- * either persistence (AppInstance as B8a states it) — and the types a capture skips are the legacy
- * ones joined with the registry's. In production the registry holds the built-in Timeline only
- * (B3a): every probe is registered inside its test and removed again with `resetForTests`.
+ * descriptor's capture order in place of its DOC_TYPE_ORDER / DOC_ACTION row — the built-in Counter
+ * (Q3, BQ3), which has no legacy row and is captured through the registry alone, between workflow
+ * and translation, announced like any document; a type moved to another position; a type its
+ * descriptor says a capture never ships, or has no mapping for, of either persistence (AppInstance
+ * as B8a states it) — and the types a capture skips are the legacy ones joined with the registry's.
+ * In production the registry holds the built-in Timeline and Counter: every probe is registered
+ * inside its test and removed again with `resetForTests`.
  */
 
 const B = SAFETY_BUNDLE_HID;
@@ -63,18 +65,21 @@ describe('captureBundle asks ConfigTypeRegistry first (B2c)', () => {
     });
 
 
-    it('a registered counter is captured at its order, between workflow and translation, and announced like any document', () => {
+    it('the built-in counter is captured at its order, between workflow and translation, and announced like any document (BQ3)', () => {
+        // No legacy row: with the registry emptied a counter fails loud, as every capture of one did before Q3 (G6).
         const unmapped = `captureBundle: config type "counter" (${String(COUNTER._hid)}) has no emit mapping`;
+        registry.resetForTests([]);
         expect(() => capture(documents(COUNTER))).toThrow(unmapped);
         const without = capture(documents());
 
-        registry.resetForTests([counterProbe]);
+        registry.resetForTests();
+        expect(registry.get('counter')).toBe(counterConfigType);
         const operations = capture(documents(COUNTER));
 
         expect(operations.map((operation) => operation.action)).toEqual([
             'ensureBundle', 'ensureView', 'ensureMenu', 'ensureWorkflow', 'ensureCounter', 'ensureTranslation',
         ]);
-        const counter = operations.find((operation) => operation.action === futureMigrationAction('ensureCounter'));
+        const counter = operations.find((operation) => operation.action === 'ensureCounter');
         expect(counter?.params).toStrictEqual({
             _hid: COUNTER._hid, name: 'parcelNumber', label: 'Parcel number', period: 'year', bundle: SAFETY_BUNDLE, bundleHid: B,
         });
@@ -83,8 +88,8 @@ describe('captureBundle asks ConfigTypeRegistry first (B2c)', () => {
             { source: ['counter', SAFETY_BUNDLE, 'parcelNumber', COUNTER._hid], action: 'update', hid: COUNTER._hid },
         ]);
 
-        // Asked on every capture: without the probe the counter fails loud again (G6).
-        registry.resetForTests();
+        // Asked on every capture: without the descriptor the counter fails loud again.
+        registry.resetForTests([]);
         expect(() => capture(documents(COUNTER))).toThrow(unmapped);
     });
 

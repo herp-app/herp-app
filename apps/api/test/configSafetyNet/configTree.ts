@@ -69,6 +69,9 @@ const FIXTURE_HEX = {
     fieldWidgetTypeSibling: '6ae0c04799fb176cbd23ce81',
     assetTypeSibling: '6ae0c0476897dc46d9303f26',
     workflowSibling: '6ae0c047ae51a8bcb16e35d6',
+    counterSibling: '6ae23b80fcdbc2ba96bde453',
+    /** A counter of the same name filed under another bundle (counter names are global, BQ3). */
+    counterNamesake: '6ae23b814ed7f1112019417d',
 } as const;
 
 export type FixtureHexName = keyof typeof FIXTURE_HEX;

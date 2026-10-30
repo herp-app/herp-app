@@ -4,14 +4,15 @@ import SchemaService from '../../schemas/SchemaService.js';
 import FieldService from '../../fields/FieldService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
+import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
 import type { IFieldWidgetType } from '../../fieldWidgets/FieldWidgetType.js';
 import AppError from '../AppError.js';
 
 /**
  * @file Validation of the configurations an app delivers, before they are written: duplicate
- * hids, a build through each type's schema, and references to hids that neither the delivery
- * nor the system knows.
+ * hids, a build through each type's schema, names of a globally named type (counter) that another
+ * bundle already defines, and references to hids that neither the delivery nor the system knows.
  */
 
 type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
@@ -43,6 +44,37 @@ function buildThroughSchema(configuration: ServiceConfiguration): void {
         throw new Error(`unknown configuration type "${configuration.type}"`);
     }
     schema.build(configuration as unknown as IValues);
+}
+
+/**
+ * Names of a type whose consumer addresses its documents by name alone (`nameScope: 'global'`:
+ * a counter, `{{index(name)}}`) that the delivery defines twice or that another bundle of this
+ * instance already defines. Applied, the delivered document would be filed beside the other one
+ * under its own bundle and silently share the other's state (a counter's draws live by name) or
+ * lose against it (CounterService uses the first definition of a name) — so it is refused, and the
+ * operator or the app renames one of them. The delivering bundle's own document of that name is
+ * the one an install updates, never a clash.
+ */
+function globalNameClashes(configurations: Array<ServiceConfiguration>, installed: ReadonlyArray<Record<string, unknown>>): Array<string> {
+    const registry = ConfigTypeRegistry.getInstance();
+    const clashes: Array<string> = [];
+    const delivered = new Set<string>();
+    for (const configuration of configurations) {
+        const { type, name } = configuration;
+        if (!registry.isNamedGlobally(type) || typeof name !== 'string') {
+            continue;
+        }
+        const key = `${type}.${name}`;
+        if (delivered.has(key)) {
+            clashes.push(`${describe(configuration)} is delivered more than once — ${type} names are global`);
+        }
+        delivered.add(key);
+        const other = installed.find((existing) => existing.type === type && existing.name === name && String(existing.bundle) !== String(configuration.bundle));
+        if (other) {
+            clashes.push(`${describe(configuration)} is already defined by bundle ${String(other.bundle)} (${String(other._hid)}) — ${type} names are global`);
+        }
+    }
+    return clashes;
 }
 
 /**
@@ -147,6 +179,9 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
         }
     });
 
+    const installed = await ConfigurationDAO.getInstance().getAll();
+    problems.push(...globalNameClashes(configurations, installed));
+
     // What the app brings along and what this instance already has on disk.
     const delivered = new Set<string>();
     for (const configuration of configurations) {
@@ -154,7 +189,7 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
             delivered.add(configuration._hid);
         }
     }
-    for (const configuration of await ConfigurationDAO.getInstance().getAll()) {
+    for (const configuration of installed) {
         if (typeof configuration._hid === 'string') {
             delivered.add(configuration._hid);
         }

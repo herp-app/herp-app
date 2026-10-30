@@ -16,8 +16,9 @@ import type SchemaBase from '../../schemas/SchemaBase.js';
  * changeKind really detects — found by probing the writers through the migration executor, not
  * by reading lists. Every difference is an explicit, commented exception below, so the test is
  * green today; fixing a gap fails it until the exception is removed — the lists only shrink (B3c
- * removed Timeline's S5/G1 lines). The types without a migration writer (app, list, counter,
- * appInstance, appSettings, untranslated) are pinned too.
+ * removed Timeline's S5/G1 lines). The types without a migration writer (app, list, appInstance,
+ * appSettings, untranslated) are pinned too; counter got its writer and its schema with Q3 (BQ3,
+ * gap G6) and moved from them to the writer cases.
  */
 
 type Values = Record<string, unknown>;
@@ -178,6 +179,14 @@ const CASES: Array<ConformanceCase> = [
         detectedOnly: { deleted: DELETED_IS_NO_FIELD },
         notOnCreate: { deleted: DELETED_NOT_ON_CREATE },
     }),
+    // Q3 (BQ3): a migration type with a schema since G6 was closed — every key CounterService reads persisted and detected.
+    docCase('counter', 'Counter', 'counter', 'counters', {
+        notPersisted: {},
+        notDetected: {},
+        writerOnly: { deleted: DELETED_IS_NO_FIELD },
+        detectedOnly: { deleted: DELETED_IS_NO_FIELD },
+        notOnCreate: { deleted: DELETED_NOT_ON_CREATE },
+    }),
     {
         type: 'bundle',
         ensure: 'ensureBundle',
@@ -260,7 +269,6 @@ const NON_MIGRATION_TYPES: Array<{ type: string; prefix: string; schema: boolean
     { type: 'appInstance', prefix: 'AppInstance', schema: false, persistence: 'ConfigurationDAO.set through persistApp (gitignored <name>.appInstance.yml); no hid (G10)' },
     { type: 'appSettings', prefix: 'AppSettings', schema: false, persistence: 'ConfigurationDAO.set through AppSettingsService.save (uncommitted feature); no hid (G10)' },
     { type: 'list', prefix: 'List', schema: true, persistence: 'hand-edited only; seeds without _hid get a new hid every boot (G5)' },
-    { type: 'counter', prefix: 'Counter', schema: false, persistence: 'hand-edited only; CounterService reads name/label/period/start/kind per call, no schema (G6)' },
     {
         type: 'untranslated', prefix: 'Untranslated', schema: false,
         persistence: 'runtime catalog: TranslationService.flushUntranslated writes <config root>/untranslated.<language>.yml through FileAdapter; Translation.<hex> hids, no bundle',
@@ -278,6 +286,7 @@ const ALL_ACTIONS = [
     'ensureDisplay', 'removeDisplay', 'ensureDashboard', 'removeDashboard', 'ensureAssetType', 'removeAssetType',
     'ensureFieldWidgetType', 'removeFieldWidgetType', 'ensureFieldWidget', 'removeFieldWidget',
     'ensureTimeline', 'removeTimeline', 'ensureWorkflow', 'removeWorkflow', 'ensureTranslation', 'removeTranslation',
+    'ensureCounter', 'removeCounter',
     'script', 'databaseScript',
 ] as const satisfies ReadonlyArray<MigrationAction>;
 

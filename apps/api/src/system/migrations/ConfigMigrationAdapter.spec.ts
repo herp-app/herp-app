@@ -9,14 +9,15 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
 import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
-import { counterProbe, futureMigrationAction } from '../../../test/configTypes/probeDescriptors.js';
+import { counterConfigType } from '../counters/counter.configType.js';
 
 /**
  * @file Tests of ConfigMigrationAdapter on a temp configuration tree: the bundle, entity, field and
  * workflow writers, setDefault and the change detection per action; and, with probe descriptors in
  * ConfigTypeRegistry, the registry-first `supports`, `run` and `changeKind` — the built-in timeline
- * (B3a) written byte for byte as its own methods write it, a type only the registry knows, a registered
- * type's remove keeping the switch's detector, and the "no implementation" error for the rest.
+ * (B3a) written byte for byte as its own methods write it, the built-in counter, a type only the
+ * registry knows (Q3, BQ3), a registered type's remove keeping the switch's detector, and the "no
+ * implementation" error for the rest.
  */
 
 
@@ -1205,7 +1206,7 @@ describe('ConfigMigrationAdapter', () => {
         it('keeps today\'s support and has no run implementation while the registry is empty', async () => {
             registry.resetForTests([]);
             expect(adapter.supports('ensureTimeline')).toBe(true);
-            expect(adapter.supports(futureMigrationAction('ensureCounter'))).toBe(false);
+            expect(adapter.supports('ensureCounter')).toBe(false);
 
             await expect(adapter.run('ensureTimeline', TIMELINE)).rejects.toThrow(
                 'Adapter "config" claims to support "ensureTimeline" but has no implementation',
@@ -1237,16 +1238,16 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
-        it('supports, runs and classifies a type only the registry knows (Counter as Q3 a would make it)', async () => {
-            const ensureCounter = futureMigrationAction('ensureCounter');
-            const removeCounter = futureMigrationAction('removeCounter');
+        it('supports, runs and classifies the built-in counter, a type only the registry knows (Q3, BQ3)', async () => {
+            const ensureCounter = 'ensureCounter';
+            const removeCounter = 'removeCounter';
             const counter = {
                 _hid: fixtureHid('Counter', 'counter'), name: 'orderNumber', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID,
                 label: 'Order number', period: 'week', start: 1,
             };
             const file = Path.join(tmpDir, 'masterdata', 'counters', 'orderNumber.counter.yml');
             await createBundle(tmpDir, 'masterdata');
-            registry.resetForTests([counterProbe]);
+            expect(registry.get('counter')).toBe(counterConfigType);
 
             expect(adapter.supports(ensureCounter)).toBe(true);
             expect(adapter.supports(removeCounter)).toBe(true);
@@ -1266,7 +1267,7 @@ describe('ConfigMigrationAdapter', () => {
             await adapter.run(removeCounter, counter);
             expect(readYaml<IConfigYaml>(file).deleted).toBe(true);
 
-            registry.resetForTests();
+            registry.resetForTests([]);
             expect(adapter.supports(ensureCounter)).toBe(false);
             await expect(adapter.run(ensureCounter, counter)).rejects.toThrow(
                 'Adapter "config" claims to support "ensureCounter" but has no implementation',

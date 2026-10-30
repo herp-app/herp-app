@@ -143,6 +143,12 @@ class ConfigTypeRegistry {
         return clearedValues(this._required(type), input);
     }
 
+    /** Whether a name of the registered migration type names one document across all bundles (`nameScope`). */
+    public isNamedGlobally(type: string): boolean {
+        const persistence = this._byType.get(type)?.persistence;
+        return persistence?.kind === 'migration' && persistence.nameScope === 'global';
+    }
+
     /** The param naming a document of a registered migration type (`name`, translation `language`). */
     public nameParamOf(type: string): 'name' | 'language' | undefined {
         const persistence = this._byType.get(type)?.persistence;

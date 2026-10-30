@@ -27,7 +27,9 @@ import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
  * proves that no writer copies the executor's `_sourcePath` into a yml (the B0s leak). With the
  * test-local descriptors of legacyDescriptors registered in ConfigTypeRegistry, the same scenarios
  * and matrices run through ConfigMigrationAdapter.run and the generic operations and must render
- * the same goldens (B2a). Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
+ * the same goldens (B2a). Counter (BQ3) has no legacy writer: `counter.golden.txt` locks what its
+ * built-in descriptor writes through the generic operations since it became a migration type.
+ * Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
  */
 
 const ENTITY = fixtureHid('Entity', 'entity');
@@ -185,6 +187,13 @@ const DOC_TYPES: Array<DocTypeCase> = [
             nodes: [{ id: 'start', type: 'contentEvent' }], edges: [{ from: 'start', to: 'end' }],
         },
         changed: { label: 'Notify', debug: false, nodes: [], timeout: 120 },
+    },
+    // BQ3 (Q3 a): no legacy writer ever existed — the golden locks the built-in descriptor's generic writer.
+    {
+        type: 'counter', prefix: 'Counter', ensure: 'ensureCounter', remove: 'removeCounter', folder: 'counters',
+        doc: 'counter', sibling: 'counterSibling',
+        full: { period: 'week', start: 1000, kind: 'serial' },
+        changed: { label: 'Order number', period: null, start: 5000 },
     },
 ];
 

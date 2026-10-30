@@ -15,7 +15,8 @@ import type { ConfigMigrationAction } from './configTypes.js';
 export type MigrationAction =
     // ensure<Type> / remove<Type> of every config type written through migrations (CONFIG_TYPES):
     // bundle, entity, field, menu, persona, layout, layoutEmbedded, form, view, display, dashboard,
-    // assetType, fieldWidgetType (app-provided widget types), fieldWidget, timeline, workflow, translation
+    // assetType, fieldWidgetType (app-provided widget types), fieldWidget, timeline, workflow,
+    // translation, counter
     | ConfigMigrationAction
     // Entity operations
     | 'createEntity'
