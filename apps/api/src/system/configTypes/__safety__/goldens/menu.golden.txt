@@ -1,0 +1,514 @@
+# Golden of the menu migration writers (ensureMenu, removeMenu, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
+# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
+# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
+# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
+# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+
+## create: every key, delivered hid and label
+ensureMenu {"_hid":"Menu.6ae0c0360d9019a408145560","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","tabLabel":"Parcels","icon":"local_shipping","parent":"Menu.6ae0c029cf834fad55e01d40","weight":3,"action":{"link":"View.6ae0c02a2947eb6d3395cac4"},"hiddenInLeftSidebar":true,"tooltip":"All parcels","prefill":{"status":"open"}}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/menus/probe.menu.yml
+~~~
+_hid: Menu.6ae0c0360d9019a408145560
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+weight: 3
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+tabLabel: Parcels
+icon: local_shipping
+parent: Menu.6ae0c029cf834fad55e01d40
+hiddenInLeftSidebar: true
+tooltip: All parcels
+~~~
+
+## create: minimal — no hid, no label, bundle looked up by name
+ensureMenu {"name":"probe","bundle":"safety"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/menus/probe.menu.yml
+~~~
+_hid: Menu.<generated>
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: probe
+weight: 0
+action: {}
+~~~
+
+## create: a delivered soft-deleted document (design critique C1)
+ensureMenu {"_hid":"Menu.6ae0c0360d9019a408145560","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
+changeKind before: create · result: ok · changeKind after: update
++ safety/menus/probe.menu.yml
+~~~
+_hid: Menu.6ae0c0360d9019a408145560
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+weight: 0
+action: {}
+~~~
+
+## create: unknown bundle and no bundleHid
+ensureMenu {"name":"probe","bundle":"nowhere","label":"Probe"}
+changeKind before: create · result: error: Adapter "config" failed on action "ensureMenu": Bundle "nowhere" not found · changeKind after: create
+(no file changed)
+
+## create: a same-named file holding another document is overwritten
+ensureMenu {"_hid":"Menu.6ae0c0360d9019a408145560","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
+~ safety/menus/probe.menu.yml
+~~~
+_hid: Menu.6ae0c0360d9019a408145560
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+weight: 0
+action: {}
+~~~
+
+## update: hand-written document (comments, own key order, operator key) with changed and cleared keys
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":{"status":"closed"}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/menus/probe.menu.yml
+~~~
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Shipments
+prefill:
+  status: open
+tooltip: ''
+hiddenInLeftSidebar: false
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 0
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+~~~
+
+## update: every key as on disk ("unchanged") — the file is rewritten all the same
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","tabLabel":"Parcels","icon":"local_shipping","parent":"Menu.6ae0c029cf834fad55e01d40","weight":3,"action":{"link":"View.6ae0c02a2947eb6d3395cac4"},"hiddenInLeftSidebar":true,"tooltip":"All parcels","prefill":{"status":"open"}}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/menus/probe.menu.yml
+~~~
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+prefill:
+  status: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+~~~
+
+## update: inside a multi-document file
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":{"status":"closed"}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Shipments
+prefill:
+  status: open
+tooltip: ''
+hiddenInLeftSidebar: false
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 0
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+
+---
+_hid: Menu.6ae0c03f4a1d32354cd3aca7
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: sibling
+label: Sibling
+~~~
+
+## update: a soft-deleted document
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":{"status":"closed"}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/menus/probe.menu.yml
+~~~
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Shipments
+prefill:
+  status: open
+tooltip: ''
+hiddenInLeftSidebar: false
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 0
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+deleted: true
+x-operator-note: a key no schema knows
+~~~
+
+## remove: bundle looked up by name
+removeMenu {"name":"probe","bundle":"safety"}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/menus/probe.menu.yml
+~~~
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+prefill:
+  status: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+deleted: true
+~~~
+
+## remove: inside a multi-document file
+removeMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+prefill:
+  status: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+deleted: true
+
+---
+_hid: Menu.6ae0c03f4a1d32354cd3aca7
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: sibling
+label: Sibling
+~~~
+
+## remove: missing document
+removeMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: error: Adapter "config" failed on action "removeMenu": Menu "probe" not found · changeKind after: update
+(no file changed)
+
+## create: a long label — the dump folds a line over 80 characters at a space
+ensureMenu {"_hid":"Menu.6ae0c0360d9019a408145560","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"A label long enough that js-yaml folds it: a yml line is cut at eighty characters, at a space, unless the writer says otherwise"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/menus/probe.menu.yml
+~~~
+_hid: Menu.6ae0c0360d9019a408145560
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: >-
+  A label long enough that js-yaml folds it: a yml line is cut at eighty
+  characters, at a space, unless the writer says otherwise
+weight: 0
+action: {}
+~~~
+
+## update: a multi-line label with a line over 80 characters — the dump picks the block style
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"A note kept over several lines,\nwhose second line runs past the eighty characters js-yaml allows on one line before it folds the value\nand a third."}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/menus/probe.menu.yml
+~~~
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: >-
+  A note kept over several lines,
+
+  whose second line runs past the eighty characters js-yaml allows on one line
+  before it folds the value
+
+  and a third.
+prefill:
+  status: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+~~~
+
+## create: bundleHid given, no bundle of that name on disk — no lookup, filed under the name
+ensureMenu {"_hid":"Menu.6ae0c0360d9019a408145560","name":"probe","bundle":"nowhere","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ nowhere/menus/probe.menu.yml
+~~~
+_hid: Menu.6ae0c0360d9019a408145560
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+weight: 0
+action: {}
+~~~
+
+## update: a multi-document file where a same-named document of another bundle comes first — writeFile matches name + type and overwrites that namesake (defect)
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":{"status":"closed"}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Shipments
+prefill:
+  status: open
+tooltip: ''
+hiddenInLeftSidebar: false
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 0
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+
+---
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+prefill:
+  status: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+~~~
+
+## remove: a multi-document file where a same-named document of another bundle comes first — the namesake is replaced, the document itself stays live (defect)
+removeMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+prefill:
+  status: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+deleted: true
+
+---
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+prefill:
+  status: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+~~~
+
+## update: one key sent, no label — the label and every key not sent stay as they are
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","weight":0}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/menus/probe.menu.yml
+~~~
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+prefill:
+  status: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 0
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+~~~
+
+## update: a delivered hid that differs from the stored one — found by name, the stored hid stays
+ensureMenu {"_hid":"Menu.6ae1210999ca51c0897ef461","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/menus/probe.menu.yml
+~~~
+type: menu
+_hid: Menu.6ae0c0360d9019a408145560
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+prefill:
+  status: open
+tooltip: All parcels
+hiddenInLeftSidebar: true
+action:
+  link: View.6ae0c02a2947eb6d3395cac4
+weight: 3
+parent: Menu.6ae0c029cf834fad55e01d40
+icon: local_shipping
+tabLabel: Parcels
+x-operator-note: a key no schema knows
+~~~
+
+## empty-value matrix
+
+W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error
+
+changeKind: u update · = unchanged · c create
+
+### create: a new document whose params carry only this key
+key                  null      ""        0         false     []  {}  "v"
+label                ="probe"  ="probe"  ="probe"  ="probe"  W   W   W
+tabLabel             -         -         -         -         W   W   W
+icon                 -         -         -         -         W   W   W
+parent               -         -         -         -         W   W   W
+weight               =0        W         W         W         W   W   W
+action               ={}       W         W         W         W   W   W
+hiddenInLeftSidebar  -         -         -         -         W   W   W
+tooltip              -         -         -         -         W   W   W
+prefill              -         -         -         -         -   -   -
+deleted              -         -         -         -         -   -   -
+
+### update: a stored document holding "old" under this key
+key                  null  ""  0  false  []  {}  "v"
+label                W     W   W  W      W   W   W
+tabLabel             W     W   W  W      W   W   W
+icon                 W     W   W  W      W   W   W
+parent               W     W   W  W      W   W   W
+weight               W     W   W  W      W   W   W
+action               W     W   W  W      W   W   W
+hiddenInLeftSidebar  W     W   W  W      W   W   W
+tooltip              W     W   W  W      W   W   W
+prefill              K     K   K  K      K   K   K
+deleted              W     W   W  W      W   W   W
+
+### changeKind: stored document without the key
+key                  null  ""  0  false  []  {}  "v"
+label                =     =   u  u      =   =   u
+tabLabel             =     =   u  u      =   =   u
+icon                 =     =   u  u      =   =   u
+parent               =     =   u  u      =   =   u
+weight               =     =   u  u      =   =   u
+action               =     =   u  u      =   =   u
+hiddenInLeftSidebar  =     =   u  u      =   =   u
+tooltip              =     =   u  u      =   =   u
+prefill              =     =   =  =      =   =   =
+deleted              =     =   u  u      =   =   u
+
+### changeKind: stored document holding "old" under the key
+key                  null  ""  0  false  []  {}  "v"
+label                u     u   u  u      u   u   u
+tabLabel             u     u   u  u      u   u   u
+icon                 u     u   u  u      u   u   u
+parent               u     u   u  u      u   u   u
+weight               u     u   u  u      u   u   u
+action               u     u   u  u      u   u   u
+hiddenInLeftSidebar  u     u   u  u      u   u   u
+tooltip              u     u   u  u      u   u   u
+prefill              =     =   =  =      =   =   =
+deleted              u     u   u  u      u   u   u

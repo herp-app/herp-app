@@ -1,0 +1,369 @@
+import { jest } from '@jest/globals';
+import * as Fs from 'fs';
+import * as Path from 'path';
+import { fileURLToPath } from 'node:url';
+import type { IMigrationOperation, MigrationAction } from 'herp-types';
+import TestSetup from '../../../../test/TestSetup.js';
+import { ConfigTree, SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid, renderChanges } from '../../../../test/configSafetyNet/configTree.js';
+import { expectGolden } from '../../../../test/configSafetyNet/golden.js';
+import ConfigurationReloadService from '../../configurations/ConfigurationReloadService.js';
+import ConfigurationService from '../../configurations/ConfigurationService.js';
+import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
+import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
+import { captureBundle } from '../../migrations/captureBundle.js';
+import FieldService from '../../fields/FieldService.js';
+import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
+import FieldWidgetService from '../../fieldWidgets/FieldWidgetService.js';
+import BundleService from '../../bundles/BundleService.js';
+import EntityService from '../../entities/EntityService.js';
+import MenuService from '../../menu/MenuService.js';
+import PersonaService from '../../personas/PersonaService.js';
+import ContentService from '../../content/ContentService.js';
+import TimelineConfigService from '../../timelines/TimelineConfigService.js';
+import WorkflowConfigService from '../../workflows/WorkflowConfigService.js';
+import TranslationService from '../../translations/TranslationService.js';
+import FormService from '../../forms/FormService.js';
+import DisplayService from '../../displays/DisplayService.js';
+import DashboardService from '../../dashboards/DashboardService.js';
+import AssetTypeService from '../../assetTypes/AssetTypeService.js';
+import LayoutService from '../../layout/LayoutService.js';
+import ViewService from '../../views/ViewService.js';
+import ListService from '../../lists/ListService.js';
+import CounterService from '../../counters/CounterService.js';
+import type { IValues } from '../../fields/BaseCollection.js';
+
+/**
+ * @file Safety net of the config type registry (BC plan, step 0): which config types
+ * ConfigurationReloadService rebuilds today and in which order, the order bootstrap.ts initialises
+ * them in and the boot steps between them (D8 — read from its source) and that the reload follows
+ * it, which ones it leaves out and
+ * why (list: S6/G5; app: deliberate; counter:
+ * read per call), and which types captureBundle emits, in which order, which it skips (app and the
+ * documents filed beside it) and which make it throw (list S6/G5, counter G6). A capture of a
+ * bundle holding every captured type is locked as a golden, and so is the tree that capture
+ * produces when it is applied to an empty configuration folder (the create path of every writer).
+ *
+ * The app-settings feature is not committed yet (D1): where it adds a reload entry or a skipped
+ * capture type, the expectation depends on whether its service exists, so this spec holds both at
+ * HEAD and in the working tree.
+ */
+
+const SPEC_DIR = Path.dirname(fileURLToPath(import.meta.url));
+const APP_SETTINGS_FEATURE = Fs.existsSync(Path.join(SPEC_DIR, '../../apps/settings/AppSettingsService.ts'));
+
+type Reloadable = { reload: () => Promise<void> };
+
+/** ConfigurationReloadService's order (= bootstrap's, D8), by the name it logs a failure under. */
+const RELOAD_ORDER: Array<[string, string, () => Reloadable]> = [
+    ['fields', 'FieldService', () => FieldService.getInstance()],
+    ['widget types', 'FieldWidgetTypeService', () => FieldWidgetTypeService.getInstance()],
+    ['field widgets', 'FieldWidgetService', () => FieldWidgetService.getInstance()],
+    ['bundles', 'BundleService', () => BundleService.getInstance()],
+    ['entities', 'EntityService', () => EntityService.getInstance()],
+    ['menus', 'MenuService', () => MenuService.getInstance()],
+    ['personas', 'PersonaService', () => PersonaService.getInstance()],
+    ['content schemas', 'ContentService', () => ContentService.getInstance()],
+    ['timelines', 'TimelineConfigService', () => TimelineConfigService.getInstance()],
+    ['workflows', 'WorkflowConfigService', () => WorkflowConfigService.getInstance()],
+    ['translations', 'TranslationService', () => TranslationService.getInstance()],
+    ['forms', 'FormService', () => FormService.getInstance()],
+    ['displays', 'DisplayService', () => DisplayService.getInstance()],
+    ['dashboards', 'DashboardService', () => DashboardService.getInstance()],
+    ['asset types', 'AssetTypeService', () => AssetTypeService.getInstance()],
+    ['layouts', 'LayoutService', () => LayoutService.getInstance()],
+    ['views', 'ViewService', () => ViewService.getInstance()],
+];
+
+/**
+ * bootstrap.ts's order of the configuration registries (D8), as `<Service>.<method>` of its
+ * `<Service>.getInstance().<method>()` calls. Read from the source: the boot needs a database, so
+ * this is the cheapest lock on it. Step 2 moves the boot onto the registry's phases and has to
+ * replace this text check with one against those phases — on purpose, with this list unchanged.
+ */
+const BOOTSTRAP_ORDER: Array<string> = [
+    'SystemConfigurationService.init', 'MigrationService.init', 'ConfigurationService.loadConfigurations',
+    'ListService.init', 'FieldService.init', 'FieldWidgetTypeService.init', 'FieldWidgetService.init', 'BundleService.init',
+    'EntityService.init', 'MenuService.init', 'PersonaService.init', 'ContentService.init', 'TimelineConfigService.init',
+    'WorkflowConfigService.init', 'AppService.init', ...(APP_SETTINGS_FEATURE ? ['AppSettingsService.init'] : []),
+    'TranslationService.init', 'FormService.init', 'DisplayService.init', 'DashboardService.init', 'AssetTypeService.init',
+    'LayoutService.init', 'ViewService.init',
+];
+
+/**
+ * Every `<Service>.getInstance().init()` / `.loadConfigurations()` of bootstrap.ts, in source
+ * order: the configuration registries (BOOTSTRAP_ORDER) and the boot steps between them. D8 keeps
+ * the phases exactly as they are — a registry phase may not move past one of these steps either
+ * (layouts boot after the blob and asset services, the timelines after the cron and notification
+ * services, the workflows before the node types), which the registries' relative order alone
+ * would not show.
+ */
+const BOOT_SEQUENCE: Array<string> = [
+    'MongoAdapter.init', 'CounterService.init', 'SystemConfigurationService.init', 'MigrationService.init', 'CoreIdentityService.init',
+    'ConfigurationService.loadConfigurations', 'ListService.init', 'FieldService.init', 'FieldWidgetTypeService.init',
+    'FieldWidgetService.init', 'BundleService.init', 'EntityService.init', 'MenuService.init', 'PersonaService.init',
+    'ContentService.init', 'VersionSnapshotService.init', 'VersionService.init', 'CronService.init', 'NotificationService.init',
+    'TimelineConfigService.init', 'WorkflowConfigService.init', 'NodeTypeService.init', 'JobStore.init', 'TriggerStateStore.init',
+    'WorkflowTriggerService.init', 'WorkflowRetentionService.init', 'WorkflowTaskService.init', 'AppService.init',
+    ...(APP_SETTINGS_FEATURE ? ['AppSettingsService.init'] : []), 'CoreUpdateService.init', 'TranslationService.init',
+    'FormService.init', 'DisplayService.init', 'DashboardService.init', 'AssetTypeService.init', 'BlobService.init',
+    'AssetService.init', 'LayoutService.init', 'ViewService.init', 'IndexerService.init',
+];
+
+/** The init calls of bootstrap.ts, in source order. */
+function bootstrapInitCalls(): Array<string> {
+    const source = Fs.readFileSync(Path.join(SPEC_DIR, '../../../bootstrap.ts'), 'utf-8');
+    return [...source.matchAll(/\b(\w+)\.getInstance\(\)\.(init|loadConfigurations)\(\)/g)]
+        .map(([, service, method]) => `${service}.${method}`);
+}
+
+/**
+ * The app settings (uncommitted feature) reload last, reading their documents straight from
+ * ConfigurationDAO — that read is how this spec sees the entry without importing the feature.
+ */
+const APP_SETTINGS_RELOAD = 'app settings (ConfigurationDAO.getAll("appSettings"))';
+
+
+// ── capture fixture: one document of every captured type ──────────────
+
+const B = SAFETY_BUNDLE_HID;
+const ENTITY = fixtureHid('Entity', 'entity');
+const WIDTH = fixtureHid('Field__number', 'widthField');
+const NOTE = fixtureHid('Field__string', 'noteField');
+const LAYOUT = fixtureHid('Layout', 'layoutDoc');
+const VIEW = fixtureHid('View', 'viewDoc');
+const MENU = fixtureHid('Menu', 'menuDoc');
+
+function bundleConfigs(): Array<IValues> {
+    return [
+        { _hid: B, type: 'bundle', name: SAFETY_BUNDLE, label: 'Safety net', icon: 'shield', color: '#3366ff' },
+        { _hid: ENTITY, type: 'entity', bundle: B, name: 'parcel', label: 'Parcel', description: 'A parcel', disableVersion: false, fields: { width: WIDTH, note: NOTE } },
+        { _hid: WIDTH, type: 'field', bundle: B, name: 'width', fieldType: 'number', label: 'Width', defaultValue: 0, options: { min: 0 } },
+        { _hid: NOTE, type: 'field', bundle: B, name: 'note', fieldType: 'string', label: 'Note', optional: true },
+        { _hid: fixtureHid('Workflow', 'workflow'), type: 'workflow', bundle: B, name: 'notify', label: 'Notify', nodes: [{ id: 'start', type: 'contentEvent' }], edges: [] },
+        { _hid: fixtureHid('Timeline', 'timeline'), type: 'timeline', bundle: B, name: 'feed', label: 'Feed', target: ENTITY, sources: { versions: true }, pageSize: 20 },
+        { _hid: fixtureHid('AssetType', 'assetType'), type: 'assetType', bundle: B, name: 'notes', label: 'Notes', allowed: { extensions: ['pdf'] } },
+        { _hid: fixtureHid('FieldWidget', 'fieldWidget'), type: 'fieldWidget', bundle: B, name: 'weight', label: 'Weight', widgetType: 'input', forField: WIDTH },
+        { _hid: fixtureHid('Persona', 'persona'), type: 'persona', bundle: B, name: 'shipper', label: 'Shipper', primaryMenu: MENU, description: 'Ships' },
+        { _hid: MENU, type: 'menu', bundle: B, name: 'parcels', label: 'Parcels', action: { link: VIEW }, weight: 1, prefill: { status: 'open' } },
+        // A delivered soft-deleted document (design critique C1): captured with its flag.
+        { _hid: fixtureHid('Menu', 'menuSibling'), type: 'menu', bundle: B, name: 'retired', label: 'Retired', action: {}, deleted: true },
+        { _hid: fixtureHid('Dashboard', 'dashboard'), type: 'dashboard', bundle: B, name: 'overview', label: 'Overview', layouts: [LAYOUT] },
+        { _hid: fixtureHid('Display', 'displayDoc'), type: 'display', bundle: B, name: 'parcelDisplay', label: 'Parcel', entity: ENTITY, layouts: [LAYOUT] },
+        { _hid: fixtureHid('Form', 'formDoc'), type: 'form', bundle: B, name: 'parcelForm', label: 'Parcel', entity: ENTITY, layouts: [LAYOUT] },
+        { _hid: VIEW, type: 'view', bundle: B, name: 'parcels', label: 'Parcels', entity: ENTITY, viewType: { table: {} }, defaultLimit: 25 },
+        { _hid: fixtureHid('LayoutEmbedded', 'layoutEmbedded'), type: 'layoutEmbedded', bundle: B, name: 'actions', label: 'Actions', embeddedType: { app: { app: fixtureHid('App', 'app'), endpoint: 'ui/actions' } } },
+        { _hid: LAYOUT, type: 'layout', bundle: B, name: 'parcelLayout', label: 'Parcel layout', root: { direction: 'row', elements: [] }, template: true },
+        { _hid: fixtureHid('FieldWidgetType', 'fieldWidgetType'), type: 'fieldWidgetType', bundle: B, name: 'priceInput', label: 'Price', widgetType: 'input', forFieldsOf: 'Field__document' },
+        { _hid: fixtureHid('Translation', 'translationDe'), type: 'translation', bundle: B, language: 'de', strings: { Parcel: 'Paket' } },
+    ];
+}
+
+/** The order captureBundle emits: bundle, entities, fields, docks, then DOC_TYPE_ORDER. */
+const CAPTURED_ACTIONS: Array<MigrationAction> = [
+    'ensureBundle', 'ensureEntity', 'ensureField', 'ensureField', 'ensureFieldInEntity', 'ensureFieldInEntity',
+    'ensureFieldWidgetType', 'ensureLayout', 'ensureLayoutEmbedded', 'ensureView', 'ensureForm', 'ensureDisplay', 'ensureDashboard',
+    'ensureMenu', 'ensureMenu', 'ensurePersona', 'ensureFieldWidget', 'ensureAssetType', 'ensureTimeline', 'ensureWorkflow', 'ensureTranslation',
+];
+
+
+describe('reload and capture coverage per config type (BC registry step 0)', () => {
+
+    const test = new TestSetup();
+    const counterHid = fixtureHid('Counter', 'counter');
+    const spies: Array<{ mockRestore: () => void }> = [];
+    let restoreLog: () => void = () => undefined;
+
+    beforeAll(async () => {
+        test.addConfiguration({ _hid: counterHid, type: 'counter', bundle: B, name: 'parcelNumber', label: 'Parcel number', period: 'year' });
+        await test.beforeAll();
+        const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        restoreLog = () => spy.mockRestore();
+    });
+
+    afterAll(async () => {
+        restoreLog();
+        await test.afterAll();
+    });
+
+    afterEach(async () => {
+        for (const spy of spies.splice(0)) {
+            spy.mockRestore();
+        }
+        await test.afterEach();
+    });
+
+
+    /** Spies every registry's reload into `calls`; `failing` names one that throws. */
+    function spyReloads(calls: Array<string>, failing?: string): void {
+        spies.push(jest.spyOn(ConfigurationService.getInstance(), 'loadConfigurations').mockImplementation(async () => {
+            calls.push('loadConfigurations');
+        }));
+        for (const [name, , service] of RELOAD_ORDER) {
+            spies.push(jest.spyOn(service(), 'reload').mockImplementation(async () => {
+                calls.push(name);
+                if (name === failing) {
+                    throw new Error(`${name} broke`);
+                }
+            }));
+        }
+        spies.push(jest.spyOn(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async (type) => {
+            calls.push(type === 'appSettings' ? APP_SETTINGS_RELOAD : `ConfigurationDAO.getAll(${String(type)})`);
+            return [];
+        }));
+        spies.push(jest.spyOn(ListService.getInstance(), 'reload').mockImplementation(async () => {
+            calls.push('lists');
+        }));
+        spies.push(jest.spyOn(SystemConfigurationService.getInstance(), 'init').mockImplementation(async () => {
+            calls.push('system configurations');
+        }));
+    }
+
+    const expectedReloads = (): Array<string> => [
+        'loadConfigurations',
+        ...RELOAD_ORDER.map(([name]) => name),
+        ...(APP_SETTINGS_FEATURE ? [APP_SETTINGS_RELOAD] : []),
+    ];
+
+
+    // ── reload ────────────────────────────────────────────────────────
+
+    // Not reloaded, on purpose or not: lists (S6/G5 — a hand-edited list needs a restart), the
+    // app registry (AppService keeps itself current and holds runtime state, see the class comment
+    // of ConfigurationReloadService), the code-seeded system configurations (a second init would
+    // double them), and counters (CounterService reads their definitions on every call, below).
+    it('reloads the snapshot, then every registry in bootstrap order — lists and system configurations never', async () => {
+        const calls: Array<string> = [];
+        spyReloads(calls);
+
+        await ConfigurationReloadService.getInstance().reload();
+
+        expect(calls).toEqual(expectedReloads());
+    });
+
+
+    it('bootstrap.ts initialises the configuration registries in the D8 order, between the same boot steps', () => {
+        const registries = new Set(BOOTSTRAP_ORDER);
+        expect(BOOT_SEQUENCE.filter((call) => registries.has(call))).toEqual(BOOTSTRAP_ORDER);
+        expect(bootstrapInitCalls()).toEqual(BOOT_SEQUENCE);
+    });
+
+
+    // Lists, the app registry and the system configurations are left out of a reload (see above);
+    // the app settings reload last there but boot right after the apps — the reload service says why.
+    it('the reload order is the bootstrap order of the registries it reloads', () => {
+        const reloaded = new Set(RELOAD_ORDER.map(([, service]) => `${service}.init`));
+        expect(RELOAD_ORDER.map(([, service]) => `${service}.init`)).toEqual(BOOTSTRAP_ORDER.filter((call) => reloaded.has(call)));
+    });
+
+
+    it('a registry that fails to reload does not stop the ones after it', async () => {
+        const calls: Array<string> = [];
+        spyReloads(calls, 'bundles');
+
+        await ConfigurationReloadService.getInstance().reload();
+
+        expect(calls).toEqual(expectedReloads());
+    });
+
+
+    it('counter definitions need no reload: CounterService reads them from the snapshot on every call', async () => {
+        const read = test.mocks.ConfigurationService.getConfigurationsByType;
+        const counters = CounterService.getInstance();
+        expect((await counters.getDefinition('parcelNumber'))?.period).toBe('year');
+
+        const stored = test.configurations.find((configuration) => configuration._hid === counterHid);
+        if (!stored) {
+            throw new Error('the counter fixture is missing');
+        }
+        stored.period = 'month';
+
+        expect((await counters.getDefinition('parcelNumber'))?.period).toBe('month');
+        expect(read.mock.calls.filter(([type]) => type === 'counter')).toHaveLength(2);
+    });
+
+
+    it('a list rebuild gives every list a new hid (G5 — seeds carry none, lists are addressed by name)', async () => {
+        const lists = ListService.getInstance();
+        const before = lists.getLists().map((list) => [list.name, String(list._hid)]);
+
+        await lists.reload();
+
+        const after = new Map(lists.getLists().map((list) => [list.name, String(list._hid)]));
+        expect(before.length).toBeGreaterThan(0);
+        for (const [name, hid] of before) {
+            expect([name, after.get(name) === hid]).toEqual([name, false]);
+        }
+    });
+
+
+    // ── capture ───────────────────────────────────────────────────────
+
+    it('captures every config type with a migration writer, in dependency order', () => {
+        const operations = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B);
+        expect(operations.map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+    });
+
+
+    it('the capture of a bundle holding every captured type is unchanged (golden)', () => {
+        const operations = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B);
+        expectGolden(import.meta.url, 'capture.golden.json', JSON.stringify(operations, null, 2));
+    });
+
+
+    it('applying that capture to an empty configuration folder writes the same tree (golden)', async () => {
+        const operations: Array<IMigrationOperation> = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B);
+        const tree = await ConfigTree.create({}, false);
+        try {
+            const before = await tree.snapshot();
+            const results: Array<string> = [];
+            for (const { action, params } of operations) {
+                results.push(`${action} ${String(params.name ?? params.language ?? params.key)}: ${await tree.apply(action, params)}`);
+            }
+            const after = await tree.snapshot();
+            expectGolden(import.meta.url, 'capture-replay.golden.txt', [
+                '# Golden: captureBundle of the fixture bundle, applied operation by operation to an empty',
+                '# configuration folder through MigrationExecutor → ConfigMigrationAdapter (the create path of',
+                '# every writer). Results first, then every file written, verbatim between ~~~ fences.',
+                '',
+                ...results,
+                '',
+                renderChanges(before, after, (text) => tree.mask(text)),
+            ].join('\n'));
+        } finally {
+            await tree.dispose();
+        }
+    });
+
+
+    it('skips the app registration, and with the app-settings feature the documents filed beside it', () => {
+        const app = { _hid: fixtureHid('App', 'app'), type: 'app', bundle: B, name: 'safety.app', label: 'Safety app' };
+        const beside = [
+            { type: 'appInstance', bundle: B, name: 'safety.app', host: 'localhost' },
+            { type: 'appSettings', bundle: B, name: 'safety.app', app: app._hid, values: {} },
+        ];
+
+        expect(captureBundle([...bundleConfigs(), app], SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+        for (const document of beside) {
+            const capture = () => captureBundle([...bundleConfigs(), document], SAFETY_BUNDLE, B);
+            if (APP_SETTINGS_FEATURE) {
+                expect(capture().map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+            } else {
+                // G18: at HEAD the capture of any bundle that owns an app throws over its appInstance.
+                expect(capture).toThrow(`captureBundle: config type "${document.type}" (undefined) has no emit mapping`);
+            }
+        }
+    });
+
+
+    it.each([
+        { type: 'list', hid: fixtureHid('List', 'list'), gap: 'S6/G5' },
+        { type: 'counter', hid: fixtureHid('Counter', 'counter'), gap: 'G6 — ordermanagement and graphics hold counters' },
+        // The runtime catalog carries no bundle, so the capture's callers never hand it over.
+        { type: 'untranslated', hid: fixtureHid('Translation', 'translationEn'), gap: 'runtime catalog, never filed under a bundle' },
+        { type: 'gizmo', hid: 'Gizmo.6ae0c0581091ca8648c09940', gap: 'an unknown type fails loud' },
+    ])('a $type document makes the capture throw ($gap)', ({ type, hid }) => {
+        const document = { _hid: hid, type, bundle: B, name: 'probe', label: 'Probe' };
+        expect(() => captureBundle([...bundleConfigs(), document], SAFETY_BUNDLE, B))
+            .toThrow(`captureBundle: config type "${type}" (${hid}) has no emit mapping`);
+    });
+});

@@ -1,0 +1,949 @@
+import { jest } from '@jest/globals';
+import * as yaml from 'js-yaml';
+import _ from 'lodash';
+import type { IMigrationOperationParams, MigrationAction } from 'herp-types';
+import {
+    ConfigTree, SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid, renderChanges,
+    type FixtureHexName, type TreeFiles,
+} from '../../../../test/configSafetyNet/configTree.js';
+import { expectGolden } from '../../../../test/configSafetyNet/golden.js';
+
+/**
+ * @file Safety net of the config type registry (BC plan, step 0): characterization ("golden") tests
+ * of today's migration writers. For every config type it runs representative operations — create,
+ * update with changed and cleared keys, the unchanged update, removal, comments and key order in
+ * a hand-written yml, multi-document files (also with a same-named document of another bundle, which
+ * pins the identifier list writeFile replaces by), long and multi-line text (which pins the dump
+ * options), a delivered bundleHid, soft-deleted documents, an update that sends one key and no
+ * label, a delivered hid that differs from the stored one, the error paths — through the
+ * production dispatch (MigrationExecutor → ConfigMigrationAdapter) and compares the exact yml
+ * bytes and paths, plus what changeKind answers before and after, with `goldens/<type>.golden.txt`.
+ * An empty-value matrix per key locks the create/update/changeKind rules (D5: the generic writers
+ * must reproduce all of it byte for byte). Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
+ */
+
+const ENTITY = fixtureHid('Entity', 'entity');
+const FIELD = fixtureHid('Field__string', 'field');
+const LAYOUT = fixtureHid('Layout', 'layout');
+const MENU = fixtureHid('Menu', 'menu');
+const PARENT_MENU = fixtureHid('Menu', 'parentMenu');
+const VIEW = fixtureHid('View', 'view');
+const DISPLAY = fixtureHid('Display', 'display');
+const APP = fixtureHid('App', 'app');
+const USER = fixtureHid('Content__system__users', 'user');
+
+type Values = Record<string, unknown>;
+
+/**
+ * Text that only the dump options decide how to write: js-yaml folds a line longer than 80
+ * characters at a space (`>-`) and writes a multi-line value as a block scalar. A writer that
+ * dumps with other options (`lineWidth`, a style) changes exactly these bytes and nothing else.
+ */
+const LONG_TEXT = 'A label long enough that js-yaml folds it: a yml line is cut at eighty characters, at a space, unless the writer says otherwise';
+const MULTI_LINE_TEXT = 'A note kept over several lines,\nwhose second line runs past the eighty characters js-yaml allows on one line before it folds the value\nand a third.';
+
+interface Scenario {
+    title: string;
+    seed?: TreeFiles;
+    action: MigrationAction;
+    params: IMigrationOperationParams;
+    /** The migration file the operation is read from (tree-relative); none = an app delivery. */
+    sourcePath?: string;
+}
+
+/** A document type written by the generic-looking `ensure<Type>` / `remove<Type>` pair. */
+interface DocTypeCase {
+    type: string;
+    prefix: string;
+    ensure: MigrationAction;
+    remove: MigrationAction;
+    /** Folder below the bundle the create path writes to. */
+    folder: string;
+    doc: FixtureHexName;
+    sibling: FixtureHexName;
+    /** Every key the type knows (schema ∪ writer), with realistic values. */
+    full: Values;
+    /** What a designer save sends: changed values, at least one cleared key. */
+    changed: Values;
+    /** The remove writer unlinks the file instead of soft-deleting the document. */
+    removeUnlinks?: true;
+}
+
+const DOC_TYPES: Array<DocTypeCase> = [
+    {
+        type: 'timeline', prefix: 'Timeline', ensure: 'ensureTimeline', remove: 'removeTimeline', folder: 'timelines',
+        doc: 'timeline', sibling: 'timelineSibling',
+        full: {
+            description: 'Everything that happened to a parcel', target: ENTITY, sources: { versions: true, comments: true }, actions: [MENU],
+            pageSize: 50, collapseThreshold: 4, collapseVisibleBefore: 1, collapseVisibleAfter: 1,
+        },
+        changed: { label: 'Parcel feed', description: '', sources: { versions: true }, actions: [], pageSize: 20 },
+    },
+    {
+        type: 'form', prefix: 'Form', ensure: 'ensureForm', remove: 'removeForm', folder: 'forms',
+        doc: 'formDoc', sibling: 'formSibling',
+        full: {
+            description: 'Edit a parcel', headerTitle: '{{values.name}}', entity: ENTITY, layouts: [LAYOUT], actions: [MENU],
+            actionLayout: LAYOUT, contextSchema: { customer: { fieldType: 'reference' } },
+        },
+        changed: { label: 'Parcel', headerTitle: 'Parcel', layouts: [], contextSchema: {} },
+    },
+    {
+        type: 'view', prefix: 'View', ensure: 'ensureView', remove: 'removeView', folder: 'views',
+        doc: 'viewDoc', sibling: 'viewSibling',
+        full: {
+            description: 'All parcels', entity: ENTITY, viewType: { table: { columns: [{ field: FIELD }] } }, actions: [MENU],
+            defaultFilter: { status: 'open' }, defaultSort: { createdAt: -1 }, defaultLimit: 25, defaultFieldDesign: 'box',
+            predefinedFilters: [{ label: 'Open', filter: { status: 'open' } }],
+        },
+        changed: { label: 'Parcels', defaultFilter: '', defaultLimit: 50, predefinedFilters: [] },
+    },
+    {
+        type: 'display', prefix: 'Display', ensure: 'ensureDisplay', remove: 'removeDisplay', folder: 'displays',
+        doc: 'displayDoc', sibling: 'displaySibling',
+        full: {
+            description: 'A parcel', headerTitle: '{{values.name}}', defaultFieldDesign: 'boxWhenLabeled', entity: ENTITY,
+            layouts: [LAYOUT], actions: [MENU], contextSchema: { customer: { fieldType: 'reference' } },
+        },
+        changed: { label: 'Parcel', defaultFieldDesign: 'none', contextSchema: null },
+    },
+    {
+        type: 'dashboard', prefix: 'Dashboard', ensure: 'ensureDashboard', remove: 'removeDashboard', folder: 'dashboards',
+        doc: 'dashboard', sibling: 'dashboardSibling',
+        full: { description: 'Parcels at a glance', layouts: [LAYOUT] },
+        changed: { label: 'Overview', description: null },
+    },
+    {
+        type: 'menu', prefix: 'Menu', ensure: 'ensureMenu', remove: 'removeMenu', folder: 'menus',
+        doc: 'menuDoc', sibling: 'menuSibling',
+        full: {
+            tabLabel: 'Parcels', icon: 'local_shipping', parent: PARENT_MENU, weight: 3, action: { link: VIEW },
+            hiddenInLeftSidebar: true, tooltip: 'All parcels', prefill: { status: 'open' },
+        },
+        changed: { label: 'Shipments', weight: 0, hiddenInLeftSidebar: false, tooltip: '', prefill: { status: 'closed' } },
+    },
+    {
+        type: 'persona', prefix: 'Persona', ensure: 'ensurePersona', remove: 'removePersona', folder: 'personas',
+        doc: 'persona', sibling: 'personaSibling',
+        full: { description: 'Ships parcels', icon: 'person', color: '#3366ff', primaryMenu: MENU, weight: 2 },
+        changed: { label: 'Shipper', description: 'Ships and tracks parcels', color: '', weight: 5 },
+    },
+    {
+        type: 'layout', prefix: 'Layout', ensure: 'ensureLayout', remove: 'removeLayout', folder: 'layouts',
+        doc: 'layoutDoc', sibling: 'layoutSibling',
+        full: { root: { direction: 'row', elements: [{ field: FIELD }] }, template: true },
+        changed: { label: 'Parcel layout', root: { direction: 'column', elements: [] }, template: false },
+        removeUnlinks: true,
+    },
+    {
+        type: 'layoutEmbedded', prefix: 'LayoutEmbedded', ensure: 'ensureLayoutEmbedded', remove: 'removeLayoutEmbedded', folder: 'layouts',
+        doc: 'layoutEmbedded', sibling: 'layoutEmbeddedSibling',
+        full: { description: 'Trigger actions', embeddedType: { app: { app: APP, endpoint: 'ui/actions' } } },
+        changed: { label: 'Actions', description: '' },
+        removeUnlinks: true,
+    },
+    {
+        type: 'fieldWidget', prefix: 'FieldWidget', ensure: 'ensureFieldWidget', remove: 'removeFieldWidget', folder: 'fieldWidgets',
+        doc: 'fieldWidget', sibling: 'fieldWidgetSibling',
+        full: { description: 'Weight in kg', widgetType: 'input', forField: FIELD, configuration: { unit: 'kg' } },
+        changed: { label: 'Weight', configuration: {} },
+    },
+    {
+        type: 'fieldWidgetType', prefix: 'FieldWidgetType', ensure: 'ensureFieldWidgetType', remove: 'removeFieldWidgetType', folder: 'fieldWidgetTypes',
+        doc: 'fieldWidgetType', sibling: 'fieldWidgetTypeSibling',
+        full: {
+            description: 'Price of a position', widgetType: 'input', forFieldsOf: 'Field__document',
+            configurationSchema: { currency: { fieldType: 'string' } }, exampleConfiguration: { currency: 'EUR' }, multiple: true,
+            systemOnly: false, source: { app: APP, entry: 'widgets/price.js', export: 'priceInput' }, frame: { height: 120 },
+        },
+        changed: { label: 'Price', description: null, multiple: false, source: '' },
+        removeUnlinks: true,
+    },
+    {
+        type: 'assetType', prefix: 'AssetType', ensure: 'ensureAssetType', remove: 'removeAssetType', folder: 'assetTypes',
+        doc: 'assetType', sibling: 'assetTypeSibling',
+        full: {
+            description: 'Delivery notes', allowed: { extensions: ['pdf'] }, fields: { approvalDate: FIELD },
+            viewer: { internal: { kind: 'pdf' } }, previewService: { app: APP }, constraints: { maxSize: 1048576 },
+            versioning: { mode: 'lastN', keep: 15 },
+        },
+        changed: { label: 'Notes', allowed: { extensions: ['pdf', 'eps'] }, viewer: '', constraints: {} },
+    },
+    {
+        type: 'workflow', prefix: 'Workflow', ensure: 'ensureWorkflow', remove: 'removeWorkflow', folder: 'workflows',
+        doc: 'workflow', sibling: 'workflowSibling',
+        full: {
+            description: 'Notify on shipment', icon: 'bolt', debug: true, disabled: false, concurrency: 1, timeout: 60, runAs: USER,
+            nodes: [{ id: 'start', type: 'contentEvent' }], edges: [{ from: 'start', to: 'end' }],
+        },
+        changed: { label: 'Notify', debug: false, nodes: [], timeout: 120 },
+    },
+];
+
+
+// ── rendering ─────────────────────────────────────────────────────────
+
+const HEADER = [
+    '# Golden of the {what} as they are today, run through MigrationExecutor → ConfigMigrationAdapter.',
+    '# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must',
+    '# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·',
+    '# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim',
+    '# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.',
+].join('\n');
+
+function header(what: string): string {
+    return HEADER.replace('{what}', what);
+}
+
+async function renderScenario(scenario: Scenario): Promise<string> {
+    const tree = await ConfigTree.create(scenario.seed);
+    try {
+        const before = await tree.snapshot();
+        const kindBefore = await tree.classify(scenario.action, scenario.params);
+        const result = await tree.apply(scenario.action, scenario.params, scenario.sourcePath);
+        const kindAfter = await tree.classify(scenario.action, scenario.params);
+        const after = await tree.snapshot();
+        return [
+            `## ${scenario.title}`,
+            `${scenario.action} ${JSON.stringify(scenario.params)}${scenario.sourcePath ? ` from ${scenario.sourcePath}` : ''}`,
+            `changeKind before: ${kindBefore} · result: ${result} · changeKind after: ${kindAfter}`,
+            renderChanges(before, after, (text) => tree.mask(text)),
+        ].join('\n');
+    } finally {
+        await tree.dispose();
+    }
+}
+
+async function renderScenarios(scenarios: Array<Scenario>): Promise<Array<string>> {
+    const sections: Array<string> = [];
+    for (const scenario of scenarios) {
+        sections.push(await renderScenario(scenario));
+    }
+    return sections;
+}
+
+
+// ── the empty-value matrix ────────────────────────────────────────────
+
+/** The empty shapes a designer payload or a delivery can carry, and one plain value as the control. */
+const EMPTIES: Array<[string, unknown]> = [['null', null], ['""', ''], ['0', 0], ['false', false], ['[]', []], ['{}', {}], ['"v"', 'v']];
+
+interface MatrixSubject {
+    ensure: MigrationAction;
+    /** The params that find the document (name/bundle/bundleHid, or the field's hid). */
+    identity: IMigrationOperationParams;
+    /** Extra params of the create path (the delivered hid). */
+    create: IMigrationOperationParams;
+    /** Where the document lives and is created, relative to the tree. */
+    file: string;
+    /** The stored document, with `extra` keys on top. */
+    document: (extra: Values) => string;
+    keys: Array<string>;
+    /** The yml key a param lands in, when it differs (field `default` → `defaultValue`). */
+    storedKey?: (key: string) => string;
+}
+
+function documentOf(raw: string | undefined, file: string): Values {
+    if (raw === undefined) {
+        return {};
+    }
+    const documents = yaml.loadAll(raw) as Array<Values>;
+    if (documents.length !== 1) {
+        throw new Error(`${file}: expected one document, found ${documents.length}`);
+    }
+    return documents[0] ?? {};
+}
+
+function cell(stored: Values, key: string, given: unknown): string {
+    if (!(key in stored)) {
+        return '-';
+    }
+    if (_.isEqual(stored[key], given)) {
+        return 'W';
+    }
+    if (stored[key] === 'old') {
+        return 'K';
+    }
+    return `=${JSON.stringify(stored[key])}`;
+}
+
+function kindCell(kind: string): string {
+    return kind === 'update' ? 'u' : kind === 'unchanged' ? '=' : kind === 'create' ? 'c' : kind;
+}
+
+function renderTable(title: string, rows: Array<[string, Array<string>]>): string {
+    const head: [string, Array<string>] = ['key', EMPTIES.map(([label]) => label)];
+    const all = [head, ...rows];
+    const keyWidth = Math.max(...all.map(([key]) => key.length)) + 2;
+    const widths = EMPTIES.map((_empty, index) => Math.max(...all.map(([, cells]) => cells[index].length)) + 2);
+    const line = ([key, cells]: [string, Array<string>]): string => (
+        key.padEnd(keyWidth) + cells.map((value, index) => value.padEnd(widths[index])).join('')
+    ).trimEnd();
+    return [`### ${title}`, ...all.map(line)].join('\n');
+}
+
+/**
+ * Per key and empty shape: what create writes, what an update over a stored `"old"` leaves, and
+ * what changeKind says for a document without the key and for one holding `"old"`.
+ */
+async function renderMatrix(subject: MatrixSubject): Promise<string> {
+    const stored = subject.storedKey ?? ((key: string) => key);
+    const created: Array<[string, Array<string>]> = [];
+    const updated: Array<[string, Array<string>]> = [];
+    const kindAbsent: Array<[string, Array<string>]> = [];
+    const kindPresent: Array<[string, Array<string>]> = [];
+    const tree = await ConfigTree.create();
+    try {
+        for (const key of subject.keys) {
+            const createCells: Array<string> = [];
+            const updateCells: Array<string> = [];
+            const absentCells: Array<string> = [];
+            const presentCells: Array<string> = [];
+            for (const [, value] of EMPTIES) {
+                const params: IMigrationOperationParams = { ...subject.identity, [key]: value };
+
+                await tree.remove(subject.file);
+                const createResult = await tree.apply(subject.ensure, { ...subject.create, ...params });
+                createCells.push(createResult === 'ok' ? cell(documentOf(await tree.read(subject.file), subject.file), stored(key), value) : 'E');
+
+                // `undefined` drops the key from the dump — also `label`, which every stored document has.
+                await tree.write({ [subject.file]: subject.document({ [stored(key)]: undefined }) });
+                absentCells.push(kindCell(await tree.classify(subject.ensure, params)));
+
+                await tree.write({ [subject.file]: subject.document({ [stored(key)]: 'old' }) });
+                presentCells.push(kindCell(await tree.classify(subject.ensure, params)));
+                const updateResult = await tree.apply(subject.ensure, params);
+                updateCells.push(updateResult === 'ok' ? cell(documentOf(await tree.read(subject.file), subject.file), stored(key), value) : 'E');
+            }
+            created.push([key, createCells]);
+            updated.push([key, updateCells]);
+            kindAbsent.push([key, absentCells]);
+            kindPresent.push([key, presentCells]);
+        }
+    } finally {
+        await tree.dispose();
+    }
+    return [
+        '## empty-value matrix',
+        'W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error',
+        'changeKind: u update · = unchanged · c create',
+        renderTable('create: a new document whose params carry only this key', created),
+        renderTable('update: a stored document holding "old" under this key', updated),
+        renderTable('changeKind: stored document without the key', kindAbsent),
+        renderTable('changeKind: stored document holding "old" under the key', kindPresent),
+    ].join('\n\n');
+}
+
+
+// ── document types ────────────────────────────────────────────────────
+
+function ownFile(c: DocTypeCase): string {
+    return `${SAFETY_BUNDLE}/${c.folder}/probe.${c.type}.yml`;
+}
+
+function dumpKeys(values: Values): string {
+    return Object.keys(values).length ? yaml.dump(values).trimEnd() : '';
+}
+
+/** The document as an operator keeps it: comments, `type` before `_hid`, keys in reverse, an operator key. */
+function handWritten(c: DocTypeCase, extra: Values = {}): string {
+    const reversed = Object.fromEntries(Object.entries(c.full).reverse());
+    return [
+        `# A ${c.type} kept by hand — comments and key order are the operator's.`,
+        `type: ${c.type}`,
+        `_hid: ${fixtureHid(c.prefix, c.doc)}`,
+        `bundle: ${SAFETY_BUNDLE_HID}`,
+        'name: probe',
+        'label: Probe # an inline comment',
+        dumpKeys({ ...reversed, ...extra }),
+        'x-operator-note: a key no schema knows',
+        '',
+    ].filter((line, index, lines) => line !== '' || index === lines.length - 1).join('\n');
+}
+
+function neighbour(type: 'menu' | 'view'): string {
+    const hid = type === 'menu' ? fixtureHid('Menu', 'neighbourMenu') : fixtureHid('View', 'neighbourView');
+    return yaml.dump({ _hid: hid, type, bundle: SAFETY_BUNDLE_HID, name: 'neighbour', label: 'Neighbour' });
+}
+
+/** A hand-written multi-document file: a menu, the document under test, a sibling of its type. */
+function sharedFile(c: DocTypeCase): string {
+    const sibling = { _hid: fixtureHid(c.prefix, c.sibling), type: c.type, bundle: SAFETY_BUNDLE_HID, name: 'sibling', label: 'Sibling' };
+    return [
+        '# Several documents in one file, as his keeps a view with its menus.',
+        neighbour('menu').trimEnd(),
+        '---',
+        handWritten(c).trimEnd(),
+        '---',
+        yaml.dump(sibling).trimEnd(),
+        '',
+    ].join('\n');
+}
+
+/**
+ * A multi-document file where a document of the same type and name, but of another bundle, comes
+ * before the document under test. The writers find the document by type + name + bundle, but
+ * FileAdapter.writeFile picks the document to replace by the writer's identifier list — for the
+ * document types `['name', 'type']`, so the first namesake is the one replaced. Locks that list.
+ */
+function sharedFileWithNamesake(c: DocTypeCase): string {
+    const namesake = { _hid: fixtureHid(c.prefix, c.sibling), type: c.type, bundle: fixtureHid('Bundle', 'secondBundle'), name: 'probe', label: 'Namesake of another bundle' };
+    return [
+        '# A same-named document of another bundle comes first.',
+        neighbour('menu').trimEnd(),
+        '---',
+        yaml.dump(namesake).trimEnd(),
+        '---',
+        handWritten(c).trimEnd(),
+        '',
+    ].join('\n');
+}
+
+const SHARED_FILE = `${SAFETY_BUNDLE}/shared/shared.yml`;
+
+function docScenarios(c: DocTypeCase): Array<Scenario> {
+    const hid = fixtureHid(c.prefix, c.doc);
+    const identity: IMigrationOperationParams = { name: 'probe', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
+    return [
+        {
+            title: 'create: every key, delivered hid and label',
+            action: c.ensure, params: { _hid: hid, ...identity, label: 'Probe', ...c.full },
+        },
+        {
+            title: 'create: minimal — no hid, no label, bundle looked up by name',
+            action: c.ensure, params: { name: 'probe', bundle: SAFETY_BUNDLE },
+        },
+        {
+            title: 'create: a delivered soft-deleted document (design critique C1)',
+            action: c.ensure, params: { _hid: hid, ...identity, label: 'Probe', deleted: true },
+        },
+        {
+            title: 'create: unknown bundle and no bundleHid',
+            action: c.ensure, params: { name: 'probe', bundle: 'nowhere', label: 'Probe' },
+        },
+        {
+            title: 'create: a same-named file holding another document is overwritten',
+            seed: { [ownFile(c)]: neighbour(c.type === 'menu' ? 'view' : 'menu') },
+            action: c.ensure, params: { _hid: hid, ...identity, label: 'Probe' },
+        },
+        {
+            title: 'update: hand-written document (comments, own key order, operator key) with changed and cleared keys',
+            seed: { [ownFile(c)]: handWritten(c) },
+            action: c.ensure, params: { ...identity, ...c.changed },
+        },
+        {
+            title: 'update: every key as on disk ("unchanged") — the file is rewritten all the same',
+            seed: { [ownFile(c)]: handWritten(c) },
+            action: c.ensure, params: { ...identity, label: 'Probe', ...c.full },
+        },
+        {
+            title: 'update: inside a multi-document file',
+            seed: { [SHARED_FILE]: sharedFile(c) },
+            action: c.ensure, params: { ...identity, ...c.changed },
+        },
+        {
+            title: 'update: a soft-deleted document',
+            seed: { [ownFile(c)]: handWritten(c, { deleted: true }) },
+            action: c.ensure, params: { ...identity, ...c.changed },
+        },
+        {
+            title: 'remove: bundle looked up by name',
+            seed: { [ownFile(c)]: handWritten(c) },
+            action: c.remove, params: { name: 'probe', bundle: SAFETY_BUNDLE },
+        },
+        {
+            title: c.removeUnlinks
+                ? 'remove: inside a multi-document file — the whole file is unlinked, its other documents with it (defect)'
+                : 'remove: inside a multi-document file',
+            seed: { [SHARED_FILE]: sharedFile(c) },
+            action: c.remove, params: identity,
+        },
+        {
+            title: 'remove: missing document',
+            action: c.remove, params: identity,
+        },
+        {
+            title: 'create: a long label — the dump folds a line over 80 characters at a space',
+            action: c.ensure, params: { _hid: hid, ...identity, label: LONG_TEXT },
+        },
+        {
+            title: 'update: a multi-line label with a line over 80 characters — the dump picks the block style',
+            seed: { [ownFile(c)]: handWritten(c) },
+            action: c.ensure, params: { ...identity, label: MULTI_LINE_TEXT },
+        },
+        {
+            title: 'create: bundleHid given, no bundle of that name on disk — no lookup, filed under the name',
+            action: c.ensure, params: { _hid: hid, name: 'probe', bundle: 'nowhere', bundleHid: SAFETY_BUNDLE_HID, label: 'Probe' },
+        },
+        {
+            title: 'update: a multi-document file where a same-named document of another bundle comes first — writeFile matches name + type and overwrites that namesake (defect)',
+            seed: { [SHARED_FILE]: sharedFileWithNamesake(c) },
+            action: c.ensure, params: { ...identity, ...c.changed },
+        },
+        {
+            title: c.removeUnlinks
+                ? 'remove: a multi-document file where a same-named document of another bundle comes first — the whole file is unlinked, the namesake with it (defect)'
+                : 'remove: a multi-document file where a same-named document of another bundle comes first — the namesake is replaced, the document itself stays live (defect)',
+            seed: { [SHARED_FILE]: sharedFileWithNamesake(c) },
+            action: c.remove, params: identity,
+        },
+        // Every other update sends the label and no hid, so a writer that also touches keys it
+        // was not sent (a label falling back to the name, a delivered hid replacing the stored
+        // one) would pass all of the above — these two render the whole file for exactly that.
+        {
+            title: 'update: one key sent, no label — the label and every key not sent stay as they are',
+            seed: { [ownFile(c)]: handWritten(c) },
+            action: c.ensure, params: { ...identity, ...Object.fromEntries(Object.entries(c.changed).filter(([key]) => key !== 'label').slice(0, 1)) },
+        },
+        {
+            title: 'update: a delivered hid that differs from the stored one — found by name, the stored hid stays',
+            seed: { [ownFile(c)]: handWritten(c) },
+            action: c.ensure, params: { _hid: fixtureHid(c.prefix, 'otherInstallation'), ...identity, label: 'Probe' },
+        },
+    ];
+}
+
+function docMatrix(c: DocTypeCase): MatrixSubject {
+    const hid = fixtureHid(c.prefix, c.doc);
+    return {
+        ensure: c.ensure,
+        identity: { name: 'probe', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID },
+        create: { _hid: hid },
+        file: ownFile(c),
+        document: (extra) => yaml.dump({ _hid: hid, type: c.type, bundle: SAFETY_BUNDLE_HID, name: 'probe', label: 'Probe', ...extra }),
+        keys: [...new Set(['label', ...Object.keys(c.full), 'deleted'])],
+    };
+}
+
+
+// ── bundle ────────────────────────────────────────────────────────────
+
+const PARCELS_HID = fixtureHid('Bundle', 'secondBundle');
+const PARCELS_FILE = 'parcels/parcels.bundle.yml';
+const PARCELS_HAND_WRITTEN = [
+    '# The parcels bundle, kept by hand.',
+    'type: bundle',
+    `_hid: ${PARCELS_HID}`,
+    'name: parcels',
+    'color: "#3366ff"',
+    'icon: inventory_2 # the box',
+    'description: Parcels and carriers',
+    'label: Parcels',
+    'x-operator-note: a key no schema knows',
+    '',
+].join('\n');
+
+function bundleScenarios(): Array<Scenario> {
+    const full = { label: 'Parcels', description: 'Parcels and carriers', icon: 'inventory_2', color: '#3366ff' };
+    return [
+        { title: 'create: every key, delivered hid', action: 'ensureBundle', params: { _hid: PARCELS_HID, name: 'parcels', ...full } },
+        { title: 'create: minimal — no hid, no label', action: 'ensureBundle', params: { name: 'parcels' } },
+        {
+            title: 'update: hand-written bundle with changed and cleared keys',
+            seed: { [PARCELS_FILE]: PARCELS_HAND_WRITTEN },
+            action: 'ensureBundle', params: { name: 'parcels', label: 'Shipments', description: '', color: null },
+        },
+        {
+            title: 'update: every key as on disk ("unchanged") — the file is rewritten all the same',
+            seed: { [PARCELS_FILE]: PARCELS_HAND_WRITTEN },
+            action: 'ensureBundle', params: { _hid: PARCELS_HID, name: 'parcels', ...full },
+        },
+        { title: 'remove', seed: { [PARCELS_FILE]: PARCELS_HAND_WRITTEN }, action: 'removeBundle', params: { name: 'parcels' } },
+        { title: 'remove: missing bundle', action: 'removeBundle', params: { name: 'parcels' } },
+        { title: 'create: a long label — the dump folds a line over 80 characters', action: 'ensureBundle', params: { _hid: PARCELS_HID, name: 'parcels', label: LONG_TEXT } },
+        {
+            title: 'update: a multi-line description — the dump picks the block style',
+            seed: { [PARCELS_FILE]: PARCELS_HAND_WRITTEN },
+            action: 'ensureBundle', params: { name: 'parcels', description: MULTI_LINE_TEXT },
+        },
+        {
+            title: 'update: a delivered hid that differs from the stored one — found by name, the stored hid stays',
+            seed: { [PARCELS_FILE]: PARCELS_HAND_WRITTEN },
+            action: 'ensureBundle', params: { _hid: fixtureHid('Bundle', 'otherInstallation'), name: 'parcels', label: 'Parcels' },
+        },
+    ];
+}
+
+function bundleMatrix(): MatrixSubject {
+    return {
+        ensure: 'ensureBundle',
+        identity: { name: 'parcels' },
+        create: { _hid: PARCELS_HID },
+        file: PARCELS_FILE,
+        document: (extra) => yaml.dump({ _hid: PARCELS_HID, type: 'bundle', name: 'parcels', label: 'Probe', ...extra }),
+        keys: ['label', 'description', 'icon', 'color'],
+    };
+}
+
+
+// ── entity ────────────────────────────────────────────────────────────
+
+const SECOND_ENTITY = fixtureHid('Entity', 'secondEntity');
+const NOTE_FIELD = fixtureHid('Field__string', 'noteField');
+const WIDTH_FIELD = fixtureHid('Field__number', 'widthField');
+const FOREIGN_FIELD = fixtureHid('Field__string', 'foreignField');
+const PARCEL_FILE = `${SAFETY_BUNDLE}/entities/parcel.entity.yml`;
+const ENTITY_KEYS_FULL: Values = {
+    description: 'A parcel on its way', disableTenantScope: false, disableVersionSnapshot: true, disableVersion: false,
+    versionSquashWindowMinutes: 10, defaultMenu: MENU, defaultDisplay: DISPLAY, defaultReferenceLabel: '{{values.name}}',
+    search: { fields: ['name'] },
+};
+
+function parcelHandWritten(fields: Record<string, string> = { width: WIDTH_FIELD }, extra: Values = {}): string {
+    const reversed = Object.fromEntries(Object.entries(ENTITY_KEYS_FULL).reverse());
+    return [
+        '# The parcel entity, kept by hand.',
+        'type: entity',
+        `_hid: ${ENTITY}`,
+        `bundle: ${SAFETY_BUNDLE_HID}`,
+        'name: parcel',
+        'label: Parcel # an inline comment',
+        yaml.dump({ ...reversed, ...extra, fields }).trimEnd(),
+        'x-operator-note: a key no schema knows',
+        '',
+    ].join('\n');
+}
+
+function widthFieldFile(): string {
+    return yaml.dump({ _hid: WIDTH_FIELD, type: 'field', fieldType: 'number', bundle: SAFETY_BUNDLE_HID, name: 'width', label: 'Width', defaultValue: 0 });
+}
+
+function entityScenarios(): Array<Scenario> {
+    const identity: IMigrationOperationParams = { name: 'parcel', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
+    const seeded = { [PARCEL_FILE]: parcelHandWritten() };
+    return [
+        {
+            title: 'ensureEntity create: every key — a fields param is ignored, the map starts empty',
+            action: 'ensureEntity', params: { _hid: ENTITY, ...identity, label: 'Parcel', ...ENTITY_KEYS_FULL, fields: { width: WIDTH_FIELD } },
+        },
+        {
+            title: 'ensureEntity create: the bundle does not exist yet and is created on the fly',
+            action: 'ensureEntity', params: { name: 'parcel', bundle: 'fresh' },
+        },
+        {
+            title: 'ensureEntity update: hand-written entity with changed and cleared keys (fields map untouched)',
+            seed: seeded,
+            action: 'ensureEntity', params: { ...identity, label: 'Parcels', description: '', disableVersion: true, search: null, defaultMenu: PARENT_MENU },
+        },
+        {
+            title: 'ensureEntity update: a cleared label is kept',
+            seed: seeded,
+            action: 'ensureEntity', params: { ...identity, label: '' },
+        },
+        {
+            title: 'ensureEntity update: every key as on disk ("unchanged") — the file is rewritten all the same',
+            seed: seeded,
+            action: 'ensureEntity', params: { ...identity, label: 'Parcel', ...ENTITY_KEYS_FULL },
+        },
+        { title: 'createEntity: already there', seed: seeded, action: 'createEntity', params: { ...identity, label: 'Parcel' } },
+        {
+            title: 'createEntity: new entity',
+            action: 'createEntity', params: { _hid: SECOND_ENTITY, name: 'carrier', bundle: SAFETY_BUNDLE, label: 'Carrier', description: 'Who ships', defaultMenu: MENU },
+        },
+        { title: 'removeEntity', seed: seeded, action: 'removeEntity', params: identity },
+        { title: 'removeEntity: already absent', action: 'removeEntity', params: identity },
+        {
+            title: 'renameEntity',
+            seed: seeded,
+            action: 'renameEntity', params: { bundle: SAFETY_BUNDLE, from: 'parcel', to: 'consignment', label: 'Consignment' },
+        },
+        {
+            title: 'renameEntity: already renamed',
+            seed: { [PARCEL_FILE]: parcelHandWritten().replace('name: parcel', 'name: consignment') },
+            action: 'renameEntity', params: { bundle: SAFETY_BUNDLE, from: 'parcel', to: 'consignment' },
+        },
+        { title: 'renameEntity: neither name exists', action: 'renameEntity', params: { bundle: SAFETY_BUNDLE, from: 'parcel', to: 'consignment' } },
+        {
+            title: 'ensureEntity create: a long label — the dump folds a line over 80 characters',
+            action: 'ensureEntity', params: { _hid: ENTITY, ...identity, label: LONG_TEXT },
+        },
+        {
+            title: 'ensureEntity update: a multi-line description — the dump picks the block style',
+            seed: seeded,
+            action: 'ensureEntity', params: { ...identity, description: MULTI_LINE_TEXT },
+        },
+        {
+            title: 'ensureEntity update: a delivered hid that differs from the stored one — found by name, the stored hid stays',
+            seed: seeded,
+            action: 'ensureEntity', params: { _hid: fixtureHid('Entity', 'otherInstallation'), ...identity, label: 'Parcel' },
+        },
+    ];
+}
+
+function entityMatrix(): MatrixSubject {
+    return {
+        ensure: 'ensureEntity',
+        identity: { name: 'parcel', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID },
+        create: { _hid: ENTITY },
+        file: PARCEL_FILE,
+        document: (extra) => yaml.dump({ _hid: ENTITY, type: 'entity', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Probe', fields: {}, ...extra }),
+        keys: ['label', ...Object.keys(ENTITY_KEYS_FULL), 'fields'],
+    };
+}
+
+
+// ── field ─────────────────────────────────────────────────────────────
+
+const NOTE_FILE = `${SAFETY_BUNDLE}/fields/note.field.yml`;
+const NOTE_HAND_WRITTEN = [
+    '# The note field, kept by hand.',
+    'type: field',
+    `_hid: ${NOTE_FIELD}`,
+    'fieldType: string',
+    `bundle: ${SAFETY_BUNDLE_HID}`,
+    'name: note',
+    'label: Note # an inline comment',
+    'options:',
+    '  maxLength: 80',
+    'x-operator-note: a key no schema knows',
+    '',
+].join('\n');
+
+function fieldScenarios(): Array<Scenario> {
+    const withParcel = (fields: Record<string, string>): TreeFiles => ({
+        [PARCEL_FILE]: parcelHandWritten(fields),
+        [`${SAFETY_BUNDLE}/fields/width.field.yml`]: widthFieldFile(),
+    });
+    const onParcel = { entity: 'parcel', bundle: SAFETY_BUNDLE };
+    return [
+        {
+            title: 'ensureField standalone create: passthrough keys, optional, default → defaultValue',
+            action: 'ensureField',
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note', optional: true, default: 'n/a', options: { maxLength: 80 }, description: 'Free text' },
+        },
+        {
+            title: 'ensureField standalone create from a migration file: the executor\'s _sourcePath is written into the yml (defect, his has three such fields)',
+            // Long enough that js-yaml folds the value (`>-`) whatever the temp folder is called.
+            sourcePath: `${SAFETY_BUNDLE}/migrations/0001__create-the-note-field-of-the-safety-net-bundle.migration.yml`,
+            action: 'ensureField',
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
+        },
+        {
+            title: 'ensureField standalone update by hid: no label sent → the label falls back to the name',
+            seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN },
+            action: 'ensureField',
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', optional: false, description: 'Changed' },
+        },
+        {
+            title: 'ensureField standalone: hid unknown, the name is taken by another field',
+            seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN.replace(NOTE_FIELD, FOREIGN_FIELD) },
+            action: 'ensureField',
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
+        },
+        {
+            title: 'ensureField on an entity: creates the field file and docks it',
+            seed: withParcel({ width: WIDTH_FIELD }),
+            action: 'ensureField', params: { _hid: NOTE_FIELD, ...onParcel, name: 'note', fieldType: 'string', label: 'Note' },
+        },
+        {
+            title: 'ensureField on an entity: already docked under its name — skipped',
+            seed: withParcel({ width: WIDTH_FIELD, note: NOTE_FIELD }),
+            action: 'ensureField', params: { _hid: NOTE_FIELD, ...onParcel, name: 'note', fieldType: 'string', label: 'Note' },
+        },
+        {
+            title: 'ensureField on an entity: docked under another key — skipped',
+            seed: withParcel({ width: WIDTH_FIELD, remark: NOTE_FIELD }),
+            action: 'ensureField', params: { _hid: NOTE_FIELD, ...onParcel, name: 'note', fieldType: 'string', label: 'Note' },
+        },
+        {
+            title: 'ensureFieldInEntity: docks an existing field by hid',
+            seed: { ...withParcel({ width: WIDTH_FIELD }), [NOTE_FILE]: NOTE_HAND_WRITTEN },
+            action: 'ensureFieldInEntity', params: { ...onParcel, bundleHid: SAFETY_BUNDLE_HID, key: 'note', field: NOTE_FIELD },
+        },
+        {
+            title: 'ensureFieldInEntity: the field does not exist',
+            seed: withParcel({ width: WIDTH_FIELD }),
+            action: 'ensureFieldInEntity', params: { ...onParcel, bundleHid: SAFETY_BUNDLE_HID, key: 'note', field: NOTE_FIELD },
+        },
+        {
+            title: 'addField',
+            seed: withParcel({ width: WIDTH_FIELD }),
+            action: 'addField', params: { _hid: NOTE_FIELD, ...onParcel, name: 'note', fieldType: 'string', label: 'Note', optional: true },
+        },
+        { title: 'removeField: un-docks and deletes the field file', seed: withParcel({ width: WIDTH_FIELD }), action: 'removeField', params: { ...onParcel, name: 'width' } },
+        { title: 'renameField', seed: withParcel({ width: WIDTH_FIELD }), action: 'renameField', params: { ...onParcel, from: 'width', to: 'breadth', label: 'Breadth' } },
+        {
+            title: 'changeFieldType: a new hid is minted and re-docked',
+            seed: withParcel({ width: WIDTH_FIELD }),
+            action: 'changeFieldType', params: { ...onParcel, name: 'width', from: 'number', to: 'string' },
+        },
+        { title: 'setDefault', seed: withParcel({ width: WIDTH_FIELD }), action: 'setDefault', params: { ...onParcel, name: 'width', default: 5 } },
+        { title: 'setDefault: the entity is not there yet', action: 'setDefault', params: { ...onParcel, name: 'width', default: 5 } },
+        // The _sourcePath defect has three write paths (helpers.ts: standalone create, standalone
+        // update, addFieldToEntity) — each is locked, so a fix or a generic writer has to touch all.
+        {
+            title: 'ensureField standalone update from a migration file: _sourcePath is written into the yml (defect)',
+            sourcePath: `${SAFETY_BUNDLE}/migrations/0002__update-the-note-field-of-the-safety-net-bundle.migration.yml`,
+            seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN },
+            action: 'ensureField',
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
+        },
+        {
+            title: 'addField from a migration file: _sourcePath is written into the new field yml (defect)',
+            sourcePath: `${SAFETY_BUNDLE}/migrations/0003__add-the-note-field-to-the-parcel-of-the-safety-bundle.migration.yml`,
+            seed: withParcel({ width: WIDTH_FIELD }),
+            action: 'addField', params: { _hid: NOTE_FIELD, ...onParcel, name: 'note', fieldType: 'string', label: 'Note' },
+        },
+        {
+            title: 'ensureField standalone create: a long description — the dump folds a line over 80 characters',
+            action: 'ensureField',
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note', description: LONG_TEXT },
+        },
+        {
+            title: 'ensureField standalone update: a multi-line description — the dump picks the block style',
+            seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN },
+            action: 'ensureField',
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note', description: MULTI_LINE_TEXT },
+        },
+    ];
+}
+
+function fieldMatrix(): MatrixSubject {
+    return {
+        ensure: 'ensureField',
+        identity: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID, fieldType: 'string' },
+        create: {},
+        file: NOTE_FILE,
+        document: (extra) => yaml.dump({ _hid: NOTE_FIELD, type: 'field', fieldType: 'string', bundle: SAFETY_BUNDLE_HID, name: 'note', label: 'Probe', ...extra }),
+        keys: ['label', 'optional', 'default', 'description', 'options'],
+        storedKey: (key) => (key === 'default' ? 'defaultValue' : key),
+    };
+}
+
+
+// ── translation ───────────────────────────────────────────────────────
+
+const TRANSLATION_DE = fixtureHid('Translation', 'translationDe');
+const TRANSLATION_EN = fixtureHid('Translation', 'translationEn');
+const DE_FILE = `${SAFETY_BUNDLE}/translation.${SAFETY_BUNDLE}.de.yml`;
+const EN_FILE = `${SAFETY_BUNDLE}/translation.${SAFETY_BUNDLE}.en.yml`;
+
+function translationFile(hid: string, language: string, strings: Record<string, string>): string {
+    return [
+        `# ${language} strings of the safety bundle, kept by hand.`,
+        `_hid: ${hid}`,
+        'type: translation',
+        `bundle: ${SAFETY_BUNDLE_HID}`,
+        `language: ${language}`,
+        yaml.dump({ strings }).trimEnd(),
+        '',
+    ].join('\n');
+}
+
+function translationScenarios(): Array<Scenario> {
+    const identity = { bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
+    const shipped = { Parcel: 'Paket', Carrier: 'Spediteur' };
+    const seeded = { [DE_FILE]: translationFile(TRANSLATION_DE, 'de', { Parcel: 'Packerl', Own: 'Eigenes' }) };
+    return [
+        { title: 'create', action: 'ensureTranslation', params: { _hid: TRANSLATION_DE, ...identity, language: 'de', strings: shipped } },
+        {
+            title: 'update: shipped strings win, the operator\'s own strings stay',
+            seed: seeded,
+            action: 'ensureTranslation', params: { ...identity, language: 'de', strings: shipped },
+        },
+        {
+            title: 'update: the shipped strings are already there ("unchanged")',
+            seed: { [DE_FILE]: translationFile(TRANSLATION_DE, 'de', { ...shipped, Own: 'Eigenes' }) },
+            action: 'ensureTranslation', params: { ...identity, language: 'de', strings: shipped },
+        },
+        {
+            title: 'update: found by language among several translation files',
+            seed: { ...seeded, [EN_FILE]: translationFile(TRANSLATION_EN, 'en', { Parcel: 'Parcel' }) },
+            action: 'ensureTranslation', params: { ...identity, language: 'en', strings: { Carrier: 'Carrier' } },
+        },
+        {
+            title: 'remove: strips the shipped keys, the operator\'s own strings stay',
+            seed: seeded,
+            action: 'removeTranslation', params: { ...identity, language: 'de', strings: { Parcel: 'Paket' } },
+        },
+        {
+            title: 'remove: the last string goes — the file is soft-deleted',
+            seed: { [DE_FILE]: translationFile(TRANSLATION_DE, 'de', { Parcel: 'Packerl' }) },
+            action: 'removeTranslation', params: { ...identity, language: 'de', strings: { Parcel: 'Paket' } },
+        },
+        { title: 'remove: missing translation', action: 'removeTranslation', params: { ...identity, language: 'de', strings: shipped } },
+        {
+            title: 'create: a long string — the dump folds a line over 80 characters',
+            action: 'ensureTranslation', params: { _hid: TRANSLATION_DE, ...identity, language: 'de', strings: { Parcel: LONG_TEXT } },
+        },
+        {
+            title: 'update: a multi-line string — the dump picks the block style',
+            seed: seeded,
+            action: 'ensureTranslation', params: { ...identity, language: 'de', strings: { Carrier: MULTI_LINE_TEXT } },
+        },
+        {
+            title: 'update: a delivered hid that differs from the stored one — found by language, the stored hid stays',
+            seed: seeded,
+            action: 'ensureTranslation', params: { _hid: fixtureHid('Translation', 'otherInstallation'), ...identity, language: 'de', strings: shipped },
+        },
+    ];
+}
+
+
+// ── the specs ─────────────────────────────────────────────────────────
+
+describe('config migration writers — golden characterization (BC registry step 0)', () => {
+
+    let restoreLog: () => void = () => undefined;
+
+    beforeAll(() => {
+        // Every writer logs each write; hundreds of scenarios would bury a failure.
+        const spy = jest.spyOn(console, 'log').mockImplementation(() => undefined);
+        restoreLog = () => spy.mockRestore();
+    });
+
+    afterAll(() => {
+        restoreLog();
+    });
+
+
+    for (const c of DOC_TYPES) {
+        it(`${c.type}: ${c.ensure} / ${c.remove} / changeKind`, async () => {
+            const sections = [
+                header(`${c.type} migration writers (${c.ensure}, ${c.remove}, changeKind)`),
+                ...await renderScenarios(docScenarios(c)),
+                await renderMatrix(docMatrix(c)),
+            ];
+            expectGolden(import.meta.url, `${c.type}.golden.txt`, sections.join('\n\n'));
+        });
+    }
+
+
+    it('bundle: ensureBundle / removeBundle / changeKind', async () => {
+        const sections = [
+            header('bundle migration writers (ensureBundle, removeBundle, changeKind)'),
+            ...await renderScenarios(bundleScenarios()),
+            await renderMatrix(bundleMatrix()),
+        ];
+        expectGolden(import.meta.url, 'bundle.golden.txt', sections.join('\n\n'));
+    });
+
+
+    it('entity: ensureEntity / createEntity / removeEntity / renameEntity / changeKind', async () => {
+        const sections = [
+            header('entity migration writers (ensureEntity, createEntity, removeEntity, renameEntity, changeKind)'),
+            ...await renderScenarios(entityScenarios()),
+            await renderMatrix(entityMatrix()),
+        ];
+        expectGolden(import.meta.url, 'entity.golden.txt', sections.join('\n\n'));
+    });
+
+
+    it('field: ensureField / ensureFieldInEntity / addField / removeField / renameField / changeFieldType / setDefault', async () => {
+        const sections = [
+            header('field migration writers (ensureField, ensureFieldInEntity, addField, removeField, renameField, changeFieldType, setDefault, changeKind)'),
+            ...await renderScenarios(fieldScenarios()),
+            await renderMatrix(fieldMatrix()),
+        ];
+        expectGolden(import.meta.url, 'field.golden.txt', sections.join('\n\n'));
+    });
+
+
+    it('translation: ensureTranslation / removeTranslation / changeKind', async () => {
+        const sections = [
+            header('translation migration writers (ensureTranslation, removeTranslation, changeKind)'),
+            ...await renderScenarios(translationScenarios()),
+        ];
+        expectGolden(import.meta.url, 'translation.golden.txt', sections.join('\n\n'));
+    });
+});

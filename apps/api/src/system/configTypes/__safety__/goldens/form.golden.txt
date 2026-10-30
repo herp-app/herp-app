@@ -1,0 +1,500 @@
+# Golden of the form migration writers (ensureForm, removeForm, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
+# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
+# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
+# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
+# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+
+## create: every key, delivered hid and label
+ensureForm {"_hid":"Form.6ae0c031a757d32f52d93fe5","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"Edit a parcel","headerTitle":"{{values.name}}","entity":"Entity.6ae0c024052152df0f269552","layouts":["Layout.6ae0c027e5be0521b267e16b"],"actions":["Menu.6ae0c028465dee3eac7e78e8"],"actionLayout":"Layout.6ae0c027e5be0521b267e16b","contextSchema":{"customer":{"fieldType":"reference"}}}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/forms/probe.form.yml
+~~~
+_hid: Form.6ae0c031a757d32f52d93fe5
+type: form
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+description: Edit a parcel
+headerTitle: '{{values.name}}'
+entity: Entity.6ae0c024052152df0f269552
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+contextSchema:
+  customer:
+    fieldType: reference
+~~~
+
+## create: minimal — no hid, no label, bundle looked up by name
+ensureForm {"name":"probe","bundle":"safety"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/forms/probe.form.yml
+~~~
+_hid: Form.<generated>
+type: form
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: probe
+~~~
+
+## create: a delivered soft-deleted document (design critique C1)
+ensureForm {"_hid":"Form.6ae0c031a757d32f52d93fe5","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
+changeKind before: create · result: ok · changeKind after: update
++ safety/forms/probe.form.yml
+~~~
+_hid: Form.6ae0c031a757d32f52d93fe5
+type: form
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+~~~
+
+## create: unknown bundle and no bundleHid
+ensureForm {"name":"probe","bundle":"nowhere","label":"Probe"}
+changeKind before: create · result: error: Adapter "config" failed on action "ensureForm": Bundle "nowhere" not found · changeKind after: create
+(no file changed)
+
+## create: a same-named file holding another document is overwritten
+ensureForm {"_hid":"Form.6ae0c031a757d32f52d93fe5","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
+~ safety/forms/probe.form.yml
+~~~
+_hid: Form.6ae0c031a757d32f52d93fe5
+type: form
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+~~~
+
+## update: hand-written document (comments, own key order, operator key) with changed and cleared keys
+ensureForm {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","headerTitle":"Parcel","layouts":[],"contextSchema":{}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/forms/probe.form.yml
+~~~
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Parcel
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts: []
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: Parcel
+description: Edit a parcel
+x-operator-note: a key no schema knows
+~~~
+
+## update: every key as on disk ("unchanged") — the file is rewritten all the same
+ensureForm {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"Edit a parcel","headerTitle":"{{values.name}}","entity":"Entity.6ae0c024052152df0f269552","layouts":["Layout.6ae0c027e5be0521b267e16b"],"actions":["Menu.6ae0c028465dee3eac7e78e8"],"actionLayout":"Layout.6ae0c027e5be0521b267e16b","contextSchema":{"customer":{"fieldType":"reference"}}}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/forms/probe.form.yml
+~~~
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+contextSchema:
+  customer:
+    fieldType: reference
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: Edit a parcel
+x-operator-note: a key no schema knows
+~~~
+
+## update: inside a multi-document file
+ensureForm {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","headerTitle":"Parcel","layouts":[],"contextSchema":{}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Parcel
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts: []
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: Parcel
+description: Edit a parcel
+x-operator-note: a key no schema knows
+
+---
+_hid: Form.6ae0c03e5a759529e3874e58
+type: form
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: sibling
+label: Sibling
+~~~
+
+## update: a soft-deleted document
+ensureForm {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","headerTitle":"Parcel","layouts":[],"contextSchema":{}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/forms/probe.form.yml
+~~~
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Parcel
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts: []
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: Parcel
+description: Edit a parcel
+deleted: true
+x-operator-note: a key no schema knows
+~~~
+
+## remove: bundle looked up by name
+removeForm {"name":"probe","bundle":"safety"}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/forms/probe.form.yml
+~~~
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+contextSchema:
+  customer:
+    fieldType: reference
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: Edit a parcel
+x-operator-note: a key no schema knows
+deleted: true
+~~~
+
+## remove: inside a multi-document file
+removeForm {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+contextSchema:
+  customer:
+    fieldType: reference
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: Edit a parcel
+x-operator-note: a key no schema knows
+deleted: true
+
+---
+_hid: Form.6ae0c03e5a759529e3874e58
+type: form
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: sibling
+label: Sibling
+~~~
+
+## remove: missing document
+removeForm {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: error: Adapter "config" failed on action "removeForm": Form "probe" not found · changeKind after: update
+(no file changed)
+
+## create: a long label — the dump folds a line over 80 characters at a space
+ensureForm {"_hid":"Form.6ae0c031a757d32f52d93fe5","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"A label long enough that js-yaml folds it: a yml line is cut at eighty characters, at a space, unless the writer says otherwise"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/forms/probe.form.yml
+~~~
+_hid: Form.6ae0c031a757d32f52d93fe5
+type: form
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: >-
+  A label long enough that js-yaml folds it: a yml line is cut at eighty
+  characters, at a space, unless the writer says otherwise
+~~~
+
+## update: a multi-line label with a line over 80 characters — the dump picks the block style
+ensureForm {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"A note kept over several lines,\nwhose second line runs past the eighty characters js-yaml allows on one line before it folds the value\nand a third."}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/forms/probe.form.yml
+~~~
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: >-
+  A note kept over several lines,
+
+  whose second line runs past the eighty characters js-yaml allows on one line
+  before it folds the value
+
+  and a third.
+contextSchema:
+  customer:
+    fieldType: reference
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: Edit a parcel
+x-operator-note: a key no schema knows
+~~~
+
+## create: bundleHid given, no bundle of that name on disk — no lookup, filed under the name
+ensureForm {"_hid":"Form.6ae0c031a757d32f52d93fe5","name":"probe","bundle":"nowhere","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ nowhere/forms/probe.form.yml
+~~~
+_hid: Form.6ae0c031a757d32f52d93fe5
+type: form
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+~~~
+
+## update: a multi-document file where a same-named document of another bundle comes first — writeFile matches name + type and overwrites that namesake (defect)
+ensureForm {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","headerTitle":"Parcel","layouts":[],"contextSchema":{}}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Parcel
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts: []
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: Parcel
+description: Edit a parcel
+x-operator-note: a key no schema knows
+
+---
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+contextSchema:
+  customer:
+    fieldType: reference
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: Edit a parcel
+x-operator-note: a key no schema knows
+~~~
+
+## remove: a multi-document file where a same-named document of another bundle comes first — the namesake is replaced, the document itself stays live (defect)
+removeForm {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+contextSchema:
+  customer:
+    fieldType: reference
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: Edit a parcel
+x-operator-note: a key no schema knows
+deleted: true
+
+---
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+contextSchema:
+  customer:
+    fieldType: reference
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: Edit a parcel
+x-operator-note: a key no schema knows
+~~~
+
+## update: one key sent, no label — the label and every key not sent stay as they are
+ensureForm {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","headerTitle":"Parcel"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/forms/probe.form.yml
+~~~
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+contextSchema:
+  customer:
+    fieldType: reference
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: Parcel
+description: Edit a parcel
+x-operator-note: a key no schema knows
+~~~
+
+## update: a delivered hid that differs from the stored one — found by name, the stored hid stays
+ensureForm {"_hid":"Form.6ae1210999ca51c0897ef461","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/forms/probe.form.yml
+~~~
+type: form
+_hid: Form.6ae0c031a757d32f52d93fe5
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+contextSchema:
+  customer:
+    fieldType: reference
+actionLayout: Layout.6ae0c027e5be0521b267e16b
+actions:
+  - Menu.6ae0c028465dee3eac7e78e8
+layouts:
+  - Layout.6ae0c027e5be0521b267e16b
+entity: Entity.6ae0c024052152df0f269552
+headerTitle: '{{values.name}}'
+description: Edit a parcel
+x-operator-note: a key no schema knows
+~~~
+
+## empty-value matrix
+
+W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error
+
+changeKind: u update · = unchanged · c create
+
+### create: a new document whose params carry only this key
+key            null      ""        0         false     []  {}  "v"
+label          ="probe"  ="probe"  ="probe"  ="probe"  W   W   W
+description    -         -         -         -         W   W   W
+headerTitle    -         -         -         -         W   W   W
+entity         -         -         -         -         W   W   W
+layouts        -         -         -         -         W   W   W
+actions        -         -         -         -         W   W   W
+actionLayout   -         -         -         -         W   W   W
+contextSchema  -         -         -         -         -   -   W
+deleted        -         -         -         -         -   -   -
+
+### update: a stored document holding "old" under this key
+key            null  ""  0  false  []  {}  "v"
+label          W     W   W  W      W   W   W
+description    W     W   W  W      W   W   W
+headerTitle    W     W   W  W      W   W   W
+entity         W     W   W  W      W   W   W
+layouts        W     W   W  W      W   W   W
+actions        W     W   W  W      W   W   W
+actionLayout   W     W   W  W      W   W   W
+contextSchema  -     -   -  -      -   -   W
+deleted        W     W   W  W      W   W   W
+
+### changeKind: stored document without the key
+key            null  ""  0  false  []  {}  "v"
+label          =     =   u  u      =   =   u
+description    =     =   u  u      =   =   u
+headerTitle    =     =   u  u      =   =   u
+entity         =     =   u  u      =   =   u
+layouts        =     =   u  u      =   =   u
+actions        =     =   u  u      =   =   u
+actionLayout   =     =   u  u      =   =   u
+contextSchema  =     =   u  u      =   =   u
+deleted        =     =   u  u      =   =   u
+
+### changeKind: stored document holding "old" under the key
+key            null  ""  0  false  []  {}  "v"
+label          u     u   u  u      u   u   u
+description    u     u   u  u      u   u   u
+headerTitle    u     u   u  u      u   u   u
+entity         u     u   u  u      u   u   u
+layouts        u     u   u  u      u   u   u
+actions        u     u   u  u      u   u   u
+actionLayout   u     u   u  u      u   u   u
+contextSchema  u     u   u  u      u   u   u
+deleted        u     u   u  u      u   u   u

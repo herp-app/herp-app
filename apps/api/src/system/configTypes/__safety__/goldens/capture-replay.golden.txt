@@ -1,0 +1,230 @@
+# Golden: captureBundle of the fixture bundle, applied operation by operation to an empty
+# configuration folder through MigrationExecutor → ConfigMigrationAdapter (the create path of
+# every writer). Results first, then every file written, verbatim between ~~~ fences.
+
+ensureBundle safety: ok
+ensureEntity parcel: ok
+ensureField width: ok
+ensureField note: ok
+ensureFieldInEntity width: ok
+ensureFieldInEntity note: ok
+ensureFieldWidgetType priceInput: ok
+ensureLayout parcelLayout: ok
+ensureLayoutEmbedded actions: ok
+ensureView parcels: ok
+ensureForm parcelForm: ok
+ensureDisplay parcelDisplay: ok
+ensureDashboard overview: ok
+ensureMenu parcels: ok
+ensureMenu retired: ok
+ensurePersona shipper: ok
+ensureFieldWidget weight: ok
+ensureAssetType notes: ok
+ensureTimeline feed: ok
+ensureWorkflow notify: ok
+ensureTranslation de: ok
+
++ safety/assetTypes/notes.assetType.yml
+~~~
+_hid: AssetType.6ae0c03d2c26c8037b49494f
+type: assetType
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: notes
+label: Notes
+allowed:
+  extensions:
+    - pdf
+~~~
++ safety/dashboards/overview.dashboard.yml
+~~~
+_hid: Dashboard.6ae0c035c8b552eb22ddd884
+type: dashboard
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: overview
+label: Overview
+layouts:
+  - Layout.6ae0c038786c29234a21aa59
+~~~
++ safety/displays/parcelDisplay.display.yml
+~~~
+_hid: Display.6ae0c03417eae03775f0dbd6
+type: display
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcelDisplay
+label: Parcel
+entity: Entity.6ae0c024052152df0f269552
+layouts:
+  - Layout.6ae0c038786c29234a21aa59
+~~~
++ safety/entities/parcel.entity.yml
+~~~
+_hid: Entity.6ae0c024052152df0f269552
+type: entity
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: Parcel
+fields:
+  width: Field__number.6ae0c04b7a4eed4133b9a0d2
+  note: Field__string.6ae0c04b6e550a1eddb970cf
+description: A parcel
+disableVersion: false
+~~~
++ safety/fieldWidgetTypes/priceInput.fieldWidgetType.yml
+~~~
+_hid: FieldWidgetType.6ae0c03ceaa49404b4412e88
+type: fieldWidgetType
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: priceInput
+label: Price
+widgetType: input
+forFieldsOf: Field__document
+~~~
++ safety/fieldWidgets/weight.fieldWidget.yml
+~~~
+_hid: FieldWidget.6ae0c03a199e4a6496ff2db7
+type: fieldWidget
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: weight
+label: Weight
+widgetType: input
+forField: Field__number.6ae0c04b7a4eed4133b9a0d2
+~~~
++ safety/fields/note.field.yml
+~~~
+_hid: Field__string.6ae0c04b6e550a1eddb970cf
+type: field
+fieldType: string
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: note
+label: Note
+optional: true
+~~~
++ safety/fields/width.field.yml
+~~~
+_hid: Field__number.6ae0c04b7a4eed4133b9a0d2
+type: field
+fieldType: number
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: width
+label: Width
+defaultValue: 0
+options:
+  min: 0
+~~~
++ safety/forms/parcelForm.form.yml
+~~~
+_hid: Form.6ae0c031a757d32f52d93fe5
+type: form
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcelForm
+label: Parcel
+entity: Entity.6ae0c024052152df0f269552
+layouts:
+  - Layout.6ae0c038786c29234a21aa59
+~~~
++ safety/layouts/actions.layoutEmbedded.yml
+~~~
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+type: layoutEmbedded
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: actions
+label: Actions
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+~~~
++ safety/layouts/parcelLayout.layout.yml
+~~~
+_hid: Layout.6ae0c038786c29234a21aa59
+type: layout
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcelLayout
+label: Parcel layout
+root:
+  direction: row
+  elements: []
+~~~
++ safety/menus/parcels.menu.yml
+~~~
+_hid: Menu.6ae0c0360d9019a408145560
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcels
+label: Parcels
+weight: 1
+action:
+  link: View.6ae0c03379c220ab3db40c85
+~~~
++ safety/menus/retired.menu.yml
+~~~
+_hid: Menu.6ae0c03f4a1d32354cd3aca7
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: retired
+label: Retired
+weight: 0
+action: {}
+~~~
++ safety/personas/shipper.persona.yml
+~~~
+_hid: Persona.6ae0c0378415b399fcff41a9
+type: persona
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: shipper
+label: Shipper
+weight: 0
+primaryMenu: Menu.6ae0c0360d9019a408145560
+~~~
++ safety/safety.bundle.yml
+~~~
+_hid: Bundle.6ae0c02263af6111bc32e306
+type: bundle
+name: safety
+label: Safety net
+icon: shield
+color: '#3366ff'
+~~~
++ safety/timelines/feed.timeline.yml
+~~~
+_hid: Timeline.6ae0c03022deadc225d9a689
+type: timeline
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: feed
+label: Feed
+target: Entity.6ae0c024052152df0f269552
+sources:
+  versions: true
+~~~
++ safety/translation.safety.de.yml
+~~~
+_hid: Translation.6ae0c04cdbca815eef47a516
+type: translation
+bundle: Bundle.6ae0c02263af6111bc32e306
+language: de
+strings:
+  Parcel: Paket
+~~~
++ safety/views/parcels.view.yml
+~~~
+_hid: View.6ae0c03379c220ab3db40c85
+type: view
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcels
+label: Parcels
+entity: Entity.6ae0c024052152df0f269552
+viewType:
+  table: {}
+defaultLimit: 25
+~~~
++ safety/workflows/notify.workflow.yml
+~~~
+_hid: Workflow.6ae0c03ddca2ba210ac7b077
+type: workflow
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: notify
+label: Notify
+nodes:
+  - id: start
+    type: contentEvent
+~~~
