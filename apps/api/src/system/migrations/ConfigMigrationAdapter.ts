@@ -6,6 +6,16 @@ import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
 import type { ConfigOperationContext } from './configOperations/index.js';
 import * as ops from './configOperations/index.js';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+import { changeKindOf, ensureConfig, removeConfig } from '../configTypes/configTypeOperations.js';
+
+/**
+ * @file The migration adapter of the configuration tree: writes the ymls of every `ensure<Type>` /
+ * `remove<Type>` and of the entity and field instructions, and says what each would change. The
+ * actions of a config type registered in ConfigTypeRegistry are supported, run (`run`) and
+ * classified through the registry's generic operations first; every other action keeps its method
+ * and its detector below.
+ */
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
@@ -78,8 +88,25 @@ class ConfigMigrationAdapter implements MigrationAdapter {
     }
 
 
+    /** A registered config type's `ensure<Type>` / `remove<Type>`, else the actions implemented below. */
     public supports(action: MigrationAction): boolean {
-        return ConfigMigrationAdapter.SUPPORTED_ACTIONS.has(action);
+        return ConfigTypeRegistry.getInstance().operationFor(action) !== undefined
+            || ConfigMigrationAdapter.SUPPORTED_ACTIONS.has(action);
+    }
+
+
+    /**
+     * The `ensure<Type>` / `remove<Type>` of a config type registered in ConfigTypeRegistry, through
+     * the generic operations its descriptor drives. The executor hands nothing else to `run` — every
+     * other action goes to the method named like it — so any other action has no implementation here.
+     */
+    public async run(action: MigrationAction, params: IMigrationOperationParams): Promise<void> {
+        const operation = ConfigTypeRegistry.getInstance().operationFor(action);
+        if (!operation) {
+            throw new Error(`Adapter "${this.name}" claims to support "${action}" but has no implementation`);
+        }
+        const write = operation.verb === 'ensure' ? ensureConfig : removeConfig;
+        return write(this._ctx, operation.descriptor, params);
     }
 
 
@@ -94,6 +121,12 @@ class ConfigMigrationAdapter implements MigrationAdapter {
     // ── Change Detection ──────────────────────────────────────────────
 
     public async changeKind(action: MigrationAction, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
+        // A registered type's ensure is answered by its descriptor. Its remove keeps the detector
+        // below where one exists (removeEntity, removeField), like every unregistered action.
+        const operation = ConfigTypeRegistry.getInstance().operationFor(action);
+        if (operation?.verb === 'ensure') {
+            return changeKindOf(this._ctx, operation.descriptor, params);
+        }
         const checker = CHANGE_KIND_MAP[action];
         if (checker) {
             return checker(this._ctx, params);

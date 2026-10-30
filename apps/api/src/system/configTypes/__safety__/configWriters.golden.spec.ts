@@ -6,7 +6,11 @@ import {
     ConfigTree, SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid, renderChanges,
     type FixtureHexName, type TreeFiles,
 } from '../../../../test/configSafetyNet/configTree.js';
-import { expectGolden } from '../../../../test/configSafetyNet/golden.js';
+import { expectGolden, expectSameAsGolden } from '../../../../test/configSafetyNet/golden.js';
+import { LEGACY_PAIRS } from '../../../../test/configTypes/legacyDescriptors.js';
+import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
+import type { MigrationActionMethods } from '../../migrations/MigrationAdapter.js';
+import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
 
 /**
  * @file Safety net of the config type registry (BC plan, step 0): characterization ("golden") tests
@@ -20,8 +24,10 @@ import { expectGolden } from '../../../../test/configSafetyNet/golden.js';
  * bytes and paths, plus what changeKind answers before and after, with `goldens/<type>.golden.txt`.
  * An empty-value matrix per key locks the create/update/changeKind rules (D5: the generic writers
  * must reproduce all of it byte for byte). A sweep runs every scenario from a migration file and
- * proves that no writer copies the executor's `_sourcePath` into a yml (the B0s leak). Goldens are
- * (re)written with HERP_UPDATE_GOLDENS=1.
+ * proves that no writer copies the executor's `_sourcePath` into a yml (the B0s leak). With the
+ * test-local descriptors of legacyDescriptors registered in ConfigTypeRegistry, the same scenarios
+ * and matrices run through ConfigMigrationAdapter.run and the generic operations and must render
+ * the same goldens (B2a). Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
  */
 
 const ENTITY = fixtureHid('Entity', 'entity');
@@ -890,6 +896,15 @@ function translationScenarios(): Array<Scenario> {
 }
 
 
+/** The golden of a document type: its scenarios, then its empty-value matrix. */
+async function renderDocGolden(c: DocTypeCase): Promise<string> {
+    return [
+        header(`${c.type} migration writers (${c.ensure}, ${c.remove}, changeKind)`),
+        ...await renderScenarios(docScenarios(c)),
+        await renderMatrix(docMatrix(c)),
+    ].join('\n\n');
+}
+
 /** Every scenario of every writer above, for the sweeps that hold for all of them. */
 function everyScenario(): Array<Scenario> {
     return [
@@ -900,6 +915,25 @@ function everyScenario(): Array<Scenario> {
 
 /** The migration file the `_sourcePath` sweep runs every scenario from that names none of its own. */
 const SWEEP_MIGRATION_FILE = `${SAFETY_BUNDLE}/migrations/0004__the-sweep-of-every-writer.migration.yml`;
+
+/** Every scenario, run from a migration file, that leaves a `_sourcePath` key in a yml. */
+async function sourcePathLeaks(scenarios: Array<Scenario>): Promise<Array<string>> {
+    const leaks: Array<string> = [];
+    for (const scenario of scenarios) {
+        const tree = await ConfigTree.create(scenario.seed);
+        try {
+            await tree.apply(scenario.action, scenario.params, scenario.sourcePath ?? SWEEP_MIGRATION_FILE);
+            for (const [path, content] of await tree.snapshot()) {
+                if (/^\s*_sourcePath:/m.test(content)) {
+                    leaks.push(`${scenario.action} — ${scenario.title}: ${path}`);
+                }
+            }
+        } finally {
+            await tree.dispose();
+        }
+    }
+    return leaks;
+}
 
 
 // ── the specs ─────────────────────────────────────────────────────────
@@ -921,12 +955,7 @@ describe('config migration writers — golden characterization (BC registry step
 
     for (const c of DOC_TYPES) {
         it(`${c.type}: ${c.ensure} / ${c.remove} / changeKind`, async () => {
-            const sections = [
-                header(`${c.type} migration writers (${c.ensure}, ${c.remove}, changeKind)`),
-                ...await renderScenarios(docScenarios(c)),
-                await renderMatrix(docMatrix(c)),
-            ];
-            expectGolden(import.meta.url, `${c.type}.golden.txt`, sections.join('\n\n'));
+            expectGolden(import.meta.url, `${c.type}.golden.txt`, await renderDocGolden(c));
         });
     }
 
@@ -974,20 +1003,52 @@ describe('config migration writers — golden characterization (BC registry step
     // (a databaseScript resolves its module by it). It says where an operation came from and is
     // no part of a configuration — no writer may copy it into a yml, however it treats its params.
     it('no writer copies the executor\'s _sourcePath into a yml, whatever the operation (B0s)', async () => {
-        const leaks: Array<string> = [];
-        for (const scenario of everyScenario()) {
-            const tree = await ConfigTree.create(scenario.seed);
-            try {
-                await tree.apply(scenario.action, scenario.params, scenario.sourcePath ?? SWEEP_MIGRATION_FILE);
-                for (const [path, content] of await tree.snapshot()) {
-                    if (/^\s*_sourcePath:/m.test(content)) {
-                        leaks.push(`${scenario.action} — ${scenario.title}: ${path}`);
-                    }
+        expect(await sourcePathLeaks(everyScenario())).toEqual([]);
+    });
+
+
+    // B2a: ConfigMigrationAdapter asks ConfigTypeRegistry first. With the seven test-local
+    // descriptors registered, a type's scenarios and matrix take MigrationExecutor →
+    // ConfigMigrationAdapter.run → the generic operations, and must render its golden unchanged:
+    // the same bytes, change kinds and errors, the adapter's methods for the type never called.
+    describe('registered in ConfigTypeRegistry, the generic writers render the same goldens (B2a)', () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        const registered = DOC_TYPES.filter((c) => LEGACY_PAIRS.some((pair) => pair.descriptor.type === c.type));
+
+        beforeEach(() => {
+            registry.resetForTests(LEGACY_PAIRS.map((pair) => pair.descriptor));
+        });
+
+        afterEach(() => {
+            registry.resetForTests();
+        });
+
+
+        it('covers every test-local descriptor', () => {
+            expect(registered.map((c) => c.type).sort()).toEqual(LEGACY_PAIRS.map((pair) => pair.descriptor.type).sort());
+        });
+
+        for (const c of registered) {
+            it(`${c.type}: ${c.ensure} / ${c.remove} / changeKind through the registry render ${c.type}.golden.txt`, async () => {
+                const methods: MigrationActionMethods = ConfigMigrationAdapter.prototype;
+                const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
+                const ensureByName = jest.spyOn(methods, c.ensure);
+                const removeByName = jest.spyOn(methods, c.remove);
+                try {
+                    expectSameAsGolden(import.meta.url, `${c.type}.golden.txt`, await renderDocGolden(c));
+                    expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual([c.ensure, c.remove].sort());
+                    expect(ensureByName).not.toHaveBeenCalled();
+                    expect(removeByName).not.toHaveBeenCalled();
+                } finally {
+                    run.mockRestore();
+                    ensureByName.mockRestore();
+                    removeByName.mockRestore();
                 }
-            } finally {
-                await tree.dispose();
-            }
+            });
         }
-        expect(leaks).toEqual([]);
+
+        it('no generic writer copies the executor\'s _sourcePath into a yml (B0s)', async () => {
+            expect(await sourcePathLeaks(registered.flatMap((c) => docScenarios(c)))).toEqual([]);
+        });
     });
 });

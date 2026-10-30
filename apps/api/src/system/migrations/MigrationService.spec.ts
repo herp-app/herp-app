@@ -8,13 +8,27 @@ import nconf from 'nconf';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import MigrationService from './MigrationService.js';
 import type MigrationAdapter from './MigrationAdapter.js';
+import type { MigrationOperationHandler } from './MigrationAdapter.js';
+import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import type { ConfigChangeKind, IMigration, MigrationAction } from 'herp-types';
+import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { readTree, renderTree, tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
 
 /**
  * @file Tests of MigrationService against an in-memory Mongo: boot runs (on-demand migrations
  * excepted), applying and creating migrations (config-only ones written only on request), version
- * bookkeeping and status.
+ * bookkeeping and status. End to end with a real ConfigMigrationAdapter, a timeline registered in
+ * ConfigTypeRegistry (the probe of legacyDescriptors) is written by a designer save, a migration
+ * file, its replay at boot and an app delivery to the very bytes ensureTimeline writes by name.
  */
+
+
+/** Forget the singleton, so the next getInstance starts over with no adapters. */
+function resetMigrationService(): void {
+    Reflect.set(MigrationService, 'instance', undefined);
+}
 
 
 function createMigration(overrides: Partial<IMigration> = {}): IMigration {
@@ -38,7 +52,7 @@ function createMockAdapter(name: string, supportedActions: MigrationAction[], op
         supports: (action: MigrationAction) => supportedActions.includes(action),
     };
     for (const action of supportedActions) {
-        (adapter as any)[action] = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+        adapter[action] = jest.fn<MigrationOperationHandler>().mockResolvedValue(undefined);
     }
     if (!opts?.withoutChangeKind) {
         adapter.changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('update');
@@ -71,7 +85,7 @@ describe('MigrationService', () => {
     beforeEach(async () => {
         tmpDir = await Fs.promises.mkdtemp(Path.join(os.tmpdir(), 'herp-migration-svc-'));
         // Reset singleton between tests
-        (MigrationService as any).instance = undefined;
+        resetMigrationService();
     });
 
     afterEach(async () => {
@@ -169,7 +183,7 @@ describe('MigrationService', () => {
             expect((adapter1.ensureEntity as jest.Mock)).toHaveBeenCalledTimes(1);
 
             // Reset singleton, re-init - should NOT re-apply
-            (MigrationService as any).instance = undefined;
+            resetMigrationService();
             const service2 = MigrationService.getInstance();
             const adapter2 = createMockAdapter('test', ['ensureEntity']);
             service2.registerAdapter(adapter2);
@@ -313,7 +327,7 @@ describe('MigrationService', () => {
             const app = MigrationService.getInstance();
             const adapter = createMockAdapter('test', ['ensureForm']);
             // Add a detector that reports the configuration already says this
-            (adapter as any).changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('unchanged');
+            adapter.changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('unchanged');
             app.registerAdapter(adapter);
             await app.init(tmpDir);
 
@@ -430,7 +444,7 @@ describe('MigrationService', () => {
 
             // Adapter that answers, and answers "there is work"
             const configAdapter = createMockAdapter('config', ['addField']);
-            (configAdapter as any).changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('update');
+            configAdapter.changeKind = jest.fn<() => Promise<ConfigChangeKind>>().mockResolvedValue('update');
 
             // Adapter that does not answer at all (like MongoMigrationAdapter)
             const mongoAdapter = createMockAdapter('mongo', ['addField'], { withoutChangeKind: true });
@@ -518,7 +532,7 @@ describe('MigrationService', () => {
             await app.init(tmpDir);
 
             // Re-init with same version should not throw
-            (MigrationService as any).instance = undefined;
+            resetMigrationService();
             const service2 = MigrationService.getInstance();
             service2.registerAdapter(createMockAdapter('test', ['ensureEntity']));
             await expect(service2.init(tmpDir)).resolves.not.toThrow();
@@ -560,7 +574,7 @@ describe('MigrationService', () => {
             });
 
             // Re-init should detect version bump and cleanup
-            (MigrationService as any).instance = undefined;
+            resetMigrationService();
             const service2 = MigrationService.getInstance();
             service2.registerAdapter(createMockAdapter('test', ['ensureEntity']));
             await service2.init(tmpDir);
@@ -610,7 +624,7 @@ describe('MigrationService', () => {
                 apps: {},
             });
 
-            (MigrationService as any).instance = undefined;
+            resetMigrationService();
             const service2 = MigrationService.getInstance();
             service2.registerAdapter(createMockAdapter('test', ['ensureEntity']));
             await service2.init(tmpDir);
@@ -659,7 +673,7 @@ describe('MigrationService', () => {
                 apps: {},
             });
 
-            (MigrationService as any).instance = undefined;
+            resetMigrationService();
             const service2 = MigrationService.getInstance();
             service2.registerAdapter(createMockAdapter('test', ['ensureEntity']));
             await service2.init(tmpDir);
@@ -702,7 +716,7 @@ describe('MigrationService', () => {
                 apps: {},
             });
 
-            (MigrationService as any).instance = undefined;
+            resetMigrationService();
             const service2 = MigrationService.getInstance();
             service2.registerAdapter(createMockAdapter('test', ['ensureEntity']));
             await service2.init(tmpDir);
@@ -736,7 +750,7 @@ describe('MigrationService', () => {
 
             // Bump the bundle version and re-init.
             await writeVersionFile(tmpDir, { herp: '1.0.0', bundles: { b: '1.1.0' }, apps: {} });
-            (MigrationService as any).instance = undefined;
+            resetMigrationService();
             const service2 = MigrationService.getInstance();
             const adapter2 = createMockAdapter('test', ['ensureEntity', 'script']);
             service2.registerAdapter(adapter2);
@@ -755,6 +769,169 @@ describe('MigrationService', () => {
 
             // and the data migration was NOT re-applied on the bumped init
             expect(adapter2.script as jest.Mock).not.toHaveBeenCalled();
+        });
+    });
+
+
+    describe('a timeline registered in ConfigTypeRegistry, end to end through a real ConfigMigrationAdapter (B2a)', () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        const FEED = { name: 'feed', bundle: SAFETY_BUNDLE };
+        const CREATE: IMigration['operations'] = [{ action: 'ensureTimeline', params: {
+            ...FEED, _hid: fixtureHid('Timeline', 'timeline'), label: 'Feed', description: 'Parcel events',
+            target: fixtureHid('Entity', 'entity'), sources: { versions: true }, actions: [fixtureHid('Menu', 'menu')],
+        } }];
+        const UPDATE: IMigration['operations'] = [{ action: 'ensureTimeline', params: {
+            ...FEED, label: 'Parcel feed', description: '', sources: { versions: true, comments: true }, actions: [],
+        } }];
+        const REMOVE: IMigration['operations'] = [{ action: 'removeTimeline', params: FEED }];
+
+        type Work = (service: MigrationService, root: string) => Promise<Array<string>>;
+
+        async function clearCollections(): Promise<void> {
+            for (const collection of Object.values(Mongoose.connection.collections)) {
+                await collection.deleteMany({});
+            }
+        }
+
+        /** A service on `root` with a real config adapter, as bootstrap wires it, booted. */
+        async function boot(root: string): Promise<MigrationService> {
+            resetMigrationService();
+            const service = MigrationService.getInstance();
+            service.registerAdapter(new ConfigMigrationAdapter(root));
+            await service.init(root);
+            return service;
+        }
+
+        /**
+         * Runs `work` on a fresh tree holding the safety bundle and an empty tracker, with the timeline
+         * actions taken by name (`'byName'`, the registry empty) or through the registry (`'registry'`,
+         * the timeline descriptor registered). Renders what `work` reports and every file afterwards,
+         * and lists how each timeline operation reached the adapter (`run <action>` or `<action>`).
+         */
+        async function render(side: 'byName' | 'registry', work: Work): Promise<{ text: string; dispatched: Array<string> }> {
+            const root = await Fs.promises.mkdtemp(Path.join(tempBase(), `herp-migration-svc-${side}-`));
+            const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
+            const ensureByName = jest.spyOn(ConfigMigrationAdapter.prototype, 'ensureTimeline');
+            const removeByName = jest.spyOn(ConfigMigrationAdapter.prototype, 'removeTimeline');
+            try {
+                await writeTree(root, { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE });
+                await clearCollections();
+                registry.resetForTests(side === 'registry' ? [timelineDescriptor] : []);
+                const report = await work(await boot(root), root);
+                return {
+                    text: [...report, ...renderTree(await readTree(root), (text) => text.split(root).join('<tree>'))].join('\n'),
+                    dispatched: [
+                        ...run.mock.calls.map(([action]) => `run ${action}`),
+                        ...ensureByName.mock.calls.map(() => 'ensureTimeline'),
+                        ...removeByName.mock.calls.map(() => 'removeTimeline'),
+                    ],
+                };
+            } finally {
+                run.mockRestore();
+                ensureByName.mockRestore();
+                removeByName.mockRestore();
+                await Fs.promises.rm(root, { recursive: true, force: true });
+            }
+        }
+
+        /**
+         * Renders `work` both ways and expects the same text, the same operations reaching the adapter
+         * — the registry way through `run` only, the other by name only. Answers the rendering.
+         */
+        async function renderBothWays(work: Work): Promise<string> {
+            const byName = await render('byName', work);
+            const viaRegistry = await render('registry', work);
+
+            expect(viaRegistry.text).toBe(byName.text);
+            expect(byName.dispatched.length).toBeGreaterThan(0);
+            expect(byName.dispatched.filter((call) => call.startsWith('run '))).toEqual([]);
+            expect(viaRegistry.dispatched.filter((call) => !call.startsWith('run '))).toEqual([]);
+            expect(viaRegistry.dispatched.map((call) => call.slice('run '.length)).sort()).toEqual([...byName.dispatched].sort());
+            return byName.text;
+        }
+
+        /** What a designer save classifies and whether it left a migration file. */
+        async function save(service: MigrationService, operations: IMigration['operations']): Promise<string> {
+            const kinds = await service.executor.classifyOperations(operations);
+            const migration = await service.createAndApplyMigration(SAFETY_BUNDLE, 'user', 'Save timeline', operations);
+            return `${operations[0].action} ${kinds.join(',')} → ${migration?._mid ?? 'no migration file'}`;
+        }
+
+        afterEach(() => {
+            registry.resetForTests();
+        });
+
+
+        // An ensure is config-only and leaves no file by default; a remove is not, and keeps one.
+        it('a designer save writes the yml ensureTimeline writes, an ensure without a migration file by default', async () => {
+            const work: Work = async (service) => [
+                await save(service, CREATE),
+                await save(service, CREATE),
+                await save(service, UPDATE),
+                await save(service, REMOVE),
+                `applied: ${(await service.getStatus()).applied.length}`,
+            ];
+
+            const byName = await renderBothWays(work);
+            expect(byName.split('\n').slice(0, 5)).toEqual([
+                'ensureTimeline create → no migration file',
+                'ensureTimeline unchanged → no migration file',
+                'ensureTimeline update → no migration file',
+                'removeTimeline update → Migration.safety.1',
+                'applied: 1',
+            ]);
+            expect(byName).toContain('== safety/timelines/feed.timeline.yml');
+            expect(byName).toContain('label: Parcel feed');
+            expect(byName).toContain('deleted: true');
+        });
+
+
+        it('with writeEnsureMigrations on, the migration files and the yml are the same, and a boot replays them to the same bytes', async () => {
+            nconf.set('configurationManagement:writeEnsureMigrations', 'on');
+            try {
+                const work: Work = async (service, root) => {
+                    const report = [await save(service, CREATE), await save(service, UPDATE), await save(service, REMOVE)];
+                    const written = await Fs.promises.readFile(Path.join(root, SAFETY_BUNDLE, 'timelines', 'feed.timeline.yml'), 'utf-8');
+
+                    // Another instance: no yml of the timeline, nothing applied — the boot replays the three files.
+                    await Fs.promises.rm(Path.join(root, SAFETY_BUNDLE, 'timelines'), { recursive: true });
+                    await clearCollections();
+                    const rebooted = await boot(root);
+                    const replayed = await Fs.promises.readFile(Path.join(root, SAFETY_BUNDLE, 'timelines', 'feed.timeline.yml'), 'utf-8');
+                    report.push(`replayed: ${(await rebooted.getStatus()).applied.map((migration) => migration._mid).join(', ')}`);
+                    report.push(`replay wrote the same yml: ${String(replayed === written)}`);
+                    return report;
+                };
+
+                const byName = await renderBothWays(work);
+                expect(byName.split('\n').slice(0, 5)).toEqual([
+                    'ensureTimeline create → Migration.safety.1',
+                    'ensureTimeline update → Migration.safety.2',
+                    'removeTimeline update → Migration.safety.3',
+                    'replayed: Migration.safety.1, Migration.safety.2, Migration.safety.3',
+                    'replay wrote the same yml: true',
+                ]);
+                expect(byName).toContain('== safety/migrations/0003__save-timeline.migration.yml');
+            } finally {
+                nconf.set('configurationManagement:writeEnsureMigrations', undefined);
+            }
+        });
+
+
+        it('an app delivery (applyConfigurationOperations) writes the same yml and skips what is already there', async () => {
+            const work: Work = async (service) => [
+                `create applied: ${String(await service.applyConfigurationOperations(CREATE))}`,
+                `create again applied: ${String(await service.applyConfigurationOperations(CREATE))}`,
+                `update applied: ${String(await service.applyConfigurationOperations(UPDATE))}`,
+            ];
+
+            const byName = await renderBothWays(work);
+            expect(byName.split('\n').slice(0, 3)).toEqual([
+                'create applied: true',
+                'create again applied: false',
+                'update applied: true',
+            ]);
+            expect(byName).toContain('label: Parcel feed');
         });
     });
 });

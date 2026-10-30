@@ -1,3 +1,5 @@
+import * as Fs from 'fs';
+import * as Path from 'path';
 import { jest } from '@jest/globals';
 import Mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
@@ -5,16 +7,21 @@ import MigrationExecutor from './MigrationExecutor.js';
 import MigrationTracker from './MigrationTracker.js';
 import type MigrationAdapter from './MigrationAdapter.js';
 import type { MigrationOperationHandler } from './MigrationAdapter.js';
+import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
 import type { ConfigChangeKind, IMigration, IMigrationOperationEvent, MigrationAction } from 'herp-types';
+import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { counterProbe, futureMigrationAction } from '../../../test/configTypes/probeDescriptors.js';
+import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
 
 /**
  * @file Tests of MigrationExecutor against an in-memory Mongo: every operation runs through each
  * adapter that supports it, in registration order; applied and failed migrations are tracked;
  * progress is reported per operation; classifyOperations says what operations would change. With a
  * probe descriptor in ConfigTypeRegistry, a registered type's actions go to an adapter's `run`
- * while everything else keeps the by-name dispatch and its "no implementation" error.
+ * while everything else keeps the by-name dispatch and its "no implementation" error — and a type
+ * only the registry knows runs end to end through a real ConfigMigrationAdapter.
  */
 
 
@@ -584,6 +591,35 @@ describe('MigrationExecutor', () => {
             expect(await tracker.isApplied(migration._mid)).toBe(false);
             expect(events).toMatchObject([{ action: 'ensureTimeline', status: 'failed' }]);
             expect(events[0].error).toContain('disk full');
+        });
+
+
+        it('runs a type only the registry knows end to end through a real ConfigMigrationAdapter', async () => {
+            const root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-executor-registry-'));
+            try {
+                await writeTree(root, { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE });
+                executor.registerAdapter(new ConfigMigrationAdapter(root));
+                const ensureCounter = futureMigrationAction('ensureCounter');
+                const operations: IMigration['operations'] = [{ action: ensureCounter, params: {
+                    _hid: fixtureHid('Counter', 'counter'), name: 'orderNumber', bundle: SAFETY_BUNDLE, label: 'Order number', period: 'week',
+                } }];
+                const migration = createMigration({ _mid: 'Migration.safety.1', bundle: SAFETY_BUNDLE, operations });
+                expect(executor.supportsAction(ensureCounter)).toBe(false);
+
+                registry.resetForTests([counterProbe]);
+                expect(executor.supportsAction(ensureCounter)).toBe(true);
+                expect(await executor.classifyOperations(operations)).toEqual(['create']);
+                expect(await executor.execute([migration])).toBe(1);
+
+                expect(await tracker.isApplied(migration._mid)).toBe(true);
+                expect(await Fs.promises.readFile(Path.join(root, SAFETY_BUNDLE, 'counters', 'orderNumber.counter.yml'), 'utf-8')).toBe([
+                    `_hid: ${fixtureHid('Counter', 'counter')}`, 'type: counter', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: orderNumber',
+                    'label: Order number', 'period: week', '',
+                ].join('\n'));
+                expect(await executor.classifyOperations(operations)).toEqual(['unchanged']);
+            } finally {
+                await Fs.promises.rm(root, { recursive: true, force: true });
+            }
         });
     });
 });
