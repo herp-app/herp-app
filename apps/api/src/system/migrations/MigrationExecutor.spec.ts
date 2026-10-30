@@ -419,7 +419,7 @@ describe('MigrationExecutor', () => {
 
 
         it('keeps the by-name dispatch while the registry is empty, also for an adapter with run', async () => {
-            expect(registry.list()).toEqual([]);
+            registry.resetForTests([]);
             const adapter = createRunAdapter('config', ['ensureTimeline', 'removeTimeline']);
             executor.registerAdapter(adapter);
 
@@ -489,7 +489,7 @@ describe('MigrationExecutor', () => {
             expect(adapter.run).toHaveBeenCalledTimes(1);
             expect(adapter.ensureTimeline).not.toHaveBeenCalled();
 
-            registry.resetForTests();
+            registry.resetForTests([]);
             await executor.applyOperations([{ action: 'ensureTimeline', params: TIMELINE }]);
             expect(adapter.run).toHaveBeenCalledTimes(1);
             expect(adapter.ensureTimeline).toHaveBeenCalledTimes(1);

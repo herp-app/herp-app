@@ -40,6 +40,8 @@ class ConfigTypeRegistry {
     /** The same, keyed by the lower-cased prefix (`byPrefixIgnoringCase`). */
     private _byLowerPrefix = new Map<string, IConfigTypeDescriptor>();
     private _schemas = new Map<string, new () => SchemaBase>();
+    /** What `loadRuntime` loaded for a built-in descriptor; `resetForTests` hands it back with it. */
+    private _builtInSchemas = new Map<IConfigTypeDescriptor, new () => SchemaBase>();
     private _runtimes = new Map<string, Promise<IConfigTypeRuntime>>();
     private _stores = new Map<string, DaoConfigStore>();
 
@@ -146,7 +148,11 @@ class ConfigTypeRegistry {
     public async loadRuntime(): Promise<void> {
         for (const descriptor of this._byType.values()) {
             if (!this._schemas.has(descriptor.type)) {
-                this._schemas.set(descriptor.type, await descriptor.schema());
+                const schema = await descriptor.schema();
+                this._schemas.set(descriptor.type, schema);
+                if (BUILT_IN_CONFIG_TYPES.includes(descriptor)) {
+                    this._builtInSchemas.set(descriptor, schema);
+                }
             }
         }
     }
@@ -269,7 +275,12 @@ class ConfigTypeRegistry {
 
     // ── tests ─────────────────────────────────────────────────────────
 
-    /** Back to the given descriptors (default: the built-in ones), loaded schemas and runtimes dropped. */
+    /**
+     * Back to the given descriptors (default: the built-in ones), loaded schemas and runtimes dropped
+     * — except the schema class a built-in descriptor had loaded, which comes back with it: specs
+     * reset after each test while TestSetup loads the runtime once, and SchemaService keeps asking
+     * the registry for a built-in type. Runtimes load again on use.
+     */
     public resetForTests(descriptors: ReadonlyArray<IConfigTypeDescriptor> = BUILT_IN_CONFIG_TYPES): void {
         this._byType.clear();
         this._byPrefix.clear();
@@ -277,7 +288,13 @@ class ConfigTypeRegistry {
         this._schemas.clear();
         this._runtimes.clear();
         this._stores.clear();
-        descriptors.forEach((descriptor) => this.register(descriptor));
+        descriptors.forEach((descriptor) => {
+            this.register(descriptor);
+            const schema = this._builtInSchemas.get(descriptor);
+            if (schema) {
+                this._schemas.set(descriptor.type, schema);
+            }
+        });
     }
 
     private _required(type: string): IConfigTypeDescriptor {

@@ -1,9 +1,10 @@
 import type { IConfigTypeDescriptor } from './defineConfigType.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
 
 /**
- * @file The configuration types registered at startup, one descriptor each. Empty until the first
- * type moves onto the registry (Timeline, step 3): every central place still takes its legacy path.
- * Pure: imports only the descriptor files, which reach schemas and services lazily.
+ * @file The configuration types registered at startup, one descriptor each: Timeline (step 3, B3a)
+ * so far — every other type still takes its legacy path in the central places. Pure: imports only
+ * the descriptor files, which reach schemas and services lazily.
  */
 
-export const BUILT_IN_CONFIG_TYPES: ReadonlyArray<IConfigTypeDescriptor> = [];
+export const BUILT_IN_CONFIG_TYPES: ReadonlyArray<IConfigTypeDescriptor> = [timelineConfigType];

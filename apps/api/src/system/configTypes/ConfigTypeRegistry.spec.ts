@@ -4,6 +4,7 @@ import type BaseCollection from '../fields/BaseCollection.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import TimelineSchema from '../timelines/TimelineSchema.js';
 import { layoutEmbeddedDescriptor, timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import { configParams } from './configParams.js';
@@ -11,11 +12,12 @@ import { DaoConfigStore } from './ConfigStore.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './defineConfigType.js';
 
 /**
- * @file The config type registry: empty in Phase B's core package (every central place keeps its
- * legacy path), and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * @file The config type registry: holding the built-in types (Timeline since B3a; every other type
+ * keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params, lazy schema and runtime loading, linkable and cache per hid, resolution only of
- * resolvable types, capture entries in order, the DAO store of a dao type, and `resetForTests`.
+ * resolvable types, capture entries in order, the DAO store of a dao type, and `resetForTests`
+ * (a built-in type keeps the schema class it had loaded, a probe does not).
  */
 
 const HEX = '6ae0c03022deadc225d9a689';
@@ -52,8 +54,22 @@ describe('ConfigTypeRegistry', () => {
         registry.resetForTests();
     });
 
-    it('holds no type yet: every central place keeps its legacy path', () => {
-        expect(BUILT_IN_CONFIG_TYPES).toEqual([]);
+    it('holds the built-in types: Timeline, not linkable, captured and reloaded in its own slot', () => {
+        expect(BUILT_IN_CONFIG_TYPES).toEqual([timelineConfigType]);
+        expect(registry.list()).toEqual([timelineConfigType]);
+        expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
+        expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
+        expect([...registry.migrationActions()]).toEqual(['ensureTimeline', 'removeTimeline']);
+        expect(registry.captureEntries()).toEqual([{ type: 'timeline', action: 'ensureTimeline', order: 120 }]);
+        expect(registry.notCapturedTypes().size).toBe(0);
+        expect(registry.linkableOf(`Timeline.${HEX}`)).toBe(false);
+        expect(registry.cacheOf(`Timeline.${HEX}`)).toBe(true);
+        expect(registry.nameParamOf('timeline')).toBe('name');
+        expect(timelineConfigType.lifecycle).toEqual({ slot: 'timeline' });
+    });
+
+    it('emptied: every central place keeps its legacy path', () => {
+        registry.resetForTests([]);
         expect(registry.list()).toEqual([]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBeUndefined();
         expect(registry.operationFor('ensureTimeline')).toBeUndefined();
@@ -85,7 +101,7 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.byPrefixIgnoringCase(`FIELD__string.${HEX}`)).toBeUndefined();
         expect(registry.byPrefix(`timeline.${HEX}`)).toBeUndefined();
         expect(registry.byPrefixIgnoringCase(`View.${HEX}`)).toBeUndefined();
-        registry.resetForTests();
+        registry.resetForTests([]);
         expect(registry.byPrefixIgnoringCase(`timeline.${HEX}`)).toBeUndefined();
     });
 
@@ -175,12 +191,32 @@ describe('ConfigTypeRegistry', () => {
         expect(() => registry.store('view')).toThrow('config type "view" is not registered');
     });
 
-    it('resetForTests drops probes, loaded schemas and runtimes', async () => {
-        registry.resetForTests([timelineDescriptor]);
+    it('resetForTests drops probes, their loaded schemas and every runtime', async () => {
+        const probe = defineConfigType({ ...timelineDescriptor });
+        registry.resetForTests([probe]);
         await registry.loadRuntime();
-        registry.resetForTests();
+        const runtime = await registry.runtimeOf('timeline');
+        registry.resetForTests([]);
         expect(registry.list()).toEqual([]);
-        registry.resetForTests([timelineDescriptor]);
+        registry.resetForTests([probe]);
         expect(() => registry.schemaClassOf('timeline')).toThrow('before loadRuntime()');
+        expect(await registry.runtimeOf('timeline')).not.toBe(runtime);
+    });
+
+    it('resetForTests hands a built-in type back the schema class it had loaded, also after a probe took its place', async () => {
+        registry.resetForTests([defineConfigType({ ...timelineDescriptor })]);
+        registry.resetForTests();
+        expect(() => registry.schemaClassOf('timeline')).toThrow('before loadRuntime()');
+        await registry.loadRuntime();
+        expect(registry.schemaClassOf('timeline')).toBe(TimelineSchema);
+
+        class ProbeSchema extends TimelineSchema {}
+        registry.resetForTests([defineConfigType({ ...timelineDescriptor, schema: async () => ProbeSchema })]);
+        await registry.loadRuntime();
+        expect(registry.schemaClassOf('timeline')).toBe(ProbeSchema);
+        registry.resetForTests([]);
+        registry.resetForTests();
+        expect(registry.get('timeline')).toBe(timelineConfigType);
+        expect(registry.schemaClassOf('timeline')).toBe(TimelineSchema);
     });
 });

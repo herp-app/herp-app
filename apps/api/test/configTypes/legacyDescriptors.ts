@@ -2,15 +2,18 @@ import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 import type { ConfigOperationContext } from '../../src/system/migrations/configOperations/types.js';
 import * as ops from '../../src/system/migrations/configOperations/index.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from '../../src/system/configTypes/defineConfigType.js';
+import { timelineConfigType } from '../../src/system/timelines/timeline.configType.js';
+import type { ITimeline } from '../../src/system/timelines/Timeline.js';
 
 /**
- * @file Test-local descriptors of seven migration types — timeline, view, assetType, menu, workflow,
+ * @file Descriptors of seven migration types — timeline, view, assetType, menu, workflow,
  * fieldWidgetType and layoutEmbedded — stating today's `ensure<Type>` writers as key rules, each
  * paired with its legacy functions in `migrations/configOperations/`. The differential and replay
  * specs run the generic operations with these descriptors against the legacy functions (D5); a
  * type with a lifecycle slot reloads through its service's reload, as ConfigurationReloadService
- * calls it (B2d). Not registered anywhere: a type's production descriptor arrives with its own package (Timeline: B3a)
- * and must match the one here.
+ * calls it (B2d). Timeline's is its production descriptor, registered as a built-in type since B3a;
+ * the other six are test-local drafts, registered nowhere: a type's production descriptor arrives
+ * with its own package and replaces its draft here.
  */
 
 type Operation = (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<void>;
@@ -22,27 +25,26 @@ export interface ILegacyPair {
     legacy: { ensure: Operation; remove: Operation; changeKind: ChangeKind };
 }
 
-export const timelineDescriptor = defineConfigType({
-    info: configTypeInfo('timeline'),
-    noun: 'timeline', nounCapitalized: 'Timeline',
-    schema: async () => (await import('../../src/system/timelines/TimelineSchema.js')).default,
-    runtime: async () => {
-        const { default: TimelineConfigService } = await import('../../src/system/timelines/TimelineConfigService.js');
-        return {
-            getById: (hid: string) => TimelineConfigService.getInstance().getTimelineById(hid),
-            reload: () => TimelineConfigService.getInstance().reload(),
-        };
-    },
-    lifecycle: { slot: 'timeline' },
-    persistence: {
-        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
-        keys: [
-            { key: 'description' }, { key: 'target', reference: true }, { key: 'sources' }, { key: 'actions' },
-            { key: 'deleted', onCreate: 'omit', param: false },
-        ],
-        remove: 'soft', changeKind: 'keys',
-    },
-});
+/** Timeline's production descriptor (B3a): the differential and replay specs prove it, not a copy. */
+export const timelineDescriptor = timelineConfigType;
+
+/**
+ * TimelineConfigService's hand-written designer params builder as it stood until B3a, verbatim:
+ * `ConfigTypeRegistry.toParams('timeline', …)` replaced it and must build the same object.
+ */
+export function legacyTimelineParams(values: ITimeline, bundleName: string) {
+    return {
+        _hid: values._hid.toString(),
+        name: values.name,
+        bundle: bundleName,
+        bundleHid: values.bundle.toString(),
+        label: values.label,
+        description: values.description,
+        target: values.target?.toString(),
+        sources: values.sources,
+        actions: values.actions,
+    };
+}
 
 export const viewDescriptor = defineConfigType({
     info: configTypeInfo('view'),

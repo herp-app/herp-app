@@ -53,7 +53,8 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * them, each alone, and the seven test-local descriptors writing through the generic operations —
  * the capture, its config events and that tree stay the same (B2c). With those seven registered, a
  * reload rebuilds the same registries in the same order, the six with a lifecycle slot of their own
- * through their descriptor's runtime (B2d).
+ * through their descriptor's runtime (B2d). With only the built-in Timeline registered (B3a), the
+ * reload and the capture equal those of the emptied registry, the timelines reloaded through its runtime.
  *
  * The app-settings feature is not committed yet (D1): where it adds a reload entry or a skipped
  * capture type, the expectation depends on whether its service exists, so this spec holds both at
@@ -358,6 +359,42 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
+    // B3a: Timeline is a built-in type. The reload and the capture are what they were with the
+    // registry emptied (every type on its legacy path): the timelines reload through the runtime of
+    // its descriptor at their own place, and the capture ships them at the same position.
+    it('the built-in timeline: the same reloads in the same order, the timelines through its runtime, and the same capture (B3a)', async () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        expect(registry.list().map((descriptor) => descriptor.type)).toEqual(['timeline']);
+        const runtimeOf = jest.spyOn(registry, 'runtimeOf');
+        spies.push(runtimeOf);
+        try {
+            registry.resetForTests([]);
+            const legacyCalls: Array<string> = [];
+            spyReloads(legacyCalls);
+            await ConfigurationReloadService.getInstance().reload();
+            const legacyCapture = JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2);
+            expect(runtimeOf).not.toHaveBeenCalled();
+
+            registry.resetForTests();
+            const calls: Array<string> = [];
+            // The first run's reload spies go, runtimeOf (spies[0]) stays.
+            for (const spy of spies.splice(1)) {
+                spy.mockRestore();
+            }
+            spyReloads(calls);
+            await ConfigurationReloadService.getInstance().reload();
+
+            expect(calls).toEqual(legacyCalls);
+            expect(calls).toEqual(expectedReloads());
+            expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['timeline']);
+            expect(JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2)).toBe(legacyCapture);
+            expectSameAsGolden(import.meta.url, 'capture.golden.json', legacyCapture);
+        } finally {
+            registry.resetForTests();
+        }
+    });
+
+
     // ── capture ───────────────────────────────────────────────────────
 
     it('captures every config type with a migration writer, in dependency order', () => {
@@ -442,6 +479,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
 
         it('every migration type registered: the same operations (golden) and the same config events', () => {
+            registry.resetForTests([]);
             const unregistered = captureWithEvents();
             registry.resetForTests(everyRowProbe());
             expect(registry.list().map((descriptor) => descriptor.type)).toEqual(MIGRATION_TYPES);

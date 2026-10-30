@@ -14,8 +14,8 @@ import { counterProbe, futureMigrationAction } from '../../../test/configTypes/p
 /**
  * @file Tests of ConfigMigrationAdapter on a temp configuration tree: the bundle, entity, field and
  * workflow writers, setDefault and the change detection per action; and, with probe descriptors in
- * ConfigTypeRegistry, the registry-first `supports`, `run` and `changeKind` — a registered timeline
- * written byte for byte as its own methods write it, a type only the registry knows, a registered
+ * ConfigTypeRegistry, the registry-first `supports`, `run` and `changeKind` — the built-in timeline
+ * (B3a) written byte for byte as its own methods write it, a type only the registry knows, a registered
  * type's remove keeping the switch's detector, and the "no implementation" error for the rest.
  */
 
@@ -1203,7 +1203,7 @@ describe('ConfigMigrationAdapter', () => {
 
 
         it('keeps today\'s support and has no run implementation while the registry is empty', async () => {
-            expect(registry.list()).toEqual([]);
+            registry.resetForTests([]);
             expect(adapter.supports('ensureTimeline')).toBe(true);
             expect(adapter.supports(futureMigrationAction('ensureCounter'))).toBe(false);
 
@@ -1214,9 +1214,11 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
-        it('writes a registered timeline through run to the bytes of its own methods, with the same change kinds', async () => {
+        it('writes the built-in timeline through run to the bytes of its own methods, with the same change kinds', async () => {
+            registry.resetForTests([]);
             const byMethod = await renderTimelineSteps('method');
-            registry.resetForTests([timelineDescriptor]);
+            registry.resetForTests();
+            expect(registry.get('timeline')).toBe(timelineDescriptor);
             const byRun = await renderTimelineSteps('run');
 
             expect(byRun).toBe(byMethod);

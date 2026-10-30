@@ -18,9 +18,9 @@ import { LIFECYCLE_OWNERS, LIFECYCLE_SLOTS, reloadSlots, type IReloadStep, type 
  * source and from the plan a reload runs — every slot boots inside its phase's block of bootstrap.ts,
  * every configuration type has a slot or an owner, and the registered types' schema classes are
  * loaded before the first slot boots. ConfigTypeRegistry's reloadPlan takes the legacy steps by
- * name in the table's order, and a registered type's slot through its runtime; the registry is empty
- * in production, so the plan is today's. Probe descriptors are registered only inside a test and
- * removed with `resetForTests`.
+ * name in the table's order, and a registered type's slot through its runtime; in production only
+ * the built-in Timeline reloads through its runtime (B3a), at its own slot, so the plan is today's.
+ * Probe descriptors are registered only inside a test and removed with `resetForTests`.
  *
  * The app-settings feature is not committed yet (D1): its reload step has no slot until B8b adds one
  * and runs after the slots, so the reload expectation depends on whether its service exists.
@@ -195,6 +195,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
     describe('ConfigTypeRegistry.reloadPlan', () => {
 
         it('empty registry: the legacy steps themselves, in reload order whatever order they come in', () => {
+            registry.resetForTests([]);
             const steps = legacySteps(TODAY_RELOAD, []);
             const plan = registry.reloadPlan([...steps].reverse());
             expect(plan.map((step) => step.name)).toEqual(TODAY_RELOAD);

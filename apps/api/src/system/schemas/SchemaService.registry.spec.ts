@@ -13,7 +13,8 @@ import SchemaService from './SchemaService.js';
  * proven with probe descriptors registered inside a test and removed with `resetForTests`: a
  * registered type gets the schema class its descriptor names — before the switch, in either
  * spelling of the type, one instance per class, also for a type no switch knows (Counter) and
- * through `Resolver.getSchema` — only after `loadRuntime`; the empty registry keeps the switch.
+ * through `Resolver.getSchema` — only after `loadRuntime`; the empty registry keeps the switch, and
+ * a reset hands the built-in Timeline back its loaded class (B3a).
  */
 
 /** A schema class no switch case builds: the registry is the only way to it. */
@@ -46,7 +47,7 @@ describe('SchemaService with registered config types (B2b)', () => {
 
 
     it('the empty registry: every type comes from the switch, Counter has no schema', async () => {
-        expect(registry.list()).toEqual([]);
+        registry.resetForTests([]);
         const timeline = service.getSchema('timeline');
 
         expect(timeline?.constructor).toBe(TimelineSchema);
@@ -98,12 +99,17 @@ describe('SchemaService with registered config types (B2b)', () => {
         expect(service.getSchema('view')?.constructor).toBe(ViewSchema);
     });
 
-    it('back to the switch once the probe is gone', async () => {
+    it('back to the built-in class once the probe is gone, without a second loadRuntime — and to the switch once emptied', async () => {
         registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable: false, schema: ProbeTimelineSchema })]);
         await registry.loadRuntime();
         expect(service.getSchema('timeline')?.constructor).toBe(ProbeTimelineSchema);
 
         registry.resetForTests();
+
+        expect(registry.schemaClassOf('timeline')).toBe(TimelineSchema);
+        expect(service.getSchema('timeline')?.constructor).toBe(TimelineSchema);
+
+        registry.resetForTests([]);
 
         expect(service.getSchema('timeline')?.constructor).toBe(TimelineSchema);
     });

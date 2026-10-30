@@ -10,6 +10,13 @@ import SchemaService from "../schemas/SchemaService.js";
 import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file The timeline registry (`*.timeline.yml`): boots and reloads the documents, answers them by
+ * hid, target and filter, and writes the designer's changes as `ensureTimeline` / `removeTimeline`
+ * migrations, their params built from Timeline's registered descriptor (timeline.configType.ts).
+ */
 
 /**
  * Manages timeline configuration documents (`*.timeline.yml`). Reads at boot
@@ -65,20 +72,6 @@ class TimelineConfigService {
         return bundle.name;
     }
 
-    private _migrationParams(values: ITimeline, bundleName: string) {
-        return {
-            _hid: values._hid.toString(),
-            name: values.name,
-            bundle: bundleName,
-            bundleHid: values.bundle.toString(),
-            label: values.label,
-            description: values.description,
-            target: values.target?.toString(),
-            sources: values.sources,
-            actions: values.actions,
-        };
-    }
-
     public async createTimeline(configuration: ITimeline, source: string = "system"): Promise<Timeline> {
         const schema = SchemaService.getInstance().getSchema("timeline");
         const newTimeline = schema.build(configuration);
@@ -93,7 +86,7 @@ class TimelineConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Create timeline ${values.name}`,
-            [{ action: "ensureTimeline", params: this._migrationParams(values, bundleName) }],
+            [{ action: "ensureTimeline", params: ConfigTypeRegistry.getInstance().toParams("timeline", values, bundleName) }],
         );
         return newTimeline;
     }
@@ -109,7 +102,7 @@ class TimelineConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Update timeline ${values.name}`,
-            [{ action: "ensureTimeline", params: this._migrationParams(values, bundleName) }],
+            [{ action: "ensureTimeline", params: ConfigTypeRegistry.getInstance().toParams("timeline", values, bundleName) }],
         );
         return this._timelines[index];
     }

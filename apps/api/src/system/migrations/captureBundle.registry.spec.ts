@@ -12,8 +12,8 @@ import { configEvents } from './configEventSource.js';
  * would make it, between workflow and translation, announced like any document; a type moved to
  * another position; a type its descriptor says a capture never ships, or has no mapping for, of
  * either persistence (AppInstance as B8a states it) — and the types a capture skips are the legacy
- * ones joined with the registry's. The registry is empty in production: every probe is registered
- * inside its test and removed again with `resetForTests`.
+ * ones joined with the registry's. In production the registry holds the built-in Timeline only
+ * (B3a): every probe is registered inside its test and removed again with `resetForTests`.
  */
 
 const B = SAFETY_BUNDLE_HID;

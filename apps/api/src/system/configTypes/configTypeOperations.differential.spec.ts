@@ -3,9 +3,8 @@ import type { IMigrationOperationParams } from 'herp-types';
 import {
     SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid, type FixtureHexName,
 } from '../../../test/configSafetyNet/configTree.js';
-import { LEGACY_PAIRS, timelineDescriptor, type ILegacyPair } from '../../../test/configTypes/legacyDescriptors.js';
+import { LEGACY_PAIRS, legacyTimelineParams, timelineDescriptor, type ILegacyPair } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, withLogs, type IStep, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
-import TimelineConfigService from '../timelines/TimelineConfigService.js';
 import type { ITimeline } from '../timelines/Timeline.js';
 import { configParams } from './configParams.js';
 import { defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from './defineConfigType.js';
@@ -23,7 +22,9 @@ import type { IConfigKeyRule } from './keyRules.js';
  * plus the create without hid (or with an empty / null one) and with the bundle looked up by name, an
  * empty bundle hid taken as delivered and a null one falling back to the name, removes of present, missing and
  * soft-deleted documents, an unknown bundle. Also: the designer params of a timeline equal
- * TimelineConfigService's hand-written builder.
+ * TimelineConfigService's hand-written builder (legacyTimelineParams, replaced by the registry in
+ * B3a). Timeline runs with its production descriptor (timeline.configType.ts), the six others with
+ * their test-local drafts.
  */
 
 type Values = Record<string, unknown>;
@@ -342,18 +343,17 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         expect(undetected).toEqual([]);
     });
 
-    it('the designer params of a timeline equal TimelineConfigService\'s builder, key order included', () => {
+    it('the designer params of a timeline equal TimelineConfigService\'s former builder, key order included', () => {
         const hid = { toString: () => fixtureHid('Timeline', 'timeline') };
         const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
         const target = { toString: () => ENTITY };
-        const service = TimelineConfigService.getInstance();
         const variants: Array<Values> = [
             { _hid: hid, bundle: bundleHid, name: 'probe', label: 'Probe', description: 'Feed', target, sources: { versions: true }, actions: [MENU], deleted: true, pageSize: 20 },
             { _hid: hid, bundle: bundleHid, name: 'probe', label: 'Probe' },
             { _hid: hid, bundle: bundleHid, name: 'probe', label: undefined, description: null, target: null, sources: undefined, actions: [] },
         ];
         for (const values of variants) {
-            const expected = service['_migrationParams'](values as unknown as ITimeline, SAFETY_BUNDLE);
+            const expected = legacyTimelineParams(values as unknown as ITimeline, SAFETY_BUNDLE);
             const actual = configParams(timelineDescriptor, values as unknown as ITimeline, SAFETY_BUNDLE);
             expect(Object.entries(actual)).toEqual(Object.entries(expected));
         }
