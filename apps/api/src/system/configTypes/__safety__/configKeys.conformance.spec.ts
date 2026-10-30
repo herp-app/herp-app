@@ -226,7 +226,7 @@ const CASES: Array<ConformanceCase> = [
         notPersisted: {},
         notDetected: {},
         // A standalone field passes every param through that is not in its exclude list
-        // (fieldOperations FIELD_EXCLUDE_KEYS / helpers ensureStandaloneField) — so anything persists.
+        // (helpers FIELD_EXCLUDE_KEYS, read by the field writers and fieldChangeKind) — so anything persists.
         writerOnly: {
             deleted: 'passthrough', root: 'passthrough', color: 'passthrough', strings: 'passthrough', fields: 'passthrough', 'x-unknown': 'passthrough',
         },

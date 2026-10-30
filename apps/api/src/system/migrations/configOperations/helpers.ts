@@ -9,6 +9,23 @@ import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext, BundleConfig, EntityConfig, FieldConfig } from './types.js';
 import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 
+/**
+ * @file Shared helpers of the config migration writers: yml writes, bundle and entity lookup, the
+ * entity and field file writers and the change detection the generic `ensure*` operations share.
+ */
+
+
+/**
+ * Operation params a field writer never copies into a field yml: the ones it maps or resolves
+ * itself, and `_sourcePath` — the migration file the executor hands every operation (so a
+ * `databaseScript` finds its module), which says where an operation came from and is no part of
+ * the field. The change detector skips the same keys, so it never reports what is not written.
+ */
+export const FIELD_EXCLUDE_KEYS: ReadonlySet<string> = new Set([
+    'entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label',
+    'optional', 'default', '_hid', 'type', '_sourcePath',
+]);
+
 
 export async function writeYaml(filePath: string, data: unknown): Promise<void> {
     await Fs.promises.mkdir(Path.dirname(filePath), { recursive: true });
@@ -129,10 +146,14 @@ export async function ensureStandaloneField(
         if (params.optional !== undefined) data.optional = params.optional;
         if (params.default !== undefined) data.defaultValue = params.default;
         for (const [key, value] of Object.entries(params)) {
-            if (!['entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label', 'optional', 'default', '_hid', 'type'].includes(key)) {
+            if (!FIELD_EXCLUDE_KEYS.has(key)) {
                 data[key] = value;
             }
         }
+        // A yml an older core wrote from a migration file may still carry its `_sourcePath`. The
+        // update drops it, as every write outside a migration file did while the key was copied
+        // (the executor's `_sourcePath: undefined` replaced it), instead of keeping it for good.
+        delete data._sourcePath;
         await ctx.fileAdapter.writeFile(
             data,
             existingField.path,
@@ -170,7 +191,7 @@ export async function ensureStandaloneField(
     if (params.optional !== undefined) fieldData.optional = params.optional;
     if (params.default !== undefined) fieldData.defaultValue = params.default;
     for (const [key, value] of Object.entries(params)) {
-        if (!['entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label', 'optional', 'default', '_hid', 'type'].includes(key)) {
+        if (!FIELD_EXCLUDE_KEYS.has(key)) {
             fieldData[key] = value;
         }
     }
@@ -279,7 +300,7 @@ export async function addFieldToEntity(
         if (params.optional !== undefined) fieldData.optional = params.optional;
         if (params.default !== undefined) fieldData.defaultValue = params.default;
         for (const [key, value] of Object.entries(params)) {
-            if (!['entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label', 'optional', 'default', '_hid', 'type'].includes(key)) {
+            if (!FIELD_EXCLUDE_KEYS.has(key)) {
                 fieldData[key] = value;
             }
         }

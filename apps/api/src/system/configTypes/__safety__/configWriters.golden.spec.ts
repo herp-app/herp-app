@@ -19,7 +19,9 @@ import { expectGolden } from '../../../../test/configSafetyNet/golden.js';
  * production dispatch (MigrationExecutor → ConfigMigrationAdapter) and compares the exact yml
  * bytes and paths, plus what changeKind answers before and after, with `goldens/<type>.golden.txt`.
  * An empty-value matrix per key locks the create/update/changeKind rules (D5: the generic writers
- * must reproduce all of it byte for byte). Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
+ * must reproduce all of it byte for byte). A sweep runs every scenario from a migration file and
+ * proves that no writer copies the executor's `_sourcePath` into a yml (the B0s leak). Goldens are
+ * (re)written with HERP_UPDATE_GOLDENS=1.
  */
 
 const ENTITY = fixtureHid('Entity', 'entity');
@@ -712,8 +714,8 @@ function fieldScenarios(): Array<Scenario> {
             params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note', optional: true, default: 'n/a', options: { maxLength: 80 }, description: 'Free text' },
         },
         {
-            title: 'ensureField standalone create from a migration file: the executor\'s _sourcePath is written into the yml (defect, his has three such fields)',
-            // Long enough that js-yaml folds the value (`>-`) whatever the temp folder is called.
+            title: 'ensureField standalone create from a migration file: the executor\'s _sourcePath stays out of the yml (B0s — his had three such fields)',
+            // Before B0s this path landed in the yml, folded by js-yaml (`>-`) — the golden shows it no more.
             sourcePath: `${SAFETY_BUNDLE}/migrations/0001__create-the-note-field-of-the-safety-net-bundle.migration.yml`,
             action: 'ensureField',
             params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
@@ -769,20 +771,28 @@ function fieldScenarios(): Array<Scenario> {
         },
         { title: 'setDefault', seed: withParcel({ width: WIDTH_FIELD }), action: 'setDefault', params: { ...onParcel, name: 'width', default: 5 } },
         { title: 'setDefault: the entity is not there yet', action: 'setDefault', params: { ...onParcel, name: 'width', default: 5 } },
-        // The _sourcePath defect has three write paths (helpers.ts: standalone create, standalone
-        // update, addFieldToEntity) — each is locked, so a fix or a generic writer has to touch all.
+        // The _sourcePath leak had three write paths (helpers.ts: standalone create, standalone
+        // update, addFieldToEntity) — each stays locked, so no generic writer can bring it back.
         {
-            title: 'ensureField standalone update from a migration file: _sourcePath is written into the yml (defect)',
+            title: 'ensureField standalone update from a migration file: _sourcePath stays out of the yml (B0s)',
             sourcePath: `${SAFETY_BUNDLE}/migrations/0002__update-the-note-field-of-the-safety-net-bundle.migration.yml`,
             seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN },
             action: 'ensureField',
             params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
         },
         {
-            title: 'addField from a migration file: _sourcePath is written into the new field yml (defect)',
+            title: 'addField from a migration file: _sourcePath stays out of the new field yml (B0s)',
             sourcePath: `${SAFETY_BUNDLE}/migrations/0003__add-the-note-field-to-the-parcel-of-the-safety-bundle.migration.yml`,
             seed: withParcel({ width: WIDTH_FIELD }),
             action: 'addField', params: { _hid: NOTE_FIELD, ...onParcel, name: 'note', fieldType: 'string', label: 'Note' },
+        },
+        // A field yml an older core wrote from a migration file keeps the leaked key until it is
+        // written again: an update drops it, so a designer save or an app delivery still cleans it.
+        {
+            title: 'ensureField standalone update of a yml that still carries an older core\'s _sourcePath: the update drops it (B0s)',
+            seed: { [NOTE_FILE]: `${NOTE_HAND_WRITTEN}_sourcePath: /elsewhere/migrations/0061__update-field-productcode.migration.yml\n` },
+            action: 'ensureField',
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
         },
         {
             title: 'ensureField standalone create: a long description — the dump folds a line over 80 characters',
@@ -880,6 +890,18 @@ function translationScenarios(): Array<Scenario> {
 }
 
 
+/** Every scenario of every writer above, for the sweeps that hold for all of them. */
+function everyScenario(): Array<Scenario> {
+    return [
+        ...DOC_TYPES.flatMap((c) => docScenarios(c)),
+        ...bundleScenarios(), ...entityScenarios(), ...fieldScenarios(), ...translationScenarios(),
+    ];
+}
+
+/** The migration file the `_sourcePath` sweep runs every scenario from that names none of its own. */
+const SWEEP_MIGRATION_FILE = `${SAFETY_BUNDLE}/migrations/0004__the-sweep-of-every-writer.migration.yml`;
+
+
 // ── the specs ─────────────────────────────────────────────────────────
 
 describe('config migration writers — golden characterization (BC registry step 0)', () => {
@@ -945,5 +967,27 @@ describe('config migration writers — golden characterization (BC registry step
             ...await renderScenarios(translationScenarios()),
         ];
         expectGolden(import.meta.url, 'translation.golden.txt', sections.join('\n\n'));
+    });
+
+
+    // B0s: the executor hands every operation the migration file it comes from as `_sourcePath`
+    // (a databaseScript resolves its module by it). It says where an operation came from and is
+    // no part of a configuration — no writer may copy it into a yml, however it treats its params.
+    it('no writer copies the executor\'s _sourcePath into a yml, whatever the operation (B0s)', async () => {
+        const leaks: Array<string> = [];
+        for (const scenario of everyScenario()) {
+            const tree = await ConfigTree.create(scenario.seed);
+            try {
+                await tree.apply(scenario.action, scenario.params, scenario.sourcePath ?? SWEEP_MIGRATION_FILE);
+                for (const [path, content] of await tree.snapshot()) {
+                    if (/^\s*_sourcePath:/m.test(content)) {
+                        leaks.push(`${scenario.action} — ${scenario.title}: ${path}`);
+                    }
+                }
+            } finally {
+                await tree.dispose();
+            }
+        }
+        expect(leaks).toEqual([]);
     });
 });

@@ -1,5 +1,11 @@
 import type { IMigrationOperation, IMigrationOperationParams, MigrationAction } from 'herp-types';
 
+/**
+ * @file Capture a bundle's configuration as `ensure*` migration operations — the generator behind
+ * dev→live promotion and export-as-app. Types a capture never ships (the app registration and the
+ * documents filed beside it) are named explicitly; any other unmapped type fails loud.
+ */
+
 /** A raw parsed config object. Kept structural so both herp-types' and the api's `IValues` fit. */
 type ConfigObject = Record<string, unknown>;
 
@@ -30,14 +36,21 @@ const DOC_ACTION: Record<string, MigrationAction> = {
 };
 
 /**
- * Turn a raw config object into ensure-op params: drop `type` (a literal the writer sets) and the
- * excluded keys, remap the stored bundle HID to the bundle NAME the writers expect, and pass the
- * hid as `bundleHid` so the generic writers skip the lookup.
+ * Keys no captured operation carries: `type` is a literal the writer sets, and `_sourcePath` is the
+ * migration file the executor hands every operation — older field writers copied it into the field
+ * yml, and where an operation once came from is no part of the configuration.
+ */
+const NEVER_CAPTURED_KEYS = new Set<string>(['type', '_sourcePath']);
+
+/**
+ * Turn a raw config object into ensure-op params: drop the never-captured keys and the excluded
+ * ones, remap the stored bundle HID to the bundle NAME the writers expect, and pass the hid as
+ * `bundleHid` so the generic writers skip the lookup.
  */
 function toParams(config: ConfigObject, bundleName: string, bundleHid: string, omitKeys: Array<string>): IMigrationOperationParams {
     const params: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(config)) {
-        if (key === 'type' || omitKeys.includes(key)) {
+        if (NEVER_CAPTURED_KEYS.has(key) || omitKeys.includes(key)) {
             continue;
         }
         params[key] = value;

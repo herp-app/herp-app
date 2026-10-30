@@ -103,10 +103,10 @@ export type TreeSnapshot = Map<string, string>;
 
 
 /**
- * The folder trees are created in. A tree path can land in a yml (the field writer copies the
- * executor's `_sourcePath`), and js-yaml folds a long value at its spaces — a temp folder with a
- * space would split the path over two lines, past `mask`, and fail the golden for that reason
- * alone. Such a TMPDIR falls back to /tmp.
+ * The folder trees are created in. A tree path that lands in a yml (as the executor's `_sourcePath`
+ * did through the field writers before B0s) is folded by js-yaml at its spaces — a temp folder with
+ * a space would split the path over two lines, past `mask`, and fail the golden for that reason
+ * alone instead of showing the leak. Such a TMPDIR falls back to /tmp.
  */
 function tempBase(): string {
     const base = os.tmpdir();

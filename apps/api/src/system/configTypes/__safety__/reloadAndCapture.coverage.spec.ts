@@ -39,7 +39,8 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * it, which ones it leaves out and
  * why (list: S6/G5; app: deliberate; counter:
  * read per call), and which types captureBundle emits, in which order, which it skips (app and the
- * documents filed beside it) and which make it throw (list S6/G5, counter G6). A capture of a
+ * documents filed beside it) and which make it throw (list S6/G5, counter G6), and that it never
+ * ships a document's `_sourcePath` (B0s). A capture of a
  * bundle holding every captured type is locked as a golden, and so is the tree that capture
  * produces when it is applied to an empty configuration folder (the create path of every writer).
  *
@@ -332,6 +333,16 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
         } finally {
             await tree.dispose();
         }
+    });
+
+
+    // B0s: field writers of an older core copied the executor's `_sourcePath` into the field yml
+    // (his had three). A capture must not ship it on — of any type, since toParams is generic.
+    it('never emits a _sourcePath a document carries (B0s)', () => {
+        const polluted = bundleConfigs().map((config) => ({ ...config, _sourcePath: '/elsewhere/migrations/0061__update-field-productcode.migration.yml' }));
+        const operations = captureBundle(polluted, SAFETY_BUNDLE, B);
+        expect(operations.filter((operation) => '_sourcePath' in operation.params)).toEqual([]);
+        expect(operations).toEqual(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B));
     });
 
 

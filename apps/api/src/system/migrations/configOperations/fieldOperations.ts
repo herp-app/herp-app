@@ -4,14 +4,13 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import _ from 'lodash';
 import type { ConfigOperationContext, EntityConfig, FieldConfig } from './types.js';
-import { findBundleHid, findEntity, writeEntityBack, ensureStandaloneField, addFieldToEntity } from './helpers.js';
+import { findBundleHid, findEntity, writeEntityBack, ensureStandaloneField, addFieldToEntity, FIELD_EXCLUDE_KEYS } from './helpers.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 
-
-const FIELD_EXCLUDE_KEYS = new Set([
-    'entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label',
-    'optional', 'default', '_hid', 'type',
-]);
+/**
+ * @file The field migration operations — ensureField, ensureFieldInEntity, addField, removeField,
+ * renameField, changeFieldType, setDefault — and their change detectors, on the field and entity ymls.
+ */
 
 
 export async function fieldChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
