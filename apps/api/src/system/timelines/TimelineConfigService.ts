@@ -15,7 +15,8 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 /**
  * @file The timeline registry (`*.timeline.yml`): boots and reloads the documents, answers them by
  * hid, target and filter, and writes the designer's changes as `ensureTimeline` / `removeTimeline`
- * migrations, their params built from Timeline's registered descriptor (timeline.configType.ts).
+ * migrations, their params built from Timeline's registered descriptor (timeline.configType.ts); a
+ * delete names the timeline's hid, so its config event carries it.
  */
 
 /**
@@ -116,7 +117,8 @@ class TimelineConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Delete timeline ${values.name}`,
-            [{ action: "removeTimeline", params: { name: values.name, bundle: bundleName, bundleHid: values.bundle.toString() } }],
+            // The hid rides along so the config event names it and the Resolver evicts it (design C5).
+            [{ action: "removeTimeline", params: { _hid: values._hid.toString(), name: values.name, bundle: bundleName, bundleHid: values.bundle.toString() } }],
         );
         this._timelines.splice(index, 1);
     }

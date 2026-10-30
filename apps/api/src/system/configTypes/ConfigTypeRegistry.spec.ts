@@ -41,10 +41,15 @@ const appDao = defineConfigType({
     persistence: { kind: 'dao', read: 'raw' },
 });
 
-/** A resolvable stand-in: the timeline row as Q1 will have it, its lookup a mock. */
+/** The built-in timeline (linkable "server" since B3b, Q1), its lookup a mock. */
 function serverTimeline(getById: (hid: string) => BaseCollection | undefined): IConfigTypeDescriptor {
-    const info: IConfigTypeInfo = { ...configTypeInfo('timeline'), linkable: 'server' };
-    return defineConfigType({ ...timelineDescriptor, info, cache: false, runtime: async () => ({ getById }) });
+    return defineConfigType({ ...timelineDescriptor, runtime: async () => ({ getById }) });
+}
+
+/** Timeline as B3a registered it: not linkable, cached like every migration type by default. */
+function unlinkedTimeline(runtime: IConfigTypeDescriptor['runtime']): IConfigTypeDescriptor {
+    const info: IConfigTypeInfo = { ...configTypeInfo('timeline'), linkable: false };
+    return defineConfigType({ ...timelineDescriptor, info, cache: true, runtime });
 }
 
 describe('ConfigTypeRegistry', () => {
@@ -54,7 +59,7 @@ describe('ConfigTypeRegistry', () => {
         registry.resetForTests();
     });
 
-    it('holds the built-in types: Timeline, not linkable, captured and reloaded in its own slot', () => {
+    it('holds the built-in types: Timeline, resolvable by server code only and never cached, captured and reloaded in its own slot', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([timelineConfigType]);
         expect(registry.list()).toEqual([timelineConfigType]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
@@ -62,8 +67,8 @@ describe('ConfigTypeRegistry', () => {
         expect([...registry.migrationActions()]).toEqual(['ensureTimeline', 'removeTimeline']);
         expect(registry.captureEntries()).toEqual([{ type: 'timeline', action: 'ensureTimeline', order: 120 }]);
         expect(registry.notCapturedTypes().size).toBe(0);
-        expect(registry.linkableOf(`Timeline.${HEX}`)).toBe(false);
-        expect(registry.cacheOf(`Timeline.${HEX}`)).toBe(true);
+        expect(registry.linkableOf(`Timeline.${HEX}`)).toBe('server');
+        expect(registry.cacheOf(`Timeline.${HEX}`)).toBe(false);
         expect(registry.nameParamOf('timeline')).toBe('name');
         expect(timelineConfigType.lifecycle).toEqual({ slot: 'timeline' });
     });
@@ -163,7 +168,7 @@ describe('ConfigTypeRegistry', () => {
 
     it('never resolves a type that is not linkable, nor an unregistered prefix', async () => {
         const runtime = jest.fn(timelineDescriptor.runtime);
-        registry.resetForTests([defineConfigType({ ...timelineDescriptor, runtime })]);
+        registry.resetForTests([unlinkedTimeline(runtime)]);
         expect(registry.linkableOf('Timeline')).toBe(false);
         expect(registry.cacheOf('Timeline')).toBe(true);
         expect(await registry.resolve(`Timeline.${HEX}`)).toBeUndefined();

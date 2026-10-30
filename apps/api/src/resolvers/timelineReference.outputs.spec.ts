@@ -1,0 +1,175 @@
+import { jest } from '@jest/globals';
+import type { Hid } from 'herp-types';
+import type { IValues } from '../system/fields/BaseCollection.js';
+import type { ILayout } from '../system/layout/Layout.js';
+import type { IMenu } from '../system/menu/Menu.js';
+import type { ITimeline } from '../system/timelines/Timeline.js';
+import TestSetup from '../../test/TestSetup.js';
+import ContentGenerator from '../../test/ContentGenerator.js';
+import ConfigurationGenerator from '../../test/ConfigurationGenerator.js';
+import { timelineDescriptor } from '../../test/configTypes/legacyDescriptors.js';
+import { resolutionProbe } from '../../test/configTypes/probeDescriptors.js';
+import ConfigTypeRegistry from '../system/configTypes/ConfigTypeRegistry.js';
+import SystemConfigurationService from '../system/configurations/SystemConfigurationService.js';
+import DisplayService from '../system/displays/DisplayService.js';
+import FormService from '../system/forms/FormService.js';
+import LayoutService from '../system/layout/LayoutService.js';
+import MenuService from '../system/menu/MenuService.js';
+import HerpId from '../system/utils/idProvider/IdProvider.js';
+import Resolver from '../system/resolver/Resolver.js';
+import TimelineConfigService from '../system/timelines/TimelineConfigService.js';
+import type User from '../system/user/User.js';
+import DisplayResolver from './DisplayResolver.js';
+import FormResolver from './FormResolver.js';
+import LayoutResolver from './LayoutResolver.js';
+import MenuResolver from './MenuResolver.js';
+
+/**
+ * @file Outputs that reference a timeline, before and after B3b (Timeline linkable "server", Q1,
+ * design 4.1 and risk 3): a form and a display whose layout slot holds a timeline element, the
+ * layout itself, a menu that opens that display, and a menu whose stored `action.link` names a
+ * timeline (the schema refuses one; MenuResolver resolves a link of any prefix, design critique
+ * C6) are rendered through their resolvers with Timeline unregistered (HEAD), registered as B3a
+ * had it (not linkable) and as the built-in type now is. All three render byte for byte the same,
+ * the `timelineReference` and the forged link a hid string, and TimelineConfigService is never
+ * asked. A probe registering Timeline as linkable true proves the comparison sees a populated
+ * timeline: those outputs then differ.
+ */
+
+/** The outputs of one registry state, serialised as a client receives them. */
+type Outputs = Record<'form' | 'display' | 'layout' | 'displayMenu' | 'linkMenu', string>;
+
+describe('outputs that reference a timeline (B3b)', () => {
+
+    const test = new TestSetup();
+    const registry = ConfigTypeRegistry.getInstance();
+
+    const usersEntity = () => SystemConfigurationService.getInstance().getHid('entity', 'system', 'users');
+
+    let timelineHid: string;
+    // IForm / IDisplay still type a slot element as a hid; the stored shape is the element document.
+    let form: IValues;
+    let display: IValues;
+    let layout: ILayout;
+    let displayMenu: IMenu;
+    let linkMenu: IMenu;
+    let user: User;
+
+    beforeAll(async () => {
+        layout = { ...ConfigurationGenerator.layouts.oneColumn(), name: 'timeline_outputs_spec' };
+        test.addConfiguration(layout);
+        await test.beforeAll();
+
+        timelineHid = new HerpId('Timeline').toString();
+        const timeline: ITimeline = {
+            _hid: timelineHid as Hid<'Timeline'>, type: 'timeline', bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            name: 'userFeed', label: 'User feed', target: usersEntity(), sources: { versions: true },
+        } as ITimeline;
+        // The slot shape of the his forms and displays (`slotId: timeline`, `element.timeline.timelineReference`).
+        const layouts = [{
+            layout: layout._hid,
+            slots: [{ slotId: 'slot-main', element: { timeline: { timelineReference: timelineHid } } }],
+        }];
+        form = { ...ConfigurationGenerator.forms.user(), name: 'timeline_outputs_form', layouts };
+        display = { ...ConfigurationGenerator.displays.user(), name: 'timeline_outputs_display', layouts };
+        displayMenu = {
+            ...ConfigurationGenerator.menus.menu(undefined, { name: 'timelineOutputsDisplay' }),
+            action: { display: String(display._hid) },
+        } as IMenu;
+        linkMenu = ConfigurationGenerator.menus.menu(String(form._hid), { name: 'timelineOutputsLink' });
+        test.configurations.push(timeline, form, display, displayMenu, linkMenu);
+
+        await TimelineConfigService.getInstance().reload();
+        await LayoutService.getInstance().init();
+        await FormService.getInstance().init();
+        await DisplayService.getInstance().init();
+        await MenuService.getInstance().init();
+
+        // A stored link to a timeline: the menu schema refuses one, so it is planted after the build.
+        const stored = MenuService.getInstance().getMenuById(String(linkMenu._hid));
+        if (!stored) {
+            throw new Error('the link menu did not load');
+        }
+        stored.action.link = timelineHid as Hid;
+        stored.values.action.link = timelineHid;
+
+        user = test.createUser(ContentGenerator.users.user());
+        // Loaded once, while its primed role is still cached: every render starts from an empty cache.
+        await user.getRoles();
+    });
+
+    afterEach(async () => {
+        registry.resetForTests();
+        Resolver.clearCache();
+        await test.afterEach();
+    });
+
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+
+    /** Every output rendered once, with a fresh Resolver cache. */
+    async function render(): Promise<Outputs> {
+        Resolver.clearCache();
+        const outputs: Outputs = {
+            form: JSON.stringify(await FormResolver.getInstance().getFormById(String(form._hid), user)),
+            display: JSON.stringify(await DisplayResolver.getInstance().getDisplayById(String(display._hid), user)),
+            layout: JSON.stringify(await LayoutResolver.getInstance().getLayoutById(String(layout._hid), user)),
+            displayMenu: JSON.stringify(await MenuResolver.getInstance().getMenuById(String(displayMenu._hid), user)),
+            linkMenu: JSON.stringify(await MenuResolver.getInstance().getMenuById(String(linkMenu._hid), user)),
+        };
+        Resolver.clearCache();
+        return outputs;
+    }
+
+    /** The outputs with the registry holding `descriptors` (their schemas loaded), the owner's lookups counted. */
+    async function renderWith(descriptors?: Parameters<ConfigTypeRegistry['resetForTests']>[0]): Promise<{ outputs: Outputs; asked: number }> {
+        registry.resetForTests(descriptors);
+        await registry.loadRuntime();
+        const owner = jest.spyOn(TimelineConfigService.getInstance(), 'getTimelineById');
+        try {
+            return { outputs: await render(), asked: owner.mock.calls.length };
+        } finally {
+            owner.mockRestore();
+        }
+    }
+
+    /** The slot element of the first layout of a form or display output. */
+    function timelineElementOf(output: string): unknown {
+        const parsed = JSON.parse(output) as { layouts: Array<{ slots: Array<{ element: { timeline: { timelineReference: unknown } } }> }> };
+        return parsed.layouts[0].slots[0].element.timeline.timelineReference;
+    }
+
+
+    it('renders every output byte for byte as before: Timeline unregistered (HEAD), not linkable (B3a), "server" (B3b)', async () => {
+        const head = await renderWith([]);
+        const b3a = await renderWith([resolutionProbe(timelineDescriptor, { linkable: false, cache: true })]);
+        const b3b = await renderWith();
+
+        expect(registry.get('timeline')).toMatchObject({ linkable: 'server', cache: false });
+        expect(b3b.outputs).toEqual(head.outputs);
+        expect(b3b.outputs).toEqual(b3a.outputs);
+        expect([head.asked, b3a.asked, b3b.asked]).toEqual([0, 0, 0]);
+
+        expect(timelineElementOf(b3b.outputs.form)).toBe(timelineHid);
+        expect(timelineElementOf(b3b.outputs.display)).toBe(timelineHid);
+        expect(JSON.parse(b3b.outputs.layout)).toMatchObject({ _hid: String(layout._hid), name: 'timeline_outputs_spec' });
+        expect(b3b.outputs.layout).not.toContain(timelineHid);
+        expect(JSON.parse(b3b.outputs.displayMenu)).toMatchObject({ action: { display: { _hid: String(display._hid) } } });
+        expect(JSON.parse(b3b.outputs.linkMenu)).toMatchObject({ action: { link: timelineHid } });
+    });
+
+    it('a timeline registered as linkable true would be populated into them: the comparison sees it', async () => {
+        const b3b = await renderWith();
+        const linkable = await renderWith([resolutionProbe(timelineDescriptor, { linkable: true })]);
+
+        expect(linkable.asked).toBeGreaterThan(0);
+        expect(timelineElementOf(linkable.outputs.form)).toMatchObject({ _hid: timelineHid, name: 'userFeed' });
+        expect(timelineElementOf(linkable.outputs.display)).toMatchObject({ _hid: timelineHid, name: 'userFeed' });
+        expect(JSON.parse(linkable.outputs.linkMenu)).toMatchObject({ action: { link: { _hid: timelineHid, name: 'userFeed' } } });
+        expect(linkable.outputs.form).not.toBe(b3b.outputs.form);
+        expect(linkable.outputs.display).not.toBe(b3b.outputs.display);
+        expect(linkable.outputs.linkMenu).not.toBe(b3b.outputs.linkMenu);
+    });
+});

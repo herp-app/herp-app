@@ -87,8 +87,10 @@ describe('CONFIG_TYPES', () => {
     it('states today\'s capture refusals and resolution', () => {
         const capture = Object.fromEntries(CONFIG_TYPES.map((row) => [row.type, row.capture]));
         assert.deepEqual([capture.app, capture.appInstance, capture.list, capture.counter], ['never', 'unmapped', 'unmapped', 'unmapped']);
-        const unlinked = CONFIG_TYPES.filter((row) => row.linkable !== true).map((row) => row.type);
-        assert.deepEqual(unlinked, ['timeline', 'translation', 'appInstance', 'list', 'counter']);
+        const serverOnly = CONFIG_TYPES.filter((row) => row.linkable === 'server').map((row) => row.type);
+        assert.deepEqual(serverOnly, ['timeline']);
+        const unlinked = CONFIG_TYPES.filter((row) => row.linkable === false).map((row) => row.type);
+        assert.deepEqual(unlinked, ['translation', 'appInstance', 'list', 'counter']);
     });
 
     it('files a document where its writer does, and names list paths and query families as paths', () => {

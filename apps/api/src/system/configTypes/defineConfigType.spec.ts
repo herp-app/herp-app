@@ -33,7 +33,7 @@ describe('defineConfigType', () => {
 
     it('completes the descriptor from its herp-types row', () => {
         const descriptor = defineConfigType(timeline());
-        expect(descriptor).toMatchObject({ type: 'timeline', prefix: 'Timeline', linkable: false, capture: { order: 120 }, resolverNoun: 'timeline', cache: true });
+        expect(descriptor).toMatchObject({ type: 'timeline', prefix: 'Timeline', linkable: 'server', capture: { order: 120 }, resolverNoun: 'timeline', cache: true });
         expect(Object.isFrozen(descriptor)).toBe(true);
         expect(defineConfigType(timeline({ resolverNoun: 'feed', cache: false }))).toMatchObject({ resolverNoun: 'feed', cache: false });
     });

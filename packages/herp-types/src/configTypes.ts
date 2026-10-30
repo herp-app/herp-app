@@ -68,8 +68,9 @@ export const CONFIG_TYPES = [
     { type: 'assetType', prefix: 'AssetType', folder: { bundle: 'assetTypes' }, restPath: '/asset-types', migration: true, linkable: true, capture: { order: 110 }, liveRefresh: [] },
     { type: 'fieldWidgetType', prefix: 'FieldWidgetType', folder: { bundle: 'fieldWidgetTypes' }, restPath: '/fieldWidgets/types', migration: true, linkable: true, capture: { order: 10 }, liveRefresh: [] },
     { type: 'fieldWidget', prefix: 'FieldWidget', folder: { bundle: 'fieldWidgets' }, restPath: '/fieldWidgets', migration: true, linkable: true, capture: { order: 100 }, liveRefresh: [] },
-    // Not resolvable yet (G8); Q1 makes it 'server'.
-    { type: 'timeline', prefix: 'Timeline', folder: { bundle: 'timelines' }, restPath: '/timelines', migration: true, linkable: false, capture: { order: 120 }, liveRefresh: [] },
+    // Resolvable by server code only (Q1, G8): never populated into a form, display, layout or menu
+    // output — the web reads a timeline through TimelineResolver and its target-entity gate.
+    { type: 'timeline', prefix: 'Timeline', folder: { bundle: 'timelines' }, restPath: '/timelines', migration: true, linkable: 'server', capture: { order: 120 }, liveRefresh: [] },
     { type: 'workflow', prefix: 'Workflow', folder: { bundle: 'workflows' }, restPath: '/workflows', migration: true, linkable: true, capture: { order: 130 }, liveRefresh: [] },
     // translation.<bundle>.<language>.yml at the bundle root, served by language.
     { type: 'translation', prefix: 'Translation', folder: { bundle: '' }, migration: true, linkable: false, capture: { order: 140 }, liveRefresh: [] },

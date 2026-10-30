@@ -2,7 +2,6 @@ import { jest } from '@jest/globals';
 import TestSetup from '../../../../test/TestSetup.js';
 import { SAFETY_BUNDLE_HID, fixtureHid } from '../../../../test/configSafetyNet/configTree.js';
 import Resolver from '../../resolver/Resolver.js';
-import type BaseCollection from '../../fields/BaseCollection.js';
 import EntityService from '../../entities/EntityService.js';
 import BundleService from '../../bundles/BundleService.js';
 import LayoutService from '../../layout/LayoutService.js';
@@ -29,9 +28,11 @@ import ListService from '../../lists/ListService.js';
  * dispatches today, to which owner service and getter (and to no other owner), with which "could
  * not be resolved" wording, that it caches the answer, that the plain prefix match ignores case (the Field__/Content__
  * families do not), and which config types are not
- * linkable at all (Timeline, Translation, List, Counter, AppInstance, AppSettings — G5, G6, G8–G10)
+ * linkable at all (Translation, List, Counter, AppInstance, AppSettings — G5, G6, G9, G10)
  * although some of them have a schema. Steps 1–2 route the Resolver through the registry first and
- * must leave all of this unchanged; B3b's Timeline change has to update this spec on purpose.
+ * must leave all of this unchanged. B3b changed Timeline on purpose (Q1, G8): `resolve` still
+ * refuses it like an unknown prefix, `resolveServer` reads it from TimelineConfigService, uncached,
+ * and a primed timeline is no longer answered from the cache.
  */
 
 /** The first argument of every call a spy saw. */
@@ -142,7 +143,7 @@ const RESOLVABLE: Array<DispatchCase> = [
  */
 const NOT_LINKABLE: Array<{ prefix: string; reason: string; owner?: () => CallLog }> = [
     {
-        prefix: 'Timeline', reason: 'G8 — 17 his layout slots reference one; TimelineConfigService could answer',
+        prefix: 'Timeline', reason: 'B3b — "server": resolve refuses it like an unknown prefix, see the Timeline cases below',
         owner: () => track(jest.spyOn(TimelineConfigService.getInstance(), 'getTimelineById').mockImplementation((id) => fake(id))),
     },
     {
@@ -296,18 +297,57 @@ describe('Resolver dispatch per hid prefix (BC registry step 0)', () => {
     });
 
 
-    // Today a plain-values prime of a config type is accepted (only users, roles, api keys,
-    // sessions and tenants are guarded) — and then `resolve` answers a Timeline from the cache
-    // although it has no case of its own. B3b ("server" linkable, design critique C6) closes this
-    // on purpose, and has to change this expectation with it.
-    it('a primed Timeline is answered from the cache although Timeline has no resolver case', async () => {
-        const hid = fixtureHid('Timeline', 'timeline');
-        await Resolver.primeCache(hid, {
-            _hid: hid, type: 'timeline', bundle: SAFETY_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed', target: fixtureHid('Entity', 'entity'),
+    // B3b (Q1, G8): Timeline is resolvable by server code only. `resolve` refuses it exactly like
+    // an unknown prefix (the NOT_LINKABLE row above), so every populate keeps the hid;
+    // `resolveServer` asks TimelineConfigService alone, every time (`cache: false`, design C5).
+    describe('Timeline, resolvable by server code only (B3b)', () => {
+
+        it('resolveServer reads it through TimelineConfigService.getTimelineById only, never from the cache', async () => {
+            const hid = `Timeline.${HEX}`;
+            const calls = track(jest.spyOn(TimelineConfigService.getInstance(), 'getTimelineById').mockImplementation((id) => fake(id)));
+            const resolvableOwners = RESOLVABLE.map((c): [string, CallLog] => [c.owner, c.stub(false)]);
+
+            const first = await Resolver.resolveServer('Timeline', hid);
+            const second = await Resolver.resolveServer('Timeline', hid);
+
+            expect(first).toEqual(fake(hid));
+            expect(second).toEqual(fake(hid));
+            expect(calls()).toEqual([hid, hid]);
+            expect(askedOwners(resolvableOwners)).toEqual([]);
         });
 
-        const timeline: BaseCollection = await Resolver.resolve('Timeline' as 'Entity', hid);
-        expect(timeline.schema.name).toBe('Timeline');
-        expect(timeline.values.name).toBe('parcelFeed');
+        it('a hid TimelineConfigService does not know is "timeline … could not be resolved" for resolveServer', async () => {
+            const hid = `Timeline.${HEX}`;
+            track(jest.spyOn(TimelineConfigService.getInstance(), 'getTimelineById').mockImplementation(() => undefined));
+
+            await expect(Resolver.resolveServer('Timeline', hid)).rejects.toThrow(`Resolver: timeline ${hid} could not be resolved`);
+        });
+
+        it('matches the prefix regardless of its case, refused by resolve in every case', async () => {
+            const calls = track(jest.spyOn(TimelineConfigService.getInstance(), 'getTimelineById').mockImplementation((id) => fake(id)));
+
+            await expect(Resolver.resolve('Timeline', `timeline.${HEX}`)).rejects.toThrow(`Resolver: unknown type prefix "timeline" for hid "timeline.${HEX}"`);
+            expect(calls()).toEqual([]);
+            expect(await Resolver.resolveServer('Timeline', `TIMELINE.${HEX}`)).toEqual(fake(`TIMELINE.${HEX}`));
+            expect(calls()).toEqual([`TIMELINE.${HEX}`]);
+        });
+
+        // Until B3b a plain-values prime of a timeline was accepted (only users, roles, api keys,
+        // sessions and tenants were guarded), and `resolve` then answered the Timeline from the
+        // cache although it had no case of its own (design critique C6). Now the prime is refused
+        // and the owner answers.
+        it('a primed Timeline is never answered: resolve refuses the hid, resolveServer asks the owner', async () => {
+            const hid = fixtureHid('Timeline', 'timeline');
+            const calls = track(jest.spyOn(TimelineConfigService.getInstance(), 'getTimelineById').mockImplementation(() => undefined));
+            const forged = {
+                _hid: hid, type: 'timeline', bundle: SAFETY_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed', target: fixtureHid('Entity', 'entity'),
+            };
+            await Resolver.primeCache(hid, forged);
+            Resolver.primeRaw(hid, forged);
+
+            await expect(Resolver.resolve('Timeline', hid)).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${hid}"`);
+            await expect(Resolver.resolveServer('Timeline', hid)).rejects.toThrow(`Resolver: timeline ${hid} could not be resolved`);
+            expect(calls()).toEqual([hid]);
+        });
     });
 });

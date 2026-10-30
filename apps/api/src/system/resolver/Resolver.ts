@@ -45,6 +45,9 @@ import type Display from "../displays/Display.js";
 import type DisplaySchema from "../displays/DisplaySchema.js";
 import type { IDisplay } from "../displays/Display.js";
 import type Dashboard from "../dashboards/Dashboard.js";
+import type Timeline from "../timelines/Timeline.js";
+import type TimelineSchema from "../timelines/TimelineSchema.js";
+import type { ITimeline } from "../timelines/Timeline.js";
 import type User from "../user/User.js";
 import type ContentSchema from "../content/ContentSchema.js";
 import type { IUser } from "herp-types";
@@ -86,6 +89,8 @@ export interface ResolverOutputs {
     "Dashboard": { value: Dashboard; schema: SchemaBase; obj: IValues; };
     "Menu": { value: Menu; schema: MenuSchema; obj: IMenu; };
     "Persona": { value: Persona; schema: PersonaSchema; obj: IPersona; };
+    /** Resolvable by server code only (`linkable: "server"`): through `resolveServer`, never `resolve`. */
+    "Timeline": { value: Timeline; schema: TimelineSchema; obj: ITimeline; };
 }
 
 

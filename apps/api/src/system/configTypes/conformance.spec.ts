@@ -17,7 +17,8 @@ import type { IConfigTypeDescriptor } from './defineConfigType.js';
  * resolvable type (`linkable` true or "server") resolves a fixture hid through its runtime (mocked)
  * to an instance of its registered schema class, misses with its resolver noun, and is handed out by
  * `resolve` only when linkable true; a type that is not linkable never asks its runtime. A newly
- * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it.
+ * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
+ * built-in Timeline ("server" since B3b) resolves its fixture.
  */
 
 /** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
@@ -106,6 +107,9 @@ describe('config type conformance — resolution of every registered type (desig
 
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
+        // Timeline is resolvable since B3b ("server", uncached): checked against its fixture document.
+        expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
+            .toEqual([['timeline', 'server', false]]);
         for (const descriptor of registry.list()) {
             await expectConforms(descriptor);
         }
