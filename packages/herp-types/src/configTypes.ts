@@ -1,0 +1,95 @@
+/**
+ * @file The configuration types the core knows, as one table: yml type and hid prefix, where a
+ * document is filed, the REST path it is fetched from by hid, whether migrations write it, whether
+ * the Resolver links it, how a bundle capture treats it and what the web refetches when it changes.
+ * The config-migration part of `MigrationAction` is derived from it. The table states today's
+ * behaviour; a row changes only together with the code it describes (config type registry,
+ * notes/BC_CONSISTENCY_PLAN.md).
+ */
+
+
+/**
+ * Whether a hid of the type resolves: `true` = resolvable and populated into outputs; `'server'` =
+ * resolvable by server code only, never populated into an output nor primed from a payload;
+ * `false` = not resolvable.
+ */
+export type ConfigLinkable = true | 'server' | false;
+
+/**
+ * How a bundle capture treats a document of the type: `{ order }` = emitted as `ensure<Type>` at that
+ * position among the document types; `'special'` = emitted by a step of its own (bundle, entity,
+ * field); `'never'` = skipped on purpose, never shipped; `'unmapped'` = no emit mapping, so the
+ * capture of a bundle holding one fails loud.
+ */
+export type ConfigCapture = { readonly order: number } | 'special' | 'never' | 'unmapped';
+
+/**
+ * Where a new document of the type is filed: below the folder of the bundle it belongs to (`''` =
+ * that folder itself), or in a fixed folder below the configuration root. Documents are found by a
+ * recursive scan, so a hand-filed document may live anywhere — this is where a writer puts one.
+ */
+export type ConfigTypeFolder = { readonly bundle: string } | { readonly root: string };
+
+export interface IConfigTypeInfo {
+    /** The yml `type`: the lower camel case of `prefix`. */
+    type: string;
+    /** The schema name, and the prefix of the type's hids (`<prefix>.<hex>`). */
+    prefix: string;
+    folder: ConfigTypeFolder;
+    /** The list path below /api a document is fetched from by hid (`${restPath}/${hid}`); absent when none serves it by hid. */
+    restPath?: string;
+    /** Written through `ensure<Type>` / `remove<Type>` migration operations. */
+    migration: boolean;
+    linkable: ConfigLinkable;
+    capture: ConfigCapture;
+    /** The query families (REST list paths) the web refetches on a config event of the type. */
+    liveRefresh: ReadonlyArray<string>;
+}
+
+/** The families a field or an entity change reaches: forms, displays and views embed the entity. */
+const FIELD_CONSUMERS = ['/entities', '/fields', '/forms', '/displays', '/views'] as const;
+
+export const CONFIG_TYPES = [
+    { type: 'bundle', prefix: 'Bundle', folder: { bundle: '' }, restPath: '/bundles', migration: true, linkable: true, capture: 'special', liveRefresh: [] },
+    { type: 'entity', prefix: 'Entity', folder: { bundle: 'entities' }, restPath: '/entities', migration: true, linkable: true, capture: 'special', liveRefresh: FIELD_CONSUMERS },
+    // Field hids carry the field type: Field__<fieldType>.<hex>.
+    { type: 'field', prefix: 'Field', folder: { bundle: 'fields' }, restPath: '/fields', migration: true, linkable: true, capture: 'special', liveRefresh: FIELD_CONSUMERS },
+    // Menu components subscribe to their own changes.
+    { type: 'menu', prefix: 'Menu', folder: { bundle: 'menus' }, restPath: '/menus', migration: true, linkable: true, capture: { order: 80 }, liveRefresh: [] },
+    { type: 'persona', prefix: 'Persona', folder: { bundle: 'personas' }, restPath: '/personas', migration: true, linkable: true, capture: { order: 90 }, liveRefresh: ['/personas'] },
+    { type: 'layout', prefix: 'Layout', folder: { bundle: 'layouts' }, restPath: '/layouts', migration: true, linkable: true, capture: { order: 20 }, liveRefresh: ['/layouts'] },
+    // Filed with the layouts; its own config event refetches nothing — the web matches the
+    // `['layout']` subscription element by element, not as a prefix of `layoutEmbedded` (G13).
+    { type: 'layoutEmbedded', prefix: 'LayoutEmbedded', folder: { bundle: 'layouts' }, restPath: '/layouts/embedded', migration: true, linkable: true, capture: { order: 30 }, liveRefresh: [] },
+    { type: 'form', prefix: 'Form', folder: { bundle: 'forms' }, restPath: '/forms', migration: true, linkable: true, capture: { order: 50 }, liveRefresh: ['/forms'] },
+    { type: 'view', prefix: 'View', folder: { bundle: 'views' }, restPath: '/views', migration: true, linkable: true, capture: { order: 40 }, liveRefresh: ['/views'] },
+    { type: 'display', prefix: 'Display', folder: { bundle: 'displays' }, restPath: '/displays', migration: true, linkable: true, capture: { order: 60 }, liveRefresh: ['/displays'] },
+    { type: 'dashboard', prefix: 'Dashboard', folder: { bundle: 'dashboards' }, restPath: '/dashboards', migration: true, linkable: true, capture: { order: 70 }, liveRefresh: ['/dashboards'] },
+    { type: 'assetType', prefix: 'AssetType', folder: { bundle: 'assetTypes' }, restPath: '/asset-types', migration: true, linkable: true, capture: { order: 110 }, liveRefresh: [] },
+    { type: 'fieldWidgetType', prefix: 'FieldWidgetType', folder: { bundle: 'fieldWidgetTypes' }, restPath: '/fieldWidgets/types', migration: true, linkable: true, capture: { order: 10 }, liveRefresh: [] },
+    { type: 'fieldWidget', prefix: 'FieldWidget', folder: { bundle: 'fieldWidgets' }, restPath: '/fieldWidgets', migration: true, linkable: true, capture: { order: 100 }, liveRefresh: [] },
+    // Not resolvable yet (G8); Q1 makes it 'server'.
+    { type: 'timeline', prefix: 'Timeline', folder: { bundle: 'timelines' }, restPath: '/timelines', migration: true, linkable: false, capture: { order: 120 }, liveRefresh: [] },
+    { type: 'workflow', prefix: 'Workflow', folder: { bundle: 'workflows' }, restPath: '/workflows', migration: true, linkable: true, capture: { order: 130 }, liveRefresh: [] },
+    // translation.<bundle>.<language>.yml at the bundle root, served by language.
+    { type: 'translation', prefix: 'Translation', folder: { bundle: '' }, migration: true, linkable: false, capture: { order: 140 }, liveRefresh: [] },
+    // The app registration: written by AppService, a capture never ships it. An app's install,
+    // update or re-registration delivers its widget types anew.
+    { type: 'app', prefix: 'App', folder: { root: 'system/apps' }, restPath: '/apps', migration: false, linkable: true, capture: 'never', liveRefresh: ['/fieldWidgets/types'] },
+    // Where this installation runs an app, filed beside its registration under the app's bundle; no
+    // hid yet (G10), and a capture of the app's bundle fails over it (G18).
+    { type: 'appInstance', prefix: 'AppInstance', folder: { root: 'system/apps' }, migration: false, linkable: false, capture: 'unmapped', liveRefresh: [] },
+    // Hand-edited; seeds without a hid get a new one every boot (G5).
+    { type: 'list', prefix: 'List', folder: { bundle: 'lists' }, migration: false, linkable: false, capture: 'unmapped', liveRefresh: [] },
+    // Hand-edited and read per call (G6). Q3 (2026-10-27): becomes a migration type — ensureCounter /
+    // removeCounter, captured after workflow, shippable by apps — in a behaviour package of its own.
+    { type: 'counter', prefix: 'Counter', folder: { bundle: 'counters' }, migration: false, linkable: false, capture: 'unmapped', liveRefresh: [] },
+] as const satisfies ReadonlyArray<IConfigTypeInfo>;
+
+export type ConfigTypeName = (typeof CONFIG_TYPES)[number]['type'];
+
+/** The types written through migration operations. */
+export type MigratedConfigTypeName = Extract<(typeof CONFIG_TYPES)[number], { migration: true }>['type'];
+
+/** The `ensure<Type>` / `remove<Type>` pair of every migrated type — the config part of `MigrationAction`. */
+export type ConfigMigrationAction = `ensure${Capitalize<MigratedConfigTypeName>}` | `remove${Capitalize<MigratedConfigTypeName>}`;

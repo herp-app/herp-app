@@ -95,3 +95,4 @@ export * from './IVersion.js';
 export * from './IComment.js';
 export * from './ITimeline.js';
 export * from './ICounter.js';
+export * from './configTypes.js';
