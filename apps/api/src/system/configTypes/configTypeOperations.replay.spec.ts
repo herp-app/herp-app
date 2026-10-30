@@ -4,10 +4,10 @@ import * as yaml from 'js-yaml';
 import type { IMigrationOperation } from 'herp-types';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
-import { LEGACY_PAIRS, menuDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { LEGACY_PAIRS, menuDescriptor, timelineSinceB3cPair } from '../../../test/configTypes/legacyDescriptors.js';
 import { everyRowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import {
-    captureDelivery, captureTree, copySource, pairedOperations, readDocuments, replay, textsOf,
+    captureDelivery, captureTree, copySource, pairedOperations, readDocuments, replay, textsOf, type IReplayResult,
 } from '../../../test/configTypes/replay.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { defineConfigType, type IMigrationPersistence } from './defineConfigType.js';
@@ -19,9 +19,12 @@ import { defineConfigType, type IMigrationPersistence } from './defineConfigType
  * operations, onto an empty tree and onto a copy of the tree itself; app deliveries likewise, grouped
  * per bundle as an installation groups them. Both sides must leave identical trees, results, change
  * kinds and log lines; the capture itself must stay the same with every migration type registered in
- * ConfigTypeRegistry as its CONFIG_TYPES row states it (B2c). Always runs on a small fixture tree
- * (mixed multi-document file, hand-written key order, soft-deleted documents, a delivered
- * soft-deleted menu); real trees are local and opt in:
+ * ConfigTypeRegistry as its CONFIG_TYPES row states it (B2c). B3c: a tree's timelines replayed
+ * onto the tree itself by Timeline as it stood before B3c and as it is leave the same tree — their
+ * ymls hold the counts the load saved back (H1), so writing the counts changes nothing a tree holds;
+ * only a delivered value that differs shows. Always runs on a small fixture tree (mixed
+ * multi-document file, hand-written key order, soft-deleted documents, a delivered soft-deleted
+ * menu); real trees are local and opt in:
  *
  *   HERP_CONFIG_REPLAY_TREES=<tree>[:<tree>…]   installed trees, e.g. apps/api/configurations/his
  *   HERP_CONFIG_REPLAY_APPS=<dir>[:<dir>…]      app config folders, delivered onto the first tree
@@ -63,6 +66,11 @@ const FIXTURE = {
     [`${SAFETY_BUNDLE}/layouts/actions.layoutEmbedded.yml`]: doc('layoutEmbedded', 'LayoutEmbedded', 'layoutEmbedded', 'actions', { embeddedType: null }),
 };
 
+/** An app delivery of the fixture's timeline with another page size (B3c). */
+const TIMELINE_DELIVERY = {
+    'config/timelines/parcel.timeline.yml': doc('timeline', 'Timeline', 'timeline', 'parcel', { label: 'Parcel', pageSize: 20, target: ENTITY }),
+};
+
 /** An app delivery: a menu shipped soft-deleted into the fixture's bundle (backup's dashboard menu, C1). */
 const DELIVERY = {
     'config/menus/backupDashboard.menu.yml': doc('menu', 'Menu', 'neighbourMenu', 'backupDashboard', { deleted: true }),
@@ -101,6 +109,30 @@ async function expectReplay(sourceRoot: string, installed: boolean, target: stri
         if (targetCopy) {
             await Fs.promises.rm(targetCopy, { recursive: true, force: true });
         }
+    }
+}
+
+/**
+ * B3c: the timelines `operations` write, applied onto a copy of `target` (an empty tree when
+ * undefined) by Timeline before B3c (legacy side) and since (generic side).
+ */
+async function replayTimelinesSinceB3c(operations: Array<IMigrationOperation>, target: string | undefined, knownTexts: Array<string>): Promise<IReplayResult> {
+    const timelines = operations.filter((operation) => operation.action === 'ensureTimeline' || operation.action === 'removeTimeline');
+    return replay(timelines, target, knownTexts, timelineSinceB3cPair);
+}
+
+/** B3c: every bundle of the installed tree `sourceRoot` captured, its timelines replayed onto the tree itself. */
+async function expectTimelinesKeptSinceB3c(sourceRoot: string, fixture: boolean): Promise<void> {
+    const source = await copySource(sourceRoot);
+    try {
+        const operations = captureTree(await readDocuments(source, true));
+        const result = await replayTimelinesSinceB3c(operations, source, await textsOf(source));
+        if (fixture) {
+            expect(result.operations).toBeGreaterThan(0);
+        }
+        expect(result.difference).toBeUndefined();
+    } finally {
+        await Fs.promises.rm(source, { recursive: true, force: true });
     }
 }
 
@@ -154,9 +186,42 @@ describe('generic config operations replay real captures like the legacy writers
         }
     });
 
+    it('B3c: the fixture\'s timeline, which holds its page size, replayed onto the tree by Timeline before and since B3c leaves the same tree', async () => {
+        const root = await fixtureTree(FIXTURE);
+        try {
+            await expectTimelinesKeptSinceB3c(root, true);
+            // Onto an empty tree the counts are what B3c changes: before it, a capture lost them (G1).
+            const operations = captureTree(await readDocuments(root, true));
+            const ontoEmpty = await replayTimelinesSinceB3c(operations, undefined, await textsOf(root));
+            expect(ontoEmpty.difference).toContain('pageSize: 50');
+        } finally {
+            await Fs.promises.rm(root, { recursive: true, force: true });
+        }
+    });
+
+    it('B3c: a delivered timeline whose page size differs is the one difference a tree shows', async () => {
+        const tree = await fixtureTree(FIXTURE);
+        const app = await fixtureTree(TIMELINE_DELIVERY);
+        try {
+            const bundles = (await readDocuments(tree, true)).filter((document) => document.type === 'bundle');
+            const operations = captureDelivery(await readDocuments(Path.join(app, 'config'), false), bundles);
+            const result = await replayTimelinesSinceB3c(operations, tree, [...await textsOf(app), ...await textsOf(tree)]);
+            // Before B3c the delivery had nothing to write; since, it updates the page size.
+            expect(result.difference).toContain('--- legacy\nensureTimeline parcel: kind unchanged · ensure ok · kind unchanged');
+            expect(result.difference).toContain('--- generic\nensureTimeline parcel: kind update · ensure ok · kind unchanged');
+        } finally {
+            await Fs.promises.rm(tree, { recursive: true, force: true });
+            await Fs.promises.rm(app, { recursive: true, force: true });
+        }
+    });
+
     for (const tree of TREES) {
         it(`local tree ${tree}`, async () => {
             await expectReplay(tree, true, undefined, [], false);
+        }, TIMEOUT);
+
+        it(`local tree ${tree}: its timelines replayed onto it by Timeline before and since B3c leave the same tree`, async () => {
+            await expectTimelinesKeptSinceB3c(tree, false);
         }, TIMEOUT);
     }
 

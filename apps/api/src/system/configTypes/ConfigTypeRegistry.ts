@@ -4,7 +4,7 @@ import type { IValues } from '../fields/BaseCollection.js';
 import type SchemaBase from '../schemas/SchemaBase.js';
 import type { IConfigTypeDescriptor, IConfigTypeRuntime } from './defineConfigType.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
-import { configParams } from './configParams.js';
+import { clearedValues, configParams } from './configParams.js';
 import { DaoConfigStore } from './ConfigStore.js';
 import { reloadSlots, type IReloadStep, type IReloadedSlot } from './lifecycle.js';
 
@@ -130,9 +130,17 @@ class ConfigTypeRegistry {
         return actions;
     }
 
-    /** The `ensure<Type>` params of a designer save of a document of a registered migration type. */
-    public toParams(type: string, values: IValues, bundleName: string): IMigrationOperationParams {
-        return configParams(this._required(type), values, bundleName);
+    /**
+     * The `ensure<Type>` params of a designer save of a document of a registered migration type;
+     * `previous`, on an update, are the values before it (a key cleared since travels as null).
+     */
+    public toParams(type: string, values: IValues, bundleName: string, previous?: IValues): IMigrationOperationParams {
+        return configParams(this._required(type), values, bundleName, previous);
+    }
+
+    /** The clears of a designer's input a save hands on as null (`configParams.clearedValues`, B3c). */
+    public clearedValues(type: string, input: IValues): IValues {
+        return clearedValues(this._required(type), input);
     }
 
     /** The param naming a document of a registered migration type (`name`, translation `language`). */

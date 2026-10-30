@@ -15,8 +15,10 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 /**
  * @file The timeline registry (`*.timeline.yml`): boots and reloads the documents, answers them by
  * hid, target and filter, and writes the designer's changes as `ensureTimeline` / `removeTimeline`
- * migrations, their params built from Timeline's registered descriptor (timeline.configType.ts); a
- * delete names the timeline's hid, so its config event carries it.
+ * migrations, their params built from Timeline's registered descriptor (timeline.configType.ts); an
+ * update hands it the values before, so a count the designer cleared leaves the yml and the schema
+ * default applies at the next load (B3c); a delete names the timeline's hid, so its config event
+ * carries it.
  */
 
 /**
@@ -98,12 +100,13 @@ class TimelineConfigService {
             throw new Error(`The Timeline with the id ${id} does not exist.`);
         }
 
-        this._timelines[index] = this._timelines[index].schema.build(configuration, this._timelines[index].values);
+        const previous = this._timelines[index].values;
+        this._timelines[index] = this._timelines[index].schema.build(configuration, previous);
         const values = this._timelines[index].values;
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Update timeline ${values.name}`,
-            [{ action: "ensureTimeline", params: ConfigTypeRegistry.getInstance().toParams("timeline", values, bundleName) }],
+            [{ action: "ensureTimeline", params: ConfigTypeRegistry.getInstance().toParams("timeline", values, bundleName, previous) }],
         );
         return this._timelines[index];
     }

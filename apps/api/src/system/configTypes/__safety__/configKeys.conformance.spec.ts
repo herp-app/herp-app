@@ -15,9 +15,9 @@ import type SchemaBase from '../../schemas/SchemaBase.js';
  * with the keys its ensure writer really persists (on update and on create) and the keys its
  * changeKind really detects — found by probing the writers through the migration executor, not
  * by reading lists. Every difference is an explicit, commented exception below, so the test is
- * green today; fixing a gap fails it until the exception is removed — the lists only shrink. The
- * types without a migration writer (app, list, counter, appInstance, appSettings, untranslated)
- * are pinned too.
+ * green today; fixing a gap fails it until the exception is removed — the lists only shrink (B3c
+ * removed Timeline's S5/G1 lines). The types without a migration writer (app, list, counter,
+ * appInstance, appSettings, untranslated) are pinned too.
  */
 
 type Values = Record<string, unknown>;
@@ -86,14 +86,10 @@ function docCase(type: string, prefix: string, doc: FixtureHexName, folder: stri
 }
 
 const CASES: Array<ConformanceCase> = [
+    // S5/G1 (pageSize and the three collapse counts) closed by B3c: persisted and detected since.
     docCase('timeline', 'Timeline', 'timeline', 'timelines', {
-        notPersisted: {
-            pageSize: 'S5/G1 — a designer value lives only until the restart; the yml holds the default H1 wrote back',
-            collapseThreshold: 'S5/G1',
-            collapseVisibleBefore: 'S5/G1',
-            collapseVisibleAfter: 'S5/G1',
-        },
-        notDetected: { pageSize: 'S5/G1', collapseThreshold: 'S5/G1', collapseVisibleBefore: 'S5/G1', collapseVisibleAfter: 'S5/G1' },
+        notPersisted: {},
+        notDetected: {},
         writerOnly: { deleted: DELETED_IS_NO_FIELD },
         detectedOnly: { deleted: DELETED_IS_NO_FIELD },
         notOnCreate: { deleted: DELETED_NOT_ON_CREATE },

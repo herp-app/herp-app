@@ -15,6 +15,10 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Probe
 description: Everything that happened to a parcel
+pageSize: 50
+collapseThreshold: 4
+collapseVisibleBefore: 1
+collapseVisibleAfter: 1
 target: Entity.6ae0c024052152df0f269552
 sources:
   versions: true
@@ -77,7 +81,7 @@ label: Parcel feed
 collapseVisibleAfter: 1
 collapseVisibleBefore: 1
 collapseThreshold: 4
-pageSize: 50
+pageSize: 20
 actions: []
 sources:
   versions: true
@@ -132,7 +136,7 @@ label: Parcel feed
 collapseVisibleAfter: 1
 collapseVisibleBefore: 1
 collapseThreshold: 4
-pageSize: 50
+pageSize: 20
 actions: []
 sources:
   versions: true
@@ -161,7 +165,7 @@ label: Parcel feed
 collapseVisibleAfter: 1
 collapseVisibleBefore: 1
 collapseThreshold: 4
-pageSize: 50
+pageSize: 20
 actions: []
 sources:
   versions: true
@@ -320,7 +324,7 @@ label: Parcel feed
 collapseVisibleAfter: 1
 collapseVisibleBefore: 1
 collapseThreshold: 4
-pageSize: 50
+pageSize: 20
 actions: []
 sources:
   versions: true
@@ -462,10 +466,10 @@ description            -         -         -         -         W   W   W
 target                 -         -         -         -         W   W   W
 sources                -         -         -         -         W   W   W
 actions                -         -         -         -         W   W   W
-pageSize               -         -         -         -         -   -   -
-collapseThreshold      -         -         -         -         -   -   -
-collapseVisibleBefore  -         -         -         -         -   -   -
-collapseVisibleAfter   -         -         -         -         -   -   -
+pageSize               -         -         W         W         W   W   W
+collapseThreshold      -         -         W         W         W   W   W
+collapseVisibleBefore  -         -         W         W         W   W   W
+collapseVisibleAfter   -         -         W         W         W   W   W
 deleted                -         -         -         -         -   -   -
 
 ### update: a stored document holding "old" under this key
@@ -475,10 +479,10 @@ description            W     W   W  W      W   W   W
 target                 W     W   W  W      W   W   W
 sources                W     W   W  W      W   W   W
 actions                W     W   W  W      W   W   W
-pageSize               K     K   K  K      K   K   K
-collapseThreshold      K     K   K  K      K   K   K
-collapseVisibleBefore  K     K   K  K      K   K   K
-collapseVisibleAfter   K     K   K  K      K   K   K
+pageSize               -     -   W  W      W   W   W
+collapseThreshold      -     -   W  W      W   W   W
+collapseVisibleBefore  -     -   W  W      W   W   W
+collapseVisibleAfter   -     -   W  W      W   W   W
 deleted                W     W   W  W      W   W   W
 
 ### changeKind: stored document without the key
@@ -488,10 +492,10 @@ description            =     =   u  u      =   =   u
 target                 =     =   u  u      =   =   u
 sources                =     =   u  u      =   =   u
 actions                =     =   u  u      =   =   u
-pageSize               =     =   =  =      =   =   =
-collapseThreshold      =     =   =  =      =   =   =
-collapseVisibleBefore  =     =   =  =      =   =   =
-collapseVisibleAfter   =     =   =  =      =   =   =
+pageSize               =     =   u  u      =   =   u
+collapseThreshold      =     =   u  u      =   =   u
+collapseVisibleBefore  =     =   u  u      =   =   u
+collapseVisibleAfter   =     =   u  u      =   =   u
 deleted                =     =   u  u      =   =   u
 
 ### changeKind: stored document holding "old" under the key
@@ -501,8 +505,8 @@ description            u     u   u  u      u   u   u
 target                 u     u   u  u      u   u   u
 sources                u     u   u  u      u   u   u
 actions                u     u   u  u      u   u   u
-pageSize               =     =   =  =      =   =   =
-collapseThreshold      =     =   =  =      =   =   =
-collapseVisibleBefore  =     =   =  =      =   =   =
-collapseVisibleAfter   =     =   =  =      =   =   =
+pageSize               u     u   u  u      u   u   u
+collapseThreshold      u     u   u  u      u   u   u
+collapseVisibleBefore  u     u   u  u      u   u   u
+collapseVisibleAfter   u     u   u  u      u   u   u
 deleted                u     u   u  u      u   u   u

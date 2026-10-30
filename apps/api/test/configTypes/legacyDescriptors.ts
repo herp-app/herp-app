@@ -1,7 +1,9 @@
 import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 import type { ConfigOperationContext } from '../../src/system/migrations/configOperations/types.js';
 import * as ops from '../../src/system/migrations/configOperations/index.js';
-import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from '../../src/system/configTypes/defineConfigType.js';
+import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from '../../src/system/configTypes/defineConfigType.js';
+import { changeKindOf, ensureConfig, removeConfig } from '../../src/system/configTypes/configTypeOperations.js';
+import type { IValues } from '../../src/system/fields/BaseCollection.js';
 import { timelineConfigType } from '../../src/system/timelines/timeline.configType.js';
 import type { ITimeline } from '../../src/system/timelines/Timeline.js';
 
@@ -11,9 +13,11 @@ import type { ITimeline } from '../../src/system/timelines/Timeline.js';
  * paired with its legacy functions in `migrations/configOperations/`. The differential and replay
  * specs run the generic operations with these descriptors against the legacy functions (D5); a
  * type with a lifecycle slot reloads through its service's reload, as ConfigurationReloadService
- * calls it (B2d). Timeline's is its production descriptor, registered as a built-in type since B3a;
- * the other six are test-local drafts, registered nowhere: a type's production descriptor arrives
- * with its own package and replaces its draft here.
+ * calls it (B2d). Timeline's is its production descriptor, registered as a built-in type since B3a,
+ * and its legacy functions write the four counts B3c added as it does; Timeline as it stood before
+ * B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves a tree's timelines as they
+ * are. The other six are test-local drafts, registered nowhere: a type's production descriptor
+ * arrives with its own package and replaces its draft here.
  */
 
 type Operation = (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<void>;
@@ -45,6 +49,43 @@ export function legacyTimelineParams(values: ITimeline, bundleName: string) {
         actions: values.actions,
     };
 }
+
+/** The four counts of a timeline B3c persists (gap G1/S5), in TimelineSchema's order. */
+export const TIMELINE_COUNT_KEYS = ['pageSize', 'collapseThreshold', 'collapseVisibleBefore', 'collapseVisibleAfter'] as const;
+
+/**
+ * The designer params of B3c: the former builder's (legacyTimelineParams) with the four counts
+ * after `description`; on an update, a count `previous` held and `values` no longer hold travels as
+ * null, so the writer deletes it.
+ */
+export function timelineParamsSinceB3c(values: ITimeline, bundleName: string, previous?: IValues) {
+    const { _hid, name, bundle, bundleHid, label, description, ...rest } = legacyTimelineParams(values, bundleName);
+    const source: Record<string, unknown> = { ...values };
+    const counts = Object.fromEntries(TIMELINE_COUNT_KEYS.map((key) => [
+        key, source[key] === undefined && previous?.[key] !== undefined ? null : source[key],
+    ]));
+    return { _hid, name, bundle, bundleHid, label, description, ...counts, ...rest };
+}
+
+/** Timeline as B3a and B3b registered it: without the counts, the very writer of HEAD (G1). */
+const timelinePersistence = timelineConfigType.persistence as IMigrationPersistence;
+export const timelineBeforeB3c = defineConfigType({
+    ...timelineConfigType,
+    persistence: { ...timelinePersistence, keys: timelinePersistence.keys.filter((rule) => !(TIMELINE_COUNT_KEYS as ReadonlyArray<string>).includes(rule.key)) },
+});
+
+/**
+ * Timeline today (generic side) against Timeline before B3c (legacy side): a replay of a tree whose
+ * timelines hold their counts, as every timeline H1 saved back does, leaves no difference.
+ */
+export const timelineSinceB3cPair: ILegacyPair = {
+    descriptor: timelineConfigType,
+    legacy: {
+        ensure: (ctx, params) => ensureConfig(ctx, timelineBeforeB3c, params),
+        remove: (ctx, params) => removeConfig(ctx, timelineBeforeB3c, params),
+        changeKind: (ctx, params) => changeKindOf(ctx, timelineBeforeB3c, params),
+    },
+};
 
 export const viewDescriptor = defineConfigType({
     info: configTypeInfo('view'),

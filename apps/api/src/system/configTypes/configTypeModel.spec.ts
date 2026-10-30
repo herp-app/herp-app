@@ -16,11 +16,13 @@ import type { IConfigKeyRule } from './keyRules.js';
 
 /**
  * @file The descriptor model states the types the later Phase B packages register, each without a
- * special case in the generic code: Timeline as B3b / B3c have it (linkable `'server'`, cache off,
- * the four pagination keys with `onCreate: 'defined'` and `keepEmpty: 'nullOrEmptyString'`), Counter
- * as a migration type (Q3 a: ensureCounter, captured after workflow) and AppInstance / AppSettings
- * as `dao` types (linkable `'server'`, cache off, never captured). Rows a later package changes are
- * stated here as that package will have them; the descriptors are probes, registered only here.
+ * special case in the generic code: Timeline as B3b / B3c made it — its production descriptor now
+ * (linkable `'server'`, cache off, the four counts with `onCreate` and `keepEmpty`
+ * `'nullOrEmptyString'`: the model had `onCreate: 'defined'`, which wrote a cleared count as null
+ * on create) — Counter as a migration type (Q3 a: ensureCounter, captured after workflow) and
+ * AppInstance / AppSettings as `dao` types (linkable `'server'`, cache off, never captured). Rows a
+ * later package changes are stated here as that package will have them; those descriptors are
+ * probes, registered only here.
  */
 
 const BUNDLE = { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE };
@@ -29,19 +31,10 @@ const APP_INSTANCE_HID = 'AppInstance.6ae1a6c8b8bce4f77d148ac1';
 const APP_SETTINGS_HID = 'AppSettings.6ae1a6c812f9c30472846762';
 
 const PAGINATION_KEYS: ReadonlyArray<IConfigKeyRule> = ['pageSize', 'collapseThreshold', 'collapseVisibleBefore', 'collapseVisibleAfter']
-    .map((key) => ({ key, onCreate: 'defined', keepEmpty: 'nullOrEmptyString' } as const));
+    .map((key) => ({ key, onCreate: 'nullOrEmptyString', keepEmpty: 'nullOrEmptyString' } as const));
 
-/** Timeline after B3b (linkable 'server', cache off) and B3c (the pagination keys, before `deleted`). */
+/** Timeline after B3b (linkable 'server', cache off) and B3c (the counts, after `description`): its production descriptor. */
 const timelinePersistence = timelineDescriptor.persistence as IMigrationPersistence;
-const timelineB3 = defineConfigType({
-    ...timelineDescriptor,
-    info: { ...configTypeInfo('timeline'), linkable: 'server' },
-    cache: false,
-    persistence: {
-        ...timelinePersistence,
-        keys: [...timelinePersistence.keys.filter((rule) => rule.key !== 'deleted'), ...PAGINATION_KEYS, { key: 'deleted', onCreate: 'omit', param: false }],
-    },
-});
 
 /** Counter as Q3 (a) makes it: a migration type, captured right after workflow (order 130). */
 const counter = defineConfigType({
@@ -99,36 +92,45 @@ describe('the descriptor model states the types still to come without special ca
         const file = `${SAFETY_BUNDLE}/timelines/feed.timeline.yml`;
         const identity = { name: 'feed', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID, _hid: fixtureHid('Timeline', 'timeline') };
 
+        it('states the counts after the description, written but a cleared value on create, deleted when cleared on update', () => {
+            expect(timelinePersistence.keys.map((rule) => rule.key)).toEqual([
+                'description', 'pageSize', 'collapseThreshold', 'collapseVisibleBefore', 'collapseVisibleAfter', 'target', 'sources', 'actions', 'deleted',
+            ]);
+            expect(timelinePersistence.keys.filter((rule) => PAGINATION_KEYS.some((count) => count.key === rule.key))).toEqual(PAGINATION_KEYS);
+        });
+
         it('is resolvable by server code only and never cached', async () => {
             const document = { _hid: identity._hid } as unknown as BaseCollection;
-            registry.resetForTests([defineConfigType({ ...timelineB3, runtime: async () => ({ getById: () => document }) })]);
-            expect(timelineB3).toMatchObject({ linkable: 'server', cache: false, capture: { order: 120 } });
+            registry.resetForTests([defineConfigType({ ...timelineDescriptor, runtime: async () => ({ getById: () => document }) })]);
+            expect(timelineDescriptor).toMatchObject({ linkable: 'server', cache: false, capture: { order: 120 } });
             expect(registry.linkableOf(identity._hid)).toBe('server');
             expect(registry.cacheOf(identity._hid)).toBe(false);
             // The registry looks the document up; refusing it to a client is the Resolver's gate (C6).
             expect(await registry.resolve(identity._hid)).toBe(document);
         });
 
-        it('a create writes 0 (onCreate "defined"), an update deletes a cleared key and keeps 0', async () => {
-            await ensureConfig(ctx, timelineB3, { ...identity, label: 'Feed', pageSize: 20, collapseVisibleBefore: 0 } as IMigrationOperationParams);
+        it('a create writes 0 but never a cleared value, an update deletes a cleared key and keeps 0', async () => {
+            await ensureConfig(ctx, timelineDescriptor, {
+                ...identity, label: 'Feed', pageSize: 20, collapseThreshold: null, collapseVisibleBefore: 0, collapseVisibleAfter: '',
+            } as IMigrationOperationParams);
             expect(await read(root, file)).toBe([
                 `_hid: ${identity._hid}`, 'type: timeline', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: feed', 'label: Feed',
                 'pageSize: 20', 'collapseVisibleBefore: 0', '',
             ].join('\n'));
 
             const update = { ...identity, pageSize: '', collapseVisibleBefore: null, collapseThreshold: 0, collapseVisibleAfter: null } as IMigrationOperationParams;
-            expect(await changeKindOf(ctx, timelineB3, update)).toBe('update');
-            await ensureConfig(ctx, timelineB3, update);
+            expect(await changeKindOf(ctx, timelineDescriptor, update)).toBe('update');
+            await ensureConfig(ctx, timelineDescriptor, update);
             expect(await read(root, file)).toBe([
                 `_hid: ${identity._hid}`, 'type: timeline', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: feed', 'label: Feed',
                 'collapseThreshold: 0', '',
             ].join('\n'));
             // A cleared value and an absent key are the same: no no-op migration on the next save.
-            expect(await changeKindOf(ctx, timelineB3, update)).toBe('unchanged');
+            expect(await changeKindOf(ctx, timelineDescriptor, update)).toBe('unchanged');
         });
 
-        it('the designer params carry the pagination keys', () => {
-            registry.resetForTests([timelineB3]);
+        it('the designer params carry the counts', () => {
+            registry.resetForTests([timelineDescriptor]);
             const values = { _hid: identity._hid, bundle: SAFETY_BUNDLE_HID, name: 'feed', label: 'Feed', pageSize: 50, collapseThreshold: 4, deleted: true } as unknown as IValues;
             expect(registry.toParams('timeline', values, SAFETY_BUNDLE)).toEqual({
                 _hid: identity._hid, name: 'feed', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID, label: 'Feed',

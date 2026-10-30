@@ -8,9 +8,23 @@ import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext } from './types.js';
 import { findBundleHid, configChangeKind } from './helpers.js';
 
+/**
+ * @file The timeline migration operations by name — ensureTimeline, removeTimeline and their change
+ * detection. Timeline is a registered config type (timeline.configType.ts), so a migration reaches
+ * the generic operations instead; these stay as the reference the differential and replay specs
+ * hold the generic ones to, and run only while Timeline is not registered (a spec empties the
+ * registry). They write what its descriptor writes, the counts of B3c included.
+ */
+
+/** The counts of the feed (B3c): 0 is kept, a cleared value (null or "") is never written and deletes the key. */
+const COUNT_KEYS = ['pageSize', 'collapseThreshold', 'collapseVisibleBefore', 'collapseVisibleAfter'];
+
+function isClearedCount(value: unknown): boolean {
+    return value === null || value === '';
+}
 
 export async function timelineChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
-    return configChangeKind(ctx, 'timeline', params, ['label', 'description', 'target', 'sources', 'actions', 'deleted']);
+    return configChangeKind(ctx, 'timeline', params, ['label', 'description', ...COUNT_KEYS, 'target', 'sources', 'actions', 'deleted']);
 }
 
 
@@ -27,6 +41,13 @@ export async function ensureTimeline(ctx: ConfigOperationContext, params: IMigra
         const data = existing.data as Record<string, unknown>;
         if (label !== undefined) data.label = label;
         if (params.description !== undefined) data.description = params.description;
+        for (const key of COUNT_KEYS) {
+            if (params[key] !== undefined && isClearedCount(params[key])) {
+                delete data[key];
+            } else if (params[key] !== undefined) {
+                data[key] = params[key];
+            }
+        }
         if (params.target !== undefined) data.target = params.target;
         if (params.sources !== undefined) data.sources = params.sources;
         if (params.actions !== undefined) data.actions = params.actions;
@@ -51,6 +72,11 @@ export async function ensureTimeline(ctx: ConfigOperationContext, params: IMigra
         label: (label || name) as string,
     };
     if (params.description) timelineData.description = params.description;
+    for (const key of COUNT_KEYS) {
+        if (params[key] !== undefined && !isClearedCount(params[key])) {
+            timelineData[key] = params[key];
+        }
+    }
     if (params.target) timelineData.target = params.target;
     if (params.sources) timelineData.sources = params.sources;
     if (params.actions) timelineData.actions = params.actions;

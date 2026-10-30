@@ -15,8 +15,9 @@ import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './
  * @file The config type registry: holding the built-in types (Timeline since B3a; every other type
  * keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
- * designer params, lazy schema and runtime loading, linkable and cache per hid, resolution only of
- * resolvable types, capture entries in order, the DAO store of a dao type, and `resetForTests`
+ * designer params (a count cleared since the values before travels as null, and the clears of a
+ * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, capture
+ * entries in order, the DAO store of a dao type, and `resetForTests`
  * (a built-in type keeps the schema class it had loaded, a probe does not).
  */
 
@@ -141,6 +142,21 @@ describe('ConfigTypeRegistry', () => {
         const values = { _hid: `Timeline.${HEX}`, bundle: 'Bundle.6ae0c02263af6111bc32e306', name: 'feed', label: 'Feed', target: 'Entity.6ae0c024052152df0f269552' } as unknown as IValues;
         expect(registry.toParams('timeline', values, 'safety')).toEqual(configParams(timelineDescriptor, values, 'safety'));
         expect(() => registry.toParams('view', values, 'safety')).toThrow('config type "view" is not registered');
+        // An update hands the values before on: a count they held and the values lost travels as null (B3c).
+        const previous = { ...values, pageSize: 20 } as IValues;
+        expect(registry.toParams('timeline', values, 'safety', previous)).toStrictEqual(configParams(timelineDescriptor, values, 'safety', previous));
+        expect(registry.toParams('timeline', values, 'safety', previous).pageSize).toBeNull();
+    });
+
+    it('names the clears of a designer\'s input as null, only for the keys an update deletes when cleared (B3c)', () => {
+        registry.resetForTests([timelineDescriptor, viewDescriptor]);
+        const input = { pageSize: null, collapseThreshold: '', collapseVisibleBefore: 0, description: null, target: null } as unknown as IValues;
+        expect(registry.clearedValues('timeline', input)).toStrictEqual({ pageSize: null, collapseThreshold: null });
+        expect(registry.clearedValues('timeline', { name: 'feed', pageSize: 20 } as unknown as IValues)).toStrictEqual({});
+        // A key not sent is no clear, also where undefined has the cleared shape ('falsy').
+        expect(registry.clearedValues('view', { defaultFilter: undefined, defaultSort: 0, predefinedFilters: [] } as unknown as IValues))
+            .toStrictEqual({ defaultSort: null, predefinedFilters: null });
+        expect(() => registry.clearedValues('layoutEmbedded', input)).toThrow('config type "layoutEmbedded" is not registered');
     });
 
     it('loads schema classes once, and answers them only after loadRuntime', async () => {

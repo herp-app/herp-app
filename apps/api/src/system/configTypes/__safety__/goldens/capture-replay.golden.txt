@@ -192,6 +192,7 @@ type: timeline
 bundle: Bundle.6ae0c02263af6111bc32e306
 name: feed
 label: Feed
+pageSize: 20
 target: Entity.6ae0c024052152df0f269552
 sources:
   versions: true

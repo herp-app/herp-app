@@ -15,7 +15,9 @@ import ValidationError from "../system/schemas/ValidationError.js";
 /**
  * @file Unit tests of TimelineResolver: the per-source permission filtering of the feed and the
  * designer preview, the gate on the timeline's target entity (config reads on read, create or
- * update; the feed on read), and the Timeline permission on config CRUD.
+ * update; the feed on read), the Timeline permission on config CRUD, and what a designer update
+ * hands the service: a cleared count as null (B3c), any other cleared value dropped as before, and
+ * without a body the stored timeline.
  */
 
 void ConfigurationGenerator;
@@ -269,6 +271,37 @@ describe("TimelineResolver", () => {
             await expect(
                 TimelineResolver.getInstance().createTimeline({ type: "timeline" } as ITimeline, user),
             ).rejects.toBeInstanceOf(PermissionError);
+        });
+
+        it("updateTimeline hands a cleared count on to the service as null, 0 and a count not sent as they are, any other cleared value dropped as before (B3c)", async () => {
+            const stored = storedTimeline({
+                type: "timeline", name: "userTimeline", label: "Users", description: "Feed of a user", target: usersEntityHid(),
+                pageSize: 20, collapseThreshold: 4, collapseVisibleBefore: 1, collapseVisibleAfter: 1,
+            });
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(stored);
+            const update = jest.spyOn(TimelineConfigService.getInstance(), "updateTimeline").mockResolvedValue(stored);
+            const designer = { pageSize: null, collapseThreshold: 0, collapseVisibleAfter: null, description: null } as unknown as Partial<ITimeline>;
+
+            await TimelineResolver.getInstance().updateTimeline("Timeline.6a16fadff77f06604de51400", designer, userWith("Timeline", ["update"]));
+
+            const configuration = update.mock.calls[0][1] as unknown as Record<string, unknown>;
+            expect([configuration.pageSize, configuration.collapseThreshold, configuration.collapseVisibleBefore, configuration.collapseVisibleAfter]).toEqual([null, 0, 1, null]);
+            // The description's writer keeps a cleared value in the yml: the service keeps the stored one, as before B3c.
+            expect("description" in configuration).toBe(false);
+        });
+
+        it("updateTimeline without a body hands the service the stored timeline, as before B3c", async () => {
+            const stored = storedTimeline({ type: "timeline", name: "userTimeline", label: "Users", target: usersEntityHid(), pageSize: 20 });
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(stored);
+            const update = jest.spyOn(TimelineConfigService.getInstance(), "updateTimeline").mockResolvedValue(stored);
+
+            // A PUT without a body, or with a JSON null, reaches the resolver as undefined or null.
+            for (const body of [undefined, null]) {
+                await TimelineResolver.getInstance().updateTimeline("Timeline.6a16fadff77f06604de51400", body as unknown as Partial<ITimeline>, userWith("Timeline", ["update"]));
+            }
+
+            const pageSizes = update.mock.calls.map(([, configuration]) => (configuration as unknown as Record<string, unknown>).pageSize);
+            expect(pageSizes).toEqual([20, 20]);
         });
     });
 });

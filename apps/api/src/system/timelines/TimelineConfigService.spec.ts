@@ -1,21 +1,35 @@
+import * as Fs from "fs";
+import * as Path from "path";
+import * as yaml from "js-yaml";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import ContentGenerator from "../../../test/ContentGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
-import { legacyTimelineParams, timelineDescriptor } from "../../../test/configTypes/legacyDescriptors.js";
+import { TIMELINE_COUNT_KEYS, legacyTimelineParams, timelineDescriptor, timelineParamsSinceB3c } from "../../../test/configTypes/legacyDescriptors.js";
 import { resolutionProbe } from "../../../test/configTypes/probeDescriptors.js";
+import { readDocuments } from "../../../test/configTypes/replay.js";
+import { tempBase } from "../../../test/configTypes/twinTrees.js";
 import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
+import type { IValues } from "../fields/BaseCollection.js";
+import ConfigMigrationAdapter from "../migrations/ConfigMigrationAdapter.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { configEvents } from "../migrations/configEventSource.js";
 import Resolver from "../resolver/Resolver.js";
+import TimelineResolver from "../../resolvers/TimelineResolver.js";
 import type { ITimeline } from "./Timeline.js";
 import TimelineConfigService from "./TimelineConfigService.js";
 
 /**
  * @file TimelineConfigService writes through MigrationService, never the DAO, and builds the
  * `ensureTimeline` params of a designer save through the registered Timeline descriptor
- * (ConfigTypeRegistry.toParams, B3a) — the very object its former hand-written builder built. A
- * delete names the timeline's hid in its `removeTimeline` params (B3b, design C5): its config
- * event carries the hid, so the Resolver evicts a cached timeline; the built-in Timeline is never
- * cached, so a deleted one stops resolving through `Resolver.resolveServer` at once.
+ * (ConfigTypeRegistry.toParams, B3a) — the object its former hand-written builder built, plus the
+ * four counts since B3c; a count cleared in the designer travels as null. End to end through a
+ * real MigrationService and ConfigMigrationAdapter on a temp tree, by the service and by the
+ * designer's path (TimelineResolver): a page size saved reaches the yml and comes back from a
+ * reload, a cleared one leaves the yml and the schema default applies, a create leaves a cleared
+ * count out and writes 0. A delete names the timeline's hid in its `removeTimeline` params (B3b,
+ * design C5): its config event carries the hid, so the Resolver evicts a cached timeline; the
+ * built-in Timeline is never cached, so a deleted one stops resolving through
+ * `Resolver.resolveServer` at once.
  */
 
 type MigrationCall = Parameters<MigrationService["createAndApplyMigration"]>;
@@ -73,7 +87,7 @@ describe("TimelineConfigService (CRUD via migration)", () => {
         expect(test.mocks.ConfigurationDAO?.set).not.toHaveBeenCalled();
     });
 
-    it("a create and an update hand the migration the params the former builder built, key order included", async () => {
+    it("a create and an update hand the migration the params the former builder built with the counts of B3c, key order included", async () => {
         const service = TimelineConfigService.getInstance();
         const created = await service.createTimeline(timeline({
             name: "parceltimeline",
@@ -84,8 +98,13 @@ describe("TimelineConfigService (CRUD via migration)", () => {
             actions: ["Menu.60225caf44a0b4492923d4f4"],
         }), "test");
         const createParams = lastOperations()[0].params;
-        expect(Object.entries(createParams)).toEqual(Object.entries(legacyTimelineParams(created.values, "tl")));
-        expect(createParams).toStrictEqual(legacyTimelineParams(created.values, "tl"));
+        expect(Object.entries(createParams)).toEqual(Object.entries(timelineParamsSinceB3c(created.values, "tl")));
+        expect(createParams).toStrictEqual(timelineParamsSinceB3c(created.values, "tl"));
+        // A create carries the schema's defaults: the counts the load's save-back wrote before (H1).
+        expect(createParams).toMatchObject({ pageSize: 50, collapseThreshold: 4, collapseVisibleBefore: 1, collapseVisibleAfter: 1 });
+        const { pageSize, collapseThreshold, collapseVisibleBefore, collapseVisibleAfter, ...former } = createParams;
+        expect(former).toStrictEqual(legacyTimelineParams(created.values, "tl"));
+        expect([pageSize, collapseThreshold, collapseVisibleBefore, collapseVisibleAfter]).toEqual([50, 4, 1, 1]);
 
         const updated = await service.updateTimeline(created._hid.toString(), timeline({
             name: "parceltimeline",
@@ -95,13 +114,29 @@ describe("TimelineConfigService (CRUD via migration)", () => {
             actions: [],
         }), "test");
         const updateParams = lastOperations()[0].params;
-        expect(Object.entries(updateParams)).toEqual(Object.entries(legacyTimelineParams(updated.values, "tl")));
-        expect(updateParams).toStrictEqual(legacyTimelineParams(updated.values, "tl"));
+        expect(Object.entries(updateParams)).toEqual(Object.entries(timelineParamsSinceB3c(updated.values, "tl", created.values)));
+        expect(updateParams).toStrictEqual(timelineParamsSinceB3c(updated.values, "tl", created.values));
 
         const minimal = await service.createTimeline(timeline({ name: "bare", label: "Bare", target: "Entity.60225caf44a0b4492923d4f5" }), "test");
         const minimalParams = lastOperations()[0].params;
-        expect(Object.entries(minimalParams)).toEqual(Object.entries(legacyTimelineParams(minimal.values, "tl")));
-        expect(minimalParams).toStrictEqual(legacyTimelineParams(minimal.values, "tl"));
+        expect(Object.entries(minimalParams)).toEqual(Object.entries(timelineParamsSinceB3c(minimal.values, "tl")));
+        expect(minimalParams).toStrictEqual(timelineParamsSinceB3c(minimal.values, "tl"));
+    });
+
+    it("an update hands on a count cleared in the designer as null, 0 and the counts it was not sent as they are", async () => {
+        const service = TimelineConfigService.getInstance();
+        const created = await service.createTimeline(timeline({ name: "clearedtimeline", label: "Cleared", target: "Entity.60225caf44a0b4492923d4f5" }), "test");
+        const cleared = { ...timeline({ name: "clearedtimeline", collapseVisibleBefore: 0 }), pageSize: null } as unknown as ITimeline;
+
+        const updated = await service.updateTimeline(created._hid.toString(), cleared, "test");
+
+        const params = lastOperations()[0].params;
+        expect(Object.entries(params)).toEqual(Object.entries(timelineParamsSinceB3c(updated.values, "tl", created.values)));
+        expect(TIMELINE_COUNT_KEYS.map((key) => [key, params[key]])).toEqual([
+            ["pageSize", null], ["collapseThreshold", 4], ["collapseVisibleBefore", 0], ["collapseVisibleAfter", 1],
+        ]);
+        // The document lost the value; the yml loses the key (ensure deletes a null count), the default applies on load.
+        expect("pageSize" in updated.values).toBe(false);
     });
 
     it("a delete hands removeTimeline the timeline's hid, and its config event names it", async () => {
@@ -159,5 +194,111 @@ describe("TimelineConfigService (CRUD via migration)", () => {
         });
         await service.deleteTimeline(goneHid, "test");
         await expect(Resolver.resolveServer("Timeline", goneHid)).rejects.toThrow(`Resolver: timeline ${goneHid} could not be resolved`);
+    });
+
+
+    // B3c (gap G1/S5): the counts of a designer save reach the yml. Here MigrationService is real
+    // (a ConfigMigrationAdapter on a temp tree, config-only saves applied without a migration file)
+    // and ConfigurationService loads the timelines from that tree, so a reload reads what the save
+    // wrote. The load's save-back (H1) goes to the mocked DAO and leaves the tree alone; in a real
+    // installation it writes the default back into the yml at that load.
+    describe("the counts end to end: designer save → yml → reload (B3c)", () => {
+        const TARGET = "Entity.60225caf44a0b4492923d4f5";
+        let root: string;
+        let mockedMigrations: MigrationService;
+
+        /** The timelines of the temp tree as ConfigurationDAO loads them (soft-deleted ones left out). */
+        async function timelinesOfTree(type: string): Promise<Array<IValues>> {
+            if (type !== "timeline") {
+                return test.configurations.filter((item) => item.type === type);
+            }
+            return (await readDocuments(root, true)).filter((document) => document.type === "timeline") as Array<IValues>;
+        }
+
+        beforeEach(async () => {
+            root = await Fs.promises.mkdtemp(Path.join(tempBase(), "herp-timeline-counts-"));
+            mockedMigrations = MigrationService.getInstance();
+            Reflect.set(MigrationService, "instance", undefined);
+            MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter(root));
+            test.mocks.ConfigurationService.getConfigurationsByType.mockImplementation(timelinesOfTree);
+        });
+
+        afterEach(async () => {
+            Reflect.set(MigrationService, "instance", mockedMigrations);
+            test.mocks.ConfigurationService.getConfigurationsByType.mockImplementation(
+                async (type: string) => test.configurations.filter((item) => item.type === type),
+            );
+            await Fs.promises.rm(root, { recursive: true, force: true });
+        });
+
+        async function readYml(file: string): Promise<Record<string, unknown>> {
+            return yaml.load(await Fs.promises.readFile(file, "utf-8")) as Record<string, unknown>;
+        }
+
+        it("a page size saved is written to the yml and read back by a reload; cleared, the key goes and the default 50 applies", async () => {
+            const service = TimelineConfigService.getInstance();
+            const created = await service.createTimeline(timeline({ name: "countedtimeline", label: "Counted", target: TARGET }), "test");
+            const hid = created._hid.toString();
+            const file = Path.join(root, "tl", "timelines", "countedtimeline.timeline.yml");
+            // A create writes the schema's defaults in its key order, as the load's save-back wrote them before (H1).
+            expect(await Fs.promises.readFile(file, "utf-8")).toBe([
+                `_hid: ${hid}`, "type: timeline", `bundle: ${bundle._hid.toString()}`, "name: countedtimeline", "label: Counted",
+                "pageSize: 50", "collapseThreshold: 4", "collapseVisibleBefore: 1", "collapseVisibleAfter: 1", `target: ${TARGET}`, "",
+            ].join("\n"));
+
+            await service.updateTimeline(hid, timeline({ name: "countedtimeline", pageSize: 20, collapseVisibleBefore: 0 }), "test");
+            expect(await readYml(file)).toMatchObject({ pageSize: 20, collapseThreshold: 4, collapseVisibleBefore: 0, collapseVisibleAfter: 1 });
+            await service.reload();
+            expect(service.getTimelineById(hid)?.values).toMatchObject({ pageSize: 20, collapseThreshold: 4, collapseVisibleBefore: 0, collapseVisibleAfter: 1 });
+
+            const cleared = { ...timeline({ name: "countedtimeline" }), pageSize: null } as unknown as ITimeline;
+            await service.updateTimeline(hid, cleared, "test");
+            const yml = await readYml(file);
+            expect("pageSize" in yml).toBe(false);
+            expect(yml).toMatchObject({ collapseThreshold: 4, collapseVisibleBefore: 0, collapseVisibleAfter: 1, target: TARGET });
+            await service.reload();
+            expect(service.getTimelineById(hid)?.values).toMatchObject({ pageSize: 50, collapseThreshold: 4, collapseVisibleBefore: 0, collapseVisibleAfter: 1 });
+        });
+
+        it("the designer's save (TimelineResolver): a page size of 20 reaches the yml and a reload; cleared, the key goes and the default 50 applies", async () => {
+            const user = test.createUser(ContentGenerator.users.user([ContentGenerator.users.permission("Timeline", ["create", "update"])]));
+            const resolver = TimelineResolver.getInstance();
+            const service = TimelineConfigService.getInstance();
+            const created = await resolver.createTimeline(timeline({ name: "designedtimeline", label: "Designed", description: "Feed", target: TARGET }), user, "test");
+            const hid = String(created._hid);
+            const file = Path.join(root, "tl", "timelines", "designedtimeline.timeline.yml");
+            expect(await readYml(file)).toMatchObject({ pageSize: 50 });
+
+            // The designer sends the whole form (PUT /timelines/<hid>), here with the page size changed.
+            await resolver.updateTimeline(hid, { ...created, pageSize: 20 }, user, "test");
+            expect(await readYml(file)).toMatchObject({ pageSize: 20, collapseThreshold: 4, collapseVisibleBefore: 1, collapseVisibleAfter: 1, description: "Feed" });
+            await service.reload();
+            expect(service.getTimelineById(hid)?.values.pageSize).toBe(20);
+
+            // The page size cleared: the number widget sends null.
+            const form = service.getTimelineById(hid)?.cloneValues();
+            await resolver.updateTimeline(hid, { ...form, pageSize: null } as unknown as Partial<ITimeline>, user, "test");
+            const yml = await readYml(file);
+            expect("pageSize" in yml).toBe(false);
+            expect(yml).toMatchObject({ collapseThreshold: 4, collapseVisibleBefore: 1, collapseVisibleAfter: 1, description: "Feed", target: TARGET });
+            expect("pageSize" in (service.getTimelineById(hid)?.values ?? {})).toBe(false);
+            test.mocks.ConfigurationDAO.set.mockClear();
+            await service.reload();
+            expect(service.getTimelineById(hid)?.values.pageSize).toBe(50);
+            // H1: the load hands the default to the DAO, which writes it back into the yml.
+            expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledWith(expect.objectContaining({ _hid: hid, pageSize: 50 }));
+        });
+
+        it("a create never writes a cleared count, and writes 0", async () => {
+            const user = test.createUser(ContentGenerator.users.user([ContentGenerator.users.permission("Timeline", ["create"])]));
+            const designer = { ...timeline({ name: "clearedcreate", label: "Cleared", target: TARGET, collapseVisibleAfter: 0 }), pageSize: null } as unknown as ITimeline;
+            const created = await TimelineResolver.getInstance().createTimeline(designer, user, "test");
+
+            const yml = await readYml(Path.join(root, "tl", "timelines", "clearedcreate.timeline.yml"));
+            expect(Object.keys(yml)).toEqual(["_hid", "type", "bundle", "name", "label", "collapseThreshold", "collapseVisibleBefore", "collapseVisibleAfter", "target"]);
+            expect(yml).toMatchObject({ collapseThreshold: 4, collapseVisibleBefore: 1, collapseVisibleAfter: 0 });
+            await TimelineConfigService.getInstance().reload();
+            expect(TimelineConfigService.getInstance().getTimelineById(String(created._hid))?.values).toMatchObject({ pageSize: 50, collapseVisibleAfter: 0 });
+        });
     });
 });

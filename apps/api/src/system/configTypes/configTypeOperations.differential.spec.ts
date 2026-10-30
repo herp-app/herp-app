@@ -1,10 +1,17 @@
+import * as Fs from 'fs';
+import * as Path from 'path';
 import * as yaml from 'js-yaml';
+import _ from 'lodash';
 import type { IMigrationOperationParams } from 'herp-types';
+import FileAdapter from '../../adapters/FileAdapter.js';
 import {
     SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid, type FixtureHexName,
 } from '../../../test/configSafetyNet/configTree.js';
-import { LEGACY_PAIRS, legacyTimelineParams, timelineDescriptor, type ILegacyPair } from '../../../test/configTypes/legacyDescriptors.js';
-import { TwinTrees, withLogs, type IStep, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
+import {
+    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, legacyTimelineParams, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
+} from '../../../test/configTypes/legacyDescriptors.js';
+import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
+import type { IValues } from '../fields/BaseCollection.js';
 import type { ITimeline } from '../timelines/Timeline.js';
 import { configParams } from './configParams.js';
 import { defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from './defineConfigType.js';
@@ -23,8 +30,11 @@ import type { IConfigKeyRule } from './keyRules.js';
  * empty bundle hid taken as delivered and a null one falling back to the name, removes of present, missing and
  * soft-deleted documents, an unknown bundle. Also: the designer params of a timeline equal
  * TimelineConfigService's hand-written builder (legacyTimelineParams, replaced by the registry in
- * B3a). Timeline runs with its production descriptor (timeline.configType.ts), the six others with
- * their test-local drafts.
+ * B3a) with the counts B3c added. Timeline runs with its production descriptor
+ * (timeline.configType.ts), the six others with their test-local drafts. B3c's counts are held to
+ * their contract over the whole value matrix besides: 0 (and every other value) written on create
+ * and update, a cleared value (null or "") never written on create and deleting the key on update,
+ * a value not sent leaving the key alone.
  */
 
 type Values = Record<string, unknown>;
@@ -45,7 +55,7 @@ interface ITypeCase {
     sibling: FixtureHexName;
     /** A realistic value of every key the writer persists. */
     full: Values;
-    /** Keys the type's schema knows but no writer persists (G1, G2), and an operator key. */
+    /** Keys the type's schema knows but no writer persists (G2), and an operator key. */
     ignored: Values;
 }
 
@@ -58,8 +68,11 @@ const pairOf = (type: string): ILegacyPair => {
 const CASES: Array<ITypeCase> = [
     {
         pair: pairOf('timeline'), doc: 'timeline', sibling: 'timelineSibling',
-        full: { description: 'Everything that happened to a parcel', target: ENTITY, sources: { versions: true, comments: true }, actions: [MENU] },
-        ignored: { pageSize: 20, collapseThreshold: 4, collapseVisibleBefore: 0, collapseVisibleAfter: 1, 'x-operator': 'kept' },
+        full: {
+            description: 'Everything that happened to a parcel', pageSize: 20, collapseThreshold: 4, collapseVisibleBefore: 0, collapseVisibleAfter: 1,
+            target: ENTITY, sources: { versions: true, comments: true }, actions: [MENU],
+        },
+        ignored: { 'x-operator': 'kept' },
     },
     {
         pair: pairOf('view'), doc: 'viewDoc', sibling: 'viewSibling',
@@ -320,6 +333,7 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         );
         const caseOf = (type: string): ITypeCase => CASES.find((c) => c.pair.descriptor.type === type) as ITypeCase;
         const stale = (type: string, values: Values): TreeFiles => ({ ...bundle, [ownFile(caseOf(type))]: yaml.dump(stored(caseOf(type), values)) });
+        const isCount = (key: string): boolean => (TIMELINE_COUNT_KEYS as ReadonlyArray<string>).includes(key);
         const mutations: Array<[string, ILegacyPair, TreeFiles, Array<IStep>]> = [
             ['timeline deleted written on create', mutate('timeline', (p) => ({ keys: withRule(p, 'deleted', { param: false }) })), bundle, ensureSteps({ ...IDENTITY, deleted: true })],
             ['view defaultFilter kept when cleared', mutate('view', (p) => ({ keys: withRule(p, 'defaultFilter', {}) })), stale('view', { defaultFilter: { a: 1 } }), ensureSteps({ ...IDENTITY, defaultFilter: '' })],
@@ -332,6 +346,19 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
             ['layoutEmbedded with another noun', mutate('layoutEmbedded', () => ({}), { noun: 'embedded layout' }), bundle, ensureSteps(IDENTITY)],
             ['timeline found by another write identifier', mutate('timeline', () => ({ writeIdentifiers: ['_hid', 'type'] })),
                 { ...bundle, [SHARED_FILE]: [namesake(caseOf('timeline')), yaml.dump(stored(caseOf('timeline'), {}))].join('---\n') }, ensureSteps({ ...IDENTITY, label: 'x' })],
+            // B3c: the rules of the counts, each one misstated.
+            ['timeline count written as null on create (onCreate "defined")', mutate('timeline', (p) => ({ keys: withRule(p, 'pageSize', { onCreate: 'defined', keepEmpty: 'nullOrEmptyString' }) })),
+                bundle, ensureSteps({ ...IDENTITY, pageSize: null })],
+            ['timeline count 0 left out of a create (onCreate "truthy")', mutate('timeline', (p) => ({ keys: withRule(p, 'collapseVisibleBefore', { keepEmpty: 'nullOrEmptyString' }) })),
+                bundle, ensureSteps({ ...IDENTITY, collapseVisibleBefore: 0 })],
+            ['timeline cleared count kept as null on update (keepEmpty true)', mutate('timeline', (p) => ({ keys: withRule(p, 'collapseThreshold', { onCreate: 'nullOrEmptyString' }) })),
+                stale('timeline', { collapseThreshold: 4 }), ensureSteps({ ...IDENTITY, collapseThreshold: null })],
+            ['timeline count 0 deleted on update (keepEmpty "falsy")', mutate('timeline', (p) => ({ keys: withRule(p, 'collapseVisibleAfter', { onCreate: 'nullOrEmptyString', keepEmpty: 'falsy' }) })),
+                stale('timeline', { collapseVisibleAfter: 1 }), ensureSteps({ ...IDENTITY, collapseVisibleAfter: 0 })],
+            ['timeline counts created after the actions', mutate('timeline', (p) => ({ keys: [...p.keys.filter((rule) => !isCount(rule.key)), ...p.keys.filter((rule) => isCount(rule.key))] })),
+                bundle, ensureSteps({ ...IDENTITY, description: 'd', pageSize: 20, target: ENTITY })],
+            ['timeline counts not compared by changeKind', mutate('timeline', () => ({ changeKindKeys: ['label', 'description', 'target', 'sources', 'actions', 'deleted'] })),
+                stale('timeline', { pageSize: 50 }), ensureSteps({ ...IDENTITY, pageSize: 20 })],
         ];
         const undetected: Array<string> = [];
         for (const [title, pair, seed, steps] of mutations) {
@@ -343,19 +370,96 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         expect(undetected).toEqual([]);
     });
 
-    it('the designer params of a timeline equal TimelineConfigService\'s former builder, key order included', () => {
+    it('the designer params of a timeline equal TimelineConfigService\'s former builder with the counts of B3c, key order included', () => {
         const hid = { toString: () => fixtureHid('Timeline', 'timeline') };
         const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
         const target = { toString: () => ENTITY };
         const variants: Array<Values> = [
-            { _hid: hid, bundle: bundleHid, name: 'probe', label: 'Probe', description: 'Feed', target, sources: { versions: true }, actions: [MENU], deleted: true, pageSize: 20 },
+            {
+                _hid: hid, bundle: bundleHid, name: 'probe', label: 'Probe', description: 'Feed', target, sources: { versions: true }, actions: [MENU], deleted: true,
+                pageSize: 20, collapseThreshold: 4, collapseVisibleBefore: 0, collapseVisibleAfter: 1,
+            },
             { _hid: hid, bundle: bundleHid, name: 'probe', label: 'Probe' },
-            { _hid: hid, bundle: bundleHid, name: 'probe', label: undefined, description: null, target: null, sources: undefined, actions: [] },
+            { _hid: hid, bundle: bundleHid, name: 'probe', label: undefined, description: null, target: null, sources: undefined, actions: [], pageSize: null, collapseThreshold: '' },
         ];
         for (const values of variants) {
-            const expected = legacyTimelineParams(values as unknown as ITimeline, SAFETY_BUNDLE);
+            const expected = timelineParamsSinceB3c(values as unknown as ITimeline, SAFETY_BUNDLE);
             const actual = configParams(timelineDescriptor, values as unknown as ITimeline, SAFETY_BUNDLE);
             expect(Object.entries(actual)).toEqual(Object.entries(expected));
+            // Besides the counts, the former builder's object.
+            expect(Object.entries(_.omit(actual, TIMELINE_COUNT_KEYS))).toEqual(Object.entries(legacyTimelineParams(values as unknown as ITimeline, SAFETY_BUNDLE)));
         }
+
+        // An update: a count the document held and lost was cleared, and travels as null; one it
+        // never held, and every key whose writer keeps a null (description, target, …), stays as before.
+        const previous = { ...variants[0] } as unknown as IValues;
+        const values = { _hid: hid, bundle: bundleHid, name: 'probe', label: 'Probe', collapseVisibleBefore: 0 } as unknown as ITimeline;
+        const update = configParams(timelineDescriptor, values, SAFETY_BUNDLE, previous);
+        expect(Object.entries(update)).toEqual(Object.entries(timelineParamsSinceB3c(values, SAFETY_BUNDLE, previous)));
+        expect(update).toMatchObject({ pageSize: null, collapseThreshold: null, collapseVisibleBefore: 0, collapseVisibleAfter: null });
+        expect([update.description, update.target, update.sources, update.actions]).toEqual([undefined, undefined, undefined, undefined]);
+        const neverHeld = configParams(timelineDescriptor, values, SAFETY_BUNDLE, { ...previous, pageSize: undefined } as IValues);
+        expect(Object.entries(neverHeld).filter(([key]) => key === 'pageSize')).toEqual([['pageSize', undefined]]);
+    });
+
+
+    // B3c (gap G1/S5): the counts of a timeline. 0 is a valid count, so a create writes every value
+    // but a cleared one (null or ""), which it never writes as null; an update deletes the key for a
+    // cleared value, so the schema default applies again; a value not sent leaves the key alone.
+    // Both sides — the generic operations with the production descriptor, and the legacy functions
+    // — are held to it over every shape, on a create, over a stored count and over a document
+    // without one, with the change kinds before and after.
+    describe('B3c: the counts of a timeline over the whole value matrix', () => {
+        const c = CASES[0];
+        const NOT_SENT = new Set(['absent', 'undefined']);
+        const CLEARED = new Set(['null', '""']);
+        /** Shapes the shared change detection takes for a cleared value: unchanged over an absent key, though the writer writes [] and {}. */
+        const DETECTOR_CLEARED = new Set(['null', '""', '[]', '{}']);
+        const bundle = { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE };
+
+        async function ensureOn(side: Side, seed: TreeFiles, key: string, params: IMigrationOperationParams): Promise<string> {
+            const root = twins.root(side);
+            await Fs.promises.rm(root, { recursive: true, force: true });
+            await Fs.promises.mkdir(root, { recursive: true });
+            await writeTree(root, seed);
+            const ctx = { configurationsPath: root, fileAdapter: FileAdapter.getInstance() };
+            const before = await runStep(ctx, c.pair, side, { kind: 'changeKind', params });
+            const result = await runStep(ctx, c.pair, side, { kind: 'ensure', params });
+            const after = await runStep(ctx, c.pair, side, { kind: 'changeKind', params });
+            const document = yaml.load(await Fs.promises.readFile(Path.join(root, ownFile(c)), 'utf-8')) as Values;
+            return `${before} · ${result} · ${after} · ${key in document ? `${key}: ${JSON.stringify(document[key])}` : 'no key'}`;
+        }
+
+        it.each([...TIMELINE_COUNT_KEYS])('%s', async (key) => {
+            const actual: Array<string> = [];
+            const expected: Array<string> = [];
+            const seeds: Array<[string, TreeFiles]> = [
+                ['create', bundle],
+                ['update of a stored 7', { ...bundle, [ownFile(c)]: yaml.dump(stored(c, { [key]: 7 })) }],
+                ['update without the key', { ...bundle, [ownFile(c)]: yaml.dump(stored(c, {})) }],
+            ];
+            for (const side of ['legacy', 'generic'] as const) {
+                for (const [seedTitle, seed] of seeds) {
+                    for (const [shapeTitle, shape] of SHAPES) {
+                        const params = withShape(c, { ...IDENTITY, _hid: hidOf(c, c.doc) }, key, shape, false);
+                        const sent = !NOT_SENT.has(shapeTitle);
+                        const cleared = CLEARED.has(shapeTitle);
+                        const written = `${key}: ${JSON.stringify(params[key])}`;
+                        let outcome: string;
+                        if (seedTitle === 'create') {
+                            outcome = `kind create · ensure ok · kind unchanged · ${sent && !cleared ? written : 'no key'}`;
+                        } else if (seedTitle === 'update of a stored 7') {
+                            outcome = `kind ${sent ? 'update' : 'unchanged'} · ensure ok · kind unchanged · ${!sent ? `${key}: 7` : cleared ? 'no key' : written}`;
+                        } else {
+                            outcome = `kind ${sent && !DETECTOR_CLEARED.has(shapeTitle) ? 'update' : 'unchanged'} · ensure ok · kind unchanged · ${sent && !cleared ? written : 'no key'}`;
+                        }
+                        const cellTitle = `${side} ${seedTitle}, ${key}=${shapeTitle}: `;
+                        expected.push(cellTitle + outcome);
+                        actual.push(cellTitle + await ensureOn(side, seed, key, params));
+                    }
+                }
+            }
+            expect(actual).toEqual(expected);
+        });
     });
 });
