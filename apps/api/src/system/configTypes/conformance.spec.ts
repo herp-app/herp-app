@@ -1,0 +1,142 @@
+import { jest } from '@jest/globals';
+import TestSetup from '../../../test/TestSetup.js';
+import { SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { resolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
+import type { IValues } from '../fields/BaseCollection.js';
+import { ValidationMode } from '../schemas/ISchema.js';
+import SchemaService from '../schemas/SchemaService.js';
+import Resolver from '../resolver/Resolver.js';
+import ConfigTypeRegistry from './ConfigTypeRegistry.js';
+import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
+import type { IConfigTypeDescriptor } from './defineConfigType.js';
+
+/**
+ * @file Conformance of the registered config types (design 2.12), checked for every descriptor
+ * ConfigTypeRegistry.list() holds — the built-in ones, and probes to prove the checks bite: a
+ * resolvable type (`linkable` true or "server") resolves a fixture hid through its runtime (mocked)
+ * to an instance of its registered schema class, misses with its resolver noun, and is handed out by
+ * `resolve` only when linkable true; a type that is not linkable never asks its runtime. A newly
+ * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it.
+ */
+
+/** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
+const RESOLVABLE_FIXTURES: Record<string, IValues> = {
+    timeline: {
+        _hid: fixtureHid('Timeline', 'timeline'), type: 'timeline', bundle: SAFETY_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed',
+        target: fixtureHid('Entity', 'entity'), sources: { versions: true },
+    },
+};
+
+/** The hex of a hid no fixture document has: a miss of every type. */
+const MISSING_HEX = '6ae0c03e3299723f0d0835d3';
+
+
+/** Every conformance check of one registered descriptor; restores what it mocks. */
+async function expectConforms(descriptor: IConfigTypeDescriptor): Promise<void> {
+    const registry = ConfigTypeRegistry.getInstance();
+    const runtime = await registry.runtimeOf(descriptor.type);
+    const missing = `${descriptor.prefix}.${MISSING_HEX}`;
+
+    if (descriptor.linkable === false) {
+        const getById = jest.spyOn(runtime, 'getById');
+        try {
+            await Resolver.resolveServer('BaseCollection', missing).catch(() => undefined);
+            expect([descriptor.type, getById.mock.calls]).toEqual([descriptor.type, []]);
+        } finally {
+            getById.mockRestore();
+        }
+        return;
+    }
+
+    const fixture = RESOLVABLE_FIXTURES[descriptor.type];
+    if (!fixture) {
+        throw new Error(`"${descriptor.type}" is resolvable but RESOLVABLE_FIXTURES holds no document of it`);
+    }
+    const hid = String(fixture._hid);
+    expect([descriptor.type, hid.split('.')[0]]).toEqual([descriptor.type, descriptor.prefix]);
+
+    const schemaClass = registry.schemaClassOf(descriptor.type);
+    const schema = SchemaService.getInstance().getSchemaGeneric(descriptor.type);
+    if (!schemaClass || !schema) {
+        throw new Error(`"${descriptor.type}" has no schema after loadRuntime`);
+    }
+    expect(schema).toBeInstanceOf(schemaClass);
+    const document = schema.build(fixture, undefined, { validationMode: ValidationMode.read });
+
+    const getById = jest.spyOn(runtime, 'getById').mockImplementation((asked) => (asked === hid ? document : undefined));
+    try {
+        const resolved = await Resolver.resolveServer('BaseCollection', hid);
+        expect(resolved).toBe(document);
+        expect(resolved.schema).toBeInstanceOf(schemaClass);
+        expect(resolved.schema.name).toBe(descriptor.prefix);
+        await expect(Resolver.resolveServer('BaseCollection', missing)).rejects.toThrow(`Resolver: ${descriptor.resolverNoun} ${missing} could not be resolved`);
+
+        Resolver.clearCache();
+        if (descriptor.linkable === true) {
+            expect(await Resolver.resolve('BaseCollection', hid)).toBe(document);
+        } else {
+            await expect(Resolver.resolve('BaseCollection', hid)).rejects.toThrow(`Resolver: unknown type prefix "${descriptor.prefix}" for hid "${hid}"`);
+        }
+    } finally {
+        getById.mockRestore();
+        Resolver.clearCache();
+    }
+}
+
+
+describe('config type conformance — resolution of every registered type (design 2.12)', () => {
+
+    const test = new TestSetup();
+    const registry = ConfigTypeRegistry.getInstance();
+
+    beforeAll(async () => {
+        await test.beforeAll();
+    });
+
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+    afterEach(() => {
+        registry.resetForTests();
+        Resolver.clearCache();
+    });
+
+
+    it('every built-in type conforms', async () => {
+        expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
+        for (const descriptor of registry.list()) {
+            await expectConforms(descriptor);
+        }
+    });
+
+    it.each([
+        { linkable: true as const, cache: true },
+        { linkable: true as const, cache: false },
+        { linkable: 'server' as const, cache: true },
+        { linkable: 'server' as const, cache: false },
+        { linkable: false as const, cache: true },
+    ])('a probe conforms: Timeline as linkable $linkable, cache $cache', async ({ linkable, cache }) => {
+        registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable, cache })]);
+        await registry.loadRuntime();
+
+        for (const descriptor of registry.list()) {
+            await expectConforms(descriptor);
+        }
+        expect(registry.list()).toHaveLength(1);
+    });
+
+    it('a resolvable type without a fixture document fails the check', async () => {
+        registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable: true })]);
+        await registry.loadRuntime();
+        const saved = RESOLVABLE_FIXTURES.timeline;
+        delete RESOLVABLE_FIXTURES.timeline;
+
+        try {
+            await expect(expectConforms(registry.list()[0])).rejects.toThrow('"timeline" is resolvable but RESOLVABLE_FIXTURES holds no document of it');
+        } finally {
+            RESOLVABLE_FIXTURES.timeline = saved;
+        }
+    });
+});

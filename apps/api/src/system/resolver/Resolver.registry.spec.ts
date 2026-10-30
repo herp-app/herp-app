@@ -1,0 +1,342 @@
+import { jest } from '@jest/globals';
+import TestSetup from '../../../test/TestSetup.js';
+import { SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { resolutionProbe, type IResolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+import type { IConfigTypeDescriptor } from '../configTypes/defineConfigType.js';
+import type BaseCollection from '../fields/BaseCollection.js';
+import type { IValues } from '../fields/BaseCollection.js';
+import Schema from '../schemas/Schema.js';
+import SchemaService from '../schemas/SchemaService.js';
+import { ValidationMode } from '../schemas/ISchema.js';
+import { populateByLevel } from '../schemas/SchemaUtils.js';
+import ViewService from '../views/ViewService.js';
+import Resolver from './Resolver.js';
+
+/**
+ * @file The Resolver with config types registered in ConfigTypeRegistry (BC plan step 2, B2b),
+ * proven with probe descriptors registered inside a test and removed with `resetForTests`: a
+ * registered resolvable type is resolved through its runtime before the per-type switch (in any
+ * letter case, as the switch matches), a miss names the descriptor's resolver noun, `cache: false`
+ * reads the owner every time and primes nothing; a `"server"` type is refused by `resolve` exactly
+ * like an unknown prefix — so `resolveOptional`, `BaseCollection.resolve` and populate keep the
+ * hid — and admitted only by `resolveServer`, its plain-value primes refused; a registered type
+ * that is not linkable keeps the switch. The empty registry's dispatch is the safety net's
+ * (`__safety__/resolverDispatch.spec.ts`).
+ */
+
+const TIMELINE = fixtureHid('Timeline', 'timeline');
+const OTHER_TIMELINE = fixtureHid('Timeline', 'timelineSibling');
+const VIEW = fixtureHid('View', 'viewDoc');
+const ENTITY = fixtureHid('Entity', 'entity');
+
+const TIMELINE_VALUES: IValues = {
+    _hid: TIMELINE, type: 'timeline', bundle: SAFETY_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed', target: ENTITY,
+};
+
+/** The stored document as the owner would answer it: built through the registered schema. */
+function stored(values: IValues): BaseCollection {
+    const schema = SchemaService.getInstance().getSchemaGeneric(String(values.type));
+    if (!schema) {
+        throw new Error(`no schema for ${String(values.type)}`);
+    }
+    return schema.build(values, undefined, { validationMode: ValidationMode.read });
+}
+
+/** A stand-in for the owner's instance — the Resolver hands it back untouched. */
+function fake<T = BaseCollection>(hid: string): T {
+    return { fakeOf: hid } as unknown as T;
+}
+
+describe('Resolver with registered config types (B2b)', () => {
+
+    const test = new TestSetup();
+    const registry = ConfigTypeRegistry.getInstance();
+    const spies: Array<{ mockRestore: () => void }> = [];
+
+    /** Register one probe, its schema loaded; `getById` answers the timeline fixture by default. */
+    async function register(base: IConfigTypeDescriptor, probe: Partial<IResolutionProbe> & Pick<IResolutionProbe, 'linkable'>): Promise<void> {
+        registry.resetForTests([resolutionProbe(base, probe)]);
+        await registry.loadRuntime();
+    }
+
+    function lookup(answer: (hid: string) => BaseCollection | undefined) {
+        return jest.fn((hid: string) => answer(hid));
+    }
+
+    beforeAll(async () => {
+        await test.beforeAll();
+    });
+
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+    beforeEach(() => {
+        Resolver.clearCache();
+    });
+
+    afterEach(() => {
+        registry.resetForTests();
+        Resolver.clearCache();
+        for (const spy of spies.splice(0)) {
+            spy.mockRestore();
+        }
+    });
+
+
+    describe('linkable true', () => {
+
+        it('resolves through the registered runtime before the switch, and caches the answer', async () => {
+            const getById = lookup((hid) => fake(hid));
+            const legacy = jest.spyOn(ViewService.getInstance(), 'getViewById');
+            spies.push(legacy);
+            await register(viewDescriptor, { linkable: true, getById });
+
+            const first = await Resolver.resolve('View', VIEW);
+            const second = await Resolver.resolve('View', VIEW);
+
+            expect(first).toEqual(fake(VIEW));
+            expect(second === first).toBe(true);
+            expect(getById.mock.calls).toEqual([[VIEW]]);
+            expect(legacy).not.toHaveBeenCalled();
+        });
+
+        it('matches a registered prefix in any letter case, as the switch does, and hands the hid on as given', async () => {
+            const getById = lookup((hid) => fake(hid));
+            await register(viewDescriptor, { linkable: true, getById });
+            const lower = VIEW.replace('View.', 'view.');
+            const upper = VIEW.replace('View.', 'VIEW.');
+
+            expect(await Resolver.resolve('View', lower)).toEqual(fake(lower));
+            expect(await Resolver.resolve('View', upper)).toEqual(fake(upper));
+            expect(getById.mock.calls).toEqual([[lower], [upper]]);
+        });
+
+        it('a hid the owner does not know is "<type> … could not be resolved", like the switch, and is not cached', async () => {
+            const getById = lookup(() => undefined);
+            await register(viewDescriptor, { linkable: true, getById });
+
+            await expect(Resolver.resolve('View', VIEW)).rejects.toThrow(`Resolver: view ${VIEW} could not be resolved`);
+            expect(await Resolver.resolveOptional('View', VIEW)).toBeUndefined();
+            expect(getById).toHaveBeenCalledTimes(2);
+        });
+
+        it('names the descriptor\'s resolver noun in that error', async () => {
+            await register(timelineDescriptor, { linkable: true, resolverNoun: 'feed', getById: lookup(() => undefined) });
+
+            await expect(Resolver.resolve('BaseCollection', TIMELINE)).rejects.toThrow(`Resolver: feed ${TIMELINE} could not be resolved`);
+        });
+
+        it('builds a primed plain value through the registered schema (no runtime asked), as for every cached type', async () => {
+            const getById = lookup(() => undefined);
+            await register(timelineDescriptor, { linkable: true, getById });
+
+            await Resolver.primeCache(TIMELINE, TIMELINE_VALUES);
+            const timeline = await Resolver.resolve('BaseCollection', TIMELINE);
+
+            expect(timeline.schema === SchemaService.getInstance().getSchema('timeline')).toBe(true);
+            expect(timeline.values.name).toBe('parcelFeed');
+            expect(getById).not.toHaveBeenCalled();
+        });
+
+        it('populate puts the resolved document into the output', async () => {
+            await register(timelineDescriptor, { linkable: true, getById: lookup((hid) => (hid === TIMELINE ? stored(TIMELINE_VALUES) : undefined)) });
+
+            const output = await populateByLevel({ maxLevel: 1, data: holderOf(TIMELINE) });
+
+            expect(output.feed).toMatchObject({ _hid: TIMELINE, name: 'parcelFeed' });
+        });
+    });
+
+
+    describe('cache', () => {
+
+        it('cache false: every resolve reads the owner, nothing is kept', async () => {
+            const getById = lookup((hid) => fake(hid));
+            await register(timelineDescriptor, { linkable: true, cache: false, getById });
+
+            const first = await Resolver.resolve('BaseCollection', TIMELINE);
+            const second = await Resolver.resolve('BaseCollection', TIMELINE);
+
+            expect(first).toEqual(fake(TIMELINE));
+            expect(second === first).toBe(false);
+            expect(getById).toHaveBeenCalledTimes(2);
+        });
+
+        it('cache false: neither a built instance nor plain values are primed', async () => {
+            const getById = lookup((hid) => fake(hid));
+            await register(timelineDescriptor, { linkable: true, cache: false, getById });
+
+            await Resolver.primeCache(TIMELINE, stored(TIMELINE_VALUES));
+            Resolver.primeRaw(OTHER_TIMELINE, { ...TIMELINE_VALUES, _hid: OTHER_TIMELINE });
+
+            expect(await Resolver.resolve('BaseCollection', TIMELINE)).toEqual(fake(TIMELINE));
+            expect(await Resolver.resolve('BaseCollection', OTHER_TIMELINE)).toEqual(fake(OTHER_TIMELINE));
+            expect(getById.mock.calls).toEqual([[TIMELINE], [OTHER_TIMELINE]]);
+        });
+
+        it('cache false holds for a hid in any letter case, as the type is matched', async () => {
+            const getById = lookup((hid) => fake(hid));
+            await register(timelineDescriptor, { linkable: true, cache: false, getById });
+            const lower = TIMELINE.replace('Timeline.', 'timeline.');
+
+            await Resolver.primeCache(lower, stored(TIMELINE_VALUES));
+            await Resolver.resolve('BaseCollection', lower);
+            await Resolver.resolve('BaseCollection', lower);
+
+            expect(getById.mock.calls).toEqual([[lower], [lower]]);
+        });
+
+        it('cache true: a built instance primed by server code is answered from the cache', async () => {
+            const getById = lookup((hid) => fake(hid));
+            await register(timelineDescriptor, { linkable: true, cache: true, getById });
+            const primed = stored(TIMELINE_VALUES);
+
+            await Resolver.primeCache(TIMELINE, primed);
+
+            expect(await Resolver.resolve('BaseCollection', TIMELINE)).toBe(primed);
+            expect(getById).not.toHaveBeenCalled();
+        });
+    });
+
+
+    describe('linkable "server"', () => {
+
+        it('resolve refuses it exactly like an unknown prefix, in any letter case, without asking the owner', async () => {
+            const getById = lookup((hid) => fake(hid));
+            await register(timelineDescriptor, { linkable: 'server', getById });
+            const lower = TIMELINE.replace('Timeline.', 'timeline.');
+
+            await expect(Resolver.resolve('BaseCollection', TIMELINE)).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${TIMELINE}"`);
+            await expect(Resolver.resolve('BaseCollection', lower)).rejects.toThrow(`Resolver: unknown type prefix "timeline" for hid "${lower}"`);
+            expect(await Resolver.resolveOptional('BaseCollection', TIMELINE)).toBeUndefined();
+            expect(getById).not.toHaveBeenCalled();
+        });
+
+        it('the refusal is the unknown-prefix error character for character', async () => {
+            await register(timelineDescriptor, { linkable: 'server', getById: lookup((hid) => fake(hid)) });
+            const refused = await messageOf(Resolver.resolve('BaseCollection', TIMELINE));
+            registry.resetForTests();
+            const unknown = await messageOf(Resolver.resolve('BaseCollection', TIMELINE));
+
+            expect(refused).toBe(unknown);
+            expect(refused).toBe(`Resolver: unknown type prefix "Timeline" for hid "${TIMELINE}"`);
+        });
+
+        it('resolveServer is the way in: it reads the owner, and resolve still refuses what it cached', async () => {
+            const getById = lookup((hid) => (hid === TIMELINE ? fake(hid) : undefined));
+            await register(timelineDescriptor, { linkable: 'server', cache: true, getById });
+
+            const first = await Resolver.resolveServer('BaseCollection', TIMELINE);
+            const second = await Resolver.resolveServer('BaseCollection', TIMELINE);
+
+            expect(first).toEqual(fake(TIMELINE));
+            expect(second === first).toBe(true);
+            expect(getById).toHaveBeenCalledTimes(1);
+            await expect(Resolver.resolve('BaseCollection', TIMELINE)).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${TIMELINE}"`);
+            await expect(Resolver.resolveServer('BaseCollection', OTHER_TIMELINE)).rejects.toThrow(`Resolver: timeline ${OTHER_TIMELINE} could not be resolved`);
+        });
+
+        it('resolveServer resolves every other hid as resolve does', async () => {
+            const getById = jest.spyOn(ViewService.getInstance(), 'getViewById').mockImplementation((hid) => fake(hid));
+            spies.push(getById);
+            await register(timelineDescriptor, { linkable: 'server', getById: lookup(() => undefined) });
+
+            expect(await Resolver.resolveServer('View', VIEW)).toEqual(fake(VIEW));
+            await expect(Resolver.resolveServer('BaseCollection', `Nothing.${VIEW.split('.')[1]}`)).rejects.toThrow('Resolver: unknown type prefix "Nothing"');
+            expect(getById.mock.calls).toEqual([[VIEW]]);
+        });
+
+        it('refuses plain-value primes — by hid or by schema name — so a forged document never stands in for the stored one', async () => {
+            const getById = lookup((hid) => (hid === TIMELINE ? stored(TIMELINE_VALUES) : undefined));
+            await register(timelineDescriptor, { linkable: 'server', cache: true, getById });
+            const forged = { ...TIMELINE_VALUES, label: 'Forged' };
+            const foreign = `Foreign.${VIEW.split('.')[1]}`;
+
+            Resolver.primeRaw(TIMELINE, forged);
+            await Resolver.primeCache(TIMELINE, forged);
+            await Resolver.primeCache(foreign, { ...forged, _hid: foreign }, 'Timeline');
+
+            expect((await Resolver.resolveServer('BaseCollection', TIMELINE)).values.label).toBe('Parcel feed');
+            expect(getById).toHaveBeenCalledTimes(1);
+            await expect(Resolver.resolveServer('BaseCollection', foreign)).rejects.toThrow('Resolver: unknown type prefix "Foreign"');
+        });
+
+        it('a built instance primed by server code reaches resolveServer, never resolve', async () => {
+            const getById = lookup(() => undefined);
+            await register(timelineDescriptor, { linkable: 'server', cache: true, getById });
+            const primed = stored(TIMELINE_VALUES);
+
+            await Resolver.primeCache(TIMELINE, primed);
+
+            expect(await Resolver.resolveServer('BaseCollection', TIMELINE)).toBe(primed);
+            await expect(Resolver.resolve('BaseCollection', TIMELINE)).rejects.toThrow('Resolver: unknown type prefix "Timeline"');
+        });
+
+        it('populate and BaseCollection.resolve keep the hid as for an unknown prefix', async () => {
+            const getById = lookup((hid) => (hid === TIMELINE ? stored(TIMELINE_VALUES) : undefined));
+            await register(timelineDescriptor, { linkable: 'server', getById });
+            const holder = holderOf(TIMELINE);
+
+            const output = await populateByLevel({ maxLevel: 1, data: holder });
+
+            expect(output.feed).toBe(TIMELINE);
+            await expect(holder.resolve('feed')).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${TIMELINE}"`);
+            expect(getById).not.toHaveBeenCalled();
+        });
+    });
+
+
+    describe('linkable false', () => {
+
+        it('a registered type that is not linkable keeps the switch: Timeline has no case', async () => {
+            const getById = lookup((hid) => fake(hid));
+            await register(timelineDescriptor, { linkable: false, getById });
+
+            await expect(Resolver.resolve('BaseCollection', TIMELINE)).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${TIMELINE}"`);
+            await expect(Resolver.resolveServer('BaseCollection', TIMELINE)).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${TIMELINE}"`);
+            expect(getById).not.toHaveBeenCalled();
+        });
+
+        it('… and a type the switch knows still resolves through its owner, never the registered runtime', async () => {
+            const getById = lookup((hid) => fake(`probe ${hid}`));
+            const legacy = jest.spyOn(ViewService.getInstance(), 'getViewById').mockImplementation((hid) => fake(hid));
+            spies.push(legacy);
+            await register(viewDescriptor, { linkable: false, getById });
+
+            expect(await Resolver.resolve('View', VIEW)).toEqual(fake(VIEW));
+            expect(legacy.mock.calls).toEqual([[VIEW]]);
+            expect(getById).not.toHaveBeenCalled();
+        });
+
+        it('populate keeps the hid', async () => {
+            await register(timelineDescriptor, { linkable: false, getById: lookup((hid) => stored({ ...TIMELINE_VALUES, _hid: hid })) });
+
+            const output = await populateByLevel({ maxLevel: 1, data: holderOf(TIMELINE) });
+
+            expect(output.feed).toBe(TIMELINE);
+        });
+    });
+});
+
+
+/** The message a rejected resolution carries; '' when it resolves. */
+async function messageOf(resolution: Promise<unknown>): Promise<string> {
+    try {
+        await resolution;
+        return '';
+    } catch (error) {
+        return (error as Error).message;
+    }
+}
+
+
+/** A document with one reference to a timeline (`feed`), the shape of a layout slot's `timelineReference`. */
+function holderOf(timeline: string): BaseCollection {
+    const schema = new Schema('BaseCollection').load({
+        feed: { type: 'field', fieldType: 'reference', bundle: SAFETY_BUNDLE_HID, name: 'feed', label: 'Feed', reference: { type: 'Timeline' } },
+    });
+    return schema.build({ feed: timeline });
+}

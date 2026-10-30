@@ -48,12 +48,18 @@ import type Dashboard from "../dashboards/Dashboard.js";
 import type User from "../user/User.js";
 import type ContentSchema from "../content/ContentSchema.js";
 import type { IUser } from "herp-types";
+import type { IConfigTypeDescriptor } from "../configTypes/defineConfigType.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { ValidationMode } from "../schemas/ISchema.js";
 import { namesGuardedType } from "../permissions/guardedTypes.js";
 
 /**
  * @file The Resolver: turns a hid into its populated BaseCollection through the service that owns
- * the type, and caches the result per hid until a write invalidates it.
+ * the type, and caches the result per hid until a write invalidates it. A config type registered
+ * in ConfigTypeRegistry is resolved through its descriptor first (its runtime, its cache flag, its
+ * "could not be resolved" noun); a `"server"` type only through `resolveServer` — `resolve` refuses
+ * it like an unknown prefix, so a populate or a menu link keeps its hid. Every other prefix keeps
+ * the per-type switch.
  */
 
 /**
@@ -90,11 +96,39 @@ export interface ResolverOutputs {
  * request may embed a populated `{_hid, …}` of any type in a payload or a filter, and the
  * reference fields stage such an object for the next `resolve` (`primeRaw`, `primeCache` with
  * plain values) — a forged role staged that way would answer `User.getRoles()` for every real
- * holder of that role until its hid is invalidated. Built instances primed by server code are not
- * affected.
+ * holder of that role until its hid is invalidated. The config types resolvable by server code
+ * only (`isServerOnlyType`) are kept out the same way. Built instances primed by server code are
+ * not affected.
  */
 function isAuthoritativeSystemType(hid: string, schemaName?: string): boolean {
-    return namesGuardedType(hid) || (schemaName !== undefined && namesGuardedType(schemaName));
+    return namesGuardedType(hid) || (schemaName !== undefined && namesGuardedType(schemaName))
+        || isServerOnlyType(hid) || (schemaName !== undefined && isServerOnlyType(schemaName));
+}
+
+
+/**
+ * The registered config type a hid (or a schema name) belongs to, matched like the switch below:
+ * a plain prefix in any letter case, a family member as written.
+ */
+function registeredTypeOf(hidOrType: string): IConfigTypeDescriptor | undefined {
+    return ConfigTypeRegistry.getInstance().byPrefixIgnoringCase(hidOrType);
+}
+
+
+/**
+ * Whether a hid names a config type that is resolvable by server code only (`linkable: "server"`):
+ * its documents are read from their owner alone — never handed out by `resolve`, so never
+ * populated into an output, and never staged from a request's plain values, so a forged
+ * `{_hid, …}` in a payload can never stand in for the stored document.
+ */
+function isServerOnlyType(hidOrType: string): boolean {
+    return registeredTypeOf(hidOrType)?.linkable === "server";
+}
+
+
+/** The error of a hid no resolvable type owns — also the answer `resolve` gives a `"server"` type. */
+function unknownTypePrefix(prefix: string, id: string): Error {
+    return new Error(`Resolver: unknown type prefix "${prefix}" for hid "${id}"`);
 }
 
 
@@ -224,12 +258,14 @@ class ResolverImpl {
      * so the next `resolve(hid)` builds it instead of hitting the app. The
      * synchronous counterpart to `primeCache` for `validate`, which can't await.
      * Users, roles, api keys, device sessions and tenants are never staged from such a value:
-     * their next `resolve` reads the database (see `isAuthoritativeSystemType`).
+     * their next `resolve` reads the database (see `isAuthoritativeSystemType`). Nor is a
+     * registered config type the Resolver does not cache (`cache: false`).
      */
     public primeRaw(hid: string, raw: IValues, schemaName?: string): void {
         const id = String(hid);
         if (this._cache.has(id)) return;
         if (isAuthoritativeSystemType(id, schemaName)) return;
+        if (!this._isCacheable(id)) return;
         this._pendingRaw.set(id, { raw, schemaName });
     }
 
@@ -265,12 +301,34 @@ class ResolverImpl {
 
     /**
      * Resolve a hid to its populated BaseCollection. Throws if the
-     * reference can't be found in the source app.
+     * reference can't be found in the source app, and for a config type
+     * resolvable by server code only (`linkable: "server"`), exactly as
+     * for an unknown prefix: every caller that keeps the hid on a miss
+     * (populate, menu links, `BaseCollection.resolve`) keeps it for those.
      */
     public async resolve<T extends keyof ResolverOutputs>(type: T, hid: Hid<T> | string): Promise<ResolverOutputs[T]["value"]> {
-        await this._ensureListener();
         const id = String(hid);
-        const cached = this._cache.get(id);
+        const typePrefix = id.split(".")[0];
+        if (isServerOnlyType(typePrefix)) throw unknownTypePrefix(typePrefix, id);
+        return this._resolve(type, id);
+    }
+
+
+    /**
+     * `resolve` for server code that reads a config type resolvable by server code only
+     * (`linkable: "server"`) — the only way to one. What it answers must not reach an output
+     * unchecked. Every other hid resolves exactly as through `resolve`.
+     */
+    public async resolveServer<T extends keyof ResolverOutputs>(type: T, hid: Hid<T> | string): Promise<ResolverOutputs[T]["value"]> {
+        return this._resolve(type, String(hid));
+    }
+
+
+    private async _resolve<T extends keyof ResolverOutputs>(type: T, id: string): Promise<ResolverOutputs[T]["value"]> {
+        await this._ensureListener();
+        // A registered type with `cache: false` is read from its owner every time (design C5).
+        const cacheable = this._isCacheable(id);
+        const cached = cacheable ? this._cache.get(id) : undefined;
         if (cached) return cached as ResolverOutputs[T]["value"];
         // Every path below awaits before it caches; see `_versions`.
         const snapshot = this._snapshot(id);
@@ -320,8 +378,14 @@ class ResolverImpl {
             loaded = new UserModule.default(loaded.values as IUser, schema);
         }
 
-        if (this._isCurrent(id, snapshot)) this._cache.set(id, loaded);
+        if (cacheable && this._isCurrent(id, snapshot)) this._cache.set(id, loaded);
         return loaded as ResolverOutputs[T]["value"];
+    }
+
+
+    /** Whether resolved documents of the hid's type are cached: false only for a registered type with `cache: false`. */
+    private _isCacheable(id: string): boolean {
+        return registeredTypeOf(id)?.cache !== false;
     }
 
 
@@ -350,11 +414,13 @@ class ResolverImpl {
      * produce a real instance. Plain values of users, roles, api keys,
      * device sessions and tenants are ignored: they may come from a
      * request (see `isAuthoritativeSystemType`). A built instance is
-     * server-made and is cached for every type.
+     * server-made and is cached for every type the Resolver caches —
+     * not for a registered config type with `cache: false`.
      */
     public async primeCache(hid: string, raw: BaseCollection | IValues, schemaName?: string): Promise<void> {
         const id = String(hid);
         if (this._cache.has(id)) return;
+        if (!this._isCacheable(id)) return;
 
         if (raw && typeof (raw as BaseCollection).cloneValues === "function") {
             this._cache.set(id, raw as BaseCollection);
@@ -381,6 +447,12 @@ class ResolverImpl {
 
 
     private async _resolveByPrefix(prefix: string, id: string): Promise<BaseCollection> {
+        const registered = registeredTypeOf(prefix);
+        if (registered && registered.linkable !== false) {
+            const loaded = await (await ConfigTypeRegistry.getInstance().runtimeOf(registered.type)).getById(id);
+            if (!loaded) throw new Error(`Resolver: ${registered.resolverNoun} ${id} could not be resolved`);
+            return loaded;
+        }
         switch (prefix.toLowerCase()) {
             case "entity": {
                 const EntityService = await import("../entities/EntityService.js");
@@ -479,7 +551,7 @@ class ResolverImpl {
                 return u as unknown as BaseCollection;
             }
             default:
-                throw new Error(`Resolver: unknown type prefix "${prefix}" for hid "${id}"`);
+                throw unknownTypePrefix(prefix, id);
         }
     }
 }

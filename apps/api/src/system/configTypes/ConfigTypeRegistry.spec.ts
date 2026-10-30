@@ -13,9 +13,9 @@ import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './
 /**
  * @file The config type registry: empty in Phase B's core package (every central place keeps its
  * legacy path), and with probe descriptors registered — lookup by type and by hid prefix (prefix
- * families included), the migration actions it claims, designer params, lazy schema and runtime
- * loading, linkable and cache per hid, resolution only of resolvable types, capture entries in
- * order, the DAO store of a dao type, and `resetForTests`.
+ * families included, and for the Resolver in any letter case), the migration actions it claims,
+ * designer params, lazy schema and runtime loading, linkable and cache per hid, resolution only of
+ * resolvable types, capture entries in order, the DAO store of a dao type, and `resetForTests`.
  */
 
 const HEX = '6ae0c03022deadc225d9a689';
@@ -70,6 +70,23 @@ describe('ConfigTypeRegistry', () => {
         expect(() => registry.register(timelineDescriptor)).toThrow('config type "timeline" is registered twice');
         const samePrefix = { ...viewDescriptor, type: 'feed', prefix: 'Timeline' } as IConfigTypeDescriptor;
         expect(() => registry.register(samePrefix)).toThrow('hid prefix "Timeline" is registered twice');
+        const sameInAnotherCase = { ...viewDescriptor, type: 'feed', prefix: 'TIMELINE' } as IConfigTypeDescriptor;
+        expect(() => registry.register(sameInAnotherCase)).toThrow('hid prefix "TIMELINE" is registered twice');
+    });
+
+    it('finds a plain prefix in any letter case for the Resolver, a family member only as written', () => {
+        registry.resetForTests([timelineDescriptor, layoutEmbeddedDescriptor, fieldFamily]);
+        expect(registry.byPrefixIgnoringCase(`Timeline.${HEX}`)).toBe(timelineDescriptor);
+        expect(registry.byPrefixIgnoringCase(`timeline.${HEX}`)).toBe(timelineDescriptor);
+        expect(registry.byPrefixIgnoringCase('LAYOUTEMBEDDED')).toBe(layoutEmbeddedDescriptor);
+        expect(registry.byPrefixIgnoringCase(`Field__string.${HEX}`)).toBe(fieldFamily);
+        expect(registry.byPrefixIgnoringCase(`field.${HEX}`)).toBe(fieldFamily);
+        expect(registry.byPrefixIgnoringCase(`field__string.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefixIgnoringCase(`FIELD__string.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefix(`timeline.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefixIgnoringCase(`View.${HEX}`)).toBeUndefined();
+        registry.resetForTests();
+        expect(registry.byPrefixIgnoringCase(`timeline.${HEX}`)).toBeUndefined();
     });
 
     it('finds a type by name, by hid and by prefix — a prefix family by any member', () => {

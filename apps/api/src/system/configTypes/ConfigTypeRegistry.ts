@@ -36,6 +36,8 @@ class ConfigTypeRegistry {
 
     private _byType = new Map<string, IConfigTypeDescriptor>();
     private _byPrefix = new Map<string, IConfigTypeDescriptor>();
+    /** The same, keyed by the lower-cased prefix (`byPrefixIgnoringCase`). */
+    private _byLowerPrefix = new Map<string, IConfigTypeDescriptor>();
     private _schemas = new Map<string, new () => SchemaBase>();
     private _runtimes = new Map<string, Promise<IConfigTypeRuntime>>();
     private _stores = new Map<string, DaoConfigStore>();
@@ -52,16 +54,17 @@ class ConfigTypeRegistry {
         return ConfigTypeRegistry._instance;
     }
 
-    /** Add a type; a second descriptor for a type or a prefix throws. */
+    /** Add a type; a second descriptor for a type or a prefix (in any letter case) throws. */
     public register(descriptor: IConfigTypeDescriptor): void {
         if (this._byType.has(descriptor.type)) {
             throw new Error(`ConfigTypeRegistry: config type "${descriptor.type}" is registered twice`);
         }
-        if (this._byPrefix.has(descriptor.prefix)) {
+        if (this._byLowerPrefix.has(descriptor.prefix.toLowerCase())) {
             throw new Error(`ConfigTypeRegistry: hid prefix "${descriptor.prefix}" is registered twice`);
         }
         this._byType.set(descriptor.type, descriptor);
         this._byPrefix.set(descriptor.prefix, descriptor);
+        this._byLowerPrefix.set(descriptor.prefix.toLowerCase(), descriptor);
     }
 
     public get(type: string): IConfigTypeDescriptor | undefined {
@@ -81,6 +84,14 @@ class ConfigTypeRegistry {
         }
         const family = this._byPrefix.get(prefix.slice(0, separator));
         return family?.prefixFamily ? family : undefined;
+    }
+
+    /**
+     * `byPrefix` the way the Resolver has always matched hids: a plain prefix in any letter case
+     * (`entity.<hex>` is an Entity), a prefix family's member (`Field__<x>`) only as written.
+     */
+    public byPrefixIgnoringCase(hidOrPrefix: string): IConfigTypeDescriptor | undefined {
+        return this.byPrefix(hidOrPrefix) ?? this._byLowerPrefix.get(prefixOf(hidOrPrefix).toLowerCase());
     }
 
     public list(): ReadonlyArray<IConfigTypeDescriptor> {
@@ -227,6 +238,7 @@ class ConfigTypeRegistry {
     public resetForTests(descriptors: ReadonlyArray<IConfigTypeDescriptor> = BUILT_IN_CONFIG_TYPES): void {
         this._byType.clear();
         this._byPrefix.clear();
+        this._byLowerPrefix.clear();
         this._schemas.clear();
         this._runtimes.clear();
         this._stores.clear();

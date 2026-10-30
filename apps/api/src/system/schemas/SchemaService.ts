@@ -19,7 +19,14 @@ import PermissionSchema from "../permissions/PermissionSchema.js";
 import PersonaSchema from "../personas/PersonaSchema.js";
 import ViewSchema from "../views/ViewSchema.js";
 import WorkflowSchema from "../workflows/WorkflowSchema.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import SchemaBase from "./SchemaBase.js";
+
+/**
+ * @file The schemas of the system's own document types (bundle, menu, permission, …), one instance
+ * per type, created on first use. A config type registered in ConfigTypeRegistry gets the schema
+ * class its descriptor names; every other type keeps the switch below.
+ */
 
 type SchemaRegistry = {
     bundle?: BundleSchema;
@@ -49,6 +56,8 @@ class SchemaService {
     private static instance: SchemaService;
 
     private _registry: SchemaRegistry = {};
+    /** The schema instances of registered config types, by type. */
+    private _registeredSchemas: Map<string, SchemaBase> = new Map();
     private _generics: {[key: string]: SchemaBase} = {};
     
     public static getInstance(): SchemaService {
@@ -98,6 +107,16 @@ class SchemaService {
      */
     public getSchema<T extends keyof SchemaRegistry>(type: T): SchemaRegistry[T] {
         const t = type.charAt(0).toLocaleLowerCase() + type.slice(1);
+        const registered = ConfigTypeRegistry.getInstance().schemaClassOf(t);
+        if (registered) {
+            let schema = this._registeredSchemas.get(t);
+            // A test registers its probes over the same singleton: a changed class gets its own instance.
+            if (schema?.constructor !== registered) {
+                schema = new registered();
+                this._registeredSchemas.set(t, schema);
+            }
+            return schema as SchemaRegistry[T];
+        }
         if (!this._registry[t]) {            
             switch (t) {
                 case "bundle":
