@@ -4,7 +4,18 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import MigrationExecutor from './MigrationExecutor.js';
 import MigrationTracker from './MigrationTracker.js';
 import type MigrationAdapter from './MigrationAdapter.js';
+import type { MigrationOperationHandler } from './MigrationAdapter.js';
+import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
 import type { ConfigChangeKind, IMigration, IMigrationOperationEvent, MigrationAction } from 'herp-types';
+
+/**
+ * @file Tests of MigrationExecutor against an in-memory Mongo: every operation runs through each
+ * adapter that supports it, in registration order; applied and failed migrations are tracked;
+ * progress is reported per operation; classifyOperations says what operations would change. With a
+ * probe descriptor in ConfigTypeRegistry, a registered type's actions go to an adapter's `run`
+ * while everything else keeps the by-name dispatch and its "no implementation" error.
+ */
 
 
 function createMigration(overrides: Partial<IMigration> = {}): IMigration {
@@ -30,7 +41,7 @@ function createMockAdapter(name: string, supportedActions: MigrationAction[]): M
 
     // Add mock implementations for all supported actions
     for (const action of supportedActions) {
-        (adapter as unknown as Record<string, unknown>)[action] = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+        adapter[action] = jest.fn<MigrationOperationHandler>().mockResolvedValue(undefined);
     }
 
     return adapter;
@@ -359,6 +370,220 @@ describe('MigrationExecutor', () => {
             expect(await executor.classifyOperations([
                 { action: 'setDefault', params: { name: 'x', bundle: 'testbundle' } },
             ])).toEqual(['unknown']);
+        });
+    });
+
+
+    describe('registered config types (MigrationAdapter.run)', () => {
+        const registry = ConfigTypeRegistry.getInstance();
+
+        /** Stands in for a registered type: the timeline row, nothing of it loaded by the executor. */
+        const probe = defineConfigType({
+            info: configTypeInfo('timeline'),
+            noun: 'timeline', nounCapitalized: 'Timeline',
+            schema: async () => {
+                throw new Error('the executor never loads a schema');
+            },
+            runtime: async () => ({ getById: () => undefined }),
+            lifecycle: { slot: 'timeline' },
+            persistence: {
+                kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'], keys: [],
+                remove: 'soft', changeKind: 'keys',
+            },
+        });
+
+        type Run = NonNullable<MigrationAdapter['run']>;
+        type RunAdapter = MigrationAdapter & { run: jest.Mock<Run> };
+
+        /** An adapter with `run` that supports `supported` and has a method for each of `methods`. */
+        function createRunAdapter(name: string, supported: MigrationAction[], methods: MigrationAction[] = supported): RunAdapter {
+            const adapter = createMockAdapter(name, methods);
+            return Object.assign(adapter, {
+                supports: (action: MigrationAction) => supported.includes(action),
+                run: jest.fn<Run>().mockResolvedValue(undefined),
+            });
+        }
+
+        const TIMELINE = { name: 'feed', bundle: 'testbundle' };
+
+        afterEach(() => {
+            registry.resetForTests();
+        });
+
+
+        it('keeps the by-name dispatch while the registry is empty, also for an adapter with run', async () => {
+            expect(registry.list()).toEqual([]);
+            const adapter = createRunAdapter('config', ['ensureTimeline', 'removeTimeline']);
+            executor.registerAdapter(adapter);
+
+            await executor.applyOperations([
+                { action: 'ensureTimeline', params: TIMELINE },
+                { action: 'removeTimeline', params: TIMELINE },
+            ]);
+
+            expect(adapter.run).not.toHaveBeenCalled();
+            expect(adapter.ensureTimeline).toHaveBeenCalledWith({ ...TIMELINE, _sourcePath: undefined });
+            expect(adapter.removeTimeline).toHaveBeenCalledWith({ ...TIMELINE, _sourcePath: undefined });
+        });
+
+
+        it('runs a registered type\'s actions through run and every other action by name', async () => {
+            registry.resetForTests([probe]);
+            const adapter = createRunAdapter('config', ['ensureTimeline', 'removeTimeline', 'ensureView', 'setDefault']);
+            executor.registerAdapter(adapter);
+            const sourcePath = '/configurations/testbundle/migrations/0001.migration.yml';
+
+            await executor.applyOperations([
+                { action: 'ensureTimeline', params: TIMELINE },
+                { action: 'ensureView', params: { name: 'parcels', bundle: 'testbundle' } },
+                { action: 'removeTimeline', params: TIMELINE },
+                { action: 'setDefault', params: { entity: 'parcel', name: 'weight', default: 0 } },
+            ], undefined, sourcePath);
+
+            // The same params the method path gets, the migration's source path included.
+            expect(adapter.run.mock.calls).toEqual([
+                ['ensureTimeline', { ...TIMELINE, _sourcePath: sourcePath }],
+                ['removeTimeline', { ...TIMELINE, _sourcePath: sourcePath }],
+            ]);
+            expect(adapter.ensureTimeline).not.toHaveBeenCalled();
+            expect(adapter.removeTimeline).not.toHaveBeenCalled();
+            expect(adapter.ensureView).toHaveBeenCalledWith({ name: 'parcels', bundle: 'testbundle', _sourcePath: sourcePath });
+            expect(adapter.setDefault).toHaveBeenCalledWith({ entity: 'parcel', name: 'weight', default: 0, _sourcePath: sourcePath });
+        });
+
+
+        it('runs a registered action by name on an adapter without run, in registration order', async () => {
+            registry.resetForTests([probe]);
+            const callOrder: Array<string> = [];
+            const config = createRunAdapter('config', ['ensureTimeline']);
+            config.run.mockImplementation(async () => {
+                callOrder.push('config.run');
+            });
+            const store = createMockAdapter('mongodb', ['ensureTimeline']);
+            (store.ensureTimeline as jest.Mock<MigrationOperationHandler>).mockImplementation(async () => {
+                callOrder.push('mongodb.ensureTimeline');
+            });
+            executor.registerAdapter(config);
+            executor.registerAdapter(store);
+
+            await executor.execute([createMigration({ operations: [{ action: 'ensureTimeline', params: TIMELINE }] })]);
+
+            expect(callOrder).toEqual(['config.run', 'mongodb.ensureTimeline']);
+            expect(config.ensureTimeline).not.toHaveBeenCalled();
+        });
+
+
+        it('takes the by-name path again once the probe is removed with resetForTests', async () => {
+            registry.resetForTests([probe]);
+            const adapter = createRunAdapter('config', ['ensureTimeline']);
+            executor.registerAdapter(adapter);
+
+            await executor.applyOperations([{ action: 'ensureTimeline', params: TIMELINE }]);
+            expect(adapter.run).toHaveBeenCalledTimes(1);
+            expect(adapter.ensureTimeline).not.toHaveBeenCalled();
+
+            registry.resetForTests();
+            await executor.applyOperations([{ action: 'ensureTimeline', params: TIMELINE }]);
+            expect(adapter.run).toHaveBeenCalledTimes(1);
+            expect(adapter.ensureTimeline).toHaveBeenCalledTimes(1);
+        });
+
+
+        it('keeps the "no implementation" error for an action the registry does not know, run or not', async () => {
+            registry.resetForTests([probe]);
+            const adapter = createRunAdapter('config', ['ensureTimeline', 'ensureView'], ['ensureTimeline']);
+            executor.registerAdapter(adapter);
+            const events: Array<IMigrationOperationEvent> = [];
+
+            await expect(executor.applyOperations([
+                { action: 'ensureView', params: { name: 'parcels', bundle: 'testbundle' } },
+            ], (event) => events.push(event))).rejects.toThrow(
+                'Adapter "config" claims to support "ensureView" but has no implementation',
+            );
+            expect(adapter.run).not.toHaveBeenCalled();
+            expect(events).toMatchObject([{ action: 'ensureView', status: 'failed' }]);
+        });
+
+
+        it('keeps the "no implementation" error for a registered action on an adapter without run or method', async () => {
+            registry.resetForTests([probe]);
+            const adapter = createMockAdapter('mongodb', []);
+            adapter.supports = (action: MigrationAction) => action === 'ensureTimeline';
+            executor.registerAdapter(adapter);
+
+            await expect(executor.applyOperations([{ action: 'ensureTimeline', params: TIMELINE }])).rejects.toThrow(
+                'Adapter "mongodb" claims to support "ensureTimeline" but has no implementation',
+            );
+        });
+
+
+        it('keeps the "no implementation" error for an action property that is no function', async () => {
+            const adapter = Object.assign(createMockAdapter('config', []), { ensureView: 'not a handler' });
+            adapter.supports = (action: MigrationAction) => action === 'ensureView';
+            executor.registerAdapter(adapter);
+
+            await expect(executor.applyOperations([{ action: 'ensureView', params: { name: 'parcels', bundle: 'testbundle' } }])).rejects.toThrow(
+                'Adapter "config" claims to support "ensureView" but has no implementation',
+            );
+        });
+
+
+        it('calls run and the method named like the action on the adapter itself', async () => {
+            registry.resetForTests([probe]);
+            const calls: Array<string> = [];
+            /** Reaches its own state through `this`, as ConfigMigrationAdapter reaches its context. */
+            class SelfReadingAdapter implements MigrationAdapter {
+                public readonly name = 'config';
+                private readonly _store = 'config tree';
+
+                public supports(action: MigrationAction): boolean {
+                    return action === 'ensureTimeline' || action === 'ensureView';
+                }
+
+                public async run(action: MigrationAction): Promise<void> {
+                    calls.push(`run ${action} on the ${this._store}`);
+                }
+
+                public async ensureView(): Promise<void> {
+                    calls.push(`ensureView on the ${this._store}`);
+                }
+            }
+            executor.registerAdapter(new SelfReadingAdapter());
+
+            await executor.applyOperations([
+                { action: 'ensureTimeline', params: TIMELINE },
+                { action: 'ensureView', params: { name: 'parcels', bundle: 'testbundle' } },
+            ]);
+
+            expect(calls).toEqual(['run ensureTimeline on the config tree', 'ensureView on the config tree']);
+        });
+
+
+        it('skips an adapter that does not support a registered action, run or not', async () => {
+            registry.resetForTests([probe]);
+            const adapter = createRunAdapter('config', ['ensureView']);
+            executor.registerAdapter(adapter);
+
+            await executor.applyOperations([{ action: 'ensureTimeline', params: TIMELINE }]);
+
+            expect(adapter.run).not.toHaveBeenCalled();
+        });
+
+
+        it('fails a migration on a failing run like on a failing method', async () => {
+            registry.resetForTests([probe]);
+            const adapter = createRunAdapter('config', ['ensureTimeline']);
+            adapter.run.mockRejectedValue(new Error('disk full'));
+            executor.registerAdapter(adapter);
+            const migration = createMigration({ operations: [{ action: 'ensureTimeline', params: TIMELINE }] });
+            const events: Array<IMigrationOperationEvent> = [];
+
+            await expect(executor.execute([migration], (event) => events.push(event))).rejects.toThrow(
+                /Migration.*failed: Adapter "config" failed on action "ensureTimeline": disk full/,
+            );
+            expect(await tracker.isApplied(migration._mid)).toBe(false);
+            expect(events).toMatchObject([{ action: 'ensureTimeline', status: 'failed' }]);
+            expect(events[0].error).toContain('disk full');
         });
     });
 });
