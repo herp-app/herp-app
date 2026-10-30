@@ -149,6 +149,23 @@ class ConfigTypeRegistry {
         return persistence?.kind === 'migration' && persistence.nameScope === 'global';
     }
 
+    /**
+     * The names of a globally named type that hold state outside the configuration, from its
+     * runtime's `namesInUse` (one query of the owning service); undefined for a type that is not
+     * named globally. Throws for a globally named type whose runtime does not answer it: an app
+     * delivery checked against no state would silently take a name's state over.
+     */
+    public async namesInUse(type: string): Promise<ReadonlySet<string> | undefined> {
+        if (!this.isNamedGlobally(type)) {
+            return undefined;
+        }
+        const runtime = await this.runtimeOf(type);
+        if (!runtime.namesInUse) {
+            throw new Error(`ConfigTypeRegistry: config type "${type}" is named globally, but its runtime does not report the names holding state (namesInUse)`);
+        }
+        return runtime.namesInUse();
+    }
+
     /** The param naming a document of a registered migration type (`name`, translation `language`). */
     public nameParamOf(type: string): 'name' | 'language' | undefined {
         const persistence = this._byType.get(type)?.persistence;

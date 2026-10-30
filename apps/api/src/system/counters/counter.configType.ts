@@ -9,7 +9,10 @@ import type { IConfigKeyRule } from "../configTypes/keyRules.js";
  * its name (`{{index(name)}}`, the counter admin api), never by its hid, and nothing reads one by
  * hid — a resolvable counter needs a lookup by hid and a consumer first. Never reloaded: CounterService
  * reads the definitions from the configuration snapshot on every call (lifecycle slot `counter`).
- * Names are global, so a delivery may not define a name another bundle defines (`nameScope`).
+ * Names are global, so a delivery may not define a name another bundle defines (`nameScope`), nor
+ * one that already holds numbers in `_herp_counters` while its own bundle does not define it (the
+ * runtime's `namesInUse`, BQ3b) — it would silently share the operator's numbering and impose its
+ * period, start and kind on it.
  * A hand-written counter yml loses its comments on its first write through ensureCounter (accepted
  * with Q3); its key order stays. Pure: the schema class and CounterService are reached lazily.
  */
@@ -33,6 +36,8 @@ export const counterConfigType = defineConfigType({
             init: () => CounterService.getInstance().init(),
             // Never asked: the type is not linkable, a counter is addressed by its name.
             getById: () => undefined,
+            // A counter exists from its first draw on, without any yml definition.
+            namesInUse: () => CounterService.getInstance().namesInUse(),
         };
     },
     lifecycle: { slot: "counter" },

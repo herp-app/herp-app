@@ -5,6 +5,7 @@ import FieldService from '../../fields/FieldService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
+import { createdFilePath } from '../../configTypes/configTypeOperations.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
 import type { IFieldWidgetType } from '../../fieldWidgets/FieldWidgetType.js';
 import AppError from '../AppError.js';
@@ -12,8 +13,9 @@ import AppError from '../AppError.js';
 /**
  * @file Validation of the configurations an app delivers, before they are written: types an app may
  * never ship (those a capture never ships: app, appInstance), duplicate hids, a build through each
- * type's schema, names of a globally named type (counter) that another bundle already defines, and
- * references to hids that neither the delivery nor the system knows.
+ * type's schema, names of a globally named type (counter) that another bundle already defines or
+ * that already hold state without a definition of the delivering bundle (BQ3b), and references to
+ * hids that neither the delivery nor the system knows.
  */
 
 type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
@@ -93,6 +95,69 @@ function globalNameClashes(configurations: Array<ServiceConfiguration>, installe
         const other = installed.find((existing) => existing.type === type && existing.name === name && String(existing.bundle) !== String(configuration.bundle));
         if (other) {
             clashes.push(`${describe(configuration)} is already defined by bundle ${String(other.bundle)} (${String(other._hid)}) — ${type} names are global`);
+        }
+    }
+    return clashes;
+}
+
+/** The name of a bundle hid, from the delivered or the installed bundle documents; else the hid. */
+function bundleNameOf(bundleHid: string, configurations: ReadonlyArray<ServiceConfiguration>, installed: ReadonlyArray<Record<string, unknown>>): string {
+    const bundle = [...configurations, ...installed].find((document) => document.type === 'bundle' && String(document._hid) === bundleHid);
+    return typeof bundle?.name === 'string' ? bundle.name : bundleHid;
+}
+
+/**
+ * Names of a globally named type that already hold state in this installation — a counter exists
+ * from its first draw on, without any yml definition, which is the common case — while no live
+ * document of the type defines them. Applied, the delivered definition would silently take that
+ * state over: the app would share the operator's numbering (invoice numbers, say) and impose its
+ * period, start and kind on it. A name the delivering bundle defines is the app's own (an update), a
+ * name another bundle defines is globalNameClashes' finding, a name without state is new — all
+ * accepted here. The state comes from the type's runtime (`namesInUse`, across every tenant), asked
+ * once per type and only when the delivery holds a name of such a type that no live document defines;
+ * a state that cannot be read fails the validation, it never lets a name through. Names compare
+ * exactly, as CounterService keys a counter's state and its definition: another letter case or
+ * surrounding whitespace names another counter.
+ *
+ * Accepted drawback: an app that drew its counter before shipping a definition is refused on its
+ * next update until an administrator adds the definition to the app's bundle in this installation.
+ */
+async function stateOnlyNameClashes(configurations: Array<ServiceConfiguration>, installed: ReadonlyArray<Record<string, unknown>>): Promise<Array<string>> {
+    const registry = ConfigTypeRegistry.getInstance();
+    const notDefined = new Map<string, Map<string, ServiceConfiguration>>();
+    for (const configuration of configurations) {
+        const { type, name } = configuration;
+        if (!registry.isNamedGlobally(type) || typeof name !== 'string') {
+            continue;
+        }
+        // A soft-deleted definition defines nothing: the delivery would revive it over the state.
+        if (installed.some((existing) => existing.type === type && existing.name === name && existing.deleted !== true)) {
+            continue;
+        }
+        const byName = notDefined.get(type) ?? new Map<string, ServiceConfiguration>();
+        if (!byName.has(name)) {
+            byName.set(name, configuration);
+        }
+        notDefined.set(type, byName);
+    }
+
+    const clashes: Array<string> = [];
+    for (const [type, byName] of notDefined) {
+        const inUse = await registry.namesInUse(type);
+        const descriptor = registry.get(type);
+        if (!inUse || !descriptor) {
+            // A globally named type is registered and its runtime answers, else the registry threw.
+            throw new Error(`validateAppConfigurations: the state of the globally named type "${type}" cannot be checked`);
+        }
+        for (const [name, configuration] of byName) {
+            if (!inUse.has(name)) {
+                continue;
+            }
+            const bundleHid = String(configuration.bundle);
+            const bundleName = bundleNameOf(bundleHid, configurations, installed);
+            const file = createdFilePath(descriptor, { name, bundle: bundleName });
+            clashes.push(`${describe(configuration)} already holds state in this installation and bundle ${bundleName} (${bundleHid}) does not define it — `
+                + `if it belongs to this app, add ${file} to this installation's configuration and reload it; otherwise rename the app's ${type}`);
         }
     }
     return clashes;
@@ -211,6 +276,7 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
 
     const installed = await ConfigurationDAO.getInstance().getAll();
     problems.push(...globalNameClashes(configurations, installed));
+    problems.push(...await stateOnlyNameClashes(configurations, installed));
 
     // What the app brings along and what this instance already has on disk.
     const delivered = new Set<string>();

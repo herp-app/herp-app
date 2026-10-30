@@ -46,6 +46,16 @@ function folderOf(descriptor: IConfigTypeDescriptor): string {
     return 'bundle' in descriptor.info.folder ? descriptor.info.folder.bundle : '';
 }
 
+/**
+ * The file a create writes, relative to the configuration root: `<bundle>/<row folder>/<file name>.yml`
+ * (default file name `<name>.<type>`) — also what a message names when it asks for such a document.
+ */
+export function createdFilePath(descriptor: IConfigTypeDescriptor, params: IMigrationOperationParams): string {
+    const persistence = migrationPersistenceOf(descriptor);
+    const fileName = persistence.fileName?.(params) ?? `${params.name}.${descriptor.type}`;
+    return Path.join(params.bundle as string, folderOf(descriptor), `${fileName}.yml`);
+}
+
 
 /** Write the document the params describe: update it in place when it exists, else create it. */
 export async function ensureConfig(ctx: ConfigOperationContext, descriptor: IConfigTypeDescriptor, params: IMigrationOperationParams): Promise<void> {
@@ -93,8 +103,7 @@ export async function ensureConfig(ctx: ConfigOperationContext, descriptor: ICon
             data[key] = params[key];
         }
     }
-    const fileName = persistence.fileName?.(params) ?? `${name}.${descriptor.type}`;
-    await store.create(Path.join(bundle as string, folderOf(descriptor), `${fileName}.yml`), data);
+    await store.create(createdFilePath(descriptor, params), data);
     consoleLog(`Created ${descriptor.noun} "${name}" in bundle "${bundle}"`);
 }
 

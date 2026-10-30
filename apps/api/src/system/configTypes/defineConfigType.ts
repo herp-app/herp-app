@@ -23,6 +23,15 @@ export interface IConfigTypeRuntime<B extends BaseCollection = BaseCollection> {
     init?(): Promise<void>;
     reload?(): Promise<void>;
     getById(hid: string): B | undefined | Promise<B | undefined>;
+    /**
+     * The names that hold state outside the configuration, whether or not a document defines them
+     * (a counter exists from its first draw on), across the whole installation — every tenant.
+     * Asked for a globally named type only (`nameScope: 'global'`), by validateAppConfigurations:
+     * a delivery may not define a name that already holds state its own bundle does not define.
+     * Required for such a type (ConfigTypeRegistry.namesInUse throws without it); one that keeps no
+     * state answers an empty set.
+     */
+    namesInUse?(): Promise<ReadonlySet<string>>;
 }
 
 export type { LifecycleSlot };
@@ -50,7 +59,8 @@ export interface IMigrationPersistence {
     /**
      * `'bundle'` (default): a name names a document within its bundle. `'global'`: the type's consumer
      * addresses documents by name alone (counter, `{{index(name)}}`), so an app delivery may not
-     * define a name another bundle already defines (validateAppConfigurations).
+     * define a name another bundle already defines, nor one whose state exists without a definition
+     * of its own bundle (the runtime's `namesInUse`; validateAppConfigurations).
      */
     readonly nameScope?: 'bundle' | 'global';
     /** File name of a created document without `.yml`; default `<name>.<type>`. */

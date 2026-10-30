@@ -8,6 +8,7 @@ import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 import { appInstanceConfigType } from '../apps/model/appInstance.configType.js';
 import AppService from '../apps/AppService.js';
+import CounterService from '../counters/CounterService.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import { configParams } from './configParams.js';
@@ -20,7 +21,8 @@ import { reloadSlots } from './lifecycle.js';
  * AppInstance since B8a; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
- * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, capture
+ * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, the
+ * names holding state of a globally named type from its runtime (Counter's draws, BQ3b; a runtime without it throws), capture
  * entries in order, the DAO store of a dao type, and `resetForTests`
  * (a built-in type keeps the schema class it had loaded, a probe does not).
  */
@@ -97,6 +99,32 @@ describe('ConfigTypeRegistry', () => {
             registry.reloadPlan(reloadSlots().map((slot) => ({ name: slot.reloadName, reload: async () => undefined })));
             expect(runtimeOf.mock.calls.map(([type]) => type)).not.toContain('counter');
         } finally {
+            runtimeOf.mockRestore();
+        }
+    });
+
+    it('asks the runtime of a globally named type for the names holding state (BQ3b): Counter through CounterService, never another type, and throws for one that does not report it', async () => {
+        const names = jest.spyOn(CounterService.getInstance(), 'namesInUse').mockResolvedValue(new Set(['orderNumber']));
+        const runtimeOf = jest.spyOn(registry, 'runtimeOf');
+        try {
+            expect(await registry.namesInUse('counter')).toEqual(new Set(['orderNumber']));
+            expect(names).toHaveBeenCalledTimes(1);
+            // Not named globally: its runtime is not even loaded.
+            expect(await registry.namesInUse('timeline')).toBeUndefined();
+            expect(await registry.namesInUse('appInstance')).toBeUndefined();
+            expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['counter']);
+            // Every built-in globally named type reports its state.
+            for (const descriptor of BUILT_IN_CONFIG_TYPES.filter(({ type }) => registry.isNamedGlobally(type))) {
+                expect((await registry.runtimeOf(descriptor.type)).namesInUse).toEqual(expect.any(Function));
+            }
+            // Named globally, but its runtime does not report the names holding state: fails loud.
+            registry.resetForTests([defineConfigType({ ...counterConfigType, runtime: async () => ({ getById: () => undefined }) })]);
+            await expect(registry.namesInUse('counter')).rejects.toThrow('ConfigTypeRegistry: config type "counter" is named globally, but its runtime does not report the names holding state (namesInUse)');
+            registry.resetForTests([]);
+            expect(await registry.namesInUse('counter')).toBeUndefined();
+            expect(names).toHaveBeenCalledTimes(1);
+        } finally {
+            names.mockRestore();
             runtimeOf.mockRestore();
         }
     });

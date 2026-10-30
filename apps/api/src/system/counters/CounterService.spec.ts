@@ -21,7 +21,8 @@ import { importLegacyIndexes, reportLegacyResets } from "./legacyIndexImport.js"
  * callers, period rollover and adoption, start values, compare-and-swap release, the compaction
  * of weight counters and the one-time import of a former indexes.yml — and that a definition
  * written by `ensureCounter` (counter as a migration type, Q3, BQ3) is one CounterService reads,
- * until `removeCounter` soft-deletes it.
+ * until `removeCounter` soft-deletes it; the names in use are those with state, a bare definition
+ * holds none (BQ3b).
  */
 
 describe("CounterService", () => {
@@ -149,6 +150,17 @@ describe("CounterService", () => {
         } finally {
             await Fs.promises.rm(root, { recursive: true, force: true });
         }
+    });
+
+    it("names the counters with state — drawn, set or raised — and not a definition that never drew (BQ3b)", async () => {
+        define({ name: "customerNumber", start: 10000 });
+        expect(await counters.namesInUse()).toEqual(new Set());
+
+        await counters.next("orderNumber");
+        await counters.set("productSku", 5000);
+        await counters.raise("machineNumber", 3);
+
+        expect(await counters.namesInUse()).toEqual(new Set(["orderNumber", "productSku", "machineNumber"]));
     });
 
     it("ignores an invalid definition", async () => {

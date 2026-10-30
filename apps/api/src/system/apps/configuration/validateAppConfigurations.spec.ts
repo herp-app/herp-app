@@ -1,9 +1,12 @@
+import { jest } from '@jest/globals';
 import type { IAppInstallationData, IConfigTypeInfo, IValues } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
 import { fixtureHid } from '../../../../test/configSafetyNet/configTree.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
 import { defineConfigType } from '../../configTypes/defineConfigType.js';
+import CounterService from '../../counters/CounterService.js';
+import { counterConfigType } from '../../counters/counter.configType.js';
 import { appOwnedHid } from '../model/appOwnedHid.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
 import { validateAppConfigurations } from './validateAppConfigurations.js';
@@ -15,7 +18,12 @@ import { validateAppConfigurations } from './validateAppConfigurations.js';
  * counter builds through CounterSchema (before, an unknown configuration type), a bare one too, an
  * invalid one is named, and — counter names being global — a name another bundle's counter holds, or
  * one the delivery defines twice, is refused before anything is written; the app's own counter of
- * that name is the one an install updates, another type's document of that name no clash. And the
+ * that name is the one an install updates, another type's document of that name no clash. A name
+ * that already holds numbers without any definition (the counter runtime's `namesInUse`, mocked
+ * here) is refused with the way out named unless the delivering bundle defines it (BQ3b) — a
+ * soft-deleted definition defines nothing, another letter case or surrounding whitespace names another
+ * counter, a state that cannot be read or a counter runtime that does not report it fails loud; the
+ * state is asked once per delivery, and only when it delivers a counter no live document defines. And the
  * types a capture never ships (B8a, design C10): an app record or an app instance — although
  * AppInstance has a schema now — is refused with its own message and checked no further, also when
  * its type starts with a capital letter, as is any registered type that says `capture: 'never'`.
@@ -49,6 +57,16 @@ function priceWidget(widgetType = TYPE_HID): Delivered {
         _hid: WIDGET_HID, type: 'fieldWidget', bundle: BUNDLE_HID, name: 'priceWidget', label: 'Price widget',
         widgetType, forField: FIELD_HID, configuration: {},
     };
+}
+
+/** Every problem a validation names, in order; none when it passes. */
+async function problemsOf(configurations: Array<Delivered>): Promise<Array<string>> {
+    try {
+        await validateAppConfigurations(configurations);
+        return [];
+    } catch (e) {
+        return (e instanceof Error ? e.message : String(e)).split('\n- ').slice(1);
+    }
 }
 
 
@@ -104,18 +122,26 @@ describe('validateAppConfigurations — app-delivered counters (BQ3)', () => {
     const OTHER_BUNDLE_HID = fixtureHid('Bundle', 'secondBundle');
     const OWN_COUNTER_HID = fixtureHid('Counter', 'counter');
     const NAMESAKE_HID = fixtureHid('Counter', 'counterNamesake');
+    const RETIRED_COUNTER_HID = 'Counter.aa0000000000000000000040';
 
     function counter(name: string, values: Record<string, unknown> = {}, bundle = BUNDLE_HID, hid = OWN_COUNTER_HID): Delivered {
         return { _hid: hid, type: 'counter', bundle, name, label: name, ...values };
     }
 
+    /** The counter state, mocked: the names `_herp_counters` holds (BQ3b). */
+    let namesInUse: jest.SpiedFunction<CounterService['namesInUse']>;
+
     beforeAll(async () => {
         await test.beforeAll();
-        // On disk: the app's own counter from an earlier install, an operator's counter of another bundle,
-        // and a document of another type that bears a counter's name (only counter names are global).
+        namesInUse = jest.spyOn(CounterService.getInstance(), 'namesInUse').mockResolvedValue(new Set<string>());
+        // On disk: the app's bundle and record, the app's own counter from an earlier install, an operator's
+        // counter of another bundle, and a document of another type that bears a counter's name (only counter
+        // names are global).
         test.spy(ConfigurationDAO.getInstance(), 'getAll').mockResolvedValue([
+            { _hid: BUNDLE_HID, type: 'bundle', name: 'pricing', label: 'Pricing' } as IValues,
             { _hid: APP_HID, type: 'app', bundle: BUNDLE_HID, name: 'pricing.herp.app', label: 'Pricing' } as IValues,
             { _hid: OWN_COUNTER_HID, type: 'counter', bundle: BUNDLE_HID, name: 'parcelNumber', label: 'Parcel number' } as IValues,
+            { _hid: RETIRED_COUNTER_HID, type: 'counter', bundle: BUNDLE_HID, name: 'retiredNumber', label: 'Retired number', deleted: true } as IValues,
             { _hid: NAMESAKE_HID, type: 'counter', bundle: OTHER_BUNDLE_HID, name: 'orderNumber', label: 'Order number', period: 'week' } as IValues,
             { _hid: fixtureHid('View', 'viewDoc'), type: 'view', bundle: OTHER_BUNDLE_HID, name: 'shipmentNumber', label: 'Shipments' } as IValues,
         ]);
@@ -126,11 +152,14 @@ describe('validateAppConfigurations — app-delivered counters (BQ3)', () => {
     });
 
     afterEach(async () => {
+        namesInUse.mockClear();
+        namesInUse.mockResolvedValue(new Set<string>());
         ConfigTypeRegistry.getInstance().resetForTests();
         await test.afterEach();
     });
 
     afterAll(async () => {
+        namesInUse.mockRestore();
         await test.afterAll();
     });
 
@@ -162,6 +191,92 @@ describe('validateAppConfigurations — app-delivered counters (BQ3)', () => {
         const twice = [counter('trackingNumber'), counter('trackingNumber', {}, OTHER_BUNDLE_HID, NAMESAKE_HID)];
         await expect(validateAppConfigurations(twice)).rejects.toThrow('counter "trackingNumber" is delivered more than once — counter names are global');
     });
+
+    // BQ3b: a counter exists from its first draw on, without any yml — an app defining such a name
+    // would share the operator's numbering and impose its period, start and kind on it.
+    it('refuses a counter whose name holds numbers without any definition, naming the way out (BQ3b)', async () => {
+        namesInUse.mockResolvedValue(new Set(['invoiceNumber', 'shipmentNumber']));
+        expect(await problemsOf([counter('invoiceNumber', { period: 'year', start: 1000 }), counter('shipmentNumber', {}, BUNDLE_HID, fixtureHid('Counter', 'counterSibling'))])).toEqual([
+            `counter "invoiceNumber" already holds state in this installation and bundle pricing (${BUNDLE_HID}) does not define it — `
+                + 'if it belongs to this app, add pricing/counters/invoiceNumber.counter.yml to this installation\'s configuration and reload it; otherwise rename the app\'s counter',
+            `counter "shipmentNumber" already holds state in this installation and bundle pricing (${BUNDLE_HID}) does not define it — `
+                + 'if it belongs to this app, add pricing/counters/shipmentNumber.counter.yml to this installation\'s configuration and reload it; otherwise rename the app\'s counter',
+        ]);
+        // One look at the state for the whole delivery.
+        expect(namesInUse).toHaveBeenCalledTimes(1);
+    });
+
+    it('accepts a name holding numbers that the delivering bundle defines — the app\'s own counter, on an update (BQ3b)', async () => {
+        namesInUse.mockResolvedValue(new Set(['parcelNumber']));
+        await expect(validateAppConfigurations([counter('parcelNumber', { period: 'month' })])).resolves.toBeUndefined();
+        // Every delivered name is defined: the state is not even asked.
+        expect(namesInUse).not.toHaveBeenCalled();
+    });
+
+    it('accepts a brand-new name beside names that hold numbers (BQ3b)', async () => {
+        namesInUse.mockResolvedValue(new Set(['invoiceNumber']));
+        await expect(validateAppConfigurations([counter('trackingNumber')])).resolves.toBeUndefined();
+        expect(namesInUse).toHaveBeenCalledTimes(1);
+    });
+
+    it('still refuses a name another bundle defines with that one message, whether or not it holds numbers (BQ3b)', async () => {
+        namesInUse.mockResolvedValue(new Set(['orderNumber']));
+        expect(await problemsOf([counter('orderNumber', { period: 'week' })])).toEqual([
+            `counter "orderNumber" is already defined by bundle ${OTHER_BUNDLE_HID} (${NAMESAKE_HID}) — counter names are global`,
+        ]);
+    });
+
+    it('never looks at the state when the delivery holds no counter (BQ3b)', async () => {
+        namesInUse.mockResolvedValue(new Set(['priceWidget', 'price', 'priceInput']));
+        await expect(validateAppConfigurations([priceType(), priceField, priceWidget()])).resolves.toBeUndefined();
+        expect(namesInUse).not.toHaveBeenCalled();
+    });
+
+    it('counts a soft-deleted definition of the delivering bundle as none: a name holding numbers is refused, one without is accepted (BQ3b)', async () => {
+        namesInUse.mockResolvedValue(new Set(['retiredNumber']));
+        expect(await problemsOf([counter('retiredNumber', { period: 'year' }, BUNDLE_HID, RETIRED_COUNTER_HID)])).toEqual([
+            `counter "retiredNumber" already holds state in this installation and bundle pricing (${BUNDLE_HID}) does not define it — `
+                + 'if it belongs to this app, add pricing/counters/retiredNumber.counter.yml to this installation\'s configuration and reload it; otherwise rename the app\'s counter',
+        ]);
+        namesInUse.mockResolvedValue(new Set());
+        await expect(validateAppConfigurations([counter('retiredNumber', {}, BUNDLE_HID, RETIRED_COUNTER_HID)])).resolves.toBeUndefined();
+        expect(namesInUse).toHaveBeenCalledTimes(2);
+    });
+
+    it('compares names exactly, as CounterService keys a counter: another letter case or surrounding whitespace is another counter (BQ3b)', async () => {
+        namesInUse.mockResolvedValue(new Set(['invoiceNumber']));
+        const variants = [
+            counter('InvoiceNumber', {}, BUNDLE_HID, fixtureHid('Counter', 'counterSibling')),
+            counter(' invoiceNumber ', {}, BUNDLE_HID, RETIRED_COUNTER_HID),
+        ];
+        await expect(validateAppConfigurations(variants)).resolves.toBeUndefined();
+        expect(await problemsOf([...variants, counter('invoiceNumber')])).toEqual([
+            expect.stringMatching(/^counter "invoiceNumber" already holds state in this installation/),
+        ]);
+    });
+
+    it('names a counter delivered twice once for each finding when its name holds numbers (BQ3b)', async () => {
+        namesInUse.mockResolvedValue(new Set(['trackingNumber']));
+        expect(await problemsOf([counter('trackingNumber'), counter('trackingNumber', {}, BUNDLE_HID, fixtureHid('Counter', 'counterSibling'))])).toEqual([
+            'counter "trackingNumber" is delivered more than once — counter names are global',
+            expect.stringMatching(/^counter "trackingNumber" already holds state in this installation and bundle pricing/),
+        ]);
+        expect(namesInUse).toHaveBeenCalledTimes(1);
+    });
+
+    it('fails loud when the counter state cannot be read — never lets the name through (BQ3b)', async () => {
+        const unreachable = new Error('connection to _herp_counters lost');
+        namesInUse.mockRejectedValue(unreachable);
+        await expect(validateAppConfigurations([counter('trackingNumber')])).rejects.toBe(unreachable);
+    });
+
+    it('fails loud when the counter runtime does not report its state (BQ3b)', async () => {
+        ConfigTypeRegistry.getInstance().resetForTests([defineConfigType({ ...counterConfigType, runtime: async () => ({ getById: () => undefined }) })]);
+        await expect(validateAppConfigurations([counter('trackingNumber')])).rejects.toThrow(
+            'ConfigTypeRegistry: config type "counter" is named globally, but its runtime does not report the names holding state (namesInUse)',
+        );
+        expect(namesInUse).not.toHaveBeenCalled();
+    });
 });
 
 
@@ -186,15 +301,6 @@ describe('validateAppConfigurations — types an app may never ship (B8a, C10)',
         lifecycle: { owner: 'app' },
         persistence: { kind: 'dao', read: 'raw' },
     });
-
-    async function problemsOf(configurations: Array<Delivered>): Promise<Array<string>> {
-        try {
-            await validateAppConfigurations(configurations);
-            return [];
-        } catch (e) {
-            return (e instanceof Error ? e.message : String(e)).split('\n- ').slice(1);
-        }
-    }
 
     beforeAll(async () => {
         await test.beforeAll();
