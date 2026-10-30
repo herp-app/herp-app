@@ -1,0 +1,207 @@
+import { CONFIG_TYPES } from 'herp-types';
+import type {
+    ConfigCapture, ConfigChangeKind, ConfigLinkable, ConfigTypeName, IConfigTypeInfo, IMigrationOperationParams,
+} from 'herp-types';
+import type BaseCollection from '../fields/BaseCollection.js';
+import type SchemaBase from '../schemas/SchemaBase.js';
+import type { ConfigOperationContext } from '../migrations/configOperations/types.js';
+import type { IConfigKeyRule } from './keyRules.js';
+
+/**
+ * @file The shape of a configuration type descriptor and `defineConfigType`, which checks one when
+ * it is defined. A descriptor states everything the core does with a configuration type in one
+ * place — how its documents are written (key rules, identity, remove), where it boots and reloads,
+ * how a capture ships it, whether and how the Resolver links it — on top of its herp-types
+ * `CONFIG_TYPES` row, which it never repeats. Pure: type imports only besides herp-types; schema
+ * classes and services are reached through lazy loaders (design 2.1, the Schema ↔ field-barrel cycle).
+ */
+
+/** What the owning service offers the registry: its lifecycle and the lookup by hid. */
+export interface IConfigTypeRuntime<B extends BaseCollection = BaseCollection> {
+    init?(): Promise<void>;
+    reload?(): Promise<void>;
+    getById(hid: string): B | undefined | Promise<B | undefined>;
+}
+
+/**
+ * The boot / reload slot a type takes, named after the type. The ordered table of slots arrives
+ * with the lifecycle wiring (B2d), which derives this type from it.
+ */
+export type LifecycleSlot = ConfigTypeName;
+
+/** Booted and reloaded in its own slot, or loaded by another type's service (layoutEmbedded by layout). */
+export type ConfigLifecycle = { readonly slot: LifecycleSlot } | { readonly owner: ConfigTypeName };
+
+/** Full overrides for the types the generic writer does not fit (bundle, entity, field, translation). */
+export interface IConfigOperationHooks {
+    ensure?(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void>;
+    remove?(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void>;
+    changeKind?(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind>;
+}
+
+/** Written through `ensure<Type>` / `remove<Type>` migration operations into the bundle's folder. */
+export interface IMigrationPersistence {
+    readonly kind: 'migration';
+    /** The keys besides `type` and `bundle` a document is found by: `['name']`, or `['language']` (translation). */
+    readonly identity: ReadonlyArray<'name' | 'language'>;
+    /** The keys FileAdapter.writeFile picks the document to replace by in a multi-document file. */
+    readonly writeIdentifiers: ReadonlyArray<string>;
+    /** File name of a created document without `.yml`; default `<name>.<type>`. */
+    readonly fileName?: (params: IMigrationOperationParams) => string;
+    /** The persisted keys besides _hid/type/bundle/name/label, in the order an update sets them. */
+    readonly keys: ReadonlyArray<IConfigKeyRule>;
+    /** The order a create writes them in, when it differs from `keys` (assetType). */
+    readonly createOrder?: ReadonlyArray<string>;
+    /** `'soft'`: `deleted: true` written into the document; `'unlink'`: the whole file is removed. */
+    readonly remove: 'soft' | 'unlink';
+    /**
+     * `'keys'`: the shared `configChangeKind` over `changeKindKeys`. `'clearAware'`: a cleared param
+     * (the key rule's Emptiness) equals an absent key, a present key makes it an update (workflow).
+     */
+    readonly changeKind: 'keys' | 'clearAware';
+    /** The keys the change detection compares; default `label` and every key. */
+    readonly changeKindKeys?: ReadonlyArray<string>;
+    readonly hooks?: IConfigOperationHooks;
+}
+
+/**
+ * Written by its owning service through ConfigurationDAO into the row's root folder — the documented
+ * exception to "configuration is written through MigrationService" (app, appInstance, appSettings).
+ */
+export interface IDaoPersistence {
+    readonly kind: 'dao';
+    /** `'raw'`: ConfigurationDAO.getAll (no `{{config()}}` substitution); `'substituted'`: ConfigurationService. */
+    readonly read: 'raw' | 'substituted';
+}
+
+export interface INoPersistence {
+    readonly kind: 'none';
+}
+
+export type ConfigPersistence = IMigrationPersistence | IDaoPersistence | INoPersistence;
+
+/** What a type definition states; `defineConfigType` adds what its herp-types row says. */
+export interface IConfigTypeDefinition<B extends BaseCollection = BaseCollection> {
+    /** The herp-types row: type, prefix, folder, migration flag, linkable and capture are read from it. */
+    readonly info: IConfigTypeInfo;
+    /** `Field__<fieldType>` style: every prefix starting with `<prefix>__` belongs to the type too. */
+    readonly prefixFamily?: boolean;
+    /** The type in log lines (`Updated asset type "x"`). */
+    readonly noun: string;
+    /** The type in the "not found" error of a remove (`Asset type "x" not found`). */
+    readonly nounCapitalized: string;
+    /** The type in the Resolver's "could not be resolved" error; default the yml type. */
+    readonly resolverNoun?: string;
+    /** Whether the Resolver caches resolved documents; default true, false for `dao` types (C5). */
+    readonly cache?: boolean;
+    /** Lazy: the schema class; loaded once by `ConfigTypeRegistry.loadRuntime()`. */
+    readonly schema: () => Promise<new () => SchemaBase>;
+    /** Lazy: the owning service's lifecycle and lookup by hid. */
+    readonly runtime: () => Promise<IConfigTypeRuntime<B>>;
+    readonly lifecycle: ConfigLifecycle;
+    readonly persistence: ConfigPersistence;
+}
+
+/** A checked descriptor: the definition plus what its herp-types row says, read once. */
+export interface IConfigTypeDescriptor<B extends BaseCollection = BaseCollection> extends IConfigTypeDefinition<B> {
+    readonly type: string;
+    readonly prefix: string;
+    /**
+     * `true`: resolvable, populated into outputs, primeable from payloads. `'server'`: resolvable by
+     * server code only — populate keeps the hid and payload primes are refused (the Resolver owns that
+     * gate). `false`: registered (writer, lifecycle, capture) but not resolvable.
+     */
+    readonly linkable: ConfigLinkable;
+    readonly capture: ConfigCapture;
+    readonly resolverNoun: string;
+    readonly cache: boolean;
+}
+
+
+/** The herp-types row of a known configuration type. */
+export function configTypeInfo(type: ConfigTypeName): IConfigTypeInfo {
+    const info = CONFIG_TYPES.find((row) => row.type === type);
+    if (!info) {
+        throw new Error(`configTypeInfo: "${type}" is no configuration type`);
+    }
+    return info;
+}
+
+function lowerFirst(text: string): string {
+    return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+function checkMigrationPersistence(type: string, info: IConfigTypeInfo, persistence: IMigrationPersistence): void {
+    const fail = (message: string): never => {
+        throw new Error(`defineConfigType("${type}"): ${message}`);
+    };
+    if (!('bundle' in info.folder)) {
+        fail('a migration type is filed below its bundle — its row names a root folder');
+    }
+    if (persistence.identity.length === 0 || persistence.writeIdentifiers.length === 0) {
+        fail('identity and writeIdentifiers must not be empty');
+    }
+    const hooks = persistence.hooks ?? {};
+    if ((persistence.identity.length !== 1 || persistence.identity[0] !== 'name') && !(hooks.ensure && hooks.remove && hooks.changeKind)) {
+        fail('the generic operations find documents by name — another identity needs all three hooks');
+    }
+    const keys = persistence.keys.map((rule) => rule.key);
+    const seen = new Set<string>();
+    for (const rule of persistence.keys) {
+        if (['_hid', 'type', 'bundle', 'name', 'label'].includes(rule.key)) {
+            fail(`"${rule.key}" is written by every writer alike and is no key rule`);
+        }
+        if (seen.has(rule.key)) {
+            fail(`key "${rule.key}" is listed twice`);
+        }
+        seen.add(rule.key);
+        if (rule.createDefault && rule.onCreate !== undefined) {
+            fail(`key "${rule.key}" has both a createDefault and an onCreate rule`);
+        }
+    }
+    if (persistence.createOrder) {
+        const order = persistence.createOrder;
+        if (new Set(order).size !== order.length || order.some((key) => !seen.has(key))) {
+            fail('createOrder must list known keys, each once');
+        }
+        const missing = persistence.keys.filter((rule) => !order.includes(rule.key) && !rule.createDefault && rule.onCreate !== 'omit');
+        if (missing.length) {
+            fail(`createOrder leaves out ${missing.map((rule) => rule.key).join(', ')}, which a create writes`);
+        }
+    }
+    const comparable = new Set(['label', ...keys]);
+    const unknown = (persistence.changeKindKeys ?? []).filter((key) => !comparable.has(key));
+    if (unknown.length) {
+        fail(`changeKindKeys names unknown keys: ${unknown.join(', ')}`);
+    }
+}
+
+/**
+ * Check a configuration type definition and complete it from its herp-types row. Throws on a
+ * definition the generic code cannot serve as stated, so a wrong descriptor fails at import.
+ */
+export function defineConfigType<B extends BaseCollection>(definition: IConfigTypeDefinition<B>): IConfigTypeDescriptor<B> {
+    const { info, persistence } = definition;
+    const type = info.type;
+    if (type !== lowerFirst(info.prefix)) {
+        throw new Error(`defineConfigType("${type}"): the type must be the lower camel case of its prefix "${info.prefix}"`);
+    }
+    if (info.migration !== (persistence.kind === 'migration')) {
+        throw new Error(`defineConfigType("${type}"): the row says migration ${String(info.migration)}, the persistence is "${persistence.kind}"`);
+    }
+    if (persistence.kind === 'migration') {
+        checkMigrationPersistence(type, info, persistence);
+    }
+    if (persistence.kind === 'dao' && !('root' in info.folder)) {
+        throw new Error(`defineConfigType("${type}"): a dao type is filed in a root folder — its row names a bundle folder`);
+    }
+    return Object.freeze({
+        ...definition,
+        type,
+        prefix: info.prefix,
+        linkable: info.linkable,
+        capture: info.capture,
+        resolverNoun: definition.resolverNoun ?? type,
+        cache: definition.cache ?? persistence.kind !== 'dao',
+    });
+}

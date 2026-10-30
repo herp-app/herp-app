@@ -1,0 +1,163 @@
+import * as Path from 'path';
+import _ from 'lodash';
+import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
+import { generateNewId } from '../utils/idProvider/IdProvider.js';
+import { consoleLog } from '../utils/helper.js';
+import type { ConfigOperationContext } from '../migrations/configOperations/types.js';
+import { configChangeKind, findBundleHid } from '../migrations/configOperations/helpers.js';
+import type { IConfigTypeDescriptor, IMigrationPersistence } from './defineConfigType.js';
+import { EMPTINESS, clearedShapeOf, keyUpdateOf, writesOnCreate } from './keyRules.js';
+import { FileConfigStore, type ConfigDocument } from './ConfigStore.js';
+
+/**
+ * @file The generic `ensure<Type>` / `remove<Type>` / change detection of every registered migration
+ * type, driven by its descriptor's key rules. They reproduce the legacy writers in
+ * `migrations/configOperations/` byte for byte (D5, design 2.4): the bundle hid delivered or looked
+ * up by name, the document found by a recursive scan that also matches soft-deleted ones, an update
+ * mutating the stored document in place (its key order kept, a new key appended in rule order) and
+ * written back by the write identifiers, a create written as a fresh file in the order `_hid, type,
+ * bundle, name, label`, create defaults, then the keys.
+ */
+
+function migrationPersistenceOf(descriptor: IConfigTypeDescriptor): IMigrationPersistence {
+    if (descriptor.persistence.kind !== 'migration') {
+        throw new Error(`Config type "${descriptor.type}" is not written through migrations`);
+    }
+    return descriptor.persistence;
+}
+
+/** The delivered bundle hid, else the hid of the bundle named in the params (throws when unknown). */
+async function bundleHidOf(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<string> {
+    return (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
+}
+
+/** The keys a document of the type is found by. */
+function identityOf(descriptor: IConfigTypeDescriptor, persistence: IMigrationPersistence, params: IMigrationOperationParams, bundleHid: string): Record<string, unknown> {
+    const identity: Record<string, unknown> = { type: descriptor.type };
+    for (const key of persistence.identity) {
+        identity[key] = params[key];
+    }
+    identity.bundle = bundleHid;
+    return identity;
+}
+
+/** Folder of a created document below its bundle's folder: the row's bundle folder. */
+function folderOf(descriptor: IConfigTypeDescriptor): string {
+    return 'bundle' in descriptor.info.folder ? descriptor.info.folder.bundle : '';
+}
+
+
+/** Write the document the params describe: update it in place when it exists, else create it. */
+export async function ensureConfig(ctx: ConfigOperationContext, descriptor: IConfigTypeDescriptor, params: IMigrationOperationParams): Promise<void> {
+    const persistence = migrationPersistenceOf(descriptor);
+    if (persistence.hooks?.ensure) {
+        return persistence.hooks.ensure(ctx, params);
+    }
+    const { name, bundle, label } = params;
+    const bundleHid = await bundleHidOf(ctx, params);
+    const store = new FileConfigStore(ctx);
+
+    const existing = await store.find(identityOf(descriptor, persistence, params, bundleHid));
+    if (existing) {
+        const data = existing.data;
+        if (label !== undefined) data.label = label;
+        for (const rule of persistence.keys) {
+            const update = keyUpdateOf(rule, params);
+            if (update === 'write') {
+                data[rule.key] = params[rule.key];
+            } else if (update === 'delete') {
+                delete data[rule.key];
+            }
+        }
+        await store.update(existing, persistence.writeIdentifiers);
+        consoleLog(`Updated ${descriptor.noun} "${name}"`);
+        return;
+    }
+
+    const data: ConfigDocument = {
+        _hid: (params._hid as string) || generateNewId(descriptor.prefix).toString(),
+        type: descriptor.type,
+        bundle: bundleHid,
+        name: name as string,
+        label: (label || name) as string,
+    };
+    for (const rule of persistence.keys) {
+        if (rule.createDefault) {
+            data[rule.key] = params[rule.key] ?? rule.createDefault();
+        }
+    }
+    const order = persistence.createOrder ?? persistence.keys.map((rule) => rule.key);
+    for (const key of order) {
+        const rule = persistence.keys.find((candidate) => candidate.key === key);
+        if (rule && !rule.createDefault && writesOnCreate(rule, params[key])) {
+            data[key] = params[key];
+        }
+    }
+    const fileName = persistence.fileName?.(params) ?? `${name}.${descriptor.type}`;
+    await store.create(Path.join(bundle as string, folderOf(descriptor), `${fileName}.yml`), data);
+    consoleLog(`Created ${descriptor.noun} "${name}" in bundle "${bundle}"`);
+}
+
+
+/** Remove the document: soft (`deleted: true`) or by unlinking its file; throws when it is missing. */
+export async function removeConfig(ctx: ConfigOperationContext, descriptor: IConfigTypeDescriptor, params: IMigrationOperationParams): Promise<void> {
+    const persistence = migrationPersistenceOf(descriptor);
+    if (persistence.hooks?.remove) {
+        return persistence.hooks.remove(ctx, params);
+    }
+    const { name } = params;
+    const bundleHid = await bundleHidOf(ctx, params);
+    const store = new FileConfigStore(ctx);
+
+    const file = await store.find(identityOf(descriptor, persistence, params, bundleHid));
+    if (!file) {
+        throw new Error(`${descriptor.nounCapitalized} "${name}" not found`);
+    }
+
+    if (persistence.remove === 'unlink') {
+        await store.unlink(file);
+        consoleLog(`Removed ${descriptor.noun} "${name}"`);
+        return;
+    }
+    file.data.deleted = true;
+    await store.update(file, persistence.writeIdentifiers);
+    consoleLog(`Deleted ${descriptor.noun} "${name}"`);
+}
+
+
+/**
+ * What `ensureConfig` would do with the params. `'keys'` is the shared `configChangeKind`, false
+ * positives included (D5 parity); `'clearAware'` treats a cleared param like an absent key.
+ */
+export async function changeKindOf(ctx: ConfigOperationContext, descriptor: IConfigTypeDescriptor, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
+    const persistence = migrationPersistenceOf(descriptor);
+    if (persistence.hooks?.changeKind) {
+        return persistence.hooks.changeKind(ctx, params);
+    }
+    const compared = persistence.changeKindKeys ?? ['label', ...persistence.keys.map((rule) => rule.key)];
+    if (persistence.changeKind === 'keys') {
+        return configChangeKind(ctx, descriptor.type, params, [...compared]);
+    }
+
+    let bundleHid: string;
+    try {
+        bundleHid = await bundleHidOf(ctx, params);
+    } catch {
+        return 'create'; // Bundle not found → neither is the document
+    }
+    const existing = await new FileConfigStore(ctx).find(identityOf(descriptor, persistence, params, bundleHid));
+    if (!existing) return 'create';
+
+    const data = existing.data;
+    for (const key of compared) {
+        if (params[key] === undefined) continue;
+        const rule = persistence.keys.find((candidate) => candidate.key === key);
+        const cleared = rule ? clearedShapeOf(rule) : undefined;
+        if (cleared && EMPTINESS[cleared](params[key])) {
+            if (data[key] !== undefined) return 'update'; // ensure would delete the key
+        } else if (!_.isEqual(data[key], params[key])) {
+            return 'update';
+        }
+    }
+    return 'unchanged';
+}

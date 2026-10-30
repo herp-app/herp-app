@@ -1,0 +1,181 @@
+import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
+import type { ConfigOperationContext } from '../../src/system/migrations/configOperations/types.js';
+import * as ops from '../../src/system/migrations/configOperations/index.js';
+import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from '../../src/system/configTypes/defineConfigType.js';
+
+/**
+ * @file Test-local descriptors of seven migration types — timeline, view, assetType, menu, workflow,
+ * fieldWidgetType and layoutEmbedded — stating today's `ensure<Type>` writers as key rules, each
+ * paired with its legacy functions in `migrations/configOperations/`. The differential and replay
+ * specs run the generic operations with these descriptors against the legacy functions (D5). Not
+ * registered anywhere: a type's production descriptor arrives with its own package (Timeline: B3a)
+ * and must match the one here.
+ */
+
+type Operation = (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<void>;
+type ChangeKind = (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<ConfigChangeKind>;
+
+/** A descriptor and the legacy writer it must reproduce. */
+export interface ILegacyPair {
+    descriptor: IConfigTypeDescriptor;
+    legacy: { ensure: Operation; remove: Operation; changeKind: ChangeKind };
+}
+
+export const timelineDescriptor = defineConfigType({
+    info: configTypeInfo('timeline'),
+    noun: 'timeline', nounCapitalized: 'Timeline',
+    schema: async () => (await import('../../src/system/timelines/TimelineSchema.js')).default,
+    runtime: async () => {
+        const { default: TimelineConfigService } = await import('../../src/system/timelines/TimelineConfigService.js');
+        return { getById: (hid: string) => TimelineConfigService.getInstance().getTimelineById(hid) };
+    },
+    lifecycle: { slot: 'timeline' },
+    persistence: {
+        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
+        keys: [
+            { key: 'description' }, { key: 'target', reference: true }, { key: 'sources' }, { key: 'actions' },
+            { key: 'deleted', onCreate: 'omit', param: false },
+        ],
+        remove: 'soft', changeKind: 'keys',
+    },
+});
+
+export const viewDescriptor = defineConfigType({
+    info: configTypeInfo('view'),
+    noun: 'view', nounCapitalized: 'View',
+    schema: async () => (await import('../../src/system/views/ViewSchema.js')).default,
+    runtime: async () => {
+        const { default: ViewService } = await import('../../src/system/views/ViewService.js');
+        return { getById: (hid: string) => ViewService.getInstance().getViewById(hid) };
+    },
+    lifecycle: { slot: 'view' },
+    persistence: {
+        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
+        keys: [
+            { key: 'description' }, { key: 'entity', reference: true }, { key: 'viewType' }, { key: 'actions' },
+            { key: 'defaultFilter', keepEmpty: 'falsy' },
+            { key: 'defaultSort', keepEmpty: 'falsy' },
+            { key: 'defaultLimit', onCreate: 'defined' },
+            { key: 'defaultFieldDesign', onCreate: 'defined' },
+            { key: 'predefinedFilters', keepEmpty: 'notNonEmptyArray', onCreate: 'notNonEmptyArray' },
+            { key: 'deleted', onCreate: 'omit', param: false },
+        ],
+        remove: 'soft', changeKind: 'keys',
+    },
+});
+
+export const assetTypeDescriptor = defineConfigType({
+    info: configTypeInfo('assetType'),
+    noun: 'asset type', nounCapitalized: 'Asset type',
+    schema: async () => (await import('../../src/system/assetTypes/AssetTypeSchema.js')).default,
+    runtime: async () => {
+        const { default: AssetTypeService } = await import('../../src/system/assetTypes/AssetTypeService.js');
+        return { getById: (hid: string) => AssetTypeService.getInstance().getAssetTypeById(hid) };
+    },
+    lifecycle: { slot: 'assetType' },
+    persistence: {
+        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
+        // An update sets allowed and deleted first, then the optional keys; a create writes every
+        // defined key, `deleted` too, in ASSET_TYPE_KEYS order.
+        keys: [
+            { key: 'allowed', onCreate: 'defined' },
+            { key: 'deleted', onCreate: 'defined', param: false },
+            { key: 'description', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
+            { key: 'fields', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
+            { key: 'viewer', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
+            { key: 'previewService', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
+            { key: 'constraints', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
+            { key: 'versioning', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
+        ],
+        createOrder: ['description', 'allowed', 'fields', 'viewer', 'previewService', 'constraints', 'versioning', 'deleted'],
+        remove: 'soft', changeKind: 'keys',
+    },
+});
+
+export const menuDescriptor = defineConfigType({
+    info: configTypeInfo('menu'),
+    noun: 'menu', nounCapitalized: 'Menu',
+    schema: async () => (await import('../../src/system/menu/MenuSchema.js')).default,
+    runtime: async () => {
+        const { default: MenuService } = await import('../../src/system/menu/MenuService.js');
+        return { getById: (hid: string) => MenuService.getInstance().getMenuById(hid) };
+    },
+    lifecycle: { slot: 'menu' },
+    persistence: {
+        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
+        keys: [
+            { key: 'tabLabel' }, { key: 'icon' }, { key: 'parent', reference: true },
+            { key: 'weight', createDefault: () => 0 },
+            { key: 'action', createDefault: () => ({}) },
+            { key: 'hiddenInLeftSidebar' }, { key: 'tooltip' },
+            { key: 'deleted', onCreate: 'omit', param: false },
+        ],
+        remove: 'soft', changeKind: 'keys',
+    },
+});
+
+export const workflowDescriptor = defineConfigType({
+    info: configTypeInfo('workflow'),
+    noun: 'workflow', nounCapitalized: 'Workflow',
+    schema: async () => (await import('../../src/system/workflows/WorkflowSchema.js')).default,
+    runtime: async () => {
+        const { default: WorkflowConfigService } = await import('../../src/system/workflows/WorkflowConfigService.js');
+        return { getById: (hid: string) => WorkflowConfigService.getInstance().getWorkflowById(hid) };
+    },
+    lifecycle: { slot: 'workflow' },
+    persistence: {
+        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
+        keys: [
+            ...['description', 'icon', 'debug', 'disabled', 'concurrency', 'timeout'].map((key) => ({ key, keepEmpty: 'workflowEmpty', onCreate: 'workflowEmpty' } as const)),
+            { key: 'runAs', keepEmpty: 'workflowEmpty', onCreate: 'workflowEmpty', reference: true },
+            { key: 'nodes', keepEmpty: 'workflowEmpty', onCreate: 'workflowEmpty' },
+            { key: 'edges', keepEmpty: 'workflowEmpty', onCreate: 'workflowEmpty' },
+            { key: 'deleted', onCreate: 'omit', param: false },
+        ],
+        remove: 'soft', changeKind: 'clearAware',
+    },
+});
+
+export const fieldWidgetTypeDescriptor = defineConfigType({
+    info: configTypeInfo('fieldWidgetType'),
+    noun: 'fieldWidgetType', nounCapitalized: 'FieldWidgetType',
+    schema: async () => (await import('../../src/system/fieldWidgets/FieldWidgetTypeSchema.js')).default,
+    runtime: async () => {
+        const { default: FieldWidgetTypeService } = await import('../../src/system/fieldWidgets/FieldWidgetTypeService.js');
+        return { getById: (hid: string) => FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid) };
+    },
+    lifecycle: { slot: 'fieldWidgetType' },
+    persistence: {
+        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
+        keys: [
+            'description', 'widgetType', 'forFieldsOf', 'configurationSchema', 'exampleConfiguration', 'multiple', 'systemOnly', 'source', 'frame',
+        ].map((key) => ({ key, keepEmpty: 'nullOrEmptyString', onCreate: 'nullOrEmptyString' } as const)),
+        remove: 'unlink', changeKind: 'keys',
+    },
+});
+
+export const layoutEmbeddedDescriptor = defineConfigType({
+    info: configTypeInfo('layoutEmbedded'),
+    noun: 'layoutEmbedded', nounCapitalized: 'LayoutEmbedded',
+    schema: async () => (await import('../../src/system/layout/embedded/LayoutEmbeddedSchema.js')).default,
+    runtime: async () => {
+        const { default: LayoutService } = await import('../../src/system/layout/LayoutService.js');
+        return { getById: (hid: string) => LayoutService.getInstance().getLayoutEmbeddedById(hid) };
+    },
+    lifecycle: { owner: 'layout' },
+    persistence: {
+        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
+        keys: [{ key: 'description', onCreate: 'defined' }, { key: 'embeddedType', onCreate: 'defined' }],
+        remove: 'unlink', changeKind: 'keys',
+    },
+});
+
+export const LEGACY_PAIRS: ReadonlyArray<ILegacyPair> = [
+    { descriptor: timelineDescriptor, legacy: { ensure: ops.ensureTimeline, remove: ops.removeTimeline, changeKind: ops.timelineChangeKind } },
+    { descriptor: viewDescriptor, legacy: { ensure: ops.ensureView, remove: ops.removeView, changeKind: ops.viewChangeKind } },
+    { descriptor: assetTypeDescriptor, legacy: { ensure: ops.ensureAssetType, remove: ops.removeAssetType, changeKind: ops.assetTypeChangeKind } },
+    { descriptor: menuDescriptor, legacy: { ensure: ops.ensureMenu, remove: ops.removeMenu, changeKind: ops.menuChangeKind } },
+    { descriptor: workflowDescriptor, legacy: { ensure: ops.ensureWorkflow, remove: ops.removeWorkflow, changeKind: ops.workflowChangeKind } },
+    { descriptor: fieldWidgetTypeDescriptor, legacy: { ensure: ops.ensureFieldWidgetType, remove: ops.removeFieldWidgetType, changeKind: ops.fieldWidgetTypeChangeKind } },
+    { descriptor: layoutEmbeddedDescriptor, legacy: { ensure: ops.ensureLayoutEmbedded, remove: ops.removeLayoutEmbedded, changeKind: ops.layoutEmbeddedChangeKind } },
+];

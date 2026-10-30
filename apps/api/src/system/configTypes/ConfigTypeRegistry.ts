@@ -1,0 +1,245 @@
+import type { ConfigLinkable, IMigrationOperationParams, MigrationAction } from 'herp-types';
+import type BaseCollection from '../fields/BaseCollection.js';
+import type { IValues } from '../fields/BaseCollection.js';
+import type SchemaBase from '../schemas/SchemaBase.js';
+import type { IConfigTypeDescriptor, IConfigTypeRuntime } from './defineConfigType.js';
+import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
+import { configParams } from './configParams.js';
+import { DaoConfigStore } from './ConfigStore.js';
+
+/**
+ * @file The registry of configuration types: one descriptor per type, asked by every central place
+ * (migration adapter, SchemaService, Resolver, capture, config events, reload) instead of a per-type
+ * switch. Registered types take the generic path there; everything else keeps its legacy path.
+ * Holds BUILT_IN_CONFIG_TYPES; tests register probe descriptors and restore with `resetForTests`.
+ * Import-light (pure descriptors, the ConfigStore; schemas and services are loaded lazily), so the
+ * capture and the migration adapter can ask it without pulling in the system graph.
+ */
+
+function capitalize(text: string): string {
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+function lowerFirst(text: string): string {
+    return text.charAt(0).toLowerCase() + text.slice(1);
+}
+
+/** The prefix of a hid (`Field__string.<hex>` → `Field__string`), or the prefix itself. */
+function prefixOf(hidOrPrefix: string): string {
+    const dot = hidOrPrefix.indexOf('.');
+    return dot < 0 ? hidOrPrefix : hidOrPrefix.slice(0, dot);
+}
+
+
+class ConfigTypeRegistry {
+    private static _instance: ConfigTypeRegistry | undefined;
+
+    private _byType = new Map<string, IConfigTypeDescriptor>();
+    private _byPrefix = new Map<string, IConfigTypeDescriptor>();
+    private _schemas = new Map<string, new () => SchemaBase>();
+    private _runtimes = new Map<string, Promise<IConfigTypeRuntime>>();
+    private _stores = new Map<string, DaoConfigStore>();
+
+    private constructor(descriptors: ReadonlyArray<IConfigTypeDescriptor>) {
+        descriptors.forEach((descriptor) => this.register(descriptor));
+    }
+
+    /** The registry, holding the built-in types from its first use on. */
+    public static getInstance(): ConfigTypeRegistry {
+        if (!ConfigTypeRegistry._instance) {
+            ConfigTypeRegistry._instance = new ConfigTypeRegistry(BUILT_IN_CONFIG_TYPES);
+        }
+        return ConfigTypeRegistry._instance;
+    }
+
+    /** Add a type; a second descriptor for a type or a prefix throws. */
+    public register(descriptor: IConfigTypeDescriptor): void {
+        if (this._byType.has(descriptor.type)) {
+            throw new Error(`ConfigTypeRegistry: config type "${descriptor.type}" is registered twice`);
+        }
+        if (this._byPrefix.has(descriptor.prefix)) {
+            throw new Error(`ConfigTypeRegistry: hid prefix "${descriptor.prefix}" is registered twice`);
+        }
+        this._byType.set(descriptor.type, descriptor);
+        this._byPrefix.set(descriptor.prefix, descriptor);
+    }
+
+    public get(type: string): IConfigTypeDescriptor | undefined {
+        return this._byType.get(type);
+    }
+
+    /** The type a hid or prefix belongs to; `Field__<x>` reaches a `prefixFamily` type registered as `Field`. */
+    public byPrefix(hidOrPrefix: string): IConfigTypeDescriptor | undefined {
+        const prefix = prefixOf(hidOrPrefix);
+        const exact = this._byPrefix.get(prefix);
+        if (exact) {
+            return exact;
+        }
+        const separator = prefix.indexOf('__');
+        if (separator <= 0) {
+            return undefined;
+        }
+        const family = this._byPrefix.get(prefix.slice(0, separator));
+        return family?.prefixFamily ? family : undefined;
+    }
+
+    public list(): ReadonlyArray<IConfigTypeDescriptor> {
+        return [...this._byType.values()];
+    }
+
+
+    // ── migration layer ───────────────────────────────────────────────
+
+    /** The registered migration type an `ensure<Type>` / `remove<Type>` action writes. */
+    public operationFor(action: string): { descriptor: IConfigTypeDescriptor; verb: 'ensure' | 'remove' } | undefined {
+        const match = /^(ensure|remove)([A-Z][A-Za-z0-9]*)$/.exec(action);
+        if (!match) {
+            return undefined;
+        }
+        const descriptor = this._byType.get(lowerFirst(match[2]));
+        if (!descriptor || descriptor.persistence.kind !== 'migration') {
+            return undefined;
+        }
+        return { descriptor, verb: match[1] as 'ensure' | 'remove' };
+    }
+
+    /** Every `ensure<Type>` / `remove<Type>` of the registered migration types. */
+    public migrationActions(): ReadonlySet<MigrationAction> {
+        const actions = new Set<MigrationAction>();
+        for (const descriptor of this._byType.values()) {
+            if (descriptor.persistence.kind === 'migration') {
+                // A migration type's row has `migration: true`, so both are ConfigMigrationActions.
+                actions.add(`ensure${capitalize(descriptor.type)}` as MigrationAction);
+                actions.add(`remove${capitalize(descriptor.type)}` as MigrationAction);
+            }
+        }
+        return actions;
+    }
+
+    /** The `ensure<Type>` params of a designer save of a document of a registered migration type. */
+    public toParams(type: string, values: IValues, bundleName: string): IMigrationOperationParams {
+        return configParams(this._required(type), values, bundleName);
+    }
+
+    /** The param naming a document of a registered migration type (`name`, translation `language`). */
+    public nameParamOf(type: string): 'name' | 'language' | undefined {
+        const persistence = this._byType.get(type)?.persistence;
+        return persistence?.kind === 'migration' ? persistence.identity[0] : undefined;
+    }
+
+
+    // ── resolution ────────────────────────────────────────────────────
+
+    /** Load the schema class of every registered type once (boot and TestSetup await it). */
+    public async loadRuntime(): Promise<void> {
+        for (const descriptor of this._byType.values()) {
+            if (!this._schemas.has(descriptor.type)) {
+                this._schemas.set(descriptor.type, await descriptor.schema());
+            }
+        }
+    }
+
+    /** The schema class of a registered type (after `loadRuntime`); undefined for an unregistered one. */
+    public schemaClassOf(type: string): (new () => SchemaBase) | undefined {
+        if (!this._byType.has(type)) {
+            return undefined;
+        }
+        const schema = this._schemas.get(type);
+        if (!schema) {
+            throw new Error(`ConfigTypeRegistry: the schema of "${type}" was asked for before loadRuntime()`);
+        }
+        return schema;
+    }
+
+    /** Whether a hid of the prefix is linkable; undefined when no registered type owns it. */
+    public linkableOf(hidOrPrefix: string): ConfigLinkable | undefined {
+        return this.byPrefix(hidOrPrefix)?.linkable;
+    }
+
+    /** Whether the Resolver may cache documents of the hid's type; undefined when unregistered. */
+    public cacheOf(hidOrPrefix: string): boolean | undefined {
+        return this.byPrefix(hidOrPrefix)?.cache;
+    }
+
+    /**
+     * The document of a hid of a resolvable registered type (`linkable` true or `'server'`), from its
+     * owning service. Who may see a `'server'` document is the Resolver's gate, not this lookup's.
+     */
+    public async resolve(hid: string): Promise<BaseCollection | undefined> {
+        const descriptor = this.byPrefix(hid);
+        if (!descriptor || descriptor.linkable === false) {
+            return undefined;
+        }
+        return (await this.runtimeOf(descriptor.type)).getById(hid);
+    }
+
+    /** The owning service's runtime of a registered type, loaded once. */
+    public runtimeOf(type: string): Promise<IConfigTypeRuntime> {
+        let runtime = this._runtimes.get(type);
+        if (!runtime) {
+            runtime = this._required(type).runtime();
+            this._runtimes.set(type, runtime);
+        }
+        return runtime;
+    }
+
+
+    // ── capture ───────────────────────────────────────────────────────
+
+    /** The registered types a bundle capture emits, with their `ensure<Type>` and position. */
+    public captureEntries(): ReadonlyArray<{ type: string; action: MigrationAction; order: number }> {
+        const entries: Array<{ type: string; action: MigrationAction; order: number }> = [];
+        for (const descriptor of this._byType.values()) {
+            if (typeof descriptor.capture === 'object' && descriptor.persistence.kind === 'migration') {
+                entries.push({ type: descriptor.type, action: `ensure${capitalize(descriptor.type)}` as MigrationAction, order: descriptor.capture.order });
+            }
+        }
+        return entries.sort((a, b) => a.order - b.order);
+    }
+
+    /** The registered types a capture skips on purpose. */
+    public notCapturedTypes(): ReadonlySet<string> {
+        return new Set(this.list().filter((descriptor) => descriptor.capture === 'never').map((descriptor) => descriptor.type));
+    }
+
+
+    // ── dao persistence ───────────────────────────────────────────────
+
+    /** Where the owning service of a `dao` type reads and writes its documents. */
+    public store(type: string): DaoConfigStore {
+        const descriptor = this._required(type);
+        const { persistence, info } = descriptor;
+        if (persistence.kind !== 'dao' || !('root' in info.folder)) {
+            throw new Error(`ConfigTypeRegistry: config type "${type}" is not persisted through the DAO`);
+        }
+        let store = this._stores.get(type);
+        if (!store) {
+            store = new DaoConfigStore(info.folder.root, persistence.read);
+            this._stores.set(type, store);
+        }
+        return store;
+    }
+
+
+    // ── tests ─────────────────────────────────────────────────────────
+
+    /** Back to the given descriptors (default: the built-in ones), loaded schemas and runtimes dropped. */
+    public resetForTests(descriptors: ReadonlyArray<IConfigTypeDescriptor> = BUILT_IN_CONFIG_TYPES): void {
+        this._byType.clear();
+        this._byPrefix.clear();
+        this._schemas.clear();
+        this._runtimes.clear();
+        this._stores.clear();
+        descriptors.forEach((descriptor) => this.register(descriptor));
+    }
+
+    private _required(type: string): IConfigTypeDescriptor {
+        const descriptor = this._byType.get(type);
+        if (!descriptor) {
+            throw new Error(`ConfigTypeRegistry: config type "${type}" is not registered`);
+        }
+        return descriptor;
+    }
+}
+
+export default ConfigTypeRegistry;

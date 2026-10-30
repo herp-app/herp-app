@@ -1,0 +1,92 @@
+import type { IMigrationOperationParams } from 'herp-types';
+
+/**
+ * @file How a configuration type writes each persisted key: the per-type quirks of the legacy
+ * `ensure<Type>` writers as data (design 2.4, D5). A rule says when an update deletes a key instead
+ * of writing it, when a create leaves a key out, which default a create fills in and how a designer
+ * save builds the key's param. Pure: the generic operations and the registry evaluate it.
+ */
+
+/**
+ * The shapes of "empty" the legacy writers know, each exactly as one of them tests it:
+ * - `falsy`: `!v` (view defaultFilter / defaultSort);
+ * - `noKeys`: `!(v && Object.keys(v).length > 0)` (form / display contextSchema);
+ * - `falsyOrNoKeys`: `!v || (object && no keys)` (the optional assetType keys);
+ * - `nullOrEmptyString`: `v === null || v === ''` (the optional fieldWidgetType keys);
+ * - `workflowEmpty`: undefined, null, `''`, false or `[]` (the optional workflow keys);
+ * - `notNonEmptyArray`: anything but a non-empty array (view predefinedFilters).
+ */
+export type Emptiness = 'falsy' | 'noKeys' | 'falsyOrNoKeys' | 'nullOrEmptyString' | 'workflowEmpty' | 'notNonEmptyArray';
+
+export const EMPTINESS: Readonly<Record<Emptiness, (value: unknown) => boolean>> = {
+    falsy: (value) => !value,
+    noKeys: (value) => !(value && Object.keys(value as object).length > 0),
+    falsyOrNoKeys: (value) => !value || (typeof value === 'object' && Object.keys(value as object).length === 0),
+    nullOrEmptyString: (value) => value === null || value === '',
+    workflowEmpty: (value) => value === undefined || value === null || value === '' || value === false
+        || (Array.isArray(value) && value.length === 0),
+    notNonEmptyArray: (value) => !(Array.isArray(value) && value.length > 0),
+};
+
+/**
+ * One persisted key of a configuration type, besides `_hid`, `type`, `bundle`, `name` and `label`
+ * (which every writer handles alike).
+ */
+export interface IConfigKeyRule {
+    key: string;
+    /**
+     * Update path. `true` (default): a defined param is written as given, whatever it holds. An
+     * Emptiness: a param of that shape deletes the key instead (a value cleared in a designer).
+     */
+    keepEmpty?: true | Emptiness;
+    /**
+     * Create path. `'truthy'` (default): written when the param is truthy. `'defined'`: written
+     * whenever it is not undefined. `'omit'`: never written by a create (`deleted` of most types:
+     * a delivered soft-deleted document is created live, G17). An Emptiness: left out on a match
+     * (undefined is always left out).
+     */
+    onCreate?: 'truthy' | 'defined' | 'omit' | Emptiness;
+    /**
+     * Create path: `params[key] ?? createDefault()`, written right after `label`, before the other
+     * keys (menu `weight` / `action`, persona `weight`). Excludes `onCreate`.
+     */
+    createDefault?: () => unknown;
+    /** Designer params: the value is a hid reference, sent as its string. */
+    reference?: boolean;
+    /** Designer params: never part of a designer save (`deleted` is set by the remove operation). */
+    param?: false;
+}
+
+/** What an update does with one key: leave it alone, write the param, or delete the key. */
+export type KeyUpdate = 'skip' | 'write' | 'delete';
+
+export function keyUpdateOf(rule: IConfigKeyRule, params: IMigrationOperationParams): KeyUpdate {
+    const value = params[rule.key];
+    if (value === undefined) {
+        return 'skip';
+    }
+    if (rule.keepEmpty !== undefined && rule.keepEmpty !== true && EMPTINESS[rule.keepEmpty](value)) {
+        return 'delete';
+    }
+    return 'write';
+}
+
+/** Whether a create writes the key (rules with a `createDefault` are written before, unconditionally). */
+export function writesOnCreate(rule: IConfigKeyRule, value: unknown): boolean {
+    const onCreate = rule.onCreate ?? 'truthy';
+    if (onCreate === 'omit' || value === undefined) {
+        return false;
+    }
+    if (onCreate === 'truthy') {
+        return Boolean(value);
+    }
+    if (onCreate === 'defined') {
+        return true;
+    }
+    return !EMPTINESS[onCreate](value);
+}
+
+/** The Emptiness a cleared param of the key has, when an update deletes the key for it. */
+export function clearedShapeOf(rule: IConfigKeyRule): Emptiness | undefined {
+    return rule.keepEmpty === undefined || rule.keepEmpty === true ? undefined : rule.keepEmpty;
+}

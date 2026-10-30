@@ -1,0 +1,169 @@
+import { jest } from '@jest/globals';
+import type { IConfigTypeInfo } from 'herp-types';
+import type BaseCollection from '../fields/BaseCollection.js';
+import type { IValues } from '../fields/BaseCollection.js';
+import TimelineSchema from '../timelines/TimelineSchema.js';
+import { layoutEmbeddedDescriptor, timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import ConfigTypeRegistry from './ConfigTypeRegistry.js';
+import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
+import { configParams } from './configParams.js';
+import { DaoConfigStore } from './ConfigStore.js';
+import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './defineConfigType.js';
+
+/**
+ * @file The config type registry: empty in Phase B's core package (every central place keeps its
+ * legacy path), and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * families included), the migration actions it claims, designer params, lazy schema and runtime
+ * loading, linkable and cache per hid, resolution only of resolvable types, capture entries in
+ * order, the DAO store of a dao type, and `resetForTests`.
+ */
+
+const HEX = '6ae0c03022deadc225d9a689';
+
+const fieldFamily = defineConfigType({
+    info: configTypeInfo('field'), prefixFamily: true, noun: 'field', nounCapitalized: 'Field',
+    schema: async () => TimelineSchema,
+    runtime: async () => ({ getById: () => undefined }),
+    lifecycle: { slot: 'field' },
+    persistence: {
+        kind: 'migration', identity: ['name'], writeIdentifiers: ['_hid', 'type'], keys: [], remove: 'soft', changeKind: 'keys',
+        hooks: { ensure: async () => undefined },
+    },
+});
+
+const appDao = defineConfigType({
+    info: configTypeInfo('app'), noun: 'app', nounCapitalized: 'App',
+    schema: async () => TimelineSchema,
+    runtime: async () => ({ getById: () => undefined }),
+    lifecycle: { slot: 'app' },
+    persistence: { kind: 'dao', read: 'raw' },
+});
+
+/** A resolvable stand-in: the timeline row as Q1 will have it, its lookup a mock. */
+function serverTimeline(getById: (hid: string) => BaseCollection | undefined): IConfigTypeDescriptor {
+    const info: IConfigTypeInfo = { ...configTypeInfo('timeline'), linkable: 'server' };
+    return defineConfigType({ ...timelineDescriptor, info, cache: false, runtime: async () => ({ getById }) });
+}
+
+describe('ConfigTypeRegistry', () => {
+    const registry = ConfigTypeRegistry.getInstance();
+
+    afterEach(() => {
+        registry.resetForTests();
+    });
+
+    it('holds no type yet: every central place keeps its legacy path', () => {
+        expect(BUILT_IN_CONFIG_TYPES).toEqual([]);
+        expect(registry.list()).toEqual([]);
+        expect(registry.byPrefix(`Timeline.${HEX}`)).toBeUndefined();
+        expect(registry.operationFor('ensureTimeline')).toBeUndefined();
+        expect(registry.migrationActions().size).toBe(0);
+        expect(registry.captureEntries()).toEqual([]);
+        expect(registry.notCapturedTypes().size).toBe(0);
+        expect(registry.schemaClassOf('timeline')).toBeUndefined();
+        expect(registry.linkableOf(`Timeline.${HEX}`)).toBeUndefined();
+        expect(registry.nameParamOf('timeline')).toBeUndefined();
+    });
+
+    it('refuses a second descriptor for a type or a prefix', () => {
+        registry.resetForTests([timelineDescriptor]);
+        expect(() => registry.register(timelineDescriptor)).toThrow('config type "timeline" is registered twice');
+        const samePrefix = { ...viewDescriptor, type: 'feed', prefix: 'Timeline' } as IConfigTypeDescriptor;
+        expect(() => registry.register(samePrefix)).toThrow('hid prefix "Timeline" is registered twice');
+    });
+
+    it('finds a type by name, by hid and by prefix — a prefix family by any member', () => {
+        registry.resetForTests([timelineDescriptor, layoutEmbeddedDescriptor, fieldFamily]);
+        expect(registry.get('timeline')).toBe(timelineDescriptor);
+        expect(registry.list()).toEqual([timelineDescriptor, layoutEmbeddedDescriptor, fieldFamily]);
+        expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineDescriptor);
+        expect(registry.byPrefix('LayoutEmbedded')).toBe(layoutEmbeddedDescriptor);
+        expect(registry.byPrefix(`Field__string.${HEX}`)).toBe(fieldFamily);
+        expect(registry.byPrefix(`Field.${HEX}`)).toBe(fieldFamily);
+        expect(registry.byPrefix(`Timeline__x.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefix(`Layout.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefix('__x')).toBeUndefined();
+    });
+
+    it('claims ensure / remove of its migration types only', () => {
+        registry.resetForTests([timelineDescriptor, layoutEmbeddedDescriptor, appDao]);
+        expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineDescriptor, verb: 'ensure' });
+        expect(registry.operationFor('removeLayoutEmbedded')).toEqual({ descriptor: layoutEmbeddedDescriptor, verb: 'remove' });
+        expect(registry.operationFor('ensureView')).toBeUndefined();
+        expect(registry.operationFor('ensureApp')).toBeUndefined();
+        expect(registry.operationFor('createTimeline')).toBeUndefined();
+        expect(registry.operationFor('ensuretimeline')).toBeUndefined();
+        expect([...registry.migrationActions()].sort()).toEqual(['ensureLayoutEmbedded', 'ensureTimeline', 'removeLayoutEmbedded', 'removeTimeline']);
+        expect(registry.nameParamOf('timeline')).toBe('name');
+        expect(registry.nameParamOf('app')).toBeUndefined();
+    });
+
+    it('builds the designer params of a registered type, and refuses an unregistered one', () => {
+        registry.resetForTests([timelineDescriptor]);
+        const values = { _hid: `Timeline.${HEX}`, bundle: 'Bundle.6ae0c02263af6111bc32e306', name: 'feed', label: 'Feed', target: 'Entity.6ae0c024052152df0f269552' } as unknown as IValues;
+        expect(registry.toParams('timeline', values, 'safety')).toEqual(configParams(timelineDescriptor, values, 'safety'));
+        expect(() => registry.toParams('view', values, 'safety')).toThrow('config type "view" is not registered');
+    });
+
+    it('loads schema classes once, and answers them only after loadRuntime', async () => {
+        const schema = jest.fn(async () => TimelineSchema);
+        registry.resetForTests([defineConfigType({ ...timelineDescriptor, schema })]);
+        expect(() => registry.schemaClassOf('timeline')).toThrow('before loadRuntime()');
+        await registry.loadRuntime();
+        await registry.loadRuntime();
+        expect(registry.schemaClassOf('timeline')).toBe(TimelineSchema);
+        expect(registry.schemaClassOf('view')).toBeUndefined();
+        expect(schema).toHaveBeenCalledTimes(1);
+    });
+
+    it('resolves a hid of a resolvable type through its runtime, loaded once', async () => {
+        const document = { _hid: `Timeline.${HEX}` } as unknown as BaseCollection;
+        const getById = jest.fn((hid: string) => (hid === `Timeline.${HEX}` ? document : undefined));
+        registry.resetForTests([serverTimeline(getById)]);
+        expect(registry.linkableOf(`Timeline.${HEX}`)).toBe('server');
+        expect(registry.cacheOf(`Timeline.${HEX}`)).toBe(false);
+        expect(await registry.resolve(`Timeline.${HEX}`)).toBe(document);
+        expect(await registry.resolve('Timeline.6ae0c03e3299723f0d0835d3')).toBeUndefined();
+        expect(await registry.runtimeOf('timeline')).toBe(await registry.runtimeOf('timeline'));
+        expect(getById).toHaveBeenCalledTimes(2);
+    });
+
+    it('never resolves a type that is not linkable, nor an unregistered prefix', async () => {
+        const runtime = jest.fn(timelineDescriptor.runtime);
+        registry.resetForTests([defineConfigType({ ...timelineDescriptor, runtime })]);
+        expect(registry.linkableOf('Timeline')).toBe(false);
+        expect(registry.cacheOf('Timeline')).toBe(true);
+        expect(await registry.resolve(`Timeline.${HEX}`)).toBeUndefined();
+        expect(await registry.resolve(`View.${HEX}`)).toBeUndefined();
+        expect(runtime).not.toHaveBeenCalled();
+    });
+
+    it('lists the captured types in capture order and the ones a capture never ships', () => {
+        registry.resetForTests([timelineDescriptor, layoutEmbeddedDescriptor, viewDescriptor, appDao, fieldFamily]);
+        expect(registry.captureEntries()).toEqual([
+            { type: 'layoutEmbedded', action: 'ensureLayoutEmbedded', order: 30 },
+            { type: 'view', action: 'ensureView', order: 40 },
+            { type: 'timeline', action: 'ensureTimeline', order: 120 },
+        ]);
+        expect([...registry.notCapturedTypes()]).toEqual(['app']);
+    });
+
+    it('hands the owner of a dao type its store, filed in the row\'s folder', () => {
+        registry.resetForTests([appDao, timelineDescriptor]);
+        const store = registry.store('app');
+        expect(store).toBeInstanceOf(DaoConfigStore);
+        expect(store).toMatchObject({ directory: 'system/apps', read: 'raw' });
+        expect(registry.store('app')).toBe(store);
+        expect(() => registry.store('timeline')).toThrow('config type "timeline" is not persisted through the DAO');
+        expect(() => registry.store('view')).toThrow('config type "view" is not registered');
+    });
+
+    it('resetForTests drops probes, loaded schemas and runtimes', async () => {
+        registry.resetForTests([timelineDescriptor]);
+        await registry.loadRuntime();
+        registry.resetForTests();
+        expect(registry.list()).toEqual([]);
+        registry.resetForTests([timelineDescriptor]);
+        expect(() => registry.schemaClassOf('timeline')).toThrow('before loadRuntime()');
+    });
+});

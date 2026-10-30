@@ -1,0 +1,83 @@
+import * as Fs from 'fs';
+import * as Path from 'path';
+import * as yaml from 'js-yaml';
+import type { FileData } from '../../adapters/FileAdapter.js';
+import type { IValues } from '../fields/BaseCollection.js';
+import type { ConfigOperationContext } from '../migrations/configOperations/types.js';
+
+/**
+ * @file Where configuration documents are read and written: the configuration tree on disk for the
+ * migration types (what the generic operations write through), the ConfigurationDAO for the types
+ * their owning service persists itself (app, appInstance, appSettings). Each method is exactly the
+ * call the legacy writers make, so a generic write produces the same bytes (D5). Import-light (fs,
+ * js-yaml, type imports; the DAO is loaded on use): the registry, and through it the capture, imports it.
+ */
+
+/** A configuration document as read from or written to a yml. */
+export type ConfigDocument = Record<string, unknown>;
+
+/** The configuration tree of a migration run (ConfigMigrationAdapter's context). */
+export class FileConfigStore {
+
+    constructor(private readonly _ctx: ConfigOperationContext) {}
+
+    /**
+     * The first document matching every identity key, found by a recursive scan of the tree —
+     * soft-deleted documents included, so an ensure updates one in place.
+     */
+    public async find(identity: Record<string, unknown>): Promise<FileData<ConfigDocument> | null> {
+        return this._ctx.fileAdapter.findFile<ConfigDocument>(this._ctx.configurationsPath, identity);
+    }
+
+    /**
+     * A new file at `relativePath` below the tree, holding only `data`: a raw overwrite (`mkdir -p`
+     * and a js-yaml dump), so a same-named file holding other documents is replaced (D5 quirk).
+     */
+    public async create(relativePath: string, data: ConfigDocument): Promise<void> {
+        const filePath = Path.join(this._ctx.configurationsPath, relativePath);
+        await Fs.promises.mkdir(Path.dirname(filePath), { recursive: true });
+        await Fs.promises.writeFile(filePath, yaml.dump(data));
+    }
+
+    /**
+     * The document of `file` written back in place: FileAdapter.writeFile keeps the other documents
+     * of a multi-document file and replaces the first one matching `identifiers`.
+     */
+    public async update(file: FileData<ConfigDocument>, identifiers: ReadonlyArray<string>): Promise<void> {
+        await this._ctx.fileAdapter.writeFile(file.data, file.path, file.filename, file.fileFormat, [...identifiers]);
+    }
+
+    /** The whole file of `file` removed — every document it holds. */
+    public async unlink(file: FileData<ConfigDocument>): Promise<void> {
+        await Fs.promises.unlink(file.fullPath);
+    }
+}
+
+
+/** The documents of a type its owning service persists through ConfigurationDAO. */
+export class DaoConfigStore {
+
+    /**
+     * @param directory the folder below the configuration directory new documents are filed in
+     * @param read `'raw'` reads ConfigurationDAO's snapshot as stored; `'substituted'` reads through
+     *             ConfigurationService, which replaces `{{config()}}` tags
+     */
+    constructor(
+        public readonly directory: string,
+        public readonly read: 'raw' | 'substituted',
+    ) {}
+
+    public async readAll(type: string): Promise<Array<IValues>> {
+        if (this.read === 'raw') {
+            const { default: ConfigurationDAO } = await import('../configurations/ConfigurationDAO.js');
+            return ConfigurationDAO.getInstance().getAll(type);
+        }
+        const { default: ConfigurationService } = await import('../configurations/ConfigurationService.js');
+        return ConfigurationService.getInstance().getConfigurationsByType(type);
+    }
+
+    public async write(document: IValues): Promise<void> {
+        const { default: ConfigurationDAO } = await import('../configurations/ConfigurationDAO.js');
+        await ConfigurationDAO.getInstance().set(document, { directory: this.directory });
+    }
+}
