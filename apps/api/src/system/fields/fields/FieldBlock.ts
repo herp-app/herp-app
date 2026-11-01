@@ -27,6 +27,12 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
 import Schema from '../../schemas/Schema.js';
 import type { Hid } from "herp-types";
 
+/**
+ * @file The block field: a value selects exactly one of the block's branches (its own
+ * sub-fields, e.g. headline or text) and is validated through a single-branch schema.
+ * A value naming anything but one of the block's own branches is refused.
+ */
+
 export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
     bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
@@ -251,15 +257,16 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
             const blockKey = subFieldOutput.value[0];
 
             if (blockKey) {
-                if (!this._fields.fields[blockKey]) {
+                const branch = this._getBranch(blockKey);
+                if (!branch) {
                     throw new ValidationError({
                         path: this._path, 
                         message: `The block ${blockKey} is not an option.`,
                     });
                 }
-                this._fields.fields[blockKey].validate(validationOptions, value[blockKey], this.defaultValue);
+                branch.validate(validationOptions, value[blockKey], this.defaultValue);
     
-                output = this._getBranchSchema(blockKey).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
+                output = this._getBranchSchema(blockKey, branch).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
             }
 
         }
@@ -303,11 +310,22 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
      */
     private _branchSchemas = new Map<string, Schema>();
 
-    private _getBranchSchema(blockKey: string): Schema {
+    /**
+     * The branch a value's key selects, looked up among the block's OWN
+     * branches only: a key the fields object merely inherits (`toString`,
+     * `constructor`, `__proto__`) is no branch and is refused like any
+     * unknown one instead of reaching a prototype member.
+     */
+    private _getBranch(blockKey: string): Field | undefined {
+        const branches = this._fields.fields;
+        return Object.hasOwn(branches, blockKey) ? branches[blockKey] : undefined;
+    }
+
+    private _getBranchSchema(blockKey: string, branch: Field): Schema {
         let schema = this._branchSchemas.get(blockKey);
         if (!schema) {
             const schemaName = (this._hid + "__" + blockKey).replace(/__/g, "_").replace(".", "_");
-            const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
+            const blockSchema: ISchema = {[blockKey]: branch.getDefinition()};
             schema = new Schema(schemaName, this._schemaOptions).load(blockSchema);
             this._branchSchemas.set(blockKey, schema);
         }
