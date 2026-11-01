@@ -12,14 +12,14 @@ like built-in widgets: same props, same form hooks, same theme — no iframe, no
    direction (`widgetType: input | display`); one bundle may carry several exports.
 2. **Build** the bundle with the preset from `herp-widget/vite`
    (`examples/vite.widgets.config.ts`): every shared module stays a bare import, the file names are
-   stable, MUI deep imports are refused.
+   stable, MUI deep imports and herp-ui subpath imports are refused.
 3. **Serve** the output folder from the app: `await service.static({ root: "build/ui/widgets" })`
    (herp-app). The core proxies `/apps/<safeName>/ui/widgets/<file>` to it without authentication.
 4. **Use** it: the widget type appears in the designer's widget chooser for its field type, with the
    settings form from `configurationSchema`; fields and forms reference it by its hid.
 
 At runtime the host publishes an import map: `react`, `@mui/material`, `@tanstack/react-query`,
-`jotai`, `@emotion/*` and `herp-widget` itself resolve to the host's own instances under
+`jotai`, `@emotion/*`, `herp-ui` and `herp-widget` itself resolve to the host's own instances under
 `/herp-shared/`. The `herp-widget` module is the host's implementation of `HerpWidgetRuntime`
 (`src/contract.ts`): form hooks, data context, translation, configuration queries, the app API
 client. Import it like any module; nothing of it ends up in the bundle.
@@ -43,6 +43,8 @@ export default function PriceInput(props: InputWidgetProps<{ unitPrice?: number 
   `widgetApiVersion`; the host refuses a bundle built for another major.
 - Import MUI from `@mui/material` (or `/styles`, `/utils`); icons from `@mui/icons-material/<Icon>`
   are bundled and share the host's MUI through `@mui/material/utils`.
+- Import herp-ui (the host's component kit, shared next to MUI during the transition) from
+  `herp-ui` only, `herpTokens` included; the host loads its stylesheet, so the widget ships none.
 - Call the app's own API with `useAppQuery` / `createAppApi`; both authenticate as the current user.
 - Diagnostics go through `useSystemLogMessage`, never a notification.
 - A widget that shows a computed value leads to the record behind it with `useOpenRecord()(hid)`:
@@ -82,6 +84,6 @@ field type's default widget, so the data stays visible and editable.
 | `herp-widget/version` | `HERP_WIDGET_API_VERSION`, `apiMajor`. |
 | `herp-widget/shared` | The shared-module list and the import map. |
 | `herp-widget/runtime` | `createAppApi`, `useAppApi`, `useAppQuery` (real code, also used by `herp-app/ui`). |
-| `herp-widget/vite` | `defineWidgetConfig`, `muiDeepImportGuard`. |
+| `herp-widget/vite` | `defineWidgetConfig`, `muiDeepImportGuard`, `herpUiDeepImportGuard`, `deepImportError`. |
 
 `pnpm --filter herp-widget test` builds, runs the specs and type-checks the examples against the built contract.

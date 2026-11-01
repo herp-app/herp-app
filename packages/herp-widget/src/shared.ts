@@ -1,12 +1,20 @@
 /**
+ * @file The shared-module list of the widget SDK: which bare specifiers a widget bundle leaves to
+ * the host's import map, the urls the host serves them at, and the import map itself.
+ */
+
+/**
  * The modules a widget bundle shares with the host web app instead of bundling its own copy.
  *
- * A widget must render with the host's React and MUI instances (hooks and the theme context only
- * work within one instance), so these are `external` in the widget build and resolved in the
- * browser through the import map the host publishes: every specifier maps to a stable url the host
- * serves from its own build (`/herp-shared/<file>.js`).
+ * A widget must render with the host's React, MUI and herp-ui instances (hooks and React contexts
+ * such as MUI's theme only work within one instance), so these are `external` in the widget build
+ * and resolved in the browser through the import map the host publishes: every specifier maps to a
+ * stable url the host serves from its own build (`/herp-shared/<file>.js`).
  *
  * `herp-widget` is the runtime contract itself: the host implements it, the widget imports it.
+ *
+ * `herp-ui` is herp's component kit, shared next to MUI during the transition. The host loads its
+ * stylesheet once, so a widget importing herp-ui ships neither the components nor their CSS.
  *
  * Deliberately not shared (a widget bundles them): `@mui/icons-material` (per icon, needs only
  * `@mui/material/utils`), lodash, date-fns, react-router.
@@ -18,6 +26,13 @@ export interface SharedModule {
     file: string;
     /** Whether the module has a default export the shared entry must forward. */
     hasDefault: boolean;
+    /**
+     * Whether the host's dev server pre-bundles the module with esbuild (`optimizeDeps.include`),
+     * so a widget's first load does not trigger a re-optimization. Default true. False for a
+     * workspace package the host compiles from source (herp-ui: CSS Modules, hot reload), which
+     * Vite serves as source anyway.
+     */
+    prebundle?: boolean;
 }
 
 export const HERP_SHARED_MODULES: ReadonlyArray<SharedModule> = [
@@ -31,6 +46,7 @@ export const HERP_SHARED_MODULES: ReadonlyArray<SharedModule> = [
     { specifier: "@emotion/styled", file: "emotion-styled", hasDefault: true },
     { specifier: "jotai", file: "jotai", hasDefault: false },
     { specifier: "@tanstack/react-query", file: "tanstack-react-query", hasDefault: false },
+    { specifier: "herp-ui", file: "herp-ui", hasDefault: false, prebundle: false },
     { specifier: "herp-widget", file: "herp-widget", hasDefault: false },
 ];
 
