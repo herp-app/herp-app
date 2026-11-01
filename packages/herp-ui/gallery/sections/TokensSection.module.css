@@ -1,0 +1,94 @@
+/**
+ * @file Styles of the gallery's token section (TokensSection.tsx): colour swatch cards, the spacing
+ * scale as bars and the text style samples. The colour, bar width and text style of each item come
+ * inline as `var(--herp-…)` from the token list. Token-only like the kit, but unlayered: the
+ * gallery is a consumer of herp-ui, like apps/web, whose CSS Modules stay outside the kit's layers.
+ */
+.swatches,
+.rows {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* Minimum card width is a layout size, not spacing: room for the longest token name. */
+.swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+    gap: var(--herp-space-1-5);
+}
+
+.swatch {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+}
+
+.swatchColor {
+    height: 48px;
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.swatchText {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    min-width: 0;
+    padding: var(--herp-space-1);
+}
+
+.tokenName {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    color: var(--herp-color-text);
+    overflow-wrap: anywhere;
+}
+
+.tokenValue {
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    letter-spacing: var(--herp-text-caption-letter-spacing);
+    color: var(--herp-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.rows {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1-5);
+}
+
+/* Fixed label column, so the bars start on one line and their lengths compare directly. */
+.spacingRow {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    align-items: center;
+    gap: var(--herp-space-2);
+}
+
+.spacingRow .swatchText {
+    padding: 0;
+}
+
+.spacingBar {
+    height: var(--herp-space-2);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-primary);
+}
+
+.textRow {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    padding-bottom: var(--herp-space-1-5);
+    border-bottom: 1px solid var(--herp-color-divider);
+}
+
+.textSample {
+    margin: 0;
+    color: var(--herp-color-text);
+}
