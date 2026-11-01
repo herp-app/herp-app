@@ -13,6 +13,7 @@ import { useMemo } from 'react';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
 import { styled } from "@mui/material/styles";
 import { getHid } from '../../../../utils/helper';
+import type { IFormOverrides } from '../../../forms/FormInterfaces';
 
 /**
  * @file Input widget of a multiple field that lays its items out in one line.
@@ -27,6 +28,8 @@ const FieldBox = styled(Box)(({theme}) => ({
     paddingTop: theme.spacing(1),
     marginBottom: theme.spacing(1),
     width: "100%",
+    // MUI item widgets drop their FormControl margins here; herp-ui ones get `margin: "none"`
+    // through the items' overrides (itemOverrides). The reset goes once the sweep is done.
     ".MuiFormControl-root": {
         marginTop: 0,
         marginBottom: 0,
@@ -53,8 +56,13 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
     const [multipleSchema, setMultipleSchema] = useState<ISchema>({});
     const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
+    // The items sit in a FieldBox row, which sets the spacing: no outer margin on their inputs.
+    const itemOverrides = useMemo<IFormOverrides>(() => ({
+        ...overrides,
+        props: { ...overrides?.props, TextField: { ...overrides?.props?.TextField, margin: "none" } },
+    }), [overrides]);
 
-    let adornments: { startAdornment?: any, endAdornment?: any} = {};
+    let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode } = {};
 
     if (field.options && field.options.prefix) {
         adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
@@ -161,7 +169,7 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
                         </Grid>
                     </FieldBox>
                 }}
-                overrides={overrides}    
+                overrides={itemOverrides}
             />
             {isAddable() && numberOfElements === 0 && <Button startIcon={<AddIcon />} onClick={addElement}><T replace={{"$item$": t(items.label)}}>Add a $item$</T></Button>}
             {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}

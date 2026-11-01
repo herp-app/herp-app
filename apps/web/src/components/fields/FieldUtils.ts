@@ -1,6 +1,13 @@
 import type { FieldPath, IField, IFormState } from "herp-types";
 import { FormValidationModes } from "herp-types";
+import type { TextFieldProps as HerpTextFieldProps } from "herp-ui";
 import type { IFormOverrides } from "../forms/FormInterfaces";
+
+/**
+ * @file Helpers the input widgets share: the props a form's `overrides` hand a widget for its path
+ * (`getOverrides`, and `getTextFieldOverrides` for widgets on the herp-ui TextField) and whether a
+ * widget renders its field read-only (`isFieldInputDisabled`).
+ */
 
 type variants = Exclude<IFormOverrides["props"], undefined>;
 type Keys = keyof variants;
@@ -27,6 +34,59 @@ export function getOverrides<K extends Keys>(type: K, overrides: IFormOverrides 
     }
     
     return props;
+}
+
+/** Outer spacing of a field input, MUI FormControl's `margin`: `normal` 16px top / 8px bottom, `dense` 8px / 4px, `none` 0. */
+export type FieldInputMargin = "none" | "dense" | "normal";
+
+/** What a form's MUI-typed `TextField` override means for a widget on the herp-ui TextField. */
+export interface ITextFieldOverrides {
+    /** herp-ui TextField props; only the keys the override sets are present, so a widget spreads them last. */
+    props: Pick<HerpTextFieldProps, "hideLabel" | "autoFocus" | "autoComplete" | "placeholder">;
+    /** The override's `margin`; undefined when it sets none, so the widget keeps its own default. */
+    margin?: FieldInputMargin;
+}
+
+/**
+ * Transition adapter for widgets moved from the MUI TextField to the herp-ui TextField: reads the
+ * `TextField` override for `path` (`getOverrides`, so a matching `propsByPath` rule replaces
+ * `props.TextField` as before) and keeps the parts that still mean something:
+ * - a `label` key with an empty value (`label: undefined` in the filter forms) → `hideLabel`: the
+ *   label stays for screen readers and is hidden visually, where MUI dropped it;
+ * - `autoFocus`, `autoComplete` and `placeholder` → the same input props;
+ * - `margin` → `margin`, the outer spacing the widget applies to the TextField root.
+ *
+ * Everything else is dropped on purpose. `variant` has no herp-ui counterpart (one look). `size`
+ * is not taken over either: the app theme (`herpGeneral`) renders every MUI TextField `small`,
+ * 40px high, which is herp-ui's default `medium` (`--herp-size-control-height`), so an override's
+ * `size: "small"` keeps that height; herp-ui `small` (32px) would shrink the filter inputs next to
+ * their 40px MUI selects. A `label` with text (it would replace the field label), `InputProps`,
+ * `inputProps` and `type` are not mapped: no caller sets them. `IFormOverrides` stays MUI-typed until
+ * the sweep is done; then it takes herp-ui props and this adapter goes away.
+ */
+export function getTextFieldOverrides(overrides: IFormOverrides | undefined, path?: FieldPath): ITextFieldOverrides {
+    const source = getOverrides("TextField", overrides, path);
+    const result: ITextFieldOverrides = { props: {} };
+    if (!source) {
+        return result;
+    }
+
+    if ("label" in source && !source.label) {
+        result.props.hideLabel = true;
+    }
+    if (source.autoFocus !== undefined) {
+        result.props.autoFocus = source.autoFocus;
+    }
+    if (source.autoComplete !== undefined) {
+        result.props.autoComplete = source.autoComplete;
+    }
+    if (source.placeholder !== undefined) {
+        result.props.placeholder = source.placeholder;
+    }
+    if (source.margin) {
+        result.margin = source.margin;
+    }
+    return result;
 }
 
 /**

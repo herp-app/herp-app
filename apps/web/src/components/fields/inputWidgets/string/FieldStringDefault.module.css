@@ -1,0 +1,33 @@
+/**
+ * @file Outer spacing of FieldStringDefault's herp-ui TextField: the MUI FormControl `margin` it
+ * replaces (`normal` 16px top / 8px bottom, `dense` 8px / 4px; `none` takes no class). Padding, not
+ * margin: MUI's FormControl is inline-flex, so its margins never collapsed — neither through the
+ * FieldEditedUsersDefaultWrapper box (whose absolutely placed editor avatars measure from that
+ * box's bottom) nor with the next field's margin. The herp-ui root is block-level, and margins on it
+ * would collapse, turning the 24px between two stacked fields into 16px.
+ *
+ * MUI's top margin is the room of its floating label. A visible herp-ui label sits above the input
+ * box and brings its own 20px (label line plus gap), so the `…Labelled` classes drop the top
+ * padding: the box starts 20px down, close to an MUI field's 16px beside it, not 36px. Without a
+ * visible label the plain classes keep MUI's exact top spacing.
+ */
+
+.spacingNormal {
+    padding-top: var(--herp-space-2);
+    padding-bottom: var(--herp-space-1);
+}
+
+.spacingDense {
+    padding-top: var(--herp-space-1);
+    padding-bottom: var(--herp-space-0-5);
+}
+
+.spacingNormalLabelled {
+    padding-top: 0;
+    padding-bottom: var(--herp-space-1);
+}
+
+.spacingDenseLabelled {
+    padding-top: 0;
+    padding-bottom: var(--herp-space-0-5);
+}
