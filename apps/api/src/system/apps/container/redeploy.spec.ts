@@ -27,6 +27,11 @@ import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 
 /**
+ * @file Spec of the redeploy: same-version container recreation, its failure protocol, and its
+ * refusal when the image's manifest cannot be read.
+ */
+
+/**
  * The developer's loop: rebuild the image under the same tag, redeploy, watch it run. Strictly
  * same-version — an image carrying another version is an update and belongs to the review.
  */
@@ -115,6 +120,19 @@ describe('redeploying an app', () => {
             containerStatus: 'removed',
         });
         runtime.run = originalRun;
+    });
+
+    // The version gate is the redeploy's whole promise. An image whose manifest cannot be read
+    // carries a version nobody checked — redeploying it anyway ran whatever the tag pointed at.
+    it('refuses to redeploy when the image\'s manifest cannot be read, and leaves the container running', async () => {
+        const { app, id } = await install();
+        const before = String(app.getAppById(id).values.containerId);
+        runtime.imageFiles.set(IMAGE, new Map());
+
+        await expect(app.redeployService(id)).rejects.toThrow(/manifest/);
+
+        expect(runtime.getContainer(before)).toBeDefined();
+        expect(app.getAppById(id).values.containerId).toBe(before);
     });
 
     it('refuses to redeploy an app that is not installed', async () => {
