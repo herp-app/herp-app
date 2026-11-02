@@ -18,6 +18,7 @@ export * from './IApp.js';
 export * from './ICore.js';
 export * from './ICloudConnect.js';
 export * from './IAppManifest.js';
+export * from './IAppSettings.js';
 export * from './IAppInstallRun.js';
 export * from './IAppRelease.js';
 export * from './IConfigChange.js';

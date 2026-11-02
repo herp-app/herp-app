@@ -3,6 +3,12 @@ import type { IAppInstallationData } from "./IApp.js";
 import type { IPermission } from "./IPermission.js";
 
 /**
+ * @file The shape of `manifest.yml` — what an app says it is (identity, version), what it asks for
+ * (permissions, ingress ports, settings) and where it keeps what it ships. Read by `parseManifest`
+ * in `appFiles`, which both the SDK and the core use.
+ */
+
+/**
  * A permission an app requests, plus a `required` flag.
  *
  * `required: false` marks the permission as optional — the operator may revoke it at install
@@ -74,6 +80,39 @@ export interface IAppManifestPaths {
 }
 
 /**
+ * One setting as a manifest declares it: the compact form of a herp field definition.
+ *
+ * Only what an author decides: the type, how it reads, whether it may stay empty, its default. The
+ * core fills in the rest (hid, bundle, name) when it reads the package at install, update and
+ * redeploy, and refuses a block it cannot use.
+ */
+export interface IAppSettingsFieldDefinition {
+    /** string, number, boolean, enumeration, date, document, block or multiple. */
+    fieldType: string;
+    /** What the admin form shows. Defaults to the key. */
+    label?: string;
+    description?: string;
+    /** Settings are required unless they say otherwise, like every herp field. */
+    optional?: boolean;
+    defaultValue?: unknown;
+    /** The field type's own options (`min`/`max`, `format`, …). */
+    options?: Record<string, unknown>;
+    /** An enumeration's choices (key → label), or the definition of one item of a multiple. */
+    items?: Record<string, string> | IAppSettingsFieldDefinition;
+    /** The sub-settings of a document or block. */
+    fields?: Record<string, IAppSettingsFieldDefinition>;
+    /** A field widget hid (`FieldWidget.<hex>`) the admin form renders the setting with. */
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}
+
+/** The settings an app needs an administrator to decide; the values are kept by the core, never in this file. */
+export interface IAppManifestSettings {
+    /** The settings, by key. Keys are identifiers: a letter, then letters, digits or `_`. */
+    fields: Record<string, IAppSettingsFieldDefinition>;
+}
+
+/**
  * The single declarative description of an app: identity, version, the permissions it needs,
  * and where the configuration it delivers at install can be found.
  *
@@ -138,4 +177,9 @@ export interface IAppManifest {
      * on which interface.
      */
     ingress?: Array<IAppManifestIngress>;
+    /**
+     * The settings an administrator decides for this app. The schema travels with the package;
+     * the values are kept by the core and edited by administrators only.
+     */
+    settings?: IAppManifestSettings;
 }
