@@ -25,6 +25,10 @@ const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints'] as const;
  * installed — so what a registration is allowed to say is deliberately small: the version that came
  * up and the endpoints the process offers. Everything the operator decided, and everything the core
  * worked out by reading the image itself, is never the app's to claim.
+ *
+ * The name is an app's identity — its files (`<name>.app.yml`, `<name>.appInstance.yml`) and its
+ * user (`<name>@herp.app`) are named by it alone — so a first registration may not take a name the
+ * core already knows, whatever bundle it names.
  */
 
 /**
@@ -78,6 +82,14 @@ export async function registerApp(service: AppService, appConfiguration: IApp) {
     ); // name property has to be unique
 
     if (existingAppArrayIndex < 0) {
+        // The name is the identity on disk and of the app's user, not name+bundle: a second record
+        // under a taken name would replace the known app's record and instance files and share
+        // its user. Compared without case — on a case-insensitive disk those files are one.
+        const taken = service.allApps.find((app) => app.name.toLowerCase() === name.toLowerCase());
+        if (taken) {
+            throw new AppError('badData', `An app named "${taken.name}" already exists.`);
+        }
+
         // A fresh registration may not claim the identity of an app the core already knows:
         // matching is by name+bundle, so a second record under an existing hid would shadow it
         // in every list and block the legitimate add of the managed app it belongs to.
@@ -86,9 +98,13 @@ export async function registerApp(service: AppService, appConfiguration: IApp) {
             throw new AppError('badData', `An app with the id ${claimedHid} already exists.`);
         }
 
-        service.allApps.push(newApp);
-        await persistApp(newApp.values);
-        return newApp;
+        // Stored with the plain schema: the forbidding one above only sanitises the body. Kept on
+        // the record, it would also drop what the core itself writes next — the consent the
+        // review arms — and the app could not be installed before it registered a second time.
+        const stored = new AppSchema().build(newApp.values);
+        service.allApps.push(stored);
+        await persistApp(stored.values);
+        return stored;
     }
 
     const existing = service.allApps[existingAppArrayIndex];

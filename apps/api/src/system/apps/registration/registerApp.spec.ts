@@ -30,10 +30,8 @@ import { appOwnedHid } from '../model/appOwnedHid.js';
 
 /**
  * @file Spec of the registration: what an app may say about itself without credentials — never
- * the name of another app, whatever bundle it names — that a first registration can still be
- * installed, and, for settings, that a schema is taken over only before installation (and
- * announced), parked for an admin after, ignored as a whole when this core cannot build it, and
- * not parked again after a restart when nothing changed.
+ * the name of another app, whatever bundle it names — and that a first registration can still be
+ * installed.
  */
 
 /**
@@ -321,5 +319,40 @@ describe('registering an app', () => {
 
         // Act & Assert — same version as the record: without the fallback this would look like an update.
         expect(await appService.getPendingUpdate(appHid)).toBeUndefined();
+    });
+
+    /**
+     * The name is an app's identity on disk (`<name>.app.yml`, `<name>.appInstance.yml`) and for
+     * its user (`<name>@herp.app`). A fresh registration under a taken name — another bundle, or
+     * the same name in other letters — would replace the known app's files.
+     */
+    describe('identity', () => {
+        const OTHER_BUNDLE = 'Bundle.6ad000000000000000000077';
+
+        it('refuses a fresh registration under the name of an app the core already knows, whatever its bundle', async () => {
+            const appService = AppService.getInstance();
+            const known = await appService.registerApp(registration('127.0.0.1:6100'));
+            const writes = test.mocks.ConfigurationDAO.set.mock.calls.length;
+
+            await expect(appService.registerApp({ ...registration('127.0.0.1:6200'), _hid: 'App.6ad000000000000000000078', bundle: OTHER_BUNDLE }))
+                .rejects.toThrow(/already/);
+            await expect(appService.registerApp({ ...registration('127.0.0.1:6200'), _hid: 'App.6ad000000000000000000079', name: 'SHIPPING-SVC' }))
+                .rejects.toThrow(/already/);
+
+            expect(test.mocks.ConfigurationDAO.set.mock.calls.length).toBe(writes);
+            expect(appService.allApps.filter((entry) => entry.name.toLowerCase() === 'shipping-svc')).toEqual([known]);
+        });
+
+        // The registration body is built against a schema that forbids what an app may not claim.
+        // Kept on the record, that schema dropped the consent the review arms next — an app that
+        // had registered only once could not be installed until it registered a second time.
+        it('stores a first registration so the review can arm its installation', async () => {
+            const appService = AppService.getInstance();
+            const registered = await appService.registerApp(registration('127.0.0.1:6100'));
+
+            const armed = await appService.writeApp(registered, { installationChecksum: 'reviewed-package' });
+
+            expect(armed.values.installationChecksum).toBe('reviewed-package');
+        });
     });
 });

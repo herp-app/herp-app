@@ -27,8 +27,9 @@ import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 
 /**
- * Adding a managed app: what the core reads out of an image, what it writes down, and everything it
- * refuses. Nothing of the app runs in any of these — that is what the step exists for.
+ * @file Adding a managed app: what the core reads out of an image, what it writes down, and
+ * everything it refuses — an id or a name another app already holds among them. Nothing of the
+ * app runs in any of these — that is what the step exists for.
  */
 describe('adding a managed app', () => {
 
@@ -176,6 +177,26 @@ describe('adding a managed app', () => {
         const provisioning = await app.getProvisioning(second.provisioningId);
         expect(provisioning?.overall).toBe('failed');
         expect(provisioning?.logs.some((line) => line.includes('already added'))).toBe(true);
+    });
+
+    // The name is an app's identity on disk and of its user: a second record under a taken name
+    // would replace the known app's record and instance files and share its user — whatever its
+    // hid, and in whatever letters, since on a case-insensitive disk those files are one.
+    it('refuses to add an app under a name another app already holds', async () => {
+        const app = AppService.getInstance();
+        const otherHid = new HerpId('App').toString();
+        await app.registerApp({ ...registration('pdf-host'), _hid: otherHid, name: 'Shipping-Svc' } as IApp);
+        packaged();
+
+        const { provisioningId } = app.addManagedApp({ image: IMAGE, name: 'shipping-image' });
+        await app.awaitProvisioning(provisioningId);
+
+        const provisioning = await app.getProvisioning(provisioningId);
+        expect(provisioning?.overall).toBe('failed');
+        expect(provisioning?.steps.find((step) => step.key === 'record')?.status).toBe('error');
+        expect(provisioning?.logs.some((line) => line.includes('An app named "Shipping-Svc" already exists'))).toBe(true);
+        const named = app.getApps().data.filter((entry) => entry.name.toLowerCase() === 'shipping-svc');
+        expect(named.map((entry) => entry._hid.toString())).toEqual([otherHid]);
     });
 
     it('records a pull failure as an error step with a log', async () => {
