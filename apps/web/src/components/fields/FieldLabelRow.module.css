@@ -1,7 +1,7 @@
 /**
  * @file Styles of FieldLabelRow: a two-column grid (label 2fr, value 3fr) with a divider below and
  * the min-height of a small control. The root is a size container, so the row collapses to one
- * column (label on top) when the row itself is narrower than 600px, wherever it sits.
+ * column (label on top) when the row itself is narrower than 320px, wherever it sits.
  */
 
 .root {
@@ -44,7 +44,7 @@
     color: inherit;
 }
 
-@container (width < 600px) {
+@container (width < 320px) {
     .grid {
         grid-template-columns: minmax(0, 1fr);
     }

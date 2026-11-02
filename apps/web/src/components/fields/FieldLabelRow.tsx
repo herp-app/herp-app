@@ -4,7 +4,7 @@ import styles from './FieldLabelRow.module.css';
 /**
  * @file The label row of a field whose label sits on the left (`labelPlacement: left`): a label
  * column (2fr) beside the value column (3fr), a divider below and a min-height of a small control.
- * Below 600px of its own width it collapses to label-on-top (container query). Shared by display
+ * Below 320px of its own width it collapses to label-on-top (container query). Shared by display
  * fields (`FieldDisplayLabel`, mode `read`) and form inputs (`Field`, mode `edit`, where the label
  * is a `<label htmlFor>` of the input and the widget drops its own label).
  */
