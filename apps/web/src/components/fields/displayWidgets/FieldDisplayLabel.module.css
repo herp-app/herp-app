@@ -1,0 +1,47 @@
+/**
+ * @file Styles of the FieldDisplayLabel branches that are not MUI: the key-facts cell (`fact`: a
+ * caption-sized secondary label on top of one strong, ellipsised value line) and the framed value
+ * cell of a left-placed label (the box of `box` / `boxWhenLabeled` around the value only).
+ */
+
+.factCell {
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-0-5);
+    min-width: 0;
+    padding: var(--herp-space-1) var(--herp-space-1-5);
+}
+
+.factLabel {
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    font-weight: var(--herp-text-caption-weight);
+    letter-spacing: var(--herp-text-caption-letter-spacing);
+    color: var(--herp-color-text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.factValue {
+    min-width: 0;
+    font-size: var(--herp-text-body-strong-size);
+    line-height: var(--herp-text-body-strong-line-height);
+    font-weight: var(--herp-text-body-strong-weight);
+    letter-spacing: var(--herp-text-body-strong-letter-spacing);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* A widget wrapping its value in a block element: the ellipsis belongs to that block. */
+.factValue > * {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.valueBox {
+    padding: var(--herp-space-1) var(--herp-space-1-5);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-hover);
+}

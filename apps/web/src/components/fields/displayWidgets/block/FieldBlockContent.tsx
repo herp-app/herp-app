@@ -84,5 +84,7 @@ function FieldBlockContent(props: IFieldsDisplayWidgetProps<IValues, IFieldBlock
 // Renders the selected variant through a Display layout — not a value that
 // fits a single line. See `rendersDocument` in the display-widget registry.
 FieldBlockContent.rendersDocument = true;
+// A whole document does not fit a label column: its label stays on top under a `left` proposal.
+FieldBlockContent.labelPlacement = 'top' as const;
 
 export default FieldBlockContent;

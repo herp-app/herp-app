@@ -1,7 +1,7 @@
-import type { ISchema, IValues } from 'herp-types';
+import type { ISchema, IValues, PresentationMode } from 'herp-types';
 
 /**
- * Synthetic "context fields" for visibility conditions.
+ * @file Synthetic "context fields" for visibility conditions.
  *
  * The normal filter schema only exposes the target entity's own fields. These
  * pseudo-fields let a condition match against *app context* values instead —
@@ -9,6 +9,8 @@ import type { ISchema, IValues } from 'herp-types';
  *   - `ctx_currentRoles $in [Admin]`  → only visible for admins
  *   - `ctx_currentHour $gte 12`        → only visible in the afternoon
  *   - `ctx_currentUser $eq <user>`     → only visible for a specific user
+ *   - `ctx_presentation $eq read`      → only visible where the record is read
+ *                                        (a display), not edited or created
  *
  * They are defined entirely client-side (the values are global, not
  * entity-derived) and merged into the loaded filter schema by FieldFilterChips
@@ -112,6 +114,12 @@ const todayBase: AnyField = {
     label: 'Today (date)', bundle: FILTER_BUNDLE, optional: true,
 };
 
+const presentationBase: AnyField = {
+    _hid: '__ctx_presentation', type: 'field', fieldType: 'enumeration', name: 'ctx_presentation',
+    label: 'Presentation', bundle: FILTER_BUNDLE, optional: true,
+    items: { read: 'Read', edit: 'Edit', create: 'Create' },
+};
+
 /** Operators offered for a host-context field, by its fieldType. */
 function opsForFieldType(fieldType: string | undefined): string[] {
     switch (fieldType) {
@@ -150,12 +158,22 @@ export function getContextFilterFields(): ISchema {
         ctx_currentWeekday: block('ctx_currentWeekday', 'Context - Current weekday', weekdayBase, ['$in']),
         ctx_now: block('ctx_now', 'Context - Current date & time', nowBase, ['$gt', '$gte', '$lt', '$lte']),
         ctx_today: block('ctx_today', 'Context - Today (date)', todayBase, ['$gt', '$gte', '$lt', '$lte']),
+        ctx_presentation: block('ctx_presentation', 'Context - Presentation', presentationBase, ['$eq', '$ne', '$in']),
     } as unknown as ISchema;
+}
+
+/** Values for the pseudo-fields that come from the surrounding host rather than
+ *  from the user or the clock. */
+export interface ContextFilterExtras {
+    /** How the enclosing host presents its record (the `presentation` data-context
+     *  key): `read` in a display, `edit` / `create` in a form; unset when no host
+     *  publishes one (e.g. a dashboard or a search form). */
+    presentation?: PresentationMode;
 }
 
 /** The runtime values for the pseudo-fields, merged into the record before mingo
  *  evaluation. Keys must match {@link getContextFilterFields}. */
-export function buildContextFilterValues(user: { _hid?: unknown; roles?: unknown } | undefined): IValues {
+export function buildContextFilterValues(user: { _hid?: unknown; roles?: unknown } | undefined, extra?: ContextFilterExtras): IValues {
     const now = new Date();
     return {
         ctx_currentUser: user?._hid ? String(user._hid) : undefined,
@@ -164,6 +182,7 @@ export function buildContextFilterValues(user: { _hid?: unknown; roles?: unknown
         ctx_currentWeekday: String(now.getDay()),
         ctx_now: now.toISOString(),
         ctx_today: now.toISOString().slice(0, 10),
+        ctx_presentation: extra?.presentation,
     } as unknown as IValues;
 }
 

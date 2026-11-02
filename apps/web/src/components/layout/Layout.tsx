@@ -1,5 +1,6 @@
 import type { HerpId, ILayoutConfiguration, ILayoutSlotMapping, LayoutField, LayoutSlotElementVariantKey } from 'herp-types';
 import React from 'react';
+import { useAtomValue } from 'jotai';
 import LayoutRegion from './LayoutRegion';
 import LayoutEmbedded from '../layout/LayoutEmbedded';
 import LayoutText from './LayoutText';
@@ -14,6 +15,29 @@ import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
 import HtmlComment from '../../utils/HtmlComment';
 import { useLayoutVisibility, LayoutVisibilityProvider, type LayoutVisibilityApi } from './LayoutVisibility';
+import { FieldPresentationBoundary, FieldPresentationProvider } from '../fields/fieldPresentation';
+import { showEmptyFieldsAtom } from '../../app/AppContext';
+import useOwnEmptyStateWidgetTypes from '../fields/useOwnEmptyStateWidgetTypes';
+import LayoutEmptyFieldReporter from './LayoutEmptyFieldReporter';
+import { LayoutSlotStateContext } from './LayoutSlotState';
+import { LayoutPageAreaScope } from './LayoutPageArea';
+import { PageAreaTargetProvider, usePageAreaTargets } from '../../ui/section/PageAreaTargetContext';
+
+/**
+ * @file Layout dispatcher: maps a host's layout configuration (layout tree + slot mappings) onto
+ * the layout renderer, resolving each slot mapping to its element renderer (fields with their
+ * per-placement widget — the read widget `displayWidget` first on display hosts — field-design and
+ * label-placement overrides, embedded layouts, text, displays, views, badges, messages, timelines,
+ * versions, usages) under the layout's visibility rules. Non-field content and code-supplied slot
+ * overrides get a presentation boundary, so the host's field design and label placement never leak
+ * into them (they keep the enclosing field's framing, as before). Field placements keep their
+ * element props referentially stable, so a layout re-render does not defeat `React.memo` on the
+ * field components. A display host may hide its empty
+ * fields: their placements are dropped (unless the widget type draws its own empty state), each
+ * leaves an empty-field reporter for the "+N empty" count, and a slot left with nothing renders no box.
+ * The page areas at the layout's root level go to the page-area targets of the page host above;
+ * every layout below (nested, embedded) gets none, so its page areas render inline.
+ */
 
 /** A pre-rendered field component the host (`FieldsLayer`,
  *  `DisplayFieldsLayer`) hands down to the layout dispatcher. NOT to be
@@ -23,6 +47,9 @@ export interface ILayoutHostElement {
     hid: HerpId;
     key?: string;
     component: React.ReactElement;
+    /** Whether the field's value is empty (per `isEmptyValue`). Only consulted when the host hides
+     *  empty fields. */
+    empty?: boolean;
 }
 
 type Props = {
@@ -34,15 +61,27 @@ type Props = {
      *  for live/synthetic content a Display can't express (e.g. an app
      *  health probe) — the layout just declares an empty `{ slot: { id } }`. */
     slotOverrides?: Record<string, React.ReactNode>;
+    /** Which kind of host renders this layout: a display reads its record and
+     *  renders a placement's `displayWidget ?? widget`; a form edits it and
+     *  renders `widget` only. Unset behaves as a form (the legacy rule). */
+    host?: LayoutHostKind;
+    /** The host hides its empty fields (a display with `hideEmptyFields`). Effective only on a
+     *  display host and while the viewer's show-empty switch is off. */
+    hideEmpty?: boolean;
 };
 
+/** The kind of host a layout renders in (see {@link Props.host}). */
+export type LayoutHostKind = 'display' | 'form';
+
 /** Context every slot-element renderer receives. `slot` carries the full
- *  mapping (variant payload + `widget` override); `hostElements` is the
- *  rendered field-component list the host built — only the `field`
- *  renderer needs to look up by hid here. */
+ *  mapping (variant payload + `widget` / `displayWidget` overrides);
+ *  `hostElements` is the rendered field-component list the host built — only
+ *  the `field` renderer needs to look up by hid here; `host` picks which
+ *  widget override applies. */
 type RendererCtx = {
     slot: ILayoutSlotMapping;
     hostElements: Array<ILayoutHostElement>;
+    host?: LayoutHostKind;
 };
 
 /** Renderer signature: return the rendered node (will be keyed by the caller)
@@ -55,30 +94,78 @@ type ElementRenderer = (ctx: RendererCtx) => React.ReactNode | undefined;
  * map is keyed by `LayoutSlotElementVariantKey`, so a missing entry is a
  * compile-time error once the union grows.
  */
+/** The host's pre-rendered field component a `field` placement points at, matched by hid. */
+function matchHostElement(slot: ILayoutSlotMapping, hostElements: Array<ILayoutHostElement>): ILayoutHostElement | undefined {
+    const fieldHid = slot.element.field?.fieldReference;
+    const fieldHidStr = typeof fieldHid === 'string'
+        ? fieldHid
+        : fieldHid ? getHid(fieldHid) : '';
+    if (!fieldHidStr) return undefined;
+    return hostElements.find((el) => getHid(el.hid) === fieldHidStr);
+}
+
+/** The widget a host field component was rendered with (its `widget` prop). */
+function hostWidgetOf(element: ILayoutHostElement): unknown {
+    return (element.component.props as { widget?: unknown }).widget;
+}
+
+/** The widget-type hid of a populated widget document; undefined for a bare widget hid string,
+ *  whose type is not known here. */
+function widgetTypeHidOf(widget: unknown): string | undefined {
+    if (!widget || typeof widget !== 'object') return undefined;
+    const typeHid = getHid((widget as { widgetType?: unknown }).widgetType);
+    return typeHid || undefined;
+}
+
+/**
+ * Whether an empty field rendered by `widget` is hidden. Fails open: nothing is hidden while the
+ * own-empty-state types are unknown (`ownEmpty` undefined: loading or failed), nor when the widget
+ * is a bare hid string (known edge: its type is not resolvable here, so such a placement always
+ * shows), nor when its type draws its own empty state. No widget at all means the field type's core
+ * default display widget, which never has an own empty state — that placement IS hidden.
+ */
+function hidesAsEmpty(widget: unknown, ownEmpty: ReadonlySet<string> | undefined): boolean {
+    if (!ownEmpty) return false;
+    if (widget === undefined || widget === null || widget === '') return true;
+    const typeHid = widgetTypeHidOf(widget);
+    if (!typeHid) return false;
+    return !ownEmpty.has(typeHid);
+}
+
 const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRenderer> = {
-    field: ({ slot, hostElements }) => {
-        const fieldHid = slot.element.field?.fieldReference;
-        const fieldHidStr = typeof fieldHid === 'string'
-            ? fieldHid
-            : fieldHid ? getHid(fieldHid) : '';
-        if (!fieldHidStr) return undefined;
+    field: ({ slot, hostElements, host }) => {
         // Match against the host's pre-rendered field components by hid.
         // Without a match (field present on the form but not surfaced into
         // the renderer's element list) the slot drops silently — same as
         // the legacy behaviour.
-        const match = hostElements.find((el) => getHid(el.hid) === fieldHidStr);
+        const match = matchHostElement(slot, hostElements);
         if (!match) return undefined;
         let component = match.component;
-        // Per-placement widget override.
-        if (slot.widget) {
-            component = { ...component, props: { ...component.props, widget: { ...slot.widget } } };
+        // Per-placement widget override. A display host renders the placement's read
+        // widget when it has one; a form host never does (it edits the value).
+        const override = host === 'display' ? (slot.displayWidget ?? slot.widget) : slot.widget;
+        if (override) {
+            // Passed as is (never copied): a stable reference keeps `React.memo` on the
+            // field component intact when the layout re-renders.
+            component = { ...component, props: { ...component.props, widget: override } };
         }
         // Per-placement field-design override — merge into the display config so
-        // FieldDisplay's design cascade picks it up. Display fields only; form
-        // inputs carry no `display` and ignore it.
-        if (slot.fieldDesign) {
+        // FieldDisplay's design cascade picks it up. Display hosts only: form inputs
+        // carry no `display` (they read the framing from the context below), and a
+        // fresh `display` object would defeat their `React.memo`.
+        if (slot.fieldDesign && host === 'display') {
             const prevDisplay = (component.props as { display?: object }).display ?? {};
             component = { ...component, props: { ...component.props, display: { ...prevDisplay, fieldDesign: slot.fieldDesign } } };
+        }
+        // The same placement overrides as context: reaches form inputs (which carry no
+        // `display`) and hosts that wrap their field components; the label placement
+        // travels this way only.
+        if (slot.fieldDesign || slot.labelPlacement) {
+            return (
+                <FieldPresentationProvider fieldDesign={slot.fieldDesign} labelPlacement={slot.labelPlacement}>
+                    {component}
+                </FieldPresentationProvider>
+            );
         }
         return component;
     },
@@ -132,67 +219,120 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
     },
 };
 
+/** How the dispatcher treats empty fields: `hiding` drops them, `ownEmpty` lists the widget types
+ *  that draw their own empty state (undefined while unknown). */
+type EmptyFieldHiding = {
+    hiding: boolean;
+    ownEmpty: ReadonlySet<string> | undefined;
+};
+
 /** Resolve slot elements: map slotId → component(s). Walks the layout's
- *  slot list and dispatches each `slot.element` to its variant renderer. */
+ *  slot list and dispatches each `slot.element` to its variant renderer.
+ *  While hiding empty fields, an empty field placement is dropped in favour
+ *  of an empty-field reporter; `emptiedSlots` lists the slots whose every
+ *  placement went that way. */
 function buildSlotMap(
     hostElements: Array<ILayoutHostElement>,
     config: ILayoutConfiguration,
     visibility: LayoutVisibilityApi,
-): Map<string, React.ReactNode> {
+    host: LayoutHostKind | undefined,
+    empty: EmptyFieldHiding,
+): { slotMap: Map<string, React.ReactNode>; emptiedSlots: Set<string> } {
     const slotNodes = new Map<string, React.ReactNode[]>();
+    const push = (slotId: string, node: React.ReactNode) => {
+        const arr = slotNodes.get(slotId) ?? [];
+        arr.push(node);
+        slotNodes.set(slotId, arr);
+    };
+    // Slots with an empty-field drop, and slots with any other outcome (rendered or dropped for
+    // another reason) — only the first minus the second lose their box.
+    const emptyDropSlots = new Set<string>();
+    const otherSlots = new Set<string>();
 
     for (let i = 0; i < config.slots.length; i++) {
         const slot = config.slots[i];
         const kind = getSlotElementKind(slot.element);
-        if (!kind) continue;
+        if (!kind) { otherSlots.add(slot.slotId); continue; }
         // Per-placement inline visibility — drop the placement when its
         // condition is false. (Structural / slot-level gating happens in
         // LayoutElement via the visibility context.)
-        if (!visibility.isConditionVisible(slot.condition ?? undefined)) continue;
+        if (!visibility.isConditionVisible(slot.condition ?? undefined)) { otherSlots.add(slot.slotId); continue; }
+        if (kind === 'field' && empty.hiding) {
+            const match = matchHostElement(slot, hostElements);
+            if (match?.empty && hidesAsEmpty(slot.displayWidget ?? slot.widget ?? hostWidgetOf(match), empty.ownEmpty)) {
+                const pathId = match.key ?? getHid(match.hid);
+                push(slot.slotId, <LayoutEmptyFieldReporter key={`${slot.slotId}-${i}`} pathId={pathId} />);
+                emptyDropSlots.add(slot.slotId);
+                continue;
+            }
+        }
+        otherSlots.add(slot.slotId);
         const renderer = LAYOUT_ELEMENT_RENDERERS[kind];
-        const node = renderer({ slot, hostElements });
+        const node = renderer({ slot, hostElements, host });
         if (!node) continue;
-        const keyed = <React.Fragment key={`${slot.slotId}-${i}`}>{node}</React.Fragment>;
-        const arr = slotNodes.get(slot.slotId) ?? [];
-        arr.push(keyed);
-        slotNodes.set(slot.slotId, arr);
+        // Non-field content (timelines, embedded views/displays, badges, …) starts from the
+        // system label defaults and the enclosing field's framing instead of the host's.
+        const content = kind === 'field' ? node : <FieldPresentationBoundary>{node}</FieldPresentationBoundary>;
+        const keyed = <React.Fragment key={`${slot.slotId}-${i}`}>{content}</React.Fragment>;
+        push(slot.slotId, keyed);
     }
 
-    const result = new Map<string, React.ReactNode>();
+    const slotMap = new Map<string, React.ReactNode>();
     for (const [slotId, nodes] of slotNodes) {
-        result.set(slotId, <>{nodes}</>);
+        slotMap.set(slotId, <>{nodes}</>);
     }
-    return result;
+    const emptiedSlots = new Set<string>();
+    for (const slotId of emptyDropSlots) {
+        if (!otherSlots.has(slotId)) emptiedSlots.add(slotId);
+    }
+    return { slotMap, emptiedSlots };
 }
 
-export default function Layout({ elements, configuration, slotOverrides }: Props) {
-    // Hook must run unconditionally (before the no-config early return). It
-    // tolerates an undefined config (→ everything visible).
+export default function Layout({ elements, configuration, slotOverrides, host, hideEmpty }: Props) {
+    // Hooks must run unconditionally (before the no-config early return). The
+    // visibility hook tolerates an undefined config (→ everything visible).
     const config = configuration?.[0];
     const visibility = useLayoutVisibility(config);
+    // Empty fields are hidden on a display host that asks for it, unless the
+    // viewer switched them back on; the own-empty-state types load only then.
+    const showEmpty = useAtomValue(showEmptyFieldsAtom);
+    const hidingEmpty = hideEmpty === true && !showEmpty && host === 'display';
+    const ownEmpty = useOwnEmptyStateWidgetTypes(hidingEmpty);
+    // The page host's targets serve this layout only; layouts nested below render inline.
+    const pageTargets = usePageAreaTargets();
 
     if (!configuration || configuration.length === 0 || !config) {
-        return <>
+        const shown = hidingEmpty
+            ? elements.filter((el) => !(el.empty && hidesAsEmpty(hostWidgetOf(el), ownEmpty)))
+            : elements;
+        return <PageAreaTargetProvider value={null}>
             <HtmlComment text="LAYOUT: no-configuration (raw elements)" />
-            {elements.map((el) => (
+            {shown.map((el) => (
                 <React.Fragment key={el.key}>{el.component}</React.Fragment>
             ))}
-        </>;
+        </PageAreaTargetProvider>;
     }
 
     // After the `for`-removal each form/display carries exactly one layouts
     // entry; the renderer doesn't need to pick among siblings anymore.
     const root = config.layout.root;
-    const slotMap = buildSlotMap(elements, config, visibility);
+    const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, ownEmpty });
     // Code-supplied slot overrides win over the config element for the same id.
     if (slotOverrides) {
         for (const [slotId, node] of Object.entries(slotOverrides)) {
-            slotMap.set(slotId, node);
+            slotMap.set(slotId, <FieldPresentationBoundary>{node}</FieldPresentationBoundary>);
+            emptiedSlots.delete(slotId);
         }
     }
 
-    return <LayoutVisibilityProvider value={visibility}>
-        <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
-        <LayoutRegion region={root} slotMap={slotMap} />
-    </LayoutVisibilityProvider>;
+    return <PageAreaTargetProvider value={null}>
+        <LayoutPageAreaScope value={pageTargets}>
+            <LayoutVisibilityProvider value={visibility}>
+                <LayoutSlotStateContext.Provider value={{ emptiedSlots, hidingEmpty }}>
+                    <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
+                    <LayoutRegion region={root} slotMap={slotMap} root />
+                </LayoutSlotStateContext.Provider>
+            </LayoutVisibilityProvider>
+        </LayoutPageAreaScope>
+    </PageAreaTargetProvider>;
 }

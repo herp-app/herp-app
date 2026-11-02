@@ -3,6 +3,12 @@ import type { IUiStateMenu, TimelineOrder } from './IUiState';
 import { atom } from 'jotai';
 import _ from "lodash";
 
+/**
+ * @file Global app UI atoms (ui mode, persona, palette, menus, widths, timeline order, show-empty
+ * fields, widgets, tenant) seeded from and persisted to localStorage, with their action atoms and the
+ * reset of all persisted UI state.
+ */
+
 const localStorageKey = "ui";
 
 const stored: Partial<IUiState> = JSON.parse(
@@ -18,6 +24,7 @@ const defaults: IUiState = {
         menuWidth: 300,
         sidebarRightWidth: {},
         timelineOrder: "oldest-first",
+        showEmptyFields: false,
     },
     widgets: {},
 };
@@ -57,6 +64,11 @@ widgetsAtom.debugLabel = 'App:widgets';
 export const timelineOrderAtom = atom<TimelineOrder>(initial.ui.timelineOrder);
 timelineOrderAtom.debugLabel = 'App:timelineOrder';
 
+/** Show the fields a display hides because they are empty (S7): one per-person switch for every
+ *  display with `hideEmptyFields`, set through the toggle in the display's header. */
+export const showEmptyFieldsAtom = atom<boolean>(initial.ui.showEmptyFields);
+showEmptyFieldsAtom.debugLabel = 'App:showEmptyFields';
+
 /** Hide non-human users (apps, future bot accounts) from user-facing UI lists.
  *  Hardcoded to true for now — wire up to a setting later. */
 export const showOnlyHumanUsersAtom = atom<boolean>(true);
@@ -80,6 +92,7 @@ const persistAtom = atom(null, (get) => {
             menuWidth: get(menuUiAtom).menuWidth,
             sidebarRightWidth: get(sidebarRightWidthAtom),
             timelineOrder: get(timelineOrderAtom),
+            showEmptyFields: get(showEmptyFieldsAtom),
         },
         widgets: get(widgetsAtom),
         selectedTenant: get(selectedTenantAtom),
@@ -123,6 +136,12 @@ export const setTimelineOrderAtom = atom(null, (_get, set, order: TimelineOrder)
 });
 setTimelineOrderAtom.debugLabel = 'App:setTimelineOrder';
 
+export const setShowEmptyFieldsAtom = atom(null, (_get, set, show: boolean) => {
+    set(showEmptyFieldsAtom, show);
+    set(persistAtom);
+});
+setShowEmptyFieldsAtom.debugLabel = 'App:setShowEmptyFields';
+
 export const setUiModeAtom = atom(null, (_get, set, mode: IUiState["uiMode"]) => {
     set(uiModeAtom, mode);
     set(persistAtom);
@@ -140,6 +159,7 @@ export const resetUiStateAtom = atom(null, (_get, set) => {
     set(menuUiAtom, { menuMode: defaults.ui.menuMode, menuWidth: defaults.ui.menuWidth });
     set(sidebarRightWidthAtom, { ...defaults.ui.sidebarRightWidth });
     set(timelineOrderAtom, defaults.ui.timelineOrder);
+    set(showEmptyFieldsAtom, defaults.ui.showEmptyFields);
     set(widgetsAtom, { ...defaults.widgets });
     set(selectedTenantAtom, undefined);
 });

@@ -14,6 +14,11 @@ import { parseChanges, changeKind, changeValueToString, compactChangeText, isDoc
 import { RailMarker, RelativeTime, UserAvatarById, UserNameById, actionIcon, actionVerb } from "./timelineShared";
 
 /**
+ * @file Timeline entry rows by source: version changes (field-wise change lines), comments and
+ * plug-in sources rendered through their own Display (with that display's host defaults).
+ */
+
+/**
  * Renders one timeline entry, dispatched by source (version change / comment /
  * plug-in). When the entry is the deep-link target it scrolls into view and
  * flashes, then clears the highlight so it doesn't re-trigger.
@@ -166,7 +171,7 @@ function PluginRow({ source, values, ts, dateKey }: { source?: ITimelineSource; 
                         <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} storageKey={dateKey} /></Typography>
                     </Stack>
                     {displayDoc
-                        ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} display={{ _hid: "", fieldDesign: displayDoc.defaultFieldDesign }} />
+                        ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} defaultFieldDesign={displayDoc.defaultFieldDesign} defaultLabelPlacement={displayDoc.defaultLabelPlacement} />
                         : <Skeleton variant="rectangular" height={32} />}
                 </CardContent>
             </Card>

@@ -123,8 +123,9 @@ export interface IFieldsDisplayDefaultConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     /** The per-placement field-design (box) override only. Container and host
      *  values (slot `fieldDesign`, view/display/form `defaultFieldDesign`) travel
-     *  through FieldDesignContext, not through this config. Unset resolves to the
-     *  nearest context value, then `'boxWhenLabeled'`. */
+     *  through the field presentation cascade (`useFieldPresentation().fieldDesign`,
+     *  opened by the host `FieldPresentationBoundary`), not through this config.
+     *  Unset resolves to the nearest presentation value, then `'boxWhenLabeled'`. */
     fieldDesign?: FieldDesignMode;
     hideItemLabels?: boolean;
 }

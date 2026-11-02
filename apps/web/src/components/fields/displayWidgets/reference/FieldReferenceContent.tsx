@@ -136,5 +136,7 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
 // Renders the referenced document through a Display layout — not a value that
 // fits a single line. See `rendersDocument` in the display-widget registry.
 FieldReferenceContent.rendersDocument = true;
+// A whole document does not fit a label column: its label stays on top under a `left` proposal.
+FieldReferenceContent.labelPlacement = 'top' as const;
 
 export default FieldReferenceContent;

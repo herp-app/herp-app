@@ -8,6 +8,12 @@ import { getHid, isValidHid } from '../../utils/helper';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
 import HtmlComment from '../../utils/HtmlComment';
 
+/**
+ * @file Layout element that embeds another Display: resolves the display document and the record
+ * (contentId template against the data context) and renders it as its own display host, with that
+ * display's host defaults; keeps the last good render mounted across re-fetches.
+ */
+
 const DisplayCard = styled(Card)(() => ({
     backgroundColor: 'inherit',
 }));
@@ -97,7 +103,8 @@ export default function LayoutDisplay({ display: variant }: { display: IElementD
                     schema={showDoc.entity.fields}
                     values={showVals}
                     layouts={showDoc.layouts}
-                    display={{ _hid: "", fieldDesign: showDoc.defaultFieldDesign }}
+                    defaultFieldDesign={showDoc.defaultFieldDesign}
+                    defaultLabelPlacement={showDoc.defaultLabelPlacement}
                 />
             )
             : (

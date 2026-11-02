@@ -1,0 +1,25 @@
+/**
+ * @file Styles of the fieldset header additions: the icon before the label and the translated
+ * description under the header (muted caption text). In the section variant the description is
+ * indented like the section body (MUI paddingLeft 5 = 40px).
+ */
+
+.icon {
+    display: inline-flex;
+    align-items: center;
+    margin-inline-end: var(--herp-space-1);
+    color: var(--herp-color-text-muted);
+}
+
+.description {
+    margin: 0;
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    font-weight: var(--herp-text-caption-weight);
+    letter-spacing: var(--herp-text-caption-letter-spacing);
+    color: var(--herp-color-text-muted);
+}
+
+.sectionIndent {
+    padding-inline-start: calc(var(--herp-space-4) + var(--herp-space-1));
+}

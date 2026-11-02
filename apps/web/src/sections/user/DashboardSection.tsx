@@ -7,6 +7,13 @@ import useConfiguration from "../../utils/useConfiguration";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import Layout from "../../components/layout/Layout";
 import { dashboardSlotOverridesOf } from "../../components/dashboards/dashboardSlotOverrides";
+import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
+
+/**
+ * @file Section that shows a saved Dashboard: loads its configuration and renders its layouts with
+ * the code widgets of its slots. Like the form and display sections it is a page host, so the
+ * layout's page areas land in the page header (media, meta) and the panel's rail.
+ */
 
 type Props = {
     dashboard: {
@@ -26,29 +33,35 @@ type Props = {
  * dashboards host only standalone variants whose renderers fetch their
  * own data via `LAYOUT_ELEMENT_RENDERERS`).
  *
- * Mirrors `DisplaySection` minus the entity / content-record fetch.
+ * Mirrors `DisplaySection` minus the entity / content-record fetch,
+ * including the page-area targets.
  */
 const DashboardSection = (props: Props) => {
     const t = useT();
     const { dashboard } = props;
     const { data: configuration } = useConfiguration<IDashboard>('/dashboards/' + dashboard._hid);
+    const { targets: pageTargets, headerMedia, headerMeta } = usePageHostTargets({});
 
     return (
         <Section>
             <SectionHeader
                 title={t(dashboard.label)}
                 subtitle={dashboard.description ? t(dashboard.description) : undefined}
+                avatar={headerMedia}
+                meta={headerMeta}
             />
             <SectionContent>
                 {!configuration && <LoadingConfiguration />}
                 {configuration && (
-                    <Layout
-                        configuration={configuration.layouts ?? []}
-                        elements={[]}
-                        // Code widgets for slots configuration cannot express (e.g. the System
-                        // dashboard's core status) — nothing for ordinary dashboards.
-                        slotOverrides={dashboardSlotOverridesOf(dashboard._hid)}
-                    />
+                    <PageAreaTargetProvider value={pageTargets}>
+                        <Layout
+                            configuration={configuration.layouts ?? []}
+                            elements={[]}
+                            // Code widgets for slots configuration cannot express (e.g. the System
+                            // dashboard's core status) — nothing for ordinary dashboards.
+                            slotOverrides={dashboardSlotOverridesOf(dashboard._hid)}
+                        />
+                    </PageAreaTargetProvider>
                 )}
             </SectionContent>
         </Section>

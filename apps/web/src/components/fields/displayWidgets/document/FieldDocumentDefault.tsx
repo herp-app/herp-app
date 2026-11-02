@@ -85,5 +85,7 @@ function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
 // Renders the document through a Display layout — not a value that fits a
 // single line. See `rendersDocument` in the display-widget registry.
 FieldDocumentDefault.rendersDocument = true;
+// A whole document does not fit a label column: its label stays on top under a `left` proposal.
+FieldDocumentDefault.labelPlacement = 'top' as const;
 
 export default FieldDocumentDefault;

@@ -138,4 +138,7 @@ function FieldDynamicDocumentValuesDefault(props: IFieldsDisplayWidgetProps<IVal
     );
 }
 
+// An attribute list does not fit a label column: its label stays on top under a `left` proposal.
+FieldDynamicDocumentValuesDefault.labelPlacement = 'top' as const;
+
 export default FieldDynamicDocumentValuesDefault;

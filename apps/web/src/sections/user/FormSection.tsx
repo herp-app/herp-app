@@ -31,6 +31,15 @@ import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { getEntityFormOverrides } from "./entityFormOverrides";
 import { useRevealOnce } from "../../components/forms/SensitiveValueRevealDialog";
 import { recordCapabilities, useReadOnlyFields } from "../../components/forms/readOnlyFields";
+import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
+
+/**
+ * @file Section that edits or creates one record through a Form configuration: loads the form and
+ * the record (the contentId of the own tab scope), saves through the content API, follows remote
+ * updates of the record, and greys out a record the user may not update in its current state. The
+ * page header offers the layout's page areas their targets (header media and meta, the panel's
+ * rail), disabled together with the form when the record may not be updated.
+ */
 
 type Props = {
     form: {
@@ -189,6 +198,8 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const updateForbidden = !!contentId
         && recordCapabilities(loadedValues)?.update === false;
     const readonlyReason = t("You don't have permission to update this record in its current state.");
+    // Targets of the layout's page areas; a portalled page area is disabled with the form.
+    const { targets: pageTargets, headerMedia, headerMeta } = usePageHostTargets({ disabled: updateForbidden });
 
     // A record the user may update can still hold fields they may only read (`_can.readOnlyFields`:
     // a role's field-level update deny, or the profile fields only on their own user record).
@@ -276,6 +287,8 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                 title={headerTitle}
                 subtitle={form.description ? t(form.description) : undefined}
                 actions={<>{headerActionNodes}</>}
+                avatar={headerMedia}
+                meta={headerMeta}
             />
            <SectionContent>
 
@@ -288,7 +301,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
             {!loadError && (!configuration || !((contentId && loadedValues) || contentId === undefined)) && <LoadingConfiguration />}
 
             {/* DISPLAY FORM */}
-            {configuration && ((contentId && loadedValues) || contentId === undefined) && <div>
+            {configuration && ((contentId && loadedValues) || contentId === undefined) && <PageAreaTargetProvider value={pageTargets}><div>
                     {updateForbidden && (
                         <Alert severity="info" sx={{ mb: 2 }}>{readonlyReason}</Alert>
                     )}
@@ -404,7 +417,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                         resetSignal={resetSignal}
                     />
                     </fieldset>
-            </div>}
+            </div></PageAreaTargetProvider>}
             </SectionContent>
             {revealDialog}
         </Section>

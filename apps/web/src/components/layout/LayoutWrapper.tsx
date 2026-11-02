@@ -2,6 +2,13 @@ import type { ILayoutWrapperData, WrapperVariant } from 'herp-types';
 import type { ReactNode } from 'react';
 import { Box, Card, CardContent, Paper } from '@mui/material';
 import LayoutRegion from './LayoutRegion';
+import styles from './LayoutWrapper.module.css';
+
+/**
+ * @file The `wrapper` layout element: a purely visual container (card, paper, outlined, plain, or
+ * a `strip` of key facts — framed, paper background, no padding, dividers between its fact cells).
+ * The designer canvas reuses `LayoutWrapperRaw`.
+ */
 
 /**
  * Visual container around content. Unlike a fieldset it has no label and no
@@ -9,6 +16,9 @@ import LayoutRegion from './LayoutRegion';
  * additional cases.
  */
 export function LayoutWrapperRaw({ variant = 'card', children }: { variant?: WrapperVariant; children: ReactNode }) {
+    if (variant === 'strip') {
+        return <div className={styles.strip} data-wrapper-variant="strip">{children}</div>;
+    }
     if (variant === 'paper') {
         return <Paper sx={{ p: 2 }}>{children}</Paper>;
     }

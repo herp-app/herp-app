@@ -1,10 +1,16 @@
-import type { IField, IFieldReference } from "herp-types";
+import type { IField, IFieldReference, WidgetLabelPlacement } from "herp-types";
 import type React from "react";
 import fieldDisplayWidgets from "./index";
 import FieldReferenceUser from "./reference/FieldReferenceUser";
 import { capitalizeFirstLetter, isOfType } from "../../../utils/helper";
 
-export type DisplayWidgetComponent = React.ComponentType<any> & { rendersDocument?: boolean }; // eslint-disable-line @typescript-eslint/no-explicit-any
+/**
+ * @file The display widget a field type falls back to, and the static contract of display widget
+ * components: `rendersDocument` (renders a whole document through a Display layout) and
+ * `labelPlacement` (the widget's own label-placement default; absent = `inherit`).
+ */
+
+export type DisplayWidgetComponent = React.ComponentType<any> & { rendersDocument?: boolean; labelPlacement?: WidgetLabelPlacement }; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 /**
  * The display widget a field type gets when nothing else is configured: `Field<Type>Default`,

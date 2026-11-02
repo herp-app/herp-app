@@ -8,8 +8,16 @@ import { Box, Card, CardContent, Typography, type TypographyOwnProps } from "@mu
 import { useState } from "react";
 import Icon from "../../../ui/Icon";
 import T from "../../translation/Translation";
-import { useAtomValue, useSetAtom } from "jotai";
-import { FormLayoutFormInfoProvider, layoutElementMetaAtom, addPathAtom } from "../LayoutFormInfoContext";
+import { useAtomValue } from "jotai";
+import { FormLayoutFormInfoProvider, layoutElementMetaAtom, useForwardToParent } from "../LayoutFormInfoContext";
+import styles from "./LayoutFieldset.module.css";
+
+/**
+ * @file Fieldset presentation: `LayoutFieldset` (a code-placed fieldset with its own container scope)
+ * and `LayoutFieldsetRaw`, the shared header + body of fieldsets and collapses in the variants
+ * section, card and bordered — label with an optional icon, the source/platform badge, an optional
+ * translated description under the header, and the expand/collapse toggle.
+ */
 
 interface ExpandMoreProps extends IconButtonProps {
     expand: boolean;
@@ -36,11 +44,9 @@ type Props = {
 
 export default function LayoutFieldset(props: Props) {
 
-    const parentAddPath = useSetAtom(addPathAtom);
+    const forwardToParent = useForwardToParent();
 
-    return <FormLayoutFormInfoProvider onDispatch={(action) => {
-        if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);
-    }}>
+    return <FormLayoutFormInfoProvider onDispatch={forwardToParent}>
         <Fieldset {...props} />
     </FormLayoutFormInfoProvider>
 }
@@ -65,6 +71,10 @@ type FieldsetRawProps = {
     children: React.ReactNode;
     _hid: string;
     label: string;
+    /** Icon (name) shown before the label. */
+    icon?: string;
+    /** Static text under the header; translated. */
+    description?: string;
     /** Visual wrapper. Default "section". */
     variant?: FieldsetVariant;
     /** Typography variant for the label. Default "h5". */
@@ -133,6 +143,11 @@ export function LayoutFieldsetRaw(props: FieldsetRawProps) {
         )
     ) : null;
 
+    const iconNode = props.icon ? <span className={styles.icon} aria-hidden="true"><Icon>{props.icon}</Icon></span> : null;
+    const descriptionNode = props.description
+        ? <p className={styles.description}><T>{props.description}</T></p>
+        : null;
+
     const labelNode = (
         <Typography
             variant={labelVariant}
@@ -149,10 +164,12 @@ export function LayoutFieldsetRaw(props: FieldsetRawProps) {
             <CardContent>
                 <Box sx={{ display: "flex", alignItems: "center" }}>
                     {toggle}
+                    {iconNode}
                     {labelNode}
                     {badge}
                     <Box sx={{ flexGrow: 1 }} />
                 </Box>
+                {descriptionNode}
                 <Box sx={{ mt: 1 }}>{body}</Box>
             </CardContent>
         </Card>;
@@ -165,9 +182,11 @@ export function LayoutFieldsetRaw(props: FieldsetRawProps) {
         }}>
             <Box component="legend" sx={{ px: 0.5, display: "flex", alignItems: "center", gap: 0.5 }}>
                 {toggle}
+                {iconNode}
                 {labelNode}
                 {badge}
             </Box>
+            {descriptionNode}
             {body}
         </Box>;
     }
@@ -176,10 +195,12 @@ export function LayoutFieldsetRaw(props: FieldsetRawProps) {
     return <Box>
         <Box sx={{ display: "flex", alignItems: "center" }}>
             {toggle}
+            {iconNode}
             {labelNode}
             {badge}
             <Box sx={{ flexGrow: 1 }} />
         </Box>
+        {descriptionNode && <div className={styles.sectionIndent}>{descriptionNode}</div>}
         <Box sx={{ paddingLeft: 5 }}>{body}</Box>
     </Box>;
 }

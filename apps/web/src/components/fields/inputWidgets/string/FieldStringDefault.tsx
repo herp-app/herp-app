@@ -11,9 +11,12 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import HtmlComment from '../../../../utils/HtmlComment';
 import DataInput from '../../dataInputField/DataInput';
 import styles from './FieldStringDefault.module.css';
+import { useFieldPresentation } from '../../fieldPresentation';
 
 /**
- * @file Default input widget of a string field.
+ * @file Default input widget of a string field. Honours the label placement (in a left label row the
+ * row labels the input and the widget drops its own label) and renders a compact input in a
+ * key-facts cell (`fieldDesign: fact`).
  */
 
 export interface IFieldStringDefaultConfiguration extends IValues {
@@ -44,7 +47,11 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
 
     const allowDataInput = formConfiguration?.allowDataInput;
 
-    const hideLabel = isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration?.hideLabel;
+    // The row of a left-placed label labels the input (`<label htmlFor>`), so the widget drops its own.
+    const { externalLabel, fieldDesign } = useFieldPresentation();
+    const compact = fieldDesign === 'fact';
+    const configHideLabel = isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration?.hideLabel;
+    const hideLabel = configHideLabel || externalLabel;
     const maxLength: number = isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration?.maxLength ? widget.configuration.maxLength : -1;
     const disabled = isFieldInputDisabled(field, formConfiguration);
 
@@ -114,10 +121,13 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
         startAdornment = prefix;
     }
 
-    const label = t(field.label);
+    // Under an external label the input has no label of its own at all: the row's `<label htmlFor>`
+    // names it, a visually hidden second label would be announced twice.
+    const label = externalLabel ? undefined : t(field.label);
     // Hidden by the widget configuration or by a form override (the filter forms' `label: undefined`).
     const labelVisible = !!label && !hideLabel && !textFieldOverrides.props.hideLabel;
-    const margin = textFieldOverrides.margin ?? "normal";
+    // A key-facts cell or a label row brings its own spacing.
+    const margin = compact || externalLabel ? "none" : textFieldOverrides.margin ?? "normal";
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldStringDefault" />
@@ -126,6 +136,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
             className={(labelVisible ? labelledMarginClassName : marginClassName)[margin]}
             label={label}
             hideLabel={hideLabel}
+            size={compact ? "small" : undefined}
             required={!field.optional}
             disabled={disabled}
             error={errorShow && !!error}
@@ -147,5 +158,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
 }
 
 FieldStringDefault.hasDataInput = true;
+// Can drop its own label for a left label row: the container decides.
+FieldStringDefault.labelPlacement = 'inherit' as const;
 
 export default FieldStringDefault;

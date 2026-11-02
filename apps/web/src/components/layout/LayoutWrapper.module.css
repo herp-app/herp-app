@@ -1,0 +1,41 @@
+/**
+ * @file Styles of the `strip` wrapper variant: a key-facts strip with a 1px divider frame, the paper
+ * surface and no padding. The fact cells inside (`data-fact-cell`, rendered by FieldDisplayLabel for
+ * `fieldDesign: fact`) draw 1px divider lines just outside their end and bottom edges; the strip
+ * clips at its padding box, so a line that would double the frame (last cell of a row, last row)
+ * disappears under it, in any slot layout and when the cells wrap onto several lines.
+ */
+
+.strip {
+    overflow: hidden;
+    border: 1px solid var(--herp-color-divider);
+    border-radius: var(--herp-radius-sm);
+    background-color: var(--herp-color-surface-paper);
+}
+
+.strip [data-fact-cell] {
+    position: relative;
+    box-sizing: border-box;
+    height: 100%;
+}
+
+.strip [data-fact-cell]::before,
+.strip [data-fact-cell]::after {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+}
+
+/* Divider after the cell (inline end). */
+.strip [data-fact-cell]::after {
+    inset-block: 0 -1px;
+    inset-inline-end: -1px;
+    border-inline-end: 1px solid var(--herp-color-divider);
+}
+
+/* Divider below the cell (block end). */
+.strip [data-fact-cell]::before {
+    inset-inline: 0 -1px;
+    inset-block-end: -1px;
+    border-block-end: 1px solid var(--herp-color-divider);
+}

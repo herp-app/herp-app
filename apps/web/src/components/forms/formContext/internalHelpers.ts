@@ -1,5 +1,6 @@
 import type { IFormFieldState } from 'herp-types';
 import type { Getter, Setter } from 'jotai';
+import { isEqual } from 'lodash';
 import {
     type FormId,
     fieldKey,
@@ -8,6 +9,19 @@ import {
     collaboratorsAtom,
     presenceAtom,
 } from './atoms';
+
+/**
+ * @file Shared get/set helpers of the form state, used by the action atoms and the read hooks:
+ * collect and write the per-field atoms, reconcile the path registry, track collaborators from
+ * presence, and decide whether a field holds unsaved changes (dirty).
+ */
+
+/** Whether a field holds an unsaved change: changed through the form (sticky until the next
+ *  seed), not excluded, and its value differs from the initial one — the refined form of
+ *  `value !== initialValue`, so typing a value back to the loaded one is not a change. */
+export function isFieldDirty(state: Pick<IFormFieldState, 'changed' | 'excluded' | 'value' | 'initialValue'>): boolean {
+    return state.changed && !state.excluded && !isEqual(state.value, state.initialValue);
+}
 
 /** Collect all current field states for a form from the per-field atoms.
  *  Returns a fresh Record built from the registered paths. */

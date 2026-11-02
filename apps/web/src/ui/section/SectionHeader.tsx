@@ -5,6 +5,13 @@ import MenuBreadcrumb from "../../components/menus/MenuBreadcrumb";
 import { styled } from "@mui/material/styles";
 import { useSectionPortal } from "./SectionPortalContext";
 
+/**
+ * @file Page header of a section: breadcrumb, an optional avatar left of the title (also the
+ * `headerMedia` page-area target), title and subtitle with an optional meta line under them (the
+ * `headerMeta` page-area target), and the actions on the right next to the panel's portal space
+ * for section header actions.
+ */
+
 const HeaderRoot = styled("div")(({theme}) => ({
     width: "100%",
     padding: theme.spacing(2),
@@ -22,10 +29,12 @@ type Props = {
     actionsLeft?: React.ReactNode;
     /** Rendered left of the title block — an entity's face (e.g. an app icon). */
     avatar?: React.ReactNode;
+    /** Rendered under the title and subtitle — e.g. a record's key chips. */
+    meta?: React.ReactNode;
 }
 
 export default function SectionHeader (props: Props) {
-    const { title, subtitle, actions, actionsLeft, avatar } = props;
+    const { title, subtitle, actions, actionsLeft, avatar, meta } = props;
 
     return <HeaderRoot>
         <MenuBreadcrumb />
@@ -40,6 +49,7 @@ export default function SectionHeader (props: Props) {
                     {subtitle && <Typography variant="subtitle2" gutterBottom>
                         {subtitle}
                     </Typography>}
+                    {meta}
                 </Box>
                 {actionsLeft}
             </Box>

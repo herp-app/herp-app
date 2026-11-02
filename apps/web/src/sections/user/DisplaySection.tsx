@@ -11,8 +11,19 @@ import useContentById, { isNotFoundError } from "../../utils/useContentById";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import Display from "../../components/displays/Display";
 import HeaderActions from "../../components/menus/HeaderActions";
+import ShowEmptyFieldsToggle from "../../components/displays/ShowEmptyFieldsToggle";
 import { Alert, AlertTitle } from "@mui/material";
 import { useEffect } from "react";
+import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
+
+/**
+ * @file Section that shows one record through a Display configuration: loads the display and the
+ * record from the context, publishes the record and the host context, and renders the Display with
+ * the display's host defaults (field design, label placement). A display with `hideEmptyFields`
+ * hides its empty fields here (and only here) and gets the show-empty toggle in the page header.
+ * The page header offers the layout's page areas their targets (header media and meta, the
+ * panel's rail).
+ */
 
 type Props = {
     display: {
@@ -71,13 +82,19 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
     const resolvedTitle = (typeof resolvedHeader?.title === "string" && resolvedHeader.title.length > 0)
         ? resolvedHeader.title
         : undefined;
+    const { targets: pageTargets, headerMedia, headerMeta } = usePageHostTargets({});
 
     return (
         <Section>
             <SectionHeader
+                avatar={headerMedia}
+                meta={headerMeta}
                 title={resolvedTitle ?? t(display.label)}
                 subtitle={display.description ? t(display.description) : undefined}
-                actions={<HeaderActions inline actions={configuration?.actions} contentId={contentId} />}
+                actions={<>
+                    {configuration?.hideEmptyFields === true && <ShowEmptyFieldsToggle />}
+                    <HeaderActions inline actions={configuration?.actions} contentId={contentId} />
+                </>}
             />
             <SectionContent>
                 {loadError && <Alert severity="warning" variant="outlined">
@@ -86,7 +103,7 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                 {!loadError && (!configuration || !loadedValues) && <LoadingConfiguration />}
 
                 {configuration && loadedValues && (
-                    <>
+                    <PageAreaTargetProvider value={pageTargets}>
                         <SectionContentValuesPublisher
                             values={loadedValues as IValues}
                             schema={configuration.entity.fields}
@@ -96,9 +113,11 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                             schema={configuration.entity.fields}
                             values={loadedValues}
                             layouts={configuration.layouts}
-                            display={{ _hid: "", fieldDesign: configuration.defaultFieldDesign }}
+                            defaultFieldDesign={configuration.defaultFieldDesign}
+                            defaultLabelPlacement={configuration.defaultLabelPlacement}
+                            hideEmptyFields={configuration.hideEmptyFields === true}
                         />
-                    </>
+                    </PageAreaTargetProvider>
                 )}
             </SectionContent>
         </Section>

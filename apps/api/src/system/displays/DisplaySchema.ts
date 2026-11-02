@@ -50,7 +50,7 @@ export default class DisplaySchema extends Schema {
         }));
 
         // Display-level default field-design (box) for every field. Reaches each
-        // FieldDisplay through FieldDesignContext; a slot's or placement's
+        // FieldDisplay through the field presentation cascade; a slot's or placement's
         // `fieldDesign` overrides it. Optional: unset resolves to "box when labelled".
         this.setField("defaultFieldDesign", new FieldEnumeration({
             type: "field",

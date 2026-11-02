@@ -1,5 +1,11 @@
 import type { IPersona }from "herp-types";
 
+/**
+ * @file Shape of the per-person UI state persisted in the browser (localStorage key `ui`): ui mode,
+ * persona, menu collapse states, widths, the timeline order, whether hidden empty fields are shown,
+ * widget-local settings and the selected tenant.
+ */
+
 export interface IUiStateMenu {
     _hid: string;
     collapseOpen: boolean;
@@ -19,6 +25,8 @@ export default interface IUiState {
             [key: string]: number;
         }
         timelineOrder: TimelineOrder;
+        /** Show the fields a display hides because they are empty (one switch for every display). */
+        showEmptyFields: boolean;
     };
     widgets: {
         [key: string]: unknown;

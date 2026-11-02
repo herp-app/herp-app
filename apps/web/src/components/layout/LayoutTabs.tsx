@@ -1,9 +1,14 @@
 import type { ILayoutTabsData } from 'herp-types';
 import React from 'react';
 import { LayoutTabsRaw } from '../layout/components/LayoutTabs';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { FormLayoutFormInfoProvider, layoutElementMetaAtom, addPathAtom } from './LayoutFormInfoContext';
+import { useAtomValue } from 'jotai';
+import { FormLayoutFormInfoProvider, layoutElementMetaAtom, useForwardToParent } from './LayoutFormInfoContext';
 import LayoutRegion from './LayoutRegion';
+
+/**
+ * @file The tabs layout element: one container scope per tab panel (forwarding its field paths and
+ * empty-field marks to the enclosing container) with the source's per-tab badge on top of the panel.
+ */
 
 type Props = {
     data: ILayoutTabsData;
@@ -11,7 +16,7 @@ type Props = {
 };
 
 export default function LayoutTabs({ data, slotMap }: Props) {
-    const parentAddPath = useSetAtom(addPathAtom);
+    const forwardToParent = useForwardToParent();
     const tabs = data.props.tabs;
 
     return (
@@ -21,9 +26,7 @@ export default function LayoutTabs({ data, slotMap }: Props) {
             tabPanels={tabs.map(tab => ({
                 label: tab.label,
                 children: (
-                    <FormLayoutFormInfoProvider onDispatch={(action) => {
-                        if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);
-                    }}>
+                    <FormLayoutFormInfoProvider onDispatch={forwardToParent}>
                         <TabBadgeSlot />
                         <LayoutRegion region={tab.region} slotMap={slotMap} />
                     </FormLayoutFormInfoProvider>

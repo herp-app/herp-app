@@ -1,28 +1,24 @@
 import type { DisplayLabelMode, FieldDesignMode, FieldDisplayVariant, IField, IFieldsDisplayDefaultConfiguration, IValues } from 'herp-types';
+import { resolveLabelPlacement } from 'herp-types/utils';
 import { Box, Typography } from '@mui/material';
 import { createContext, useContext, type ReactNode } from 'react';
 import T from '../../translation/Translation';
+import { useFieldPresentation } from '../fieldPresentation';
+import { FieldLabelRow } from '../FieldLabelRow';
+import styles from './FieldDisplayLabel.module.css';
 
-/** Effective field-design (box) mode for the current field. Provided by
- *  `FieldDisplay` (which reads it from the view/display config + per-slot
- *  override) and consumed by `FieldDisplayLabel` — so the framing honours the
- *  per-view / per-display / per-slot setting without threading a prop through
- *  every display widget. Render contexts without an explicit setting fall back
- *  to `'boxWhenLabeled'`. */
-export const FieldDesignContext = createContext<FieldDesignMode>('boxWhenLabeled');
+/**
+ * @file The label and framing wrapper every display widget renders its value in: resolves the
+ * label mode, frames the value by the field design (`useFieldPresentation().fieldDesign`: box, none, box when
+ * labelled, key-facts cell) and places the label by the field's resolved label placement (on top,
+ * or in a left label column via `FieldLabelRow`).
+ */
 
 /** When true, the current subtree is a data view (e.g. a table) where column
  *  headers already carry the field labels — `FieldDisplayLabel` forces the label
  *  off, overriding the widget's own `displayLabel`. The box framing is
- *  unaffected (that stays on the orthogonal `FieldDesignContext`). */
+ *  unaffected (that stays on the orthogonal field design of `useFieldPresentation`). */
 export const DataViewContext = createContext<boolean>(false);
-
-/** Resolve the effective field-design from a display config, defaulting to
- *  `'boxWhenLabeled'`. The widget no longer influences the box — it owns only
- *  the value and (via `displayLabel`) the label. */
-export function resolveFieldDesign(display: { fieldDesign?: FieldDesignMode } | undefined): FieldDesignMode {
-    return display?.fieldDesign ?? 'boxWhenLabeled';
-}
 
 /**
  * Shared label/variant wrapper used by every display widget. Resolves the
@@ -81,7 +77,10 @@ interface FieldDisplayLabelProps {
 export function FieldDisplayLabel({
     field, hasValue, mode = 'above', inlineVariant, children,
 }: FieldDisplayLabelProps) {
-    const fieldDesign = useContext(FieldDesignContext);
+    // The field's resolved label placement (FieldDisplay provides it); without a FieldDisplay
+    // around (designer chips) the nearest container proposal decides.
+    const { fieldDesign, labelPlacement: resolvedPlacement, labelProposal: proposal } = useFieldPresentation();
+    const placement = resolvedPlacement ?? resolveLabelPlacement({ proposal });
     // Data views (table) render values in a grid whose column headers already
     // carry the labels — force the label off, overriding the widget's own mode.
     const dataView = useContext(DataViewContext);
@@ -114,6 +113,17 @@ export function FieldDisplayLabel({
         );
     }
 
+    // Key-facts cell: a small secondary label on top, one ellipsised value line. Strip
+    // wrappers draw the dividers between cells (`data-fact-cell`).
+    if (fieldDesign === 'fact') {
+        return (
+            <div className={styles.factCell} data-fact-cell="">
+                {showLabel && <div className={styles.factLabel}><T>{field.label}</T></div>}
+                <div className={styles.factValue}>{children}</div>
+            </div>
+        );
+    }
+
     // Block layout. The field-design frames the value:
     //   - 'box'            → always a filled box;
     //   - 'none'           → never a box;
@@ -132,6 +142,15 @@ export function FieldDisplayLabel({
             <T>{field.label}</T>
         </Typography>
     ) : null;
+
+    // Label on the left: the row draws the label column; the frame applies to the value cell only.
+    if (placement === 'left' && showLabel) {
+        return (
+            <FieldLabelRow label={<T>{field.label}</T>}>
+                {showBox ? <div className={styles.valueBox}>{children}</div> : children}
+            </FieldLabelRow>
+        );
+    }
 
     // Boxed display: the input-like vertical margin (16px/8px) only applies
     // here — it gives stacked boxes breathing room without bloating box-less

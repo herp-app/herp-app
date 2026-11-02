@@ -6,9 +6,11 @@ import { userAtom } from '../user/UserContext';
 import { useDataContextById, useMergedDataContext } from '../../app/dataContext/DataContext';
 import { resolveContext } from '../../app/dataContext/useDataContextResolver';
 import { buildContextFilterValues } from '../filter/contextFilterFields';
+import { presentation } from 'herp-context';
+import type { PresentationValues } from '../../app/dataContext/presentationContext';
 
 /**
- * Conditional-visibility runtime for layouts (see
+ * @file Conditional-visibility runtime for layouts (see
  * notes/LAYOUT_CONDITIONS_PLAN.md). All visibility lives on the consumer
  * `ILayoutConfiguration` — never in the reusable `ILayout` structure:
  *
@@ -23,6 +25,11 @@ import { buildContextFilterValues } from '../filter/contextFilterFields';
  * default form→content) pulled from the surrounding data context. A missing
  * rule / unparsable filter → visible (fail-open: a reused template never
  * accidentally hides content a consumer didn't gate).
+ *
+ * Besides the record, a filter can match the `ctx_*` pseudo fields (see
+ * `contextFilterFields`): the current user, the time, and the enclosing host's
+ * presentation mode (`ctx_presentation`, read from the `presentation` data
+ * context — `read` in a display, `edit` / `create` in a form).
  */
 
 export interface LayoutVisibilityApi {
@@ -84,6 +91,9 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
     // evaluation pass; time-based conditions re-evaluate on the next render, not
     // on a live clock.
     const user = useAtomValue(userAtom);
+    // How the nearest host presents its record (`read` / `edit` / `create`) —
+    // the `ctx_presentation` pseudo field. Unset outside display/form hosts.
+    const presentationMode = useDataContextById<PresentationValues>(presentation.key)?.mode;
 
     // memberId → rule. First group to claim a member wins (deterministic).
     const memberRules = useMemo(() => {
@@ -97,7 +107,7 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
     }, [config?.visibilityGroups]);
 
     return useMemo<LayoutVisibilityApi>(() => {
-        const contextValues = buildContextFilterValues(user);
+        const contextValues = buildContextFilterValues(user, { presentation: presentationMode });
         const valuesFor = (source?: ConditionSource): IValues => {
             if (source === 'form') return (formValues ?? {}) as IValues;
             if (source === 'content') return (contentValues ?? {}) as IValues;
@@ -138,5 +148,5 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
                 return condition ? passes(condition.filter, condition.source) : true;
             },
         };
-    }, [memberRules, formValues, contentValues, currentUser, hostCtx, mergedContext, user]);
+    }, [memberRules, formValues, contentValues, currentUser, hostCtx, mergedContext, user, presentationMode]);
 }

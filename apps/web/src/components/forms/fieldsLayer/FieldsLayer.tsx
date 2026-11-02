@@ -1,5 +1,7 @@
 /**
- * @file Handles the rendering of one hierarchical layer of fields
+ * @file Handles the rendering of one hierarchical layer of form fields: one Field per schema field,
+ * laid out by the form's or the widget's layout (or stacked without one) as a form host, so a
+ * placement's read widget (`displayWidget`) never replaces its input `widget`.
  */
 
 import type { FieldPath, HerpId, ISchema, LayoutField } from "herp-types";
@@ -67,7 +69,7 @@ export default function FieldsLayer (props: Props) {
 
     return <Wrapper>
             <>
-                {layoutConfiguration && <Layout configuration={layoutConfiguration} elements={fields} />}
+                {layoutConfiguration && <Layout configuration={layoutConfiguration} elements={fields} host="form" />}
                 {!layoutConfiguration && fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}
             </>
         </Wrapper>

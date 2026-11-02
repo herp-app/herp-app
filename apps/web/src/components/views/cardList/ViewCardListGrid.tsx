@@ -82,7 +82,8 @@ export default function ViewCardListGrid(props: Props) {
                         schema={configuration.entity.fields}
                         values={item}
                         layouts={cardList.display.layouts}
-                        display={{ _hid: "", fieldDesign: cardList.display?.defaultFieldDesign ?? configuration.defaultFieldDesign }}
+                        defaultFieldDesign={cardList.display?.defaultFieldDesign ?? configuration.defaultFieldDesign}
+                        defaultLabelPlacement={cardList.display?.defaultLabelPlacement}
                         slotOverrides={slotComponents
                             ? Object.fromEntries(Object.entries(slotComponents).map(([id, fn]) => [id, fn(item)]))
                             : undefined}

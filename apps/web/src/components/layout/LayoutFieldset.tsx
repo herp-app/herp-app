@@ -1,8 +1,15 @@
 import type { ILayoutFieldsetData } from 'herp-types';
 import { LayoutFieldsetRaw } from '../layout/components/LayoutFieldset';
-import { useAtomValue, useSetAtom } from 'jotai';
-import { FormLayoutFormInfoProvider, layoutElementMetaAtom, addPathAtom } from './LayoutFormInfoContext';
+import { useAtomValue } from 'jotai';
+import { FormLayoutFormInfoProvider, layoutElementMetaAtom, useForwardToParent } from './LayoutFormInfoContext';
 import LayoutRegion from './LayoutRegion';
+import EmptyFieldsCount from './EmptyFieldsCount';
+
+/**
+ * @file The fieldset layout element: a titled (optionally collapsible) container with its own
+ * container scope, an optional icon and description, and a header badge made of the source's badge
+ * (e.g. a form's error counter) and the platform's "+N empty" count of the fields hidden inside it.
+ */
 
 type Props = {
     data: ILayoutFieldsetData;
@@ -10,12 +17,10 @@ type Props = {
 };
 
 export default function LayoutFieldset({ data, slotMap }: Props) {
-    const parentAddPath = useSetAtom(addPathAtom);
+    const forwardToParent = useForwardToParent();
 
     return (
-        <FormLayoutFormInfoProvider onDispatch={(action) => {
-            if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);
-        }}>
+        <FormLayoutFormInfoProvider onDispatch={forwardToParent}>
             <FieldsetWithErrors props={data.props} slotMap={slotMap} />
         </FormLayoutFormInfoProvider>
     );
@@ -33,6 +38,8 @@ function FieldsetWithErrors({ props, slotMap }: FieldsetWithErrorsProps) {
         <LayoutFieldsetRaw
             _hid=""
             label={props.label}
+            icon={props.icon}
+            description={props.description}
             variant={props.variant}
             labelVariant={props.labelVariant}
             collapsible={props.collapsible}
@@ -40,7 +47,7 @@ function FieldsetWithErrors({ props, slotMap }: FieldsetWithErrorsProps) {
             iconExpanded={props.iconExpanded}
             iconCollapsed={props.iconCollapsed}
             hideToggleIcon={props.hideToggleIcon}
-            badge={meta.badge}
+            badge={<>{meta.badge}<EmptyFieldsCount /></>}
         >
             <LayoutRegion region={props.region} slotMap={slotMap} />
         </LayoutFieldsetRaw>

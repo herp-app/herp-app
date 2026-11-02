@@ -22,8 +22,8 @@ export interface IDisplay extends IValues {
     /** Display-level default field-design (box) mode for every field rendered
      *  through this display — flip the framing for the whole display without
      *  touching each widget. A slot's or placement's `fieldDesign` overrides it;
-     *  unset resolves to `'boxWhenLabeled'` (provided to the fields through
-     *  FieldDesignContext). */
+     *  unset resolves to `'boxWhenLabeled'` (provided to the fields through the
+     *  field presentation cascade, read with `useFieldPresentation().fieldDesign`). */
     defaultFieldDesign?: FieldDesignMode;
     /** Display-level default label placement. A slot's or placement's
      *  `labelPlacement` and a widget instance/type setting win; unset falls back

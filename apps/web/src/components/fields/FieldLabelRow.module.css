@@ -1,0 +1,51 @@
+/**
+ * @file Styles of FieldLabelRow: a two-column grid (label 2fr, value 3fr) with a divider below and
+ * the min-height of a small control. The root is a size container, so the row collapses to one
+ * column (label on top) when the row itself is narrower than 600px, wherever it sits.
+ */
+
+.root {
+    container-type: inline-size;
+    width: 100%;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    column-gap: var(--herp-space-2);
+    align-items: center;
+    min-height: var(--herp-size-control-height-small);
+    border-block-end: 1px solid var(--herp-color-divider);
+}
+
+.grid[data-mode="edit"] {
+    align-items: start;
+}
+
+.label {
+    min-width: 0;
+    font-size: var(--herp-text-label-size);
+    line-height: var(--herp-text-label-line-height);
+    font-weight: var(--herp-text-label-weight);
+    letter-spacing: var(--herp-text-label-letter-spacing);
+    color: var(--herp-color-text-muted);
+    overflow-wrap: anywhere;
+}
+
+.grid[data-mode="edit"] .label {
+    padding-block-start: var(--herp-space-1);
+}
+
+.value {
+    min-width: 0;
+}
+
+.requiredMark {
+    color: inherit;
+}
+
+@container (width < 600px) {
+    .grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
