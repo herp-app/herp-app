@@ -1,14 +1,15 @@
 import type { IDashboard, ILayoutConfiguration } from 'herp-types';
 import '@testing-library/jest-dom';
-import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen } from '../../../test/util/test-utils';
-import { PanelRailTargetProvider } from '../../ui/section/PageAreaTargetContext';
+import { describe, it, expect, vi } from 'vitest';
+import { render, screen, waitFor } from '../../../test/util/test-utils';
+import { TabPanelRailProvider } from '../../ui/section/PageAreaTargetContext';
 import DashboardSection from './DashboardSection';
 
 /**
- * @file Render specs of the dashboard page as a page host: a dashboard layout's page areas land in
- * the panel's rail and in the page header like on a display page, and render inline without a tab
- * panel around the dashboard.
+ * @file Render specs of the dashboard page as a page host: inside a tab panel a dashboard layout's
+ * rail page area lands in the page's right sidebar (the resizable `SidebarRight`, opened because it
+ * shows something) and its meta area in the page header, like on a display page; without a tab
+ * panel around the dashboard there is no sidebar and the rail renders inline.
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -59,35 +60,25 @@ vi.mock('../../utils/useConfiguration', () => ({
 
 const DASHBOARD = { name: 'board', _hid: DASHBOARD_HID, type: 'dashboard' as const, bundle: '', label: 'Board' };
 
-const targets: HTMLElement[] = [];
-
-afterEach(() => {
-    for (const target of targets.splice(0)) target.remove();
-});
-
-/** A rail target attached to the document. */
-function makeRail(): HTMLElement {
-    const target = document.createElement('div');
-    document.body.appendChild(target);
-    targets.push(target);
-    return target;
-}
+/** The right sidebar (MUI drawer paper of `SidebarRight`) an element sits in, if any. */
+const sidebarOf = (element: HTMLElement) => element.closest('.MuiDrawer-paper');
 
 describe('DashboardSection page areas', () => {
-    it('portals the rail into the panel rail and the meta area into the page header', () => {
-        const rail = makeRail();
-        render(<PanelRailTargetProvider container={rail}><DashboardSection dashboard={DASHBOARD} /></PanelRailTargetProvider>);
+    it('puts the rail into the page sidebar and the meta area into the page header', async () => {
+        render(<TabPanelRailProvider><DashboardSection dashboard={DASHBOARD} /></TabPanelRailProvider>);
 
-        expect(rail).toContainElement(screen.getByText('Rail heading'));
-        expect(rail).not.toContainElement(screen.getByText('Main heading'));
-        expect(rail).not.toContainElement(screen.getByText('Meta heading'));
-        expect(screen.getByText('Meta heading')).toBeInTheDocument();
+        await waitFor(() => expect(sidebarOf(screen.getByText('Rail heading'))).toBeTruthy());
+        expect(sidebarOf(screen.getByText('Main heading'))).toBeNull();
+        expect(sidebarOf(screen.getByText('Meta heading'))).toBeNull();
+        // The sidebar opens because the rail shows something (persistent drawer: open = visible).
+        await waitFor(() => expect(sidebarOf(screen.getByText('Rail heading'))).toBeVisible());
     });
 
     it('renders the rail inline without a tab panel', () => {
         const { container } = render(<DashboardSection dashboard={DASHBOARD} />);
 
         expect(container).toContainElement(screen.getByText('Rail heading'));
-        expect(container).toContainElement(screen.getByText('Main heading'));
+        expect(sidebarOf(screen.getByText('Rail heading'))).toBeNull();
+        expect(container.querySelector('.MuiDrawer-paper')).toBeNull();
     });
 });

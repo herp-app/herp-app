@@ -12,17 +12,16 @@ import generateTemporaryHid from "../../utils/generateTemporaryHid";
 import { getLabel } from "../../utils/helper";
 import type { ITab } from "./ITab";
 import { SectionPortalProvider } from "../../ui/section/SectionPortalContext";
-import { PanelRailTargetProvider } from "../../ui/section/PageAreaTargetContext";
-import styles from "./TabPanel.module.css";
+import { TabPanelRailProvider } from "../../ui/section/PageAreaTargetContext";
 import { useAtomValue } from "jotai";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { useT } from "../../components/translation/Translation";
 
 /**
  * @file One tab panel of the split layout: its tab bar, the panel-scoped portal target for section
- * header actions, and a body of the tabs' content (every tab stays mounted, only the active one is
- * shown) next to the panel's rail target, into which the active tab's page shows its `rail` page
- * area. Each tab renders inside its own DataContext, synced with its navigation entry.
+ * header actions, and the tabs' content (every tab stays mounted, only the active one is shown).
+ * Each tab renders inside its own DataContext, synced with its navigation entry, and marks its
+ * content as tab-panel content, so its page hosts give their rail page area a right sidebar.
  */
 
 type Props = {
@@ -40,7 +39,6 @@ const PanelContainer = styled(Box)({
 
 const PanelContent = styled(Box)({
     flex: 1,
-    minWidth: 0,
     overflow: "hidden",
     position: "relative",
 });
@@ -165,9 +163,8 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
 /**
  * Renders a single tab's content with its own DataContextProvider.
  * Stays mounted when inactive (hidden via CSS) to preserve form state.
- * Only the active tab gets the panel's header-actions portal and rail target.
  */
-function TabContent({ tab, isActive, portalContainer, railTarget }: { tab: ITab; isActive: boolean; portalContainer: HTMLElement | null; railTarget: HTMLElement | null }) {
+function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: boolean; portalContainer: HTMLElement | null }) {
     const action = getTabAction(tab);
     const contentId = getTabContentId(tab);
 
@@ -217,7 +214,7 @@ function TabContent({ tab, isActive, portalContainer, railTarget }: { tab: ITab;
             }}
         >
             <SectionPortalProvider container={isActive ? portalContainer : null}>
-                <PanelRailTargetProvider container={isActive ? railTarget : null}>
+                <TabPanelRailProvider>
                     <TabIdProvider tabId={tab.id}>
                         <DataContextProvider
                             contextName={`tab-${tab.id}`}
@@ -229,7 +226,7 @@ function TabContent({ tab, isActive, portalContainer, railTarget }: { tab: ITab;
                             <Routing />
                         </DataContextProvider>
                     </TabIdProvider>
-                </PanelRailTargetProvider>
+                </TabPanelRailProvider>
             </SectionPortalProvider>
         </Box>
     );
@@ -241,8 +238,6 @@ export default memo(function TabPanel({ panelId, isActive }: Props) {
     const activeTab = useActiveTabForPanel(panelId);
     const portalRef = useRef<HTMLDivElement>(null);
     const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
-    // The rail target of this panel; a callback ref, so the active tab gets it once it mounts.
-    const [railTarget, setRailTarget] = useState<HTMLDivElement | null>(null);
 
 
     useEffect(() => {
@@ -260,32 +255,27 @@ export default memo(function TabPanel({ panelId, isActive }: Props) {
             <TabBar panelId={panelId} panelHasFocus={isActive} />
             {/* Panel-scoped portal target for section header actions */}
             <div ref={portalRef} />
-            <div className={styles.body}>
-                <PanelContent>
-                    {tabs.map((tab) => (
-                        <TabContent
-                            key={tab.id}
-                            tab={tab}
-                            isActive={tab.id === activeTab?.id}
-                            portalContainer={portalContainer}
-                            railTarget={railTarget}
-                        />
-                    ))}
-                    {tabs.length === 0 && (
-                        <Box
-                            sx={{
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                height: "100%",
-                                color: "text.secondary",
-                            }}
-                        />
-                    )}
-                </PanelContent>
-                {/* Panel-scoped target of the active page's rail page area; hidden while empty. */}
-                <div ref={setRailTarget} className={styles.railTarget} />
-            </div>
+            <PanelContent>
+                {tabs.map((tab) => (
+                    <TabContent
+                        key={tab.id}
+                        tab={tab}
+                        isActive={tab.id === activeTab?.id}
+                        portalContainer={portalContainer}
+                    />
+                ))}
+                {tabs.length === 0 && (
+                    <Box
+                        sx={{
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            height: "100%",
+                            color: "text.secondary",
+                        }}
+                    />
+                )}
+            </PanelContent>
         </PanelContainer>
     );
 });

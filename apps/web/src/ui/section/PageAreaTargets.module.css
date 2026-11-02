@@ -1,10 +1,15 @@
 /**
- * @file Plain targets of the page areas in a page header (`headerMedia` left of the title,
- * `headerMeta` under it). A target without a page area portalled into it takes no space, so a
- * page without page areas renders exactly as before. Their look comes with the kit.
+ * @file Plain targets of the page areas: in a page header (`headerMedia` left of the title,
+ * `headerMeta` under it) and in the page's right sidebar (`rail`). A header target without a page
+ * area portalled into it takes no space, so a page without page areas renders exactly as before.
+ * Their look comes with the kit.
  */
 
 .headerMedia:empty,
 .headerMeta:empty {
     display: none;
+}
+
+.rail {
+    container-type: inline-size;
 }

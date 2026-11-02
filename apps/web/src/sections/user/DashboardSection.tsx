@@ -8,11 +8,12 @@ import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguratio
 import Layout from "../../components/layout/Layout";
 import { dashboardSlotOverridesOf } from "../../components/dashboards/dashboardSlotOverrides";
 import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
+import PageHostRail from "../../ui/section/PageHostRail";
 
 /**
  * @file Section that shows a saved Dashboard: loads its configuration and renders its layouts with
  * the code widgets of its slots. Like the form and display sections it is a page host, so the
- * layout's page areas land in the page header (media, meta) and the panel's rail.
+ * layout's page areas land in the page header (media, meta) and the page's right sidebar (rail).
  */
 
 type Props = {
@@ -40,7 +41,8 @@ const DashboardSection = (props: Props) => {
     const t = useT();
     const { dashboard } = props;
     const { data: configuration } = useConfiguration<IDashboard>('/dashboards/' + dashboard._hid);
-    const { targets: pageTargets, headerMedia, headerMeta } = usePageHostTargets({});
+    const pageHost = usePageHostTargets({});
+    const { targets: pageTargets, headerMedia, headerMeta } = pageHost;
 
     return (
         <Section>
@@ -51,6 +53,7 @@ const DashboardSection = (props: Props) => {
                 meta={headerMeta}
             />
             <SectionContent>
+                <PageHostRail host={pageHost}>
                 {!configuration && <LoadingConfiguration />}
                 {configuration && (
                     <PageAreaTargetProvider value={pageTargets}>
@@ -63,6 +66,7 @@ const DashboardSection = (props: Props) => {
                         />
                     </PageAreaTargetProvider>
                 )}
+                </PageHostRail>
             </SectionContent>
         </Section>
     );

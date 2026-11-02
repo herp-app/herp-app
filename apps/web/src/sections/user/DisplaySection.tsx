@@ -15,14 +15,15 @@ import ShowEmptyFieldsToggle from "../../components/displays/ShowEmptyFieldsTogg
 import { Alert, AlertTitle } from "@mui/material";
 import { useEffect } from "react";
 import { PageAreaTargetProvider, usePageHostTargets } from "../../ui/section/PageAreaTargetContext";
+import PageHostRail from "../../ui/section/PageHostRail";
 
 /**
  * @file Section that shows one record through a Display configuration: loads the display and the
  * record from the context, publishes the record and the host context, and renders the Display with
  * the display's host defaults (field design, label placement). A display with `hideEmptyFields`
  * hides its empty fields here (and only here) and gets the show-empty toggle in the page header.
- * The page header offers the layout's page areas their targets (header media and meta, the
- * panel's rail).
+ * The page header offers the layout's page areas their targets (header media and meta), the
+ * page's right sidebar the rail target.
  */
 
 type Props = {
@@ -82,7 +83,8 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
     const resolvedTitle = (typeof resolvedHeader?.title === "string" && resolvedHeader.title.length > 0)
         ? resolvedHeader.title
         : undefined;
-    const { targets: pageTargets, headerMedia, headerMeta } = usePageHostTargets({});
+    const pageHost = usePageHostTargets({});
+    const { targets: pageTargets, headerMedia, headerMeta } = pageHost;
 
     return (
         <Section>
@@ -97,6 +99,7 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                 </>}
             />
             <SectionContent>
+                <PageHostRail host={pageHost}>
                 {loadError && <Alert severity="warning" variant="outlined">
                     {t(isNotFoundError(loadError) ? "The record no longer exists." : "The record could not be loaded.")}
                 </Alert>}
@@ -119,6 +122,7 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                         />
                     </PageAreaTargetProvider>
                 )}
+                </PageHostRail>
             </SectionContent>
         </Section>
     );
