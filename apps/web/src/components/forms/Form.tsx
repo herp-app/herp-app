@@ -1,6 +1,6 @@
 import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
-import type { FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LayoutField, PresentationMode } from "herp-types"
+import type { FieldDesignMode, FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LabelPlacement, LayoutField, PresentationMode } from "herp-types"
 import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
 import React, { useEffect, useMemo } from "react"
 import { FormValidationModes } from "herp-types"
@@ -78,12 +78,16 @@ type Props = {
     /** Wraps each top-level field row (passthrough to FieldsLayer) — e.g. to
      *  append a per-row remove button. Nested layers are not affected. */
     fieldWrapper?: (props: { children: React.ReactElement, path: FieldPath }) => React.ReactElement;
+    /** Host presentation defaults that win over the form config's `defaultFieldDesign` /
+     *  `defaultLabelPlacement` — for a designer preview that renders one field of another host,
+     *  so the field shows the presentation that host, slot and placement propose. */
+    hostPresentation?: { fieldDesign?: FieldDesignMode; labelPlacement?: LabelPlacement };
 }
 
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper, applySchemaDefaults = true} = props;
+    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper, applySchemaDefaults = true, hostPresentation} = props;
     const user = useAtomValue(userAtom);
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
@@ -179,7 +183,7 @@ export default function Form(props: Props) {
                     {/* Host boundary: the form's own presentation defaults; nothing of an enclosing
                         host or field (e.g. a left label row around this form) leaks in, except the
                         enclosing field's framing while the form sets no field design of its own. */}
-                    <FieldPresentationBoundary fieldDesign={formConfig?.defaultFieldDesign} labelPlacement={formConfig?.defaultLabelPlacement}>
+                    <FieldPresentationBoundary fieldDesign={hostPresentation?.fieldDesign ?? formConfig?.defaultFieldDesign} labelPlacement={hostPresentation?.labelPlacement ?? formConfig?.defaultLabelPlacement}>
                         <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
                     </FieldPresentationBoundary>
                 </FieldReadOnlyContext.Provider>
