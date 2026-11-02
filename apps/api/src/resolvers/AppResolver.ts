@@ -16,6 +16,11 @@ import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser
 import type { AppInstallDocument } from '../system/apps/model/AppInstallDocument.js';
 import AppInstallDocumentService from '../system/apps/model/AppInstallDocument.js';
 
+/**
+ * @file Provider of apps: listing, registration, install/update/uninstall, managed containers,
+ * ports, tasks. Routes only call these.
+ */
+
 const permissionRead = PermissionService.getInstance().createPermission({
     label: 'List apps',
     type: "allow",
@@ -127,9 +132,21 @@ class AppResolver {
      * @param {User} user
      * @memberof AppResolver
      */
-    public async registerApp(appConfiguration: IApp, user: User) {
+    public async registerApp(appConfiguration: IApp, user: User): Promise<Pick<IApp, '_hid' | 'type' | 'name' | 'bundle' | 'label' | 'version' | 'installed'>> {
         const registeredApp = await AppService.getInstance().registerApp(appConfiguration);
-        return registeredApp.cloneValues();
+        // The answer goes to whoever called — the route takes no credentials. So it says which
+        // record the registration landed on, and nothing of what the core or the operator keep
+        // there: no host, image or consent. (The SDK reads none of the answer.)
+        const values = registeredApp.values;
+        return {
+            _hid: values._hid,
+            type: values.type,
+            name: values.name,
+            bundle: values.bundle,
+            label: values.label,
+            version: values.version,
+            installed: Boolean(values.installed),
+        };
     }
 
     /**

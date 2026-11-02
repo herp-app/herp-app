@@ -6,6 +6,12 @@ import ConfigurationGenerator from '../../test/ConfigurationGenerator.js';
 import PermissionError from '../system/permissions/PermissionError.js';
 import MongoAdapter from '../adapters/MongoAdapter.js';
 import AppService from '../system/apps/AppService.js';
+import AppSchema from '../system/apps/model/AppSchema.js';
+
+/**
+ * @file Spec of the app provider's gates: list/install/task permissions and the slim registration
+ * answer.
+ */
 
 describe('Test AppResolver', () => {
     const test = new TestSetup();
@@ -64,17 +70,19 @@ describe('Test AppResolver', () => {
     });
 
     describe('register apps', () => {
-        it('should register a new apps', async () => {
+        it('registers an app and answers only which record it landed on', async () => {
             // Arrange
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("App", ["read"], {type: "disallow"}),
             ]));
             const registerAppMock = jest.spyOn(AppService.getInstance(), 'registerApp');
-            //@ts-ignore
-            registerAppMock.mockReturnValue(Promise.resolve({cloneValues: jest.fn()}));
+            registerAppMock.mockResolvedValue(new AppSchema().build({
+                ...ConfigurationGenerator.apps.app(),
+                installationChecksum: 'the-consent-on-record',
+            }));
 
             // Act
-            await AppResolver.getInstance().registerApp(
+            const answer = await AppResolver.getInstance().registerApp(
                 {
                     type: 'app',
                     bundle: 'test',
@@ -93,6 +101,9 @@ describe('Test AppResolver', () => {
 
             // Assert
             expect(registerAppMock).toHaveBeenCalledTimes(1);
+            // The route takes no credentials: the answer names the record and nothing kept on it.
+            expect(Object.keys(answer).sort()).toEqual(['_hid', 'bundle', 'installed', 'label', 'name', 'type', 'version']);
+            registerAppMock.mockRestore();
         });
     });
 

@@ -14,6 +14,9 @@ import { appSafeName } from 'herp-types/utils';
  * (`POST /api/apps/:appName/embedded-token`). That token is minted from a core Bearer access token
  * or, only without an Authorization header, from the refresh cookie; revoked devices and deleted
  * users get 401.
+ *
+ * An app's refusal (AppError) — a registration under a taken name, an install the review never
+ * armed — is answered with its reason through {@link replyServiceError}, not as a 500.
  */
 
 /**
@@ -107,8 +110,18 @@ export function routeApps(fastify: FastifyInstance) {
             response: 200,
         },
         handler: async function (request, reply) {
-            const apps = await AppResolver.getInstance().registerApp({...request.body as IApp, type: "app"}, request.User);
-            reply.status(200).send(apps);
+            try {
+                const apps = await AppResolver.getInstance().registerApp({...request.body as IApp, type: "app"}, request.User);
+                reply.status(200).send(apps);
+            } catch (e) {
+                // A refused registration (a name another app holds, say) is the author's to fix:
+                // answered with the reason, not as an unknown server error.
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
         },
     });
 
@@ -233,8 +246,18 @@ export function routeApps(fastify: FastifyInstance) {
             },
         },
         handler: async function (request, reply) {
-            const apps = await AppResolver.getInstance().installApp(request.params.id, request.User);
-            reply.status(200).send(apps);
+            try {
+                const apps = await AppResolver.getInstance().installApp(request.params.id, request.User);
+                reply.status(200).send(apps);
+            } catch (e) {
+                // An app's refusal (not reviewed yet, a checksum that no longer matches, the app
+                // unreachable) is an answer with a reason the install wizard shows, not a 500.
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
         },
     });
 
