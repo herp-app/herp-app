@@ -151,6 +151,8 @@ export function registerAiPromptNode(host: IAiPromptHost, services: IAiPromptSer
             model: field("model", "string", "Model"),
             usage: field("usage", "unknown", "Token usage"),
         },
+        // The designer offers the output schema's fields as pills under `result`.
+        outputSchemaFrom: { result: "outputSchema" },
     });
 
     node.onExecute(async (request) => {

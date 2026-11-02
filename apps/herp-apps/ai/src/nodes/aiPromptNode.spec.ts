@@ -110,6 +110,7 @@ describe("aiPrompt node", () => {
         expect(registered().inputs?.instructions.defaultInputWidget).toBe("FieldWidget.6ae1ccbf0cd4d7012bc8aa49");
         expect(registered().configuration?.outputSchema.fieldType).toBe("schema");
         expect(registered().configuration?.thinking).toMatchObject({ fieldType: "enumeration", items: { none: "Off", high: "High" } });
+        expect(registered().outputSchemaFrom).toEqual({ result: "outputSchema" });
     });
 });
 
