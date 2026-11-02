@@ -3,6 +3,7 @@ import type { IAppNodeRequest } from "herp-types";
 import type User from "../../user/User.js";
 import type { IWorkflowJobRecord } from "./types.js";
 import Axios from "axios";
+import jwt from "jsonwebtoken";
 import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../../test/ContentGenerator.js";
 import TestSetup from "../../../../test/TestSetup.js";
@@ -11,6 +12,7 @@ import MongoAdapter from "../../../adapters/MongoAdapter.js";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import AppService from "../../apps/AppService.js";
+import { appUserEmail, verifyDelegatedToken } from "../../apps/delegation/userDelegation.js";
 import CronService from "../../cron/CronService.js";
 import EventLogService from "../../eventLogs/EventLogService.js";
 import UserService from "../../user/UserService.js";
@@ -26,12 +28,16 @@ const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} 
 SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
 
 const SERVICE_NODE_ID = "workflow/app/pdf/render";
+const ACTING_NODE_ID = "workflow/app/acting.app/act";
+const COLLIDING_NODE_ID = "workflow/app/acting-app/act";
 
 /**
  * @file Phase-5 milestone: app-provided node types (sync + async execution via
  * the callback resume channel, the job's user and tenant as headers, one
- * idempotency key per loop pass) and scheduling (cron trigger, scheduled query
- * trigger with the per-record refire guard).
+ * idempotency key per loop pass, the user token an app granted actAsUser gets —
+ * minted for exactly its record, never for an app's service user, fresh on a
+ * re-issued call) and scheduling (cron trigger, scheduled query trigger with the
+ * per-record refire guard).
  */
 describe("App nodes + scheduling e2e", () => {
 
@@ -78,6 +84,34 @@ describe("App nodes + scheduling e2e", () => {
         ],
     };
 
+    // Installed, and the operator granted its actAsUser: its node calls carry a token of the job's user.
+    const actingService = {
+        ...ConfigurationGenerator.apps.app(),
+        name: "acting.app",
+        label: "Acting app",
+        host: "127.0.0.1",
+        port: 9913,
+        installed: true,
+        actAsUser: true,
+        endpoints: [
+            { node: { path: "/act", timeout: 5000 } },
+        ],
+    };
+
+    // Installed, without the grant — and its safe name ("acting-app") collides with the granted
+    // app's: the token is bound to the record, so this one never gets the other's.
+    const collidingService = {
+        ...ConfigurationGenerator.apps.app(),
+        name: "acting-app",
+        label: "Colliding app",
+        host: "127.0.0.1",
+        port: 9914,
+        installed: true,
+        endpoints: [
+            { node: { path: "/act" } },
+        ],
+    };
+
     beforeAll(async () => {
         test.addConfiguration(bundle);
         test.addConfiguration({
@@ -99,6 +133,8 @@ describe("App nodes + scheduling e2e", () => {
         });
         test.addConfiguration(pdfService);
         test.addConfiguration(ghostService);
+        test.addConfiguration(actingService);
+        test.addConfiguration(collidingService);
         await test.enableMongoAdapter();
         await test.beforeAll();
         NodeTypeService.getInstance().clear();
@@ -443,6 +479,121 @@ describe("App nodes + scheduling e2e", () => {
         expect(done?.status).toBe("done");
         expect(done?.context.nodes.render).toEqual({ pdf: "early" });
         expect(axiosPost).toHaveBeenCalledTimes(1);
+    });
+
+    // ── User token (actAsUser) ──────────────────────────────────────────
+
+    /** A workflow of a manual trigger and one app node without inputs, optionally run as `runAs`. */
+    async function createAppNodeWorkflow(nodeType: string, runAs?: string): Promise<string> {
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `act${counter++}`,
+            label: "Act as the user",
+            ...(runAs ? { runAs } : {}),
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "act", nodeType },
+            ],
+            edges: [{ from: "start", to: "act" }],
+        } as unknown as IWorkflow, "test");
+        return workflow._hid.toString();
+    }
+
+    /** Triggers the workflow by hand as `userHid` and runs it. */
+    async function runAppNodeWorkflow(workflowHid: string, userHid: string): Promise<IWorkflowJobRecord> {
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({ workflow, userHid });
+        await RunnerHost.getInstance().drainOnce();
+        return job!;
+    }
+
+    /** The headers of the n-th app node call. */
+    function headersOfCall(axiosPost: ReturnType<typeof test.spy>, index: number): Record<string, string> {
+        const [, , options] = axiosPost.mock.calls[index] as unknown as [string, IAppNodeRequest, { headers?: Record<string, string> }];
+        return options.headers ?? {};
+    }
+
+    /** An app's service user, as the install creates it: userType `app`, the app's address. */
+    function appServiceUser(appName: string): User {
+        return test.createUser({ ...ContentGenerator.users.user(), email: appUserEmail(appName), userType: ["app"] });
+    }
+
+    it("hands a granted app a token of the job's user, bound to its record and living timeout + 60 s", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { outputs: {} } });
+
+        const job = await runAppNodeWorkflow(await createAppNodeWorkflow(ACTING_NODE_ID), user._hid.toString());
+
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("done");
+        expect(axiosPost).toHaveBeenCalledTimes(1);
+        const headers = headersOfCall(axiosPost, 0);
+        expect(headers["x-herp-caller"]).toBe(user._hid.toString());
+        const token = headers["x-herp-user-token"];
+        expect(token).toEqual(expect.any(String));
+        expect(verifyDelegatedToken(token)).toMatchObject({ id: user._hid.toString(), sid: actingService._hid.toString() });
+        const { iat, exp } = jwt.decode(token) as { iat: number; exp: number };
+        expect(exp - iat).toBe(65);
+    });
+
+    it("hands an app without the grant no token, though its safe name collides with a granted app's", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { outputs: {} } });
+
+        await runAppNodeWorkflow(await createAppNodeWorkflow(COLLIDING_NODE_ID), user._hid.toString());
+
+        expect(axiosPost).toHaveBeenCalledTimes(1);
+        const [url] = axiosPost.mock.calls[0] as unknown as [string];
+        expect(url).toBe("http://127.0.0.1:9914/act");
+        expect(headersOfCall(axiosPost, 0)).toEqual({ "x-herp-caller": user._hid.toString() });
+    });
+
+    it("mints no token when the job runs as an app's service user, as the trigger user or as runAs", async () => {
+        const person = privilegedUser();
+        const serviceUser = appServiceUser("acting.app");
+        test.spy(UserService.getInstance(), "getUserById").mockImplementation(async (hid: unknown) =>
+            String(hid) === serviceUser._hid.toString() ? serviceUser : person);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { outputs: {} } });
+
+        // Triggered by the service user.
+        await runAppNodeWorkflow(await createAppNodeWorkflow(ACTING_NODE_ID), serviceUser._hid.toString());
+        // Triggered by a person, run as the service user.
+        await runAppNodeWorkflow(await createAppNodeWorkflow(ACTING_NODE_ID, serviceUser._hid.toString()), person._hid.toString());
+
+        expect(axiosPost).toHaveBeenCalledTimes(2);
+        expect(headersOfCall(axiosPost, 0)).toEqual({ "x-herp-caller": serviceUser._hid.toString() });
+        expect(headersOfCall(axiosPost, 1)).toEqual({ "x-herp-caller": serviceUser._hid.toString() });
+    });
+
+    it("a payload-less wake re-issues the call with a fresh token", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { async: true } });
+
+        const job = await runAppNodeWorkflow(await createAppNodeWorkflow(ACTING_NODE_ID), user._hid.toString());
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("suspended");
+
+        // Tokens carry whole seconds: let one pass, so the re-issued token is told apart.
+        await new Promise(resolve => setTimeout(resolve, 1100));
+        expect(await JobStore.getInstance().wake(job._id)).toBe(true);
+        await RunnerHost.getInstance().drainOnce();
+
+        expect(axiosPost).toHaveBeenCalledTimes(2);
+        const first = headersOfCall(axiosPost, 0)["x-herp-user-token"];
+        const second = headersOfCall(axiosPost, 1)["x-herp-user-token"];
+        expect(second).not.toBe(first);
+        const firstClaims = jwt.decode(first) as { iat: number; exp: number };
+        const secondClaims = jwt.decode(second) as { iat: number; exp: number };
+        expect(secondClaims.iat).toBeGreaterThan(firstClaims.iat);
+        expect(secondClaims.exp - secondClaims.iat).toBe(65);
+        expect(verifyDelegatedToken(second)).toMatchObject({ id: user._hid.toString(), sid: actingService._hid.toString() });
     });
 
     // ── Cron trigger ────────────────────────────────────────────────────
