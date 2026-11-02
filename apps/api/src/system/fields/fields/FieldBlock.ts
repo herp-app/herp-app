@@ -30,7 +30,8 @@ import type { Hid } from "herp-types";
 /**
  * @file The block field: a value selects exactly one of the block's branches (its own
  * sub-fields, e.g. headline or text) and is validated through a single-branch schema.
- * A value naming anything but one of the block's own branches is refused.
+ * A value naming anything but one of the block's own branches is refused, by rule and
+ * path — the refusal never quotes the value.
  */
 
 export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
@@ -248,8 +249,8 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
         if (value) {
             if (typeof value !== "object") {
                 throw new ValidationError({
-                    path: this._path, 
-                    message: `The value ${JSON.stringify(value)} is not a valid block.`,
+                    path: this._path,
+                    message: '"value" must be an object naming one branch',
                 });
             }
 
@@ -271,10 +272,17 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
         }
 
-        if (joiValidation.error || subFieldOutput?.error) {
+        // Rules only, never the value: a refusal reaches logs and other readers than the one who sent it.
+        if (subFieldOutput?.error) {
             throw new ValidationError({
-                path: this._path, 
-                message: JSON.stringify(joiValidation.error),
+                path: this._path,
+                message: '"value" must name one branch only',
+            });
+        }
+        if (joiValidation.error) {
+            throw new ValidationError({
+                path: this._path,
+                message: joiValidation.error.message,
             });
         }
 

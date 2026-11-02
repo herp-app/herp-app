@@ -9,7 +9,7 @@ import ValidationError from '../../schemas/ValidationError.js';
 /**
  * @file Specs for FieldBlock: branch selection, defaults, protection and
  * forbidding, referenced branch fields, and the refusal of values that do not
- * name one of the block's own options.
+ * name one of the block's own options — by rule, never quoting the value.
  */
 
 /** Runs a validation expected to be refused and returns its ValidationError; any other error propagates. */
@@ -136,6 +136,18 @@ describe('FieldBlock Tests', () => {
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, { headline: 'hello', text: 'i should only be able to select one D:' });
         }).toThrow();
+    });
+
+    // A refusal reaches logs and readers other than the sender: it names the rule, never the value.
+    it.each([
+        ['no object', 'top-secret', '"value" must be an object naming one branch'],
+        ['two branches', { headline: 'hello', text: 'top-secret' }, '"value" must name one branch only'],
+    ])('should refuse %s by its rule without quoting the value', async (_case, value, rule) => {
+        const field = new FieldBlock(fieldConfiguration);
+        const refusal = catchValidationError(() => field.validate({validationMode: ValidationMode.create}, value));
+
+        expect(refusal.errorText).toBe(rule);
+        expect(refusal.message).not.toContain('top-secret');
     });
 
     it('should refuse a block that is not an option', async () => {
