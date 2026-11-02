@@ -9,6 +9,12 @@ import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext, BundleConfig, EntityConfig, FieldConfig } from './types.js';
 import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 
+/**
+ * @file Shared helpers of the config migration operations: yml writing, bundle/entity lookup and
+ * creation, standalone and entity fields, the generic change detection of ensure* operations, and
+ * the optional-key writer that deletes a yml key when its value is cleared.
+ */
+
 
 export async function writeYaml(filePath: string, data: unknown): Promise<void> {
     await Fs.promises.mkdir(Path.dirname(filePath), { recursive: true });
@@ -238,11 +244,23 @@ export async function configChangeKind(
 }
 
 /** Empty in every shape a designer payload clears to — the values whose yml key a writer deletes. */
-function isClearedValue(value: unknown): boolean {
+export function isClearedValue(value: unknown): boolean {
     return value === null
         || value === ''
         || (Array.isArray(value) && value.length === 0)
         || (_.isPlainObject(value) && Object.keys(value as object).length === 0);
+}
+
+/**
+ * Writes one optional key of an existing yml document from the operation params: an absent
+ * (`undefined`) param leaves the key as it is, a cleared one ({@link isClearedValue}) deletes it,
+ * anything else is assigned. Pairs with `configChangeKind`, which treats cleared and absent alike.
+ */
+export function assignOptional(data: Record<string, unknown>, params: IMigrationOperationParams, key: string): void {
+    const value = params[key];
+    if (value === undefined) return;
+    if (isClearedValue(value)) delete data[key];
+    else data[key] = value;
 }
 
 

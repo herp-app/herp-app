@@ -9,12 +9,19 @@ import type { ConfigOperationContext } from './types.js';
 import { findBundleHid, configChangeKind } from './helpers.js';
 
 /**
+ * @file Migration operations of app-provided widget types: change detection and the
+ * `ensureFieldWidgetType` writer over one shared list of optional keys (incl. frame, label
+ * placement and the own-empty-state flag), deleting a key from the yml when it is cleared.
+ */
+
+/**
  * Every optional key of a `fieldWidgetType` document. Kept in one place because the writer, the
  * change detector and the "delete when cleared" rule must agree on it — a key missing here never
  * reaches the yml.
  */
 const OPTIONAL_KEYS = [
     'description', 'widgetType', 'forFieldsOf', 'configurationSchema', 'exampleConfiguration', 'multiple', 'systemOnly', 'source', 'frame',
+    'labelPlacement', 'ownEmptyState',
 ] as const;
 
 export async function fieldWidgetTypeChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {

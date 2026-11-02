@@ -4,7 +4,8 @@ import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
 import type { IFieldBlock } from "../fields/fields/FieldBlock.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
 import type { IFieldNumber } from "../fields/fields/FieldNumber.js";
-import type { ILayoutRegion, ILayoutElement } from "herp-types";
+import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
+import type { ILayoutRegion, ILayoutElement, PageAreaKind } from "herp-types";
 import type { ISchema } from "../schemas/ISchema.js";
 import Schema from "../schemas/Schema.js";
 import SchemaCache from "../schemas/SchemaCache.js";
@@ -14,6 +15,16 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import { getFieldInstance } from "../fields/fields/index.js";
 import _ from 'lodash';
 import HerpId from "../utils/idProvider/IdProvider.js";
+import { pageAreaViolations } from "herp-types/utils";
+import ValidationError, { ValidationErrorType } from "../schemas/ValidationError.js";
+import { fieldDesignItems, labelPlacementItems } from "./presentationItems.js";
+
+/**
+ * @file Schema of the reusable layout tree (Region → Element → Region): the atomic region and slot
+ * fields, the block schemas (tabs, collapse, fieldset, wrapper, fixToTop, root-only pageArea), the
+ * designer settings schemas served by `/layouts/element-schemas`, and `LayoutSchema`, which grows
+ * its schema by the data's nesting and enforces the page-area rule after building.
+ */
 
 const B = "Bundle.60225c7f7b6d3248e45a5f00";
 /** FieldWidget instance for the icon-name picker (InputStringIcon). */
@@ -29,6 +40,15 @@ const layoutModeField = {
     type: "field" as const, fieldType: "enumeration" as const, bundle: B, name: "layout", label: "Layout Mode",
     items: { stack: "Stack", grid: "Grid" },
 };
+
+/** Layout of a slot's placements: regions refuse `inline`, slots accept it. */
+const slotLayoutModeField = {
+    type: "field" as const, fieldType: "enumeration" as const, bundle: B, name: "layout", label: "Layout Mode", optional: true,
+    items: { stack: "Stack", grid: "Grid", inline: "Inline (wrap)" },
+};
+
+/** Bounds of a slot's `minColumnWidth` in px. */
+const MIN_COLUMN_WIDTH_OPTIONS = { min: 40, max: 1200 };
 
 const gapField = {
     type: "field" as const, fieldType: "enumeration" as const, bundle: B, name: "gap", label: "Gap", optional: true,
@@ -71,6 +91,10 @@ function leafElementsField(): IFieldMultiple {
     return {
         _hid: new HerpId("Field__Multiple").toString(),
         type: "field", fieldType: "multiple", bundle: B, name: "elements", label: "Elements",
+        // Designers always send the whole root. The default index-pairing update would graft
+        // the previous element's keys (a cleared minColumnWidth, description, …) onto whatever
+        // element now sits at that index — the sent array must win as-is.
+        options: { updateItems: "replace" },
         items: {
             type: "field", fieldType: "block", bundle: B, name: "element", label: "Element",
             fields: {
@@ -78,10 +102,22 @@ function leafElementsField(): IFieldMultiple {
                     type: "field", fieldType: "document", bundle: B, name: "slotElement", label: "Slot Element", optional: true,
                     fields: {
                         id: idField,
-                        layout: { ...layoutModeField, optional: true },
+                        layout: { ...slotLayoutModeField },
                         columns: _.cloneDeep(columnsField),
                         gap: { ...gapField },
                         align: { ...alignField },
+                        fieldDesign: {
+                            type: "field", fieldType: "enumeration", bundle: B, name: "fieldDesign", label: "Field design", optional: true,
+                            items: fieldDesignItems(),
+                        } as IFieldEnumeration,
+                        labelPlacement: {
+                            type: "field", fieldType: "enumeration", bundle: B, name: "labelPlacement", label: "Label position", optional: true,
+                            items: labelPlacementItems(),
+                        } as IFieldEnumeration,
+                        minColumnWidth: {
+                            type: "field", fieldType: "number", bundle: B, name: "minColumnWidth", label: "Min column width (px)", optional: true,
+                            options: { ...MIN_COLUMN_WIDTH_OPTIONS },
+                        } as IFieldNumber,
                     },
                 } as IFieldDocument,
                 heading: {
@@ -137,6 +173,8 @@ function tabsBlockSchema(): IFieldDocument {
                     tabs: {
                         _hid: new HerpId("Field__Multiple").toString(),
                         type: "field", fieldType: "multiple", bundle: B, name: "tabs", label: "Tabs",
+                        // Sent whole by the designers; see leafElementsField.
+                        options: { updateItems: "replace" },
                         items: {
                             type: "field", fieldType: "document", bundle: B, name: "tab", label: "Tab",
                             fields: {
@@ -179,6 +217,8 @@ function collapseBlockSchema(): IFieldDocument {
 export function fieldsetPropFields(): ISchema {
     return {
         label: { _hid: "Field__string.6512f5e700000000000f5e01", type: "field", fieldType: "string", bundle: B, name: "label", label: "Label" } as IFieldString,
+        icon: { _hid: "Field__string.6ae7470bb5efcfec30b9855d", type: "field", fieldType: "string", bundle: B, name: "icon", label: "Icon", optional: true, defaultInputWidget: ICON_INPUT_WIDGET } as IFieldString,
+        description: { _hid: "Field__string.6ae7470bf86d486a26173e02", type: "field", fieldType: "string", bundle: B, name: "description", label: "Description", description: "Static text under the label (translated).", optional: true } as IFieldString,
         variant: {
             _hid: "Field__enumeration.6512f5e700000000000f5e02",
             type: "field", fieldType: "enumeration", bundle: B, name: "variant", label: "Variant", optional: true,
@@ -240,7 +280,7 @@ export function wrapperPropFields(): ISchema {
         variant: {
             _hid: "Field__enumeration.6512f5e700000000000f5e11",
             type: "field", fieldType: "enumeration", bundle: B, name: "variant", label: "Variant", optional: true,
-            items: { card: "Card", paper: "Paper", outlined: "Outlined", plain: "Plain" },
+            items: { card: "Card", paper: "Paper", outlined: "Outlined", plain: "Plain", strip: "Strip (key facts)" },
         },
     };
 }
@@ -266,6 +306,75 @@ function wrapperBlockSchema(): IFieldDocument {
     } as IFieldDocument;
 }
 
+/** Items of a page area's `area`, typed against the herp-types `PAGE_AREAS`. */
+function pageAreaItems(): Record<PageAreaKind, string> {
+    return { rail: "Rail (right)", headerMedia: "Header media", headerMeta: "Header meta line" };
+}
+
+/** Editable props of a page area element (everything except the nested `region`).
+ *  `area` is required and fixed by the designer palette. */
+export function pageAreaPropFields(): ISchema {
+    return {
+        area: {
+            _hid: "Field__enumeration.6ae7470be57d29e7243824bb",
+            type: "field", fieldType: "enumeration", bundle: B, name: "area", label: "Area",
+            items: pageAreaItems(),
+        } as IFieldEnumeration,
+        label: { _hid: "Field__string.6ae7470bf682cf40bf4bd65e", type: "field", fieldType: "string", bundle: B, name: "label", label: "Label", optional: true } as IFieldString,
+        icon: { _hid: "Field__string.6ae7470c3a61d451b82fdb0a", type: "field", fieldType: "string", bundle: B, name: "icon", label: "Icon", optional: true, defaultInputWidget: ICON_INPUT_WIDGET } as IFieldString,
+    };
+}
+
+/** Schema for the page area designer settings <Form> (props minus region and the fixed `area`). */
+export function pageAreaSettingsSchema(): ISchema {
+    const { area: _area, ...settings } = pageAreaPropFields();
+    return settings;
+}
+
+function pageAreaBlockSchema(): IFieldDocument {
+    return {
+        type: "field", fieldType: "document", bundle: B, name: "pageAreaElement", label: "Page Area Element", optional: true,
+        fields: {
+            id: idField,
+            props: {
+                type: "field", fieldType: "document", bundle: B, name: "props", label: "Props",
+                fields: {
+                    ..._.cloneDeep(pageAreaPropFields()),
+                    region: _.cloneDeep(rootRegionField()),
+                },
+            } as IFieldDocument,
+        },
+    } as IFieldDocument;
+}
+
+/** Schema for the designer's slot settings <Form>: the presentation keys of a structural slot
+ *  (same items and bounds as the slot fields in the layout schema), with stable `_hid`s. */
+export function slotSettingsSchema(): ISchema {
+    return {
+        fieldDesign: {
+            _hid: "Field__enumeration.6ae7470c34b1161db80204f8",
+            type: "field", fieldType: "enumeration", bundle: B, name: "fieldDesign", label: "Field design",
+            description: "Framing proposal for the fields in this slot. A placement's own setting wins.",
+            optional: true,
+            items: fieldDesignItems(),
+        } as IFieldEnumeration,
+        labelPlacement: {
+            _hid: "Field__enumeration.6ae7470c97851fc5eef37863",
+            type: "field", fieldType: "enumeration", bundle: B, name: "labelPlacement", label: "Label position",
+            description: "Label position proposal for the fields in this slot. A placement or widget setting wins.",
+            optional: true,
+            items: labelPlacementItems(),
+        } as IFieldEnumeration,
+        minColumnWidth: {
+            _hid: "Field__number.6ae7470d763a905f4a7279f5",
+            type: "field", fieldType: "number", bundle: B, name: "minColumnWidth", label: "Min column width (px)",
+            description: "Grid slots only: columns fill the row and wrap below this width, instead of fixed column spans.",
+            optional: true,
+            options: { ...MIN_COLUMN_WIDTH_OPTIONS },
+        } as IFieldNumber,
+    };
+}
+
 // ── Schema extension by data ─────────────────────────────────────────
 
 /** Region path suffixes for each block type that contains a child region */
@@ -276,6 +385,7 @@ const BLOCK_REGION_PATHS: Record<string, string[]> = {
     fieldset: ["fields", "props", "fields", "region"],
     wrapper: ["fields", "props", "fields", "region"],
     fixToTop: ["fields", "props", "fields", "region"],
+    pageArea: ["fields", "props", "fields", "region"],
 };
 
 const BLOCK_FACTORIES: Record<string, () => IFieldDocument> = {
@@ -285,12 +395,13 @@ const BLOCK_FACTORIES: Record<string, () => IFieldDocument> = {
     fieldset: fieldsetBlockSchema,
     wrapper: wrapperBlockSchema,
     fixToTop: fixToTopBlockSchema,
+    pageArea: pageAreaBlockSchema,
 };
 
 function getChildRegions(key: string, value: any): ILayoutRegion[] {
     if (key === "region") return [value as ILayoutRegion];
     if (key === "tabs" && value?.props?.tabs) return value.props.tabs.map((t: any) => t.region).filter(Boolean);
-    if ((key === "collapse" || key === "fieldset" || key === "wrapper" || key === "fixToTop") && value?.props?.region) return [value.props.region];
+    if ((key === "collapse" || key === "fieldset" || key === "wrapper" || key === "fixToTop" || key === "pageArea") && value?.props?.region) return [value.props.region];
     return [];
 }
 
@@ -368,6 +479,10 @@ export default class LayoutSchema extends Schema {
      * grows additively as new data shapes are seen. Only re-loads field
      * instances when the schema actually expanded — same caching pattern
      * as the old LayoutSchema._rowDeepness.
+     *
+     * After building, the page-area rule (root only, one per area) is enforced: the first
+     * violation throws a ValidationError carrying its yml path, so a designer save, an app
+     * delivery and a boot load (layout skipped, logged) all refuse the same layouts.
      */
     build(data: ILayout, dataBeforeUpdate?: ILayout): Layout {
         if (!this._cachedRootSchema) {
@@ -389,6 +504,20 @@ export default class LayoutSchema extends Schema {
 
         // Build with schema cache so nested field schemas are reused across layouts
         const fieldsValues = super.build(data, dataBeforeUpdate, { schemaCache: this._schemaCache });
-        return new Layout((fieldsValues.values as unknown) as ILayout, this);
+        const builtValues = (fieldsValues.values as unknown) as ILayout;
+
+        const [violation] = builtValues.root ? pageAreaViolations(builtValues.root) : [];
+        if (violation) {
+            throw new ValidationError({
+                path: violation.path.map(String),
+                message: violation.reason === "nested"
+                    ? "A page area may only sit at the root of a layout"
+                    : `Page area "${violation.area}" is used more than once`,
+                type: ValidationErrorType.general,
+                schemaName: this.name,
+            });
+        }
+
+        return new Layout(builtValues, this);
     }
 }

@@ -11,7 +11,13 @@ import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
-import { fieldsetSettingsSchema, wrapperSettingsSchema } from "../system/layout/LayoutSchema.js";
+import { fieldsetSettingsSchema, pageAreaSettingsSchema, slotSettingsSchema, wrapperSettingsSchema } from "../system/layout/LayoutSchema.js";
+
+/**
+ * @file Resolver of layouts: permission-checked list/read/create/update of layout documents and
+ * embedded layouts, the layout schema for the designer, and the per-element settings schemas
+ * (fieldset, wrapper, page area, slot) the layout designer's settings forms build from.
+ */
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -200,12 +206,16 @@ class LayoutResolver {
      * Per-element-type settings schemas for the layout designer. Each is a
      * standalone field schema (widgets populated) so the designer's settings
      * <Form> builds itself from the backend definition instead of hand-coded
-     * controls. Currently the merged `fieldset` element (props minus region).
+     * controls: the merged `fieldset` element and the `wrapper` (props minus
+     * region), the `pageArea` (props minus region and the palette-fixed area),
+     * and the structural `slot`'s presentation keys.
      */
-    public async getElementSchemas(): Promise<{ fieldset: ISchema; wrapper: ISchema }> {
+    public async getElementSchemas(): Promise<{ fieldset: ISchema; wrapper: ISchema; pageArea: ISchema; slot: ISchema }> {
         return {
             fieldset: await populateSchemaWidgets(fieldsetSettingsSchema()),
             wrapper: await populateSchemaWidgets(wrapperSettingsSchema()),
+            pageArea: await populateSchemaWidgets(pageAreaSettingsSchema()),
+            slot: await populateSchemaWidgets(slotSettingsSchema()),
         };
     }
 }

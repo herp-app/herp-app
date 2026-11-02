@@ -1,6 +1,15 @@
+import type { ILayoutElement, ILayoutRegion } from "herp-types";
 import TestSetup from "../../../test/TestSetup.js";
 import Layout, { type ILayout } from "./Layout.js";
 import LayoutSchema from "./LayoutSchema.js";
+import ValidationError from "../schemas/ValidationError.js";
+
+/**
+ * @file Specs of the layout schema: small and nested layouts build unchanged, the detail-page keys
+ * (root page areas, fieldset icon/description, strip wrapper, slot presentation keys) round-trip
+ * strictly, the page-area rule and the slot-only `inline` layout are enforced, and updates replace
+ * the element and tab lists so cleared or shifted keys never survive.
+ */
 
 describe("LayoutSchema Tests", () => {
 
@@ -173,6 +182,123 @@ describe("LayoutSchema Tests", () => {
             ...bigLayout,
             _hid: "Layout.5e464570b8bb5fe826741c97",
         });
+    });
+
+    it("should build the old layouts strictly unchanged", async () => {
+        expect(schema.build(smallLayout).cloneValues()).toEqual(smallLayout);
+        expect(schema.build(bigLayout).cloneValues()).toEqual(bigLayout);
+    });
+
+    const region = (id: string, elements: ILayoutElement[]): ILayoutRegion => ({ id, layout: "stack", elements });
+    const withRoot = (root: ILayoutRegion): ILayout => ({ ...smallLayout, root });
+
+    const detailPage: ILayout = withRoot({
+        id: "root-region",
+        layout: "stack",
+        gap: "md",
+        elements: [
+            { pageArea: { id: "area-rail", props: { area: "rail", label: "Details", icon: "info", region: region("rail-region", [{ slot: { id: "slot-rail" } }]) } } },
+            { pageArea: { id: "area-media", props: { area: "headerMedia", region: region("media-region", [{ slot: { id: "slot-media" } }]) } } },
+            { pageArea: { id: "area-meta", props: { area: "headerMeta", region: region("meta-region", [{ slot: { id: "slot-meta", layout: "inline", gap: "sm" } }]) } } },
+            {
+                wrapper: {
+                    id: "wrapper-facts",
+                    props: {
+                        variant: "strip",
+                        region: region("facts-region", [
+                            { slot: { id: "slot-facts", layout: "inline", fieldDesign: "fact", labelPlacement: "left", minColumnWidth: 120 } },
+                        ]),
+                    },
+                },
+            },
+            {
+                tabs: {
+                    id: "tabs-main",
+                    props: {
+                        tabs: [{
+                            id: "tab-overview",
+                            label: "Overview",
+                            region: region("overview-region", [{
+                                fieldset: {
+                                    id: "fieldset-contact",
+                                    props: {
+                                        label: "Contact",
+                                        icon: "contact_mail",
+                                        description: "How to reach the customer",
+                                        region: region("contact-region", [
+                                            { slot: { id: "slot-contact", layout: "grid", minColumnWidth: 240, labelPlacement: "top", fieldDesign: "box" } },
+                                        ]),
+                                    },
+                                },
+                            }]),
+                        }],
+                    },
+                },
+            },
+        ],
+    });
+
+    it("should round-trip the detail-page keys strictly", async () => {
+        expect(schema.build(detailPage).cloneValues()).toEqual(detailPage);
+    });
+
+    /** Builds and returns the thrown ValidationError (fails when nothing is thrown). */
+    const buildError = (layout: ILayout): ValidationError => {
+        try {
+            schema.build(layout);
+        } catch (error) {
+            expect(error).toBeInstanceOf(ValidationError);
+            return error as ValidationError;
+        }
+        throw new Error("expected the layout to be refused");
+    };
+
+    const nestedRail: ILayoutElement = { pageArea: { id: "nested-rail", props: { area: "rail", region: region("nested-region", [{ slot: { id: "slot-x" } }]) } } };
+
+    it.each<[string, ILayoutElement, string[]]>([
+        ["fieldset", { fieldset: { id: "f", props: { label: "F", region: region("f-region", [nestedRail]) } } }, ["fieldset", "props", "region"]],
+        ["tab", { tabs: { id: "t", props: { tabs: [{ id: "tab", label: "Tab", region: region("t-region", [nestedRail]) }] } } }, ["tabs", "props", "tabs", "0", "region"]],
+        ["wrapper", { wrapper: { id: "w", props: { region: region("w-region", [nestedRail]) } } }, ["wrapper", "props", "region"]],
+        ["region", { region: region("r-region", [nestedRail]) }, ["region"]],
+    ])("should refuse a page area nested in a %s", (_kind, block, segments) => {
+        const error = buildError(withRoot(region("root-region", [{ slot: { id: "slot-a" } }, block])));
+        expect(error.path).toEqual(["root", "elements", "1", ...segments, "elements", "0"]);
+        expect(error.message).toContain("A page area may only sit at the root of a layout");
+    });
+
+    it("should refuse a second page area of the same kind", async () => {
+        const rail = (id: string): ILayoutElement => ({ pageArea: { id, props: { area: "rail", region: region(`${id}-region`, [{ slot: { id: `${id}-slot` } }]) } } });
+        const error = buildError(withRoot(region("root-region", [rail("rail-one"), rail("rail-two")])));
+        expect(error.path).toEqual(["root", "elements", "1"]);
+        expect(error.message).toContain('Page area "rail" is used more than once');
+    });
+
+    it("should refuse the slot-only inline layout on a region", async () => {
+        const inlineRegion = { region: { id: "inline-region", layout: "inline", elements: [{ slot: { id: "slot-x" } }] } } as unknown as ILayoutElement;
+        expect(() => schema.build(withRoot(region("root-region", [inlineRegion])))).toThrow();
+    });
+
+    it("should replace elements on update so cleared and shifted keys never survive", async () => {
+        const previous = withRoot(region("root-region", [
+            { slot: { id: "slot-a", layout: "grid", minColumnWidth: 160, fieldDesign: "fact" } },
+            { fieldset: { id: "fieldset-a", props: { label: "A", description: "Old description", icon: "star", region: region("fs-region", [{ slot: { id: "slot-b" } }]) } } },
+        ]));
+        const next = withRoot(region("root-region", [
+            { slot: { id: "slot-new" } },
+            { slot: { id: "slot-a", layout: "grid" } },
+            { fieldset: { id: "fieldset-a", props: { label: "A", region: region("fs-region", [{ slot: { id: "slot-b" } }]) } } },
+        ]));
+        const built = schema.build(next, previous).cloneValues();
+        expect(built).toEqual(next);
+        expect(built.root.elements[0]).toEqual({ slot: { id: "slot-new" } });
+    });
+
+    it("should replace tabs on update", async () => {
+        const tabs = (entries: Array<{ id: string; label: string }>): ILayoutElement =>
+            ({ tabs: { id: "tabs", props: { tabs: entries.map(entry => ({ ...entry, region: region(`${entry.id}-region`, [{ slot: { id: `${entry.id}-slot` } }]) })) } } });
+        const previous = withRoot(region("root-region", [tabs([{ id: "tab-a", label: "A" }])]));
+        const next = withRoot(region("root-region", [tabs([{ id: "tab-b", label: "B" }, { id: "tab-a", label: "A" }])]));
+        expect(schema.build(next, previous).cloneValues()).toEqual(next);
     });
 
     it("should update an existing schema", async () => {

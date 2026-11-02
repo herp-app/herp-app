@@ -3,6 +3,13 @@ import type { IFieldEnumeration } from "../../fields/fields/FieldEnumeration.js"
 import type { IFieldNumber } from "../../fields/fields/FieldNumber.js";
 import type { IFieldMultiple } from "../../fields/fields/FieldMultiple.js";
 import type { ISchema } from "../../schemas/ISchema.js";
+import { labelPlacementItems } from "../../layout/presentationItems.js";
+
+/**
+ * @file Reusable configuration-schema fields of widget types (label options, display variant,
+ * max length, block variants, label placement), shared by the code widget types and by the
+ * options the api merges into every app-provided type.
+ */
 
 interface IPresetTypes extends ISchema {
     /** Boolean toggle for input widgets — display widgets use `displayLabel` instead. */
@@ -14,6 +21,8 @@ interface IPresetTypes extends ISchema {
      *  variant field hid (`element`) to a widget hid that renders/edits that
      *  variant instead of its own default widget. */
     blockVariants: IFieldMultiple;
+    /** Instance label placement (top/left); unset lets the widget type or the container decide. */
+    labelPlacement: IFieldEnumeration;
 }
 
 const widgetPreset: IPresetTypes = {
@@ -109,6 +118,18 @@ const widgetPreset: IPresetTypes = {
                 },
             },
         },
+    },
+    labelPlacement: {
+        type: "field",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        fieldType: "enumeration",
+        name: "labelPlacement",
+        label: "Label position",
+        description: "Where the label sits. Unset: the widget type or the container decides.",
+        // No default: an unset value must let the type default and the container
+        // proposal apply (see resolveLabelPlacement in herp-types).
+        optional: true,
+        items: labelPlacementItems(),
     },
 };
 

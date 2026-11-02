@@ -6,11 +6,17 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext } from './types.js';
-import { findBundleHid, configChangeKind } from './helpers.js';
+import { findBundleHid, configChangeKind, assignOptional } from './helpers.js';
+
+/**
+ * @file Migration operations of display configurations: change detection, the `ensureDisplay`
+ * writer (update keeps unset keys, deletes cleared optional ones; create writes the given keys)
+ * and `removeDisplay` (soft delete).
+ */
 
 
 export async function displayChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
-    return configChangeKind(ctx, 'display', params, ['label', 'description', 'headerTitle', 'defaultFieldDesign', 'entity', 'layouts', 'actions', 'contextSchema', 'deleted']);
+    return configChangeKind(ctx, 'display', params, ['label', 'description', 'headerTitle', 'defaultFieldDesign', 'defaultLabelPlacement', 'hideEmptyFields', 'entity', 'layouts', 'actions', 'contextSchema', 'deleted']);
 }
 
 
@@ -28,9 +34,11 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
         if (label !== undefined) data.label = label;
         if (params.description !== undefined) data.description = params.description;
         if (params.headerTitle !== undefined) data.headerTitle = params.headerTitle;
-        // FieldDesignMode enum ('none'|'box'|'boxWhenLabeled') — `!== undefined`
-        // so the chosen mode is persisted.
-        if (params.defaultFieldDesign !== undefined) data.defaultFieldDesign = params.defaultFieldDesign;
+        // Host presentation defaults: persisted when set, the yml key deleted when cleared
+        // (the service sends `null` for unset, and `hideEmptyFields` only as `true`).
+        assignOptional(data, params, 'defaultFieldDesign');
+        assignOptional(data, params, 'defaultLabelPlacement');
+        assignOptional(data, params, 'hideEmptyFields');
         if (params.entity !== undefined) data.entity = params.entity;
         if (params.layouts !== undefined) data.layouts = params.layouts;
         if (params.actions !== undefined) data.actions = params.actions;
@@ -61,8 +69,10 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
     };
     if (params.description) displayData.description = params.description;
     if (params.headerTitle) displayData.headerTitle = params.headerTitle;
-    // FieldDesignMode enum — `!== undefined` so the chosen mode is written.
-    if (params.defaultFieldDesign !== undefined) displayData.defaultFieldDesign = params.defaultFieldDesign;
+    // Host presentation defaults — written only when set (`null` means unset).
+    if (params.defaultFieldDesign != null) displayData.defaultFieldDesign = params.defaultFieldDesign;
+    if (params.defaultLabelPlacement != null) displayData.defaultLabelPlacement = params.defaultLabelPlacement;
+    if (params.hideEmptyFields != null) displayData.hideEmptyFields = params.hideEmptyFields;
     if (params.entity) displayData.entity = params.entity;
     if (params.layouts) displayData.layouts = params.layouts;
     if (params.actions) displayData.actions = params.actions;

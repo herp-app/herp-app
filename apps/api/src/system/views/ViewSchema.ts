@@ -15,6 +15,13 @@ import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import { kanbanSchema } from "./types/ViewKanban.js";
 import { cardListSchema } from "./types/ViewCardList.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import { fieldDesignItems } from "../layout/presentationItems.js";
+
+/**
+ * @file Schema of view configurations: identity, the view type block (table, kanban, card list),
+ * entity, header actions, the default filter, sort and limit, the default field design and the
+ * predefined filters.
+ */
 
 /**
  * A Schema that handles Views
@@ -133,11 +140,7 @@ export default class ViewSchema extends Schema {
             name: "defaultFieldDesign",
             label: "Field design",
             description: "Default framing for every field in this view. A per-field override in the layout wins.",
-            items: {
-                boxWhenLabeled: "Box when labelled (default)",
-                box: "Always show in a box",
-                none: "No box (plain value)",
-            },
+            items: fieldDesignItems(),
             optional: true,
         }));
 

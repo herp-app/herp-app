@@ -12,6 +12,11 @@ import Filter from "../filters/Filter.js";
 import { Query } from "mingo";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 
+/**
+ * @file Registry of Forms: loads system and configured forms, creates/updates them through
+ * MigrationService (incl. the host presentation defaults), and answers lookups.
+ */
+
 class FormService {
     private static instance: FormService;
 
@@ -100,6 +105,8 @@ class FormService {
                     label: values.label,
                     description: values.description,
                     headerTitle: values.headerTitle,
+                    defaultFieldDesign: values.defaultFieldDesign ?? null,
+                    defaultLabelPlacement: values.defaultLabelPlacement ?? null,
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
                     actions: values.actions?.map(a => a?.toString()),
@@ -141,6 +148,8 @@ class FormService {
                     label: values.label,
                     description: values.description,
                     headerTitle: values.headerTitle,
+                    defaultFieldDesign: values.defaultFieldDesign ?? null,
+                    defaultLabelPlacement: values.defaultLabelPlacement ?? null,
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
                     actions: values.actions?.map(a => a?.toString()),

@@ -11,6 +11,14 @@ import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import FieldSchema from "../fields/fields/FieldSchema.js";
 import FieldService from "../fields/FieldService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import FieldBoolean from "../fields/fields/FieldBoolean.js";
+import { fieldDesignItems, labelPlacementItems } from "../layout/presentationItems.js";
+
+/**
+ * @file Schema of display configurations: identity, header title, the host presentation defaults
+ * (field design, label placement, hiding empty fields), entity, layouts, header actions and the
+ * declared host context.
+ */
 
 /**
  * A Schema that handles Displays
@@ -41,9 +49,9 @@ export default class DisplaySchema extends Schema {
             optional: true,
         }));
 
-        // Display-level default field-design (box) for every field. Cascades to
-        // each FieldDisplay via `resolveFieldDesign`; a per-slot `fieldDesign`
-        // overrides it. Optional: unset resolves to "box when labelled".
+        // Display-level default field-design (box) for every field. Reaches each
+        // FieldDisplay through FieldDesignContext; a slot's or placement's
+        // `fieldDesign` overrides it. Optional: unset resolves to "box when labelled".
         this.setField("defaultFieldDesign", new FieldEnumeration({
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
@@ -51,11 +59,32 @@ export default class DisplaySchema extends Schema {
             name: "defaultFieldDesign",
             label: "Field design",
             description: "Default framing for every field in this display. A per-field override in the layout wins.",
-            items: {
-                boxWhenLabeled: "Box when labelled (default)",
-                box: "Always show in a box",
-                none: "No box (plain value)",
-            },
+            items: fieldDesignItems(),
+            optional: true,
+        }));
+
+        // Display-level default label placement. A slot, placement or widget
+        // setting wins; unset falls back to the system default (top).
+        this.setField("defaultLabelPlacement", new FieldEnumeration({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "enumeration",
+            name: "defaultLabelPlacement",
+            label: "Label position",
+            description: "Default label position for fields in this display; a slot or placement wins",
+            items: labelPlacementItems(),
+            optional: true,
+        }));
+
+        // Opt-in: hide empty fields in read mode. No default — absent means false
+        // (a default would make boot rewrite every display yml).
+        this.setField("hideEmptyFields", new FieldBoolean({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            name: "hideEmptyFields",
+            label: "Hide empty fields",
+            description: "Hide fields without a value in read mode; the person can show them again",
             optional: true,
         }));
 

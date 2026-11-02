@@ -6,11 +6,17 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext } from './types.js';
-import { findBundleHid, configChangeKind } from './helpers.js';
+import { findBundleHid, configChangeKind, assignOptional } from './helpers.js';
+
+/**
+ * @file Migration operations of form configurations: change detection, the `ensureForm` writer
+ * (update keeps unset keys, deletes cleared optional ones; create writes the given keys) and
+ * `removeForm` (soft delete).
+ */
 
 
 export async function formChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
-    return configChangeKind(ctx, 'form', params, ['label', 'description', 'headerTitle', 'entity', 'layouts', 'actions', 'actionLayout', 'contextSchema', 'deleted']);
+    return configChangeKind(ctx, 'form', params, ['label', 'description', 'headerTitle', 'defaultFieldDesign', 'defaultLabelPlacement', 'entity', 'layouts', 'actions', 'actionLayout', 'contextSchema', 'deleted']);
 }
 
 
@@ -28,6 +34,9 @@ export async function ensureForm(ctx: ConfigOperationContext, params: IMigration
         if (label !== undefined) data.label = label;
         if (params.description !== undefined) data.description = params.description;
         if (params.headerTitle !== undefined) data.headerTitle = params.headerTitle;
+        // Host presentation defaults: persisted when set, the yml key deleted when cleared.
+        assignOptional(data, params, 'defaultFieldDesign');
+        assignOptional(data, params, 'defaultLabelPlacement');
         if (params.entity !== undefined) data.entity = params.entity;
         if (params.layouts !== undefined) data.layouts = params.layouts;
         if (params.actions !== undefined) data.actions = params.actions;
@@ -59,6 +68,9 @@ export async function ensureForm(ctx: ConfigOperationContext, params: IMigration
     };
     if (params.description) formData.description = params.description;
     if (params.headerTitle) formData.headerTitle = params.headerTitle;
+    // Host presentation defaults — written only when set (`null` means unset).
+    if (params.defaultFieldDesign != null) formData.defaultFieldDesign = params.defaultFieldDesign;
+    if (params.defaultLabelPlacement != null) formData.defaultLabelPlacement = params.defaultLabelPlacement;
     if (params.entity) formData.entity = params.entity;
     if (params.layouts) formData.layouts = params.layouts;
     if (params.actions) formData.actions = params.actions;

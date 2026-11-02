@@ -5,6 +5,12 @@ import * as yaml from 'js-yaml';
 import type { IMigrationOperationParams } from 'herp-types';
 import ConfigMigrationAdapter from '../ConfigMigrationAdapter.js';
 
+/**
+ * @file Specs of the widget type migration operations: an app delivery writes every delivered
+ * key (incl. label placement and the own-empty-state flag), changes are detected, cleared keys
+ * are deleted from the yml, and the document can be removed.
+ */
+
 const BUNDLE_HID = 'Bundle.b00000000000000000000001';
 const TYPE_HID = 'FieldWidgetType.aa0000000000000000000010';
 const APP_HID = 'App.aa0000000000000000000001';
@@ -91,6 +97,25 @@ describe('fieldWidgetType operations', () => {
         expect(written).not.toHaveProperty('description');
         expect(written).not.toHaveProperty('source');
         expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ description: null, source: null }))).toBe('unchanged');
+    });
+
+
+    it('writes, detects and deletes the label placement default and the own-empty-state flag', async () => {
+        await adapter.ensureFieldWidgetType(priceType({ labelPlacement: 'left', ownEmptyState: true }));
+        expect(readYaml<Record<string, unknown>>(filePath())).toMatchObject({ labelPlacement: 'left', ownEmptyState: true });
+
+        expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ labelPlacement: 'left', ownEmptyState: true }))).toBe('unchanged');
+        expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ labelPlacement: 'inherit' }))).toBe('update');
+        expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ ownEmptyState: null }))).toBe('update');
+
+        await adapter.ensureFieldWidgetType(priceType({ labelPlacement: 'inherit', ownEmptyState: null }));
+        const updated = readYaml<Record<string, unknown>>(filePath());
+        expect(updated.labelPlacement).toBe('inherit');
+        expect(updated).not.toHaveProperty('ownEmptyState');
+
+        await adapter.ensureFieldWidgetType(priceType({ labelPlacement: null }));
+        expect(readYaml<Record<string, unknown>>(filePath())).not.toHaveProperty('labelPlacement');
+        expect(await adapter.changeKind('ensureFieldWidgetType', priceType({ labelPlacement: null, ownEmptyState: null }))).toBe('unchanged');
     });
 
 
