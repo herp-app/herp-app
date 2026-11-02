@@ -8,16 +8,19 @@ import { act, render, screen, waitFor } from '../../../test/util/test-utils';
 import { queryClient } from '../../utils/queryClient';
 import { DataContextProvider } from '../../app/dataContext/DataContext';
 import { READ_PRESENTATION_DATA } from '../../app/dataContext/presentationContext';
+import { deviceAtom, type DeviceKind } from '../../app/AppContext';
 import Form from '../forms/Form';
 import Display from '../displays/Display';
 import { useLayoutVisibility } from './LayoutVisibility';
+import type { PageAreaPlacement } from '../filter/contextFilterFields';
 
 /**
  * @file Specs of the `ctx_presentation` pseudo field in layout visibility: a condition on it passes
  * inside a display scope (a real Display gates its placements on it) (`read`, seeded by the provider's initial data) and fails under a form in
  * edit mode (`create` under a create form, cleared again on unmount), for placement conditions and
  * visibility groups alike; with no host publishing a mode (none, or a search form), `$ne read` passes
- * and `$eq read` fails.
+ * and `$eq read` fails. Specs of the `ctx_device` pseudo field (`desktop` by default, `mobile` from
+ * the device atom) and of `withContext`, which adds `ctx_pageArea` to a derived scope only.
  */
 
 // Translated as is: the real hook reports every unknown string to the backend.
@@ -162,5 +165,58 @@ describe('LayoutVisibility: ctx_presentation in a real Display', () => {
     it('hides a placement gated on edit', () => {
         renderScoped(<Display schema={schema} values={values} layouts={layoutGatedOn('edit')} />);
         expect(screen.queryByText('Hello')).toBeNull();
+    });
+});
+
+describe('LayoutVisibility: ctx_device and withContext', () => {
+    const deviceFilter = (op: '$eq' | '$ne', device: DeviceKind): string => JSON.stringify({ fields: { ctx_device: { [op]: device } } });
+    const pageAreaFilter = (op: '$eq' | '$ne', placement: PageAreaPlacement): string => JSON.stringify({ fields: { ctx_pageArea: { [op]: placement } } });
+    const existsFilter = JSON.stringify({ fields: { ctx_pageArea: { $exists: true } } });
+    /** The node `phoneOnly` is gated by `ctx_device $eq mobile`. */
+    const deviceConfig = {
+        ...config,
+        visibilityGroups: [{ name: 'phone', filter: deviceFilter('$eq', 'mobile'), members: ['phoneOnly'] }],
+    } as unknown as ILayoutConfiguration;
+
+    /** Prints the device gates (`phoneOnly`, `$ne mobile`, `$eq desktop`), then — base scope and a
+     *  derived `inline` scope — `$eq inline`, `$exists` and the `phoneOnly` group. */
+    function DeviceProbe() {
+        const visibility = useLayoutVisibility(deviceConfig);
+        const inline = visibility.withContext({ pageArea: 'inline' });
+        const gates = [
+            visibility.isNodeVisible('phoneOnly'),
+            visibility.isConditionVisible({ filter: deviceFilter('$ne', 'mobile') }),
+            visibility.isConditionVisible({ filter: deviceFilter('$eq', 'desktop') }),
+            visibility.isConditionVisible({ filter: pageAreaFilter('$eq', 'inline') }),
+            visibility.isConditionVisible({ filter: existsFilter }),
+            inline.isConditionVisible({ filter: pageAreaFilter('$eq', 'inline') }),
+            inline.isConditionVisible({ filter: existsFilter }),
+            inline.isNodeVisible('phoneOnly'),
+        ];
+        return <span data-testid="gates">{gates.map((pass) => (pass ? '1' : '0')).join('')}</span>;
+    }
+
+    function renderWith(store: ReturnType<typeof createStore>) {
+        return render(
+            <Provider store={store}>
+                <QueryClientProvider client={queryClient}>
+                    <DataContextProvider contextName="page">
+                        <DeviceProbe />
+                    </DataContextProvider>
+                </QueryClientProvider>
+            </Provider>,
+        );
+    }
+
+    it('matches desktop by default and has no page-area placement outside a derived scope', () => {
+        renderWith(createStore());
+        expect(gates()).toBe('01100110');
+    });
+
+    it('matches mobile once the device atom says so, in a derived scope too', () => {
+        const store = createStore();
+        store.set(deviceAtom, 'mobile');
+        renderWith(store);
+        expect(gates()).toBe('10000111');
     });
 });

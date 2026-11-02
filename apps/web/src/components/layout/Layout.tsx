@@ -1,6 +1,7 @@
-import type { HerpId, ILayoutConfiguration, ILayoutSlotMapping, LayoutField, LayoutSlotElementVariantKey } from 'herp-types';
-import React from 'react';
+import type { HerpId, ILayoutConfiguration, ILayoutRegion, ILayoutSlotMapping, LayoutField, LayoutSlotElementVariantKey } from 'herp-types';
+import React, { useMemo } from 'react';
 import { useAtomValue } from 'jotai';
+import { layoutChildRegions } from 'herp-types/utils';
 import LayoutRegion from './LayoutRegion';
 import LayoutEmbedded from '../layout/LayoutEmbedded';
 import LayoutText from './LayoutText';
@@ -20,8 +21,9 @@ import { showEmptyFieldsAtom } from '../../app/AppContext';
 import useOwnEmptyStateWidgetTypes from '../fields/useOwnEmptyStateWidgetTypes';
 import LayoutEmptyFieldReporter from './LayoutEmptyFieldReporter';
 import { LayoutSlotStateContext } from './LayoutSlotState';
-import { LayoutPageAreaScope } from './LayoutPageArea';
-import { PageAreaTargetProvider, usePageAreaTargets } from '../../ui/section/PageAreaTargetContext';
+import { LayoutPageAreaScope, pageAreaPlacement } from './LayoutPageArea';
+import { PageAreaTargetProvider, usePageAreaTargets, type PageAreaTargets } from '../../ui/section/PageAreaTargetContext';
+import type { PageAreaPlacement } from '../filter/contextFilterFields';
 
 /**
  * @file Layout dispatcher: maps a host's layout configuration (layout tree + slot mappings) onto
@@ -36,7 +38,10 @@ import { PageAreaTargetProvider, usePageAreaTargets } from '../../ui/section/Pag
  * fields: their placements are dropped (unless the widget type draws its own empty state), each
  * leaves an empty-field reporter for the "+N empty" count, and a slot left with nothing renders no box.
  * The page areas at the layout's root level go to the page-area targets of the page host above;
- * every layout below (nested, embedded) gets none, so its page areas render inline.
+ * every layout below (nested, embedded) gets none, so its page areas render inline. The placement
+ * conditions of the slots inside a page area are evaluated with that page area's placement as the
+ * `ctx_pageArea` pseudo field (`placed` / `inline`), like the structural nodes of its region; every
+ * other placement without it.
  */
 
 /** A pre-rendered field component the host (`FieldsLayer`,
@@ -226,17 +231,44 @@ type EmptyFieldHiding = {
     ownEmpty: ReadonlySet<string> | undefined;
 };
 
+const NO_PAGE_AREA_SLOTS: ReadonlyMap<string, PageAreaPlacement> = new Map();
+
+/** Slot id → placement of the page area whose region holds the slot (the innermost one), the same
+ *  placement `LayoutPageArea` gives that region: only a root-level page area with a target for its
+ *  area is `placed`. Slots outside every page area are absent. */
+function pageAreaSlotPlacements(root: ILayoutRegion | undefined, targets: PageAreaTargets | null): ReadonlyMap<string, PageAreaPlacement> {
+    if (!root) return NO_PAGE_AREA_SLOTS;
+    const placements = new Map<string, PageAreaPlacement>();
+    const walk = (region: ILayoutRegion, atRoot: boolean, placement: PageAreaPlacement | undefined) => {
+        for (const element of region?.elements ?? []) {
+            if (!element || typeof element !== 'object') continue;
+            if ('slot' in element) {
+                if (placement && element.slot?.id) placements.set(element.slot.id, placement);
+                continue;
+            }
+            const inner = 'pageArea' in element && element.pageArea
+                ? pageAreaPlacement(element.pageArea.props?.area, atRoot, targets)
+                : placement;
+            for (const child of layoutChildRegions(element)) walk(child, false, inner);
+        }
+    };
+    walk(root, true, undefined);
+    return placements.size > 0 ? placements : NO_PAGE_AREA_SLOTS;
+}
+
 /** Resolve slot elements: map slotId → component(s). Walks the layout's
  *  slot list and dispatches each `slot.element` to its variant renderer.
  *  While hiding empty fields, an empty field placement is dropped in favour
  *  of an empty-field reporter; `emptiedSlots` lists the slots whose every
- *  placement went that way. */
+ *  placement went that way. A slot inside a page area evaluates its
+ *  placements' conditions with that page area's placement (`pageAreaSlots`). */
 function buildSlotMap(
     hostElements: Array<ILayoutHostElement>,
     config: ILayoutConfiguration,
     visibility: LayoutVisibilityApi,
     host: LayoutHostKind | undefined,
     empty: EmptyFieldHiding,
+    pageAreaSlots: ReadonlyMap<string, PageAreaPlacement>,
 ): { slotMap: Map<string, React.ReactNode>; emptiedSlots: Set<string> } {
     const slotNodes = new Map<string, React.ReactNode[]>();
     const push = (slotId: string, node: React.ReactNode) => {
@@ -248,6 +280,18 @@ function buildSlotMap(
     // another reason) — only the first minus the second lose their box.
     const emptyDropSlots = new Set<string>();
     const otherSlots = new Set<string>();
+    // One derived visibility per page-area placement, built on first use.
+    const scopedVisibility = new Map<PageAreaPlacement, LayoutVisibilityApi>();
+    const visibilityOf = (slotId: string): LayoutVisibilityApi => {
+        const placement = pageAreaSlots.get(slotId);
+        if (!placement) return visibility;
+        let scoped = scopedVisibility.get(placement);
+        if (!scoped) {
+            scoped = visibility.withContext({ pageArea: placement });
+            scopedVisibility.set(placement, scoped);
+        }
+        return scoped;
+    };
 
     for (let i = 0; i < config.slots.length; i++) {
         const slot = config.slots[i];
@@ -256,7 +300,7 @@ function buildSlotMap(
         // Per-placement inline visibility — drop the placement when its
         // condition is false. (Structural / slot-level gating happens in
         // LayoutElement via the visibility context.)
-        if (!visibility.isConditionVisible(slot.condition ?? undefined)) { otherSlots.add(slot.slotId); continue; }
+        if (!visibilityOf(slot.slotId).isConditionVisible(slot.condition ?? undefined)) { otherSlots.add(slot.slotId); continue; }
         if (kind === 'field' && empty.hiding) {
             const match = matchHostElement(slot, hostElements);
             if (match?.empty && hidesAsEmpty(slot.displayWidget ?? slot.widget ?? hostWidgetOf(match), empty.ownEmpty)) {
@@ -300,6 +344,8 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     const ownEmpty = useOwnEmptyStateWidgetTypes(hidingEmpty);
     // The page host's targets serve this layout only; layouts nested below render inline.
     const pageTargets = usePageAreaTargets();
+    const layoutRoot = config?.layout?.root;
+    const pageAreaSlots = useMemo(() => pageAreaSlotPlacements(layoutRoot, pageTargets), [layoutRoot, pageTargets]);
 
     if (!configuration || configuration.length === 0 || !config) {
         const shown = hidingEmpty
@@ -316,7 +362,7 @@ export default function Layout({ elements, configuration, slotOverrides, host, h
     // After the `for`-removal each form/display carries exactly one layouts
     // entry; the renderer doesn't need to pick among siblings anymore.
     const root = config.layout.root;
-    const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, ownEmpty });
+    const { slotMap, emptiedSlots } = buildSlotMap(elements, config, visibility, host, { hiding: hidingEmpty, ownEmpty }, pageAreaSlots);
     // Code-supplied slot overrides win over the config element for the same id.
     if (slotOverrides) {
         for (const [slotId, node] of Object.entries(slotOverrides)) {

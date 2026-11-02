@@ -3,8 +3,10 @@ import { buildContextFilterValues, getContextFilterFields, isContextFilterField 
 
 /**
  * @file Unit tests of the context pseudo fields for visibility conditions: the `ctx_presentation`
- * block (an enumeration read | edit | create with $eq / $ne / $in, grouped under "Context") and the
- * runtime values, which carry the host's presentation mode only when one is passed.
+ * block (an enumeration read | edit | create with $eq / $ne / $in), the `ctx_device` block (mobile |
+ * desktop with $eq / $ne) and the `ctx_pageArea` block (placed | inline with $eq / $ne / $exists),
+ * all grouped under "Context"; and the runtime values, which carry the host's presentation mode,
+ * the device and the page-area placement only when they are passed.
  */
 
 type Block = { fieldType?: string; label?: string; name?: string; fields?: Record<string, Record<string, unknown>> };
@@ -32,7 +34,45 @@ describe('getContextFilterFields: ctx_presentation', () => {
     it('keeps the existing context fields', () => {
         expect(Object.keys(getContextFilterFields())).toEqual([
             'ctx_currentUser', 'ctx_currentRoles', 'ctx_currentHour', 'ctx_currentWeekday', 'ctx_now', 'ctx_today', 'ctx_presentation',
+            'ctx_device', 'ctx_pageArea',
         ]);
+    });
+});
+
+describe('getContextFilterFields: ctx_device', () => {
+    it('is a block grouped under Context with the operators $eq and $ne', () => {
+        const block = blockOf('ctx_device');
+        expect(block.fieldType).toBe('block');
+        expect(block.name).toBe('ctx_device');
+        expect(block.label).toBe('Context - Device');
+        expect(Object.keys(block.fields ?? {})).toEqual(['$eq', '$ne']);
+        expect(isContextFilterField('ctx_device')).toBe(true);
+    });
+
+    it('offers phone app and desktop as an enumeration', () => {
+        const fields = blockOf('ctx_device').fields ?? {};
+        const items = { mobile: 'Phone app', desktop: 'Desktop / browser' };
+        expect(fields.$eq).toMatchObject({ fieldType: 'enumeration', name: 'eq', items });
+        expect(fields.$ne).toMatchObject({ fieldType: 'enumeration', name: 'ne', items });
+    });
+});
+
+describe('getContextFilterFields: ctx_pageArea', () => {
+    it('is a block grouped under Context with the operators $eq, $ne and $exists', () => {
+        const block = blockOf('ctx_pageArea');
+        expect(block.fieldType).toBe('block');
+        expect(block.name).toBe('ctx_pageArea');
+        expect(block.label).toBe('Context - Page area');
+        expect(Object.keys(block.fields ?? {})).toEqual(['$eq', '$ne', '$exists']);
+        expect(isContextFilterField('ctx_pageArea')).toBe(true);
+    });
+
+    it('offers placed and inline as an enumeration, and $exists as a boolean', () => {
+        const fields = blockOf('ctx_pageArea').fields ?? {};
+        const items = { placed: 'At its page position', inline: 'Inline (no page position)' };
+        expect(fields.$eq).toMatchObject({ fieldType: 'enumeration', name: 'eq', items });
+        expect(fields.$ne).toMatchObject({ fieldType: 'enumeration', name: 'ne', items });
+        expect(fields.$exists).toMatchObject({ fieldType: 'boolean', name: 'exists' });
     });
 });
 
@@ -49,5 +89,17 @@ describe('buildContextFilterValues', () => {
     it('leaves the presentation unset without a host mode', () => {
         expect((buildContextFilterValues(user) as unknown as Record<string, unknown>).ctx_presentation).toBeUndefined();
         expect((buildContextFilterValues(undefined, {}) as unknown as Record<string, unknown>).ctx_presentation).toBeUndefined();
+    });
+
+    it('carries the device and the page-area placement passed in', () => {
+        const values = buildContextFilterValues(user, { device: 'mobile', pageArea: 'inline' }) as unknown as Record<string, unknown>;
+        expect(values.ctx_device).toBe('mobile');
+        expect(values.ctx_pageArea).toBe('inline');
+    });
+
+    it('leaves the device and the page-area placement unset when none is passed', () => {
+        const values = buildContextFilterValues(user, { presentation: 'read' }) as unknown as Record<string, unknown>;
+        expect(values.ctx_device).toBeUndefined();
+        expect(values.ctx_pageArea).toBeUndefined();
     });
 });

@@ -6,7 +6,8 @@ import _ from "lodash";
 /**
  * @file Global app UI atoms (ui mode, persona, palette, menus, widths, timeline order, show-empty
  * fields, widgets, tenant) seeded from and persisted to localStorage, with their action atoms and the
- * reset of all persisted UI state.
+ * reset of all persisted UI state; plus the unpersisted device kind (phone app or desktop) the
+ * mobile entry sets.
  */
 
 const localStorageKey = "ui";
@@ -73,6 +74,15 @@ showEmptyFieldsAtom.debugLabel = 'App:showEmptyFields';
  *  Hardcoded to true for now — wire up to a setting later. */
 export const showOnlyHumanUsersAtom = atom<boolean>(true);
 showOnlyHumanUsersAtom.debugLabel = 'App:showOnlyHumanUsers';
+
+/** The device the page runs on: `mobile` in the phone app (the `/mobile.html` entry), `desktop`
+ *  everywhere else — the normal web app counts as `desktop` in a phone browser too. */
+export type DeviceKind = "mobile" | "desktop";
+
+/** The device the page runs on (see {@link DeviceKind}). Never persisted: the mobile entry hydrates
+ *  it to `mobile` at its first render; layout visibility reads it as the `ctx_device` pseudo field. */
+export const deviceAtom = atom<DeviceKind>("desktop");
+deviceAtom.debugLabel = 'App:device';
 
 /** The tenant that scopes all content fetches and creates. Persisted, so a returning
  *  user keeps their last context. The Axios interceptor mirrors this value into the
