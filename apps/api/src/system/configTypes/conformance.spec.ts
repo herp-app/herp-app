@@ -20,8 +20,8 @@ import type { IConfigTypeDescriptor } from './defineConfigType.js';
  * to an instance of its registered schema class, misses with its resolver noun, and is handed out by
  * `resolve` only when linkable true; a type that is not linkable never asks its runtime. A newly
  * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
- * built-in Timeline ("server" since B3b) and AppInstance ("server" since B8a, its hid derived from
- * its app's) resolve their fixtures.
+ * built-in Timeline ("server" since B3b), AppInstance ("server" since B8a) and AppSettings ("server";
+ * both with a hid derived from their app's) resolve their fixtures.
  */
 
 /** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
@@ -33,6 +33,10 @@ const RESOLVABLE_FIXTURES: Record<string, IValues> = {
     appInstance: {
         _hid: appOwnedHid('AppInstance', fixtureHid('App', 'app')), type: 'appInstance', bundle: SAFETY_BUNDLE_HID, name: 'safety.app',
         app: fixtureHid('App', 'app'), host: 'safety-app', port: 6100, managed: true, alias: 'safety-app',
+    },
+    appSettings: {
+        _hid: appOwnedHid('AppSettings', fixtureHid('App', 'app')), type: 'appSettings', bundle: SAFETY_BUNDLE_HID, name: 'safety.app',
+        app: fixtureHid('App', 'app'), values: { url: 'http://safety:3000', endpoints: [{ path: '/a' }] },
     },
 };
 
@@ -114,9 +118,9 @@ describe('config type conformance — resolution of every registered type (desig
 
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
-        // Timeline is resolvable since B3b, AppInstance since B8a ("server", uncached): checked against their fixture documents.
+        // Timeline is resolvable since B3b, AppInstance since B8a, and AppSettings (all "server", uncached): checked against their fixture documents.
         expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
-            .toEqual([['timeline', 'server', false], ['appInstance', 'server', false]]);
+            .toEqual([['timeline', 'server', false], ['appInstance', 'server', false], ['appSettings', 'server', false]]);
         for (const descriptor of registry.list()) {
             await expectConforms(descriptor);
         }

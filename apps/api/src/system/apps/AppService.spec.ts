@@ -12,9 +12,8 @@ import { appOwnedHid } from './model/appOwnedHid.js';
 import nconf from 'nconf';
 
 /**
- * @file Spec of the app registry: loading the records (and keeping settings schemas it cannot
- * fully use, as stored), announcing a changed settings schema, finding the app of an app user, the
- * consent checksum.
+ * @file Spec of the app registry: loading the records and their instance documents, looking an
+ * instance up by its derived hid, finding the app of an app user, the consent checksum.
  */
 
 /**
@@ -137,6 +136,21 @@ describe('AppService', () => {
             expect(appService.getAppInstanceByHid(appOwnedHid('AppInstance', String(app1._hid)))?.values).toMatchObject({ app: app1._hid, host: app1.host, port: app1.port });
             expect(appService.getAppInstanceByHid(foreignHid)).toBeUndefined();
         }
+    });
+
+    // The installation names an app's user `<name>@herp.app`, exactly. A second user under the
+    // same address in other letters, or a second record under the name, must not be taken for it.
+    it('finds the app of an app user by the exact address, and none when the name is not unique', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+        const app = appService.getApps().data[0];
+
+        expect(appService.findAppOfUserEmail(`${app.name}@herp.app`)).toBe(app);
+        expect(appService.findAppOfUserEmail(`${app.name.toUpperCase()}@HERP.APP`)).toBeUndefined();
+
+        const twin = new AppSchema().build({ ...ConfigurationGenerator.apps.app(), name: app.name });
+        appService.allApps.push(twin);
+        expect(appService.findAppOfUserEmail(`${app.name}@herp.app`)).toBeUndefined();
     });
 
     /**

@@ -3,6 +3,7 @@ import type { IAppManifest } from 'herp-types';
 import AppError from '../AppError.js';
 import { runContainer } from './runContainer.js';
 import { readManifestFromImage } from '../package/installationSource.js';
+import { declaredSettingsSchema, putSettingsSchemaInForce } from '../settings/settingsSchema.js';
 
 /**
  * @file Rebuild the image under the same tag, redeploy, watch it run — the developer's loop.
@@ -12,8 +13,11 @@ import { readManifestFromImage } from '../package/installationSource.js';
  * and touches nothing else — no configuration, no credentials, no consent. An image that carries a
  * different version is refused, because that is an update and belongs to the operator's review.
  *
- * An image whose manifest cannot be read is refused: its version is unknown, and the version gate
- * is the whole promise of a redeploy.
+ * The one thing it does take from the image is the settings schema its manifest declares: a rebuild
+ * under the same version is how a developer changes it. It goes in force before the container
+ * starts, so the new process reads its settings under it; a block this core cannot use refuses the
+ * redeploy before anything is written. An image whose manifest cannot be read is refused: its
+ * version is unknown, and the version gate is the whole promise of a redeploy.
  */
 
 /**
@@ -59,8 +63,12 @@ export async function redeployApp(service: AppService, id: string): Promise<{ co
         );
     }
 
+    // In force before the container starts: the new process may read its settings as it boots.
+    const declared = declaredSettingsSchema(manifest.settings, app);
+    const inForce = await putSettingsSchemaInForce(service, id, declared);
+
     try {
-        const containerId = await runContainer(service, app);
+        const containerId = await runContainer(service, inForce);
         await service.writeApp(service.requireAppById(id), { containerId, containerStatus: 'running' });
         return { containerId };
     } catch (error) {

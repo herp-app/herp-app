@@ -40,6 +40,8 @@ import type { IApp } from "../apps/model/App.js";
 import type AppInstanceSchema from "../apps/model/AppInstanceSchema.js";
 import type { AppInstance } from "../apps/model/AppInstanceSchema.js";
 import type { IAppInstance } from "../apps/model/appInstance.js";
+import type AppSettingsSchema from "../apps/settings/AppSettingsSchema.js";
+import type { AppSettings } from "../apps/settings/AppSettingsSchema.js";
 import type FieldWidgetType from "../fieldWidgets/FieldWidgetType.js";
 import type FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema.js";
 import type { IFieldWidgetType } from "../fieldWidgets/FieldWidgetType.js";
@@ -55,7 +57,7 @@ import type TimelineSchema from "../timelines/TimelineSchema.js";
 import type { ITimeline } from "../timelines/Timeline.js";
 import type User from "../user/User.js";
 import type ContentSchema from "../content/ContentSchema.js";
-import type { IUser } from "herp-types";
+import type { IAppSettingsDocument, IUser } from "herp-types";
 import type { IConfigTypeDescriptor } from "../configTypes/defineConfigType.js";
 import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { ValidationMode } from "../schemas/ISchema.js";
@@ -98,6 +100,8 @@ export interface ResolverOutputs {
     "Timeline": { value: Timeline; schema: TimelineSchema; obj: ITimeline; };
     /** Resolvable by server code only: where this installation runs an app (AppService, B8a). */
     "AppInstance": { value: AppInstance; schema: AppInstanceSchema; obj: IAppInstance; };
+    /** Resolvable by server code only: an app's settings, read through its settings schema (AppService). */
+    "AppSettings": { value: AppSettings; schema: AppSettingsSchema; obj: IAppSettingsDocument; };
 }
 
 

@@ -21,6 +21,7 @@ import { storeAppIcon, discardIconAsset, syncAppUserAvatar } from '../package/ap
 import { appAlias, runCandidate, runContainer } from '../container/runContainer.js';
 import { releaseImagesFor } from '../package/releaseImages.js';
 import { consoleWarn } from '../../utils/helper.js';
+import { declaredSettingsSchema, putSettingsSchemaInForce } from '../settings/settingsSchema.js';
 
 /**
  * @file Applying a reviewed update: the candidate proves the new version comes up, then it takes
@@ -31,6 +32,10 @@ import { consoleWarn } from '../../utils/helper.js';
  * against the consent, the configuration and the migrations between the two versions are applied,
  * a candidate container proves the new version boots and reports itself, and only then does the
  * old container go. A failure before the swap leaves the running app untouched.
+ *
+ * The settings schema the new version declares goes in force right before its container takes
+ * over, once the candidate has proven itself under the old one — or, for an app the core does not
+ * run, with the swap step. It is never put back: a failed candidate never touched it.
  */
 
 /**
@@ -121,13 +126,16 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
         pending = found;
     }
 
-    const { data: response, configurationPath, icon } = await service.readInstallation(app);
+    const { data: response, configurationPath, icon, manifest } = await service.readInstallation(app);
     const consent = reconcile ? app.values.installationChecksum : app.values.updateChecksum;
     if (!service.matchesInstallationChecksum(response, pending.version, String(consent ?? ''))) {
         throw new AppError('invalidChecksum', reconcile
             ? 'The image does not hash to the consent the deployed record carries — review and update through the UI instead.'
             : 'The update changed since it was reviewed. Please review it again.');
     }
+
+    // The settings the new version declares, checked before anything is written.
+    const declaredSettings = declaredSettingsSchema(manifest?.settings, app);
 
     // A version is allowed to move the folder it keeps its configuration in, so the record
     // follows it — before the container is replaced, which is what reads it. Persisted through
@@ -252,6 +260,9 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
         }
 
         updateRun.setStep(appHid, 'swap', 'running');
+        // In force before the new container starts, which may read its settings as it boots. A
+        // failed write leaves the old container serving.
+        await putSettingsSchemaInForce(service, id, declaredSettings).catch((error: unknown) => fail('swap', error));
         try {
             // Re-resolved: the candidate's registration replaced the in-memory record, and the
             // instance this method started with no longer is the one in the list.
@@ -269,6 +280,7 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
         // Nothing of an external app's process is the core's to replace; the pending
         // version exists because the new code already registered.
         updateRun.setStep(appHid, 'candidate', 'done');
+        await putSettingsSchemaInForce(service, id, declaredSettings).catch((error: unknown) => fail('swap', error));
         updateRun.setStep(appHid, 'swap', 'done');
         updateRun.log(appHid, 'External app — no container to replace.');
     }

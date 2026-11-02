@@ -42,17 +42,11 @@ function daoType(info: IConfigTypeInfo, read: 'raw' | 'substituted', getById: (h
         info, noun: info.type, nounCapitalized: info.prefix,
         schema: async () => TimelineSchema,
         runtime: async () => ({ getById }),
-        // Loaded by AppService. AppSettings takes a slot of its own once B8b adds its CONFIG_TYPES row
-        // (LifecycleSlot is derived from the table), which needs no change of the model.
+        // Loaded with the app records, as the production AppInstance and AppSettings are.
         lifecycle: { owner: 'app' },
         persistence: { kind: 'dao', read },
     });
 }
-
-/** AppSettings has no CONFIG_TYPES row in Phase B's core (C2): the row B8b adds, as it will read. */
-const APP_SETTINGS_INFO: IConfigTypeInfo = {
-    type: 'appSettings', prefix: 'AppSettings', folder: { root: 'system/apps' }, migration: false, linkable: 'server', capture: 'never', liveRefresh: [],
-};
 
 async function read(root: string, relativePath: string): Promise<string> {
     return Fs.promises.readFile(Path.join(root, relativePath), 'utf-8');
@@ -166,7 +160,7 @@ describe('the descriptor model states the types still to come without special ca
         const instance = { _hid: APP_INSTANCE_HID } as unknown as BaseCollection;
         const settings = { _hid: APP_SETTINGS_HID } as unknown as BaseCollection;
         const appInstance = daoType({ ...configTypeInfo('appInstance'), linkable: 'server', capture: 'never' }, 'substituted', (hid) => (hid === APP_INSTANCE_HID ? instance : undefined));
-        const appSettings = daoType(APP_SETTINGS_INFO, 'raw', (hid) => (hid === APP_SETTINGS_HID ? settings : undefined));
+        const appSettings = daoType(configTypeInfo('appSettings'), 'raw', (hid) => (hid === APP_SETTINGS_HID ? settings : undefined));
 
         it('are linkable by server code only, uncached, never captured and claim no migration action', async () => {
             registry.resetForTests([appInstance, appSettings]);

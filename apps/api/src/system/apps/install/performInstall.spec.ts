@@ -31,9 +31,9 @@ import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 
 /**
- * Installing an app: the operator's consent turning into everything the app is given — and the
- * order that makes it safe. The container is the last step, so an install that fails halfway has
- * never let the app's own code run.
+ * @file Installing an app: the operator's consent turning into everything the app is given — the
+ * settings schema its package declares among it — and the order that makes it safe. The container
+ * is the last step, so an install that fails halfway has never let the app's own code run.
  */
 describe('installing an app', () => {
 
@@ -109,6 +109,22 @@ describe('installing an app', () => {
             installed: true,
             installedVersion: '1.0.0',
             containerStatus: 'running',
+        });
+    });
+
+    // The settings schema is the package's word: the added app has none yet, the installation
+    // puts the one its manifest declares on the record.
+    it('puts the package\'s settings schema on the record with the installation', async () => {
+        packaged({ settings: { fields: { url: { fieldType: 'string', label: 'Gotenberg URL' } } } });
+        const { app, id } = await addApp(runtime, { package: false });
+        expect(app.getAppById(id).values.settingsSchema).toBeUndefined();
+
+        await app.getInstallInfo(id);
+        await app.installApp(id);
+
+        expect(app.getAppById(id).values).toMatchObject({
+            installed: true,
+            settingsSchema: { fields: { url: { name: 'url', label: 'Gotenberg URL', fieldType: 'string' } } },
         });
     });
 

@@ -21,13 +21,9 @@ import { LIFECYCLE_OWNERS, LIFECYCLE_SLOTS, reloadSlots, type IReloadStep, type 
  * name in the table's order, and a registered type's slot through its runtime; in production only
  * the built-in Timeline reloads through its runtime (B3a), at its own slot, so the plan is today's.
  * Probe descriptors are registered only inside a test and removed with `resetForTests`.
- *
- * The app-settings feature is not committed yet (D1): its reload step has no slot until B8b adds one
- * and runs after the slots, so the reload expectation depends on whether its service exists.
  */
 
 const SPEC_DIR = Path.dirname(fileURLToPath(import.meta.url));
-const APP_SETTINGS_FEATURE = Fs.existsSync(Path.join(SPEC_DIR, '../apps/settings/AppSettingsService.ts'));
 const BOOTSTRAP = Fs.readFileSync(Path.join(SPEC_DIR, '../../bootstrap.ts'), 'utf-8');
 
 /** The explicit bootstrap.ts call that boots each slot. */
@@ -182,11 +178,10 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
 
         await ConfigurationReloadService.getInstance().reload();
 
-        const today = [...TODAY_RELOAD, ...(APP_SETTINGS_FEATURE ? ['app settings'] : [])];
         expect(reloadSlots().map((row) => row.reloadName)).toEqual(TODAY_RELOAD);
-        expect(handed).toEqual([today]);
-        expect(planned).toEqual([today]);
-        expect(ran).toEqual(today);
+        expect(handed).toEqual([TODAY_RELOAD]);
+        expect(planned).toEqual([TODAY_RELOAD]);
+        expect(ran).toEqual(TODAY_RELOAD);
     });
 
 
@@ -203,8 +198,8 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
         });
 
         it('a legacy step of no slot follows the slots, in its order', () => {
-            const plan = registry.reloadPlan(legacySteps(['gizmos', ...TODAY_RELOAD, 'app settings'], []));
-            expect(plan.map((step) => step.name)).toEqual([...TODAY_RELOAD, 'gizmos', 'app settings']);
+            const plan = registry.reloadPlan(legacySteps(['gizmos', ...TODAY_RELOAD, 'widgets'], []));
+            expect(plan.map((step) => step.name)).toEqual([...TODAY_RELOAD, 'gizmos', 'widgets']);
         });
 
         it('a slot neither a registered type nor a legacy step reloads throws', () => {

@@ -6,6 +6,11 @@ import type { IValues } from 'herp-types';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
 import { captureBundle } from './captureBundle.js';
 
+/**
+ * @file Spec of captureBundle: round-trips, emit order, docks that never delete foreign fields,
+ * the fail-loud rule for unmapped types and the types a capture skips.
+ */
+
 const BUNDLE_HID = 'Bundle.b00000000000000000000001';
 const PARCEL_HID = 'Entity.e00000000000000000000001';
 const CARRIER_HID = 'Entity.e00000000000000000000002';
@@ -175,6 +180,21 @@ describe('captureBundle', () => {
             { _hid: 'Unmapped.a00000000000000000000001', type: 'unmappedType', bundle: BUNDLE_HID, name: 'x', label: 'X' },
         ];
         expect(() => captureBundle(configs, 'testbundle', BUNDLE_HID)).toThrow(/no emit mapping/);
+    });
+
+
+    // An app owning the bundle files its registration and two documents beside it under the same
+    // bundle hid: where this installation runs it, and the admin's settings values. A capture
+    // ships none of them — and must not fail over them either.
+    it('skips the app record and the documents filed beside it', () => {
+        const configs: Array<Record<string, unknown>> = [
+            ...sourceConfigs(),
+            { _hid: 'App.a00000000000000000000001', type: 'app', bundle: BUNDLE_HID, name: 'shipping', label: 'Shipping' },
+            { type: 'appInstance', bundle: BUNDLE_HID, name: 'shipping', host: 'localhost' },
+            { type: 'appSettings', bundle: BUNDLE_HID, name: 'shipping', app: 'App.a00000000000000000000001', values: { url: 'x' } },
+        ];
+        const operations = captureBundle(configs, 'testbundle', BUNDLE_HID);
+        expect(operations).toEqual(captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID));
     });
 
 

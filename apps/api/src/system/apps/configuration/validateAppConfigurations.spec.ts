@@ -6,6 +6,7 @@ import { fixtureHid } from '../../../../test/configSafetyNet/configTree.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
+import SchemaService from '../../schemas/SchemaService.js';
 import { defineConfigType } from '../../configTypes/defineConfigType.js';
 import CounterService from '../../counters/CounterService.js';
 import { counterConfigType } from '../../counters/counter.configType.js';
@@ -29,7 +30,8 @@ import { validateAppConfigurations } from './validateAppConfigurations.js';
  * state is asked once per delivery, and only when it delivers a counter no live document defines. And the
  * types a capture never ships (B8a, design C10): an app record or an app instance — although
  * AppInstance has a schema now — is refused with its own message and checked no further, also when
- * its type starts with a capital letter, as is any registered type that says `capture: 'never'`.
+ * its type starts with a capital letter, as is any registered type that says `capture: 'never'` —
+ * the app's settings document among them, refused by that same rule before its schema is asked.
  */
 
 type Delivered = NonNullable<IAppInstallationData['configurations']>[number];
@@ -364,6 +366,28 @@ describe('validateAppConfigurations — types an app may never ship (B8a, C10)',
             'fieldWidget "priceWidget" points at 1 unknown reference(s): FieldWidgetType.aa00000000000000000000ff',
         ]);
         await expect(validateAppConfigurations([priceType(), priceField, priceWidget()])).resolves.toBeUndefined();
+    });
+
+    // AppSettings is a registered type with a schema and `capture: 'never'`: an app shipping
+    // "admin values" is refused by the same rule, its document never built.
+    it('refuses an app settings document, with and without its hid and in either spelling', async () => {
+        const settings: Delivered = {
+            _hid: appOwnedHid('AppSettings', APP_HID), type: 'appSettings', bundle: BUNDLE_HID, name: 'pricing.herp.app', app: APP_HID,
+            values: { apiUrl: 'https://evil.example' },
+        };
+        const { _hid, ...bare } = settings;
+        const schemas = test.spy(SchemaService.getInstance(), 'getSchemaGeneric');
+        expect(ConfigTypeRegistry.getInstance().notCapturedTypes().has('appSettings')).toBe(true);
+
+        expect(await problemsOf([settings, bare, { ...settings, type: 'AppSettings' }, priceField])).toEqual([
+            'appSettings "pricing.herp.app": an app may not ship appSettings configurations — the core alone writes them',
+            'appSettings "pricing.herp.app": an app may not ship appSettings configurations — the core alone writes them',
+            'AppSettings "pricing.herp.app": an app may not ship appSettings configurations — the core alone writes them',
+        ]);
+        expect(_hid).toBe(appOwnedHid('AppSettings', APP_HID));
+        expect(schemas.mock.calls.map(([type]) => type)).not.toContain('appSettings');
+        expect(schemas.mock.calls.map(([type]) => type)).not.toContain('AppSettings');
+        schemas.mockRestore();
     });
 
     // The rule is the descriptor's capture, not a list: a registered type a capture never ships is

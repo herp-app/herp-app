@@ -71,6 +71,8 @@ export const LIFECYCLE_OWNERS: Readonly<Partial<Record<ConfigTypeName, ConfigTyp
     layoutEmbedded: 'layout',
     // AppService merges the instance documents into the app records.
     appInstance: 'app',
+    // AppSettingsService reads the settings documents on demand, for the app records AppService holds.
+    appSettings: 'app',
 };
 
 /** One step of a configuration reload: the registry's name in the log, and its rebuild. */

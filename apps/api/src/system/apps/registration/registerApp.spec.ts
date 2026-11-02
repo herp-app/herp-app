@@ -27,11 +27,12 @@ import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import type { IValues } from '../../fields/BaseCollection.js';
 import { appOwnedHid } from '../model/appOwnedHid.js';
+import { declaredSettingsSchema } from '../settings/settingsSchema.js';
 
 /**
  * @file Spec of the registration: what an app may say about itself without credentials — never
- * the name of another app, whatever bundle it names — and that a first registration can still be
- * installed.
+ * the name of another app, whatever bundle it names, and never a settings schema — and that a first
+ * registration can still be installed.
  */
 
 /**
@@ -319,6 +320,23 @@ describe('registering an app', () => {
 
         // Act & Assert — same version as the record: without the fallback this would look like an update.
         expect(await appService.getPendingUpdate(appHid)).toBeUndefined();
+    });
+
+    // The settings schema is the package's word, read by the core at install, update and
+    // redeploy — a process reporting in neither sets nor replaces it.
+    it('never takes a settings schema from a registration', async () => {
+        const appService = AppService.getInstance();
+        const block = { fields: { url: { fieldType: 'string' } } };
+
+        const first = await appService.registerApp({ ...registration('127.0.0.1:6100'), settingsSchema: block } as unknown as IApp);
+        expect(first.values.settingsSchema).toBeUndefined();
+
+        const inForce = declaredSettingsSchema(block, first);
+        await appService.writeApp(first, { settingsSchema: inForce });
+        const other = declaredSettingsSchema({ fields: { timeout: { fieldType: 'number' } } }, first);
+        const again = await appService.registerApp({ ...registration('127.0.0.1:6100'), settingsSchema: other });
+
+        expect(again.values.settingsSchema).toEqual(inForce);
     });
 
     /**

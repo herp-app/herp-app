@@ -1,7 +1,7 @@
 import type { IApp } from './model/App.js';
 import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
-import type { IAppTaskResponse, IAppHealth, IAppHealthStatus, IAppIcon, IAppManifestIngress, IAppMigration, IAppPublishedPort, IAppRelease, IAppReleaseImage, IAppManifest } from 'herp-types';
+import type { IAppTaskResponse, IAppHealth, IAppHealthStatus, IAppIcon, IAppManifestIngress, IAppMigration, IAppPublishedPort, IAppRelease, IAppReleaseImage, IAppManifest, IAppOwnSettings, IAppSettingsUpdate } from 'herp-types';
 import { Readable } from 'node:stream';
 import AssetService from '../assets/AssetService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
@@ -54,6 +54,8 @@ import { releaseImagesFor } from './package/releaseImages.js';
 import { reconcileApps, seedLocalVersions } from './registration/reconcile.js';
 import { registerApp } from './registration/registerApp.js';
 import { getInstallInfo } from './install/installInfo.js';
+import AppSettingsService, { type IAppSettingsViewData } from './settings/AppSettingsService.js';
+import type { AppSettings } from './settings/AppSettingsSchema.js';
 import { reapplyConfiguration } from './install/reapplyConfiguration.js';
 import { redeployApp } from './container/redeploy.js';
 import { checkAllForUpdates, checkForUpdate, getPendingUpdate, getPendingUpdates, packagedVersion } from './update/pendingUpdates.js';
@@ -78,9 +80,15 @@ import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER } from '../coreUpdate/
 /**
  * @file The registry of apps: the one list of app records the core knows, loaded at boot and kept
  * correct at every write. The flows that act on an app — registration, install, update,
- * provisioning, containers, settings schema — live in their own folders and reach the list
+ * provisioning, containers, settings — live in their own folders and reach the list
  * through the seams this service offers.
  */
+
+/**
+ * A change to an app record: a value replaces, `null` clears. The settings schema needs the
+ * second — an opaque field keeps its stored value when its key is merely absent.
+ */
+export type AppRecordPatch = { [K in keyof IApp]?: IApp[K] | null };
 
 export interface IAppInstallation {
     configurations: Array<{
@@ -323,7 +331,7 @@ class AppService {
     }
 
     /** @internal Change an app's record and persist it — see {@link requireAppById}. */
-    public writeApp(app: App, patch: Partial<IApp>): Promise<App> {
+    public writeApp(app: App, patch: AppRecordPatch): Promise<App> {
         return this._writeService(app, patch);
     }
 
@@ -457,8 +465,8 @@ class AppService {
     }
 
     /** Change an app's record and persist it, in memory and on disk. */
-    private async _writeService(app: App, patch: Partial<IApp>): Promise<App> {
-        const updated = app.schema.build({ ...app.values, ...patch }, app.values);
+    private async _writeService(app: App, patch: AppRecordPatch): Promise<App> {
+        const updated = app.schema.build({ ...app.values, ...patch } as IApp, app.values);
 
         const index = this._apps.findIndex((entry) => entry._hid.toString() === app._hid.toString());
         if (index >= 0) {
@@ -630,6 +638,40 @@ class AppService {
     }
 
 
+    /**
+     * An app's settings as the admin form reads them — the values live in their own document, see
+     * `settings/AppSettingsService.ts`; the schema is this record's.
+     */
+    public getSettings(id: string): Promise<IAppSettingsViewData> {
+        return AppSettingsService.getInstance().view(this._getAppById(id));
+    }
+
+    /** Save an app's settings: the whole document, checked against the schema on the record. */
+    public setSettings(id: string, update: IAppSettingsUpdate): Promise<IAppSettingsViewData> {
+        return AppSettingsService.getInstance().save(this._getAppById(id), update);
+    }
+
+    /** The settings an app runs with, as the app itself reads them — refused while they do not fit. */
+    public getOwnSettings(app: App): Promise<IAppOwnSettings> {
+        return AppSettingsService.getInstance().ownSettings(app);
+    }
+
+    /**
+     * The app a user is the app user of — `<name>@herp.app`, exactly the address the installation
+     * gives it (the user store compares addresses exactly too, so another spelling is another
+     * user). None when two records carry the name: an identity that is not unique is not guessed.
+     * Only the address is matched here; whether the user really is that app's user is the
+     * caller's to check.
+     */
+    public findAppOfUserEmail(email: string): App | undefined {
+        if (!email) {
+            return undefined;
+        }
+        const matches = this._apps.filter((app) => `${app.name}@herp.app` === email);
+        return matches.length === 1 ? matches[0] : undefined;
+    }
+
+
     /** Start a managed app's container — the container calls live in `container/containerControl.ts`. */
     public startService(id: string): Promise<App> {
         return startApp(this, id);
@@ -698,6 +740,19 @@ class AppService {
         const id = String(hid);
         const app = this._apps.find((entry) => appOwnedHid('AppInstance', entry._hid.toString()) === id);
         return app ? new AppInstanceSchema().build(splitAppRecord(app.values).instance) : undefined;
+    }
+
+
+    /**
+     * The settings document of an app by its hid — derived from the app's (appOwnedHid), matched
+     * over the apps as they are now on every call — read through the app's settings schema like
+     * the app reads it (AppSettingsService.read). Server code only (`Resolver.resolveServer`): it
+     * holds what an admin entered.
+     */
+    public async getAppSettingsByHid(hid: string): Promise<AppSettings | undefined> {
+        const id = String(hid);
+        const app = this._apps.find((entry) => appOwnedHid('AppSettings', entry._hid.toString()) === id);
+        return app ? AppSettingsService.getInstance().read(app) : undefined;
     }
 
 

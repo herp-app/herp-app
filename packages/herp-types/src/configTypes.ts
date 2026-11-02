@@ -81,6 +81,10 @@ export const CONFIG_TYPES = [
     // written by AppService alone (B8a): its hid is derived from the app's, resolvable by server code
     // only, never shipped by a capture nor by an app (G10, G18 closed).
     { type: 'appInstance', prefix: 'AppInstance', folder: { root: 'system/apps' }, migration: false, linkable: 'server', capture: 'never', liveRefresh: [] },
+    // The admin's values for an app's settings, filed beside its registration under the app's bundle
+    // and written by AppSettingsService alone: its hid is derived from the app's, resolvable by
+    // server code only, never shipped by a capture nor by an app.
+    { type: 'appSettings', prefix: 'AppSettings', folder: { root: 'system/apps' }, migration: false, linkable: 'server', capture: 'never', liveRefresh: [] },
     // Hand-edited; seeds without a hid get a new one every boot (G5).
     { type: 'list', prefix: 'List', folder: { bundle: 'lists' }, migration: false, linkable: false, capture: 'unmapped', liveRefresh: [] },
     // A migration type since Q3 (2026-10-27, gap G6): ensureCounter / removeCounter, captured right

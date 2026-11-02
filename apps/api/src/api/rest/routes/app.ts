@@ -1,6 +1,6 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { IApp } from '../../../system/apps/model/App.js';
-import type { IAppPublishedPort } from 'herp-types';
+import type { IAppPublishedPort, IAppSettingsUpdate } from 'herp-types';
 import AppResolver from '../../../resolvers/AppResolver.js';
 import { buildQueryParameters } from '../../../system/utils/query/QueryUtils.js';
 import AppError from '../../../system/apps/AppError.js';
@@ -14,6 +14,11 @@ import { appSafeName } from 'herp-types/utils';
  * (`POST /api/apps/:appName/embedded-token`). That token is minted from a core Bearer access token
  * or, only without an Authorization header, from the refresh cookie; revoked devices and deleted
  * users get 401.
+ *
+ * App settings: administrators read and save them under `/api/apps/:id/settings`; an app reads its
+ * own under `/api/apps/self/settings` with its api key. That route is authenticated like every
+ * other — deliberately not under the public `/api/apps/register` prefix — and not on the cloud
+ * tunnel's allowlist.
  *
  * An app's refusal (AppError) — a registration under a taken name, an install the review never
  * armed — is answered with its reason through {@link replyServiceError}, not as a 500.
@@ -75,6 +80,113 @@ export function routeApps(fastify: FastifyInstance) {
         },
     });
    
+    // Static `self` wins over the `:id` parameter in the router; declared first all the same, so
+    // reading the file says the same thing the router does.
+    fastify.route({
+        method: 'GET',
+        url: '/api/apps/self/settings',
+        schema: {
+            description: 'The calling app\'s own settings: the stored values with schema defaults. Only for an installed app, authenticated by its own api key.',
+            tags: ['apps'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+        },
+        handler: async function (request, reply) {
+            reply.header('cache-control', 'no-store');
+            try {
+                const result = await AppResolver.getInstance().getOwnSettings(request.User, request.credential);
+                if ('refused' in result) {
+                    // A person's session or someone else's key: 403. An app that is no longer
+                    // installed holds a credential that should not exist: 401.
+                    return reply.status(result.refused === 'notInstalled' ? 401 : 403).send({ reason: result.refused, readableOnUi: false });
+                }
+                reply.status(200).send(result);
+            } catch (e) {
+                // Stored settings that do not fit the schema: the reason, already logged once.
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'GET',
+        url: '/api/apps/:id/settings',
+        schema: {
+            description: 'The app\'s settings for the admin form: the schema with populated widgets and the values, plus the path and rule the stored values break when they do not fit. Administrators only.',
+            tags: ['apps'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const result = await AppResolver.getInstance().getSettings(request.params.id, request.User);
+            reply.header('cache-control', 'no-store');
+            reply.status(200).send(result);
+        },
+    });
+
+    fastify.route<{ Params: { id: string }; Body: IAppSettingsUpdate }>({
+        method: 'PUT',
+        url: '/api/apps/:id/settings',
+        schema: {
+            description: 'Save the app\'s settings — the whole document; the last write wins. Administrators only.',
+            tags: ['apps'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+            body: {
+                type: 'object',
+                properties: {
+                    values: { type: 'object' },
+                },
+                required: ['values'],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await AppResolver.getInstance().setSettings(request.params.id, request.body, request.User);
+                reply.header('cache-control', 'no-store');
+                reply.status(200).send(result);
+            } catch (e) {
+                // An app that declares no settings.
+                if (e instanceof AppError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
         url: '/api/apps/:id',

@@ -29,6 +29,9 @@ const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints'] as const;
  * The name is an app's identity — its files (`<name>.app.yml`, `<name>.appInstance.yml`) and its
  * user (`<name>@herp.app`) are named by it alone — so a first registration may not take a name the
  * core already knows, whatever bundle it names.
+ *
+ * Settings are never a registration's: the core takes an app's settings schema from its package
+ * when the app is installed, updated or redeployed.
  */
 
 /**
@@ -73,6 +76,8 @@ export async function registerApp(service: AppService, appConfiguration: IApp) {
     schema.forbidField("alias");
     schema.forbidField("updateChecksum");
     schema.forbidField("icon");
+    // The core reads it from the app's package, never from what a process says about itself.
+    schema.forbidField("settingsSchema");
 
     const newApp = schema.build(appConfiguration);
 

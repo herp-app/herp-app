@@ -9,7 +9,14 @@ import SystemConfigurationService from '../../configurations/SystemConfiguration
 import FieldMultiple from '../../fields/fields/FieldMultiple.js';
 import FieldNumber from '../../fields/fields/FieldNumber.js';
 import FieldAsset from '../../fields/fields/FieldAsset.js';
+import FieldUnknown from '../../fields/fields/FieldUnknown.js';
 import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations.js';
+
+/**
+ * @file The schema of an app record: identity and version, where this installation runs it
+ * (host, port, container), the operator's decisions (installation, published ports), the
+ * endpoints it offers and the settings schema it declares.
+ */
 
 /**
  * A Schema that handles App
@@ -302,6 +309,23 @@ export default class AppSchema extends Schema {
                 name: 'containerStatus',
                 label: 'Container Status',
                 description: 'Last observed container lifecycle state',
+                optional: true,
+            }),
+        );
+
+        // The settings an app declares, as settings/settingsSchema.ts took them from its package —
+        // opaque on purpose: a `schema` field would merge an update into the stored value, so a
+        // setting the app dropped would never go. Here a write replaces it as a whole and `null`
+        // clears it.
+        this.setField(
+            'settingsSchema',
+            new FieldUnknown({
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'settingsSchema',
+                label: 'Settings Schema',
+                description: 'The settings this app declares in its manifest; the values live in its settings document',
                 optional: true,
             }),
         );

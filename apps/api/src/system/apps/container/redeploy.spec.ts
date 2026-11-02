@@ -25,10 +25,12 @@ import MigrationService from '../../migrations/MigrationService.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import type { ContainerSpec } from '../runtime/ContainerRuntime.js';
 
 /**
- * @file Spec of the redeploy: same-version container recreation, its failure protocol, and its
- * refusal when the image's manifest cannot be read.
+ * @file Spec of the redeploy: same-version container recreation, its failure protocol, its refusal
+ * when the image's manifest cannot be read, and the settings schema that follows the image — in
+ * force before the container starts, and refusing the redeploy when this core cannot use it.
  */
 
 /**
@@ -120,6 +122,47 @@ describe('redeploying an app', () => {
             containerStatus: 'removed',
         });
         runtime.run = originalRun;
+    });
+
+    // A rebuild under the same version is how a developer changes the settings their app
+    // declares. The new container may read its settings as it boots, so the schema it runs
+    // under is in force by then — and an image that declares none clears it.
+    it('puts the settings schema the rebuilt image declares in force before the container starts', async () => {
+        const { app, id } = await install();
+        const seen: Array<unknown> = [];
+        const run = runtime.run.bind(runtime);
+        runtime.run = async (spec: ContainerSpec) => {
+            seen.push(app.getAppById(id)?.values.settingsSchema);
+            return run(spec);
+        };
+        packaged({ settings: { fields: { url: { fieldType: 'string', label: 'Gotenberg URL' } } } });
+
+        try {
+            await app.redeployService(id);
+            packaged();
+            await app.redeployService(id);
+        } finally {
+            runtime.run = run;
+        }
+
+        expect(seen).toEqual([
+            { fields: { url: expect.objectContaining({ name: 'url', label: 'Gotenberg URL', fieldType: 'string' }) } },
+            undefined,
+        ]);
+        expect(app.getAppById(id).values.settingsSchema).toBeUndefined();
+    });
+
+    it('refuses a redeploy whose settings block this core cannot use, before anything is written', async () => {
+        const { app, id } = await install();
+        const before = String(app.getAppById(id).values.containerId);
+        const writes = test.mocks.ConfigurationDAO.set.mock.calls.length;
+        packaged({ settings: { fields: { url: { fieldType: 'string' }, token: { fieldType: 'secret' } } } });
+
+        await expect(app.redeployService(id)).rejects.toThrow(/settings: token:/);
+
+        expect(test.mocks.ConfigurationDAO.set.mock.calls.length).toBe(writes);
+        expect(runtime.getContainer(before)).toBeDefined();
+        expect(app.getAppById(id).values.settingsSchema).toBeUndefined();
     });
 
     // The version gate is the redeploy's whole promise. An image whose manifest cannot be read
