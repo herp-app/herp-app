@@ -1,11 +1,17 @@
 import type { IAppInstallationData, IAppReviewData, IAppMigration, IMigrationOperation, IAppNodeEndpoint, IValues, IBundle, ConfigChangeKind } from "herp-types";
 import { useState } from "react";
-import { Box, Chip, Collapse, List, ListItem, ListItemButton, ListItemText, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
+import { Alert, Box, Chip, Collapse, List, ListItem, ListItemButton, ListItemText, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useT } from "../../../components/translation/Translation";
 import { getLabel, isValidHid } from "../../../utils/helper";
 import useConfiguration from "../../../utils/useConfiguration";
 import AppReleaseNotes from "./AppReleaseNotes";
+
+/**
+ * @file The review of what installing or updating an app applies — notes, permissions, the ask to
+ * act as the user, ports, workflow nodes, configuration and migrations — shown by both wizards
+ * before the operator consents.
+ */
 
 /** Compact identifier for a migration operation — the entity/field/key it touches. */
 const operationSummary = (operation: IMigrationOperation): string => {
@@ -267,7 +273,8 @@ export default function AppInstallReview({ data, nodes = [] }: { data: IAppRevie
         && ingress.length === 0
         && nodes.length === 0
         && configurationBundles.length === 0
-        && migrations.length === 0;
+        && migrations.length === 0
+        && data.actAsUser !== true;
 
     if (deliversNothing) {
         return <Typography variant="body2" color="text.secondary">{t("This app does not deliver anything.")}</Typography>;
@@ -318,6 +325,15 @@ export default function AppInstallReview({ data, nodes = [] }: { data: IAppRevie
                             </TableBody>
                         </Table>
                     </TableContainer>
+                </Box>
+            )}
+
+            {data.actAsUser === true && (
+                <Box>
+                    <Typography variant="subtitle2" gutterBottom>{t("Acting as the user")}</Typography>
+                    <Alert severity="warning">
+                        {t("Every signed-in request to the app's api — from its pages and widgets, or from another app acting for the user — and each of its workflow nodes carries a short-lived token of that user: the app reads and writes data with that user's permissions. It cannot administer the installation, except through workflows it starts, which run as that user with all of their rights. The records it writes name that user.")}
+                    </Alert>
                 </Box>
             )}
 

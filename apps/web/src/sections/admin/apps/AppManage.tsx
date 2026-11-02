@@ -15,6 +15,10 @@ import AppManageTaskRunner from "./AppManageTaskRunner";
 import AppHealthIndicator from "./AppHealthIndicator";
 import AppManageLifecycle from "./AppManageLifecycle";
 
+/**
+ * @file An app's manage page: its general facts (whether it acts as the user included), health,
+ * lifecycle, tasks, and the install or update wizard.
+ */
 
 
 
@@ -33,6 +37,7 @@ const AppManage = () => {
         {key: "version", label: "Version", value: app.version},
         {key: "installedVersion", label: "Installed Version", value: app.installedVersion ?? "not installed yet"},
         {key: "installed", label: "Installed", value: app.installed ? "Yes" : "No"},
+        {key: "actAsUser", label: "Acts as user", value: app.actAsUser ? "Yes" : "No"},
         {key: "host", label: "Host", value: app.host},
         {key: "port", label: "Port", value: app.port},
     ];
