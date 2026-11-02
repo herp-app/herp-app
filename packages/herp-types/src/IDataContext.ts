@@ -2,6 +2,15 @@ import type { IUser } from "./IUser.js";
 import type { HerpId, IValues } from "./general.js";
 import type { ISchema } from "./ISchema.js";
 
+/**
+ * @file Shared data-context contracts: the context state the web and api resolve expressions
+ * against, its content entries, patterns, and the presentation mode a host publishes.
+ */
+
+/** How the enclosing host presents its record: a display reads it, a form edits
+ *  or creates it. Published into the data context as `presentation`. */
+export type PresentationMode = "read" | "edit" | "create";
+
 export interface IContentContext {
     values: IValues;
     schema: ISchema;

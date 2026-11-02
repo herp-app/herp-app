@@ -4,6 +4,12 @@ import type { IFieldMultiple } from "./fields/IFieldMultiple.js";
 import type { IFormFieldState, IFormState } from "./IForm.js";
 import type { FieldPath, HerpId, IValues } from "./general.js";
 
+/**
+ * @file Shared field contracts: field and widget documents, input/display widget props, and the
+ * presentation vocabulary of a field (framing modes, label placements and the one system default
+ * label placement).
+ */
+
 export interface IFieldExpressions {
     mode: 'store' | 'resolve';
     allowed: ExpressionType[];
@@ -83,20 +89,42 @@ export interface IFieldsInputWidgetProps<Value, Field extends IField = IField, W
 
 export type DisplayLabelMode = "disable" | "above" | "aboveHide" | "inline" | "inlineHide";
 
-/** How a field's value is framed, independent of the widget. `'box'` always
- *  wraps it in a filled box, `'none'` never, `'boxWhenLabeled'` only when a
- *  label is shown. Set per view/display (`defaultFieldDesign`), overridable per
- *  layout slot (`fieldDesign`); unset resolves to `'boxWhenLabeled'`. */
-export type FieldDesignMode = "none" | "box" | "boxWhenLabeled";
+/** Every field-design (framing) mode, in the order the designers list them. */
+export const FIELD_DESIGN_MODES = ["none", "box", "boxWhenLabeled", "fact"] as const;
+
+/** How a field's value is framed, independent of the widget. Framing only: where the
+ *  label sits is a separate axis ({@link LabelPlacement}). `'box'` always wraps the
+ *  value in a filled box, `'none'` never, `'boxWhenLabeled'` only when a label is
+ *  shown, and `'fact'` renders a key-facts cell (small secondary label on top, one
+ *  ellipsised value line). Set per view/display/form (`defaultFieldDesign`),
+ *  overridable per layout slot and per placement (`fieldDesign`); unset resolves to
+ *  `'boxWhenLabeled'`. */
+export type FieldDesignMode = (typeof FIELD_DESIGN_MODES)[number];
+
+/** Every label placement, in the order the designers list them. */
+export const LABEL_PLACEMENTS = ["top", "left"] as const;
+
+/** Where a field's label sits relative to its value: above it (`'top'`) or in a
+ *  label column to its left (`'left'`). Independent of {@link FieldDesignMode}. */
+export type LabelPlacement = (typeof LABEL_PLACEMENTS)[number];
+
+/** A widget type's label-placement default: a concrete placement, or `'inherit'`
+ *  to take the container's proposal. */
+export type WidgetLabelPlacement = LabelPlacement | "inherit";
+
+/** THE one system default for label placement (S4), used when neither the
+ *  instance, the widget type nor any container proposes a placement. Defined here
+ *  and nowhere else; the web and the api import it. */
+export const DEFAULT_LABEL_PLACEMENT: LabelPlacement = "top";
 
 export interface IFieldsDisplayDefaultConfiguration extends IValues {
     /** Cascading default for every widget in this display. A widget's own
      *  `configuration.displayLabel` (if set) overrides this. */
     displayLabel?: DisplayLabelMode;
-    /** Effective field-design (box) mode for the fields rendered with this
-     *  config — carried from the view/display `defaultFieldDesign` and any
-     *  per-slot `fieldDesign` override (resolved in the renderer). Unset
-     *  resolves to `'boxWhenLabeled'`. */
+    /** The per-placement field-design (box) override only. Container and host
+     *  values (slot `fieldDesign`, view/display/form `defaultFieldDesign`) travel
+     *  through FieldDesignContext, not through this config. Unset resolves to the
+     *  nearest context value, then `'boxWhenLabeled'`. */
     fieldDesign?: FieldDesignMode;
     hideItemLabels?: boolean;
 }

@@ -1,5 +1,11 @@
 import type { HerpId, IValues } from "./general.js";
-import type { FieldDesignMode } from "./IFields.js";
+import type { FieldDesignMode, IFieldWidget, LabelPlacement } from "./IFields.js";
+
+/**
+ * @file Shared layout contracts: the reusable layout structure (regions, slots, blocks such as
+ * fieldsets, tabs, wrappers, fixToTop and root-only page areas) and the consumer-side slot
+ * mappings and visibility rules that place content into a layout.
+ */
 
 // ── Conditional visibility ────────────────────────────────────────────
 //
@@ -43,6 +49,9 @@ export interface IVisibilityGroup {
 export type LayoutGridSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 export type LayoutGapSize = "none" | "xs" | "sm" | "md" | "lg" | "xl";
 export type LayoutLayoutMode = "stack" | "grid";
+/** Layout of a slot's placements. Slots additionally accept `inline` (a wrapping
+ *  row); regions keep {@link LayoutLayoutMode}. */
+export type LayoutSlotLayoutMode = LayoutLayoutMode | "inline";
 /** Horizontal alignment of a slot's content within the slot. */
 export type LayoutAlign = "left" | "center" | "right";
 
@@ -59,11 +68,20 @@ export interface ILayoutRegion {
 
 export interface ILayoutSlotData {
     id: string;
-    layout?: LayoutLayoutMode;
+    layout?: LayoutSlotLayoutMode;
     columns?: Array<{ span: LayoutGridSpan }>;
     gap?: LayoutGapSize;
     /** Horizontal alignment of the slot's content. Default: left. */
     align?: LayoutAlign;
+    /** Field-design (framing) proposal for the fields placed in this slot. A
+     *  placement's own `fieldDesign` wins; unset falls back to the host default. */
+    fieldDesign?: FieldDesignMode;
+    /** Label-placement proposal for the fields placed in this slot. A placement's
+     *  `labelPlacement` wins; unset falls back to the host default. */
+    labelPlacement?: LabelPlacement;
+    /** Minimum column width in px. When set on a `grid` slot it beats `columns`:
+     *  the grid becomes `repeat(auto-fit, minmax(<px>, 1fr))`. */
+    minColumnWidth?: number;
 }
 
 export interface ILayoutHeadingData {
@@ -127,6 +145,10 @@ export interface ILayoutFieldsetData {
         iconCollapsed?: string;
         /** Hide the toggle icon (the header label stays clickable). Default: false. */
         hideToggleIcon?: boolean;
+        /** Static icon (name) shown before the label. */
+        icon?: string;
+        /** Static description shown under the label (translated by the renderer). */
+        description?: string;
     };
 }
 
@@ -139,13 +161,38 @@ export interface ILayoutFixToTopData {
 
 /** Visual wrapper of a `wrapper` element — purely for visual grouping (no label
  *  or collapse, unlike a fieldset). */
-export type WrapperVariant = "card" | "paper" | "outlined" | "plain";
+export type WrapperVariant = "card" | "paper" | "outlined" | "plain" | "strip";
 
 export interface ILayoutWrapperData {
     id: string;
     props: {
         /** Visual container. Default: "card". */
         variant?: WrapperVariant;
+        region: ILayoutRegion;
+    };
+}
+
+/** Every page-area kind: the page target a root-level `pageArea` element portals
+ *  its region into (`rail` = right rail of the tab panel, `headerMedia` /
+ *  `headerMeta` = the page header). */
+export const PAGE_AREAS = ["rail", "headerMedia", "headerMeta"] as const;
+export type PageAreaKind = (typeof PAGE_AREAS)[number];
+
+/**
+ * A page area: a root-level block whose single region renders at a page target
+ * (rail, header media, header meta line) when the host provides one, and inline
+ * in place otherwise (phone, record modal, embedded display, kanban card). At
+ * most one per `area`, and only directly in the layout root (see
+ * `pageAreaViolations` in `herp-types/utils`). Its region holds any elements.
+ */
+export interface ILayoutPageAreaData {
+    id: string;
+    props: {
+        area: PageAreaKind;
+        /** Optional label of the target (e.g. the rail's title). */
+        label?: string;
+        /** Optional icon (name) of the target. */
+        icon?: string;
         region: ILayoutRegion;
     };
 }
@@ -160,7 +207,8 @@ export type ILayoutElement =
     | { collapse: ILayoutCollapseData }
     | { fieldset: ILayoutFieldsetData }
     | { wrapper: ILayoutWrapperData }
-    | { fixToTop: ILayoutFixToTopData };
+    | { fixToTop: ILayoutFixToTopData }
+    | { pageArea: ILayoutPageAreaData };
 
 // ── Root document ─────────────────────────────────────────────────────
 export interface ILayout extends IValues {
@@ -326,18 +374,27 @@ export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
  * when `element.field` is set).
  */
 /**
- * The optional per-placement keys (`widget`, `fieldDesign`, `condition`) are sent as `null`
- * by the designers when unset, never omitted: the API's update mode keeps a previous value
- * for an omitted key and pairs array entries by index, so an omitted key would let a moved or
- * reordered placement inherit the widget of whatever sat at its index before. `null` resets.
+ * The optional per-placement keys (`widget`, `displayWidget`, `fieldDesign`, `labelPlacement`,
+ * `condition`) are sent as `null` by the designers when unset, never omitted: the API's update
+ * mode keeps a previous value for an omitted key and pairs array entries by index, so an omitted
+ * key would let a moved or reordered placement inherit the widget of whatever sat at its index
+ * before. `null` resets.
  */
 export interface ILayoutSlotMapping {
     slotId: string;
     element: ILayoutSlotElement;
-    widget?: any;
-    /** Per-placement field-design (box) override — wins over the view/display
-     *  `defaultFieldDesign`. Only meaningful for display-rendered fields. */
+    /** Per-placement widget override: a FieldWidget hid, or the populated widget
+     *  document when the API populates references. */
+    widget?: HerpId | IFieldWidget | null;
+    /** Read widget of this placement: display hosts render `displayWidget ?? widget`,
+     *  form hosts ignore it. Same shapes as `widget`. */
+    displayWidget?: HerpId | IFieldWidget | null;
+    /** Per-placement field-design (box) override — wins over the slot and the
+     *  host `defaultFieldDesign`. */
     fieldDesign?: FieldDesignMode | null;
+    /** Per-placement label-placement proposal — wins over the slot and the host
+     *  `defaultLabelPlacement` (a widget instance or type setting still wins). */
+    labelPlacement?: LabelPlacement | null;
     /** Per-placement one-off visibility gate. Hides this placement when the
      *  filter is false. Lives on the mapping (already consumer-side), so a
      *  single placement can be gated without a named group — and one of several

@@ -1,5 +1,11 @@
 import type { ISchema } from "./ISchema.js";
 import type { IValues } from "./general.js";
+import type { WidgetLabelPlacement } from "./IFields.js";
+
+/**
+ * @file Shared widget-type contracts: the registry record `GET /api/fieldWidgets/types` serves
+ * (incl. the type's label-placement default and own-empty-state flag) and an app widget's source.
+ */
 
 /**
  * Where an app-provided widget's code comes from, as authored in the `fieldWidgetType` yml.
@@ -45,6 +51,16 @@ export interface IFieldWidgetTypeRecord extends IValues {
      * with `configuration.frame`.
      */
     frame?: WidgetFrame;
+    /**
+     * The type's label-placement default. `inherit` (or unset) takes the container's proposal;
+     * `top`/`left` win over it. An instance may override it with `configuration.labelPlacement`.
+     */
+    labelPlacement?: WidgetLabelPlacement;
+    /**
+     * The widget draws its own empty state (e.g. a next step), so a display hiding empty fields
+     * never hides it.
+     */
+    ownEmptyState?: boolean;
 }
 
 export type WidgetFrame = "card" | "fieldset" | "none";
