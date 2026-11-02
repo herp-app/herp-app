@@ -73,6 +73,14 @@ import NodeTypeService from '../workflows/engine/NodeTypeService.js';
 import CoreUpdateService from '../coreUpdate/CoreUpdateService.js';
 import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER } from '../coreUpdate/coreBoot.js';
 
+/**
+ * @file The app service singleton: the one list of apps the core knows, the consent digest over
+ * what an app would install (its permissions, configuration, migrations, notes and its ask to act
+ * as the user), and the named operations resolvers call. Installing, updating, provisioning,
+ * registration and container control live in their own files and reach the list through the
+ * `@internal` seam below.
+ */
+
 export interface IAppInstallation {
     configurations: Array<{
         type: string;
@@ -82,6 +90,9 @@ export interface IAppInstallation {
     migrations?: Array<IAppMigration>;
     /** Raw release notes, all the app knows about; the core picks the range it needs. */
     releases?: Array<IAppRelease>;
+    /** The manifest's actAsUser, present only when true: part of the hashed payload, so the
+     *  operator's consent covers it and a package without it hashes as it always did. */
+    actAsUser?: boolean;
 }
 
 /**

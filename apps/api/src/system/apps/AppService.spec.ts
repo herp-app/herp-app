@@ -9,11 +9,12 @@ import type { IPermission } from '../permissions/Permission.js';
 import { createHash } from 'crypto';
 
 /**
- * The service itself: the list of apps it owns, and how it answers for them.
+ * @file The service itself: the list of apps it owns, and how it answers for them.
  *
  * Everything it *does* — installing, updating, adding, reconciling, steering containers — lives in
  * its own file now, and so do those tests. What is left here is the registry: what the core knows
- * about the apps, and that reading it does not lose anything.
+ * about the apps, that reading it does not lose anything, and the consent digest — which covers
+ * an app's ask to act as the user without moving a digest recorded for a package that never made it.
  */
 describe('AppService', () => {
 
@@ -106,6 +107,20 @@ describe('AppService', () => {
             expect(service.matchesInstallationChecksum(installation, '1.0.0', unsorted)).toBe(false);
             expect(service.matchesInstallationChecksum(installation, '1.0.0', '')).toBe(false);
             expect(service.matchesInstallationChecksum(installation, '2.0.0', recorded)).toBe(false);
+        });
+
+        // The ask to act as the user is consented to like a permission: a package that adds it is
+        // not the package the operator reviewed. Absent, it leaves the digest as it always was —
+        // pinned, so every consent recorded before the flag existed keeps verifying.
+        it('covers the ask to act as the user, and hashes a package without it as before', () => {
+            const service = AppService.getInstance();
+            const recorded = service.installationChecksum(installation, '1.0.0');
+            const asking: IAppInstallation = { ...installation, actAsUser: true };
+
+            expect(recorded).toBe('fd23bac53526100fbfb14b028b3a15520c6a423a81cabd811795ae90b33346e4');
+            expect(service.installationChecksum(asking, '1.0.0')).not.toBe(recorded);
+            expect(service.matchesInstallationChecksum(asking, '1.0.0', recorded)).toBe(false);
+            expect(service.matchesInstallationChecksum(asking, '1.0.0', service.installationChecksum(asking, '1.0.0'))).toBe(true);
         });
     });
 });

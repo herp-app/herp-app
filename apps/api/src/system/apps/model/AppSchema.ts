@@ -12,8 +12,9 @@ import FieldAsset from '../../fields/fields/FieldAsset.js';
 import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations.js';
 
 /**
- * @file The schema of an app record: identity, address, consent and container state, and the
- * endpoints an app registers — tasks and workflow nodes with their field contracts.
+ * @file The schema of an app record: identity, address, consent (with the operator's grant to act
+ * as the user) and container state, and the endpoints an app registers — tasks and workflow nodes
+ * with their field contracts.
  */
 
 /**
@@ -97,6 +98,21 @@ export default class AppSchema extends Schema {
                 name: 'installed',
                 label: 'Installed',
                 description: 'Indicates if the app is installed and usable',
+                optional: true,
+            }),
+        );
+
+        // Written only by the core, from the consented package at install and update; a
+        // registration can never claim it (registerApp forbids it).
+        this.setField(
+            'actAsUser',
+            new FieldBoolean({
+                type: 'field',
+                fieldType: 'boolean',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'actAsUser',
+                label: 'Acts as user',
+                description: 'The operator granted the manifest\'s actAsUser at install or update: the app may act as the user it works for',
                 optional: true,
             }),
         );

@@ -31,8 +31,8 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
  * @file An app reporting in, on every start — the one endpoint that takes no authentication.
  *
  * So what a registration may say is the whole subject here: the version that came up and the
- * endpoints the process offers, never what the operator decided or what the core read out of an
- * image itself.
+ * endpoints the process offers, never what the operator decided (the grant to act as the user
+ * among it) or what the core read out of an image itself.
  */
 describe('registering an app', () => {
 
@@ -187,6 +187,38 @@ describe('registering an app', () => {
         expect(registered.values.containerStatus).toBeUndefined();
         expect(registered.values.alias).toBeUndefined();
         expect(registered.values.updateChecksum).toBeUndefined();
+    });
+
+    // The grant to act as the user is the operator's answer to a reviewed package — never a claim
+    // of the unauthenticated endpoint, neither on a first registration nor on a refresh.
+    it('never takes the grant to act as the user from a registration', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const first = await appService.registerApp({
+            _hid: 'App.5e464570b8bb5fe826747777',
+            label: 'Claiming',
+            name: 'claims-act-as-user',
+            type: 'app',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:9008',
+            port: 9008,
+            version: '1.0.0',
+            endpoints: [],
+            actAsUser: true,
+        });
+        expect(first.values.actAsUser).toBeUndefined();
+
+        // A refresh keeps what is stored, whichever answer the app claims.
+        const granted = appService.getApps().data.find((entry) => entry.name === app1.name)!;
+        granted.values.installed = true;
+        granted.values.actAsUser = true;
+        const kept = await appService.registerApp({ ...app1, version: '1.1.0', actAsUser: false });
+        expect(kept.values.actAsUser).toBe(true);
+        expect(kept.values.version).toBe('1.1.0');
+
+        const ungranted = await appService.registerApp({ ...app2, actAsUser: true });
+        expect(ungranted.values.actAsUser).toBeUndefined();
     });
 
     // The name becomes a file name under configurations/system/apps, and the endpoint is

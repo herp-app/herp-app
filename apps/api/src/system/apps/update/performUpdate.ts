@@ -30,7 +30,8 @@ import { consoleWarn } from '../../utils/helper.js';
  * running and already has data. So it is deliberately staged: the package is read and checked
  * against the consent, the configuration and the migrations between the two versions are applied,
  * a candidate container proves the new version boots and reports itself, and only then does the
- * old container go. A failure before the swap leaves the running app untouched.
+ * old container go. A failure before the swap leaves the running app untouched. The record then
+ * takes the new version's grant to act as the user, so a version that drops the ask revokes it.
  */
 
 /**
@@ -308,6 +309,9 @@ export async function performUpdate(service: AppService, id: string, reconcile?:
     const updated = current.values;
     updated.version = pending.version;
     updated.installedVersion = pending.version;
+    // The grant to act as the user follows the consented package: a version that drops the
+    // ask revokes it, one that adds it was reviewed with it (`response` passed the checksum).
+    updated.actAsUser = response.actAsUser === true ? true : undefined;
     if (!reconcile) {
         // Consent given for the update is consent recorded for the installation. A reconcile
         // ran UNDER the recorded installation consent — moving an (empty) updateChecksum over
