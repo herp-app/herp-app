@@ -11,7 +11,8 @@ import {
     registerOnCandidate, registration, setupApps, trackerStub, useAppDataPath, useFakeRuntime,
     stubInstallUsers, writeCredentialsFile,
 } from '../../../../test/appsHarness.js';
-import type { IApp } from '../model/App.js';
+import type { IApp, IAppNodeEndpoint } from '../model/App.js';
+import { AppNode } from '../../workflows/engine/nodes/AppNode.js';
 import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
 import AppService from '../AppService.js';
 import AppError from '../AppError.js';
@@ -27,7 +28,7 @@ import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 
 /**
- * An app reporting in, on every start — the one endpoint that takes no authentication.
+ * @file An app reporting in, on every start — the one endpoint that takes no authentication.
  *
  * So what a registration may say is the whole subject here: the version that came up and the
  * endpoints the process offers, never what the operator decided or what the core read out of an
@@ -80,6 +81,28 @@ describe('registering an app', () => {
         // Assert
         // Record + instance.
         expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps the outputs a node schema setting defines, and its node type describes them', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+        const field = (name: string, fieldType: string) => ({
+            type: 'field', bundle: 'Bundle.60225c7f7b6d3248e45a5f00', name, label: name, fieldType, optional: true,
+        });
+        const node = {
+            path: '/nodes/ask',
+            label: 'Ask',
+            configuration: { outputSchema: field('outputSchema', 'schema') },
+            outputs: { result: field('result', 'unknown') },
+            outputSchemaFrom: { result: 'outputSchema' },
+        } as unknown as IAppNodeEndpoint;
+
+        const refreshed = await appService.registerApp({ ...app1, endpoints: [{ node }] });
+
+        const registered = refreshed.values.endpoints?.[0]?.node;
+        expect(registered?.outputSchemaFrom).toEqual({ result: 'outputSchema' });
+        const descriptor = new AppNode({ appHid: String(app1._hid), appName: app1.name, host: 'localhost', port: 1, endpoint: registered! }).describe();
+        expect(descriptor.outputSchemaFrom).toEqual({ result: 'outputSchema' });
     });
 
     // An app registers on every start. Answering that with "already exists" — as this did until

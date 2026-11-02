@@ -58,6 +58,7 @@ export class AppNode extends WorkflowNodeType {
     declare public readonly configurationSchema?: ISchema;
     declare public readonly inputSchema?: ISchema;
     declare public readonly outputSchema?: ISchema;
+    declare public readonly outputSchemaFrom?: Record<string, string>;
 
     /** Hid of the providing app (traceability/debugging). */
     public readonly appHid: string;
@@ -94,6 +95,7 @@ export class AppNode extends WorkflowNodeType {
         this.configurationSchema = args.endpoint.configuration;
         this.inputSchema = args.endpoint.inputs;
         this.outputSchema = args.endpoint.outputs;
+        this.outputSchemaFrom = args.endpoint.outputSchemaFrom;
     }
 
     public async execute({ jobId, node, config, inputs, context, iteration, resuming, resumePayload, log, user }: INodeExecuteArgs): Promise<INodeOutcome> {

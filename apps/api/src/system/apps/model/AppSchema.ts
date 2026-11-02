@@ -12,6 +12,11 @@ import FieldAsset from '../../fields/fields/FieldAsset.js';
 import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations.js';
 
 /**
+ * @file The schema of an app record: identity, address, consent and container state, and the
+ * endpoints an app registers — tasks and workflow nodes with their field contracts.
+ */
+
+/**
  * A Schema that handles App
  *
  * @export
@@ -470,6 +475,25 @@ export default class AppSchema extends Schema {
                                     description: 'Output fields the workflow node publishes to the job context',
                                     fieldType: 'schema',
                                     optional: true,
+                                },
+                                // Output key → key of a `schema` setting in
+                                // `configuration`: the designer types that
+                                // output with the configured fields.
+                                outputSchemaFrom: {
+                                    type: "field",
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'outputSchemaFrom',
+                                    label: 'Output schema from',
+                                    description: 'Outputs whose fields a schema setting of the node defines (output key → setting key)',
+                                    fieldType: 'keyValue',
+                                    optional: true,
+                                    items: {
+                                        type: 'field',
+                                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                        fieldType: 'string',
+                                        name: 'configurationKey',
+                                        label: 'Setting key',
+                                    },
                                 },
                             }
                         },
