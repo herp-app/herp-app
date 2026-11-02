@@ -7,6 +7,12 @@ import PermissionError from '../system/permissions/PermissionError.js';
 import MongoAdapter from '../adapters/MongoAdapter.js';
 import AppService from '../system/apps/AppService.js';
 
+/**
+ * @file Specs of the app resolver: the app list, registration, install info, install, managed
+ * containers and their lifecycle, each behind its App permission — refused to an administrator's
+ * acting app (a delegated request), which never administers apps.
+ */
+
 describe('Test AppResolver', () => {
     const test = new TestSetup();
 
@@ -227,6 +233,41 @@ describe('Test AppResolver', () => {
             } catch (e) {
                 expect(e).toBeInstanceOf(PermissionError);
             }
+        });
+    });
+
+    describe("an administrator's acting app", () => {
+        it('refuses every app administration and never reaches the app service', async () => {
+            const admin = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
+            ]));
+            const acting = admin.withActingApp('App.aa0000000000000000000001');
+            const service = AppService.getInstance();
+            const spies = [
+                jest.spyOn(service, 'installApp'),
+                jest.spyOn(service, 'updateApp'),
+                jest.spyOn(service, 'getInstallInfo'),
+                jest.spyOn(service, 'uninstallService'),
+                jest.spyOn(service, 'addManagedApp'),
+                jest.spyOn(service, 'startService'),
+                jest.spyOn(service, 'getApps'),
+            ];
+            const resolver = AppResolver.getInstance();
+
+            await expect(resolver.installApp('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.updateApp('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.getInstallInfos('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.uninstallService('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.addManagedApp({ image: 'img', name: 'svc' }, acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.startService('id.1', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.getApps({ user: acting })).rejects.toBeInstanceOf(PermissionError);
+
+            for (const spy of spies) {
+                expect(spy).not.toHaveBeenCalled();
+            }
+            // The administrator themself still reads the app list.
+            const own = await resolver.getApps({ user: admin });
+            expect(own.length).toBeGreaterThan(0);
         });
     });
 });

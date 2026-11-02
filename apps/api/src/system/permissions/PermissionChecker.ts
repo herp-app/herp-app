@@ -21,13 +21,15 @@ import { Query } from "mingo";
 import { hidType } from "herp-types";
 import { OWN_ACTIONS, grantSchemaCovers, isAdministratorEntry, isAdministratorGrant, isOwnAction, specialFlagSchema } from "herp-types/utils";
 import { ownerFieldOf } from "./guardedTypes.js";
+import { actingAppMayCheck } from "./actingApp.js";
 
 /**
  * @file Decides what a user's roles may do with a schema: which role entries are relevant to a
  * check (a grant covers its schema and the schemas below it by whole `__` segment, see
  * `grantSchemaCovers`; `Special` flags and the administrator grant by name), whether the roles
  * have access loosely or for one record, the record filter of a list, and which fields and
- * populated references stay hidden.
+ * populated references stay hidden. A role an app acting as the user holds (see actingAppRole)
+ * passes only the checks `actingAppMayCheck` allows.
  */
 
 /**
@@ -106,6 +108,8 @@ export default class PermissionChecker {
     private _ownGrants = new WeakSet<IPermission>();
     /** The own grants made for nobody (see _ownGrant): they reach no record. */
     private _unowned = new WeakSet<IPermission>();
+    /** Whether a role an app acting as the user holds may count for this check (see actingAppMayCheck). */
+    private _actingAppMayCheck: boolean;
 
 
     constructor(permissionToCheck: Permission, roles: Array<Role>, subject?: IPermissionSubject) {
@@ -115,6 +119,7 @@ export default class PermissionChecker {
         // A check of an own action asks for its base action: `all`, the base action and the own
         // action meet it, the own action on the subject's own records only.
         this._checkedActions = _.uniq((permissionToCheck.values.actions ?? []).map((action) => isOwnAction(action) ? OWN_ACTIONS[action] : action));
+        this._actingAppMayCheck = actingAppMayCheck(permissionToCheck.values.schema, this._checkedActions);
 
         this._getRelevantPermissions();
     }
@@ -135,6 +140,11 @@ export default class PermissionChecker {
 
         for (const [index, role] of this._roles.entries()) {
             this._relevantPermissionsPerRole[index] = [];
+            // A role an app acting as the user holds (actingAppRole) grants nothing outside the user's data
+            // and the configuration reads, whatever pattern or broad grant it carries.
+            if (role.actingApp !== undefined && !this._actingAppMayCheck) {
+                continue;
+            }
             if (!role.permissions) {
                 continue;
             }

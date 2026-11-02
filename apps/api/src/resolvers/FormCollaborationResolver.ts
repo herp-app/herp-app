@@ -19,6 +19,14 @@ import type { IGuardRule, IGuardViewer } from "../system/permissions/guardedEnti
 import EventLogResolver from "./EventLogResolver.js";
 import type { IEventLog } from "../system/eventLogs/EventLog.js";
 import type { IListResponse } from "../system/utils/query/IQuery.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+
+/**
+ * @file Form collaboration rooms behind the permission checks: which room a viewer joins (shared,
+ * private for guarded or unreadable records, hosted for blob-based forms), the room's document and
+ * content permissions, the room list and its events. An app acting as a user never takes over the
+ * seat the user's own socket holds.
+ */
 
 /**
  * A HOSTED collaboration room: rooms whose id does not belong to a
@@ -130,7 +138,7 @@ class FormCollaborationResolver {
         // and editable to everyone the host lets in.
         const host = this._hosts.find((candidate) => candidate.matches(collaborationId));
         if (host) {
-            return this._getHostedCollaboration(host, collaborationId, user);
+            return this._refuseSeatTakeover(await this._getHostedCollaboration(host, collaborationId, user), user);
         }
 
         // The room's entity: an open room's own, otherwise its form's. The guard below decides by
@@ -237,6 +245,18 @@ class FormCollaborationResolver {
             });
         }
 
+        return this._refuseSeatTakeover(collaboration, user);
+    }
+
+    /**
+     * A room seats its participants by user hid, so an app acting as the user (a delegated request)
+     * would sit in the seat the user's own socket holds — with that socket's uncapped rights. Such a
+     * request is refused; on its own it joins and leaves like any REST caller.
+     */
+    private _refuseSeatTakeover(collaboration: FormCollaboration, user: User): FormCollaboration {
+        if (user.actingApp !== undefined && collaboration.users.has(user._hid.toString())) {
+            throw new PermissionError(this.permissionJoin);
+        }
         return collaboration;
     }
 

@@ -3,12 +3,15 @@ import type { IGuardViewer } from "./guardedEntities.js";
 import type { IPermission } from "./Permission.js";
 import type Role from "../user/Role.js";
 import type User from "../user/User.js";
+import { ACTING_APP_ACTIONS } from "herp-types/utils";
 import TestSetup from "../../../test/TestSetup.js";
 import SchemaService from "../schemas/SchemaService.js";
 import userDevicesLoggedInSystemConfiguration from "../user/UserDevicesLoggedInSystemConfigurations.js";
 import {
     assertPrivilegedCreate,
+    assertWrite,
     hiddenFieldsByHid,
+    mayWrite,
     nestedHiddenFieldNames,
     ownerWritablePayload,
     presentablePaths,
@@ -18,13 +21,21 @@ import {
     viewerOf,
 } from "./guardedEntities.js";
 import ValidationError from "../schemas/ValidationError.js";
+import PermissionError from "./PermissionError.js";
 import { redactHistoryChanges } from "./guardedHistory.js";
 import { GUARDED_OWNER_FIELDS, GUARDED_TYPES, ownerFieldOf } from "./guardedTypes.js";
+
+/**
+ * @file Specs of the guarded system entities (guardedEntities.ts): the outbound shapes of their
+ * rows, read-only fields and identity grants, owners, and a viewer an app acting as the user is,
+ * for whom every guarded write is refused.
+ */
 
 const ALICE = "Content__system__users.6ace02129dfd2ab0d4abfe30";
 const BOB = "Content__system__users.6ace0212819074c0b71ffdf7";
 const ROLE = "Content__system__roles.6ace0212f91ae307b315a583";
 const VARIANT = "Content__his__variant.6ace0212eb0c22d277a99950";
+const APP = "App.aa0000000000000000000001";
 const ORDER = "Content__his__order.6ace02123af550b0a7846545";
 
 const alice: IGuardViewer = { userHid: ALICE, isAdmin: false, canManageIdentity: false };
@@ -178,5 +189,49 @@ describe("guardedEntities: owners", () => {
         expect(ownerFieldOf("Content__system__roles")).toBe("createdBy");
         expect(ownerFieldOf("Content__crm__notes")).toBe("createdBy");
         expect(ownerFieldOf("View")).toBeUndefined();
+    });
+});
+
+describe("guardedEntities: an app acting as the user", () => {
+
+    /** An administrator's role as actingAppRole leaves it: data entries only, no administrator grant, no identity entry. */
+    const actingAdminRole = {
+        actingApp: APP,
+        permissions: Object.entries(ACTING_APP_ACTIONS).map(([schema, actions]) => ({type: "allow", schema, actions: [...actions]})),
+    } as unknown as Role;
+    const delegatedAdmin: IGuardViewer = {...admin, delegated: true};
+    const delegatedAlice: IGuardViewer = {...alice, delegated: true};
+
+    it("is a delegated viewer without privileges", () => {
+        expect(viewerOf({_hid: ALICE, actingApp: APP} as unknown as User, [actingAdminRole]))
+            .toEqual({userHid: ALICE, isAdmin: false, canManageIdentity: false, delegated: true});
+        expect(viewerOf({_hid: ALICE} as unknown as User, [actingAdminRole])).not.toHaveProperty("delegated");
+    });
+
+    it("refuses every guarded write, the owner's own and an administrator's included", () => {
+        for (const type of GUARDED_TYPES) {
+            const [, bundleName, entity] = type.split("__");
+            const rule = ruleFor(bundleName, entity);
+            for (const viewer of [delegatedAdmin, delegatedAlice]) {
+                const ownRow = {_hid: `${type}.6ace02123af550b0a7846547`, ...(rule?.ownerField ? {[rule.ownerField]: viewer.userHid} : {})};
+                const verdicts = (["create", "update", "delete"] as const).map((action) => mayWrite(rule, viewer, action, ownRow));
+                expect([type, viewer.userHid, verdicts]).toEqual([type, viewer.userHid, [false, false, false]]);
+            }
+        }
+    });
+
+    it("refuses the user's own api key and password through an app, which the user may write themself", () => {
+        const keys = ruleFor("system", "userApiKeys");
+        const users = ruleFor("system", "users");
+        const USER_FIELDS = ["_hid", "realName", "password", "language"];
+
+        expect(mayWrite(keys, alice, "create")).toBe(true);
+        expect(mayWrite(keys, delegatedAlice, "create")).toBe(false);
+        expect(() => assertWrite(keys, delegatedAlice, "create")).toThrow(PermissionError);
+        expect(mayWrite(users, alice, "update", {_hid: ALICE})).toBe(true);
+        expect(mayWrite(users, delegatedAlice, "update", {_hid: ALICE})).toBe(false);
+        expect(readOnlyFields(users, delegatedAlice, {_hid: ALICE}, USER_FIELDS)).toEqual(USER_FIELDS.slice(1));
+        // Unguarded types are not judged here.
+        expect(mayWrite(undefined, delegatedAlice, "create")).toBe(true);
     });
 });

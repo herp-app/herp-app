@@ -13,6 +13,13 @@ import type { IEventLog } from "../system/eventLogs/EventLog.js";
 import type Content from "../system/content/Content.js";
 import ContentService from "../system/content/ContentService.js";
 import EventLogResolver from "./EventLogResolver.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+
+/**
+ * @file Specs of the form collaboration resolver: joining and creating rooms, their permissions and
+ * events, the room list, private rooms for guarded and unreadable records, and an app acting as the
+ * user, which never takes over the user's own seat.
+ */
 
 /** The room ids the resolver lists: the `data` of its list response, whose `length` must agree. */
 async function listRoomIds(params: Parameters<FormCollaborationResolver["getCollaborationsIdsByBundleAndEntityNames"]>[0]): Promise<string[]> {
@@ -470,6 +477,24 @@ describe("FormCollaborationResolver", () => {
             expect(FormCollaborationService.getInstance().getCollaboration(collaborationId)).toBe(shared);
 
             own.delete();
+        });
+
+        it("refuses an app acting as the user the seat the user's own socket holds", async () => {
+            const user = test.createUser(joinOnly());
+            const collaborationId = `${form._hid}__Content__system__users.${user._hid.toString().split(".")[1]}`;
+            const acting = user.withActingApp("App.6ae1ccbaa552fc128ece65c7");
+
+            // Alone, the acting view joins like any REST caller.
+            const room = await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: acting });
+            expect(room.users.size).toBe(0);
+
+            // Once the user sits in the room, the seat carries their uncapped rights: refused.
+            await room.join(user);
+            await expect(FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user: acting }))
+                .rejects.toBeInstanceOf(PermissionError);
+            expect(await FormCollaborationResolver.getInstance().getCollaboration({ collaborationId, user })).toBe(room);
+
+            room.delete();
         });
 
         it("keeps what a viewer who is not privileged writes out of the shared room", async () => {

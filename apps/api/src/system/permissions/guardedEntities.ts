@@ -21,7 +21,7 @@ import PermissionService from "./PermissionService.js";
 import { GUARDED_OWNER_FIELDS, isGuardedType } from "./guardedTypes.js";
 
 /**
- * The guarded system entities: the records that carry credentials, permissions or the data
+ * @file The guarded system entities: the records that carry credentials, permissions or the data
  * partition of an installation (users, roles, api keys, device sessions and tenants).
  *
  * A role grant such as `Content: all` matches these types like any other content, so the
@@ -36,6 +36,8 @@ import { GUARDED_OWNER_FIELDS, isGuardedType } from "./guardedTypes.js";
  * tenants — holders of the delegable `System__identity: manage` permission, granted explicitly
  * (see `isIdentityGrant`). Api keys and device sessions stay with administrators: issuing a key
  * for someone is acting as them.
+ *
+ * Under delegation (an app acting as the user) every guarded write is refused, owner writes included.
  */
 
 /** The content-API writes the registry rules on. */
@@ -152,6 +154,8 @@ export interface IGuardViewer {
     readonly isAdmin: boolean;
     /** Holds `System__identity: manage` explicitly (see `isIdentityGrant`); administrators always do. */
     readonly canManageIdentity: boolean;
+    /** An app acting as the user (delegated request): every guarded write is refused, the owner's own included. */
+    readonly delegated?: boolean;
 }
 
 /** The rule of a content type, by bundle and entity name. */
@@ -201,6 +205,7 @@ export function viewerOf(user: User, roles: ReadonlyArray<Role>): IGuardViewer {
         userHid: user._hid.toString(),
         isAdmin,
         canManageIdentity: managesIdentity(roles, isAdmin),
+        ...(user.actingApp !== undefined ? { delegated: true } : {}),
     };
 }
 
@@ -257,6 +262,11 @@ function refusal(rule: IGuardRule, action: GuardedAction): PermissionError {
 export function mayWrite(rule: IGuardRule | undefined, viewer: IGuardViewer, action: GuardedAction, stored?: IValues | Record<string, unknown>): boolean {
     if (!rule) {
         return true;
+    }
+    // actingAppMayCheck already refuses these writes at the permission check; this keeps the guard
+    // closed on its own.
+    if (viewer.delegated) {
+        return false;
     }
     const policy = rule.write[action];
     if (policy === "nobody") {
