@@ -1122,6 +1122,40 @@ describe("nodePublishedOutputFields — ask-user form expansion", () => {
     });
 });
 
+describe("nodePublishedOutputFields — outputs a schema setting defines", () => {
+    const appDescriptor = createDescriptor({
+        id: "workflow/app/ai.herp.app/nodes/aiPrompt",
+        group: "app",
+        label: "AI Prompt",
+        branches: [DEFAULT_BRANCH],
+    });
+    appDescriptor.outputSchema = {
+        result: { _hid: "workflowNodeField.result", type: "field", bundle: "B", fieldType: "unknown", name: "result", label: "Result" },
+        text: { _hid: "workflowNodeField.text", type: "field", bundle: "B", fieldType: "string", name: "text", label: "Answer text" },
+    } as INodeTypeDescriptor["outputSchema"];
+    appDescriptor.outputSchemaFrom = { result: "outputSchema" };
+
+    it("types the output with the configured fields", () => {
+        const outputSchema = {
+            summary: { _hid: "Field.1", type: "field", bundle: "B", fieldType: "string", name: "summary", label: "Summary" },
+            tone: { _hid: "Field.2", type: "field", bundle: "B", fieldType: "enumeration", name: "tone", label: "Tone", items: { neutral: "Neutral" } },
+        };
+        const node = createNode("n2", appDescriptor, { config: { outputSchema } });
+        expect(nodePublishedOutputFields(node)).toEqual([
+            { key: "result.summary", fieldType: "string" },
+            { key: "result.tone", fieldType: "enumeration" },
+            { key: "text", fieldType: "string" },
+        ]);
+    });
+
+    it("keeps the declared output while the setting is empty or unreadable", () => {
+        const empty = createNode("n2", appDescriptor, { config: {} });
+        expect(nodePublishedOutputFields(empty).map((f) => f.key)).toEqual(["result", "text"]);
+        const broken = createNode("n3", appDescriptor, { config: { outputSchema: "not a schema" } });
+        expect(nodePublishedOutputFields(broken).map((f) => f.key)).toEqual(["result", "text"]);
+    });
+});
+
 describe("withoutExpressionValues", () => {
     const schema: ISchema = {
         title: { _hid: "f.title", type: "field", bundle: "B", fieldType: "string", name: "title", label: "Title" },
