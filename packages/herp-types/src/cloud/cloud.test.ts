@@ -32,6 +32,13 @@ import {
 } from './index.js';
 import type { CloudSocketNoticeCode } from './index.js';
 
+/**
+ * @file Specs of the herp Cloud wire contract: request targets, slugs, ids and keys, error statuses,
+ * the header allowlists (which never carry cookies, the app caller or the delegated user token), the
+ * tunnel limits and timing, token types, bearer parsing, socket notices and events, and the
+ * protocol folder.
+ */
+
 describe('cloudRequestTarget', () => {
     it('joins path and query with one question mark', () => {
         assert.equal(cloudRequestTarget({ path: '/api/content/crm/customers' }), '/api/content/crm/customers');
@@ -183,9 +190,9 @@ describe('header allowlists', () => {
         });
     }
 
-    it('carry no cookie, host, caller or timing', () => {
+    it('carry no cookie, host, caller, user token or timing', () => {
         const all: ReadonlyArray<string> = [...CLOUD_REQUEST_HEADERS, ...CLOUD_RESPONSE_HEADERS];
-        for (const header of ['cookie', 'set-cookie', 'host', 'x-herp-caller', 'server-timing', 'x-forwarded-host']) {
+        for (const header of ['cookie', 'set-cookie', 'host', 'x-herp-caller', 'x-herp-user-token', 'server-timing', 'x-forwarded-host']) {
             assert.equal(all.includes(header), false, header);
         }
     });

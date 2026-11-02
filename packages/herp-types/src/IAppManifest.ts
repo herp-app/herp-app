@@ -3,6 +3,12 @@ import type { IAppInstallationData } from "./IApp.js";
 import type { IPermission } from "./IPermission.js";
 
 /**
+ * @file The manifest an app ships as `manifest.yml`: identity, version, the permissions it asks for,
+ * where its configuration, migrations and release notes live, the ports it needs reachable, and
+ * whether it asks to act as the user it works for (`actAsUser`, granted only by the operator).
+ */
+
+/**
  * A permission an app requests, plus a `required` flag.
  *
  * `required: false` marks the permission as optional — the operator may revoke it at install
@@ -138,4 +144,11 @@ export interface IAppManifest {
      * on which interface.
      */
     ingress?: Array<IAppManifestIngress>;
+    /**
+     * Asks to act as the user the app works for: requests through the core's proxy and node calls
+     * carry a short-lived token with that user's data permissions — no administration, except
+     * through workflows the app starts, which run as the user. Shown in the install and update
+     * review; granted only by the operator.
+     */
+    actAsUser?: boolean;
 }

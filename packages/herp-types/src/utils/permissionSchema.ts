@@ -3,7 +3,8 @@ import type { FieldPosition } from "../general.js";
 /**
  * @file Shared rules for the `schema` of role permissions, used alike by the core's permission
  * checker and the role editor: which schemas a grant covers, the `Special` flags, the
- * administrator, identity and Cloud Connect entries, and the own actions.
+ * administrator, identity and Cloud Connect entries, the own actions, and what an app acting as a
+ * user may still be granted.
  */
 
 /** A grant schema written as plain name segments, without any pattern syntax. */
@@ -152,4 +153,50 @@ export function isOwnAction(action: unknown): action is OwnAction {
 /** The own variant of a base action (`read` gives `readOwn`), or undefined when it has none. */
 export function ownActionOf(action: string): OwnAction | undefined {
     return (Object.keys(OWN_ACTIONS) as OwnAction[]).find((own) => OWN_ACTIONS[own] === action);
+}
+
+/**
+ * What an app acting as a user (a delegated request: the user's token forwarded by the core and
+ * signed by the app) may still be granted, by the root of the checked schema (its first `__`
+ * segment): every action on the user's data and the reads of the configuration that shapes it.
+ * Everything else is administration — identities, the instance (`System…`, `Configuration`,
+ * `SearchIndex`), apps, the `Special` grants, every configuration write and the curation of
+ * vocabularies — and is never granted to such a request, whatever its roles hold. Fail-closed: a
+ * root or action not listed is administration. Own actions count as their base action.
+ */
+export const ACTING_APP_ACTIONS: Readonly<Record<string, ReadonlyArray<string>>> = {
+    Content: ["read", "create", "update", "delete", "bulkOperations"],
+    Asset: ["read", "create", "update", "delete"],
+    Comment: ["read", "create", "update", "delete"],
+    Version: ["read", "reconstruct"],
+    Notification: ["read", "create", "update", "delete"],
+    WorkflowTask: ["read", "update"],
+    FormCollaboration: ["read", "join", "change"],
+    Context: ["use"],
+    Vocabulary: ["extend"],
+    Workflow: ["read", "execute"],
+    Timeline: ["read"],
+    Bundle: ["read"], Entity: ["read"], Field: ["read"], FieldWidget: ["read"], FieldWidgetType: ["read"], AssetType: ["read"],
+    Form: ["read"], View: ["read"], Display: ["read"], Layout: ["read"], LayoutEmbedded: ["read"], Dashboard: ["read"],
+    Menu: ["read"], Persona: ["read"],
+};
+
+/** The actions ACTING_APP_ACTIONS lists for a root, or undefined for a root it does not list (own keys only). */
+function actingAppActionsOf(root: string): ReadonlyArray<string> | undefined {
+    return Object.prototype.hasOwnProperty.call(ACTING_APP_ACTIONS, root) ? ACTING_APP_ACTIONS[root] : undefined;
+}
+
+/** Whether an app acting as a user may pass a check of `actions` on `schema` (see ACTING_APP_ACTIONS). A check naming no action, and every `Special` flag, is refused. */
+export function isActingAppCheck(schema: string, actions: ReadonlyArray<string>): boolean {
+    const allowed = actingAppActionsOf(schema.split("__")[0]);
+    return allowed !== undefined && actions.length > 0
+        && actions.every((action) => allowed.includes(isOwnAction(action) ? OWN_ACTIONS[action] : action));
+}
+
+/** Whether a role entry can grant an acting app anything: a plain schema whose root ACTING_APP_ACTIONS lists, or a pattern (judged check by check). `Special` (the administrator included), `System` (identity, Cloud Connect), `App`, … cannot. */
+export function isActingAppEntry(entry: { schema?: unknown }): boolean {
+    if (typeof entry.schema !== "string") {
+        return false;
+    }
+    return !PLAIN_GRANT_SCHEMA.test(entry.schema) || actingAppActionsOf(entry.schema.split("__")[0]) !== undefined;
 }

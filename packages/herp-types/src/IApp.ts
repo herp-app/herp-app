@@ -60,7 +60,8 @@ export interface IAppNodeRequest {
      *  passes changed can bring a different item under a key already used.
      *  The job's user and tenant travel as the `x-herp-caller` and `x-tenant`
      *  headers (no tenant for a job without one, e.g. a plain cron trigger:
-     *  it runs in the installation's default tenant). */
+     *  it runs in the installation's default tenant) and, for an app granted
+     *  actAsUser, a user token as `x-herp-user-token`. */
     idempotencyKey: string;
     config: Record<string, unknown>;
     inputs: Record<string, unknown>;
@@ -110,6 +111,8 @@ export interface IApp extends IValues {
     frontendURI?: string;
     /** The manifest the operator approved at installation. */
     installationChecksum?: string;
+    /** The operator granted the manifest's actAsUser at the last install or update; written only by the core. */
+    actAsUser?: boolean;
     /**
      * The manifest of a pending update, armed when the operator asked to see it.
      *
@@ -236,6 +239,8 @@ export interface IAppInstallationData {
      * core picks the range it needs, exactly as it does with the migrations.
      */
     releases?: Array<IAppRelease>;
+    /** The manifest's actAsUser, inside the consented payload; present only when true. */
+    actAsUser?: boolean;
     /**
      * What the app says it is, as its manifest states it.
      *

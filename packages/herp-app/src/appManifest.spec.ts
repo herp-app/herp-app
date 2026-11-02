@@ -6,6 +6,9 @@ import { configurationPathOf } from "herp-types/app";
 import { loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } from "./appManifest.js";
 
 /**
+ * @file Specs of reading an app's manifest and what it delivers at install (folders, migrations,
+ * permissions, the actAsUser request, icon and release images).
+ *
  * The manifest is what an app *is*, so this is written against real files in a temp directory:
  * the whole point of the file is that it can be read without a build, and a mocked filesystem would
  * test the mock's idea of "exists" rather than the one the container has.
@@ -152,6 +155,23 @@ describe("appManifest", () => {
 
             const protocol = appFolder({ 'manifest.yml': `${MANIFEST}\ningress:\n  - port: 6100\n    label: One\n    protocol: sctp\n` });
             expect(() => readManifest(protocol)).toThrow(/neither "tcp" nor "udp"/);
+        });
+
+
+        it("reads the request to act as the user", () => {
+            expect(readManifest(appFolder({ 'manifest.yml': `${MANIFEST}\nactAsUser: true\n` })).actAsUser).toBe(true);
+            expect(readManifest(appFolder({ 'manifest.yml': `${MANIFEST}\nactAsUser: false\n` })).actAsUser).toBe(false);
+            expect(readManifest(appFolder({ 'manifest.yml': MANIFEST })).actAsUser).toBeUndefined();
+        });
+
+
+        // js-yaml 4 reads `yes` and a quoted "true" as strings. A flag that asks the operator to let
+        // the app act as the user must never be read either way — the author hears the rule instead.
+        it("rejects an actAsUser that is not a yml boolean", () => {
+            expect(() => readManifest(appFolder({ 'manifest.yml': `${MANIFEST}\nactAsUser: yes\n` })))
+                .toThrow(/actAsUser must be true or false — "yes" is neither/);
+            expect(() => readManifest(appFolder({ 'manifest.yml': `${MANIFEST}\nactAsUser: "true"\n` })))
+                .toThrow(/actAsUser must be true or false/);
         });
     });
 
@@ -301,6 +321,19 @@ describe("appManifest", () => {
             expect(data.permissions).toEqual([
                 { label: 'Users', type: 'allow', schema: 'Content__system__users', actions: ['read'] },
             ]);
+        });
+
+
+        // The request rides inside the consented payload, so the operator's review covers it — and
+        // only when asked for, so the digest of an app that does not ask stays what it was.
+        it("carries actAsUser into the installation data only when it is true", () => {
+            const asking = appFolder({ 'manifest.yml': `${MANIFEST}\nactAsUser: true\n` });
+            const declining = appFolder({ 'manifest.yml': `${MANIFEST}\nactAsUser: false\n` });
+            const silent = appFolder({ 'manifest.yml': MANIFEST });
+
+            expect(loadInstallationData(readManifest(asking), asking).actAsUser).toBe(true);
+            expect(loadInstallationData(readManifest(declining), declining)).not.toHaveProperty('actAsUser');
+            expect(loadInstallationData(readManifest(silent), silent)).not.toHaveProperty('actAsUser');
         });
 
 
