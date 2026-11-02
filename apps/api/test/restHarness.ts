@@ -4,6 +4,7 @@ import type { IRole } from "../src/system/user/Role.js";
 import Crypto from "crypto";
 import Fastify from "fastify";
 import _ from "lodash";
+import { APP_USER_TOKEN_HEADER } from "herp-types/utils";
 import { errorHandling } from "../src/api/rest/general/errorHandling.js";
 import { registerPlugins } from "../src/api/rest/plugins/index.js";
 import { registerRoutes } from "../src/api/rest/routes/index.js";
@@ -19,7 +20,8 @@ import { getHid } from "../src/system/utils/helper.js";
  * composed like RestService composes it, an installation made by the real POST /api/install, users
  * on its roles, and api keys whose requests are signed the way herp-connect signs them. That
  * arrangement lives here once, so the specs stay about behaviour and cannot drift in what "an
- * installation" or "a signed request" means.
+ * installation" or "a signed request" means. An app acting as a user signs the user token it
+ * forwards as well, the way herp-connect's `asUser` view does (signedInjectAsUser).
  *
  * Specs reach the server through `inject`, which binds no port.
  */
@@ -75,6 +77,11 @@ export async function buildRestApp(options: IRestAppOptions = {}): Promise<Fasti
     return fastify;
 }
 
+/** The base64 HMAC-SHA256 of a signing string, as herp-connect and fastify-api-key compute it. */
+export function hmacOf(secret: string, signingString: string): string {
+    return Crypto.createHmac("sha256", secret).update(signingString).digest("base64");
+}
+
 /**
  * A request signed with an api key the way herp-connect signs it: an HMAC over the request target
  * and the Host header. Further headers, such as x-tenant, travel unsigned, as they do there.
@@ -88,7 +95,7 @@ export function signedInject(
     headers: Record<string, string> = {},
 ): Promise<LightMyRequestResponse> {
     const signingString = `(request-target): ${method.toLowerCase()} ${url}\nhost: ${HOST}`;
-    const signature = Crypto.createHmac("sha256", key.secret).update(signingString).digest("base64");
+    const signature = hmacOf(key.secret, signingString);
     return app.inject({
         method,
         url,
@@ -97,6 +104,37 @@ export function signedInject(
             ...headers,
             host: HOST,
             authorization: `Signature keyId="${key.keyId}",algorithm="hmac-sha256",headers="(request-target) host",signature="${signature}"`,
+        },
+    });
+}
+
+/**
+ * A request of an app acting as a user, the way herp-connect's `asUser` view sends it: the user
+ * token as x-herp-user-token, signed as the third line after the request target and the Host
+ * header. `signToken: false` signs only the request target and the Host header but still sends
+ * the token, as a replayed static signature would.
+ */
+export function signedInjectAsUser(
+    app: FastifyInstance,
+    key: IApiKeyPair,
+    method: Method,
+    url: string,
+    userToken: string,
+    payload?: Record<string, unknown>,
+    options: { signToken?: boolean } = {},
+): Promise<LightMyRequestResponse> {
+    const signToken = options.signToken ?? true;
+    const signingString = `(request-target): ${method.toLowerCase()} ${url}\nhost: ${HOST}`
+        + (signToken ? `\n${APP_USER_TOKEN_HEADER}: ${userToken}` : "");
+    const signedHeaders = signToken ? `(request-target) host ${APP_USER_TOKEN_HEADER}` : "(request-target) host";
+    return app.inject({
+        method,
+        url,
+        payload,
+        headers: {
+            host: HOST,
+            [APP_USER_TOKEN_HEADER]: userToken,
+            authorization: `Signature keyId="${key.keyId}",algorithm="hmac-sha256",headers="${signedHeaders}",signature="${hmacOf(key.secret, signingString)}"`,
         },
     });
 }
