@@ -27,6 +27,10 @@ export interface IAppNodeEndpoint {
     configuration?: ISchema;
     inputs?: ISchema;
     outputs?: ISchema;
+    /** Outputs whose fields a `schema` setting defines: output key → key of
+     *  that `schema` field in `configuration`. The designer then offers the
+     *  configured fields as pills under the output. */
+    outputSchemaFrom?: Record<string, string>;
 }
 
 /**
