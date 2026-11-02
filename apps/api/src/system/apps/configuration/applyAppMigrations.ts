@@ -8,6 +8,12 @@ import AppError from '../AppError.js';
 import { consoleError, consoleLog, consoleWarn } from '../../utils/helper.js';
 
 /**
+ * @file Applying the migrations an app ships: selecting the version range an update covers,
+ * refusing what an app may not ship (escape hatches, the system bundle, a workflow runAs, unknown
+ * targets), and running the selection in order under a stable identity per migration.
+ */
+
+/**
  * Which of an app's migrations to apply.
  *
  * An app ships its whole update path, so the core picks the stretch between what is installed
@@ -115,11 +121,12 @@ interface IDeliveredConfiguration {
  * Refuse a shipped migration set the core would not, or must not, run.
  *
  * Called from the install/update validation step — before the first write, where the operator sees
- * the reason — and again defensively by {@link applyAppMigrations}. Three classes of refusal:
+ * the reason — and again defensively by {@link applyAppMigrations}. Four classes of refusal:
  * an action outside the app contract (see {@link isAllowedServiceAction}); an action no
  * registered adapter supports at all — a typo that would otherwise be reported "done" without
- * anything having happened; and, when the delivered configurations are handed in, an operation
- * whose target entity or field exists neither today nor in the delivery. That last check is what
+ * anything having happened; an operation carrying a workflow's `runAs`, which only the operator
+ * picks; and, when the delivered configurations are handed in, an operation whose target entity
+ * or field exists neither today nor in the delivery. That last check is what
  * keeps the migrations-before-configuration order honest: a migration referencing state that
  * nothing ships would wedge the update at apply time, in a retry loop far harder to read than a
  * validation message — and a typo'd setDefault target would otherwise write a bogus field onto
@@ -158,6 +165,12 @@ export async function validateAppMigrations(
             }
             if (String(params?.bundle ?? '') === 'system') {
                 problems.push(`${migration.label} (${migration.version}): "${operation.action}" targets the system bundle, which no app may touch`);
+                continue;
+            }
+            // A workflow's runAs, refused as in validateAppConfigurations: a migration is only another
+            // road to the same yml key (ensureWorkflow writes it, setting and clearing alike).
+            if (params?.runAs !== undefined) {
+                problems.push(`${migration.label} (${migration.version}): "${operation.action}" carries runAs, which no app may ship — the operator alone picks the user a workflow runs as`);
                 continue;
             }
 

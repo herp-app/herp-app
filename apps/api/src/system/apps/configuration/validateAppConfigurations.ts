@@ -10,8 +10,8 @@ import AppError from '../AppError.js';
 
 /**
  * @file Validation of the configurations an app delivers, before they are written: duplicate
- * hids, a build through each type's schema, and references to hids that neither the delivery
- * nor the system knows.
+ * hids, a workflow `runAs` (never an app's to ship), a build through each type's schema, and
+ * references to hids that neither the delivery nor the system knows.
  */
 
 type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
@@ -115,6 +115,17 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
             problems.push(`${describe(configuration)} is delivered twice (${configuration._hid}) — one of its files is a stray copy`);
         }
         seenHids.add(configuration._hid);
+    }
+
+    // `runAs` names a user of this installation — a hid no app can know, and never an app's to
+    // choose: every job of the workflow runs with that user's rights, and the app's own nodes in
+    // it would act as a user who never delegated anything. Setting and clearing are both the
+    // operator's (an empty value would wipe theirs on the next apply), so the key is refused
+    // whatever it holds — by key on every type, so the refusal never hinges on a type's spelling.
+    for (const configuration of configurations) {
+        if (configuration.runAs !== undefined) {
+            problems.push(`${describe(configuration)}: an app may not ship runAs — the operator alone picks the user a workflow runs as`);
+        }
     }
 
     // A `fieldWidget` resolves its `widgetType` through the registry while it is built. An app that

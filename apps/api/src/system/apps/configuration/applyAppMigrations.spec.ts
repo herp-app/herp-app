@@ -14,8 +14,9 @@ import AppError from '../AppError.js';
 
 /**
  * @file Tests of applying an app's shipped migrations against an in-memory Mongo and a temp
- * configuration tree: merge into existing config, version-range selection, retry identity, and that
- * config-only ones are written only when writeEnsureMigrations is on.
+ * configuration tree: merge into existing config, version-range selection, retry identity, that
+ * config-only ones are written only when writeEnsureMigrations is on, and the validation gate's
+ * refusals.
  */
 
 const BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -387,6 +388,23 @@ describe('applyAppMigrations', () => {
             };
 
             await expect(validateAppMigrations([migration])).rejects.toThrow(/system bundle/);
+        });
+
+
+        // A migration is only another road to the yml key the configuration check refuses: runAs
+        // names a user of this installation, which only the operator picks.
+        it('refuses an ensureWorkflow that carries runAs', async () => {
+            const migration: IAppMigration = {
+                bundle: 'shipping',
+                version: '1.1.0',
+                label: 'Nightly as someone',
+                operations: [{
+                    action: 'ensureWorkflow',
+                    params: { bundle: 'shipping', name: 'workflowNightly', label: 'Nightly', runAs: 'Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa' },
+                }],
+            };
+
+            await expect(validateAppMigrations([migration])).rejects.toThrow(/"ensureWorkflow" carries runAs/);
         });
 
 
