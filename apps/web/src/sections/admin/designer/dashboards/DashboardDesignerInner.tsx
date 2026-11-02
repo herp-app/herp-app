@@ -12,6 +12,7 @@ import { newTempHid } from '../_shared/save/references';
 import { FieldChip } from '../_shared/field/FieldChip';
 import {
     placedFieldHid,
+    placementOverridesFromSlot,
     type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
@@ -23,6 +24,11 @@ import { useDashboardPreview } from './DashboardPreviewContext';
 import { DataContextProvider } from '../../../../app/dataContext/DataContext';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
+
+/**
+ * @file The dashboard designer's inner shell: loads the dashboard, seeds its placements (with
+ * every per-placement override) and mounts the layout designer with the dashboard editor.
+ */
 
 const LAYOUT_CHOICE_MODULE_ID = 'dashboardDesigner.layoutChoice';
 
@@ -200,19 +206,13 @@ export function DashboardDesignerInner({
             const normalized = normalizeSlotElementRefs(slot.element);
             const kind = getSlotElementKind(normalized);
             if (!kind) continue;
-            const widgetRef = (slot as { widget?: unknown }).widget;
-            const widgetHid = typeof widgetRef === 'string'
-                ? widgetRef
-                : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
-                    ? String((widgetRef as { _hid?: unknown })._hid ?? '')
-                    : undefined;
-            const condition = (slot as { condition?: unknown }).condition;
             const id = `placed-${++counter}`;
+            // Every saved per-placement override, written back by DashboardSync
+            // through the mirrored wire builder.
             elements.push({
                 id,
                 element: normalized,
-                ...(widgetHid ? { widget: widgetHid } : {}),
-                ...(condition ? { condition: condition as PlacedField['condition'] } : {}),
+                ...placementOverridesFromSlot(slot),
             });
             (assignments[slot.slotId] ??= []).push(id);
         }

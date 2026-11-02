@@ -1,0 +1,13 @@
+/**
+ * @file Styles of the layout designer palette: a page-area item whose area the root already holds
+ * is dimmed and cannot be grabbed (its tooltip says "Already placed").
+ */
+
+.placed {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.placed > * {
+    pointer-events: none;
+}

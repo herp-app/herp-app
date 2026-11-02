@@ -1,0 +1,89 @@
+/**
+ * @file Styles of the layout designer canvas's page areas: the dashed page-area frame with its
+ * caption, the placeholder a page area leaves in place in the preview (view B), and the page
+ * preview frame (header media beside a title placeholder and the meta line, rail right of the
+ * main content). A target without a page area in it takes no space.
+ */
+
+.pageArea {
+    margin-top: var(--herp-space-0-5);
+    padding: var(--herp-space-1);
+    border: 1px dashed var(--herp-color-border-control);
+    border-radius: var(--herp-radius-sm);
+}
+
+.pageAreaCaption,
+.pageAreaPlaceholder {
+    font-size: var(--herp-text-caption-size);
+    line-height: var(--herp-text-caption-line-height);
+    font-weight: var(--herp-text-caption-weight);
+    letter-spacing: var(--herp-text-caption-letter-spacing);
+    color: var(--herp-color-text-muted);
+}
+
+.pageAreaCaption {
+    margin-bottom: var(--herp-space-0-5);
+}
+
+.pageAreaPlaceholder {
+    display: inline-flex;
+    align-items: center;
+    margin-top: var(--herp-space-0-5);
+    padding: var(--herp-space-0-5) var(--herp-space-1-5);
+    border: 1px dashed var(--herp-color-border-control);
+    border-radius: var(--herp-radius-pill);
+}
+
+.pageFrame {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+        "media header header"
+        "main main rail";
+    gap: var(--herp-space-2);
+    align-items: start;
+}
+
+.pageFrameMedia {
+    grid-area: media;
+}
+
+.pageFrameHeader {
+    grid-area: header;
+    display: flex;
+    flex-direction: column;
+    gap: var(--herp-space-1);
+    min-width: 0;
+}
+
+.pageFrameTitle {
+    font-size: var(--herp-text-title-size);
+    line-height: var(--herp-text-title-line-height);
+    font-weight: var(--herp-text-title-weight);
+    letter-spacing: var(--herp-text-title-letter-spacing);
+    color: var(--herp-color-text-disabled);
+}
+
+.pageFrameMain {
+    grid-area: main;
+    min-width: 0;
+}
+
+.pageFrameRail {
+    grid-area: rail;
+    width: 280px;
+    padding-left: var(--herp-space-2);
+    border-left: 1px solid var(--herp-color-divider);
+}
+
+.pageFrameMedia:empty,
+.pageFrameMeta:empty,
+.pageFrameRail:empty {
+    display: none;
+}
+
+.pageFrameMedia > .pageArea,
+.pageFrameMeta > .pageArea,
+.pageFrameRail > .pageArea {
+    margin-top: 0;
+}

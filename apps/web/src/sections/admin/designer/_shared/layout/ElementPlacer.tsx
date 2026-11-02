@@ -6,6 +6,8 @@ import { Box } from '@mui/material';
 import { useLayoutDesignerState } from '../../layouts/LayoutDesignerContext';
 import { CanvasSlotContext, type CanvasSlotRenderer } from '../../layouts/LayoutDesignerCanvas';
 import { getGap } from '../../../../../components/layout/LayoutUtils';
+import { slotModuleBox, slotPresentationProposal } from '../../../../../components/layout/LayoutElement';
+import { FieldPresentationProvider } from '../../../../../components/fields/fieldPresentation';
 import {
     collectSlotIds,
     computeSlotRenames,
@@ -17,7 +19,9 @@ import { useHistory, useHistoryFlags } from '../history/HistoryProvider';
 import { usePlacerRegistryRef } from './useDesignerDnd';
 
 /**
- * New-architecture ElementPlacer.
+ * @file New-architecture ElementPlacer. Its slot boxes on the canvas mirror the runtime slot
+ * (stack, grid by columns, auto-fit grid, wrapping inline row) and re-provide the slot's
+ * presentation proposal to the placements inside.
  *
  * Mounts inside an outer `<LayoutDesignerProvider>` (e.g. via `<LayoutDesigner>`'s
  * `children` prop) and reads the layout root from there. Maintains its own
@@ -479,22 +483,33 @@ function SlotDroppable<T extends IPlacedElement>({
     renderElement,
 }: {
     slotId: string;
-    /** Slot configuration from the layout root — `layout` ('stack' | 'grid'),
-     *  `columns` and `gap`. The canvas must mirror what the runtime
-     *  renderer does in `LayoutElement.tsx`'s `case 'slot'` so users see
-     *  grid configuration take effect immediately. */
+    /** Slot configuration from the layout root — `layout` ('stack' | 'grid' |
+     *  'inline'), `columns`, `minColumnWidth`, `gap` and the presentation
+     *  proposal. The canvas must mirror what the runtime renderer does in
+     *  `LayoutElement.tsx`'s `case 'slot'` so users see the configuration take
+     *  effect immediately. */
     slotData?: ILayoutSlotData;
     elementIds: string[];
     elements: T[];
     renderElement?: (element: T, slotId: string) => ReactNode;
 }) {
     const { setNodeRef, isOver } = useDroppable({ id: `slot:${slotId}`, data: { type: 'slot', slotId } });
-    const isGrid = slotData?.layout === 'grid' && !!slotData.columns?.length;
+    // `inline` row and auto-fit grid (`minColumnWidth`) come from the runtime's CSS Module box,
+    // so the canvas draws exactly what LayoutElement renders; the legacy boxes stay MUI.
+    const moduleBox = slotData ? slotModuleBox(slotData) : undefined;
+    const isGrid = !moduleBox && slotData?.layout === 'grid' && !!slotData.columns?.length;
+    // Grid cells and wrapping rows skip the horizontal gap droppables.
+    const isRowOrGrid = isGrid || !!moduleBox;
     const gridGap = getGap(slotData?.gap);
     const align = slotData?.align;
-    return (
+    const proposal = slotData ? slotPresentationProposal(slotData) : undefined;
+    const box = (
         <Box
             ref={setNodeRef}
+            className={moduleBox?.className}
+            style={moduleBox?.style}
+            data-slot-layout={moduleBox?.layout}
+            data-align={moduleBox ? align : undefined}
             sx={{
                 minHeight: 36,
                 width: '100%',
@@ -504,7 +519,9 @@ function SlotDroppable<T extends IPlacedElement>({
                 outlineColor: isOver ? 'primary.main' : 'divider',
                 outlineOffset: -1,
                 bgcolor: isOver ? 'action.hover' : 'transparent',
-                ...(isGrid
+                ...(moduleBox
+                    ? {}
+                    : isGrid
                     ? {
                         display: 'grid',
                         gridTemplateColumns: slotData!.columns!.map((c) => `${c.span}fr`).join(' '),
@@ -526,17 +543,17 @@ function SlotDroppable<T extends IPlacedElement>({
                         fontSize: 12,
                         color: 'text.disabled',
                         textAlign: 'center',
-                        ...(isGrid ? { gridColumn: '1 / -1' } : {}),
+                        ...(isRowOrGrid ? { gridColumn: '1 / -1' } : {}),
                     }}
                 >
                     drop here · slot:{slotId}
                 </Box>
             )}
-            {/* Grid mode skips the inline gap droppables — they're horizontal
-                bars that would each take a grid cell and break the column
-                layout. Reordering inside a grid slot still works via the
-                element-level drag/drop targets. */}
-            {!isGrid && elementIds.length > 0 && <SlotGapDroppable slotId={slotId} index={0} />}
+            {/* Grid and inline modes skip the inline gap droppables — they're
+                horizontal bars that would each take a grid cell / row item and
+                break the layout. Reordering inside such a slot still works via
+                the element-level drag/drop targets. */}
+            {!isRowOrGrid && elementIds.length > 0 && <SlotGapDroppable slotId={slotId} index={0} />}
             {elementIds.map((id, index) => {
                 const el = elements.find((e) => e.id === id);
                 if (!el) return null;
@@ -548,11 +565,18 @@ function SlotDroppable<T extends IPlacedElement>({
                             element={el}
                             renderElement={renderElement}
                         />
-                        {!isGrid && <SlotGapDroppable slotId={slotId} index={index + 1} />}
+                        {!isRowOrGrid && <SlotGapDroppable slotId={slotId} index={index + 1} />}
                     </Fragment>
                 );
             })}
         </Box>
+    );
+    // The slot's presentation proposal reaches the placements' previews, as at runtime.
+    if (!proposal) return box;
+    return (
+        <FieldPresentationProvider fieldDesign={proposal.fieldDesign} labelPlacement={proposal.labelPlacement}>
+            {box}
+        </FieldPresentationProvider>
     );
 }
 

@@ -1,4 +1,7 @@
-import type { IEntity, ILayoutRegion, IVisibilityGroup, LayoutGapSize, LayoutLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues } from 'herp-types';
+import type {
+    IEntity, ILayoutFieldsetData, ILayoutPageAreaData, ILayoutRegion, ILayoutSlotData, IVisibilityGroup, LayoutGapSize, LayoutLayoutMode,
+    LayoutSlotLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues,
+} from 'herp-types';
 import { contentTypeOf } from 'herp-types';
 import { Box, Button, Chip, IconButton, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
@@ -12,12 +15,14 @@ import { getBundleName, isValidHid } from '../../../../utils/helper';
 import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
+import { toFieldDesign, toLabelPlacement } from '../../../../components/fields/fieldPresentation';
 import {
     useLayoutDesignerState,
     useLayoutDesignerDispatch,
     getElementKey,
     getElementData,
     ELEMENT_TYPE_LABELS,
+    PAGE_AREA_LABELS,
     type ElementPath,
     type LayoutElementType,
     nextId,
@@ -25,8 +30,10 @@ import {
 import _ from 'lodash';
 
 /**
- * @file Settings sidebar of the layout designer: the settings of the selected region, slot, heading,
- * tabs, fieldset or wrapper, and a node's visibility condition.
+ * @file Settings sidebar of the layout designer: the settings of the selected region, slot (incl.
+ * the inline layout, the auto-fit minimum column width and the presentation proposal for its
+ * fields), heading, tabs, fieldset (whose optional icon and description leave the props when
+ * cleared), wrapper or page area, and a node's visibility condition.
  */
 
 const GAP_OPTIONS: LayoutGapSize[] = ['none', 'xs', 'sm', 'md', 'lg', 'xl'];
@@ -157,21 +164,23 @@ function RegionSettings({ region, path }: { region: ILayoutRegion; path: Element
 
 // ── Slot Settings ─────────────────────────────────────────────────────
 
-function SlotSettings({ data, path }: { data: any; path: ElementPath }) {
-    const dispatch = useLayoutDesignerDispatch();
-    const key: LayoutElementType = 'slot';
+/** Slot layouts: a slot may also be a wrapping `inline` row (regions may not). */
+const SLOT_LAYOUT_OPTIONS: LayoutSlotLayoutMode[] = ['stack', 'grid', 'inline'];
 
-    const update = (partial: any) => {
+function SlotSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath }) {
+    const dispatch = useLayoutDesignerDispatch();
+
+    const update = (partial: Partial<ILayoutSlotData>) => {
         dispatch({
             type: 'ELEMENT_UPDATE',
             path,
-            element: { [key]: { ...data, ...partial } } as any,
+            element: { slot: { ...data, ...partial } },
         });
     };
 
     const addColumn = () => {
         const columns = [...(data.columns ?? [])];
-        const totalSpan = columns.reduce((s: number, c: any) => s + c.span, 0);
+        const totalSpan = columns.reduce((s, c) => s + c.span, 0);
         const remaining = 12 - totalSpan;
 
         if (remaining >= 1) {
@@ -199,7 +208,7 @@ function SlotSettings({ data, path }: { data: any; path: ElementPath }) {
         update({ columns });
     };
 
-    const totalSpan = (data.columns ?? []).reduce((s: number, c: any) => s + c.span, 0);
+    const totalSpan = (data.columns ?? []).reduce((s, c) => s + c.span, 0);
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
@@ -216,16 +225,16 @@ function SlotSettings({ data, path }: { data: any; path: ElementPath }) {
                     size="small"
                     exclusive
                     value={data.layout ?? 'stack'}
-                    onChange={(_, v) => {
+                    onChange={(_, v: LayoutSlotLayoutMode | null) => {
                         if (!v) return;
-                        const partial: any = { layout: v };
+                        const partial: Partial<ILayoutSlotData> = { layout: v };
                         if (v === 'grid' && !data.columns) {
                             partial.columns = [{ span: 6 }, { span: 6 }];
                         }
                         update(partial);
                     }}
                 >
-                    {LAYOUT_OPTIONS.map(l => (
+                    {SLOT_LAYOUT_OPTIONS.map(l => (
                         <ToggleButton key={l} value={l}>{l}</ToggleButton>
                     ))}
                 </ToggleButtonGroup>
@@ -260,7 +269,7 @@ function SlotSettings({ data, path }: { data: any; path: ElementPath }) {
                 <Box>
                     <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5 }}>
                         <Typography variant="caption">
-                            Columns ({(data.columns ?? []).map((c: any) => c.span).join('-')})
+                            Columns ({(data.columns ?? []).map((c) => c.span).join('-')})
                             {totalSpan !== 12 && (
                                 <Typography component="span" variant="caption" sx={{ color: 'warning.main', ml: 0.5 }}>
                                     = {totalSpan}/12
@@ -272,7 +281,7 @@ function SlotSettings({ data, path }: { data: any; path: ElementPath }) {
                         </Box>
                     </Box>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 0.5 }}>
-                        {(data.columns ?? []).map((col: any, idx: number) => (
+                        {(data.columns ?? []).map((col, idx) => (
                             <Box key={idx} sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                                 <TextField
                                     size="small"
@@ -296,6 +305,81 @@ function SlotSettings({ data, path }: { data: any; path: ElementPath }) {
                         ))}
                     </Box>
                 </Box>
+            )}
+            <SlotPresentationSettings data={data} path={path} />
+        </Box>
+    );
+}
+
+/** A positive pixel width from the settings form, or `undefined` when empty (the key is removed). */
+function positiveNumber(value: unknown): number | undefined {
+    return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+/**
+ * Schema-driven slot settings (from `/layouts/element-schemas` → `slot`): the presentation the
+ * slot proposes to its fields (`fieldDesign`, `labelPlacement`) and, for grid slots only, the
+ * auto-fit `minColumnWidth`. An emptied value removes its key from the slot; the designer sends
+ * the whole root, so the API's replace semantics clear it. Outside grid layout `minColumnWidth`
+ * is neither shown nor touched.
+ */
+function SlotPresentationSettings({ data, path }: { data: ILayoutSlotData; path: ElementPath }) {
+    const dispatch = useLayoutDesignerDispatch();
+    const actionRef = useRef<FormActionRef>(null);
+    const { data: elementSchemas } = useConfiguration<{ slot?: ISchema }>('/layouts/element-schemas');
+    const isGrid = data.layout === 'grid';
+    const { fieldDesign, labelPlacement, minColumnWidth } = data;
+
+    const schema = useMemo<ISchema | undefined>(() => {
+        const slotSchema = elementSchemas?.slot;
+        if (!slotSchema || isGrid) return slotSchema;
+        const { minColumnWidth: _minColumnWidth, ...rest } = slotSchema;
+        return rest;
+    }, [elementSchemas, isGrid]);
+
+    const initialValues = useMemo<IValues>(() => ({
+        _hid: '__SlotSettings__' as unknown as IValues['_hid'],
+        ...(fieldDesign ? { fieldDesign } : {}),
+        ...(labelPlacement ? { labelPlacement } : {}),
+        ...(minColumnWidth ? { minColumnWidth } : {}),
+    } as unknown as IValues), [fieldDesign, labelPlacement, minColumnWidth]);
+
+    if (!schema) return null;
+
+    return (
+        <Box>
+            <Form
+                // Remount when the grid-only setting appears or disappears (the form is schema-initial-only).
+                key={isGrid ? 'grid' : 'flow'}
+                hid={'slotSettings'}
+                name="slotSettings"
+                schema={schema}
+                values={initialValues}
+                actionRef={actionRef}
+                publishContext={false}
+                onChange={(next) => {
+                    const { fieldDesign: _fieldDesign, labelPlacement: _labelPlacement, minColumnWidth: _minColumnWidth, ...kept } = data;
+                    const nextFieldDesign = toFieldDesign(next.fieldDesign);
+                    const nextLabelPlacement = toLabelPlacement(next.labelPlacement);
+                    const nextMinColumnWidth = isGrid ? positiveNumber(next.minColumnWidth) : minColumnWidth;
+                    dispatch({
+                        type: 'ELEMENT_UPDATE',
+                        path,
+                        element: {
+                            slot: {
+                                ...kept,
+                                ...(nextFieldDesign ? { fieldDesign: nextFieldDesign } : {}),
+                                ...(nextLabelPlacement ? { labelPlacement: nextLabelPlacement } : {}),
+                                ...(nextMinColumnWidth ? { minColumnWidth: nextMinColumnWidth } : {}),
+                            },
+                        },
+                    });
+                }}
+            />
+            {isGrid && !!minColumnWidth && (
+                <Typography variant="caption" color="text.secondary" sx={{ px: 0.5, display: 'block' }}>
+                    <T>Columns adapt to the width; fixed columns are ignored</T>
+                </Typography>
             )}
         </Box>
     );
@@ -407,7 +491,7 @@ function TabsSettings({ data, path }: { data: any; path: ElementPath }) {
  * `defaultInputWidget`. No hand-built controls. The nested `region` is not part
  * of the settings schema, so it is preserved untouched on each change.
  */
-function FieldsetSettings({ data, path }: { data: any; path: ElementPath }) {
+export function FieldsetSettings({ data, path }: { data: ILayoutFieldsetData; path: ElementPath }) {
     const dispatch = useLayoutDesignerDispatch();
     const actionRef = useRef<FormActionRef>(null);
     const { data: elementSchemas } = useConfiguration<{ fieldset: ISchema }>('/layouts/element-schemas');
@@ -422,6 +506,10 @@ function FieldsetSettings({ data, path }: { data: any; path: ElementPath }) {
         iconExpanded: data.props.iconExpanded ?? '',
         iconCollapsed: data.props.iconCollapsed ?? '',
         hideToggleIcon: data.props.hideToggleIcon ?? false,
+        // Optional static header additions: only seeded when set, so an untouched fieldset
+        // never gains empty `icon` / `description` keys.
+        ...(data.props.icon !== undefined ? { icon: data.props.icon } : {}),
+        ...(data.props.description !== undefined ? { description: data.props.description } : {}),
     } as unknown as IValues), [data.props]);
 
     if (!elementSchemas?.fieldset) return null;
@@ -437,13 +525,29 @@ function FieldsetSettings({ data, path }: { data: any; path: ElementPath }) {
                 // Editor-internal — don't publish these into the data-context chain.
                 publishContext={false}
                 onChange={(next) => {
-                    const { _hid, ...rest } = next as IValues;
+                    // The settings form leaves cleared fields out of `next`, so the optional
+                    // header additions come out of the previous props first: a cleared `icon` /
+                    // `description` then leaves the layout instead of surviving the merge.
+                    const { _hid, icon: _nextIcon, description: _nextDescription, ...rest } = next as IValues;
+                    const { icon: _icon, description: _description, ...keptProps } = data.props;
+                    const nextIcon = nonEmptyString(next.icon);
+                    const nextDescription = nonEmptyString(next.description);
                     dispatch({
                         type: 'ELEMENT_UPDATE',
                         path,
-                        // `rest` is exactly the fieldset props (minus region); region
-                        // is kept via the `...data.props` spread.
-                        element: { fieldset: { ...data, props: { ...data.props, ...rest } } } as any,
+                        // `rest` holds the remaining fieldset props (minus region); region
+                        // is kept via the `...keptProps` spread.
+                        element: {
+                            fieldset: {
+                                ...data,
+                                props: {
+                                    ...keptProps,
+                                    ...(rest as Partial<ILayoutFieldsetData['props']>),
+                                    ...(nextIcon !== undefined ? { icon: nextIcon } : {}),
+                                    ...(nextDescription !== undefined ? { description: nextDescription } : {}),
+                                },
+                            },
+                        },
                     });
                 }}
             />
@@ -485,6 +589,67 @@ function WrapperSettings({ data, path }: { data: any; path: ElementPath }) {
                 }}
             />
         </Box>
+    );
+}
+
+// ── Page Area Settings (schema-driven, like the fieldset) ─────────────
+
+/** A string setting of the settings form, or `undefined` when empty (the key is then removed). */
+function nonEmptyString(value: unknown): string | undefined {
+    return typeof value === 'string' && value !== '' ? value : undefined;
+}
+
+/**
+ * Settings of a page area. The area itself is fixed by the palette item it came from (shown
+ * read-only); `label` and `icon` (from `/layouts/element-schemas` → `pageArea`) apply to the rail
+ * only, which will show them in its chrome. The nested region is preserved on each change.
+ */
+function PageAreaSettings({ data, path }: { data: ILayoutPageAreaData; path: ElementPath }) {
+    const dispatch = useLayoutDesignerDispatch();
+    const actionRef = useRef<FormActionRef>(null);
+    const { data: elementSchemas } = useConfiguration<{ pageArea: ISchema }>('/layouts/element-schemas');
+    const { area, label, icon } = data.props;
+
+    const initialValues = useMemo<IValues>(() => ({
+        _hid: '__PageAreaSettings__' as unknown as IValues['_hid'],
+        ...(label !== undefined ? { label } : {}),
+        ...(icon !== undefined ? { icon } : {}),
+    } as unknown as IValues), [label, icon]);
+
+    return (
+        <>
+            <Chip label={`Area: ${PAGE_AREA_LABELS[area] ?? area}`} size="small" variant="outlined" />
+            {area === 'rail' && elementSchemas?.pageArea && (
+                <Form
+                    hid={'pageAreaSettings'}
+                    name="pageAreaSettings"
+                    schema={elementSchemas.pageArea}
+                    values={initialValues}
+                    actionRef={actionRef}
+                    publishContext={false}
+                    onChange={(next) => {
+                        const { label: _label, icon: _icon, ...kept } = data.props;
+                        const nextLabel = nonEmptyString(next.label);
+                        const nextIcon = nonEmptyString(next.icon);
+                        dispatch({
+                            type: 'ELEMENT_UPDATE',
+                            path,
+                            // area and region stay out of the settings schema → preserved via `kept`.
+                            element: {
+                                pageArea: {
+                                    ...data,
+                                    props: {
+                                        ...kept,
+                                        ...(nextLabel !== undefined ? { label: nextLabel } : {}),
+                                        ...(nextIcon !== undefined ? { icon: nextIcon } : {}),
+                                    },
+                                },
+                            },
+                        });
+                    }}
+                />
+            )}
+        </>
     );
 }
 
@@ -589,6 +754,7 @@ export default function LayoutDesignerElementSettings() {
             {elementKey === 'tabs' && <TabsSettings data={elementData} path={selectedPath} />}
             {elementKey === 'fieldset' && <FieldsetSettings data={elementData} path={selectedPath} />}
             {elementKey === 'wrapper' && <WrapperSettings data={elementData} path={selectedPath} />}
+            {elementKey === 'pageArea' && <PageAreaSettings data={elementData} path={selectedPath} />}
 
             {/* Region settings for container elements */}
             {elementKey === 'region' && (

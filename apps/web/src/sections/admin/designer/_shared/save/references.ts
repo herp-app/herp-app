@@ -1,5 +1,5 @@
 /**
- * Resource types saved by DesignerSave, the cross-resource reference graph,
+ * @file Resource types saved by DesignerSave, the cross-resource reference graph,
  * and the save order. Co-locating these keeps them consistent: the order must
  * be a valid topological sort of REFERENCES (referenced types saved first).
  *
@@ -195,6 +195,9 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         // the placement chooser, the placement holds the widget's tempHid
         // until save rewrites it.
         { path: 'layouts[].slots[].widget', refType: 'inputWidget' },
+        // Read widget of a form placement (`slot.displayWidget`, set through the
+        // form designer's "Read widget" chooser) — a display-widget tempHid.
+        { path: 'layouts[].slots[].displayWidget', refType: 'displayWidget' },
         // Entity reference (sent as hid string by FormSync).
         { path: 'entity', refType: 'entity' },
     ],
@@ -206,6 +209,7 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'layouts[].slots[].element.display.displayReference', refType: 'display' },
         { path: 'layouts[].slots[].element.view.viewReference', refType: 'view' },
         { path: 'layouts[].slots[].widget', refType: 'displayWidget' },
+        { path: 'layouts[].slots[].displayWidget', refType: 'displayWidget' },
         { path: 'entity', refType: 'entity' },
     ],
     // Dashboards mirror displays minus the entity binding — they host

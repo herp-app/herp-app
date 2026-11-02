@@ -30,17 +30,19 @@ import {
 import { DeleteDropZone } from '../layouts/LayoutDesignerBottomBar';
 import { useLayoutDesignerDispatch, useLayoutDesignerState } from '../layouts/LayoutDesignerContext';
 import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
+import { PageAreaPreviewToggle } from '../_shared/layout/PageAreaPreviewToggle';
 import FieldEdit from '../_shared/field/FieldEdit';
 import { FieldsPalette } from '../_shared/field/FieldsPalette';
 import LayoutChooser from '../_shared/layout/LayoutChooser';
 import { PlacementSettings } from '../_shared/layout/PlacementSettings';
-import FormSettingsSidebar from './FormSettingsSidebar';
+import FormSettingsSidebar, { type FormMetadata } from './FormSettingsSidebar';
+import { FieldPresentationBoundary } from '../../../../components/fields/fieldPresentation';
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 
 /**
- * Form Designer editor UI. Section header with title + actions (layout
- * chooser / advanced / history / save) plus three-pane body (left palette
- * tabs · center canvas · right context-aware sidebar).
+ * @file Form Designer editor UI. Section header with title + actions (layout
+ * chooser / page-area preview / advanced / history / save) plus three-pane body (left palette
+ * tabs · center canvas inside the form's presentation boundary · right context-aware sidebar).
  *
  * Sidebar resolution: `selectedPath` (LayoutDesigner) wins over
  * `selection.fieldHid` (FormDesigner) — clicking a layout element switches
@@ -69,7 +71,8 @@ export function FormDesignerEditor({
     /** Suppress the Save button, SaveModal and the Cmd+S shortcut — for
      *  embedded sessions whose host owns the apply/cancel lifecycle. */
     hideSave?: boolean;
-    formMetadata: { label?: string; name?: string; bundle?: string; description?: string };
+    /** Merged form metadata; its presentation defaults also open the canvas's host boundary. */
+    formMetadata: FormMetadata;
     onMetadataChange: (next: IValues) => void;
     /** Resolved temp→real hids after a save — lets the host reconcile the
      *  chosen layout's own (possibly temp) hid so the next save updates it. */
@@ -121,6 +124,11 @@ export function FormDesignerEditor({
                 if (el.widget) {
                     const realWidgetHid = tempToReal.get(el.widget);
                     if (realWidgetHid) patch.widget = realWidgetHid;
+                }
+                // Same for the placement's read widget (`slot.displayWidget`).
+                if (el.displayWidget) {
+                    const realDisplayWidgetHid = tempToReal.get(el.displayWidget);
+                    if (realDisplayWidgetHid) patch.displayWidget = realDisplayWidgetHid;
                 }
                 if (Object.keys(patch).length > 0) {
                     placer.dispatch({ type: 'PLACED_UPDATE', id: el.id, data: patch });
@@ -186,6 +194,7 @@ export function FormDesignerEditor({
                                 <ViewQuiltIcon fontSize="small" />
                             </IconButton>
                         </Tooltip>
+                        <PageAreaPreviewToggle />
                         <Tooltip title="Advanced mode">
                             <IconButton
                                 size="small"
@@ -320,7 +329,14 @@ export function FormDesignerEditor({
                             }
                         >
                             <Box sx={{ flexGrow: 1, overflow: 'auto', height: '100%' }}>
-                                <LayoutDesignerCanvas />
+                                {/* Host boundary with the form's own defaults, like Form at
+                                    runtime; slots and placements re-provide on top. */}
+                                <FieldPresentationBoundary
+                                    fieldDesign={formMetadata.defaultFieldDesign}
+                                    labelPlacement={formMetadata.defaultLabelPlacement}
+                                >
+                                    <LayoutDesignerCanvas />
+                                </FieldPresentationBoundary>
                             </Box>
                         </SidebarRight>
                     </Box>
