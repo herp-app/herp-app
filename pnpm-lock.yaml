@@ -391,6 +391,9 @@ importers:
 
   apps/herp-apps/email:
     dependencies:
+      email-reply-parser:
+        specifier: 2.3.9
+        version: 2.3.9
       fastify:
         specifier: ^5.5.0
         version: 5.7.1
@@ -6310,6 +6313,15 @@ packages:
 
   electron-to-chromium@1.5.277:
     resolution: {integrity: sha512-wKXFZw4erWmmOz5N/grBoJ2XrNJGDFMu2+W5ACHza5rHtvsqrK4gb6rnLC7XxKB9WlJ+RmyQatuEXmtm86xbnw==}
+
+  email-reply-parser@2.3.9:
+    resolution: {integrity: sha512-k5w4cjqLSZABTyxkFHQLnMKJgrK2l6mPptmOnQHlwIosw86S05Xnupy4PPdw8XdXv/kXzn2PAnLfFMNFVUH4YQ==}
+    engines: {node: '>= 22.0.0'}
+    peerDependencies:
+      re2: 1.x
+    peerDependenciesMeta:
+      re2:
+        optional: true
 
   emittery@0.13.1:
     resolution: {integrity: sha512-DeWwawk6r5yR9jFgnDKYt4sLS0LmHJJi3ZOnb5/JdbYwj3nW+FxQnHIjhBKz8YLC7oRNPVM9NQ47I3CVx34eqQ==}
@@ -16467,6 +16479,8 @@ snapshots:
   ee-first@1.1.1: {}
 
   electron-to-chromium@1.5.277: {}
+
+  email-reply-parser@2.3.9: {}
 
   emittery@0.13.1: {}
 

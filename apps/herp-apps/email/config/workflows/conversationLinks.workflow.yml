@@ -1,0 +1,227 @@
+# Menu action on a conversation ("Link records"): the form shows the records its mails link — all of
+# them, without duplicates, already selected — and the user changes the list; on "Apply to all mails"
+# every mail of the conversation gets exactly that list (a record removed in the form goes from every
+# mail). A received mail that is still open becomes "assigned"; a sent one keeps its assignment.
+_hid: Workflow.6ae3a06d10e07f1227c50931
+type: workflow
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: workflowConversationLinks
+label: Link the conversation
+description: >-
+  Shows the records the mails of a conversation link, lets the user change the
+  list and gives every mail of the conversation exactly that list. Received
+  mails still open become "assigned".
+icon: join_inner
+concurrency:
+  policy: queue
+  key: '{{context(trigger:/contentId;)}}'
+nodes:
+  - id: trigger
+    nodeType: workflow/trigger/menu
+    label: Link records
+    position:
+      x: 0
+      'y': 0
+    config:
+      key: conversation-links
+      bundle: email
+      entity: mailThread
+  - id: mails
+    nodeType: workflow/data/fetchList
+    label: The mails of the conversation
+    position:
+      x: 300
+      'y': 0
+    config:
+      bundle: email
+      entity: mail
+      limit: 500
+    inputs:
+      filter:
+        _hid: ''
+        fields:
+          mailThread:
+            $eq: '{{context(trigger:/contentId;)}}'
+  # Collects each mail's links; the body is empty.
+  - id: collect
+    nodeType: workflow/logic/forEach
+    label: Their links
+    position:
+      x: 600
+      'y': 0
+    config:
+      collect: '{{context(loop:/item/mailLinks;)}}'
+    inputs:
+      items: '{{context(nodes:/mails/items;)}}'
+  - id: union
+    nodeType: workflow/list/append
+    label: All links, once each
+    position:
+      x: 900
+      'y': 0
+    config:
+      position: end
+      mode: insert
+      unique: true
+      dropEmpty: true
+    inputs:
+      items: '{{context(nodes:/collect/results;)}}'
+  - id: ask
+    nodeType: workflow/data/askUser
+    label: Which records?
+    position:
+      x: 1200
+      'y': 0
+    config:
+      formSchema:
+        fields:
+          - _hid: Field.workflow_conversationLinks
+            type: field
+            fieldType: multiple
+            bundle: Bundle.6adbdc445f549b792fddbfa1
+            name: links
+            label: Linked records
+            optional: true
+            items:
+              _hid: Field.workflow_conversationLink
+              type: field
+              fieldType: referenceMultiple
+              bundle: Bundle.6adbdc445f549b792fddbfa1
+              name: link
+              label: Record
+              optional: true
+        form:
+          _hid: Form.workflowUserForm
+          type: form
+          bundle: Bundle.6adbdc445f549b792fddbfa1
+          name: workflowUserForm
+          label: User input form
+          entity:
+            _hid: Entity.workflowUserForm
+            type: entity
+            bundle: Bundle.6adbdc445f549b792fddbfa1
+            name: workflowUserForm
+            label: Form fields
+            fields:
+              links: Field.workflow_conversationLinks
+          layouts:
+            - layout: Layout.70866b7a6a08f4edbfecbce8
+              slots:
+                - slotId: main
+                  element:
+                    field:
+                      fieldReference: Field.workflow_conversationLinks
+          actions: []
+        layout:
+          _hid: Layout.70866b7a6a08f4edbfecbce8
+          type: layout
+          bundle: Bundle.60225c7f7b6d3248e45a5f00
+          name: one_column
+          label: One Column
+          template: true
+          root:
+            id: root
+            layout: stack
+            gap: md
+            elements:
+              - slot:
+                  id: main
+        widgets: []
+      mode: triggerDevice
+      buttons:
+        - key: submit
+          label: Apply to all mails
+          submit: true
+        - key: cancel
+          label: Cancel
+          submit: false
+    inputs:
+      title: Link the conversation
+      description: The records every mail of this conversation links
+      initialValues:
+        links: '{{context(nodes:/union/list;)}}'
+  # Always a list, also when every record was removed in the form.
+  - id: chosen
+    nodeType: workflow/list/append
+    label: The chosen records
+    position:
+      x: 1500
+      'y': 0
+    config:
+      position: end
+      mode: insert
+      unique: true
+      dropEmpty: true
+    inputs:
+      list: '{{context(nodes:/ask/values/links;)}}'
+  - id: apply
+    nodeType: workflow/logic/forEach
+    label: Every mail
+    position:
+      x: 1800
+      'y': 0
+    width: 900
+    height: 400
+    inputs:
+      items: '{{context(nodes:/mails/items;)}}'
+  - id: openReceived
+    nodeType: workflow/logic/if
+    label: Received and open?
+    parent: apply
+    position:
+      x: 50
+      'y': 60
+    config:
+      conditions:
+        loop.item.mailDirection:
+          $eq: in
+        loop.item.mailAssignment:
+          $eq: open
+  - id: linkAndAssign
+    nodeType: workflow/data/update
+    label: Links + assigned
+    parent: apply
+    position:
+      x: 400
+      'y': 0
+    config:
+      bundle: email
+      entity: mail
+    inputs:
+      id: '{{context(loop:/item/_hid;)}}'
+      content:
+        mailLinks: '{{context(nodes:/chosen/list;)}}'
+        mailAssignment: assigned
+  - id: link
+    nodeType: workflow/data/update
+    label: Links
+    parent: apply
+    position:
+      x: 400
+      'y': 200
+    config:
+      bundle: email
+      entity: mail
+    inputs:
+      id: '{{context(loop:/item/_hid;)}}'
+      content:
+        mailLinks: '{{context(nodes:/chosen/list;)}}'
+edges:
+  - from: trigger
+    to: mails
+  - from: mails
+    to: collect
+  - from: collect
+    to: union
+  - from: union
+    to: ask
+  - from: ask
+    to: chosen
+  - from: chosen
+    to: apply
+  - from: openReceived
+    fromBranch: 'true'
+    to: linkAndAssign
+  - from: openReceived
+    fromBranch: 'false'
+    to: link

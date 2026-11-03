@@ -8,7 +8,7 @@ label: Send accounts
 tooltip: The SMTP accounts mails go out through
 icon: outbox
 parent: Menu.6adbdc511080fd044f084bb7
-weight: 4
+weight: 5
 action:
   _hid: Field_block_619f681c87672b759323153f_link.6ae1b23e8fa55408b21ba6a3
   link: View.6ae1b23dd37bd11eeaa907d6

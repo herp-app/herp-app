@@ -7,6 +7,8 @@ description: A conversation with its mails and the comments on it in one timelin
 defaultFieldDesign: boxWhenLabeled
 entity: Entity.6adbdc45649cce8592c296ca
 headerTitle: '{{context(contentValues:/threadSubject;defaultValue:-)}}'
+actions:
+  - Menu.6ae3a06e58e2ee957d79120d
 layouts:
   - layout: Layout.70866b7a6a08f4edbfecbce8
     slots:

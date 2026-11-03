@@ -1,6 +1,6 @@
-# The only thing a person sets on a mail is its assignment: headers, text, attachments and send
-# status are what was sent or received, written by the app and shown in the mail's display. An
-# instance adds its domain reference fields (customer, inquiry …) here.
+# What a person sets on a mail: its assignment and the records it is about (`mailLinks`, any entity).
+# Headers, text, attachments and send status are what was sent or received, written by the app and
+# shown in the mail's display.
 _hid: Form.6adbdc4f1201b91203c551dd
 type: form
 bundle: Bundle.6adbdc445f549b792fddbfa1
@@ -15,6 +15,10 @@ layouts:
         element:
           field:
             fieldReference: Field__enumeration.6adbdc4c9b8f7f2d697e4ac7
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__multiple.6ae2df16481005f5936749f5
       - slotId: right
         element:
           field:

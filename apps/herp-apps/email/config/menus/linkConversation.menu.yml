@@ -1,0 +1,15 @@
+# The conversation's action "Link records": starts workflowConversationLinks for the conversation.
+_hid: Menu.6ae3a06e58e2ee957d79120d
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: linkConversation
+label: Link records
+icon: join_inner
+tooltip: Link every mail of this conversation to records
+parent: Menu.6adbdc56b269f34cadb23c0d
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_workflow.6ae3a06eb9264dfc03d08b47
+  workflow:
+    workflow: Workflow.6ae3a06d10e07f1227c50931
+    trigger: conversation-links

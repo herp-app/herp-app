@@ -3,7 +3,7 @@ type: display
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailDisplay
 label: Mail
-description: One mail with its headers, text and attachments; also an entry in the conversation timeline
+description: One mail with its direction, headers, text and attachments (a timeline shows the compact "Mail in a timeline")
 defaultFieldDesign: boxWhenLabeled
 entity: Entity.6adbdc448db31f21662735a5
 headerTitle: '{{context(contentValues:/mailSubject;defaultValue:-)}}'
@@ -12,6 +12,24 @@ actions:
 layouts:
   - layout: Layout.70866b7a6a08f4edbfecbce8
     slots:
+      - slotId: main
+        element:
+          badge:
+            text: Received
+            color: blue
+            icon: call_received
+            wrapper: none
+        condition:
+          filter: '{"_hid":"","fields":{"mailDirection":{"$eq":"in"}}}'
+      - slotId: main
+        element:
+          badge:
+            text: Sent
+            color: green
+            icon: call_made
+            wrapper: none
+        condition:
+          filter: '{"_hid":"","fields":{"mailDirection":{"$eq":"out"}}}'
       - slotId: main
         element:
           field:
@@ -64,3 +82,7 @@ layouts:
         element:
           field:
             fieldReference: Field__enumeration.6adbdc4c9b8f7f2d697e4ac7
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__multiple.6ae2df16481005f5936749f5

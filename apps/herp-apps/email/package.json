@@ -39,6 +39,7 @@
         "herp-connect": "workspace:*",
         "herp-types": "workspace:*",
         "herp-widget": "workspace:*",
+        "email-reply-parser": "2.3.9",
         "imapflow": "2.4.2",
         "mailparser": "3.9.39",
         "nodemailer": "^10.0.16",

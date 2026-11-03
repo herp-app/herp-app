@@ -4,6 +4,7 @@ import { currentTenant } from "herp-connect";
 import { normalizeSubject } from "../mails/headers.js";
 import { imapKeyOf, imapPlace } from "../imap/imapKey.js";
 import { attachmentNames } from "./parseMail.js";
+import { ownText } from "./ownText.js";
 
 /**
  * @file Stores a mail read from a mailbox's server: once per mailbox, in the
@@ -22,6 +23,10 @@ import { attachmentNames } from "./parseMail.js";
  * References from the newest; the conversation is the parent's, else a new
  * one. A reply that came before its parent is linked when the parent arrives,
  * and its conversation is folded into the parent's.
+ *
+ * Body: only the mail's own text — the history it quotes is left out (ownText),
+ * the conversation holds those mails. The html part is not kept: herp shows the
+ * text, and the whole message stays on the mail server.
  */
 
 /** Where a mail lives on the server, and which way it went. */
@@ -146,8 +151,7 @@ export class MailIngest {
             mailDate: date,
             mailDirection: place.direction,
             mailMailbox: mailbox.hid,
-            mailText: cut(mail.text),
-            mailHtml: cut(mail.html),
+            mailText: cut(ownText(mail.text)),
             mailAttachmentNames: attachmentNames(mail.attachments),
             mailParent: copy?.parent ?? parent?.hid,
             mailThread: thread,

@@ -38,8 +38,13 @@ menu trigger → fetch (the record) → [ask user: mailPreview + edit texts] →
 4. Attachments are asset hids — a PDF the workflow created goes through **addAsset** first.
 
 This app reads no business data and knows nothing about offers or customers: the record arrives as a
-node input. A domain link on a mail (the inquiry it belongs to) is instance configuration — a field on
-`mail` and an update node after sendMail.
+node input. What a mail is about goes into its **Linked records** (`mailLinks`): a list of links to
+records of any entity — the app names none. An installation may narrow the entities in the field editor
+(the app never ships that choice, so an update keeps it) and fills the list with a workflow (Find
+references + the list nodes for incoming mail, an update node after sendMail) or by hand. A
+conversation's action **Link records** (workflow `workflowConversationLinks`) shows the links of all its
+mails, selected, and gives every mail exactly the list confirmed there; open received mails become
+`assigned`.
 
 **Sent once per node run, never lost.** The Message-ID comes from the node run's idempotency key, and
 the mail is stored before it goes out. A node that runs again after a runner reclaim finds its mail:
@@ -69,6 +74,12 @@ its `scopes` (`parent: '{{context(nodes:/<fetchParent>/content;)}}'`), and `curr
 - A folder seen for the first time (or renumbered by the server) is read back `initialDays` days, not
   to its beginning. Where reading stopped is the mailbox's **sync state** (shown on the mailbox page,
   with the last error); a failure also goes into herp's system log, once per cause.
+- **Only what the mail says.** A received mail keeps its own text — the answer and its signature —
+  without the history it quotes below (`>` lines, "Am … schrieb …:", "On … wrote:", Outlook's "Von: …
+  Gesendet: …" block; recognised by `email-reply-parser`). The conversation holds those mails anyway,
+  and herp stores less, also for what a workflow or an AI prompt reads on. The html part is not kept;
+  the whole message stays on the mail server. A reply written between quotes stays as it is; pictures
+  a mail program wrote into the text as data URIs (a signature logo) are left out too.
 - **Stored once.** A place on the server (mailbox, folder, UIDVALIDITY, UID) is unique on `mail`, so a
   sync that runs twice — a restart, or the second container of an app update — stores nothing twice.
   Within a mailbox the Message-ID is the mail: a mail herp sent and finds in the Sent folder only gets
@@ -77,6 +88,9 @@ its `scopes` (`parent: '{{context(nodes:/<fetchParent>/content;)}}'`), and `curr
   newest; its conversation is the parent's, else a new one. A reply that arrived before its parent is
   linked when the parent comes in, and its conversation is folded into the parent's.
 - Received mail is `open` for assignment; which customer or order it is about is a workflow's business.
+- **Conversations** lists the conversations newest first, each as a card with its subject and last
+  mail, and opens the picked one beside the list with its timeline (a list + detail view, herp 0.10);
+  the table of all conversations stays as the entry below it.
 
 ## Attachments
 

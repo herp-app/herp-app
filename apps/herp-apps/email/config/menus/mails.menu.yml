@@ -9,7 +9,7 @@ label: Mails
 tooltip: Every mail sent and received, newest first
 icon: mail
 parent: Menu.6adbdc511080fd044f084bb7
-weight: 3
+weight: 4
 action:
   _hid: Field_block_619f681c87672b759323153f_link.6adbdc577ddf43473535b1f5
   link: View.6adbdc5116800dd3172e9965

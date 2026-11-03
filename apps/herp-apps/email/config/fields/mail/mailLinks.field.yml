@@ -1,0 +1,26 @@
+# The records a mail is about — any entity of the installation (customer, inquiry, order …). The
+# app names none: without `references` the link takes a record of any entity, and an installation
+# narrows it in the field editor if it wants to (an app update never ships `references`, so that
+# choice survives). A workflow (e.g. with Find references and the list nodes) or a person sets it.
+---
+_hid: Field__multiple.6ae2df16481005f5936749f5
+type: field
+fieldType: multiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailLinks
+label: Linked records
+description: The records this mail is about
+optional: true
+index: true
+items: Field__referenceMultiple.6ae2df163c856894a469c58e
+defaultValue: []
+
+---
+_hid: Field__referenceMultiple.6ae2df163c856894a469c58e
+type: field
+fieldType: referenceMultiple
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailLink
+label: Record
+# Optional: a new, still empty row of the list is left out instead of refusing the save.
+optional: true

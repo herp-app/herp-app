@@ -1,0 +1,46 @@
+# A mail as an entry of a timeline (a conversation, or a record the mail links): who wrote it, which
+# way it went, its text and its attachments — nothing else. The entry itself already says that it
+# is a mail and when it came; no subject, no headers, no boxes. The sender is one line of text (name
+# and address); the chip says "Received" or "Sent", each shown only for its direction.
+_hid: Display.6ae304fbb9c96d3fc22ebcf1
+type: display
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailTimelineEntry
+label: Mail in a timeline
+description: A mail as an entry of a timeline — sender, direction, text and attachments
+defaultFieldDesign: none
+entity: Entity.6adbdc448db31f21662735a5
+layouts:
+  - layout: Layout.6ae30b94c7cc010aaeaed26e
+    slots:
+      - slotId: sender
+        element:
+          text:
+            body: '{{context(contentValues:/mailFromName;defaultValue:)}} <{{context(contentValues:/mailFrom;defaultValue:)}}>'
+            wrapper: none
+      - slotId: direction
+        element:
+          badge:
+            text: Received
+            color: blue
+            icon: call_received
+            wrapper: none
+        condition:
+          filter: '{"_hid":"","fields":{"mailDirection":{"$eq":"in"}}}'
+      - slotId: direction
+        element:
+          badge:
+            text: Sent
+            color: green
+            icon: call_made
+            wrapper: none
+        condition:
+          filter: '{"_hid":"","fields":{"mailDirection":{"$eq":"out"}}}'
+      - slotId: body
+        element:
+          field:
+            fieldReference: Field__string.6adbdc4b003cf857e48cde79
+      - slotId: body
+        element:
+          field:
+            fieldReference: Field__string.6ae1b2464dc6cac9574e04f9

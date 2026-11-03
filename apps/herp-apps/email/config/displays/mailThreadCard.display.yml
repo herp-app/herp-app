@@ -1,0 +1,21 @@
+# A conversation as one item of the Conversations list: its subject, then when its last mail came.
+# No boxes — the list item is the frame.
+_hid: Display.6ae2d45b169e01bff345f294
+type: display
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreadCard
+label: Conversation card
+description: A conversation as an item of the Conversations list, its subject and its last mail
+defaultFieldDesign: none
+entity: Entity.6adbdc45649cce8592c296ca
+layouts:
+  - layout: Layout.70866b7a6a08f4edbfecbce8
+    slots:
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__string.6adbdc4da1897e09b0ad5e66
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__date.6adbdc4d98548469b12b5955

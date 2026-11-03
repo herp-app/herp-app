@@ -16,7 +16,8 @@ import { FakeHerp } from "../testing/fakeHerp.js";
  * mail it answers, a herp-sent mail found in the Sent folder only learns its
  * place, a copy in another mailbox is a record of its own, a late parent
  * adopts its replies and folds their conversation into its own, a create the
- * unique key refuses counts as kept, and a very long body is cut. Under one
+ * unique key refuses counts as kept, a very long body is cut, and only the
+ * mail's own text is kept (no quoted history, no html part). Under one
  * Message-ID: another mail in the same inbox and a mail to oneself get records
  * of their own while a renumbered or herp-sent mail is only placed, copies read
  * at the same moment or left in two conversations by two processes end in one
@@ -132,7 +133,6 @@ describe("MailIngest.ingest", () => {
             mailDirection: "in",
             mailMailbox: sales.hid,
             mailText: "Hallo",
-            mailHtml: "<p>Hallo</p>",
             // The logo of the html is no file the sender attached.
             mailAttachmentNames: "Angebot A-1.pdf, Plan.dxf",
             mailThread: threads[0]!._hid,
@@ -143,6 +143,8 @@ describe("MailIngest.ingest", () => {
             mailImapKey: imapKeyOf(sales.hid, "INBOX", UIDVALIDITY, 7),
         });
         expect(mails[0]!.mailStatus).toBeUndefined();
+        // The html part is not kept: herp shows the text, the server keeps the message.
+        expect(mails[0]!.mailHtml).toBeUndefined();
         expect(mails[0]!.mailParent).toBeUndefined();
     });
 
@@ -371,13 +373,21 @@ describe("MailIngest.ingest", () => {
         const { herp, sales, ingest } = setup();
         const limit = 2_000_000;
 
-        await inTenant(() => ingest.ingest(inbox(sales, 7), parsed({ text: "x".repeat(limit + 1), html: `<p>${"y".repeat(limit)}</p>` })));
+        await inTenant(() => ingest.ingest(inbox(sales, 7), parsed({ text: "x".repeat(limit + 1) })));
         await inTenant(() => ingest.ingest(inbox(sales, 8), parsed({ messageId: "<p2@kunde.example>", text: "z".repeat(limit) })));
 
         const long = mailOf(herp, "<p1@kunde.example>", sales);
         expect(long.mailText).toBe(`${"x".repeat(limit)}\n[…]`);
-        expect(long.mailHtml).toBe(`<p>${"y".repeat(limit - 3)}\n[…]`);
         expect(String(mailOf(herp, "<p2@kunde.example>", sales).mailText)).toHaveLength(limit);
+    });
+
+    it("keeps the mail's own text and leaves the quoted history out", async () => {
+        const { herp, sales, ingest } = setup();
+        const text = "Passt so, bitte drucken.\n\nAm 28.10.2026 um 10:12 schrieb HIS Verkauf <verkauf@his-print.de>:\n> Ihr Angebot A-1";
+
+        await inTenant(() => ingest.ingest(inbox(sales, 7), parsed({ text })));
+
+        expect(mailOf(herp, "<p1@kunde.example>", sales).mailText).toBe("Passt so, bitte drucken.");
     });
 
     it("dates a mail without a Date header by the time it is read", async () => {
