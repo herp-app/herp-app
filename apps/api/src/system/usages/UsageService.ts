@@ -6,6 +6,14 @@ import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
 import FilterService from "../filters/FilterService.js";
 import { consoleError } from "../utils/helper.js";
+import { referenceMultipleAccepts } from "herp-types";
+
+/**
+ * @file The "used in" sites of a content type: every field path across the entity schemas that can
+ * hold a reference to it (references, referenceMultiple — one naming no type is a site for every
+ * content type —, assets, in lists and documents too, plus the dynamic document values), and the
+ * system-level count of the live records referencing one hid, which guards deletes.
+ */
 
 /** One place where content of a target type can be referenced: a field path
  *  on an entity. */
@@ -36,7 +44,8 @@ export const DYNAMIC_SCAN_LIMIT = 200;
 interface IFieldValuesLike {
     fieldType?: string;
     reference?: { type?: string };
-    references?: Array<{ type?: string }>;
+    /** Required by the field's own schema; unset or empty: any content entity. */
+    references?: Array<{ type: string }>;
 }
 
 /**
@@ -78,10 +87,10 @@ export function dynamicSiteMatches(values: unknown, site: IReferenceFieldSite, h
 /**
  * Generic "used in" lookup support: for a target content type, every field
  * path across the entity schemas that can hold a reference to it —
- * `reference`, `referenceMultiple`, `asset`, wrapped in `multiple` and/or
- * nested in `document`/`block` fields. References only ever live in these
- * fields, so querying exactly these (collection, path) sites is exhaustive
- * for STATICALLY typed schemas.
+ * `reference`, `referenceMultiple` (one naming no type: every content type),
+ * `asset`, wrapped in `multiple` and/or nested in `document`/`block` fields.
+ * References only ever live in these fields, so querying exactly these
+ * (collection, path) sites is exhaustive for STATICALLY typed schemas.
  *
  * `dynamicDocumentValues` fields are the exception: they store a flat object
  * of values whose schema is resolved at runtime from a referenced record, and
@@ -261,7 +270,7 @@ class UsageService {
         const path = [...parents, name].join(".");
         const fieldType = this._fieldTypeOf(field);
 
-        if (this._targetsOf(field).includes(targetType)) {
+        if (this._canTarget(field, targetType)) {
             add(path, field);
             return;
         }
@@ -279,7 +288,7 @@ class UsageService {
             if (!items) return;
             const itemsType = this._fieldTypeOf(items);
             // Array level is transparent for mongo dot paths — keep the path.
-            if (this._targetsOf(items).includes(targetType)) {
+            if (this._canTarget(items, targetType)) {
                 // Array of references — report the multiple field itself.
                 add(path, field);
             } else if (itemsType === "dynamicDocumentValues") {
@@ -307,18 +316,21 @@ class UsageService {
         return typeof candidate.getSubSchema === "function" ? candidate.getSubSchema() : undefined;
     }
 
-    /** The content types a field instance can point at. */
-    private _targetsOf(field: Field): string[] {
+    /**
+     * Whether a field instance can point at a record of `targetType`. A referenceMultiple naming no
+     * type accepts any content entity, so it is a site for every content type.
+     */
+    private _canTarget(field: Field, targetType: string): boolean {
         const values = field.values as IFieldValuesLike;
         switch (values.fieldType) {
             case "asset":
-                return [ASSET_TARGET];
+                return targetType === ASSET_TARGET;
             case "reference":
-                return values.reference?.type ? [values.reference.type] : [];
+                return values.reference?.type === targetType;
             case "referenceMultiple":
-                return (values.references ?? []).map((r) => r.type ?? "").filter(Boolean);
+                return referenceMultipleAccepts(values.references, targetType);
             default:
-                return [];
+                return false;
         }
     }
 }

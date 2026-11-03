@@ -4,6 +4,12 @@ import * as os from 'os';
 import * as yaml from 'js-yaml';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
 
+/**
+ * @file Tests of ConfigMigrationAdapter, the migration operations on the configuration ymls:
+ * bundles, entities, fields (created, docked, rewritten — a shorter or emptied list replacing the
+ * stored one), forms, views and the other configurations, and the change kind each operation
+ * reports before it runs.
+ */
 
 const TEST_BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
 const TEST_ENTITY_HID = 'Entity.bbbbbbbbbbbbbbbbbbbbbbbb';
@@ -360,6 +366,42 @@ describe('ConfigMigrationAdapter', () => {
                 bundle: 'masterdata',
                 bundleHid: TEST_BUNDLE_HID,
             })).toBe('unchanged');
+        });
+
+
+        // A field update writes its whole definition: a list narrowed in the field editor has to
+        // reach the yml shorter, or emptied, not merged into the stored one.
+        it('rewrites a standalone field with a shorter or an emptied list', async () => {
+            const linkHid = 'Field__referenceMultiple.dddddddddddddddddddddddd';
+            const linkPath = Path.join(tmpDir, 'masterdata', 'link.field.yml');
+            await createBundle(tmpDir, 'masterdata');
+            await writeYaml(linkPath, {
+                _hid: linkHid,
+                type: 'field',
+                fieldType: 'referenceMultiple',
+                bundle: TEST_BUNDLE_HID,
+                name: 'link',
+                label: 'Link',
+                references: [{ type: 'Content__crm__customers', path: 'name' }, { type: 'Content__sales__orders' }],
+            });
+            const params = (references: Array<{ type: string; path?: string }>) => ({
+                name: 'link',
+                bundle: 'masterdata',
+                bundleHid: TEST_BUNDLE_HID,
+                fieldType: 'referenceMultiple',
+                label: 'Link',
+                _hid: linkHid,
+                references,
+            });
+
+            expect(await adapter.changeKind('ensureField', params([{ type: 'Content__sales__orders' }]))).toBe('update');
+            await adapter.ensureField(params([{ type: 'Content__sales__orders' }]));
+            expect(readYaml<{ references?: unknown }>(linkPath).references).toEqual([{ type: 'Content__sales__orders' }]);
+
+            expect(await adapter.changeKind('ensureField', params([]))).toBe('update');
+            await adapter.ensureField(params([]));
+            expect(readYaml<{ references?: unknown }>(linkPath).references).toEqual([]);
+            expect(await adapter.changeKind('ensureField', params([]))).toBe('unchanged');
         });
 
 
