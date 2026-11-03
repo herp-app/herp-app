@@ -14,7 +14,13 @@ import FieldNumber from "../fields/fields/FieldNumber.js";
 import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import { kanbanSchema } from "./types/ViewKanban.js";
 import { cardListSchema } from "./types/ViewCardList.js";
+import { listDetailSchema } from "./types/ViewListDetail.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+
+/**
+ * @file The schema of a view configuration: the view type block (table, kanban, card list, list +
+ * detail), entity, actions, default filter / sort / limit, predefined filters and field design.
+ */
 
 /**
  * A Schema that handles Views
@@ -52,6 +58,7 @@ export default class ViewSchema extends Schema {
                 table: tableSchema,
                 kanban: kanbanSchema,
                 cardList: cardListSchema,
+                listDetail: listDetailSchema,
             }
         }));
 

@@ -20,6 +20,12 @@ import type { ViewTypeKind } from './ViewTypeTilePreview';
 import { appendKanbanFieldsToEntity, buildKanbanFields } from './kanbanFieldFactory';
 
 /**
+ * @file The view designer's two panes: the live preview (or the view type tiles while no type is
+ * picked) and the sidebar, with the local edit state of the view, the view type seeds (table,
+ * kanban, card list, list and detail) and the save modal.
+ */
+
+/**
  * Two-pane View Designer. Left = live preview of the runtime `<View>`,
  * right = sidebar with viewType selector + block-settings switches +
  * actions + metadata drilldown.
@@ -126,7 +132,9 @@ export function ViewDesignerInner({
             ? 'kanban'
             : editedView.viewType?.cardList
                 ? 'cardList'
-                : undefined;
+                : editedView.viewType?.listDetail
+                    ? 'listDetail'
+                    : undefined;
 
     // Picking a viewType from the tile chooser. For kanban we always
     // create two new entity fields (enum + number) — power users can
@@ -149,6 +157,21 @@ export function ViewDesignerInner({
                         columnsCount: 4,
                         settings: {},
                     } as unknown as IView['viewType']['cardList'],
+                },
+            });
+            return;
+        }
+        if (kind === 'listDetail') {
+            // Like cardList, no entity fields: the list items render through a
+            // Display and the pane through the detail action (or the entity's
+            // default display), both picked in the sidebar. Cast through
+            // unknown so the IView type accepts the in-flight shape with the
+            // Display ref still empty.
+            setVariantEdits({
+                viewType: {
+                    listDetail: {
+                        settings: {},
+                    } as unknown as IView['viewType']['listDetail'],
                 },
             });
             return;
@@ -248,6 +271,7 @@ export function ViewDesignerInner({
             if (nextVT.table) nextVT.table = { ...nextVT.table, settings: next };
             if (nextVT.kanban) nextVT.kanban = { ...nextVT.kanban, settings: next };
             if (nextVT.cardList) nextVT.cardList = { ...nextVT.cardList, settings: next };
+            if (nextVT.listDetail) nextVT.listDetail = { ...nextVT.listDetail, settings: next };
             return { ...prev, viewType: nextVT };
         });
     }, [editedView.viewType]);

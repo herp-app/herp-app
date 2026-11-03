@@ -27,6 +27,12 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
 import Schema from '../../schemas/Schema.js';
 import type { Hid } from "herp-types";
 
+/**
+ * @file The block field: a value holds exactly one of the configured variants (a view type, a menu
+ * action arm), validated and built by that variant's fields; a variant picked without any value yet
+ * stays picked.
+ */
+
 export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
     bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
@@ -260,6 +266,12 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                 this._fields.fields[blockKey].validate(validationOptions, value[blockKey], this.defaultValue);
     
                 output = this._getBranchSchema(blockKey).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
+                // A variant picked before any of its options is set (a view type without its display
+                // yet) stays picked: built empty, it would drop out, and the choice with it.
+                const picked = value[blockKey as keyof typeof value];
+                if ((output as Record<string, unknown>)[blockKey] === undefined && picked && typeof picked === "object" && !Array.isArray(picked)) {
+                    output = { ...output, [blockKey]: {} };
+                }
             }
 
         }

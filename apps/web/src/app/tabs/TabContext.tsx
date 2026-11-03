@@ -7,6 +7,12 @@ import produce from "immer";
 import { saveTabState, loadTabState, getDefaultTabState } from "./tabLocalStorage";
 import { randomUuid } from "herp-types/utils";
 
+/**
+ * @file Tab state: tabs with their navigation stacks and back history, split panels, the reducer
+ * (navigate, back, promote to edit, open, close, move, set label / record / breadcrumb, panel
+ * actions), its localStorage persistence, the tab id context and the per-tab will-navigate hooks.
+ */
+
 // --- Helpers ---
 
 function getActivePanel(state: ITabState): ISplitPanel | undefined {
@@ -318,6 +324,18 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 const tab = draft.tabs.find(t => t.id === action.tabId);
                 if (tab) {
                     tab.label = action.label;
+                }
+                break;
+            }
+
+            case "TAB_SET_CONTENT_ID": {
+                const tab = draft.tabs.find(t => t.id === action.tabId);
+                const top = tab?.navStack[tab.navStack.length - 1];
+                if (!top || top.menuHid !== action.menuHid) break;
+                if (action.contentId) {
+                    top.contentId = action.contentId;
+                } else {
+                    delete top.contentId;
                 }
                 break;
             }

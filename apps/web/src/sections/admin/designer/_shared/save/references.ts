@@ -1,5 +1,5 @@
 /**
- * Resource types saved by DesignerSave, the cross-resource reference graph,
+ * @file Resource types saved by DesignerSave, the cross-resource reference graph,
  * and the save order. Co-locating these keeps them consistent: the order must
  * be a valid topological sort of REFERENCES (referenced types saved first).
  *
@@ -262,6 +262,12 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         // and optional per-card item actions.
         { path: 'viewType.cardList.display', refType: 'display', flatten: true },
         { path: 'viewType.cardList.itemActions[]', refType: 'menu', flatten: true },
+        // List-and-detail variant — the Display every list item is drawn
+        // with, the menu that opens the selected record in the pane, and
+        // optional per-item actions.
+        { path: 'viewType.listDetail.display', refType: 'display', flatten: true },
+        { path: 'viewType.listDetail.detailAction', refType: 'menu', flatten: true },
+        { path: 'viewType.listDetail.itemActions[]', refType: 'menu', flatten: true },
         // View-level toolbar actions.
         { path: 'actions[]', refType: 'menu', flatten: true },
     ],

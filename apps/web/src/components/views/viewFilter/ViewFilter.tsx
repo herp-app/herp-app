@@ -15,6 +15,11 @@ import {
 import useConfiguration from "../../../utils/useConfiguration";
 import { getHid } from "../../../utils/helper";
 
+/**
+ * @file The filter bar of a view: free-text search, the filter builder, saved and predefined
+ * filters, and the host's add-ons (sort, selection, pagination); it wraps in a narrow column.
+ */
+
 type Props = {
     filterSchema: IFilter;
     filterAddons?: React.ReactNode;
@@ -178,10 +183,13 @@ export default function ViewFilter(props: Props) {
 
     return <Box>
 
+        {/* Wraps in a narrow column (a list beside its detail pane) instead of overflowing it. */}
         <Box
             sx={{
                 display: "flex",
+                flexWrap: "wrap",
                 gap: 2,
+                rowGap: 1,
             }}
         >
             {!disableFilter && <TextField
@@ -191,7 +199,7 @@ export default function ViewFilter(props: Props) {
                 onChange={onSearchChange}
                 sx={{
                     width: "40%",
-                    minWidth: "350px",
+                    minWidth: "min(350px, 100%)",
                 }}
                 InputProps={{
                     startAdornment: <InputAdornment position="start"><Search /> </InputAdornment>,

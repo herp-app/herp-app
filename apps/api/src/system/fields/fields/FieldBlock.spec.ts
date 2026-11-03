@@ -5,6 +5,12 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldBlock from './FieldBlock.js';
 import type { IFieldBlock } from './FieldBlock.js';
 
+/**
+ * @file Tests of FieldBlock: one variant per value, defaults, optional and update semantics,
+ * protected and forbidden fields, a variant picked without values, and blocks holding documents
+ * with references.
+ */
+
 describe('FieldBlock Tests', () => {
     const fieldConfiguration: IFieldBlock = {
         label: 'Test Field',
@@ -82,6 +88,22 @@ describe('FieldBlock Tests', () => {
         const valid = field.validate({validationMode: ValidationMode.create});
 
         expect(valid).toStrictEqual(defaultValue);
+    });
+
+    it('keeps a variant picked without values', async () => {
+        const field = new FieldBlock({
+            ...fieldConfiguration,
+            optional: true,
+            fields: {
+                ...fieldConfiguration.fields,
+                card: ConfigurationGenerator.fields.fieldDocument({
+                    settings: { ...ConfigurationGenerator.fields.fieldDocument({ hidden: { ...ConfigurationGenerator.fields.fieldBoolean(), optional: true } }), optional: true },
+                }),
+            },
+        } as IFieldBlock);
+        const valid = field.validate({validationMode: ValidationMode.update}, { card: { settings: {} } } as unknown as IValues);
+
+        expect(valid).toStrictEqual({ card: {} });
     });
 
     it('should throw error on invalid data', async () => {

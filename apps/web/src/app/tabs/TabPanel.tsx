@@ -3,7 +3,7 @@ import { Box, styled } from "@mui/material";
 import TabBar from "./TabBar";
 import { useSetAtom } from "jotai";
 import { tabAtom, useActiveTabForPanel, useTabsForPanel, TabIdProvider } from "./TabContext";
-import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
+import { getTabAction, getTabContentId, getTabMenuHid, getTabContextContentId } from "./ITab";
 import { DataContextProvider, useDataContextSet, useDataContext, useDataContextClear } from "../dataContext/DataContext";
 import { resolveContextDetailed } from "../dataContext/useDataContextResolver";
 import Routing from "../Routing";
@@ -15,6 +15,12 @@ import { SectionPortalProvider } from "../../ui/section/SectionPortalContext";
 import { useAtomValue } from "jotai";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { useT } from "../../components/translation/Translation";
+
+/**
+ * @file One split panel: its tab bar, the content of every tab (kept mounted, hidden when inactive)
+ * with the tab's own data context — action and record of the current entry, not the record a list +
+ * detail view shows beside its list — the tab label resolver and the panel's portal target.
+ */
 
 type Props = {
     panelId: string;
@@ -43,7 +49,7 @@ function TabContentBridge({ tab }: { tab: ITab }) {
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
     const clearContentId = useDataContextClear("contentId");
     const action = getTabAction(tab);
-    const contentId = getTabContentId(tab);
+    const contentId = getTabContextContentId(tab);
 
     useEffect(() => {
         setAction(structuredClone(action));
@@ -158,7 +164,7 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
  */
 function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: boolean; portalContainer: HTMLElement | null }) {
     const action = getTabAction(tab);
-    const contentId = getTabContentId(tab);
+    const contentId = getTabContextContentId(tab);
 
     // Schema for the `contentId` context so the pill picker has a leaf to
     // insert. Without it, `eachFieldDeep` walks an empty object and the
