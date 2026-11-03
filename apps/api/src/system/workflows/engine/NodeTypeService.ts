@@ -21,6 +21,7 @@ import { NavigateUserNode } from "./nodes/NavigateUserNode.js";
 import { EndWorkflowNode } from "./nodes/EndWorkflowNode.js";
 import { ShowMessageNode } from "./nodes/ShowMessageNode.js";
 import { SearchContentNode } from "./nodes/SearchContentNode.js";
+import { FindReferencesNode } from "./nodes/FindReferencesNode.js";
 import { CommentNode } from "./nodes/CommentNode.js";
 import { AskUserInputNode } from "./nodes/AskUserInputNode.js";
 import { ShowInformationNode } from "./nodes/ShowInformationNode.js";
@@ -41,10 +42,10 @@ import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
 
 /**
  * @file Registry of workflow node types: the core types (triggers incl. the mobile and scan
- * triggers, data nodes incl. the user-task nodes ask user input, show information, scan code,
- * capture photo and scan document, flow and utility nodes) register at init, apps add theirs
- * through the same `register()` call; the designer reads their descriptors via
- * `GET /api/workflows/nodeTypes`.
+ * triggers, data nodes incl. find references and the user-task nodes ask user input, show
+ * information, scan code, capture photo and scan document, flow and utility nodes) register at
+ * init, apps add theirs through the same `register()` call; the designer reads their descriptors
+ * via `GET /api/workflows/nodeTypes`.
  */
 
 /**
@@ -84,6 +85,7 @@ class NodeTypeService {
             new FetchNode(),
             new FetchListNode(),
             new SearchContentNode(),
+            new FindReferencesNode(),
             new CreateContentNode(),
             new CloneContentNode(),
             new UpdateContentNode(),

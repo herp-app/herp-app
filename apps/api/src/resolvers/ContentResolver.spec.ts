@@ -15,8 +15,15 @@ import type { IValues } from "../system/fields/BaseCollection.js";
 import InMemorySearchAdapter from "../adapters/search/InMemorySearchAdapter.js";
 import { setSearchEngine } from "../system/search/SearchEngineFactory.js";
 import IndexerService from "../system/search/IndexerService.js";
+import SearchService from "../system/search/SearchService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import type EventLog from "../system/eventLogs/EventLog.js";
+
+/**
+ * @file Tests of ContentResolver: permission-checked reading, creating, updating and deleting of
+ * content, and the search across types — permission and tenant scoping, per-type mode and the
+ * free-text options, whose search-on paths are limited to what the viewer may read.
+ */
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 
@@ -822,6 +829,40 @@ describe("Test ContentResolver", () => {
             // The disallow filter (text === "World") is reversed into the read-filter,
             // so the "World" document is excluded.
             expect(result.hits.map(h => h._hid).sort()).toEqual(["Content__foo__foo.1", "Content__foo__foo.3"]);
+        });
+
+        it("matches the free text only in the searchOn paths the viewer may read", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content__foo", ["all"]),
+            ]));
+            const search = jest.spyOn(SearchService.getInstance(), "search");
+            // The roles of a nested user are kept from a viewer who does not manage identities.
+            const result = await ContentResolver.getInstance().search({ user, types: ["foo/foo"], q: "World", searchOn: ["text", "createdBy.roles"] });
+            expect(search.mock.calls[0][1].searchOn).toEqual(["text"]);
+            expect(result.hits.map(h => h._hid)).toEqual(["Content__foo__foo.2"]);
+            search.mockRestore();
+        });
+
+        it("answers empty without searching when every searchOn path is left out", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content__foo", ["all"]),
+            ]));
+            const search = jest.spyOn(SearchService.getInstance(), "search");
+            const result = await ContentResolver.getInstance().search({ user, types: ["foo/foo"], q: "World", searchOn: ["createdBy.roles"], page: 2 });
+            expect(result).toEqual({ hits: [], total: 0, page: 2 });
+            expect(search).not.toHaveBeenCalled();
+            search.mockRestore();
+        });
+
+        it("forwards matchAllWords, minScore and withScore", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            const resolver = ContentResolver.getInstance();
+            const scored = await resolver.search({ user, types: ["foo/foo"], q: "world nothing", withScore: true });
+            expect(scored.hits).toEqual([{ _hid: "Content__foo__foo.2", _type: "foo__foo", _score: 0.5 }]);
+            expect((await resolver.search({ user, types: ["foo/foo"], q: "world nothing", matchAllWords: true })).total).toBe(0);
+            expect((await resolver.search({ user, types: ["foo/foo"], q: "world nothing", minScore: 0.6 })).total).toBe(0);
         });
     });
 

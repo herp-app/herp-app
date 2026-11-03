@@ -10,7 +10,9 @@ import type { IFilter } from "./Filter.js";
 /**
  * @file Tests of FilterSchema: the filter schema derived from a content schema, building filters
  * with `$not`, nested `$or` / `$and`, `$regex` + `$options`, the `_hid` identity, empty `$in`
- * sets and dynamic values paths, and running built filters on mingo like the in-memory lists do.
+ * sets and dynamic values paths, which paths a filter accepts, conditions on a referenceMultiple
+ * and on lists of them (any content type when none is listed), and running built filters on mingo
+ * like the in-memory lists do.
  */
 
 describe("Testing FilterSchema", () => {
@@ -232,6 +234,46 @@ describe("Testing FilterSchema", () => {
     });
 
 
+    // A referenceMultiple naming no type takes any content record, and a list of them (the shape of
+    // a generic "links" field) is filtered by its items. The build keeps hid strings; the storage
+    // adapter compares them with the stored `_objectId`, the in-memory lists with the stored hids.
+    it("builds conditions on a referenceMultiple and on a list of them, naming no type, for mingo too", async () => {
+        jest.spyOn(globalThis, "structuredClone").mockImplementation((value) => _.cloneDeep(value));
+        try {
+            const bundle = "Bundle.60225c7f7b6d3248e45a5f00";
+            const anyRecord = { type: "field" as const, bundle, fieldType: "referenceMultiple" as const, name: "link", label: "Link", optional: true };
+            const schema = new Schema("Content__mail__mails").load({
+                link: anyRecord,
+                links: { ...ConfigurationGenerator.fields.fieldMultiple(anyRecord), optional: true },
+                customerOnly: { ...anyRecord, references: [{ type: "Content__crm__customers" }] },
+            });
+            const filterSchema = new FilterSchema(schema);
+            const customer = "Content__crm__customers.000000000000000000000001";
+            const order = "Content__sales__orders.000000000000000000000002";
+            const fields = (built: Record<string, unknown>) => filterSchema.build({ fields: built } as IFilter).cloneValues().fields;
+
+            expect(fields({ links: { $eq: customer }, link: { $in: [order] } })).toEqual({ links: { $eq: customer }, link: { $in: [order] } });
+            expect(fields({ links: { $not: { $in: [customer, order] } }, link: { $exists: true } }))
+                .toEqual({ links: { $not: { $in: [customer, order] } }, link: { $exists: true } });
+            expect(fields({ $or: [{ links: { $ne: order } }, { customerOnly: { $eq: customer } }] }))
+                .toEqual({ $or: [{ links: { $ne: order } }, { customerOnly: { $eq: customer } }] });
+            // A field naming types still refuses the others.
+            expect(() => fields({ customerOnly: { $eq: order } })).toThrow();
+
+            const docs = [
+                { _hid: "Content__mail__mails.000000000000000000000011", title: "A", links: [customer, order] },
+                { _hid: "Content__mail__mails.000000000000000000000012", title: "B", links: [order] },
+                { _hid: "Content__mail__mails.000000000000000000000013", title: "C" },
+            ];
+            const titles = (built: Record<string, unknown>) => new Query(fields(built)).find<{ title: string }>(docs).all().map((doc) => doc.title);
+            expect(titles({ links: { $eq: customer } })).toEqual(["A"]);
+            expect(titles({ links: { $in: [customer, order] } })).toEqual(["A", "B"]);
+            expect(titles({ links: { $ne: customer } })).toEqual(["B", "C"]);
+        } finally {
+            jest.restoreAllMocks();
+        }
+    });
+
     describe("dynamic values paths", () => {
 
         const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -309,6 +351,17 @@ describe("Testing FilterSchema", () => {
 
             expect(built.fields).not.toHaveProperty(["somethingElse.color"]);
             expect(built.fields).toHaveProperty(["variationValues.color"]);
+        });
+
+        it("tells the paths it accepts from those it would drop", () => {
+            const filterSchema = new FilterSchema(schemaWithValues());
+
+            expect(filterSchema.isKnownPath("title")).toBe(true);
+            expect(filterSchema.isKnownPath("_hid")).toBe(true);
+            expect(filterSchema.isKnownPath("variationValues.color")).toBe(true);
+            expect(filterSchema.isKnownPath("titel")).toBe(false);
+            expect(filterSchema.isKnownPath("somethingElse.color")).toBe(false);
+            expect(filterSchema.isKnownPath("variationValues")).toBe(true);
         });
     });
 

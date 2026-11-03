@@ -1,6 +1,12 @@
 import type { IFilter } from "herp-types";
 
 /**
+ * @file The engine-neutral search port: index schema, query, hit and result shapes and the
+ * {@link SearchEngine} contract both adapters implement. A query may restrict the free text to
+ * attribute paths, require every query word, and ask for each hit's relevance score (0..1).
+ */
+
+/**
  * Index definition the engine needs to set up an index: which attributes are
  * full-text searchable, filterable and sortable. Attribute names may be nested
  * paths (dot notation, e.g. `customer.name`) when reference subdocs are inlined.
@@ -37,6 +43,14 @@ export interface SearchQuery {
     highlight?: string[];
     /** Attribute paths to compute facet counts for. */
     facets?: string[];
+    /** Attribute paths (leaf paths) the free text is matched in; every searchable attribute when absent. */
+    searchOn?: string[];
+    /** Every query word must match; by default the engine drops trailing words until something matches. */
+    matchAllWords?: boolean;
+    /** Hits whose relevance (0..1) is below this are left out. */
+    minScore?: number;
+    /** Return each hit's relevance (0..1) as {@link SearchHit._score}. */
+    withScore?: boolean;
 }
 
 export interface SearchHit {
@@ -44,6 +58,8 @@ export interface SearchHit {
     _type: string;
     _highlight?: Record<string, string>;
     _facetSnippets?: Record<string, string>;
+    /** Relevance of the hit, 0..1 — only when the query asked for it ({@link SearchQuery.withScore}). */
+    _score?: number;
 }
 
 export interface SearchResult {
@@ -87,6 +103,8 @@ export interface SearchDocument {
 export interface SearchTarget {
     index: string;
     filter?: IFilter;
+    /** This index's own {@link SearchQuery.searchOn}; takes the place of the query's when given. */
+    searchOn?: string[];
 }
 
 export interface SearchEngine {

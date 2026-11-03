@@ -1,12 +1,21 @@
-import type { IFilter } from "herp-types";
-import type { SearchHit, SearchResult, SearchSort } from "./SearchEngine.js";
+import _ from "lodash";
+import type { IFilter, ISchemaSearchConfig } from "herp-types";
+import type { SearchHit, SearchResult, SearchSort, SearchTarget } from "./SearchEngine.js";
 import { getSearchEngine } from "./SearchEngineFactory.js";
-import { dateFieldPaths, indexNameFor, rewriteDateRangeFilters, searchTypeFor } from "./searchDocument.js";
+import { COMPACT_SUFFIX, dateFieldPaths, exactPaths, indexNameFor, rewriteDateRangeFilters, searchTypeFor } from "./searchDocument.js";
 import { UnsupportedSearchFilterError } from "../../adapters/search/MeilisearchAdapter.js";
 import { consoleError } from "../utils/helper.js";
 import ContentService from "../content/ContentService.js";
+import EntityService from "../entities/EntityService.js";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 import IndexerService from "./IndexerService.js";
+
+/**
+ * @file Runs a content search across one or more types on the search engine: each type with its
+ * own permission filter, one federated page or per-type queries, merged into one result. Free
+ * text restricted to paths ({@link SearchCommonQuery.searchOn}) also covers the compact twin of
+ * every exact path of a type, so an identifier typed without separators still matches.
+ */
 
 /** One content type to search, with its already-resolved (permission) filter. */
 export interface SearchTypeQuery {
@@ -23,6 +32,17 @@ export interface SearchCommonQuery {
     limit?: number;
     highlight?: string[];
     facets?: string[];
+    /**
+     * Attribute paths the free text is matched in; every searchable attribute when absent. Per
+     * type, an exact path also searches its compact twin (`<path>__compact`).
+     */
+    searchOn?: string[];
+    /** Every query word must match; by default the engine drops trailing words until something matches. */
+    matchAllWords?: boolean;
+    /** Hits whose relevance (0..1) is below this are left out. */
+    minScore?: number;
+    /** Return each hit's relevance (0..1) as {@link SearchHit._score}. */
+    withScore?: boolean;
     /**
      * Per-type mode: query every type on its own with this page size instead of
      * one federated, relevance-ranked page. The hits are interleaved by type so
@@ -85,9 +105,24 @@ export default class SearchService {
         }
 
         const engine = getSearchEngine();
-        const targets = searchable.map((type) => ({ index: indexNameFor(type.bundle, type.entity), filter: this._rewriteFilter(type) }));
+        const targets = searchable.map((type): SearchTarget => ({
+            index: indexNameFor(type.bundle, type.entity),
+            filter: this._rewriteFilter(type),
+            ...(common.searchOn ? { searchOn: this._searchOnFor(type, common.searchOn) } : {}),
+        }));
         try {
-            return await engine.multiSearch(targets, { q: common.q, sort: common.sort, page, limit: common.limit, highlight: common.highlight, facets: common.facets });
+            return await engine.multiSearch(targets, {
+                q: common.q,
+                sort: common.sort,
+                page,
+                limit: common.limit,
+                highlight: common.highlight,
+                facets: common.facets,
+                searchOn: common.searchOn,
+                matchAllWords: common.matchAllWords,
+                minScore: common.minScore,
+                withScore: common.withScore,
+            });
         } catch (error) {
             if (error instanceof UnsupportedSearchFilterError) {
                 throw error;
@@ -110,7 +145,11 @@ export default class SearchService {
     private async _searchType(type: SearchTypeQuery, common: SearchCommonQuery): Promise<SearchResult> {
         const engine = getSearchEngine();
         try {
-            return await engine.search(indexNameFor(type.bundle, type.entity), { ...common, filter: this._rewriteFilter(type) });
+            return await engine.search(indexNameFor(type.bundle, type.entity), {
+                ...common,
+                filter: this._rewriteFilter(type),
+                searchOn: this._searchOnFor(type, common.searchOn),
+            });
         } catch (error) {
             // A filter the engine can't express is a client error — surface it.
             if (error instanceof UnsupportedSearchFilterError) {
@@ -146,6 +185,25 @@ export default class SearchService {
             readableOnUi: false,
             details: error instanceof Error ? error.stack : undefined,
         });
+    }
+
+    /**
+     * The type's free-text paths: `searchOn` plus, after every exact path of the type's search
+     * config, its compact twin — exact identifiers are split at their separators in the main
+     * attribute, the twin matches `A2644001` against `A-2644001` (see COMPACT_SUFFIX).
+     */
+    private _searchOnFor(type: SearchTypeQuery, searchOn: string[] | undefined): string[] | undefined {
+        if (!searchOn) {
+            return undefined;
+        }
+        let exact: Set<string>;
+        try {
+            const search = EntityService.getInstance().getEntityByName(type.bundle, type.entity)?.values.search as ISchemaSearchConfig | undefined;
+            exact = new Set(exactPaths(search));
+        } catch {
+            return searchOn;
+        }
+        return _.uniq(searchOn.flatMap((path) => (exact.has(path) ? [path, path + COMPACT_SUFFIX] : [path])));
     }
 
     /**

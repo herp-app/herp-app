@@ -752,6 +752,11 @@ class ContentResolver {
      * skipped (`hasAccess()` gate); its read-filter (`getFilter()`) plus — for tenant-scoped
      * entities — the tenant filter are merged with the caller filter into that type's query.
      * No denormalized `_acl`, so permission changes take effect immediately.
+     *
+     * The free text can be restricted to attribute paths (`searchOn`, only those the viewer may
+     * read — a restriction that leaves none answers empty rather than searching everything),
+     * require every query word (`matchAllWords`), and return each hit's relevance (`withScore`,
+     * cut off by `minScore`).
      */
     public async search(args: {
         user: User;
@@ -767,6 +772,14 @@ class ContentResolver {
         facets?: Array<string>;
         /** Per-type page size: interleaved hits and a total per type instead of one ranked page (see SearchCommonQuery). */
         perType?: number;
+        /** Attribute paths (leaf paths) the free text is matched in; every searchable attribute when absent. */
+        searchOn?: Array<string>;
+        /** Every query word must match; by default the engine drops trailing words until something matches. */
+        matchAllWords?: boolean;
+        /** Hits whose relevance (0..1) is below this are left out. */
+        minScore?: number;
+        /** Return each hit's relevance (0..1) as `_score`. */
+        withScore?: boolean;
     }): Promise<SearchResult & { displays?: Record<string, string> }> {
         const roles = await args.user.getRoles();
         const viewer = viewerOf(args.user, roles);
@@ -816,10 +829,16 @@ class ContentResolver {
         }
 
         // A highlight returns the indexed text of its path and a facet its values, so neither may
-        // reach a value the viewer cannot read; nor may the order (see `presentablePaths`).
+        // reach a value the viewer cannot read; nor may the order (see `presentablePaths`), nor the
+        // paths the free text is matched in (a hit would tell the field's value apart).
         const nestedHidden = nestedHiddenFieldNames(viewer, (type) => SchemaService.getInstance().getSchemaGeneric(type));
         const sortable = new Set(presentablePaths(args.sort?.map((entry) => entry.field), blocked, nestedHidden));
         const sort = args.sort?.filter((entry) => sortable.has(entry.field));
+        const searchOn = args.searchOn?.length ? presentablePaths(args.searchOn, blocked, nestedHidden) : undefined;
+        if (searchOn && searchOn.length === 0) {
+            // Every requested path was left out: never fall back to the unrestricted search.
+            return { hits: [], total: 0, page: args.page ?? 1 };
+        }
         const result = await SearchService.getInstance().search(typeQueries, {
             q: args.q,
             sort: sort?.length ? sort : undefined,
@@ -828,6 +847,11 @@ class ContentResolver {
             highlight: presentablePaths(args.highlight, blocked, nestedHidden),
             facets: presentablePaths(args.facets, blocked, nestedHidden),
             perType: args.perType,
+            searchOn,
+            matchAllWords: args.matchAllWords,
+            // The engine refuses a threshold outside 0..1 (and the failure would read as no hits).
+            minScore: args.minScore === undefined ? undefined : Math.min(1, Math.max(0, args.minScore)),
+            withScore: args.withScore,
         });
         return Object.keys(displays).length > 0 ? { ...result, displays } : result;
     }

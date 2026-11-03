@@ -1,6 +1,6 @@
 import _ from "lodash";
 import { Meilisearch, MeilisearchApiError } from "meilisearch";
-import type { Index, SearchParams } from "meilisearch";
+import type { Hit, SearchParams } from "meilisearch";
 import type { IFilter } from "herp-types";
 import type {
     SearchDocument,
@@ -11,6 +11,13 @@ import type {
     SearchHit,
     SearchTarget,
 } from "../../system/search/SearchEngine.js";
+
+/**
+ * @file The production search engine on Meilisearch: index settings from the herp index schema,
+ * the IFilter AST translated into a Meilisearch filter, single, multi-index and federated
+ * searches. The engine-neutral text options (search-on paths, all words, minimum score, score per
+ * hit) map onto Meilisearch's own search parameters.
+ */
 
 /** Document key Meilisearch uses as primary key. `_hid` cannot be used directly
  *  because it contains a `.`, which is not a valid Meilisearch document id. */
@@ -129,6 +136,21 @@ export function buildMeiliFilter(filter?: IFilter): string | undefined {
         return undefined;
     }
     return translateFields(filter.fields as Record<string, unknown>);
+}
+
+/**
+ * The free-text options of a query as Meilisearch search parameters, for a single search and for
+ * every query of a federated one alike: `searchOn` (the target's own, when it has one) restricts
+ * the attributes, `matchAllWords` keeps every query word required, `minScore` drops hits below
+ * the ranking score and `withScore` returns it.
+ */
+function textParams(query: SearchQuery, searchOn: string[] | undefined): SearchParams {
+    return {
+        ...(searchOn ? { attributesToSearchOn: searchOn } : {}),
+        ...(query.matchAllWords ? { matchingStrategy: "all" as const } : {}),
+        ...(query.minScore !== undefined ? { rankingScoreThreshold: query.minScore } : {}),
+        ...(query.withScore ? { showRankingScore: true } : {}),
+    };
 }
 
 function isMeiliCode(error: unknown, code: string): boolean {
@@ -254,11 +276,12 @@ export default class MeilisearchAdapter implements SearchEngine {
                 ? { attributesToHighlight: query.highlight, highlightPreTag: "<em>", highlightPostTag: "</em>" }
                 : {}),
             ...(query.facets?.length ? { facets: query.facets } : {}),
+            ...textParams(query, query.searchOn),
         };
 
         const res = await this._client.index(name).search(q ?? null, params);
         const result: SearchResult = {
-            hits: res.hits.map((hit) => this._toHit(hit, query.highlight)),
+            hits: res.hits.map((hit) => this._toHit(hit, query)),
             total: res.totalHits ?? res.estimatedTotalHits ?? res.hits.length,
             page,
         };
@@ -285,11 +308,12 @@ export default class MeilisearchAdapter implements SearchEngine {
                     ...(query.highlight?.length
                         ? { attributesToHighlight: query.highlight, highlightPreTag: "<em>", highlightPostTag: "</em>" }
                         : {}),
+                    ...textParams(query, target.searchOn ?? query.searchOn),
                 };
             }),
         });
         return {
-            hits: res.hits.map((hit) => this._toHit(hit, query.highlight)),
+            hits: res.hits.map((hit) => this._toHit(hit, query)),
             total: res.estimatedTotalHits ?? res.hits.length,
             page,
         };
@@ -314,10 +338,11 @@ export default class MeilisearchAdapter implements SearchEngine {
                 ...(query.highlight?.length
                     ? { attributesToHighlight: query.highlight, highlightPreTag: "<em>", highlightPostTag: "</em>" }
                     : {}),
+                ...textParams(query, query.searchOn),
             })),
         });
         return {
-            hits: res.hits.map((hit) => this._toHit(hit, query.highlight)),
+            hits: res.hits.map((hit) => this._toHit(hit, query)),
             total: res.estimatedTotalHits ?? res.hits.length,
             page,
         };
@@ -325,21 +350,32 @@ export default class MeilisearchAdapter implements SearchEngine {
 
     private _prepare(query: SearchQuery): { q?: string; filter?: string; sort?: string[] } {
         let q = query.q;
-        const fields = query.filter?.fields ? { ...query.filter.fields } : undefined;
-        if (fields && (fields as any).$text) {
-            const search = (fields as any).$text?.$search;
+        const fields: Record<string, unknown> | undefined = query.filter?.fields ? { ...query.filter.fields } : undefined;
+        if (fields?.$text) {
+            const search = (fields.$text as { $search?: unknown }).$search;
             if (typeof search === "string") {
                 q = [q, search].filter(Boolean).join(" ");
             }
-            delete (fields as any).$text;
+            delete fields.$text;
         }
-        const filter = fields ? buildMeiliFilter({ fields } as IFilter) : undefined;
+        const filter = fields ? buildMeiliFilter({ fields } as unknown as IFilter) : undefined;
         const sort = query.sort?.map((s) => `${s.field}:${s.dir}`);
         return { q, filter, sort };
     }
 
-    private _toHit(hit: Record<string, any>, highlightPaths?: string[]): SearchHit {
+    /**
+     * A Meilisearch hit as a {@link SearchHit}: identity, the requested highlights and — when the
+     * query asked for it — the ranking score (a federated hit may carry only its weighted score).
+     */
+    private _toHit(hit: Hit, query: SearchQuery): SearchHit {
+        const highlightPaths = query.highlight;
         const result: SearchHit = { _hid: hit._hid, _type: hit._type };
+        if (query.withScore) {
+            const score = hit._rankingScore ?? hit._federation?.weightedRankingScore;
+            if (typeof score === "number") {
+                result._score = score;
+            }
+        }
         if (highlightPaths?.length && hit._formatted) {
             const highlight: Record<string, string> = {};
             for (const path of highlightPaths) {

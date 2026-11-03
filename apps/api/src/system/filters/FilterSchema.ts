@@ -12,7 +12,8 @@ import _ from "lodash";
  * use, the `_hid` identity, nested `$or` / `$and` and the `$text` pseudo-field. Building a
  * request filter against it validates the conditions and converts their values like the fields
  * themselves (references to hids) — the storage adapter and the in-memory lists only accept
- * filters built here.
+ * filters built here. A condition on a path it does not know is dropped, so `isKnownPath` tells
+ * a caller with a configured path whether its condition would count.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -291,6 +292,17 @@ class FilterSchema extends Schema {
             added = true;
         }
         return added;
+    }
+
+    /**
+     * Whether `path` is a condition key this filter accepts: a field path of the content schema,
+     * `_hid`, or a path below a dynamic document values field. A key it does not accept is left out
+     * of the built filter without a word — which widens the filter — so code holding a configured
+     * path (not one a user just picked from the schema) asks here first.
+     */
+    public isKnownPath(path: string): boolean {
+        return this._fieldFilters[path] !== undefined
+            || this._dynamicValuePrefixes.some((prefix) => path.startsWith(`${prefix}.`));
     }
 
     build(data: IFilter, dataBeforeUpdate?: IFilter): Filter {
