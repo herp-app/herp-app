@@ -5,9 +5,10 @@ import type { IWorkflowTaskFileIntake } from "./utils/workflowTaskCapture.js";
 
 /**
  * @file Workflow wire contract shared by api, web and phone: the workflow document, node type
- * ids and descriptors, job and user-task wire shapes (including a task's file intake and uploaded
- * files), and the small tolerant readers of node configs (switch cases, task buttons, acknowledge
- * buttons and their branches, dialog size).
+ * ids (incl. the list nodes) and descriptors (incl. the palette sub-group), job and user-task
+ * wire shapes (including a task's file intake and uploaded files), and the small tolerant readers
+ * of node configs (switch cases, task buttons, acknowledge buttons and their branches, dialog
+ * size).
  */
 
 /**
@@ -130,6 +131,9 @@ export const WORKFLOW_NODE_TYPES = {
     scanCode: 'workflow/data/scanCode',
     capturePhoto: 'workflow/data/capturePhoto',
     scanDocument: 'workflow/data/scanDocument',
+    listNew: 'workflow/list/new',
+    listAppend: 'workflow/list/append',
+    listRemove: 'workflow/list/remove',
     if: 'workflow/logic/if',
     switch: 'workflow/logic/switch',
     forEach: 'workflow/logic/forEach',
@@ -210,6 +214,9 @@ export interface INodeTypeDescriptor {
      *  app name. */
     id: string;
     group: WorkflowNodeTypeGroup;
+    /** Collapsible heading inside the group in the designer palette (e.g.
+     *  "Lists"); absent = the node is listed directly under its group. */
+    subGroup?: string;
     label: string;
     description?: string;
     /** Material icon name. */
