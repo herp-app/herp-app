@@ -27,7 +27,7 @@ import ListService from '../../lists/ListService.js';
  * @file Safety net of the config type registry (BC plan, step 0): which hid prefixes the Resolver
  * dispatches today, to which owner service and getter (and to no other owner), with which "could
  * not be resolved" wording, that it caches the answer, that the plain prefix match ignores case (the Field__/Content__
- * families do not), and which config types are not
+ * families do not, and a bare Field prefix is unknown in every letter case), and which config types are not
  * linkable at all (Translation, List, Counter, AppInstance, AppSettings — G5, G6, G9, G10)
  * although some of them have a schema. Steps 1–2 route the Resolver through the registry first and
  * must leave all of this unchanged. B3b changed Timeline on purpose (Q1, G8): `resolve` still
@@ -39,7 +39,7 @@ import ListService from '../../lists/ListService.js';
  * lookup every time, and a primed instance is never answered. AppSettings is a BC the same way:
  * `getSchema('AppSettings')` answers AppSettingsSchema, `resolve` refuses its hid, `resolveServer`
  * asks AppService's on-demand lookup every time, and a primed settings document is never answered.
- * No config type prefix is left without a schema.
+ * No config type prefix is left without a schema, except the bare Field prefix: each Field__<fieldType> has one.
  */
 
 /** The first argument of every call a spy saw. */
@@ -171,6 +171,8 @@ const NOT_LINKABLE: Array<{ prefix: string; reason: string; owner?: () => CallLo
         owner: () => track(jest.spyOn(AppService.getInstance(), 'getAppSettingsByHid').mockImplementation(async (id) => fake(id))),
     },
     { prefix: 'Field', reason: 'a plain Field prefix: fields only ever carry Field__<fieldType>' },
+    { prefix: 'field', reason: 'a plain Field prefix in lower case: the family has no case-insensitive match' },
+    { prefix: 'FIELD', reason: 'a plain Field prefix in upper case: the family has no case-insensitive match' },
 ];
 
 /** Hid prefixes Resolver.getSchema answers with a schema of that name, and the ones it refuses. */
@@ -178,8 +180,8 @@ const SCHEMA_PREFIXES = [
     'Bundle', 'Entity', 'FieldWidgetType', 'FieldWidget', 'Layout', 'LayoutEmbedded', 'Form', 'View', 'Workflow', 'Menu', 'Persona',
     'App', 'Display', 'Dashboard', 'AssetType', 'Timeline', 'Translation', 'List', 'Counter', 'AppInstance', 'AppSettings',
 ];
-// Every config type prefix has a schema: an unknown prefix stands in for the refused ones.
-const NO_SCHEMA_PREFIXES = ['Gizmo'];
+// Every config type prefix but the bare Field has a schema: an unknown prefix stands in for the other refused ones.
+const NO_SCHEMA_PREFIXES = ['Gizmo', 'Field'];
 
 const HEX = '6ae0c058298a15a81837ace3';
 

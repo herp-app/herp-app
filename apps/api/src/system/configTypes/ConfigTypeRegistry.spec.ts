@@ -49,6 +49,7 @@ import PersonaService from '../personas/PersonaService.js';
 import TranslationService from '../translations/TranslationService.js';
 import ViewService from '../views/ViewService.js';
 import WorkflowConfigService from '../workflows/WorkflowConfigService.js';
+import SchemaService from '../schemas/SchemaService.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
@@ -61,10 +62,10 @@ import { reloadSlots } from './lifecycle.js';
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
  * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle and Entity; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
- * families included, and for the Resolver in any letter case), the migration actions it claims,
+ * families through their members only, plain prefixes for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c; a list of hid references item by item, as the form and
- * display builders map their actions), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, the
+ * display builders map their actions), lazy schema and runtime loading (a prefix family may have no schema of its own), linkable and cache per hid, resolution only of resolvable types, the
  * names holding state of a globally named type from its runtime (Counter's draws, BQ3b; a runtime without it throws), capture
  * entries in order, the DAO store of a dao type, and `resetForTests`
  * (a built-in type keeps the schema class it had loaded, a probe does not). The hid and type-name
@@ -83,6 +84,9 @@ const fieldFamily = defineConfigType({
         hooks: { ensure: async () => undefined, remove: async () => undefined, changeKind: async () => 'unchanged' },
     },
 });
+
+/** The same family without a schema of its own: each member has one. */
+const schemaLessFamily = defineConfigType({ ...fieldFamily, schema: undefined });
 
 const appDao = defineConfigType({
     info: configTypeInfo('app'), noun: 'app', nounCapitalized: 'App',
@@ -946,15 +950,22 @@ describe('ConfigTypeRegistry', () => {
         expect(() => registry.register(samePrefix)).toThrow('hid prefix "Timeline" is registered twice');
         const sameInAnotherCase = { ...viewDescriptor, type: 'feed', prefix: 'TIMELINE' } as IConfigTypeDescriptor;
         expect(() => registry.register(sameInAnotherCase)).toThrow('hid prefix "TIMELINE" is registered twice');
+        // A prefix family's bare prefix finds nothing, but it stays taken.
+        registry.resetForTests([fieldFamily]);
+        const familyPrefix = { ...viewDescriptor, type: 'feed', prefix: 'FIELD' } as IConfigTypeDescriptor;
+        expect(() => registry.register(familyPrefix)).toThrow('hid prefix "FIELD" is registered twice');
     });
 
-    it('finds a plain prefix in any letter case for the Resolver, a family member only as written', () => {
+    it('finds a plain prefix in any letter case for the Resolver, a family member only as written, a family\'s bare prefix in no letter case', () => {
         registry.resetForTests([timelineDescriptor, layoutEmbeddedDescriptor, fieldFamily]);
         expect(registry.byPrefixIgnoringCase(`Timeline.${HEX}`)).toBe(timelineDescriptor);
         expect(registry.byPrefixIgnoringCase(`timeline.${HEX}`)).toBe(timelineDescriptor);
         expect(registry.byPrefixIgnoringCase('LAYOUTEMBEDDED')).toBe(layoutEmbeddedDescriptor);
         expect(registry.byPrefixIgnoringCase(`Field__string.${HEX}`)).toBe(fieldFamily);
-        expect(registry.byPrefixIgnoringCase(`field.${HEX}`)).toBe(fieldFamily);
+        expect(registry.byPrefixIgnoringCase(`Field.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefixIgnoringCase(`field.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefixIgnoringCase(`FIELD.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefixIgnoringCase('field')).toBeUndefined();
         expect(registry.byPrefixIgnoringCase(`field__string.${HEX}`)).toBeUndefined();
         expect(registry.byPrefixIgnoringCase(`FIELD__string.${HEX}`)).toBeUndefined();
         expect(registry.byPrefix(`timeline.${HEX}`)).toBeUndefined();
@@ -963,31 +974,37 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.byPrefixIgnoringCase(`timeline.${HEX}`)).toBeUndefined();
     });
 
-    it('finds a type by name, by hid and by prefix — a prefix family by any member', () => {
+    it('finds a type by name, by hid and by prefix — a prefix family by any member, and never by its bare prefix', () => {
         registry.resetForTests([timelineDescriptor, layoutEmbeddedDescriptor, fieldFamily]);
         expect(registry.get('timeline')).toBe(timelineDescriptor);
         expect(registry.list()).toEqual([timelineDescriptor, layoutEmbeddedDescriptor, fieldFamily]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineDescriptor);
         expect(registry.byPrefix('LayoutEmbedded')).toBe(layoutEmbeddedDescriptor);
         expect(registry.byPrefix(`Field__string.${HEX}`)).toBe(fieldFamily);
-        expect(registry.byPrefix(`Field.${HEX}`)).toBe(fieldFamily);
+        expect(registry.get('field')).toBe(fieldFamily);
+        expect(registry.byPrefix('Field__')).toBe(fieldFamily);
+        expect(registry.byPrefix(`Field.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefix('Field')).toBeUndefined();
+        expect(registry.byPrefix(`field__string.${HEX}`)).toBeUndefined();
         expect(registry.byPrefix(`Timeline__x.${HEX}`)).toBeUndefined();
         expect(registry.byPrefix(`Layout.${HEX}`)).toBeUndefined();
         expect(registry.byPrefix('__x')).toBeUndefined();
     });
 
-    it('reads a hid prefix and its family as its former local helpers did (BH)', () => {
+    it('reads a hid prefix and its family as its former local helpers did (BH), a family by its members only', () => {
         registry.resetForTests([timelineDescriptor, layoutEmbeddedDescriptor, fieldFamily]);
+        const plain = registry.list().filter((descriptor) => !descriptor.prefixFamily);
         const byPrefix = new Map(registry.list().map((descriptor) => [descriptor.prefix, descriptor]));
-        const byLowerPrefix = new Map(registry.list().map((descriptor) => [descriptor.prefix.toLowerCase(), descriptor]));
-        // byPrefix / byPrefixIgnoringCase up to BQ3b: prefixOf by indexOf('.'), the family by indexOf('__').
+        const plainByPrefix = new Map(plain.map((descriptor) => [descriptor.prefix, descriptor]));
+        const byLowerPrefix = new Map(plain.map((descriptor) => [descriptor.prefix.toLowerCase(), descriptor]));
+        // byPrefix / byPrefixIgnoringCase up to BQ3b, with the exact match of a plain prefix only: prefixOf by indexOf('.'), the family by indexOf('__').
         const prefixBefore = (hidOrPrefix: string): string => {
             const dot = hidOrPrefix.indexOf('.');
             return dot < 0 ? hidOrPrefix : hidOrPrefix.slice(0, dot);
         };
         const before = (hidOrPrefix: string): IConfigTypeDescriptor | undefined => {
             const prefix = prefixBefore(hidOrPrefix);
-            const exact = byPrefix.get(prefix);
+            const exact = plainByPrefix.get(prefix);
             if (exact) {
                 return exact;
             }
@@ -1006,7 +1023,7 @@ describe('ConfigTypeRegistry', () => {
         const now = values.map((value) => [value, registry.byPrefix(value)?.type, registry.byPrefixIgnoringCase(value)?.type]);
         const then = values.map((value) => [value, before(value)?.type, (before(value) ?? byLowerPrefix.get(prefixBefore(value).toLowerCase()))?.type]);
         expect(now).toEqual(then);
-        expect(now.filter(([, exact]) => exact !== undefined).length).toBe(10);
+        expect(now.filter(([, exact]) => exact !== undefined).length).toBe(8);
     });
 
     it('names every config type through lodash as its former local helpers did (BH)', () => {
@@ -1119,6 +1136,34 @@ describe('ConfigTypeRegistry', () => {
         expect(await registry.resolve(`Timeline.${HEX}`)).toBeUndefined();
         expect(await registry.resolve(`View.${HEX}`)).toBeUndefined();
         expect(runtime).not.toHaveBeenCalled();
+    });
+
+    it('answers a prefix family by its members only: linkable, cache and the lookup', async () => {
+        const getById = jest.fn((hid: string): BaseCollection | undefined => (hid === `Field__string.${HEX}` ? ({ _hid: hid } as unknown as BaseCollection) : undefined));
+        registry.resetForTests([defineConfigType({ ...fieldFamily, runtime: async () => ({ getById }) })]);
+        expect(registry.linkableOf(`Field__string.${HEX}`)).toBe(true);
+        expect(registry.cacheOf(`Field__string.${HEX}`)).toBe(true);
+        expect(await registry.resolve(`Field__string.${HEX}`)).toEqual({ _hid: `Field__string.${HEX}` });
+        expect(registry.linkableOf(`Field.${HEX}`)).toBeUndefined();
+        expect(registry.cacheOf(`Field.${HEX}`)).toBeUndefined();
+        expect(await registry.resolve(`Field.${HEX}`)).toBeUndefined();
+        expect(getById.mock.calls).toEqual([[`Field__string.${HEX}`]]);
+    });
+
+    it('loads a prefix family\'s schema if it has one, and leaves SchemaService without an answer if not', async () => {
+        registry.resetForTests([defineConfigType({ ...timelineDescriptor }), schemaLessFamily]);
+        // Nothing to load, so nothing to have been asked for too early.
+        expect(registry.schemaClassOf('field')).toBeUndefined();
+        await registry.loadRuntime();
+        expect(registry.schemaClassOf('field')).toBeUndefined();
+        expect(registry.schemaClassOf('timeline')).toBe(TimelineSchema);
+        expect(SchemaService.getInstance().getSchema('field' as never)).toBeUndefined();
+        expect(SchemaService.getInstance().getSchemaGeneric('field')).toBeUndefined();
+
+        registry.resetForTests([fieldFamily]);
+        expect(() => registry.schemaClassOf('field')).toThrow('the schema of "field" was asked for before loadRuntime()');
+        await registry.loadRuntime();
+        expect(registry.schemaClassOf('field')).toBe(TimelineSchema);
     });
 
     it('lists the captured types in capture order and the ones a capture never ships', () => {

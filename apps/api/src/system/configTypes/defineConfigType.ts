@@ -105,7 +105,10 @@ export type ConfigPersistence = IMigrationPersistence | IDaoPersistence | INoPer
 export interface IConfigTypeDefinition<B extends BaseCollection = BaseCollection> {
     /** The herp-types row: type, prefix, folder, migration flag, linkable and capture are read from it. */
     readonly info: IConfigTypeInfo;
-    /** `Field__<fieldType>` style: every prefix starting with `<prefix>__` belongs to the type too. */
+    /**
+     * `Field__<fieldType>` style: every prefix starting with `<prefix>__` belongs to the type, and only
+     * those. The bare prefix names no document, so a hid of it stays an unknown prefix in any letter case.
+     */
     readonly prefixFamily?: boolean;
     /** The type in log lines (`Updated asset type "x"`). */
     readonly noun: string;
@@ -115,8 +118,11 @@ export interface IConfigTypeDefinition<B extends BaseCollection = BaseCollection
     readonly resolverNoun?: string;
     /** Whether the Resolver caches resolved documents; default true, false for `dao` types (C5). */
     readonly cache?: boolean;
-    /** Lazy: the schema class; loaded once by `ConfigTypeRegistry.loadRuntime()`. */
-    readonly schema: () => Promise<new () => SchemaBase>;
+    /**
+     * Lazy: the schema class; loaded once by `ConfigTypeRegistry.loadRuntime()`. Only a prefix family
+     * may leave it out: each member has a schema of its own, and SchemaService answers nothing for the type.
+     */
+    readonly schema?: () => Promise<new () => SchemaBase>;
     /** Lazy: the owning service's lifecycle and lookup by hid. */
     readonly runtime: () => Promise<IConfigTypeRuntime<B>>;
     readonly lifecycle: ConfigLifecycle;
@@ -211,6 +217,9 @@ export function defineConfigType<B extends BaseCollection>(definition: IConfigTy
     }
     if (info.migration !== (persistence.kind === 'migration')) {
         throw new Error(`defineConfigType("${type}"): the row says migration ${String(info.migration)}, the persistence is "${persistence.kind}"`);
+    }
+    if (!definition.schema && !definition.prefixFamily) {
+        throw new Error(`defineConfigType("${type}"): only a prefix family may have no schema of its own`);
     }
     if (persistence.kind === 'migration') {
         checkMigrationPersistence(type, info, persistence);

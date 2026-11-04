@@ -1,17 +1,20 @@
 import { jest } from '@jest/globals';
-import { hidType } from 'herp-types';
+import { hidType, typeFamilyOf } from 'herp-types';
 import TestSetup from '../../../test/TestSetup.js';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
-import { resolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
+import { resolutionProbe, rowProbe } from '../../../test/configTypes/probeDescriptors.js';
+import type BaseCollection from '../fields/BaseCollection.js';
 import type { IValues } from '../fields/BaseCollection.js';
+import type Field from '../fields/Field.js';
+import FieldService from '../fields/FieldService.js';
 import { appOwnedHid } from '../apps/model/appOwnedHid.js';
 import { ValidationMode } from '../schemas/ISchema.js';
 import SchemaService from '../schemas/SchemaService.js';
 import Resolver from '../resolver/Resolver.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
-import type { IConfigTypeDescriptor } from './defineConfigType.js';
+import { defineConfigType, type IConfigTypeDescriptor, type IConfigTypeRuntime } from './defineConfigType.js';
 
 /**
  * @file Conformance of the registered config types (design 2.12), checked for every descriptor
@@ -23,7 +26,9 @@ import type { IConfigTypeDescriptor } from './defineConfigType.js';
  * built-in Timeline ("server" since B3b), AppInstance ("server" since B8a), AppSettings ("server";
  * both with a hid derived from their app's), View, Menu, LayoutEmbedded, Dashboard, Persona,
  * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App, Bundle and Entity (all linkable true, handed out by `resolve`) resolve their fixtures;
- * the built-in Counter, Translation and List (linkable false) need none.
+ * the built-in Counter, Translation and List (linkable false) need none. A prefix family conforms
+ * through its members, proven with a probe: its fixture hid carries a member's prefix, the schema is
+ * the member's, the Resolver and the runtime read the same owner, and the bare prefix stays unknown.
  */
 
 /** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
@@ -110,10 +115,66 @@ const RESOLVABLE_FIXTURES: Record<string, IValues> = {
         _hid: fixtureHid('Entity', 'entity'), type: 'entity', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel',
         description: 'A parcel', disableVersion: true, fields: {},
     },
+    // A prefix family: the hid carries a member's prefix.
+    field: {
+        _hid: fixtureHid('Field__string', 'field'), type: 'field', bundle: SAFETY_BUNDLE_HID, name: 'note', fieldType: 'string', label: 'Note', optional: true,
+    },
 };
 
 /** The hex of a hid no fixture document has: a miss of every type. */
 const MISSING_HEX = '6ae0c03e3299723f0d0835d3';
+
+
+/** `resolve` hands a document out only for a linkable true type, and refuses any other like an unknown prefix. */
+async function expectResolveGate(descriptor: IConfigTypeDescriptor, hid: string, document: BaseCollection): Promise<void> {
+    Resolver.clearCache();
+    if (descriptor.linkable === true) {
+        expect(await Resolver.resolve('BaseCollection', hid)).toBe(document);
+    } else {
+        await expect(Resolver.resolve('BaseCollection', hid)).rejects.toThrow(`Resolver: unknown type prefix "${hidType(hid)}" for hid "${hid}"`);
+    }
+}
+
+/**
+ * The resolution checks of a prefix family. A document's schema is its member's: the type itself has
+ * none to answer unless it states one. The Resolver reads a member from the owner directly, not
+ * through the runtime, so the owner is what is mocked and the runtime has to reach the same lookup.
+ */
+async function expectFamilyConforms(descriptor: IConfigTypeDescriptor, runtime: IConfigTypeRuntime, fixture: IValues): Promise<void> {
+    const hid = String(fixture._hid);
+    const member = hidType(hid);
+    const missing = `${member}.${MISSING_HEX}`;
+    expect([descriptor.type, typeFamilyOf(member)]).toEqual([descriptor.type, descriptor.prefix]);
+
+    if (!descriptor.schema) {
+        expect([descriptor.type, ConfigTypeRegistry.getInstance().schemaClassOf(descriptor.type)]).toEqual([descriptor.type, undefined]);
+        expect([descriptor.type, SchemaService.getInstance().getSchemaGeneric(descriptor.type)]).toEqual([descriptor.type, undefined]);
+    }
+    const schema = await Resolver.getSchema(member);
+    const document = schema.build(fixture, undefined, { validationMode: ValidationMode.read });
+
+    const getFieldById = jest.spyOn(FieldService.getInstance(), 'getFieldById').mockImplementation((asked) => (asked === hid ? document as Field : undefined));
+    try {
+        expect(await runtime.getById(hid)).toBe(document);
+        expect(await runtime.getById(missing)).toBeUndefined();
+
+        const resolved = await Resolver.resolveServer('BaseCollection', hid);
+        expect(resolved).toBe(document);
+        expect(resolved.schema).toBe(schema);
+        expect(resolved.schema.name).toBe(member);
+        await expect(Resolver.resolveServer('BaseCollection', missing)).rejects.toThrow(`Resolver: ${descriptor.resolverNoun} ${missing} could not be resolved`);
+        await expectResolveGate(descriptor, hid, document);
+
+        for (const bare of [descriptor.prefix, descriptor.prefix.toLowerCase(), descriptor.prefix.toUpperCase()]) {
+            const bareHid = `${bare}.${MISSING_HEX}`;
+            await expect(Resolver.resolve('BaseCollection', bareHid)).rejects.toThrow(`Resolver: unknown type prefix "${bare}" for hid "${bareHid}"`);
+            await expect(Resolver.resolveServer('BaseCollection', bareHid)).rejects.toThrow(`Resolver: unknown type prefix "${bare}" for hid "${bareHid}"`);
+        }
+    } finally {
+        getFieldById.mockRestore();
+        Resolver.clearCache();
+    }
+}
 
 
 /** Every conformance check of one registered descriptor; restores what it mocks. */
@@ -137,6 +198,10 @@ async function expectConforms(descriptor: IConfigTypeDescriptor): Promise<void> 
     if (!fixture) {
         throw new Error(`"${descriptor.type}" is resolvable but RESOLVABLE_FIXTURES holds no document of it`);
     }
+    if (descriptor.prefixFamily) {
+        await expectFamilyConforms(descriptor, runtime, fixture);
+        return;
+    }
     const hid = String(fixture._hid);
     expect([descriptor.type, hidType(hid)]).toEqual([descriptor.type, descriptor.prefix]);
 
@@ -156,17 +221,19 @@ async function expectConforms(descriptor: IConfigTypeDescriptor): Promise<void> 
         expect(resolved.schema.name).toBe(descriptor.prefix);
         await expect(Resolver.resolveServer('BaseCollection', missing)).rejects.toThrow(`Resolver: ${descriptor.resolverNoun} ${missing} could not be resolved`);
 
-        Resolver.clearCache();
-        if (descriptor.linkable === true) {
-            expect(await Resolver.resolve('BaseCollection', hid)).toBe(document);
-        } else {
-            await expect(Resolver.resolve('BaseCollection', hid)).rejects.toThrow(`Resolver: unknown type prefix "${descriptor.prefix}" for hid "${hid}"`);
-        }
+        await expectResolveGate(descriptor, hid, document);
     } finally {
         getById.mockRestore();
         Resolver.clearCache();
     }
 }
+
+
+/** The field row as a prefix family without a schema of its own, its lookup the owner's. */
+const familyProbe = defineConfigType({
+    ...rowProbe('field'), prefixFamily: true, schema: undefined,
+    runtime: async () => ({ getById: (hid: string) => FieldService.getInstance().getFieldById(hid) }),
+});
 
 
 describe('config type conformance — resolution of every registered type (design 2.12)', () => {
@@ -219,6 +286,21 @@ describe('config type conformance — resolution of every registered type (desig
             await expectConforms(descriptor);
         }
         expect(registry.list()).toHaveLength(1);
+    });
+
+    it('a prefix family without a schema of its own conforms through its members', async () => {
+        registry.resetForTests([familyProbe]);
+        await registry.loadRuntime();
+
+        await expectConforms(familyProbe);
+    });
+
+    it('a prefix family whose runtime does not reach the owner fails the check', async () => {
+        const elsewhere = defineConfigType({ ...familyProbe, runtime: async () => ({ getById: () => undefined }) });
+        registry.resetForTests([elsewhere]);
+        await registry.loadRuntime();
+
+        await expect(expectConforms(elsewhere)).rejects.toThrow('expect(received).toBe(expected)');
     });
 
     it('a resolvable type without a fixture document fails the check', async () => {

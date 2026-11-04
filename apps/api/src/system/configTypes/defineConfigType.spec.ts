@@ -6,8 +6,8 @@ import type { LifecycleSlot } from './lifecycle.js';
  * @file `defineConfigType`: a descriptor is completed from its herp-types row (type, prefix,
  * linkable, capture — never repeated), gets its defaults (resolverNoun = type, cache off for dao
  * types) and is refused when it states something the generic code cannot serve — a lifecycle slot
- * other than the one named after its type included (B2d), and a row of capture "special" (bundle,
- * entity, field) without all three operation hooks.
+ * other than the one named after its type included (B2d), a row of capture "special" (bundle,
+ * entity, field) without all three operation hooks, and no schema on a type that is no prefix family.
  */
 
 const schema = async () => (await import('../timelines/TimelineSchema.js')).default;
@@ -64,6 +64,7 @@ describe('defineConfigType', () => {
 
     it.each<[string, IConfigTypeDefinition, string]>([
         ['a type that is not the lower camel case of its prefix', timeline({ info: { ...configTypeInfo('timeline'), prefix: 'Feed' } }), 'lower camel case of its prefix "Feed"'],
+        ['a type without a schema that is no prefix family', timeline({ schema: undefined }), 'only a prefix family may have no schema of its own'],
         ['a migration flag the persistence contradicts', timeline({ persistence: { kind: 'none' } }), 'the row says migration true, the persistence is "none"'],
         ['a migration type filed in a root folder', timeline({ info: { ...configTypeInfo('timeline'), folder: { root: 'system' } } as IConfigTypeInfo }), 'names a root folder'],
         ['a dao type filed below a bundle', timeline({ info: { ...configTypeInfo('timeline'), migration: false }, persistence: { kind: 'dao', read: 'raw' } }), 'names a bundle folder'],
@@ -81,6 +82,13 @@ describe('defineConfigType', () => {
         ['a slot LIFECYCLE_SLOTS does not hold', timeline({ info: { ...configTypeInfo('timeline'), type: 'gizmo', prefix: 'Gizmo' }, lifecycle: { slot: 'gizmo' as LifecycleSlot } }), 'not in "gizmo"'],
     ])('refuses %s', (_title, definition, message) => {
         expect(() => defineConfigType(definition)).toThrow(message);
+    });
+
+    it('lets a prefix family leave out its schema, and state one', () => {
+        const schemaLess = defineConfigType({ ...special('field', HOOKS), prefixFamily: true, schema: undefined });
+        expect(schemaLess).toMatchObject({ type: 'field', prefix: 'Field', prefixFamily: true });
+        expect(schemaLess.schema).toBeUndefined();
+        expect(defineConfigType({ ...special('field', HOOKS), prefixFamily: true }).schema).toBe(schema);
     });
 
     it('lets a createOrder leave out what a create never writes', () => {

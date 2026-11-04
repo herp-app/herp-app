@@ -25,7 +25,7 @@ class ConfigTypeRegistry {
 
     private _byType = new Map<string, IConfigTypeDescriptor>();
     private _byPrefix = new Map<string, IConfigTypeDescriptor>();
-    /** The same, keyed by the lower-cased prefix (`byPrefixIgnoringCase`). */
+    /** The same, keyed by the lower-cased prefix (`byPrefixIgnoringCase`, `register`'s check). */
     private _byLowerPrefix = new Map<string, IConfigTypeDescriptor>();
     private _schemas = new Map<string, new () => SchemaBase>();
     /** What `loadRuntime` loaded for a built-in descriptor; `resetForTests` hands it back with it. */
@@ -62,11 +62,11 @@ class ConfigTypeRegistry {
         return this._byType.get(type);
     }
 
-    /** The type a hid or prefix belongs to; `Field__<x>` reaches a `prefixFamily` type registered as `Field`. */
+    /** The type a hid or prefix belongs to; a `prefixFamily` type registered as `Field` is reached by its members (`Field__<x>`) only, never by `Field`. */
     public byPrefix(hidOrPrefix: string): IConfigTypeDescriptor | undefined {
         const prefix = typeOfHidOrType(hidOrPrefix);
         const exact = this._byPrefix.get(prefix);
-        if (exact) {
+        if (exact && !exact.prefixFamily) {
             return exact;
         }
         const familyPrefix = typeFamilyOf(prefix);
@@ -79,10 +79,16 @@ class ConfigTypeRegistry {
 
     /**
      * `byPrefix` the way the Resolver has always matched hids: a plain prefix in any letter case
-     * (`entity.<hex>` is an Entity), a prefix family's member (`Field__<x>`) only as written.
+     * (`entity.<hex>` is an Entity), a prefix family's member (`Field__<x>`) only as written, and the
+     * bare prefix of a family (`field.<hex>`) in no letter case.
      */
     public byPrefixIgnoringCase(hidOrPrefix: string): IConfigTypeDescriptor | undefined {
-        return this.byPrefix(hidOrPrefix) ?? this._byLowerPrefix.get(typeOfHidOrType(hidOrPrefix).toLowerCase());
+        const found = this.byPrefix(hidOrPrefix);
+        if (found) {
+            return found;
+        }
+        const plain = this._byLowerPrefix.get(typeOfHidOrType(hidOrPrefix).toLowerCase());
+        return plain?.prefixFamily ? undefined : plain;
     }
 
     public list(): ReadonlyArray<IConfigTypeDescriptor> {
@@ -163,10 +169,10 @@ class ConfigTypeRegistry {
 
     // ── resolution ────────────────────────────────────────────────────
 
-    /** Load the schema class of every registered type once (boot and TestSetup await it). */
+    /** Load the schema class of every registered type that has one once (boot and TestSetup await it). */
     public async loadRuntime(): Promise<void> {
         for (const descriptor of this._byType.values()) {
-            if (!this._schemas.has(descriptor.type)) {
+            if (descriptor.schema && !this._schemas.has(descriptor.type)) {
                 const schema = await descriptor.schema();
                 this._schemas.set(descriptor.type, schema);
                 if (BUILT_IN_CONFIG_TYPES.includes(descriptor)) {
@@ -176,9 +182,9 @@ class ConfigTypeRegistry {
         }
     }
 
-    /** The schema class of a registered type (after `loadRuntime`); undefined for an unregistered one. */
+    /** The schema class of a registered type (after `loadRuntime`); undefined for an unregistered one and a prefix family without one. */
     public schemaClassOf(type: string): (new () => SchemaBase) | undefined {
-        if (!this._byType.has(type)) {
+        if (!this._byType.get(type)?.schema) {
             return undefined;
         }
         const schema = this._schemas.get(type);
