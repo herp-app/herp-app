@@ -24,6 +24,7 @@ import LayoutService from '../layout/LayoutService.js';
 import MenuService from '../menu/MenuService.js';
 import PersonaService from '../personas/PersonaService.js';
 import ViewService from '../views/ViewService.js';
+import HerpId from '../utils/idProvider/IdProvider.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import { configParams } from './configParams.js';
@@ -36,7 +37,8 @@ import { reloadSlots } from './lifecycle.js';
  * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona and FieldWidget; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
- * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, the
+ * designer's input named as null, B3c; a list of hid references item by item, as the form and
+ * display builders map their actions), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, the
  * names holding state of a globally named type from its runtime (Counter's draws, BQ3b; a runtime without it throws), capture
  * entries in order, the DAO store of a dao type, and `resetForTests`
  * (a built-in type keeps the schema class it had loaded, a probe does not). The hid and type-name
@@ -67,6 +69,16 @@ const appDao = defineConfigType({
 /** The built-in timeline (linkable "server" since B3b, Q1), its lookup a mock. */
 function serverTimeline(getById: (hid: string) => BaseCollection | undefined): IConfigTypeDescriptor {
     return defineConfigType({ ...timelineDescriptor, runtime: async () => ({ getById }) });
+}
+
+/** The built-in timeline with its `actions` declared a list of hid references (`reference: 'each'`). */
+function timelineWithListedActions(): IConfigTypeDescriptor {
+    const { persistence } = timelineDescriptor;
+    if (persistence.kind !== 'migration') {
+        throw new Error('timeline is written through migrations');
+    }
+    const keys = persistence.keys.map((rule) => (rule.key === 'actions' ? { ...rule, reference: 'each' as const } : rule));
+    return defineConfigType({ ...timelineDescriptor, persistence: { ...persistence, keys } });
 }
 
 /** Timeline as B3a registered it: not linkable, cached like every migration type by default. */
@@ -565,6 +577,27 @@ describe('ConfigTypeRegistry', () => {
         const previous = { ...values, pageSize: 20 } as IValues;
         expect(registry.toParams('timeline', values, 'safety', previous)).toStrictEqual(configParams(timelineDescriptor, values, 'safety', previous));
         expect(registry.toParams('timeline', values, 'safety', previous).pageSize).toBeNull();
+    });
+
+    it('builds a list of hid references item by item, as the form and display builders map their actions', () => {
+        registry.resetForTests([timelineWithListedActions()]);
+        const menu = new HerpId('Menu.6ae0c0360d9019a408145560');
+        const base = { _hid: `Timeline.${HEX}`, bundle: 'Bundle.6ae0c02263af6111bc32e306', name: 'feed', label: 'Feed' };
+        // FormService / DisplayService: `actions: values.actions?.map(a => a?.toString())`.
+        const legacyActions = (actions: Array<HerpId | string | null> | null | undefined): Array<string | undefined> | undefined => actions?.map((a) => a?.toString());
+        const variants: Array<Array<HerpId | string | null> | null | undefined> = [undefined, null, [], [menu, null], ['Menu.6ae0c03f4a1d32354cd3aca7', String(menu)]];
+        for (const actions of variants) {
+            const values = { ...base, actions } as unknown as IValues;
+            const params = registry.toParams('timeline', values, 'safety');
+            const asGiven = configParams(timelineDescriptor, values, 'safety');
+            expect(params.actions).toStrictEqual(legacyActions(actions));
+            // Every other key, and the key order, as the built-in timeline sends them.
+            expect(Object.keys(params)).toEqual(Object.keys(asGiven));
+            expect(_.omit(params, 'actions')).toStrictEqual(_.omit(asGiven, 'actions'));
+        }
+        // The built-in timeline sends its actions as given.
+        const actions = [menu, null];
+        expect(configParams(timelineDescriptor, { ...base, actions } as unknown as IValues, 'safety').actions).toBe(actions);
     });
 
     it('names the clears of a designer\'s input as null, only for the keys an update deletes when cleared (B3c)', () => {

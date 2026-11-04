@@ -4,7 +4,8 @@ import type { IMigrationOperationParams } from 'herp-types';
  * @file How a configuration type writes each persisted key: the per-type quirks of the legacy
  * `ensure<Type>` writers as data (design 2.4, D5). A rule says when an update deletes a key instead
  * of writing it, when a create leaves a key out, which default a create fills in and how a designer
- * save builds the key's param. Pure: the generic operations and the registry evaluate it.
+ * save builds the key's param (a hid reference, or a list of them, as strings). Pure: the generic
+ * operations and the registry evaluate it.
  */
 
 /**
@@ -51,8 +52,12 @@ export interface IConfigKeyRule {
      * keys (menu `weight` / `action`, persona `weight`). Excludes `onCreate`.
      */
     createDefault?: () => unknown;
-    /** Designer params: the value is a hid reference, sent as its string. */
-    reference?: boolean;
+    /**
+     * Designer params: `true`, the value is a hid reference, sent as its string. `'each'`: the value
+     * is a list of hid references, sent item by item as strings (form / display `actions`). Null or
+     * undefined travels as undefined, for the list and for each of its items.
+     */
+    reference?: true | 'each';
     /** Designer params: never part of a designer save (`deleted` is set by the remove operation). */
     param?: false;
 }
@@ -89,4 +94,27 @@ export function writesOnCreate(rule: IConfigKeyRule, value: unknown): boolean {
 /** The Emptiness a cleared param of the key has, when an update deletes the key for it. */
 export function clearedShapeOf(rule: IConfigKeyRule): Emptiness | undefined {
     return rule.keepEmpty === undefined || rule.keepEmpty === true ? undefined : rule.keepEmpty;
+}
+
+/** A hid reference as its string; null or undefined as undefined (`value?.toString()`). */
+function referenceString(value: unknown): string | undefined {
+    return value === undefined || value === null ? undefined : String(value);
+}
+
+/**
+ * The designer param of a key's value: as given, or by its `reference` rule a hid as its string or
+ * a list of hids item by item. A value of an `'each'` key that is no list throws, as the
+ * hand-written builders' `actions?.map(…)` did.
+ */
+export function designerParamOf(rule: IConfigKeyRule, value: unknown): unknown {
+    if (!rule.reference) {
+        return value;
+    }
+    if (rule.reference === true || value === undefined || value === null) {
+        return referenceString(value);
+    }
+    if (!Array.isArray(value)) {
+        throw new Error(`Key "${rule.key}" lists hid references, but its value is no list`);
+    }
+    return value.map(referenceString);
 }

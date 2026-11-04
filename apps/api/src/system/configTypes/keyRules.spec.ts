@@ -1,9 +1,13 @@
-import { EMPTINESS, clearedShapeOf, keyUpdateOf, writesOnCreate, type Emptiness, type IConfigKeyRule } from './keyRules.js';
+import HerpId from '../utils/idProvider/IdProvider.js';
+import { EMPTINESS, clearedShapeOf, designerParamOf, keyUpdateOf, writesOnCreate, type Emptiness, type IConfigKeyRule } from './keyRules.js';
 
 /**
  * @file The key rules of the config type registry: each Emptiness answers exactly what the legacy
  * writer it is named after tests, and the update / create predicates combine them as documented
  * (undefined is never written, `omit` never on create, a createDefault rule is not a create rule).
+ * A designer param is sent as given, a hid reference as its string, and a list of hid references
+ * (`reference: 'each'`) item by item, exactly as the hand-written form / display builders mapped
+ * their `actions`.
  */
 
 const SHAPES: Array<[string, unknown]> = [
@@ -49,5 +53,43 @@ describe('config key rules', () => {
         expect(writes({ key: 'k', onCreate: 'omit' })).toEqual([]);
         expect(writes({ key: 'k', onCreate: 'nullOrEmptyString' })).toEqual(['0', 'false', 'true', '"v"', '7', '[]', '[1]', '{}', '{a}']);
         expect(writes({ key: 'k', onCreate: 'workflowEmpty' })).toEqual(['0', 'true', '"v"', '7', '[1]', '{}', '{a}']);
+    });
+
+    describe('designer params', () => {
+
+        type Reference = { toString(): string } | null | undefined;
+        const menu = new HerpId('Menu.6ae0c0360d9019a408145560');
+        const sibling = 'Menu.6ae0c03f4a1d32354cd3aca7';
+        // The hand-written builders: `entity: values.entity?.toString()`, `actions: values.actions?.map(a => a?.toString())`.
+        const legacyReference = (value: Reference): string | undefined => value?.toString();
+        const legacyEach = (value: Array<Reference> | null | undefined): Array<string | undefined> | undefined => value?.map((item) => item?.toString());
+
+        it('sends a value without a reference rule as given', () => {
+            const list = [menu, null];
+            expect(designerParamOf({ key: 'k' }, list)).toBe(list);
+            expect(designerParamOf({ key: 'k' }, null)).toBeNull();
+            expect(designerParamOf({ key: 'k' }, undefined)).toBeUndefined();
+        });
+
+        it.each<[string, Reference]>([['undefined', undefined], ['null', null], ['a HerpId', menu], ['a string', sibling]])(
+            'sends a single reference of %s as the hand-written builders did', (_label, value) => {
+                expect(designerParamOf({ key: 'k', reference: true }, value)).toStrictEqual(legacyReference(value));
+            });
+
+        it.each<[string, Array<Reference> | null | undefined]>([
+            ['undefined', undefined], ['null', null], ['[]', []], ['[HerpId, null]', [menu, null]], ['[HerpId, undefined]', [menu, undefined]], ['strings', [sibling, String(menu)]],
+        ])('sends a list of references (%s) item by item as the hand-written builders did', (_label, value) => {
+            const rule: IConfigKeyRule = { key: 'actions', reference: 'each' };
+            expect(designerParamOf(rule, value)).toStrictEqual(legacyEach(value));
+        });
+
+        it('maps a list of references into a new list, and refuses a value that is no list', () => {
+            const list = [menu, null];
+            const rule: IConfigKeyRule = { key: 'actions', reference: 'each' };
+            expect(designerParamOf(rule, list)).toStrictEqual([String(menu), undefined]);
+            expect(list).toStrictEqual([menu, null]);
+            expect(() => designerParamOf(rule, sibling)).toThrow('Key "actions" lists hid references, but its value is no list');
+            expect(() => designerParamOf(rule, { 0: sibling })).toThrow('its value is no list');
+        });
     });
 });
