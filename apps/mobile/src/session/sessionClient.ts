@@ -4,10 +4,10 @@ import { assetHidOf } from "../media/assetImage";
 import { endpointsFromApiBase, isFromOtherInstallation, type IServerEndpoints, type ISessionStore, type IStoredSession } from "./sessionStore";
 
 /**
- * @file The phone's connection to its herp server (plan §3): pairing, the in-memory access token with
+ * @file The phone's connection to its herp server: pairing, the in-memory access token with
  * single-flight refresh, authenticated requests (JSON, or a multipart upload such as a task photo)
- * and the end of the session; plus the verified address change and re-pairing with a new code
- * (follow-ups plan §6 "Settings").
+ * and the end of the session. It also does the verified address change and the re-pairing with a
+ * new code.
  *
  * Pure module: `fetch`, the store, the clock and the timers are injected, so it runs in node tests.
  *
@@ -225,14 +225,14 @@ export interface ISessionClient {
      */
     setTenant(tenant: string | undefined): Promise<IStoredSession>;
     /**
-     * Moves the session to another address of the **same** server and user (plan §6): the new
+     * Moves the session to another address of the **same** server and user. The new
      * address must pass the health check and answer `GET /users/info` with the same user hid for an
      * access token obtained from the current address. Only then the address is persisted; the
      * refresh token never goes to an address that did not pass. Any failure keeps the old session.
      */
     changeApiBase(input: string): Promise<ChangeAddressOutcome>;
     /**
-     * Connects with a new code (plan §6): pairs with `target` first; only when that worked,
+     * Connects with a new code. It pairs with `target` first. Only when that worked,
      * `beforeSwitch` runs, the new session goes live and the old device session is logged out in
      * the background (best effort). A failed pairing keeps the old session.
      */
@@ -452,7 +452,7 @@ export function apiBaseFromAddress(input: string, options: { allowHttp?: boolean
 }
 
 /**
- * A pasted connection string (plan §6; allowed in release builds too): surrounding whitespace is
+ * A pasted connection string. Release builds allow it too. Surrounding whitespace is
  * dropped, then the same rules as a scanned code apply (`parseMobileConnection`, http only with
  * `allowHttp`).
  */

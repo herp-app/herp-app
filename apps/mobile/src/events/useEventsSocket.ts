@@ -4,8 +4,8 @@ import { useLatest } from "../app/useLatest";
 import { SessionEndedError, type IAccessGrant, type ISessionClient } from "../session/sessionClient";
 
 /**
- * @file The phone's foreground sockets on `/events/<source>` (plan §5 "Messages", §2 "Events
- * sockets"). `useEventsManager` holds one socket.io connection to the server while the app is in
+ * @file The phone's foreground sockets on `/events/<source>`.
+ * `useEventsManager` holds one socket.io connection to the server while the app is in
  * the foreground; every `useEventsSocket` adds a namespace on it, keeps that namespace's token
  * fresh and hands each `log` event to its listener. The phone never subscribes to the root
  * `/events`: the server sends a namespace only the events its guard lets this user see.

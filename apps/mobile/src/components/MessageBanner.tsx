@@ -35,8 +35,8 @@ export interface IMessageBannerProps {
 }
 
 /**
- * A workflow Show-message as an in-app banner at the top (plan §5 "Messages"), above WebViews too;
- * never an OS notification. Tap or wait to dismiss.
+ * A workflow Show-message as an in-app banner at the top, also above WebViews. It is never an OS
+ * notification. Tap or wait to dismiss.
  */
 export function MessageBanner({ message, onDismiss }: IMessageBannerProps) {
     const insets = useSafeAreaInsets();

@@ -6,7 +6,7 @@ import { GLASS_CONTROL_SIZE } from "./GlassButton";
 import { GlassSurface } from "./GlassSurface";
 
 /**
- * @file The home scan button in the bottom bar's center slot (follow-ups §3): opens the camera for
+ * @file The home scan button in the bottom bar's center slot. It opens the camera for
  * herp scan codes. An interactive Liquid Glass bubble on iOS 26+ (as large as the bar's other
  * bubbles), a raised dark circle in the black theme elsewhere; dimmed and inert while a run is
  * active, with a spinner while a scanned code's run starts.

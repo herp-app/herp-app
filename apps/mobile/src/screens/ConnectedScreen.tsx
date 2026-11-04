@@ -13,7 +13,7 @@ import { colors, font, spacing } from "../theme/theme";
 /** How long the confirmation stays before home. */
 const CONTINUE_AFTER_MS = 1_500;
 
-/** "Connected as …" (plan §4 "Connected"): a success haptic, then home after 1.5 s or a tap. */
+/** "Connected as …": a success haptic, then home after 1.5 s or a tap. */
 export function ConnectedScreen() {
     const { user, session, continueToHome } = useSession();
 

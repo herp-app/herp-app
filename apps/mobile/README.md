@@ -1,7 +1,6 @@
 # herp-mobile
 
 The native herp phone app: an Expo (SDK 57) shell around the web app's `/mobile.html` entry.
-Plan: `notes/MOBILE_SHELL_PLAN.md`.
 
 ## A pnpm island
 
@@ -81,7 +80,7 @@ There is no paid Apple Developer account yet. Builds are signed with Xcode's fre
 
 Limits of the free team: the signature expires after **7 days** (rebuild to renew), it only
 installs on devices registered to your Apple ID, there is no TestFlight and no push. The app needs
-no special entitlements in v1.
+no special entitlements so far.
 
 ### Android: sharing test builds
 

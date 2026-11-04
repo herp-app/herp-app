@@ -30,7 +30,7 @@ export interface IProfileSheetProps {
 }
 
 /**
- * Profile (plan §4): the profile picture, who is signed in, where, and as which device — "This
+ * Profile sheet. It shows the profile picture, who is signed in, where, and as which device. "This
  * device" names the row an admin revokes under Devices. Logout asks first.
  */
 export function ProfileSheet({ visible, onClose, user, avatar, session, origin, onLogout }: IProfileSheetProps) {

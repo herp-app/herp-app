@@ -1,5 +1,5 @@
 /**
- * @file The shell's dark theme (plan §4), mirroring the web's `herpMobile` theme
+ * @file The shell's dark theme, mirroring the web's `herpMobile` theme
  * (`apps/web/src/ui/themes/herpMobile.ts`): a black page, iOS-style grouped surfaces and the herp
  * primary, plus the tint and fill of the Liquid Glass surfaces. System font throughout. Pure module,
  * no React Native import.

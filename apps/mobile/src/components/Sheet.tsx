@@ -45,8 +45,8 @@ import {
 } from "./sheetGesture";
 
 /**
- * @file Bottom sheet modal with title, optional back button and header accessory, and Done
- * (plan §6 "Gesture sheets"). It slides in and follows the finger when dragged down — on the
+ * @file Bottom sheet modal with title, optional back button and header accessory, and Done.
+ * It slides in and follows the finger when dragged down — on the
  * handle and header always, on the content once it is scrolled to the top — then dismisses or
  * springs back (`sheetGesture.ts`). The drag runs on the UI thread: react-native-gesture-handler
  * pans (inside the modal's own GestureHandlerRootView) drive Reanimated shared values. Done, the
@@ -135,8 +135,9 @@ function openSpring(reduce: boolean) {
 }
 
 /**
- * A bottom sheet as an RN `<Modal>` without the native slide (plan §4: Profile and Tenant). Android's
- * back closes it through `onRequestClose` before the home's BackHandler sees the press.
+ * A bottom sheet as an RN `<Modal>` without the native slide. The profile, tenant and connect help
+ * sheets use it. Android's back closes it through `onRequestClose` before the home's BackHandler
+ * sees the press.
  *
  * Gestures: a pan on the handle/header always moves the sheet. A pan on the content runs
  * simultaneously with the scroll view's native gesture; it engages once the content sits at the
