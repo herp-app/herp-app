@@ -7,7 +7,7 @@ import type { IValues } from '../fields/BaseCollection.js';
 import type { ConfigOperationContext } from '../migrations/configOperations/types.js';
 import TimelineSchema from '../timelines/TimelineSchema.js';
 import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_FILE, FIXTURE_BUNDLE_HID, FIXTURE_BUNDLE_PATH, fixtureHid } from '../../../test/configTree/configTree.js';
-import { tempBase, writeTree } from '../../../test/configTypes/tempConfigTree.js';
+import { tempBase, writeTree } from '../../../test/configTree/treeFiles.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { workflowConfigType } from '../workflows/workflow.configType.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';

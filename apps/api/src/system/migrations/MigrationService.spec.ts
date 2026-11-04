@@ -14,7 +14,7 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import type { ConfigChangeKind, IMigration, MigrationAction } from 'herp-types';
 import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_FILE, FIXTURE_BUNDLE_HID, FIXTURE_BUNDLE_PATH, fixtureHid } from '../../../test/configTree/configTree.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
-import { readTree, renderTree, tempBase, writeTree } from '../../../test/configTypes/tempConfigTree.js';
+import { readTree, renderTree, tempBase, writeTree } from '../../../test/configTree/treeFiles.js';
 
 /**
  * @file Tests of MigrationService against an in-memory Mongo: boot runs (on-demand migrations
@@ -521,13 +521,13 @@ describe('MigrationService', () => {
             const ENTITY_HID = fixtureHid('Entity', 'entity');
             const WEIGHT_HID = fixtureHid('Field__string', 'field');
             const WIDTH_HID = fixtureHid('Field__string', 'widthField');
-            const SAFETY = { bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID };
+            const FIXTURE_BUNDLE_PARAMS = { bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID };
             const RENAME: IMigration['operations'] = [
-                { action: 'renameField', params: { entity: 'parcel', from: 'weight', to: '../../../x', ...SAFETY } },
+                { action: 'renameField', params: { entity: 'parcel', from: 'weight', to: '../../../x', ...FIXTURE_BUNDLE_PARAMS } },
             ];
             const DOCK: IMigration['operations'] = [
-                { action: 'ensureField', params: { _hid: WIDTH_HID, name: 'width', label: 'Width', fieldType: 'string', ...SAFETY } },
-                { action: 'ensureFieldInEntity', params: { entity: 'parcel', key: '../../../x', field: WIDTH_HID, ...SAFETY } },
+                { action: 'ensureField', params: { _hid: WIDTH_HID, name: 'width', label: 'Width', fieldType: 'string', ...FIXTURE_BUNDLE_PARAMS } },
+                { action: 'ensureFieldInEntity', params: { entity: 'parcel', key: '../../../x', field: WIDTH_HID, ...FIXTURE_BUNDLE_PARAMS } },
             ];
 
             /** A booted service with a real config adapter on a tree below tmpDir. The tree holds the fixture bundle, its parcel and the parcel's weight. */

@@ -453,7 +453,8 @@ describe('reload and capture coverage per config type', () => {
 
 
     // Field writers of an older core copied the executor's `_sourcePath` into the field yml. A
-    // capture must not ship it on, for any type, because toParams is generic.
+    // capture must not ship it on, for any type. bundleToEnsureOperations builds the params of every
+    // type with the same storedConfigToParams, so this one check covers all types.
     it('never emits a _sourcePath a document carries', () => {
         const polluted = bundleConfigs().map((config) => ({ ...config, _sourcePath: '/elsewhere/migrations/0061__update-field-productcode.migration.yml' }));
         const operations = bundleToEnsureOperations(polluted, FIXTURE_BUNDLE, B);

@@ -7,7 +7,7 @@ import TestSetup from "../../../test/TestSetup.js";
 import { TIMELINE_COUNT_KEYS, legacyTimelineParams, timelineParamsWithCounts } from "../../../test/configTypes/legacyDesignerParams.js";
 import { timelineConfigType } from "./timeline.configType.js";
 import { resolutionProbe } from "../../../test/configTypes/probeDescriptors.js";
-import { readDocuments, tempBase } from "../../../test/configTypes/tempConfigTree.js";
+import { readDocuments, tempBase } from "../../../test/configTree/treeFiles.js";
 import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import ConfigMigrationAdapter from "../migrations/ConfigMigrationAdapter.js";

@@ -6,7 +6,7 @@ import type { IMigrationOperationParams } from 'herp-types';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_FILE, FIXTURE_BUNDLE_HID, FIXTURE_BUNDLE_PATH, fixtureHid, type FixtureHexName } from '../../../test/configTree/configTree.js';
 import { TIMELINE_COUNT_KEYS } from '../../../test/configTypes/legacyDesignerParams.js';
-import { tempBase, writeTree, type TreeFiles } from '../../../test/configTypes/tempConfigTree.js';
+import { tempBase, writeTree, type TreeFiles } from '../../../test/configTree/treeFiles.js';
 import { menuConfigType } from '../menu/menu.configType.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { changeKindOf, ensureConfig } from './configTypeOperations.js';

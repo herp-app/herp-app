@@ -6,47 +6,47 @@ import * as yaml from 'js-yaml';
 import _ from 'lodash';
 import { CONFIG_TYPES } from 'herp-types';
 import type { ConfigTypeName, IMigrationOperationParams, MigrationAction } from 'herp-types';
-import TestSetup from '../../../../test/TestSetup.js';
-import { ConfigTree, FIXTURE_BUNDLE, FIXTURE_BUNDLE_HID, fixtureHid, type FixtureHexName } from '../../../../test/configTree/configTree.js';
-import type { IAssetType } from '../../assetTypes/AssetType.js';
-import AssetTypeService from '../../assetTypes/AssetTypeService.js';
-import type { IBundle } from '../../bundles/Bundle.js';
-import BundleService from '../../bundles/BundleService.js';
-import type { IDashboard } from '../../dashboards/Dashboard.js';
-import DashboardService from '../../dashboards/DashboardService.js';
-import type { IDisplay } from '../../displays/Display.js';
-import DisplayService from '../../displays/DisplayService.js';
-import type { IEntity } from '../../entities/Entity.js';
-import EntityService from '../../entities/EntityService.js';
-import type { IValues } from '../../fields/BaseCollection.js';
-import type Field from '../../fields/Field.js';
-import FieldString from '../../fields/fields/FieldString.js';
-import FieldService from '../../fields/FieldService.js';
-import type { IFieldWidget } from '../../fieldWidgets/FieldWidget.js';
-import FieldWidgetService from '../../fieldWidgets/FieldWidgetService.js';
-import type { IForm } from '../../forms/Form.js';
-import FormService from '../../forms/FormService.js';
-import type { ILayout } from '../../layout/Layout.js';
-import LayoutService from '../../layout/LayoutService.js';
-import type { IMenu } from '../../menu/Menu.js';
-import MenuService from '../../menu/MenuService.js';
-import { ENTITY_KEYS } from '../../migrations/configOperations/entityOperations.js';
-import { FIELD_EXCLUDE_KEYS } from '../../migrations/configOperations/helpers.js';
-import MigrationService from '../../migrations/MigrationService.js';
-import type { IPersona } from '../../personas/Persona.js';
-import PersonaService from '../../personas/PersonaService.js';
-import type SchemaBase from '../../schemas/SchemaBase.js';
-import SchemaService from '../../schemas/SchemaService.js';
-import type { ITimeline } from '../../timelines/Timeline.js';
-import TimelineConfigService from '../../timelines/TimelineConfigService.js';
-import type { IView } from '../../views/View.js';
-import ViewService from '../../views/ViewService.js';
-import type { IWorkflow } from '../../workflows/Workflow.js';
-import WorkflowConfigService from '../../workflows/WorkflowConfigService.js';
-import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
-import { configParams } from '../configParams.js';
-import { configTypeInfo, type IConfigTypeDescriptor, type IMigrationPersistence } from '../defineConfigType.js';
-import type { Emptiness, IConfigKeyRule } from '../keyRules.js';
+import TestSetup from '../../../test/TestSetup.js';
+import { ConfigTree, FIXTURE_BUNDLE, FIXTURE_BUNDLE_HID, fixtureHid, type FixtureHexName } from '../../../test/configTree/configTree.js';
+import type { IAssetType } from '../assetTypes/AssetType.js';
+import AssetTypeService from '../assetTypes/AssetTypeService.js';
+import type { IBundle } from '../bundles/Bundle.js';
+import BundleService from '../bundles/BundleService.js';
+import type { IDashboard } from '../dashboards/Dashboard.js';
+import DashboardService from '../dashboards/DashboardService.js';
+import type { IDisplay } from '../displays/Display.js';
+import DisplayService from '../displays/DisplayService.js';
+import type { IEntity } from '../entities/Entity.js';
+import EntityService from '../entities/EntityService.js';
+import type { IValues } from '../fields/BaseCollection.js';
+import type Field from '../fields/Field.js';
+import FieldString from '../fields/fields/FieldString.js';
+import FieldService from '../fields/FieldService.js';
+import type { IFieldWidget } from '../fieldWidgets/FieldWidget.js';
+import FieldWidgetService from '../fieldWidgets/FieldWidgetService.js';
+import type { IForm } from '../forms/Form.js';
+import FormService from '../forms/FormService.js';
+import type { ILayout } from '../layout/Layout.js';
+import LayoutService from '../layout/LayoutService.js';
+import type { IMenu } from '../menu/Menu.js';
+import MenuService from '../menu/MenuService.js';
+import { ENTITY_KEYS } from '../migrations/configOperations/entityOperations.js';
+import { FIELD_EXCLUDE_KEYS } from '../migrations/configOperations/helpers.js';
+import MigrationService from '../migrations/MigrationService.js';
+import type { IPersona } from '../personas/Persona.js';
+import PersonaService from '../personas/PersonaService.js';
+import type SchemaBase from '../schemas/SchemaBase.js';
+import SchemaService from '../schemas/SchemaService.js';
+import type { ITimeline } from '../timelines/Timeline.js';
+import TimelineConfigService from '../timelines/TimelineConfigService.js';
+import type { IView } from '../views/View.js';
+import ViewService from '../views/ViewService.js';
+import type { IWorkflow } from '../workflows/Workflow.js';
+import WorkflowConfigService from '../workflows/WorkflowConfigService.js';
+import ConfigTypeRegistry from './ConfigTypeRegistry.js';
+import { configParams } from './configParams.js';
+import { configTypeInfo, type IConfigTypeDescriptor, type IMigrationPersistence } from './defineConfigType.js';
+import type { Emptiness, IConfigKeyRule } from './keyRules.js';
 
 /**
  * @file The key conformance of the config types, driven by the registry: what a type persists is said
@@ -1125,7 +1125,7 @@ function referenceDifferences(descriptor: IConfigTypeDescriptor, probe: IKeyProb
 }
 
 const SPEC_DIR = Path.dirname(fileURLToPath(import.meta.url));
-const SOURCE_DIR = Path.join(SPEC_DIR, '../../..');
+const SOURCE_DIR = Path.join(SPEC_DIR, '../..');
 /**
  * What names the actions but builds no designer save: the migration layer's adapters, its capture and
  * its config events, and the registry. Any other file is counted, so a builder a save calls, such as

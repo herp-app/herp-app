@@ -10,7 +10,7 @@ import ConfigurationGenerator from '../../../test/ConfigurationGenerator.js';
 import ContentGenerator from '../../../test/ContentGenerator.js';
 import TestSetup from '../../../test/TestSetup.js';
 import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_FILE, FIXTURE_BUNDLE_HID, FIXTURE_BUNDLE_PATH, fixtureHid } from '../../../test/configTree/configTree.js';
-import { tempBase, writeTree } from '../../../test/configTypes/tempConfigTree.js';
+import { tempBase, writeTree } from '../../../test/configTree/treeFiles.js';
 import AssetTypeResolver from '../../resolvers/AssetTypeResolver.js';
 import BundleResolver from '../../resolvers/BundleResolver.js';
 import DashboardResolver from '../../resolvers/DashboardResolver.js';

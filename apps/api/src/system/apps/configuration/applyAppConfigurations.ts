@@ -13,9 +13,10 @@ import { appConfigurationGroups, type ServiceConfiguration } from './appConfigur
  * Apply the bundle configuration an app ships in its install manifest.
  *
  * The app delivers plain config objects — its current state — and the core derives the
- * `ensure*` operations from them here, via the same {@link bundleToEnsureOperations} that backs the capture
- * CLI. That keeps an app free of generated operation lists: it maintains readable config ymls,
- * and sequencing, `_mid` and change detection stay where they belong, with the core.
+ * `ensure*` operations from them here, via the same {@link bundleToEnsureOperations} that backs the
+ * export-bundle-migration CLI (cli/exportBundleMigration.ts). That keeps an app free of generated
+ * operation lists. The app maintains readable config ymls. Sequencing, `_mid` and change detection
+ * stay where they belong, with the core.
  *
  * Configurations are grouped by bundle because an app may legitimately deliver into more than
  * one: its own, plus shared bundles such as masterdata that several apps extend. Each group

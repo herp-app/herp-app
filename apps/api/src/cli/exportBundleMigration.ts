@@ -63,7 +63,7 @@ async function main(): Promise<void> {
 
     if (args.out) {
         await Fs.promises.writeFile(args.out, output);
-        consoleLog(`Captured ${operations.length} operation(s) from bundle "${bundleName}" → ${args.out}`);
+        consoleLog(`Exported ${operations.length} operation(s) from bundle "${bundleName}" → ${args.out}`);
     } else {
         process.stdout.write(output);
     }
@@ -72,6 +72,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error) => {
-    consoleError('Capture failed:', error?.message ?? error, error?.stack);
+    consoleError('Export failed:', error?.message ?? error, error?.stack);
     process.exit(1);
 });

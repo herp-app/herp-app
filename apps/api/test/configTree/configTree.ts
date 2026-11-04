@@ -90,7 +90,7 @@ export const FIXTURE_BUNDLE_PATH = `${FIXTURE_BUNDLE}/${FIXTURE_BUNDLE}.bundle.y
 
 /** The bundle file every tree starts with — hand-written (comment included), so any write to it shows. */
 export const FIXTURE_BUNDLE_FILE = [
-    '# The bundle every safety-net scenario files its documents under.',
+    '# The bundle every scenario files its documents under.',
     `_hid: ${FIXTURE_BUNDLE_HID}`,
     'type: bundle',
     `name: ${FIXTURE_BUNDLE}`,
@@ -127,7 +127,7 @@ export class ConfigTree {
 
     /** A fresh tree holding the fixture bundle (unless `withBundle` is false) and the given files. */
     public static async create(files: TreeFiles = {}, withBundle: boolean = true): Promise<ConfigTree> {
-        const root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-safety-net-'));
+        const root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-config-tree-'));
         const executor = new MigrationExecutor(new MigrationTracker());
         executor.registerAdapter(new ConfigMigrationAdapter(root));
         const tree = new ConfigTree(root, executor);
