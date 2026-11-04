@@ -57,8 +57,8 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * the capture, its config events and that tree stay the same (B2c). With those seven registered, a
  * reload rebuilds the same registries in the same order, the six with a lifecycle slot of their own
  * through their descriptor's runtime (B2d). With the built-in types registered (Timeline since B3a,
- * and View), the reload and the capture equal those of the emptied registry, the timelines and the
- * views reloaded through their runtimes.
+ * View and Menu), the reload and the capture equal those of the emptied registry, the menus, the
+ * timelines and the views reloaded through their runtimes.
  * BQ3 closed G6 on purpose: the built-in Counter, which has no legacy row, ships a bundle's counters
  * right after its workflows (a counter made the capture throw before), and a reload still leaves
  * counters alone; with the registry emptied a counter fails loud as it did. B8a closed G18 on
@@ -360,10 +360,10 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     // its descriptor at their own place, and the capture ships them at the same position. The
     // built-in Counter (BQ3) changes neither: its slot is never reloaded, and the fixture holds no counter.
     // Nor do AppInstance and AppSettings: the app records load them, and the fixture holds neither.
-    // The built-in View reloads through its runtime at its own place too, and is shipped at its position.
-    it('the built-in types: the same reloads in the same order, the timelines and the views through their runtimes, and the same capture (B3a, BQ3, B8a)', async () => {
+    // The built-in View and Menu reload through their runtimes at their own places too, and are shipped at their positions.
+    it('the built-in types: the same reloads in the same order, the menus, the timelines and the views through their runtimes, and the same capture (B3a, BQ3, B8a)', async () => {
         const registry = ConfigTypeRegistry.getInstance();
-        expect(registry.list().map((descriptor) => descriptor.type)).toEqual(['timeline', 'counter', 'appInstance', 'appSettings', 'view']);
+        expect(registry.list().map((descriptor) => descriptor.type)).toEqual(['timeline', 'counter', 'appInstance', 'appSettings', 'view', 'menu']);
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
         spies.push(runtimeOf);
         try {
@@ -385,7 +385,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
             expect(calls).toEqual(legacyCalls);
             expect(calls).toEqual(expectedReloads());
-            expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['timeline', 'view']);
+            expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['menu', 'timeline', 'view']);
             expect(JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2)).toBe(legacyCapture);
             expectSameAsGolden(import.meta.url, 'capture.golden.json', legacyCapture);
         } finally {

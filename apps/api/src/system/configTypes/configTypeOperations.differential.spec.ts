@@ -8,10 +8,12 @@ import {
     SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid, type FixtureHexName,
 } from '../../../test/configSafetyNet/configTree.js';
 import {
-    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, legacyTimelineParams, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
+    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, legacyMenuParams, legacyTimelineParams, menuDescriptor, timelineDescriptor,
+    timelineParamsSinceB3c, type ILegacyPair,
 } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
 import type { IValues } from '../fields/BaseCollection.js';
+import type { IMenu } from '../menu/Menu.js';
 import type { ITimeline } from '../timelines/Timeline.js';
 import { configParams } from './configParams.js';
 import { defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from './defineConfigType.js';
@@ -30,14 +32,16 @@ import type { IConfigKeyRule } from './keyRules.js';
  * empty bundle hid taken as delivered and a null one falling back to the name, removes of present, missing and
  * soft-deleted documents, an unknown bundle. Also: the designer params of a timeline equal
  * TimelineConfigService's hand-written builder (legacyTimelineParams, replaced by the registry in
- * B3a) with the counts B3c added. Timeline runs with its production descriptor
- * (timeline.configType.ts), the six others with their test-local drafts. B3c's counts are held to
- * their contract over the whole value matrix besides: 0 (and every other value) written on create
- * and update, a cleared value (null or "") never written on create and deleting the key on update,
- * a value not sent leaving the key alone. Counter (BQ3) has no legacy writer: its production
- * descriptor runs the same matrix against a reference writer stating its contract by hand
- * (legacyDescriptors' counterReferencePair) — period, start and kind written unless cleared,
- * deleted when cleared on an update, `deleted` never written by a create, a soft remove.
+ * B3a) with the counts B3c added, and those of a menu MenuService's (legacyMenuParams, replaced by
+ * the registry as well), key order included. Timeline, View and Menu run with their production
+ * descriptors (timeline/view/menu.configType.ts), the four others with their test-local drafts.
+ * B3c's counts are held to their contract over the whole value matrix besides: 0 (and every other
+ * value) written on create and update, a cleared value (null or "") never written on create and
+ * deleting the key on update, a value not sent leaving the key alone. Counter (BQ3) has no legacy
+ * writer: its production descriptor runs the same matrix against a reference writer stating its
+ * contract by hand (legacyDescriptors' counterReferencePair) — period, start and kind written
+ * unless cleared, deleted when cleared on an update, `deleted` never written by a create, a soft
+ * remove.
  */
 
 type Values = Record<string, unknown>;
@@ -420,6 +424,30 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         expect([update.description, update.target, update.sources, update.actions]).toEqual([undefined, undefined, undefined, undefined]);
         const neverHeld = configParams(timelineDescriptor, values, SAFETY_BUNDLE, { ...previous, pageSize: undefined } as IValues);
         expect(Object.entries(neverHeld).filter(([key]) => key === 'pageSize')).toEqual([['pageSize', undefined]]);
+    });
+
+    it('the designer params of a menu equal MenuService\'s former builder, key order included', () => {
+        const hid = { toString: () => fixtureHid('Menu', 'menuDoc') };
+        const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
+        const parent = { toString: () => PARENT_MENU };
+        const variants: Array<Values> = [
+            {
+                _hid: hid, bundle: bundleHid, name: 'parcels', label: 'Parcels', tabLabel: 'All parcels', icon: 'local_shipping', parent, weight: 3,
+                action: { link: VIEW }, hiddenInLeftSidebar: true, tooltip: 'Every parcel', deleted: true, prefill: [{ field: 'status', source: 'open' }],
+            },
+            { _hid: hid, bundle: bundleHid, name: 'parcels', label: 'Parcels' },
+            { _hid: fixtureHid('Menu', 'menuDoc'), bundle: SAFETY_BUNDLE_HID, name: 'parcels', label: 'Parcels', parent: PARENT_MENU, action: { edit: fixtureHid('Form', 'formDoc') } },
+            {
+                _hid: hid, bundle: bundleHid, name: 'parcels', label: undefined, tabLabel: null, icon: '', parent: null, weight: 0, action: {},
+                hiddenInLeftSidebar: false, tooltip: undefined,
+            },
+        ];
+        for (const values of variants) {
+            const expected = legacyMenuParams(values as unknown as IMenu, SAFETY_BUNDLE);
+            const actual = configParams(menuDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
+            expect(Object.entries(actual)).toEqual(Object.entries(expected));
+            expect(actual).toStrictEqual(expected);
+        }
     });
 
 

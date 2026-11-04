@@ -14,6 +14,8 @@ import type { IValues } from '../../src/system/fields/BaseCollection.js';
 import { timelineConfigType } from '../../src/system/timelines/timeline.configType.js';
 import type { ITimeline } from '../../src/system/timelines/Timeline.js';
 import { viewConfigType } from '../../src/system/views/view.configType.js';
+import { menuConfigType } from '../../src/system/menu/menu.configType.js';
+import type { IMenu } from '../../src/system/menu/Menu.js';
 
 /**
  * @file Descriptors of seven migration types — timeline, view, assetType, menu, workflow,
@@ -24,9 +26,10 @@ import { viewConfigType } from '../../src/system/views/view.configType.js';
  * calls it (B2d). Timeline's is its production descriptor, registered as a built-in type since B3a,
  * and its legacy functions write the four counts B3c added as it does; Timeline as it stood before
  * B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves a tree's timelines as they
- * are. View's is its production descriptor too, a built-in type like Timeline. The other five are
- * test-local drafts, registered nowhere: a type's production descriptor arrives with its own
- * package and replaces its draft here. Counter (BQ3) never had a legacy writer:
+ * are. View's and Menu's are their production descriptors too, built-in types like Timeline; Menu's
+ * designer params builder, which the registry replaced, is kept verbatim (legacyMenuParams). The
+ * other four are test-local drafts, registered nowhere: a type's production descriptor arrives with
+ * its own package and replaces its draft here. Counter (BQ3) never had a legacy writer:
  * `counterReferencePair` holds its production descriptor against a reference writer written by hand
  * in the legacy writers' shape, so the differential and the replay can hold it to its contract.
  */
@@ -132,30 +135,29 @@ export const assetTypeDescriptor = defineConfigType({
     },
 });
 
-export const menuDescriptor = defineConfigType({
-    info: configTypeInfo('menu'),
-    noun: 'menu', nounCapitalized: 'Menu',
-    schema: async () => (await import('../../src/system/menu/MenuSchema.js')).default,
-    runtime: async () => {
-        const { default: MenuService } = await import('../../src/system/menu/MenuService.js');
-        return {
-            getById: (hid: string) => MenuService.getInstance().getMenuById(hid),
-            reload: () => MenuService.getInstance().reload(),
-        };
-    },
-    lifecycle: { slot: 'menu' },
-    persistence: {
-        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
-        keys: [
-            { key: 'tabLabel' }, { key: 'icon' }, { key: 'parent', reference: true },
-            { key: 'weight', createDefault: () => 0 },
-            { key: 'action', createDefault: () => ({}) },
-            { key: 'hiddenInLeftSidebar' }, { key: 'tooltip' },
-            { key: 'deleted', onCreate: 'omit', param: false },
-        ],
-        remove: 'soft', changeKind: 'keys',
-    },
-});
+/** Menu's production descriptor: the differential and replay specs prove it, not a copy. */
+export const menuDescriptor = menuConfigType;
+
+/**
+ * MenuService's hand-written designer params builder of a create and an update (the same object for
+ * both), verbatim: `ConfigTypeRegistry.toParams('menu', …)` replaced it and must build the same object.
+ */
+export function legacyMenuParams(values: IMenu, bundleName: string) {
+    return {
+        _hid: values._hid.toString(),
+        name: values.name,
+        bundle: bundleName,
+        bundleHid: values.bundle.toString(),
+        label: values.label,
+        tabLabel: values.tabLabel,
+        icon: values.icon,
+        parent: values.parent?.toString(),
+        weight: values.weight,
+        action: values.action,
+        hiddenInLeftSidebar: values.hiddenInLeftSidebar,
+        tooltip: values.tooltip,
+    };
+}
 
 export const workflowDescriptor = defineConfigType({
     info: configTypeInfo('workflow'),

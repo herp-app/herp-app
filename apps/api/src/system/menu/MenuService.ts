@@ -9,7 +9,14 @@ import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { Query } from "mingo";
+
+/**
+ * @file The menu registry (`*.menu.yml`): boots and reloads the documents, answers them by hid and
+ * filter, and writes the designer's changes as `ensureMenu` / `removeMenu` migrations; the params
+ * of a create and an update are built from Menu's registered descriptor (menu.configType.ts).
+ */
 
 
 /**
@@ -99,20 +106,7 @@ class MenuService {
                 bundleName,
                 'menu-designer',
                 `Create menu ${values.name}`,
-                [{ action: 'ensureMenu', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    tabLabel: values.tabLabel,
-                    icon: values.icon,
-                    parent: values.parent?.toString(),
-                    weight: values.weight,
-                    action: values.action,
-                    hiddenInLeftSidebar: values.hiddenInLeftSidebar,
-                    tooltip: values.tooltip,
-                }}],
+                [{ action: 'ensureMenu', params: ConfigTypeRegistry.getInstance().toParams('menu', values, bundleName) }],
             );
             return newMenu;
         } else {
@@ -140,20 +134,7 @@ class MenuService {
                 bundleName,
                 'menu-designer',
                 `Update menu ${values.name}`,
-                [{ action: 'ensureMenu', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    tabLabel: values.tabLabel,
-                    icon: values.icon,
-                    parent: values.parent?.toString(),
-                    weight: values.weight,
-                    action: values.action,
-                    hiddenInLeftSidebar: values.hiddenInLeftSidebar,
-                    tooltip: values.tooltip,
-                }}],
+                [{ action: 'ensureMenu', params: ConfigTypeRegistry.getInstance().toParams('menu', values, bundleName) }],
             );
             return this.menus[existingMenuArrayIndex];
         } else {

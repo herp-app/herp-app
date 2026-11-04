@@ -11,8 +11,10 @@ import { counterConfigType } from '../counters/counter.configType.js';
 import { appInstanceConfigType } from '../apps/model/appInstance.configType.js';
 import { appSettingsConfigType } from '../apps/settings/appSettings.configType.js';
 import { viewConfigType } from '../views/view.configType.js';
+import { menuConfigType } from '../menu/menu.configType.js';
 import AppService from '../apps/AppService.js';
 import CounterService from '../counters/CounterService.js';
+import MenuService from '../menu/MenuService.js';
 import ViewService from '../views/ViewService.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
@@ -23,7 +25,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings and View; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View and Menu; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, the
@@ -73,13 +75,15 @@ describe('ConfigTypeRegistry', () => {
     });
 
     it('holds the built-in types: Timeline, resolvable by server code only and never cached, captured and reloaded in its own slot', () => {
-        expect(BUILT_IN_CONFIG_TYPES).toEqual([timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType]);
-        expect(registry.list()).toEqual([timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType]);
+        expect(BUILT_IN_CONFIG_TYPES).toEqual([timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType]);
+        expect(registry.list()).toEqual([timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
-        expect([...registry.migrationActions()]).toEqual(['ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter', 'ensureView', 'removeView']);
+        expect([...registry.migrationActions()]).toEqual([
+            'ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter', 'ensureView', 'removeView', 'ensureMenu', 'removeMenu',
+        ]);
         expect(registry.captureEntries()).toEqual([
-            { type: 'view', action: 'ensureView', order: 40 },
+            { type: 'view', action: 'ensureView', order: 40 }, { type: 'menu', action: 'ensureMenu', order: 80 },
             { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'counter', action: 'ensureCounter', order: 135 },
         ]);
         expect([...registry.notCapturedTypes()]).toEqual(['appInstance', 'appSettings']);
@@ -224,6 +228,42 @@ describe('ConfigTypeRegistry', () => {
             await plan.find((step) => step.name === 'views')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
             expect(legacyViews).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: Menu, resolvable and cached, written by ensureMenu / removeMenu, captured after the dashboards, reloaded in its own slot', async () => {
+        const MISSING = `Menu.${HEX.replace('6', '7')}`;
+        expect(registry.get('menu')).toBe(menuConfigType);
+        expect(registry.byPrefix(`Menu.${HEX}`)).toBe(menuConfigType);
+        expect(registry.byPrefixIgnoringCase(`menu.${HEX}`)).toBe(menuConfigType);
+        expect(registry.operationFor('ensureMenu')).toEqual({ descriptor: menuConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeMenu')).toEqual({ descriptor: menuConfigType, verb: 'remove' });
+        expect(menuConfigType).toMatchObject({
+            type: 'menu', prefix: 'Menu', linkable: true, cache: true, capture: { order: 80 }, resolverNoun: 'menu',
+            lifecycle: { slot: 'menu' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
+        });
+        expect(registry.linkableOf(`Menu.${HEX}`)).toBe(true);
+        expect(registry.cacheOf(`Menu.${HEX}`)).toBe(true);
+        expect(registry.nameParamOf('menu')).toBe('name');
+        expect(registry.isNamedGlobally('menu')).toBe(false);
+        // Looked up in MenuService's loaded menus; its slot reloads through MenuService, not a legacy step.
+        const menu = { _hid: `Menu.${HEX}` } as unknown as ReturnType<MenuService['getMenuById']>;
+        const lookup = jest.spyOn(MenuService.getInstance(), 'getMenuById').mockImplementation((hid) => (hid === `Menu.${HEX}` ? menu : undefined));
+        const reload = jest.spyOn(MenuService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(`Menu.${HEX}`)).toBe(menu);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Menu.${HEX}`, MISSING]);
+            const legacyMenus = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'menus' ? legacyMenus : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'menus')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyMenus).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
