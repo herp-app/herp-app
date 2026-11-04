@@ -22,7 +22,7 @@ where the client can't hide it, on **two channels**:
 
 ## Delivery — two channels
 
-### 1. User notification → new service endpoint (DECIDED)
+### 1. User notification → new service endpoint
 
 Notifications in herp are strictly **role-scoped** (`recipientRole`,
 delivered to every user holding the role). To reach a single user cleanly we
@@ -48,8 +48,8 @@ POST /api/notifications/user
   to *oneself* needs no extra grant; sending to *another* user requires a
   `notification:create` permission — reuse the existing check. For WebDAV the
   recipient is always the acting user, so no new grant is needed.
-- This replaces the earlier "resolve the personal role inside the service"
-  idea — resolution now lives in the API, the service stays dumb.
+- The service does not look up the personal role itself. The API does it,
+  so the service stays simple.
 
 ### 2. Admin/technical detail → herp system log
 
@@ -273,7 +273,7 @@ Normal, must stay silent (they already 404/2xx without a warn log):
 
 ---
 
-## Build outline (once approved)
+## Build outline
 
 1. **API — `POST /api/notifications/user`** (`NotificationResolver` +
    route): body `{ user, message, severity?, title?, source? }`; resolve the

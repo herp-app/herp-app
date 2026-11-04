@@ -8,6 +8,14 @@ import { createHerpClientFromApp } from "./sync/HerpClient.js";
 import { clusterTaskPath, loadClusterRules, runClustering } from "./cluster/clusterRun.js";
 import { refuseProbeWhenBusy } from "./sync/probeGuard.js";
 
+/**
+ * @file Entry of the integrator app. It loads the sync tables and registers
+ * the app's tasks. There are tasks to sync all, show the source status and
+ * clear the cache. Each table gets a sync, a dry run and a probe task. The
+ * cluster dry run is added only when configuration/cluster.cjs exists and
+ * loads.
+ */
+
 export interface IConfiguration {
     services: Array<IService>;
     hashTable:
@@ -114,8 +122,8 @@ clearHashesTask.onStart(async () => {
 });
 
 /**
- * One task per loaded sync table (C5 base registration): lets an operator run
- * a single table without a full syncAll. Registered after sync.init() — the
+ * One task per loaded sync table, so an operator can run a single table
+ * without a full syncAll. Registered after sync.init() — the
  * table list only exists once the yml definitions are loaded — and before
  * app.app.start(), because task registration adds fastify routes.
  */
@@ -216,11 +224,11 @@ const registerTableTasks = () => {
 };
 
 /**
- * C2 dry-run task: cluster ALL source rows (active and inactive) into
- * product-proposal groups and write one CSV report — the working basis for
- * manually creating Products/ProductTypes (plan §1.4/B4). Read-only: paged
- * SELECTs straight through the source adapter, no AdapterTable/CDC, no hash
- * writes, no herp writes.
+ * Cluster dry-run task. It clusters ALL source rows (active and inactive) into
+ * product-proposal groups and writes one CSV report. People use the report as
+ * the working basis when they create Products/ProductTypes by hand. Read-only:
+ * paged SELECTs straight through the source adapter, no AdapterTable/CDC, no
+ * hash writes, no herp writes.
  *
  * The engine is generic; every domain-specific piece (task identity, query,
  * columns, vocabulary, suggestion heuristics) comes from

@@ -4,6 +4,11 @@ import type HerpConnect from "herp-connect";
 import type { IAiTask } from "./taskRegistry.js";
 import { runGetTask, runListTask, runSearchTask } from "./taskRunner.js";
 
+/**
+ * @file Builds the MCP servers of the app. The user server gets one tool per
+ * enabled aiTask. The admin server has no tools yet.
+ */
+
 type ToolResult = {
     content: Array<{ type: "text"; text: string }>;
     isError?: boolean;
@@ -109,9 +114,9 @@ function registerTask(server: McpServer, task: IAiTask, connector: HerpConnect):
 }
 
 /**
- * The admin-facing server. The endpoint and its gate exist from day one; the
- * toolset (schema introspection, config writes via migrations) lands with the
- * admin profile phase.
+ * The admin server. Its endpoint works and is switched on by `app.adminTools`,
+ * but the server has no tools yet. Tools that read schemas and write config
+ * through migrations are not built.
  */
 export function buildAdminServer(_connector: HerpConnect): McpServer {
     return new McpServer({ name: "herp-admin", version: "1.0.0" });
