@@ -1,16 +1,21 @@
 import type { IConfigTypeInfo } from 'herp-types';
-import { configTypeInfo, defineConfigType, type IConfigTypeDefinition, type IMigrationPersistence } from './defineConfigType.js';
+import { configTypeInfo, defineConfigType, type IConfigOperationHooks, type IConfigTypeDefinition, type IMigrationPersistence } from './defineConfigType.js';
 import type { LifecycleSlot } from './lifecycle.js';
 
 /**
  * @file `defineConfigType`: a descriptor is completed from its herp-types row (type, prefix,
  * linkable, capture — never repeated), gets its defaults (resolverNoun = type, cache off for dao
  * types) and is refused when it states something the generic code cannot serve — a lifecycle slot
- * other than the one named after its type included (B2d).
+ * other than the one named after its type included (B2d), and a row of capture "special" (bundle,
+ * entity, field) without all three operation hooks.
  */
 
 const schema = async () => (await import('../timelines/TimelineSchema.js')).default;
 const runtime = async () => ({ getById: () => undefined });
+const ensure = async () => undefined;
+const remove = async () => undefined;
+const changeKind = async () => 'unchanged' as const;
+const HOOKS = { ensure, remove, changeKind };
 
 const PERSISTENCE: IMigrationPersistence = {
     kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
@@ -27,6 +32,11 @@ function timeline(overrides: Partial<IConfigTypeDefinition> = {}): IConfigTypeDe
 
 function withPersistence(persistence: Partial<IMigrationPersistence>): IConfigTypeDefinition {
     return timeline({ persistence: { ...PERSISTENCE, ...persistence } });
+}
+
+/** A type a capture emits by a step of its own, as its row states it, with `hooks`. */
+function special(type: 'bundle' | 'entity' | 'field', hooks?: IConfigOperationHooks): IConfigTypeDefinition {
+    return timeline({ info: configTypeInfo(type), lifecycle: { slot: type }, persistence: { ...PERSISTENCE, hooks } });
 }
 
 describe('defineConfigType', () => {
@@ -59,6 +69,7 @@ describe('defineConfigType', () => {
         ['a dao type filed below a bundle', timeline({ info: { ...configTypeInfo('timeline'), migration: false }, persistence: { kind: 'dao', read: 'raw' } }), 'names a bundle folder'],
         ['an empty identity', withPersistence({ identity: [] }), 'must not be empty'],
         ['an identity by language without hooks', withPersistence({ identity: ['language'] }), 'another identity needs all three hooks'],
+        ['any row of capture "special" without hooks', timeline({ info: { ...configTypeInfo('timeline'), capture: 'special' } }), 'capture "special" needs all three hooks'],
         ['a key every writer handles itself', withPersistence({ keys: [{ key: 'label' }] }), '"label" is written by every writer alike'],
         ['a key listed twice', withPersistence({ keys: [{ key: 'a' }, { key: 'a' }] }), 'key "a" is listed twice'],
         ['a createDefault with an onCreate rule', withPersistence({ keys: [{ key: 'a', createDefault: () => 0, onCreate: 'defined' }] }), 'both a createDefault and an onCreate rule'],
@@ -77,7 +88,22 @@ describe('defineConfigType', () => {
     });
 
     it('lets an identity by language through with all three hooks', () => {
-        const hooks = { ensure: async () => undefined, remove: async () => undefined, changeKind: async () => 'unchanged' as const };
-        expect(() => defineConfigType(withPersistence({ identity: ['language'], hooks }))).not.toThrow();
+        expect(() => defineConfigType(withPersistence({ identity: ['language'], hooks: HOOKS }))).not.toThrow();
+    });
+
+    describe.each(['bundle', 'entity', 'field'] as const)('the %s row, of capture "special"', (type) => {
+
+        it.each<[string, IConfigOperationHooks | undefined]>([
+            ['no hooks', undefined],
+            ['no ensure hook', { remove, changeKind }],
+            ['no remove hook', { ensure, changeKind }],
+            ['no changeKind hook', { ensure, remove }],
+        ])('is refused with %s', (_title, hooks) => {
+            expect(() => defineConfigType(special(type, hooks))).toThrow(`defineConfigType("${type}"): capture "special" needs all three hooks`);
+        });
+
+        it('is accepted with all three hooks', () => {
+            expect(defineConfigType(special(type, HOOKS))).toMatchObject({ type, capture: 'special' });
+        });
     });
 });

@@ -73,7 +73,7 @@ const fieldFamily = defineConfigType({
     lifecycle: { slot: 'field' },
     persistence: {
         kind: 'migration', identity: ['name'], writeIdentifiers: ['_hid', 'type'], keys: [], remove: 'soft', changeKind: 'keys',
-        hooks: { ensure: async () => undefined },
+        hooks: { ensure: async () => undefined, remove: async () => undefined, changeKind: async () => 'unchanged' },
     },
 });
 

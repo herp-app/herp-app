@@ -43,7 +43,10 @@ export type { LifecycleSlot };
  */
 export type ConfigLifecycle = { readonly slot: LifecycleSlot } | { readonly owner: ConfigTypeName };
 
-/** Full overrides for the types the generic writer does not fit (bundle, entity, field, translation). */
+/**
+ * Full overrides for the types the generic writer does not fit (bundle, entity, field, translation).
+ * All three are required for an identity other than the name and for a row of capture `'special'`.
+ */
 export interface IConfigOperationHooks {
     ensure?(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void>;
     remove?(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void>;
@@ -156,8 +159,14 @@ function checkMigrationPersistence(type: string, info: IConfigTypeInfo, persiste
         fail('identity and writeIdentifiers must not be empty');
     }
     const hooks = persistence.hooks ?? {};
-    if ((persistence.identity.length !== 1 || persistence.identity[0] !== 'name') && !(hooks.ensure && hooks.remove && hooks.changeKind)) {
+    const allHooks = Boolean(hooks.ensure && hooks.remove && hooks.changeKind);
+    if ((persistence.identity.length !== 1 || persistence.identity[0] !== 'name') && !allHooks) {
         fail('the generic operations find documents by name — another identity needs all three hooks');
+    }
+    // A name identity passes the rule above, but the generic operations add a looked-up `bundle` key
+    // to every identity: a hook-less Bundle descriptor would be accepted and then write wrongly.
+    if (info.capture === 'special' && !allHooks) {
+        fail('capture "special" needs all three hooks — the generic operations do not fit a type a capture emits by a step of its own');
     }
     const keys = persistence.keys.map((rule) => rule.key);
     const seen = new Set<string>();
