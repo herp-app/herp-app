@@ -11,7 +11,8 @@ import ValidationError from "../../schemas/ValidationError.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 
 /**
- * @file The string field type. Its value is a single line of text.
+ * @file The string field type. Its value is text, also with line breaks. An option can check it as
+ * an email or a url when it is written.
  */
 
 

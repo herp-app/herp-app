@@ -3,8 +3,8 @@ import { contentTypeOf, type IValues } from "herp-types";
 import type { IAiTask } from "./taskRegistry.js";
 
 /**
- * @file Runs the search, list and get AI tasks behind the MCP tools. Each task reads one entity
- * and gives back only the fields it names.
+ * @file Runs the search, list and get AI tasks behind the MCP tools. Each task reads one entity.
+ * It gives back the fields the task names and the `_hid`, or the whole document when it names none.
  */
 
 const DEFAULT_RESULT_LIMIT = 3;

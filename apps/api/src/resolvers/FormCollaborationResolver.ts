@@ -23,7 +23,7 @@ import type { IListResponse } from "../system/utils/query/IQuery.js";
 /**
  * @file The form collaboration resolver. It checks who may join, read and change a shared form
  * room, and it lists the rooms of an entity. A room id names the form and, for a record, the
- * record it edits.
+ * record it edits. A hosted room, such as a workflow task room, uses an id that its host owns.
  */
 
 /**

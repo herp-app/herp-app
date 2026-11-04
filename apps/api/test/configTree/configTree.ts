@@ -1,11 +1,11 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
-import * as os from 'os';
 import type { ConfigChangeKind, IMigrationOperationParams, MigrationAction } from 'herp-types';
 import { toHid } from 'herp-types';
 import ConfigMigrationAdapter from '../../src/system/migrations/ConfigMigrationAdapter.js';
 import MigrationExecutor from '../../src/system/migrations/MigrationExecutor.js';
 import MigrationTracker from '../../src/system/migrations/MigrationTracker.js';
+import { readTree, tempBase, writeTree, type TreeFiles } from './treeFiles.js';
 
 /**
  * @file Test harness for config specs. It makes a throw-away configuration tree in the OS temp
@@ -99,23 +99,10 @@ export const FIXTURE_BUNDLE_FILE = [
     '',
 ].join('\n');
 
-/** Files of a tree by path relative to its root (posix separators). */
-export type TreeFiles = Record<string, string>;
+export type { TreeFiles };
 
 /** A tree as read back: path → exact file content. */
 export type TreeSnapshot = Map<string, string>;
-
-
-/**
- * The folder trees are created in. Older field writers put the executor's `_sourcePath` into a
- * yml. A tree path that lands in a yml like that is folded by js-yaml at its spaces. A temp folder
- * with a space would split the path over two lines, past `mask`, and fail the golden for that
- * reason alone instead of showing the leak. Such a TMPDIR falls back to /tmp.
- */
-function tempBase(): string {
-    const base = os.tmpdir();
-    return /\s/.test(base) ? '/tmp' : base;
-}
 
 
 /** A configuration tree in the OS temp folder, written to only through the migration executor. */
@@ -137,11 +124,7 @@ export class ConfigTree {
     }
 
     public async write(files: TreeFiles): Promise<void> {
-        for (const [relativePath, content] of Object.entries(files)) {
-            const fullPath = Path.join(this.root, relativePath);
-            await Fs.promises.mkdir(Path.dirname(fullPath), { recursive: true });
-            await Fs.promises.writeFile(fullPath, content);
-        }
+        await writeTree(this.root, files);
     }
 
     public async remove(relativePath: string): Promise<void> {
@@ -158,21 +141,7 @@ export class ConfigTree {
 
     /** Every file of the tree, sorted by path. */
     public async snapshot(): Promise<TreeSnapshot> {
-        const files: Array<[string, string]> = [];
-        const walk = async (directory: string): Promise<void> => {
-            for (const entry of await Fs.promises.readdir(directory, { withFileTypes: true })) {
-                const fullPath = Path.join(directory, entry.name);
-                if (entry.isDirectory()) {
-                    await walk(fullPath);
-                } else {
-                    const relativePath = Path.relative(this.root, fullPath).split(Path.sep).join('/');
-                    files.push([relativePath, await Fs.promises.readFile(fullPath, 'utf-8')]);
-                }
-            }
-        };
-        await walk(this.root);
-        files.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-        return new Map(files);
+        return readTree(this.root);
     }
 
     /**

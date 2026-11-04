@@ -3,8 +3,8 @@ import { contentTypeOf, toHid } from "herp-types";
 import { createHerpClientFromApp, type IHerpConnectorLike, type IHerpRest } from "./HerpClient.js";
 
 /**
- * @file Covers `createHerpClientFromApp`. A fake connector records every call, so the specs can
- * check which content and rest calls the client makes and what it gives back.
+ * @file Covers `createHerpClientFromApp`. A fake connector records the calls the specs check, so
+ * they can see which content and rest calls the client makes and what it gives back.
  */
 
 interface RecordedCall {

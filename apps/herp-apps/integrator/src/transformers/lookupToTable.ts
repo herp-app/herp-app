@@ -1,4 +1,4 @@
-import { CONTENT_TYPE_ROOT, typeFamilyOf } from "herp-types";
+import { CONTENT_TYPE_ROOT, typeFamilyOf, typeOfHidOrType } from "herp-types";
 import type { TransformContext } from "./index.js";
 
 /**
@@ -45,7 +45,7 @@ export async function lookupToTable(
     let valueToSearch: unknown = value;
 
     // dereference herp _hid → field value first
-    if (typeof value === "string" && typeFamilyOf(value) === CONTENT_TYPE_ROOT) {
+    if (typeof value === "string" && typeFamilyOf(typeOfHidOrType(value)) === CONTENT_TYPE_ROOT) {
         try {
             let pending = derefCache?.get(value);
             if (!pending) {

@@ -39,12 +39,12 @@ abstract class ModulePermissionResolver<Action extends string> {
         for (const schema of ContentService.getInstance().getContentSchemas()) {
             bundles.add(schema.bundle);
             register(
-                `${this.root}__${schema.bundle}__${schema.entity}`,
+                joinType(this.root, schema.bundle, schema.entity),
                 `${this.root} permissions for {{t(${schema.entity}}} of bundle {{t(${schema.bundle}}}`,
             );
         }
         for (const bundle of bundles) {
-            register(`${this.root}__${bundle}`, `${this.root} permissions for bundle {{t(${bundle}}}`);
+            register(joinType(this.root, bundle), `${this.root} permissions for bundle {{t(${bundle}}}`);
         }
     }
 

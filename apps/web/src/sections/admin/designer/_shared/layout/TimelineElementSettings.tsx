@@ -7,7 +7,7 @@ import { useDataContextById } from '../../../../../app/dataContext/DataContext';
 
 /**
  * @file Settings panel of a placed timeline element. It picks the timeline from the timelines of the
- * entity that is designed.
+ * designed entity. Without an entity it lists all timelines.
  */
 
 /**

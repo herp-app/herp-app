@@ -61,7 +61,7 @@ export default function LayoutDisplay({ display: variant }: { display: IElementD
     const { resolved } = useDataContextResolver<IValues & { contentId?: string }>(resolveInput);
     const contentId = (typeof resolved?.contentId === 'string' ? resolved.contentId : undefined) ?? rawContentId;
 
-    // Only fire fetches against fully-formed hids. The settings form lets
+    // Only fire fetches against full hids or temp ids (`isHidOrTempId`). The settings form lets
     // the user type / clear the reference one char at a time; firing every
     // intermediate keystroke against the backend pumps 404/500 noise and —
     // worse — toggles `contentValues` between defined / undefined on each

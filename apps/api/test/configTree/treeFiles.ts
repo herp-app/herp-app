@@ -5,9 +5,9 @@ import FileAdapter from '../../src/adapters/FileAdapter.js';
 
 /**
  * @file Helpers of the specs that run config operations on a configuration tree in the OS temp
- * folder: the folder to create it in, writing its files, reading every file back and rendering them
- * byte-exactly, and its configuration documents as ConfigurationDAO loads them or as an app
- * delivers them.
+ * folder. They pick the folder, write the files, read every file back and render it byte-exactly.
+ * They also read the configuration documents as ConfigurationDAO loads them or as an app delivers
+ * them.
  */
 
 /** Files of a tree by path relative to its root. */
@@ -18,7 +18,11 @@ type ConfigObject = Record<string, unknown>;
 /** Types no config writer handles, left out of the documents: a list and the `untranslated` runtime store. */
 const SKIPPED_TYPES = new Set(['list', 'untranslated']);
 
-/** The js-yaml dump folds a path at its spaces: a temp folder with one falls back to /tmp. */
+/**
+ * The folder trees are created in. Older field writers put the executor's `_sourcePath` into a
+ * yml, and js-yaml folds a path at its spaces. A temp folder with a space would split the path over
+ * two lines and fail a golden for that reason alone. Such a TMPDIR falls back to /tmp.
+ */
 export function tempBase(): string {
     const base = os.tmpdir();
     return /\s/.test(base) ? '/tmp' : base;

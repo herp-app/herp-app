@@ -605,7 +605,7 @@ describe("FormCollaborationResolver", () => {
 
     describe("rooms of records read through own grants", () => {
 
-        const type = () => `Content__system__${entity.name}`;
+        const type = () => contentTypeOf("system", entity.name);
         const ownGrants = () => ContentGenerator.users.user([
             ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
             ContentGenerator.users.permission(type(), ["readOwn", "updateOwn"]),

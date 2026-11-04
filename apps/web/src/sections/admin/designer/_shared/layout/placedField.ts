@@ -1,5 +1,5 @@
 import type { FieldDesignMode, HerpId, ILayoutCondition, ILayoutSlotElement, LayoutSlotElementVariantKey } from 'herp-types';
-import { isHidOfType, slotElementVariantKey } from 'herp-types';
+import { slotElementVariantKey } from 'herp-types';
 import type { IPlacedElement } from './ElementPlacer';
 import { getHid } from '../../../../../utils/helper';
 
@@ -44,11 +44,6 @@ export interface EmbeddedLayout {
     name: string;
     label: string;
     bundle: string;
-}
-
-/** Is `hid` the hid of an embedded layout (`LayoutEmbedded.<id>`)? Only the type is checked. */
-export function isEmbeddedHid(hid: string | undefined): boolean {
-    return isHidOfType(hid, 'LayoutEmbedded');
 }
 
 // ── Variant accessors ────────────────────────────────────────────────────
