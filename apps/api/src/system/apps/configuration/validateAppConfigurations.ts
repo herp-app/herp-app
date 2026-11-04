@@ -29,7 +29,7 @@ function describe(configuration: ServiceConfiguration): string {
 
 /**
  * The types a capture never ships (`capture: 'never'`): the ones a registered descriptor says so of,
- * and the rows of unregistered types (app). They are this installation's own — an app's
+ * and those the CONFIG_TYPES rows say so of. They are this installation's own — an app's
  * registration and where it runs, written by the core alone — so no app may deliver one, although
  * some of them have a schema a delivered document would build through (design C10).
  */

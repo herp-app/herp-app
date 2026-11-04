@@ -17,6 +17,7 @@ import { fieldWidgetTypeConfigType } from '../fieldWidgets/fieldWidgetType.confi
 import { workflowConfigType } from '../workflows/workflow.configType.js';
 import { translationConfigType } from '../translations/translation.configType.js';
 import { listConfigType } from '../lists/list.configType.js';
+import { appConfigType } from '../apps/model/app.configType.js';
 
 /**
  * @file The configuration types registered at startup, one descriptor each: Timeline (step 3, B3a),
@@ -24,10 +25,11 @@ import { listConfigType } from '../lists/list.configType.js';
  * the DAO), AppSettings (persisted by AppSettingsService through the DAO; it never had a legacy
  * path either), View, Menu, LayoutEmbedded (loaded by LayoutService with the layouts), Dashboard,
  * Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation
- * (written through hooks) and List (hand-edited, no writer) so far — every other type still takes
- * its legacy path in the central places, where the legacy branches of Timeline, View, Menu,
- * LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType,
- * Workflow, Translation and List stay as unused fallbacks.
+ * (written through hooks), List (hand-edited, no writer) and App (persisted by persistApp through the
+ * DAO, cached by the Resolver) so far — every other type still takes its legacy path in the central
+ * places, where the legacy branches of Timeline, View, Menu, LayoutEmbedded, Dashboard, Persona,
+ * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List and App
+ * stay as unused fallbacks.
  * Pure: imports only the descriptor files, which reach schemas and services lazily.
  */
 
@@ -35,4 +37,5 @@ export const BUILT_IN_CONFIG_TYPES: ReadonlyArray<IConfigTypeDescriptor> = [
     timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType,
     layoutEmbeddedConfigType, dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType,
     layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType, workflowConfigType, translationConfigType, listConfigType,
+    appConfigType,
 ];

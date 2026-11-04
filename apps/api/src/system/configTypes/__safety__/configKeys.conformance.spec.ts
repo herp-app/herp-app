@@ -267,7 +267,7 @@ const CASES: Array<ConformanceCase> = [
  * gives one a writer (or a capture rule) has to change this table on purpose.
  */
 const NON_MIGRATION_TYPES: Array<{ type: string; prefix: string; schema: boolean; persistence: string }> = [
-    { type: 'app', prefix: 'App', schema: true, persistence: 'ConfigurationDAO.set through persistApp (system/apps/<name>.app.yml), past MigrationService' },
+    { type: 'app', prefix: 'App', schema: true, persistence: 'ConfigurationDAO.set through persistApp and the app store (system/apps/<name>.app.yml), past MigrationService' },
     { type: 'appInstance', prefix: 'AppInstance', schema: true, persistence: 'ConfigurationDAO.set through persistApp and the appInstance store (gitignored <name>.appInstance.yml); hid derived from the app (B8a, G10 closed)' },
     { type: 'appSettings', prefix: 'AppSettings', schema: true, persistence: 'ConfigurationDAO.set through AppSettingsService.save / removeApp and the appSettings store (<name>.appSettings.yml); hid derived from the app' },
     { type: 'list', prefix: 'List', schema: true, persistence: 'registered without persistence: hand-edited only; seeds without _hid get a new hid every boot (G5)' },

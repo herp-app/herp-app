@@ -1,6 +1,5 @@
 import type { IValues } from '../../fields/BaseCollection.js';
 import type { IApp } from './App.js';
-import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
 import EventLogService from '../../eventLogs/EventLogService.js';
 import { appOwnedHid } from './appOwnedHid.js';
@@ -17,9 +16,12 @@ import { appOwnedHid } from './appOwnedHid.js';
  *
  * So the record is persisted as two configurations. `app` carries what travels, `appInstance`
  * carries the fields listed here — filed beside the record as `system/apps/<name>.appInstance.yml`,
- * gitignored and written by the core alone. The configuration layer knows nothing of the
- * pairing beyond where to file it: it stores and loads two documents, and
- * {@link mergeAppRecord} / {@link persistApp} are the only places that put them together or apart.
+ * gitignored and written by the core alone. Apps are a global registry, not bundle content: their
+ * CONFIG_TYPES rows name that fixed folder, independent of the app's declared bundle, which often
+ * does not exist yet at registration and would otherwise misfile the record under `unknown/`. The
+ * configuration layer knows nothing of the pairing beyond where to file it: it stores and loads two
+ * documents, and {@link mergeAppRecord} / {@link persistApp} are the only places that put them
+ * together or apart.
  *
  * The instance is a BC of its own (config type `appInstance`, B8a): its hid is derived from the
  * app's (appOwnedHid, D2) and it names its app, so server code resolves it by hid
@@ -30,13 +32,6 @@ import { appOwnedHid } from './appOwnedHid.js';
 
 /** The configuration type this installation's state of an app is stored as. */
 export const APP_INSTANCE_TYPE = 'appInstance';
-
-/**
- * Where both documents are filed. Apps are a global registry, not bundle content: the folder is
- * fixed and independent of the app's declared bundle, which often does not exist yet at
- * registration and would otherwise misfile the record under `unknown/`.
- */
-export const APP_CONFIGURATION_DIRECTORY = 'system/apps';
 
 /** The fields of an app record that describe this installation rather than the app. */
 export const APP_INSTANCE_FIELDS = [
@@ -143,9 +138,9 @@ export function untrustedInstanceKeys(instance: IValues | undefined, appHid: str
 }
 
 /**
- * Persist an app record as its two configurations — the one write path for app records. The
- * instance is written through its config type's store (`ConfigTypeRegistry.store`), the same
- * ConfigurationDAO call into the same folder.
+ * Persist an app record as its two configurations — the one write path for app records. Each is
+ * written through its config type's store (`ConfigTypeRegistry.store`), the same ConfigurationDAO
+ * call into the same folder.
  *
  * Every write is announced as `app:update` under `["app", <hid>]` once both documents are on
  * disk: an install, an update or a registration changes what the app delivers (its version,
@@ -154,9 +149,9 @@ export function untrustedInstanceKeys(instance: IValues | undefined, appHid: str
  */
 export async function persistApp(values: IApp): Promise<void> {
     const { record, instance } = splitAppRecord(values);
-    const dao = ConfigurationDAO.getInstance();
-    await dao.set(record, { directory: APP_CONFIGURATION_DIRECTORY });
-    await ConfigTypeRegistry.getInstance().store(APP_INSTANCE_TYPE).write(instance);
+    const registry = ConfigTypeRegistry.getInstance();
+    await registry.store('app').write(record);
+    await registry.store(APP_INSTANCE_TYPE).write(instance);
     const hid = String(values._hid ?? "");
     if (!hid) return;
     EventLogService.getInstance().emit({

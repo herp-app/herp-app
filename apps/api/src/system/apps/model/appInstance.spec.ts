@@ -4,15 +4,15 @@ import type { IValues } from '../../fields/BaseCollection.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
 import EventLogService from '../../eventLogs/EventLogService.js';
-import { APP_CONFIGURATION_DIRECTORY, hasAppInstanceFields, mergeAppRecord, persistApp, splitAppRecord, untrustedInstanceKeys } from './appInstance.js';
+import { hasAppInstanceFields, mergeAppRecord, persistApp, splitAppRecord, untrustedInstanceKeys } from './appInstance.js';
 
 /**
  * @file Specs for the split of an app record into the committed record and this installation's
  * instance document. The split is what lets a developer commit an app record without carrying their
  * localhost process to the live host, and pull it there without losing the managed container. Since
  * B8a the instance is a BC: its hid, derived from the app's, is its first key, it names its app, a
- * stored hid or app that differs is reported and never trusted, and it is written through its config
- * type's store.
+ * stored hid or app that differs is reported and never trusted, and record and instance are written
+ * through their config types' stores.
  */
 describe('appInstance', () => {
 
@@ -100,13 +100,14 @@ describe('appInstance', () => {
     });
 
 
-    // The record is no registered type (yet); the instance goes through its descriptor's store — the
-    // same ConfigurationDAO.set into the same folder as before B8a.
-    it('writes the instance through the appInstance store, into the folder of the record', async () => {
+    // Both go through their descriptors' stores — a ConfigurationDAO.set into the one folder of both rows.
+    it('writes the record through the app store and the instance through the appInstance store, into one folder', async () => {
         const directories: Array<[string, string | undefined]> = [];
-        const written: Array<IValues> = [];
-        const store = ConfigTypeRegistry.getInstance().store('appInstance');
-        const write = jest.spyOn(store, 'write');
+        const records: Array<IValues> = [];
+        const instances: Array<IValues> = [];
+        const registry = ConfigTypeRegistry.getInstance();
+        const writeRecord = jest.spyOn(registry.store('app'), 'write');
+        const writeInstance = jest.spyOn(registry.store('appInstance'), 'write');
         const dao = ConfigurationDAO.getInstance();
         const set = jest.spyOn(dao, 'set').mockImplementation(async (data, options) => {
             directories.push([String(data.type), options?.directory]);
@@ -114,16 +115,18 @@ describe('appInstance', () => {
         const emit = jest.spyOn(EventLogService.getInstance(), 'emit').mockImplementation(() => undefined);
         try {
             await persistApp({ ...record, ...live } as IApp);
-            written.push(...write.mock.calls.map(([document]) => document));
+            records.push(...writeRecord.mock.calls.map(([document]) => document));
+            instances.push(...writeInstance.mock.calls.map(([document]) => document));
         } finally {
-            write.mockRestore();
+            writeRecord.mockRestore();
+            writeInstance.mockRestore();
             set.mockRestore();
             emit.mockRestore();
         }
 
-        expect(store.directory).toBe(APP_CONFIGURATION_DIRECTORY);
-        expect(written).toEqual([{ ...identifiers, ...live }]);
-        expect(directories).toEqual([['app', APP_CONFIGURATION_DIRECTORY], ['appInstance', APP_CONFIGURATION_DIRECTORY]]);
+        expect(records).toEqual([record]);
+        expect(instances).toEqual([{ ...identifiers, ...live }]);
+        expect(directories).toEqual([['app', 'system/apps'], ['appInstance', 'system/apps']]);
     });
 
 
