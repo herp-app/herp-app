@@ -19,7 +19,9 @@ import { fieldWidgetConfigType } from '../fieldWidgets/fieldWidget.configType.js
 import { displayConfigType } from '../displays/display.configType.js';
 import { formConfigType } from '../forms/form.configType.js';
 import { layoutConfigType } from '../layout/layout.configType.js';
+import { assetTypeConfigType } from '../assetTypes/assetType.configType.js';
 import AppService from '../apps/AppService.js';
+import AssetTypeService from '../assetTypes/AssetTypeService.js';
 import CounterService from '../counters/CounterService.js';
 import DashboardService from '../dashboards/DashboardService.js';
 import DisplayService from '../displays/DisplayService.js';
@@ -39,7 +41,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form and Layout; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout and AssetType; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c; a list of hid references item by item, as the form and
@@ -102,11 +104,11 @@ describe('ConfigTypeRegistry', () => {
     it('holds the built-in types: Timeline, resolvable by server code only and never cached, captured and reloaded in its own slot', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
-            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType,
+            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
-            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType,
+            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
@@ -114,13 +116,14 @@ describe('ConfigTypeRegistry', () => {
             'ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter', 'ensureView', 'removeView', 'ensureMenu', 'removeMenu',
             'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard', 'ensurePersona', 'removePersona',
             'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay', 'ensureForm', 'removeForm', 'ensureLayout', 'removeLayout',
+            'ensureAssetType', 'removeAssetType',
         ]);
         expect(registry.captureEntries()).toEqual([
             { type: 'layout', action: 'ensureLayout', order: 20 }, { type: 'layoutEmbedded', action: 'ensureLayoutEmbedded', order: 30 },
             { type: 'view', action: 'ensureView', order: 40 }, { type: 'form', action: 'ensureForm', order: 50 },
             { type: 'display', action: 'ensureDisplay', order: 60 }, { type: 'dashboard', action: 'ensureDashboard', order: 70 },
             { type: 'menu', action: 'ensureMenu', order: 80 }, { type: 'persona', action: 'ensurePersona', order: 90 },
-            { type: 'fieldWidget', action: 'ensureFieldWidget', order: 100 },
+            { type: 'fieldWidget', action: 'ensureFieldWidget', order: 100 }, { type: 'assetType', action: 'ensureAssetType', order: 110 },
             { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'counter', action: 'ensureCounter', order: 135 },
         ]);
         expect([...registry.notCapturedTypes()]).toEqual(['appInstance', 'appSettings']);
@@ -574,6 +577,46 @@ describe('ConfigTypeRegistry', () => {
             await plan.find((step) => step.name === 'layouts')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
             expect(legacyLayouts).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: AssetType, resolvable and cached, written by ensureAssetType / removeAssetType, a create in its own order and with `deleted`, reloaded in its own slot', async () => {
+        const MISSING = `AssetType.${HEX.replace('6', '7')}`;
+        expect(registry.get('assetType')).toBe(assetTypeConfigType);
+        expect(registry.byPrefix(`AssetType.${HEX}`)).toBe(assetTypeConfigType);
+        expect(registry.byPrefixIgnoringCase(`assettype.${HEX}`)).toBe(assetTypeConfigType);
+        expect(registry.operationFor('ensureAssetType')).toEqual({ descriptor: assetTypeConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeAssetType')).toEqual({ descriptor: assetTypeConfigType, verb: 'remove' });
+        expect(assetTypeConfigType).toMatchObject({
+            type: 'assetType', prefix: 'AssetType', linkable: true, cache: true, capture: { order: 110 }, resolverNoun: 'assetType',
+            lifecycle: { slot: 'assetType' },
+            persistence: {
+                kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys',
+                createOrder: ['description', 'allowed', 'fields', 'viewer', 'previewService', 'constraints', 'versioning', 'deleted'],
+            },
+        });
+        expect(registry.linkableOf(`AssetType.${HEX}`)).toBe(true);
+        expect(registry.cacheOf(`AssetType.${HEX}`)).toBe(true);
+        expect(registry.nameParamOf('assetType')).toBe('name');
+        expect(registry.isNamedGlobally('assetType')).toBe(false);
+        // Looked up in AssetTypeService's loaded types; its slot reloads through AssetTypeService, not a legacy step.
+        const assetType = { _hid: `AssetType.${HEX}` } as unknown as ReturnType<AssetTypeService['getAssetTypeById']>;
+        const lookup = jest.spyOn(AssetTypeService.getInstance(), 'getAssetTypeById').mockImplementation((hid) => (hid === `AssetType.${HEX}` ? assetType : undefined));
+        const reload = jest.spyOn(AssetTypeService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(`AssetType.${HEX}`)).toBe(assetType);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`AssetType.${HEX}`, MISSING]);
+            const legacyAssetTypes = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'asset types' ? legacyAssetTypes : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'asset types')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyAssetTypes).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();

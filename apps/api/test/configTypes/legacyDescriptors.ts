@@ -29,6 +29,7 @@ import { formConfigType } from '../../src/system/forms/form.configType.js';
 import type { IForm } from '../../src/system/forms/Form.js';
 import { layoutConfigType } from '../../src/system/layout/layout.configType.js';
 import type { ILayout } from '../../src/system/layout/Layout.js';
+import { assetTypeConfigType } from '../../src/system/assetTypes/assetType.configType.js';
 
 /**
  * @file Descriptors of thirteen migration types — timeline, view, assetType, menu, workflow,
@@ -41,11 +42,11 @@ import type { ILayout } from '../../src/system/layout/Layout.js';
  * the four counts B3c added as it does;
  * Timeline as it stood before B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves
  * a tree's timelines as they are. View's, Menu's, LayoutEmbedded's, Dashboard's, Persona's,
- * FieldWidget's, Display's, Form's and Layout's are their production descriptors too, built-in types
- * like Timeline; the designer params builders of Menu, Dashboard, Persona, FieldWidget, Display,
- * Form and Layout, which the registry replaced, are kept verbatim (legacyMenuParams,
+ * FieldWidget's, Display's, Form's, Layout's and AssetType's are their production descriptors too,
+ * built-in types like Timeline; the designer params builders of Menu, Dashboard, Persona,
+ * FieldWidget, Display, Form and Layout, which the registry replaced, are kept verbatim (legacyMenuParams,
  * legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams, legacyDisplayParams,
- * legacyFormParams, legacyLayoutParams). The other three are test-local drafts, registered nowhere:
+ * legacyFormParams, legacyLayoutParams). The other two are test-local drafts, registered nowhere:
  * a type's production descriptor arrives with its own package and replaces its draft here.
  * Counter (BQ3) never had a legacy writer: `counterReferencePair` holds its production descriptor
  * against a reference writer written by hand in the legacy writers' shape, so the differential and
@@ -122,36 +123,8 @@ export const timelineSinceB3cPair: ILegacyPair = {
 /** View's production descriptor: the differential and replay specs prove it, not a copy. */
 export const viewDescriptor = viewConfigType;
 
-export const assetTypeDescriptor = defineConfigType({
-    info: configTypeInfo('assetType'),
-    noun: 'asset type', nounCapitalized: 'Asset type',
-    schema: async () => (await import('../../src/system/assetTypes/AssetTypeSchema.js')).default,
-    runtime: async () => {
-        const { default: AssetTypeService } = await import('../../src/system/assetTypes/AssetTypeService.js');
-        return {
-            getById: (hid: string) => AssetTypeService.getInstance().getAssetTypeById(hid),
-            reload: () => AssetTypeService.getInstance().reload(),
-        };
-    },
-    lifecycle: { slot: 'assetType' },
-    persistence: {
-        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
-        // An update sets allowed and deleted first, then the optional keys; a create writes every
-        // defined key, `deleted` too, in ASSET_TYPE_KEYS order.
-        keys: [
-            { key: 'allowed', onCreate: 'defined' },
-            { key: 'deleted', onCreate: 'defined', param: false },
-            { key: 'description', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
-            { key: 'fields', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
-            { key: 'viewer', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
-            { key: 'previewService', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
-            { key: 'constraints', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
-            { key: 'versioning', keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
-        ],
-        createOrder: ['description', 'allowed', 'fields', 'viewer', 'previewService', 'constraints', 'versioning', 'deleted'],
-        remove: 'soft', changeKind: 'keys',
-    },
-});
+/** AssetType's production descriptor: the differential and replay specs prove it, not a copy. */
+export const assetTypeDescriptor = assetTypeConfigType;
 
 /** Menu's production descriptor: the differential and replay specs prove it, not a copy. */
 export const menuDescriptor = menuConfigType;
