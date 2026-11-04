@@ -7,6 +7,10 @@ import produce from "immer";
 import { saveTabState, loadTabState, getDefaultTabState } from "./tabLocalStorage";
 import { randomUuid } from "herp-types/utils";
 
+/**
+ * @file State of the workspace tabs and split panels: the atoms, the reducer actions and the hooks that read them.
+ */
+
 // --- Helpers ---
 
 function getActivePanel(state: ITabState): ISplitPanel | undefined {
@@ -485,7 +489,7 @@ export const activeTabAtom = atom((get) => {
 });
 activeTabAtom.debugLabel = 'Tab:activeTab';
 
-// --- Derived Hooks (parametrisiert -- koennen nicht als statische Atoms existieren) ---
+// --- Derived hooks (most take parameters, so they cannot be static atoms) ---
 
 export function useActiveTab(): ITab | undefined {
     return useAtomValue(activeTabAtom);

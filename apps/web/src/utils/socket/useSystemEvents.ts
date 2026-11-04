@@ -1,6 +1,10 @@
 import type { IEventLog } from "herp-types";
 import { useSocketListener } from "./useSocketListener";
 
+/**
+ * @file React hook that calls a callback for each system event log the socket sends, when its source and action match.
+ */
+
 type ServerMessages = {
     "log": IEventLog
 }
@@ -10,9 +14,9 @@ export default function useSystemEvents(source: string[], actions: string[], cal
 
 
         function isSourceMatch(rule?: string[], actual?: string[]) {
-            if (!rule || rule.length === 0) return true;            // leer => alle
+            if (!rule || rule.length === 0) return true;            // empty => all
             if (!actual || actual.length < rule.length) return false;
-            // rule muss Prefix von actual sein
+            // rule must be a prefix of actual
             for (let i = 0; i < rule.length; i++) {
             if (actual[i] !== rule[i]) return false;
             }
@@ -20,7 +24,7 @@ export default function useSystemEvents(source: string[], actions: string[], cal
         }
 
         function isActionMatch(rule?: string[], actual?: string) {
-            if (!rule || rule.length === 0) return true;            // leer => alle
+            if (!rule || rule.length === 0) return true;            // empty => all
             return rule.includes(actual || "");
         }
         
