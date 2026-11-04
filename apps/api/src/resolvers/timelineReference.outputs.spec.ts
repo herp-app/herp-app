@@ -148,33 +148,33 @@ describe('outputs that reference a timeline', () => {
 
 
     it('renders every output byte for byte the same: Timeline not registered, not linkable, and "server"', async () => {
-        const head = await renderWith(others);
-        const b3a = await renderWith([...others, resolutionProbe(timelineConfigType, { linkable: false, cache: true })]);
-        const b3b = await renderWith();
+        const unregistered = await renderWith(others);
+        const notLinkable = await renderWith([...others, resolutionProbe(timelineConfigType, { linkable: false, cache: true })]);
+        const builtIn = await renderWith();
 
         expect(registry.get('timeline')).toMatchObject({ linkable: 'server', cache: false });
-        expect(b3b.outputs).toEqual(head.outputs);
-        expect(b3b.outputs).toEqual(b3a.outputs);
-        expect([head.asked, b3a.asked, b3b.asked]).toEqual([0, 0, 0]);
+        expect(builtIn.outputs).toEqual(unregistered.outputs);
+        expect(builtIn.outputs).toEqual(notLinkable.outputs);
+        expect([unregistered.asked, notLinkable.asked, builtIn.asked]).toEqual([0, 0, 0]);
 
-        expect(timelineElementOf(b3b.outputs.form)).toBe(timelineHid);
-        expect(timelineElementOf(b3b.outputs.display)).toBe(timelineHid);
-        expect(JSON.parse(b3b.outputs.layout)).toMatchObject({ _hid: String(layout._hid), name: 'timeline_outputs_spec' });
-        expect(b3b.outputs.layout).not.toContain(timelineHid);
-        expect(JSON.parse(b3b.outputs.displayMenu)).toMatchObject({ action: { display: { _hid: String(display._hid) } } });
-        expect(JSON.parse(b3b.outputs.linkMenu)).toMatchObject({ action: { link: timelineHid } });
+        expect(timelineElementOf(builtIn.outputs.form)).toBe(timelineHid);
+        expect(timelineElementOf(builtIn.outputs.display)).toBe(timelineHid);
+        expect(JSON.parse(builtIn.outputs.layout)).toMatchObject({ _hid: String(layout._hid), name: 'timeline_outputs_spec' });
+        expect(builtIn.outputs.layout).not.toContain(timelineHid);
+        expect(JSON.parse(builtIn.outputs.displayMenu)).toMatchObject({ action: { display: { _hid: String(display._hid) } } });
+        expect(JSON.parse(builtIn.outputs.linkMenu)).toMatchObject({ action: { link: timelineHid } });
     });
 
     it('a timeline registered as linkable true would be populated into them: the comparison sees it', async () => {
-        const b3b = await renderWith();
+        const builtIn = await renderWith();
         const linkable = await renderWith([...others, resolutionProbe(timelineConfigType, { linkable: true })]);
 
         expect(linkable.asked).toBeGreaterThan(0);
         expect(timelineElementOf(linkable.outputs.form)).toMatchObject({ _hid: timelineHid, name: 'userFeed' });
         expect(timelineElementOf(linkable.outputs.display)).toMatchObject({ _hid: timelineHid, name: 'userFeed' });
         expect(JSON.parse(linkable.outputs.linkMenu)).toMatchObject({ action: { link: { _hid: timelineHid, name: 'userFeed' } } });
-        expect(linkable.outputs.form).not.toBe(b3b.outputs.form);
-        expect(linkable.outputs.display).not.toBe(b3b.outputs.display);
-        expect(linkable.outputs.linkMenu).not.toBe(b3b.outputs.linkMenu);
+        expect(linkable.outputs.form).not.toBe(builtIn.outputs.form);
+        expect(linkable.outputs.display).not.toBe(builtIn.outputs.display);
+        expect(linkable.outputs.linkMenu).not.toBe(builtIn.outputs.linkMenu);
     });
 });

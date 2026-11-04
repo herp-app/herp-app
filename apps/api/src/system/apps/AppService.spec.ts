@@ -106,11 +106,11 @@ describe('AppService', () => {
     // trusted, and the load logs it.
     it('writes nothing at load for a clean record and its instance, whatever hid the instance holds', async () => {
         const record = _.omit(app1, ['host', 'port', 'endpoints']) as IApp;
-        const beforeB8a: IValues = { type: 'appInstance', bundle: app1.bundle, name: app1.name, host: app1.host, port: app1.port };
+        const olderInstance: IValues = { type: 'appInstance', bundle: app1.bundle, name: app1.name, host: app1.host, port: app1.port };
         const foreignHid = appOwnedHid('AppInstance', app2._hid.toString());
         const cases: Array<[IValues, Array<string>]> = [
-            [beforeB8a, []],
-            [{ ...beforeB8a, _hid: foreignHid, app: app2._hid }, [`holds _hid ${foreignHid}, not ${appOwnedHid('AppInstance', String(app1._hid))}`, `holds app ${String(app2._hid)}, not ${String(app1._hid)}`]],
+            [olderInstance, []],
+            [{ ...olderInstance, _hid: foreignHid, app: app2._hid }, [`holds _hid ${foreignHid}, not ${appOwnedHid('AppInstance', String(app1._hid))}`, `holds app ${String(app2._hid)}, not ${String(app1._hid)}`]],
         ];
         for (const [instance, logged] of cases) {
             // The load reads the records, then the instances: once each, so later tests read their own.
