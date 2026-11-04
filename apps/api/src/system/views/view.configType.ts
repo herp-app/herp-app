@@ -6,8 +6,9 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * herp-types CONFIG_TYPES row: linkable true — `Resolver.resolve` reads a view hid from
  * ViewService and caches it, so outputs carry populated views as before. ViewService keeps its
  * hand-written designer params builders: a create sends only the description and the entity, an
- * update every key, and its actions are a list of menu references, which `toParams` would not
- * build alike. Pure: the schema class and ViewService are reached lazily.
+ * update every key (a description it held before and lost in the build as null), and its actions
+ * are a list of menu references, which `toParams` would not build alike. Pure: the schema class and
+ * ViewService are reached lazily.
  */
 
 export const viewConfigType = defineConfigType({
@@ -25,7 +26,9 @@ export const viewConfigType = defineConfigType({
     persistence: {
         kind: "migration", identity: ["name"], writeIdentifiers: ["name", "type"],
         keys: [
-            { key: "description" }, { key: "entity", reference: true }, { key: "viewType" }, { key: "actions" },
+            // A description cleared in the designer (null or "") deletes the key on an update.
+            { key: "description", keepEmpty: "nullOrEmptyString" },
+            { key: "entity", reference: true }, { key: "viewType" }, { key: "actions" },
             // A filter or sort cleared in the designer (any falsy value) deletes the key on an update.
             { key: "defaultFilter", keepEmpty: "falsy" },
             { key: "defaultSort", keepEmpty: "falsy" },

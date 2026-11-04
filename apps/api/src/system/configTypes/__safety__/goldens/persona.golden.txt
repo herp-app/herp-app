@@ -401,7 +401,7 @@ deleted      -         -         -         -         -   -   -
 ### update: a stored document holding "old" under this key
 key          null  ""  0  false  []  {}  "v"
 label        W     W   W  W      W   W   W
-description  W     W   W  W      W   W   W
+description  -     -   W  W      W   W   W
 icon         W     W   W  W      W   W   W
 color        W     W   W  W      W   W   W
 primaryMenu  W     W   W  W      W   W   W

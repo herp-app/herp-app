@@ -39,7 +39,6 @@ _hid: Bundle.6ae0c048262051115613f1cc
 name: parcels
 color: null
 icon: inventory_2
-description: ''
 label: Shipments
 x-operator-note: a key no schema knows
 ~~~
@@ -134,7 +133,7 @@ color        -           -           -           -           W   W   W
 ### update: a stored document holding "old" under this key
 key          null  ""  0  false  []  {}  "v"
 label        W     W   W  W      W   W   W
-description  W     W   W  W      W   W   W
+description  -     -   W  W      W   W   W
 icon         W     W   W  W      W   W   W
 color        W     W   W  W      W   W   W
 

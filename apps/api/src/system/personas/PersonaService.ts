@@ -16,7 +16,8 @@ import { Query } from "mingo";
  * @file The persona registry (`*.persona.yml`): boots and reloads the documents, answers them by hid
  * and filter, and writes the designer's changes as `ensurePersona` / `removePersona` migrations; the
  * params of a create and an update are built from Persona's registered descriptor
- * (persona.configType.ts).
+ * (persona.configType.ts), and an update hands it the values before, so a description cleared in
+ * the designer leaves the yml.
  */
 
 
@@ -128,14 +129,16 @@ class PersonaService {
         const existingPersonaArrayIndex = this.personas.findIndex(persona => persona._hid.toString() === id); // name property has to be unique
 
         if (existingPersonaArrayIndex >= 0) {
-            this.personas[existingPersonaArrayIndex] = this.personas[existingPersonaArrayIndex].schema.build(personaConfiguration, this.personas[existingPersonaArrayIndex].values);
+            const previous = this.personas[existingPersonaArrayIndex].values;
+            this.personas[existingPersonaArrayIndex] = this.personas[existingPersonaArrayIndex].schema.build(personaConfiguration, previous);
             const values = this.personas[existingPersonaArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
                 'menu-designer',
                 `Update persona ${values.name}`,
-                [{ action: 'ensurePersona', params: ConfigTypeRegistry.getInstance().toParams('persona', values, bundleName) }],
+                // A description the build dropped as cleared travels as null, so the yml loses it.
+                [{ action: 'ensurePersona', params: ConfigTypeRegistry.getInstance().toParams('persona', values, bundleName, previous) }],
             );
             return this.personas[existingPersonaArrayIndex];
         } else {

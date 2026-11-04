@@ -1,5 +1,6 @@
 import type { IWorkflow } from "./Workflow.js";
 import type { IListResponse } from "../utils/query/IQuery.js";
+import _ from "lodash";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
@@ -23,7 +24,8 @@ import { consoleError } from "../utils/helper.js";
  * hid, name and filter, gates a save (cron schedules, the container graph, each node's configuration)
  * and writes the designer's changes as `ensureWorkflow` / `removeWorkflow` migrations, arming and
  * disarming the triggers around them; the params of a create and an update are built from Workflow's
- * registered descriptor (workflow.configType.ts).
+ * registered descriptor (workflow.configType.ts), and an update hands it the description before, so
+ * a description cleared in the designer leaves the yml.
  */
 
 /**
@@ -118,7 +120,8 @@ class WorkflowConfigService {
             throw new Error(`The Workflow with the id ${id} does not exist.`);
         }
 
-        const updated = this._workflows[index].schema.build(configuration, this._workflows[index].values);
+        const previous = this._workflows[index].values;
+        const updated = this._workflows[index].schema.build(configuration, previous);
         // The yml is rebuilt in create mode at boot (init above); update mode
         // skips validating appended multiple-items, so gate on a create-mode
         // rebuild here — reject now instead of silently dropping the workflow
@@ -133,7 +136,9 @@ class WorkflowConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Update workflow ${values.name}`,
-            [{ action: "ensureWorkflow", params: ConfigTypeRegistry.getInstance().toParams("workflow", values, bundleName) }],
+            // A description the build dropped as cleared travels as null, so the yml loses it. Only the
+            // description's: any other setting cleared to null keeps its yml key, as before.
+            [{ action: "ensureWorkflow", params: ConfigTypeRegistry.getInstance().toParams("workflow", values, bundleName, _.pick(previous, "description")) }],
         );
         // Schedules may have changed — re-register (replaces armed crons).
         WorkflowTriggerService.getInstance().syncScheduledTriggers();

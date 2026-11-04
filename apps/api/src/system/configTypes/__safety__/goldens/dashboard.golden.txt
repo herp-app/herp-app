@@ -72,7 +72,6 @@ name: probe
 label: Overview
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
-description: null
 x-operator-note: a key no schema knows
 ~~~
 
@@ -113,7 +112,6 @@ name: probe
 label: Overview
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
-description: null
 x-operator-note: a key no schema knows
 
 ---
@@ -136,7 +134,6 @@ name: probe
 label: Overview
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
-description: null
 deleted: true
 x-operator-note: a key no schema knows
 ~~~
@@ -265,7 +262,6 @@ name: probe
 label: Overview
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
-description: null
 x-operator-note: a key no schema knows
 
 ---
@@ -329,7 +325,6 @@ name: probe
 label: Probe
 layouts:
   - Layout.6ae0c027e5be0521b267e16b
-description: null
 x-operator-note: a key no schema knows
 ~~~
 
@@ -365,7 +360,7 @@ deleted      -         -         -         -         -   -   -
 ### update: a stored document holding "old" under this key
 key          null  ""  0  false  []  {}  "v"
 label        W     W   W  W      W   W   W
-description  W     W   W  W      W   W   W
+description  -     -   W  W      W   W   W
 layouts      W     W   W  W      W   W   W
 deleted      W     W   W  W      W   W   W
 

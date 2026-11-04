@@ -66,7 +66,7 @@ import { reloadSlots } from './lifecycle.js';
  * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle, Entity and Field: every row of CONFIG_TYPES), knowing nothing of an unregistered type, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families through their members only, plain prefixes for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
- * designer's input named as null, B3c; a list of hid references item by item, as the form and
+ * designer's input, its description's among them, named as null, B3c; a list of hid references item by item, as the form and
  * display builders map their actions), lazy schema and runtime loading (a prefix family may have no schema of its own), linkable and cache per hid, resolution only of resolvable types, the
  * names holding state of a globally named type from its runtime (Counter's draws, BQ3b; a runtime without it throws), capture
  * entries in order, the DAO store of a dao type, and `resetForTests`
@@ -1180,7 +1180,8 @@ describe('ConfigTypeRegistry', () => {
     it('names the clears of a designer\'s input as null, only for the keys an update deletes when cleared (B3c)', () => {
         registry.resetForTests([timelineDescriptor, viewDescriptor]);
         const input = { pageSize: null, collapseThreshold: '', collapseVisibleBefore: 0, description: null, target: null } as unknown as IValues;
-        expect(registry.clearedValues('timeline', input)).toStrictEqual({ pageSize: null, collapseThreshold: null });
+        // The description and the counts are cleared; a cleared target stays a value, as its writer writes it.
+        expect(registry.clearedValues('timeline', input)).toStrictEqual({ description: null, pageSize: null, collapseThreshold: null });
         expect(registry.clearedValues('timeline', { name: 'feed', pageSize: 20 } as unknown as IValues)).toStrictEqual({});
         // A key not sent is no clear, also where undefined has the cleared shape ('falsy').
         expect(registry.clearedValues('view', { defaultFilter: undefined, defaultSort: 0, predefinedFilters: [] } as unknown as IValues))

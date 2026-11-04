@@ -11,7 +11,8 @@ import { legacyWorkflowParams } from "../../../test/configTypes/legacyDescriptor
  * save gates (the container graph, readable conditions, manual trigger keys, entity bindings, the
  * create-mode rebuild), and the `ensureWorkflow` params of a create and an update, built through the
  * registered Workflow descriptor (ConfigTypeRegistry.toParams) — the object its former hand-written
- * builder built (legacyWorkflowParams), key order included.
+ * builder built (legacyWorkflowParams), key order included; a setting cleared to null other than the
+ * description is not sent.
  */
 
 type MigrationCall = [string, string, string, IMigrationOperation[]];
@@ -141,8 +142,8 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         expect(updateParams).toStrictEqual(legacyWorkflowParams(updated.values, "wf"));
         expect(updateParams).toMatchObject({ label: "Params kept", debug: false, edges: [], runAs, nodes });
 
-        // The values before stay out of it: a null takes the key out of the document, and it is not
-        // sent, as the former builder did not send it, so the yml keeps the key.
+        // The values before stay out of it but for the description: a null icon or runAs takes the key
+        // out of the document, and it is not sent, as the former builder did not send it, so the yml keeps the key.
         const cleared = await app.updateWorkflow(created._hid.toString(), {
             ...updated.cloneValues(), icon: null, runAs: null,
         } as unknown as IWorkflow, "test");

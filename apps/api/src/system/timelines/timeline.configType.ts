@@ -9,8 +9,8 @@ import type { IConfigKeyRule } from "../configTypes/keyRules.js";
  * display, layout or menu output ever carries one (the web loads timelines through
  * TimelineResolver and its target-entity gate). Never cached by the Resolver: the owner is a cheap
  * in-memory lookup, and a deleted timeline stops resolving at once (design C5). The page size and
- * the collapse counts reach the yml since B3c (gap G1/S5). Pure: the schema class and
- * TimelineConfigService are reached lazily.
+ * the collapse counts reach the yml since B3c (gap G1/S5); a count or a description cleared in the
+ * designer leaves it. Pure: the schema class and TimelineConfigService are reached lazily.
  */
 
 /**
@@ -39,7 +39,8 @@ export const timelineConfigType = defineConfigType({
         kind: "migration", identity: ["name"], writeIdentifiers: ["name", "type"],
         keys: [
             // Created in TimelineSchema's order, the order the load's save-back (H1) wrote the timelines of his in.
-            { key: "description" },
+            // An update deletes the description for a cleared one (null or ""), as it does a cleared count.
+            { key: "description", keepEmpty: "nullOrEmptyString" },
             count("pageSize"), count("collapseThreshold"), count("collapseVisibleBefore"), count("collapseVisibleAfter"),
             { key: "target", reference: true }, { key: "sources" }, { key: "actions" },
             // An update writes it when a migration sends it; a create never does, a designer save never sends it.

@@ -1,5 +1,6 @@
 import type { IDisplay } from "./Display.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import _ from "lodash";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import Display from "./Display.js";
@@ -18,7 +19,8 @@ import { hidOf } from "../utils/helper.js";
  * @file Registry of Displays: loads system and configured displays, creates/updates them through
  * MigrationService, and answers lookups (by id, filtered lists, an entity's default display). The
  * `ensureDisplay` params of a create and an update are built from Display's registered descriptor
- * (display.configType.ts).
+ * (display.configType.ts); an update hands it the description before, so a description cleared in
+ * the designer leaves the yml.
  */
 
 class DisplayService {
@@ -116,14 +118,17 @@ class DisplayService {
         const existingDisplayArrayIndex = this._displays.findIndex(display => display._hid.toString() === id); // name property has to be unique
 
         if (existingDisplayArrayIndex >= 0) {
-            this._displays[existingDisplayArrayIndex] = this._displays[existingDisplayArrayIndex].schema.build(displayConfiguration, this._displays[existingDisplayArrayIndex].values);
+            const previous = this._displays[existingDisplayArrayIndex].values;
+            this._displays[existingDisplayArrayIndex] = this._displays[existingDisplayArrayIndex].schema.build(displayConfiguration, previous);
             const values = this._displays[existingDisplayArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
                 source,
                 `Update display ${values.name}`,
-                [{ action: 'ensureDisplay', params: ConfigTypeRegistry.getInstance().toParams('display', values, bundleName) }],
+                // A description the build dropped as cleared travels as null, so the yml loses it. Only the
+                // description's: a context schema cleared to null keeps its yml key, as before.
+                [{ action: 'ensureDisplay', params: ConfigTypeRegistry.getInstance().toParams('display', values, bundleName, _.pick(previous, 'description')) }],
             );
             return this._displays[existingDisplayArrayIndex];
         } else {

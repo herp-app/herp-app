@@ -17,8 +17,8 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
  * hid, target and filter, and writes the designer's changes as `ensureTimeline` / `removeTimeline`
  * migrations, their params built from Timeline's registered descriptor (timeline.configType.ts); an
  * update hands it the values before, so a count the designer cleared leaves the yml and the schema
- * default applies at the next load (B3c); a delete names the timeline's hid, so its config event
- * carries it.
+ * default applies at the next load (B3c), and so does a cleared description; a delete names the
+ * timeline's hid, so its config event carries it.
  */
 
 /**

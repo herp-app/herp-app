@@ -7,8 +7,10 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * stays a value of the three flags, and a remove of an absent entity is no error, so a retried
  * migration finds its end state reached. So all three operations are hooks into
  * migrations/configOperations/entityOperations, which stays their implementation, and the key rules
- * below only state what they persist (its ENTITY_KEYS without the label). `fields` is deliberately no
- * key: `ensureField` and `ensureFieldInEntity` rebuild that map additively, nothing writes it whole.
+ * below only state what they persist (its ENTITY_KEYS without the label), the description's also that
+ * a cleared one goes, which EntityResolver hands on past its build (`ConfigTypeRegistry.clearedValues`).
+ * `fields` is deliberately no key: `ensureField` and `ensureFieldInEntity` rebuild that map
+ * additively, nothing writes it whole.
  * Linkable, capture and folder come from its herp-types CONFIG_TYPES row: linkable true; `"special"` —
  * a capture emits it by steps of its own, the entity, then its fields, then their docks. `createEntity`
  * and `renameEntity` stay instructions of ConfigMigrationAdapter, the data side of a remove stays
@@ -33,7 +35,8 @@ export const entityConfigType = defineConfigType({
     persistence: {
         kind: "migration", identity: ["name"], writeIdentifiers: ["bundle", "name", "type"],
         keys: [
-            { key: "description" }, { key: "disableTenantScope" }, { key: "disableVersionSnapshot" }, { key: "disableVersion" },
+            // ensureEntity deletes the description for a cleared one (null or "") on an update, as it does every cleared value.
+            { key: "description", keepEmpty: "nullOrEmptyString" }, { key: "disableTenantScope" }, { key: "disableVersionSnapshot" }, { key: "disableVersion" },
             { key: "versionSquashWindowMinutes" }, { key: "defaultMenu" }, { key: "defaultDisplay" }, { key: "defaultReferenceLabel" }, { key: "search" },
         ],
         remove: "unlink", changeKind: "keys",

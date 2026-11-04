@@ -22,8 +22,8 @@ import { configParams } from './configParams.js';
  * @file The designer params configParams builds equal the hand-written builders the services had
  * before `ConfigTypeRegistry.toParams` replaced them, kept verbatim in test/configTypes/legacyDescriptors.ts,
  * key order included, for a document holding every key, a minimal one, one holding hids as strings and
- * ones holding cleared values: a timeline's with its four counts (a count cleared since the document
- * held it travels as null on an update), a menu's with its prefill, a dashboard's, a persona's with its
+ * ones holding cleared values: a timeline's with its four counts (a count or the description cleared
+ * since the document held it travels as null on an update), a menu's with its prefill, a dashboard's, a persona's with its
  * description, a field widget's, a display's and a form's with their actions mapped item by item (a
  * form's action layout as it is), a layout's with its region tree as it is and a workflow's with its
  * runAs as a string and its graph as it is.
@@ -73,14 +73,15 @@ describe('the designer params of the registry equal the services\' former builde
             expect(Object.entries(_.omit(actual, TIMELINE_COUNT_KEYS))).toEqual(Object.entries(legacyTimelineParams(values as unknown as ITimeline, SAFETY_BUNDLE)));
         }
 
-        // An update: a count the document held and lost was cleared, and travels as null; one it
-        // never held, and every key whose writer keeps a null (description, target, …), stays as before.
+        // An update: a count or the description the document held and lost was cleared, and travels as
+        // null; one it never held, and every key whose writer keeps a null (target, …), stays as before.
         const previous = { ...variants[0] } as unknown as IValues;
         const values = { _hid: hid, bundle: bundleHid, name: 'probe', label: 'Probe', collapseVisibleBefore: 0 } as unknown as ITimeline;
         const update = configParams(timelineDescriptor, values, SAFETY_BUNDLE, previous);
         expect(Object.entries(update)).toEqual(Object.entries(timelineParamsSinceB3c(values, SAFETY_BUNDLE, previous)));
         expect(update).toMatchObject({ pageSize: null, collapseThreshold: null, collapseVisibleBefore: 0, collapseVisibleAfter: null });
-        expect([update.description, update.target, update.sources, update.actions]).toEqual([undefined, undefined, undefined, undefined]);
+        expect(update.description).toBeNull();
+        expect([update.target, update.sources, update.actions]).toEqual([undefined, undefined, undefined]);
         const neverHeld = configParams(timelineDescriptor, values, SAFETY_BUNDLE, { ...previous, pageSize: undefined } as IValues);
         expect(Object.entries(neverHeld).filter(([key]) => key === 'pageSize')).toEqual([['pageSize', undefined]]);
     });

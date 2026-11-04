@@ -26,8 +26,9 @@ export const fieldWidgetConfigType = defineConfigType({
         kind: "migration", identity: ["name"], writeIdentifiers: ["name", "type"],
         keys: [
             // A create writes each when it is truthy; an update writes each value sent as it is,
-            // an empty configuration included.
-            { key: "description" }, { key: "widgetType", reference: true }, { key: "forField", reference: true }, { key: "configuration" },
+            // an empty configuration included, but deletes the description for a cleared one (null or ""),
+            // so a description cleared in the designer leaves the yml.
+            { key: "description", keepEmpty: "nullOrEmptyString" }, { key: "widgetType", reference: true }, { key: "forField", reference: true }, { key: "configuration" },
             // An update writes it when a migration sends it; a create never does, a designer save never sends it.
             { key: "deleted", onCreate: "omit", param: false },
         ],

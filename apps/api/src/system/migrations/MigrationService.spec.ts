@@ -21,7 +21,8 @@ import { readTree, renderTree, tempBase, writeTree } from '../../../test/configT
  * excepted), applying and creating migrations (config-only ones written only on request), version
  * bookkeeping and status. End to end with a real ConfigMigrationAdapter, the built-in timeline is
  * written through the registry's `run` (the adapter has no method named like its actions) by a
- * designer save, a migration file, its replay at boot and an app delivery, to the bytes pinned here.
+ * designer save, a migration file, its replay at boot and an app delivery, to the bytes pinned here
+ * (an update's cleared description deletes its key).
  */
 
 
@@ -791,10 +792,10 @@ describe('MigrationService', () => {
         /** The rendered bundle file, which no timeline operation touches. */
         const BUNDLE_FILE = ['== safety/safety.bundle.yml', SAFETY_BUNDLE_FILE, '=='];
 
-        /** The rendered timeline yml after the update; `deleted` after the remove too. */
+        /** The rendered timeline yml after the update, which cleared its description; `deleted` after the remove too. */
         const timelineFile = (deleted: boolean): Array<string> => [
             '== safety/timelines/feed.timeline.yml',
-            `_hid: ${TIMELINE_HID}`, 'type: timeline', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: feed', 'label: Parcel feed', "description: ''",
+            `_hid: ${TIMELINE_HID}`, 'type: timeline', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: feed', 'label: Parcel feed',
             `target: ${TARGET}`, 'sources:', '  versions: true', '  comments: true', 'actions: []', ...(deleted ? ['deleted: true'] : []), '',
             '==',
         ];

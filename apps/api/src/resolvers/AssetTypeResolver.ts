@@ -1,4 +1,5 @@
 import type { IAssetType } from "../system/assetTypes/AssetType.js";
+import _ from "lodash";
 import LabelService from "../system/labels/LabelService.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
@@ -10,7 +11,13 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import User from "../system/user/User.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
+/**
+ * @file Asset type resolver: listing, reading, creating, updating and removing asset type
+ * definitions, gated on the AssetType permissions, and their schema for the create form. An update
+ * hands a description the designer cleared on to AssetTypeService as null, so the yml loses it.
+ */
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read an AssetType",
@@ -136,8 +143,12 @@ class AssetTypeResolver {
         }
         const schemaUpdate = SchemaService.getInstance().getSchema("assetType");
         const updateData = schemaUpdate.build(toUpdateWithPermission as IAssetType, loaded.values);
+        // The build drops a description the designer cleared, and the service's build would take the
+        // stored one back: it travels on as null, so the yml loses it. Only the description's: any other
+        // key cleared to null keeps its yml key, as before.
+        const cleared = _.pick(ConfigTypeRegistry.getInstance().clearedValues("assetType", toUpdateWithPermission), "description");
 
-        const updated = await AssetTypeService.getInstance().updateAssetType(id, updateData.values, source);
+        const updated = await AssetTypeService.getInstance().updateAssetType(id, { ...updateData.values, ...cleared } as IAssetType, source);
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(updated.cloneValues());
     }
 

@@ -26,8 +26,8 @@ import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 /**
  * @file Timeline resolver: config CRUD on timeline documents and the permission-filtered feed of a
  * record, gated on the content of the timeline's target entity (config reads on read, create or
- * update, the feed on read). A designer update hands the counts it clears on to the service as
- * null (B3c).
+ * update, the feed on read). A designer update hands the counts and the description it clears on
+ * to the service as null (B3c).
  */
 
 const TIMELINE_SCHEMA = "Timeline";
@@ -117,8 +117,8 @@ class TimelineResolver {
         const schema = SchemaService.getInstance().getSchema("timeline");
         const toUpdate = schema.build({ ...existing.values, ...timeline } as ITimeline, existing.values);
         // The build drops a value the designer cleared, and the service's build would take the stored
-        // one back: a cleared count travels on as null, so the yml loses its key (B3c). A request
-        // without a body clears nothing.
+        // one back: a cleared count or description travels on as null, so the yml loses its key (B3c).
+        // A request without a body clears nothing.
         const cleared = ConfigTypeRegistry.getInstance().clearedValues("timeline", timeline ?? {});
         const updated = await TimelineConfigService.getInstance().updateTimeline(id, { ...toUpdate.values, ...cleared } as ITimeline, source);
         return updated.cloneValues();

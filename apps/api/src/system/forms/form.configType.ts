@@ -25,7 +25,8 @@ export const formConfigType = defineConfigType({
         kind: "migration", identity: ["name"], writeIdentifiers: ["name", "type"],
         keys: [
             // Unless noted, a create writes a key when it is truthy; an update writes each value sent as it is.
-            { key: "description" }, { key: "headerTitle" },
+            // An update deletes the description for a cleared one (null or ""), so a description cleared in the designer leaves the yml.
+            { key: "description", keepEmpty: "nullOrEmptyString" }, { key: "headerTitle" },
             { key: "entity", reference: true }, { key: "layouts" },
             // The menus of the section header: a list of hids, sent item by item as strings.
             { key: "actions", reference: "each" },

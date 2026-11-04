@@ -17,10 +17,12 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { ENTITY_STRUCTURE_ACTIONS, userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
 /**
  * @file Entity resolver: listing, reading, creating and updating entity configs, gated on the Entity
- * permission and, for reads, on a content right (read, create or update) on the entity itself.
+ * permission and, for reads, on a content right (read, create or update) on the entity itself. An
+ * update hands a description the designer cleared on to EntityService as null, so the yml loses it.
  */
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -213,9 +215,12 @@ class EntityResolver {
         
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
         const entityUpdateData = schemaUpdate.build(toUpdateWithPermission as IEntity, loadedEntity.values);
+        // The build drops a description the designer cleared, and the service's build would take the
+        // stored one back: it travels on as null, so the yml loses it.
+        const cleared = ConfigTypeRegistry.getInstance().clearedValues("entity", toUpdateWithPermission);
 
         // `decisions` is side-band data-migration context, not entity schema data.
-        const entityToReturn = await EntityService.getInstance().updateEntity(id, entityUpdateData.values, 'form-designer', decisions);
+        const entityToReturn = await EntityService.getInstance().updateEntity(id, { ...entityUpdateData.values, ...cleared }, 'form-designer', decisions);
         
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);

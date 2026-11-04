@@ -27,8 +27,9 @@ import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
  * `ConfigTypeRegistry.toParams` replaced, kept verbatim: legacyTimelineParams, legacyMenuParams,
  * legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams, legacyDisplayParams,
  * legacyFormParams, legacyLayoutParams and legacyWorkflowParams. A timeline sends its four counts
- * besides (timelineParamsSinceB3c), a menu its prefill (menuParamsWithPrefill) and a persona its
- * description (personaParamsWithDescription). The services' specs and configParams.spec hold
+ * besides, and on an update a count or a description cleared since as null (timelineParamsSinceB3c),
+ * a menu its prefill (menuParamsWithPrefill) and a persona its description
+ * (personaParamsWithDescription). The services' specs and configParams.spec hold
  * `toParams` to them.
  */
 
@@ -58,16 +59,15 @@ export const TIMELINE_COUNT_KEYS = ['pageSize', 'collapseThreshold', 'collapseVi
 
 /**
  * The designer params of B3c: the former builder's (legacyTimelineParams) with the four counts
- * after `description`; on an update, a count `previous` held and `values` no longer hold travels as
- * null, so the writer deletes it.
+ * after `description`; on an update, a count or the description `previous` held and `values` no
+ * longer hold travels as null, so the writer deletes it.
  */
 export function timelineParamsSinceB3c(values: ITimeline, bundleName: string, previous?: IValues) {
     const { _hid, name, bundle, bundleHid, label, description, ...rest } = legacyTimelineParams(values, bundleName);
     const source: Record<string, unknown> = { ...values };
-    const counts = Object.fromEntries(TIMELINE_COUNT_KEYS.map((key) => [
-        key, source[key] === undefined && previous?.[key] !== undefined ? null : source[key],
-    ]));
-    return { _hid, name, bundle, bundleHid, label, description, ...counts, ...rest };
+    const clearedSince = (key: string, value: unknown): unknown => (value === undefined && previous?.[key] !== undefined ? null : value);
+    const counts = Object.fromEntries(TIMELINE_COUNT_KEYS.map((key) => [key, clearedSince(key, source[key])]));
+    return { _hid, name, bundle, bundleHid, label, description: clearedSince('description', description), ...counts, ...rest };
 }
 
 /** View's production descriptor. */

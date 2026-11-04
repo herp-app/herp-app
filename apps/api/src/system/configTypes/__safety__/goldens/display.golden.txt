@@ -470,7 +470,7 @@ deleted             -         -         -         -         -   -   -
 ### update: a stored document holding "old" under this key
 key                 null  ""  0  false  []  {}  "v"
 label               W     W   W  W      W   W   W
-description         W     W   W  W      W   W   W
+description         -     -   W  W      W   W   W
 headerTitle         W     W   W  W      W   W   W
 defaultFieldDesign  W     W   W  W      W   W   W
 entity              W     W   W  W      W   W   W

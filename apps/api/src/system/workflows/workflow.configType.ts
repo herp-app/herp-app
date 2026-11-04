@@ -9,10 +9,11 @@ import type { IConfigKeyRule } from "../configTypes/keyRules.js";
  * the writer deletes a cleared key from the yml, so a cleared param must compare equal to an absent
  * key, or every save of an unchanged workflow would report a change and create a no-op migration.
  * WorkflowConfigService builds the params of a designer save from these keys
- * (`ConfigTypeRegistry.toParams`), without the values before: a key the document no longer holds is
- * not sent, as ever. The save gates, the arming and cleanup of triggers and the node types stay the
- * service's, and the node configurations keep addressing bundles and entities by name. Pure: the
- * schema class and WorkflowConfigService are reached lazily.
+ * (`ConfigTypeRegistry.toParams`), on an update with the description before only: a description the
+ * document no longer holds travels as null, so the yml loses it, and any other key it no longer
+ * holds is not sent, as ever. The save gates, the arming and cleanup of triggers and the node types
+ * stay the service's, and the node configurations keep addressing bundles and entities by name.
+ * Pure: the schema class and WorkflowConfigService are reached lazily.
  */
 
 /**

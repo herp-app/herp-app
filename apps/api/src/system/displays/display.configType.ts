@@ -26,7 +26,8 @@ export const displayConfigType = defineConfigType({
         kind: "migration", identity: ["name"], writeIdentifiers: ["name", "type"],
         keys: [
             // Unless noted, a create writes a key when it is truthy; an update writes each value sent as it is.
-            { key: "description" }, { key: "headerTitle" },
+            // An update deletes the description for a cleared one (null or ""), so a description cleared in the designer leaves the yml.
+            { key: "description", keepEmpty: "nullOrEmptyString" }, { key: "headerTitle" },
             // A FieldDesignMode: a create writes every mode sent, so the chosen one is persisted.
             { key: "defaultFieldDesign", onCreate: "defined" },
             { key: "entity", reference: true }, { key: "layouts" },

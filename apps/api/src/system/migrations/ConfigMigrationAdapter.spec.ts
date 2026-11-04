@@ -16,10 +16,10 @@ import { counterConfigType } from '../counters/counter.configType.js';
  * writers, which the built-in types' ensure and remove reach through `run`, the entity and field
  * instructions, setDefault and the change detection per action; and, with probe descriptors in
  * ConfigTypeRegistry, the registry-driven `supports`, `run` and `changeKind` — the built-in timeline
- * (B3a) written through `run` to the bytes and change kinds pinned here, the built-in counter, a
- * type only the registry knows (Q3, BQ3), a registered type's remove keeping the switch's detector,
- * a config type's actions unsupported without its descriptor, and the "no implementation" error for
- * the rest.
+ * (B3a) written through `run` to the bytes and change kinds pinned here (a cleared description
+ * deletes its key), the built-in counter, a type only the registry knows (Q3, BQ3), a registered
+ * type's remove keeping the switch's detector, a config type's actions unsupported without its
+ * descriptor, and the "no implementation" error for the rest.
  */
 
 
@@ -1171,13 +1171,13 @@ describe('ConfigMigrationAdapter', () => {
             ['removeTimeline', { ...TIMELINE, name: 'ghost' }],
         ];
 
-        /** The timeline yml after the steps' create, after their update, and after their remove. */
+        /** The timeline yml after the steps' create, after their update (its cleared description gone), and after their remove. */
         const TIMELINE_HEAD = [`_hid: ${TIMELINE_HID}`, 'type: timeline', `bundle: ${TEST_BUNDLE_HID}`, 'name: feed'];
         const CREATED_YML = [
             ...TIMELINE_HEAD, 'label: Feed', 'description: Parcel events', `target: ${TEST_ENTITY_HID}`, 'sources:', '  versions: true', 'actions: []', '',
         ];
         const UPDATED_YML = [
-            ...TIMELINE_HEAD, 'label: Parcel feed', "description: ''", `target: ${TEST_ENTITY_HID}`, 'sources:', '  versions: true', '  comments: true', 'actions: []', '',
+            ...TIMELINE_HEAD, 'label: Parcel feed', `target: ${TEST_ENTITY_HID}`, 'sources:', '  versions: true', '  comments: true', 'actions: []', '',
         ];
         const REMOVED_YML = [...UPDATED_YML.slice(0, -1), 'deleted: true', ''];
 
@@ -1231,7 +1231,7 @@ describe('ConfigMigrationAdapter', () => {
         it('writes the built-in timeline through run to its bytes, with its change kinds', async () => {
             expect(registry.get('timeline')).toBe(timelineDescriptor);
 
-            // Create, the no-op save, the update (a cleared description kept as '') and both removes.
+            // Create, the no-op save, the update (a description cleared to '' deletes its key) and both removes.
             expect(await renderTimelineSteps()).toBe([
                 'ensureTimeline feed — before: create', 'ok', 'after: unchanged', ...CREATED_YML,
                 'ensureTimeline feed — before: unchanged', 'ok', 'after: unchanged', ...CREATED_YML,

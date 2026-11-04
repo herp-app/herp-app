@@ -16,7 +16,8 @@ import Filter from "../filters/Filter.js";
 /**
  * @file The dashboard registry (`*.dashboard.yml`): boots and reloads the documents, answers them
  * by hid and filter, and writes a create or an update as an `ensureDashboard` migration, its params
- * built from Dashboard's registered descriptor (dashboard.configType.ts).
+ * built from Dashboard's registered descriptor (dashboard.configType.ts); an update hands it the
+ * values before, so a description cleared in the designer leaves the yml.
  */
 
 class DashboardService {
@@ -100,14 +101,16 @@ class DashboardService {
         const existingDashboardArrayIndex = this._dashboards.findIndex(dashboard => dashboard._hid.toString() === id);
 
         if (existingDashboardArrayIndex >= 0) {
-            this._dashboards[existingDashboardArrayIndex] = this._dashboards[existingDashboardArrayIndex].schema.build(dashboardConfiguration, this._dashboards[existingDashboardArrayIndex].values);
+            const previous = this._dashboards[existingDashboardArrayIndex].values;
+            this._dashboards[existingDashboardArrayIndex] = this._dashboards[existingDashboardArrayIndex].schema.build(dashboardConfiguration, previous);
             const values = this._dashboards[existingDashboardArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
                 source,
                 `Update dashboard ${values.name}`,
-                [{ action: 'ensureDashboard', params: ConfigTypeRegistry.getInstance().toParams('dashboard', values, bundleName) }],
+                // A description the build dropped as cleared travels as null, so the yml loses it.
+                [{ action: 'ensureDashboard', params: ConfigTypeRegistry.getInstance().toParams('dashboard', values, bundleName, previous) }],
             );
             return this._dashboards[existingDashboardArrayIndex];
         } else {

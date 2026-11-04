@@ -29,6 +29,8 @@ import SystemLogMessageService from "../system/systemLogMessages/SystemLogMessag
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import User from "../system/user/User.js";
 import EventLogResolver from "./EventLogResolver.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
+import _ from "lodash";
 
 /**
  * @file Provider of workflows: CRUD on workflow configurations, the node-type descriptors for the
@@ -37,7 +39,8 @@ import EventLogResolver from "./EventLogResolver.js";
  * workflow is a NotFoundError), joining a job's live document and listing the mobile trigger
  * cards of the phone app. The only place that registers execute permissions. Job administration
  * (list, trace, cancel, resolving the leftovers of a failed undo) shares the Workflow
- * permissions.
+ * permissions. An update hands a description the designer cleared on to WorkflowConfigService as
+ * null, so the yml loses it.
  */
 
 const WORKFLOW_SCHEMA = "Workflow";
@@ -170,7 +173,11 @@ class WorkflowResolver {
         if (!existing) throw new Error(`Workflow ${id} not found`);
         const schema = SchemaService.getInstance().getSchema("workflow");
         const toUpdate = schema.build({ ...existing.values, ...workflow } as IWorkflow, existing.values);
-        const updated = await WorkflowConfigService.getInstance().updateWorkflow(id, toUpdate.values as IWorkflow, source);
+        // The build drops a description the designer cleared, and the service's build would take the
+        // stored one back: it travels on as null, so the yml loses it. Only the description's: any
+        // other setting cleared to null keeps its yml key, as before. A request without a body clears nothing.
+        const cleared = _.pick(ConfigTypeRegistry.getInstance().clearedValues("workflow", workflow ?? {}), "description");
+        const updated = await WorkflowConfigService.getInstance().updateWorkflow(id, { ...toUpdate.values, ...cleared } as IWorkflow, source);
         this._registerExecutePermissions(updated);
         return updated.cloneValues();
     }

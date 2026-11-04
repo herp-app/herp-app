@@ -390,7 +390,7 @@ deleted        -         -         -         -         -   -   -
 ### update: a stored document holding "old" under this key
 key            null  ""  0  false  []  {}  "v"
 label          W     W   W  W      W   W   W
-description    W     W   W  W      W   W   W
+description    -     -   W  W      W   W   W
 widgetType     W     W   W  W      W   W   W
 forField       W     W   W  W      W   W   W
 configuration  W     W   W  W      W   W   W

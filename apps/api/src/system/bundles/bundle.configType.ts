@@ -6,11 +6,12 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * generic writer does not fit it: it would add a looked-up `bundle` key to the identity and to a
  * created document. So all three operations are hooks into migrations/configOperations/bundleOperations,
  * which stays their implementation, and the key rules below only state what they persist (`color`
- * reaches the yml although BundleSchema has no such field). Linkable, capture and folder come from its
- * herp-types CONFIG_TYPES row: linkable true; `"special"` — a capture emits it by a step of its own,
- * ahead of everything it holds. The bundle branch of the config events and the guard against deleting a
- * system bundle stay where they are. Pure: the schema class, BundleService and the writers are reached
- * lazily.
+ * reaches the yml although BundleSchema has no such field), the description's also that a cleared one
+ * goes, which BundleResolver hands on past its build (`ConfigTypeRegistry.clearedValues`). Linkable,
+ * capture and folder come from its herp-types CONFIG_TYPES row: linkable true; `"special"` — a capture
+ * emits it by a step of its own, ahead of everything it holds. The bundle branch of the config events
+ * and the guard against deleting a system bundle stay where they are. Pure: the schema class,
+ * BundleService and the writers are reached lazily.
  */
 
 const operations = () => import("../migrations/configOperations/bundleOperations.js");
@@ -29,7 +30,8 @@ export const bundleConfigType = defineConfigType({
     lifecycle: { slot: "bundle" },
     persistence: {
         kind: "migration", identity: ["name"], writeIdentifiers: ["_hid", "type"],
-        keys: [{ key: "description" }, { key: "icon" }, { key: "color" }],
+        // ensureBundle deletes the description for a cleared one (null or "") on an update.
+        keys: [{ key: "description", keepEmpty: "nullOrEmptyString" }, { key: "icon" }, { key: "color" }],
         remove: "unlink", changeKind: "keys",
         hooks: {
             ensure: async (ctx, params) => (await operations()).ensureBundle(ctx, params),

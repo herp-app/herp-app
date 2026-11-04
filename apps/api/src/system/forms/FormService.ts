@@ -1,5 +1,6 @@
 import type { IForm } from "./Form.js";
 import type { IListResponse } from "../utils/query/IQuery.js";
+import _ from "lodash";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
@@ -16,7 +17,8 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 /**
  * @file Registry of Forms: loads system and configured forms, creates/updates them through
  * MigrationService, and answers lookups (by id, filtered lists). The `ensureForm` params of a
- * create and an update are built from Form's registered descriptor (form.configType.ts).
+ * create and an update are built from Form's registered descriptor (form.configType.ts); an update
+ * hands it the description before, so a description cleared in the designer leaves the yml.
  */
 
 class FormService {
@@ -120,14 +122,17 @@ class FormService {
         const existingFormArrayIndex = this.forms.findIndex(form => form._hid.toString() === id); // name property has to be unique
 
         if (existingFormArrayIndex >= 0) {
-            this.forms[existingFormArrayIndex] = this.forms[existingFormArrayIndex].schema.build(formConfiguration, this.forms[existingFormArrayIndex].values);
+            const previous = this.forms[existingFormArrayIndex].values;
+            this.forms[existingFormArrayIndex] = this.forms[existingFormArrayIndex].schema.build(formConfiguration, previous);
             const values = this.forms[existingFormArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
                 source,
                 `Update form ${values.name}`,
-                [{ action: 'ensureForm', params: ConfigTypeRegistry.getInstance().toParams('form', values, bundleName) }],
+                // A description the build dropped as cleared travels as null, so the yml loses it. Only the
+                // description's: a context schema cleared to null keeps its yml key, as before.
+                [{ action: 'ensureForm', params: ConfigTypeRegistry.getInstance().toParams('form', values, bundleName, _.pick(previous, 'description')) }],
             );
             return this.forms[existingFormArrayIndex];
         } else {

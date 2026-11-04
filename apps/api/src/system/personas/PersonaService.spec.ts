@@ -16,8 +16,9 @@ import { personaParamsWithDescription } from "../../../test/configTypes/legacyDe
  * registered Persona descriptor (ConfigTypeRegistry.toParams) — the object its former hand-written
  * builder built, key order included, and the description right after the label
  * (personaParamsWithDescription): as set, as changed, as stored when an update does not send it, as
- * an empty text when one is sent, and not at all when a designer clears it to null: the writer then
- * leaves the yml's text alone.
+ * an empty text when one is sent, and as null when a designer clears it to null, the description the
+ * persona held before handed on past the build (the writer deletes the key for either); a second
+ * clear sends none, for the persona holds none any more.
  */
 
 // @ts-ignore
@@ -271,7 +272,7 @@ describe("Persona App Tests", () => {
         expect(updateParams).toMatchObject({ _hid: "Persona.5e46457051e6aab371ec6699", label: "Shipping" });
     });
 
-    it("a designer's description reaches the params: set on a create, changed on an update, as stored when an update does not send it, not at all when it clears it to null", async () => {
+    it("a designer's description reaches the params: set on a create, changed on an update, as stored when an update does not send it, as null when it clears it to null", async () => {
         const personaService = PersonaService.getInstance();
         await personaService.init();
         const persona: IPersona = {
@@ -296,8 +297,14 @@ describe("Persona App Tests", () => {
         await personaService.updatePersona(created._hid.toString(), { ...persona, description: "" });
         expect(lastParams().description).toEqual("");
 
-        // What a designer's clear sends: the build drops the null, so no description travels and the yml keeps its text.
+        // What a designer's clear sends: the build drops the null, and the description the persona held
+        // before travels as null, so the yml loses its text as the persona did.
         await personaService.updatePersona(created._hid.toString(), { ...persona, description: "Ships and tracks parcels" });
+        await personaService.updatePersona(created._hid.toString(), { ...persona, description: null });
+        expect(lastParams().description).toBeNull();
+        expect(personaService.getPersonaById(created._hid.toString()).values.description).toBeUndefined();
+
+        // Cleared once, the same save again holds no description to clear.
         await personaService.updatePersona(created._hid.toString(), { ...persona, description: null });
         expect(lastParams().description).toBeUndefined();
     });

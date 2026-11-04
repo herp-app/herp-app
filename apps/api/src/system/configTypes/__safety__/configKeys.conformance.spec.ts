@@ -89,18 +89,19 @@ import type { Emptiness, IConfigKeyRule } from '../keyRules.js';
  *   `entity` takes a field to its entity's map. The field row updates its field once more after
  *   docking it, so an update of a field on an entity is held too. What arrives is what `toParams`
  *   returned exactly where the row or the save says so. What a builder does with 0, false or '' is not
- *   compared, for no document holds one. A clear is held only where a row has a save of it: the entity
- *   and the timeline, the two builders handing on what the document held before; what any other
- *   builder does with a cleared key stays out of reach of this spec, and so does a `fields` map handed
- *   to the create of an entity, which sends no field operation: the map never reaches the yml, and the
- *   create's document holds an empty one. A `toParams` row sends the reference-typed fields of its
- *   schema as strings, probed with a value whose String() differs from itself. The services' source is
- *   read only for how many places name the action in a literal, outside comments, in every file but
- *   those naming the actions without building a save (NOT_DESIGNER_SOURCES): the count has to
- *   equal the saves of the row but those naming in samePlaceAs why they run a place another save of
- *   the row runs, so a new place needs a save as well. Which place a save runs is not checked: one
- *   naming no samePlaceAs is taken at its word that it runs a place of its own. A computed action name
- *   stays out of the count.
+ *   compared, for no document holds one. A clear is held only where a row has a save of it: the
+ *   description cleared to null on every row whose document holds one but the field's, whose writer
+ *   passes it through, and a timeline's count and an entity's reference besides, each builder handing
+ *   on what the document held before; what a builder does with any other cleared key stays out of
+ *   reach of this spec, and so does a `fields` map handed to the create of an entity, which sends no
+ *   field operation: the map never reaches the yml, and the create's document holds an empty one. A
+ *   `toParams` row sends the reference-typed fields of its schema as strings, probed with a value
+ *   whose String() differs from itself. The services' source is read only for how many places name
+ *   the action in a literal, outside comments, in every file but those naming the actions without
+ *   building a save (NOT_DESIGNER_SOURCES): the count has to equal the saves of the row but those
+ *   naming in samePlaceAs why they run a place another save of the row runs, so a new place needs a
+ *   save as well. Which place a save runs is not checked: one naming no samePlaceAs is taken at its
+ *   word that it runs a place of its own. A computed action name stays out of the count.
  * Every difference is an exception named with its reason, and a reason cannot be empty; an exception
  * without a difference fails as well, so the lists only shrink. A newly registered migration type fails
  * until KEY_PROBES holds its row. The failure names the descriptor file and that table, which is all
@@ -170,9 +171,30 @@ function updatedDocument(document: IValues): IValues {
     return { ...document, label: 'Updated', ...('description' in document ? { description: 'Updated' } : {}) };
 }
 
-/** A row built by `toParams`: its service's create and update, the two places of the source that name its action. */
+/** The update's document with its description cleared to null, as a designer's string widget clears it. */
+function clearedDescription(document: IValues): IValues {
+    return { ...updatedDocument(document), description: null };
+}
+
+/** A clear of the description after the update, an update of its own: its builder sends the description the document held as null. */
+function descriptionClear(document: IValues, update: IDesignerSave['run']): IDesignerSave {
+    return { verb: 'clear', document: clearedDescription(document), run: update, samePlaceAs: 'a clear is an update of its own' };
+}
+
+/**
+ * A row built by `toParams`: its service's create and update, the two places of the source that name its
+ * action, and the update clearing the description where the document holds one.
+ */
 function throughToParams(document: IValues, create: IDesignerSave['run'], update: IDesignerSave['run']): DesignerBuilder {
-    return { kind: 'toParams', sites: 2, saves: [{ verb: 'create', document, run: create }, { verb: 'update', document: updatedDocument(document), run: update }] };
+    return {
+        kind: 'toParams',
+        sites: 2,
+        saves: [
+            { verb: 'create', document, run: create },
+            { verb: 'update', document: updatedDocument(document), run: update },
+            ...('description' in document ? [descriptionClear(document, update)] : []),
+        ],
+    };
 }
 
 /** How to probe one migration type, and which of its differences are deliberate. */
@@ -316,6 +338,12 @@ const updateTimeline: IDesignerSave['run'] = (document) => TimelineConfigService
 
 const updateField: IDesignerSave['run'] = (document) => FieldService.getInstance().updateField(String(document._hid), document as Parameters<FieldService['updateField']>[1]);
 
+const updateView: IDesignerSave['run'] = (document) => ViewService.getInstance().updateView(String(document._hid), document as IView);
+
+const updateAssetType: IDesignerSave['run'] = (document) => AssetTypeService.getInstance().updateAssetType(String(document._hid), document as IAssetType);
+
+const updateBundle: IDesignerSave['run'] = (document) => BundleService.getInstance().updateBundle(String(document._hid), document as IBundle);
+
 /**
  * Every migration type, each with its deliberate differences. A newly registered one fails until it
  * has its row. The saves of a row run in order, an update on what its create left.
@@ -328,8 +356,8 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
             saves: [
                 { verb: 'create', document: TIMELINE_DOCUMENT, run: (document) => TimelineConfigService.getInstance().createTimeline(document as ITimeline) },
                 { verb: 'update', document: updatedDocument(TIMELINE_DOCUMENT), run: updateTimeline },
-                // A count cleared in the designer travels as null, so the yml loses it as the document did.
-                { verb: 'clear', document: { ...updatedDocument(TIMELINE_DOCUMENT), pageSize: null }, run: updateTimeline, samePlaceAs: 'a clear is an update of its own' },
+                // A count and the description cleared in the designer travel as null, so the yml loses them as the document did.
+                { verb: 'clear', document: { ...clearedDescription(TIMELINE_DOCUMENT), pageSize: null }, run: updateTimeline, samePlaceAs: 'a clear is an update of its own' },
             ],
         },
         notReference: { actions: "sent as the schema's build hands the list on, hid strings, as its former hand-written builder did: the form and the display map theirs (reference: 'each'), the timeline never has" },
@@ -415,7 +443,8 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
                         key, 'a create sends only the description and the entity: sending the rest would add keys to the yml of every view created',
                     ])),
                 },
-                { verb: 'update', document: updatedDocument(VIEW_DOCUMENT), run: (document) => ViewService.getInstance().updateView(String(document._hid), document as IView) },
+                { verb: 'update', document: updatedDocument(VIEW_DOCUMENT), run: updateView },
+                descriptionClear(VIEW_DOCUMENT, updateView),
             ],
         },
     }),
@@ -425,7 +454,8 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
             sites: 2,
             saves: [
                 { verb: 'create', document: ASSET_TYPE_DOCUMENT, run: (document) => AssetTypeService.getInstance().createAssetType(document as IAssetType) },
-                { verb: 'update', document: updatedDocument(ASSET_TYPE_DOCUMENT), run: (document) => AssetTypeService.getInstance().updateAssetType(String(document._hid), document as IAssetType) },
+                { verb: 'update', document: updatedDocument(ASSET_TYPE_DOCUMENT), run: updateAssetType },
+                descriptionClear(ASSET_TYPE_DOCUMENT, updateAssetType),
             ],
         },
     }),
@@ -440,7 +470,8 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
             sites: 2,
             saves: [
                 { verb: 'create', document: BUNDLE_DOCUMENT, run: (document) => BundleService.getInstance().createBundle(document as IBundle) },
-                { verb: 'update', document: updatedDocument(BUNDLE_DOCUMENT), run: (document) => BundleService.getInstance().updateBundle(String(document._hid), document as IBundle) },
+                { verb: 'update', document: updatedDocument(BUNDLE_DOCUMENT), run: updateBundle },
+                descriptionClear(BUNDLE_DOCUMENT, updateBundle),
             ],
         },
     },
@@ -464,8 +495,8 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
                     notSent: { fields: 'a create sends ensureEntity alone, which starts the map empty, and no field operation: a map handed to a create never reaches the yml, so its document holds an empty one' },
                 },
                 { verb: 'update', document: updatedDocument(ENTITY_DOCUMENT), run: updateEntity, notSent: ENTITY_NOT_SENT, samePlaceAs: 'create and update share one builder, EntityService._entityOperation' },
-                // A reference cleared in the designer travels as null, so the yml loses it as the document did.
-                { verb: 'clear', document: { ...updatedDocument(ENTITY_DOCUMENT), defaultMenu: null }, run: updateEntity, notSent: ENTITY_NOT_SENT, samePlaceAs: 'a clear is an update of its own' },
+                // A reference and the description cleared in the designer travel as null, so the yml loses them as the document did.
+                { verb: 'clear', document: { ...clearedDescription(ENTITY_DOCUMENT), defaultMenu: null }, run: updateEntity, notSent: ENTITY_NOT_SENT, samePlaceAs: 'a clear is an update of its own' },
             ],
         },
     },
@@ -535,6 +566,9 @@ const LIVE_ON_CREATE: IRuleQuirk = { onCreate: 'omit' };
 
 const WRITES_DEFINED: IRuleQuirk = { onCreate: 'defined' };
 
+/** A description: an update deletes the key for a cleared one (null or ""), so a description cleared in a designer leaves the yml. */
+const CLEARED_DESCRIPTION: IRuleQuirk = { keepEmpty: 'nullOrEmptyString' };
+
 /**
  * Every rule that carries a quirk, per type; a rule not listed has the default shape. The generic
  * writer reads the very rules these checks read, so a changed shape shows nowhere else in this spec:
@@ -542,16 +576,17 @@ const WRITES_DEFINED: IRuleQuirk = { onCreate: 'defined' };
  */
 const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
     timeline: {
+        description: CLEARED_DESCRIPTION,
         pageSize: clearedAs('nullOrEmptyString'), collapseThreshold: clearedAs('nullOrEmptyString'),
         collapseVisibleBefore: clearedAs('nullOrEmptyString'), collapseVisibleAfter: clearedAs('nullOrEmptyString'),
         deleted: LIVE_ON_CREATE,
     },
-    form: { contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE },
-    display: { defaultFieldDesign: WRITES_DEFINED, contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE },
-    dashboard: { deleted: LIVE_ON_CREATE },
+    form: { description: CLEARED_DESCRIPTION, contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE },
+    display: { description: CLEARED_DESCRIPTION, defaultFieldDesign: WRITES_DEFINED, contextSchema: clearedAs('noKeys'), deleted: LIVE_ON_CREATE },
+    dashboard: { description: CLEARED_DESCRIPTION, deleted: LIVE_ON_CREATE },
     menu: { weight: { createDefault: 0 }, action: { createDefault: {} }, prefill: clearedAs('notNonEmptyArray'), deleted: LIVE_ON_CREATE },
-    persona: { weight: { createDefault: 0 }, deleted: LIVE_ON_CREATE },
-    fieldWidget: { deleted: LIVE_ON_CREATE },
+    persona: { description: CLEARED_DESCRIPTION, weight: { createDefault: 0 }, deleted: LIVE_ON_CREATE },
+    fieldWidget: { description: CLEARED_DESCRIPTION, deleted: LIVE_ON_CREATE },
     workflow: {
         description: clearedAs('workflowEmpty'), icon: clearedAs('workflowEmpty'), debug: clearedAs('workflowEmpty'), disabled: clearedAs('workflowEmpty'),
         concurrency: clearedAs('workflowEmpty'), timeout: clearedAs('workflowEmpty'), runAs: clearedAs('workflowEmpty'),
@@ -566,6 +601,7 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
     },
     counter: { period: clearedAs('nullOrEmptyString'), start: clearedAs('nullOrEmptyString'), kind: clearedAs('nullOrEmptyString'), deleted: LIVE_ON_CREATE },
     view: {
+        description: CLEARED_DESCRIPTION,
         defaultFilter: { keepEmpty: 'falsy' }, defaultSort: { keepEmpty: 'falsy' }, defaultLimit: WRITES_DEFINED, defaultFieldDesign: WRITES_DEFINED,
         predefinedFilters: clearedAs('notNonEmptyArray'), deleted: LIVE_ON_CREATE,
     },
@@ -577,6 +613,9 @@ const RULE_QUIRKS: Record<string, Record<string, IRuleQuirk>> = {
         viewer: { keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' }, previewService: { keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
         constraints: { keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' }, versioning: { keepEmpty: 'falsyOrNoKeys', onCreate: 'defined' },
     },
+    // Written by their hooks, which delete a cleared description; their resolvers hand a designer's clear on by this rule.
+    bundle: { description: CLEARED_DESCRIPTION },
+    entity: { description: CLEARED_DESCRIPTION },
 };
 
 /**

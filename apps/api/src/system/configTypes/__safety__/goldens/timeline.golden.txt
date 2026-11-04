@@ -86,7 +86,6 @@ actions: []
 sources:
   versions: true
 target: Entity.6ae0c024052152df0f269552
-description: ''
 x-operator-note: a key no schema knows
 ~~~
 
@@ -141,7 +140,6 @@ actions: []
 sources:
   versions: true
 target: Entity.6ae0c024052152df0f269552
-description: ''
 x-operator-note: a key no schema knows
 
 ---
@@ -170,7 +168,6 @@ actions: []
 sources:
   versions: true
 target: Entity.6ae0c024052152df0f269552
-description: ''
 deleted: true
 x-operator-note: a key no schema knows
 ~~~
@@ -329,7 +326,6 @@ actions: []
 sources:
   versions: true
 target: Entity.6ae0c024052152df0f269552
-description: ''
 x-operator-note: a key no schema knows
 
 ---
@@ -425,7 +421,6 @@ sources:
   versions: true
   comments: true
 target: Entity.6ae0c024052152df0f269552
-description: ''
 x-operator-note: a key no schema knows
 ~~~
 
@@ -475,7 +470,7 @@ deleted                -         -         -         -         -   -   -
 ### update: a stored document holding "old" under this key
 key                    null  ""  0  false  []  {}  "v"
 label                  W     W   W  W      W   W   W
-description            W     W   W  W      W   W   W
+description            -     -   W  W      W   W   W
 target                 W     W   W  W      W   W   W
 sources                W     W   W  W      W   W   W
 actions                W     W   W  W      W   W   W
