@@ -3,6 +3,7 @@ import { SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/conf
 import { rowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType, type ConfigLifecycle, type IConfigTypeDescriptor } from '../configTypes/defineConfigType.js';
+import { BUILT_IN_CONFIG_TYPES } from '../configTypes/builtInConfigTypes.js';
 import { captureBundle } from './captureBundle.js';
 import { configEvents } from './configEventSource.js';
 import { counterConfigType } from '../counters/counter.configType.js';
@@ -15,7 +16,7 @@ import { appInstanceConfigType } from '../apps/model/appInstance.configType.js';
  * and translation, announced like any document; a type moved to another position; a type its
  * descriptor says a capture never ships, or has no mapping for, of either persistence (the built-in
  * AppInstance, B8a) — and the types a capture skips are the legacy ones joined with the registry's.
- * In production the registry holds the built-in Timeline, Counter and AppInstance: every probe is
+ * In production the registry holds every built-in type (BUILT_IN_CONFIG_TYPES): every probe is
  * registered inside its test and removed again with `resetForTests`.
  */
 
@@ -67,14 +68,23 @@ describe('captureBundle asks ConfigTypeRegistry first (B2c)', () => {
 
 
     it('the built-in counter is captured at its order, between workflow and translation, and announced like any document (BQ3)', () => {
-        // No legacy row: with the registry emptied a counter fails loud, as every capture of one did before Q3 (G6).
+        // No legacy row: without its descriptor a counter fails loud, as every capture of one did before Q3 (G6).
         const unmapped = `captureBundle: config type "counter" (${String(COUNTER._hid)}) has no emit mapping`;
-        registry.resetForTests([]);
+        const withoutCounter = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== counterConfigType);
+        registry.resetForTests(withoutCounter);
         expect(() => capture(documents(COUNTER))).toThrow(unmapped);
-        const without = capture(documents());
 
         registry.resetForTests();
         expect(registry.get('counter')).toBe(counterConfigType);
+        const filed = { bundle: SAFETY_BUNDLE, bundleHid: B };
+        const without = [
+            { action: 'ensureBundle', params: { _hid: B, name: SAFETY_BUNDLE, label: 'Safety net', ...filed } },
+            { action: 'ensureView', params: { _hid: VIEW._hid, name: 'parcels', label: 'Parcels', ...filed } },
+            { action: 'ensureMenu', params: { _hid: MENU._hid, name: 'parcels', label: 'Parcels', action: { link: VIEW._hid }, ...filed } },
+            { action: 'ensureWorkflow', params: { _hid: WORKFLOW._hid, name: 'notify', label: 'Notify', ...filed } },
+            { action: 'ensureTranslation', params: { _hid: TRANSLATION._hid, language: 'de', strings: { Parcel: 'Paket' }, ...filed } },
+        ];
+        expect(capture(documents())).toEqual(without);
         const operations = capture(documents(COUNTER));
 
         expect(operations.map((operation) => operation.action)).toEqual([
@@ -90,7 +100,7 @@ describe('captureBundle asks ConfigTypeRegistry first (B2c)', () => {
         ]);
 
         // Asked on every capture: without the descriptor the counter fails loud again.
-        registry.resetForTests([]);
+        registry.resetForTests(withoutCounter);
         expect(() => capture(documents(COUNTER))).toThrow(unmapped);
     });
 

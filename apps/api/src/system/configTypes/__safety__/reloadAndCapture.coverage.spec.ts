@@ -13,7 +13,9 @@ import { LEGACY_PAIRS } from '../../../../test/configTypes/legacyDescriptors.js'
 import { everyRowProbe, rowProbe } from '../../../../test/configTypes/probeDescriptors.js';
 import { appInstanceConfigType } from '../../apps/model/appInstance.configType.js';
 import { appSettingsConfigType } from '../../apps/settings/appSettings.configType.js';
+import { counterConfigType } from '../../counters/counter.configType.js';
 import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
+import { BUILT_IN_CONFIG_TYPES } from '../builtInConfigTypes.js';
 import ConfigurationReloadService from '../../configurations/ConfigurationReloadService.js';
 import ConfigurationService from '../../configurations/ConfigurationService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
@@ -56,18 +58,17 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * a menu's prefill list and a persona's description reach the yml that way.
  * With the types registered in ConfigTypeRegistry as their CONFIG_TYPES rows state them — all of
  * them, each alone, and the thirteen descriptors of LEGACY_PAIRS writing through the generic
- * operations — the capture, its config events and that tree stay the same (B2c). With those thirteen
- * registered, a reload rebuilds the same registries in the same order, the twelve with a lifecycle
- * slot of their own through their descriptor's runtime (B2d). With the built-in types registered
- * (Timeline since B3a, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form,
- * Layout, AssetType, FieldWidgetType, Workflow and Translation), the reload and the capture equal
- * those of the emptied registry, the widget types, the field widgets, the menus, the personas, the
- * timelines, the workflows, the translations, the forms, the displays, the dashboards, the asset
- * types, the layouts and the views reloaded through their runtimes, the embedded layouts with the
- * layouts.
+ * operations — the capture and that tree stay the same, and its config events are the ones pinned
+ * here (B2c). With those thirteen registered, a reload rebuilds the same registries in the same
+ * order, the twelve with a lifecycle slot of their own through their descriptor's runtime (B2d).
+ * With the built-in types registered (every row of CONFIG_TYPES), the reload is today's and the
+ * capture its golden, the fields, the widget types, the field widgets, the bundles, the entities, the
+ * menus, the personas, the timelines, the workflows, the translations, the forms, the displays, the
+ * dashboards, the asset types, the layouts and the views reloaded through their runtimes, the
+ * embedded layouts with the layouts.
  * BQ3 closed G6 on purpose: the built-in Counter, which has no legacy row, ships a bundle's counters
  * right after its workflows (a counter made the capture throw before), and a reload still leaves
- * counters alone; with the registry emptied a counter fails loud as it did. B8a closed G18 on
+ * counters alone; without its descriptor a counter fails loud as it did. B8a closed G18 on
  * purpose: the built-in AppInstance (`capture: 'never'`) is skipped like the app registration, so
  * the capture of a bundle that owns an app no longer throws over its instance document; a reload
  * leaves it to AppService as before. The built-in AppSettings is the same kind: loaded with the app
@@ -189,6 +190,39 @@ const CAPTURED_ACTIONS: Array<MigrationAction> = [
     'ensureBundle', 'ensureEntity', 'ensureField', 'ensureField', 'ensureFieldInEntity', 'ensureFieldInEntity',
     'ensureFieldWidgetType', 'ensureLayout', 'ensureLayoutEmbedded', 'ensureView', 'ensureForm', 'ensureDisplay', 'ensureDashboard',
     'ensureMenu', 'ensureMenu', 'ensurePersona', 'ensureFieldWidget', 'ensureAssetType', 'ensureTimeline', 'ensureWorkflow', 'ensureTranslation',
+];
+
+/** The update a captured document of `type` announces: `[type, bundle, name, hid?]`. */
+const updateOf = (type: string, name: string, hid?: string): IConfigEvent => ({
+    source: hid ? [type, SAFETY_BUNDLE, name, hid] : [type, SAFETY_BUNDLE, name], action: 'update', hid,
+});
+
+/**
+ * The config events of the capture's operations, in their order: the bundle by its own name, a
+ * dock as the entity whose field list it changes, a translation by its language.
+ */
+const CAPTURED_EVENTS: Array<IConfigEvent> = [
+    { source: ['bundle', SAFETY_BUNDLE, B], action: 'update', hid: B },
+    updateOf('entity', 'parcel', ENTITY),
+    updateOf('field', 'width', WIDTH),
+    updateOf('field', 'note', NOTE),
+    updateOf('entity', 'parcel'),
+    updateOf('entity', 'parcel'),
+    updateOf('fieldWidgetType', 'priceInput', fixtureHid('FieldWidgetType', 'fieldWidgetType')),
+    updateOf('layout', 'parcelLayout', LAYOUT),
+    updateOf('layoutEmbedded', 'actions', fixtureHid('LayoutEmbedded', 'layoutEmbedded')),
+    updateOf('view', 'parcels', VIEW),
+    updateOf('form', 'parcelForm', fixtureHid('Form', 'formDoc')),
+    updateOf('display', 'parcelDisplay', fixtureHid('Display', 'displayDoc')),
+    updateOf('dashboard', 'overview', fixtureHid('Dashboard', 'dashboard')),
+    updateOf('menu', 'parcels', MENU),
+    updateOf('menu', 'retired', fixtureHid('Menu', 'menuSibling')),
+    updateOf('persona', 'shipper', fixtureHid('Persona', 'persona')),
+    updateOf('fieldWidget', 'weight', fixtureHid('FieldWidget', 'fieldWidget')),
+    updateOf('assetType', 'notes', fixtureHid('AssetType', 'assetType')),
+    updateOf('timeline', 'feed', fixtureHid('Timeline', 'timeline')),
+    updateOf('workflow', 'notify', fixtureHid('Workflow', 'workflow')),
+    updateOf('translation', 'de', fixtureHid('Translation', 'translationDe')),
 ];
 
 
@@ -369,10 +403,10 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    // B3a: Timeline is a built-in type. The reload and the capture are what they were with the
-    // registry emptied (every type on its legacy path): the timelines reload through the runtime of
-    // its descriptor at their own place, and the capture ships them at the same position. The
-    // built-in Counter (BQ3) changes neither: its slot is never reloaded, and the fixture holds no counter.
+    // B3a: Timeline is a built-in type. The reload is today's and the capture its golden: the
+    // timelines reload through the runtime of its descriptor at their own place, and the capture
+    // ships them at their position. The built-in Counter (BQ3) changes neither: its slot is never
+    // reloaded, and the fixture holds no counter.
     // Nor do AppInstance and AppSettings: the app records load them, and the fixture holds neither.
     // Nor does List: its slot is never reloaded, and the fixture holds no list.
     // Nor does App: its slot is never reloaded, and the fixture holds no app.
@@ -388,31 +422,13 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
         ]);
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
         spies.push(runtimeOf);
-        try {
-            registry.resetForTests([]);
-            const legacyCalls: Array<string> = [];
-            spyReloads(legacyCalls);
-            await ConfigurationReloadService.getInstance().reload();
-            const legacyCapture = JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2);
-            expect(runtimeOf).not.toHaveBeenCalled();
+        const calls: Array<string> = [];
+        spyReloads(calls);
+        await ConfigurationReloadService.getInstance().reload();
 
-            registry.resetForTests();
-            const calls: Array<string> = [];
-            // The first run's reload spies go, runtimeOf (spies[0]) stays.
-            for (const spy of spies.splice(1)) {
-                spy.mockRestore();
-            }
-            spyReloads(calls);
-            await ConfigurationReloadService.getInstance().reload();
-
-            expect(calls).toEqual(legacyCalls);
-            expect(calls).toEqual(expectedReloads());
-            expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['field', 'fieldWidgetType', 'fieldWidget', 'bundle', 'entity', 'menu', 'persona', 'timeline', 'workflow', 'translation', 'form', 'display', 'dashboard', 'assetType', 'layout', 'view']);
-            expect(JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2)).toBe(legacyCapture);
-            expectSameAsGolden(import.meta.url, 'capture.golden.json', legacyCapture);
-        } finally {
-            registry.resetForTests();
-        }
+        expect(calls).toEqual(expectedReloads());
+        expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['field', 'fieldWidgetType', 'fieldWidget', 'bundle', 'entity', 'menu', 'persona', 'timeline', 'workflow', 'translation', 'form', 'display', 'dashboard', 'assetType', 'layout', 'view']);
+        expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2));
     });
 
 
@@ -546,7 +562,8 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
             await tree.dispose();
         }
 
-        ConfigTypeRegistry.getInstance().resetForTests([]);
+        // Without its descriptor a counter fails loud, as it did before BQ3.
+        ConfigTypeRegistry.getInstance().resetForTests(BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== counterConfigType));
         try {
             expect(() => captureBundle([...bundleConfigs(), counter], SAFETY_BUNDLE, B))
                 .toThrow(`captureBundle: config type "counter" (${counterHid}) has no emit mapping`);
@@ -559,7 +576,8 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     // B2c: captureBundle asks ConfigTypeRegistry first — a registered type is emitted at its
     // descriptor's capture order (the number its CONFIG_TYPES row states) in place of its legacy row,
     // and the config events name its documents by its descriptor's identity. Registered as their
-    // rows say, the types must leave the capture, its events and the tree it writes as they are.
+    // rows say, the types must leave the capture and the tree it writes as they are, and announce the
+    // events pinned above.
     describe('registered in ConfigTypeRegistry, the capture is unchanged (B2c)', () => {
         const registry = ConfigTypeRegistry.getInstance();
         const MIGRATION_TYPES = CONFIG_TYPES.flatMap((row) => (row.migration ? [row.type] : []));
@@ -578,16 +596,18 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
         }
 
 
-        it('every migration type registered: the same operations (golden) and the same config events', () => {
-            registry.resetForTests([]);
-            const unregistered = captureWithEvents();
+        it('every migration type registered: the same operations (golden) and the config events pinned', () => {
             registry.resetForTests(everyRowProbe());
             expect(registry.list().map((descriptor) => descriptor.type)).toEqual(MIGRATION_TYPES);
 
             const registered = captureWithEvents();
             expect(registered.operations.map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
             expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(registered.operations, null, 2));
-            expect(registered.events).toEqual(unregistered.events);
+            expect(registered.events).toEqual(CAPTURED_EVENTS);
+
+            // The built-in types announce the same.
+            registry.resetForTests();
+            expect(captureWithEvents().events).toEqual(CAPTURED_EVENTS);
         });
 
 

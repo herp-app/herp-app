@@ -10,6 +10,7 @@ import ConfigurationGenerator from '../../test/ConfigurationGenerator.js';
 import { timelineDescriptor } from '../../test/configTypes/legacyDescriptors.js';
 import { resolutionProbe } from '../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../system/configTypes/ConfigTypeRegistry.js';
+import { BUILT_IN_CONFIG_TYPES } from '../system/configTypes/builtInConfigTypes.js';
 import SystemConfigurationService from '../system/configurations/SystemConfigurationService.js';
 import DisplayService from '../system/displays/DisplayService.js';
 import FormService from '../system/forms/FormService.js';
@@ -29,11 +30,11 @@ import MenuResolver from './MenuResolver.js';
  * design 4.1 and risk 3): a form and a display whose layout slot holds a timeline element, the
  * layout itself, a menu that opens that display, and a menu whose stored `action.link` names a
  * timeline (the schema refuses one; MenuResolver resolves a link of any prefix, design critique
- * C6) are rendered through their resolvers with Timeline unregistered (HEAD), registered as B3a
- * had it (not linkable) and as the built-in type now is. All three render byte for byte the same,
- * the `timelineReference` and the forged link a hid string, and TimelineConfigService is never
- * asked. A probe registering Timeline as linkable true proves the comparison sees a populated
- * timeline: those outputs then differ.
+ * C6) are rendered through their resolvers, beside every other built-in type, with Timeline
+ * unregistered (HEAD), registered as B3a had it (not linkable) and as the built-in type now is. All
+ * three render byte for byte the same, the `timelineReference` and the forged link a hid string, and
+ * TimelineConfigService is never asked. A probe registering Timeline as linkable true proves the
+ * comparison sees a populated timeline: those outputs then differ.
  */
 
 /** The outputs of one registry state, serialised as a client receives them. */
@@ -143,8 +144,9 @@ describe('outputs that reference a timeline (B3b)', () => {
 
 
     it('renders every output byte for byte as before: Timeline unregistered (HEAD), not linkable (B3a), "server" (B3b)', async () => {
-        const head = await renderWith([]);
-        const b3a = await renderWith([resolutionProbe(timelineDescriptor, { linkable: false, cache: true })]);
+        const others = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== timelineDescriptor);
+        const head = await renderWith(others);
+        const b3a = await renderWith([...others, resolutionProbe(timelineDescriptor, { linkable: false, cache: true })]);
         const b3b = await renderWith();
 
         expect(registry.get('timeline')).toMatchObject({ linkable: 'server', cache: false });

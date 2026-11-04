@@ -12,16 +12,16 @@ import type { MigrationOperationHandler } from './MigrationAdapter.js';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import type { ConfigChangeKind, IMigration, MigrationAction } from 'herp-types';
-import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { readTree, renderTree, tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
 
 /**
  * @file Tests of MigrationService against an in-memory Mongo: boot runs (on-demand migrations
  * excepted), applying and creating migrations (config-only ones written only on request), version
- * bookkeeping and status. End to end with a real ConfigMigrationAdapter, a timeline registered in
- * ConfigTypeRegistry (the probe of legacyDescriptors) is written by a designer save, a migration
- * file, its replay at boot and an app delivery to the very bytes ensureTimeline writes by name.
+ * bookkeeping and status. End to end with a real ConfigMigrationAdapter, the built-in timeline is
+ * written through the registry's `run`, never the methods named like its actions, by a designer
+ * save, a migration file, its replay at boot and an app delivery, to the bytes pinned here.
  */
 
 
@@ -773,17 +773,48 @@ describe('MigrationService', () => {
     });
 
 
-    describe('a timeline registered in ConfigTypeRegistry, end to end through a real ConfigMigrationAdapter (B2a)', () => {
+    describe('the built-in timeline, end to end through a real ConfigMigrationAdapter (B2a)', () => {
         const registry = ConfigTypeRegistry.getInstance();
         const FEED = { name: 'feed', bundle: SAFETY_BUNDLE };
+        const TIMELINE_HID = fixtureHid('Timeline', 'timeline');
+        const TARGET = fixtureHid('Entity', 'entity');
+        const ACTION = fixtureHid('Menu', 'menu');
         const CREATE: IMigration['operations'] = [{ action: 'ensureTimeline', params: {
-            ...FEED, _hid: fixtureHid('Timeline', 'timeline'), label: 'Feed', description: 'Parcel events',
-            target: fixtureHid('Entity', 'entity'), sources: { versions: true }, actions: [fixtureHid('Menu', 'menu')],
+            ...FEED, _hid: TIMELINE_HID, label: 'Feed', description: 'Parcel events',
+            target: TARGET, sources: { versions: true }, actions: [ACTION],
         } }];
         const UPDATE: IMigration['operations'] = [{ action: 'ensureTimeline', params: {
             ...FEED, label: 'Parcel feed', description: '', sources: { versions: true, comments: true }, actions: [],
         } }];
         const REMOVE: IMigration['operations'] = [{ action: 'removeTimeline', params: FEED }];
+
+        /** The rendered bundle file, which no timeline operation touches. */
+        const BUNDLE_FILE = ['== safety/safety.bundle.yml', SAFETY_BUNDLE_FILE, '=='];
+
+        /** The rendered timeline yml after the update; `deleted` after the remove too. */
+        const timelineFile = (deleted: boolean): Array<string> => [
+            '== safety/timelines/feed.timeline.yml',
+            `_hid: ${TIMELINE_HID}`, 'type: timeline', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: feed', 'label: Parcel feed', "description: ''",
+            `target: ${TARGET}`, 'sources:', '  versions: true', '  comments: true', 'actions: []', ...(deleted ? ['deleted: true'] : []), '',
+            '==',
+        ];
+
+        /** The rendered migration file a designer save of `operation` leaves as the `sequence`th. */
+        const migrationFile = (sequence: number, operation: Array<string>): Array<string> => [
+            `== safety/migrations/000${sequence}__save-timeline.migration.yml`,
+            `_mid: Migration.safety.${sequence}`, 'source: user', `sequence: ${sequence}`, 'bundle: safety', 'label: Save timeline', 'operations:',
+            ...operation, '',
+            '==',
+        ];
+        const CREATE_OPERATION = [
+            '  - action: ensureTimeline', '    params:', '      name: feed', '      bundle: safety', `      _hid: ${TIMELINE_HID}`, '      label: Feed',
+            '      description: Parcel events', `      target: ${TARGET}`, '      sources:', '        versions: true', '      actions:', `        - ${ACTION}`,
+        ];
+        const UPDATE_OPERATION = [
+            '  - action: ensureTimeline', '    params:', '      name: feed', '      bundle: safety', '      label: Parcel feed', "      description: ''",
+            '      sources:', '        versions: true', '        comments: true', '      actions: []',
+        ];
+        const REMOVE_OPERATION = ['  - action: removeTimeline', '    params:', '      name: feed', '      bundle: safety'];
 
         type Work = (service: MigrationService, root: string) => Promise<Array<string>>;
 
@@ -803,20 +834,20 @@ describe('MigrationService', () => {
         }
 
         /**
-         * Runs `work` on a fresh tree holding the safety bundle and an empty tracker, with the timeline
-         * actions taken by name (`'byName'`, the registry empty) or through the registry (`'registry'`,
-         * the timeline descriptor registered). Renders what `work` reports and every file afterwards,
-         * and lists how each timeline operation reached the adapter (`run <action>` or `<action>`).
+         * Runs `work` on a fresh tree holding the safety bundle and an empty tracker, the timeline
+         * actions taken through the registry. Renders what `work` reports and every file afterwards,
+         * and lists how each timeline operation reached the adapter (`run <action>`, or `<action>` by
+         * the method named like it).
          */
-        async function render(side: 'byName' | 'registry', work: Work): Promise<{ text: string; dispatched: Array<string> }> {
-            const root = await Fs.promises.mkdtemp(Path.join(tempBase(), `herp-migration-svc-${side}-`));
+        async function render(work: Work): Promise<{ text: string; dispatched: Array<string> }> {
+            const root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-migration-svc-registry-'));
             const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
             const ensureByName = jest.spyOn(ConfigMigrationAdapter.prototype, 'ensureTimeline');
             const removeByName = jest.spyOn(ConfigMigrationAdapter.prototype, 'removeTimeline');
             try {
+                expect(registry.get('timeline')).toBe(timelineConfigType);
                 await writeTree(root, { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE });
                 await clearCollections();
-                registry.resetForTests(side === 'registry' ? [timelineDescriptor] : []);
                 const report = await work(await boot(root), root);
                 return {
                     text: [...report, ...renderTree(await readTree(root), (text) => text.split(root).join('<tree>'))].join('\n'),
@@ -834,22 +865,6 @@ describe('MigrationService', () => {
             }
         }
 
-        /**
-         * Renders `work` both ways and expects the same text, the same operations reaching the adapter
-         * — the registry way through `run` only, the other by name only. Answers the rendering.
-         */
-        async function renderBothWays(work: Work): Promise<string> {
-            const byName = await render('byName', work);
-            const viaRegistry = await render('registry', work);
-
-            expect(viaRegistry.text).toBe(byName.text);
-            expect(byName.dispatched.length).toBeGreaterThan(0);
-            expect(byName.dispatched.filter((call) => call.startsWith('run '))).toEqual([]);
-            expect(viaRegistry.dispatched.filter((call) => !call.startsWith('run '))).toEqual([]);
-            expect(viaRegistry.dispatched.map((call) => call.slice('run '.length)).sort()).toEqual([...byName.dispatched].sort());
-            return byName.text;
-        }
-
         /** What a designer save classifies and whether it left a migration file. */
         async function save(service: MigrationService, operations: IMigration['operations']): Promise<string> {
             const kinds = await service.executor.classifyOperations(operations);
@@ -857,13 +872,9 @@ describe('MigrationService', () => {
             return `${operations[0].action} ${kinds.join(',')} → ${migration?._mid ?? 'no migration file'}`;
         }
 
-        afterEach(() => {
-            registry.resetForTests();
-        });
-
 
         // An ensure is config-only and leaves no file by default; a remove is not, and keeps one.
-        it('a designer save writes the yml ensureTimeline writes, an ensure without a migration file by default', async () => {
+        it('a designer save writes the timeline yml through run, an ensure without a migration file by default', async () => {
             const work: Work = async (service) => [
                 await save(service, CREATE),
                 await save(service, CREATE),
@@ -872,21 +883,22 @@ describe('MigrationService', () => {
                 `applied: ${(await service.getStatus()).applied.length}`,
             ];
 
-            const byName = await renderBothWays(work);
-            expect(byName.split('\n').slice(0, 5)).toEqual([
+            const { text, dispatched } = await render(work);
+            expect(text).toBe([
                 'ensureTimeline create → no migration file',
                 'ensureTimeline unchanged → no migration file',
                 'ensureTimeline update → no migration file',
                 'removeTimeline update → Migration.safety.1',
                 'applied: 1',
-            ]);
-            expect(byName).toContain('== safety/timelines/feed.timeline.yml');
-            expect(byName).toContain('label: Parcel feed');
-            expect(byName).toContain('deleted: true');
+                ...migrationFile(1, REMOVE_OPERATION),
+                ...BUNDLE_FILE,
+                ...timelineFile(true),
+            ].join('\n'));
+            expect(dispatched).toEqual(['run ensureTimeline', 'run ensureTimeline', 'run removeTimeline']);
         });
 
 
-        it('with writeEnsureMigrations on, the migration files and the yml are the same, and a boot replays them to the same bytes', async () => {
+        it('with writeEnsureMigrations on, a save leaves its migration file and a boot replays them to the same bytes', async () => {
             nconf.set('configurationManagement:writeEnsureMigrations', 'on');
             try {
                 const work: Work = async (service, root) => {
@@ -903,35 +915,45 @@ describe('MigrationService', () => {
                     return report;
                 };
 
-                const byName = await renderBothWays(work);
-                expect(byName.split('\n').slice(0, 5)).toEqual([
+                const { text, dispatched } = await render(work);
+                expect(text).toBe([
                     'ensureTimeline create → Migration.safety.1',
                     'ensureTimeline update → Migration.safety.2',
                     'removeTimeline update → Migration.safety.3',
                     'replayed: Migration.safety.1, Migration.safety.2, Migration.safety.3',
                     'replay wrote the same yml: true',
+                    ...migrationFile(1, CREATE_OPERATION),
+                    ...migrationFile(2, UPDATE_OPERATION),
+                    ...migrationFile(3, REMOVE_OPERATION),
+                    ...BUNDLE_FILE,
+                    ...timelineFile(true),
+                ].join('\n'));
+                // The saves, then the boot's replay of their three files.
+                expect(dispatched).toEqual([
+                    'run ensureTimeline', 'run ensureTimeline', 'run removeTimeline', 'run ensureTimeline', 'run ensureTimeline', 'run removeTimeline',
                 ]);
-                expect(byName).toContain('== safety/migrations/0003__save-timeline.migration.yml');
             } finally {
                 nconf.set('configurationManagement:writeEnsureMigrations', undefined);
             }
         });
 
 
-        it('an app delivery (applyConfigurationOperations) writes the same yml and skips what is already there', async () => {
+        it('an app delivery (applyConfigurationOperations) writes the timeline yml through run and skips what is already there', async () => {
             const work: Work = async (service) => [
                 `create applied: ${String(await service.applyConfigurationOperations(CREATE))}`,
                 `create again applied: ${String(await service.applyConfigurationOperations(CREATE))}`,
                 `update applied: ${String(await service.applyConfigurationOperations(UPDATE))}`,
             ];
 
-            const byName = await renderBothWays(work);
-            expect(byName.split('\n').slice(0, 3)).toEqual([
+            const { text, dispatched } = await render(work);
+            expect(text).toBe([
                 'create applied: true',
                 'create again applied: false',
                 'update applied: true',
-            ]);
-            expect(byName).toContain('label: Parcel feed');
+                ...BUNDLE_FILE,
+                ...timelineFile(false),
+            ].join('\n'));
+            expect(dispatched).toEqual(['run ensureTimeline', 'run ensureTimeline']);
         });
     });
 });

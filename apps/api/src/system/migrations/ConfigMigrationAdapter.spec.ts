@@ -5,7 +5,6 @@ import * as yaml from 'js-yaml';
 import type { ConfigChangeKind, IMigrationOperationParams, MigrationAction } from 'herp-types';
 import { hidPattern } from 'herp-types';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
-import type MigrationAdapter from './MigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
 import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
@@ -16,9 +15,9 @@ import { counterConfigType } from '../counters/counter.configType.js';
  * @file Tests of ConfigMigrationAdapter on a temp configuration tree: the bundle, entity, field and
  * workflow writers, setDefault and the change detection per action; and, with probe descriptors in
  * ConfigTypeRegistry, the registry-first `supports`, `run` and `changeKind` — the built-in timeline
- * (B3a) written byte for byte as its own methods write it, the built-in counter, a type only the
- * registry knows (Q3, BQ3), a registered type's remove keeping the switch's detector, and the "no
- * implementation" error for the rest.
+ * (B3a) written through `run` to the bytes and change kinds pinned here, the built-in counter, a
+ * type only the registry knows (Q3, BQ3), a registered type's remove keeping the switch's detector,
+ * and the "no implementation" error for the rest.
  */
 
 
@@ -1170,22 +1169,30 @@ describe('ConfigMigrationAdapter', () => {
             ['removeTimeline', { ...TIMELINE, name: 'ghost' }],
         ];
 
+        /** The timeline yml after the steps' create, after their update, and after their remove. */
+        const TIMELINE_HEAD = [`_hid: ${TIMELINE_HID}`, 'type: timeline', `bundle: ${TEST_BUNDLE_HID}`, 'name: feed'];
+        const CREATED_YML = [
+            ...TIMELINE_HEAD, 'label: Feed', 'description: Parcel events', `target: ${TEST_ENTITY_HID}`, 'sources:', '  versions: true', 'actions: []', '',
+        ];
+        const UPDATED_YML = [
+            ...TIMELINE_HEAD, 'label: Parcel feed', "description: ''", `target: ${TEST_ENTITY_HID}`, 'sources:', '  versions: true', '  comments: true', 'actions: []', '',
+        ];
+        const REMOVED_YML = [...UPDATED_YML.slice(0, -1), 'deleted: true', ''];
+
         /**
-         * Runs the timeline steps on a fresh tree, each through the adapter's method named like the
-         * action or through `run`, and renders every change kind, outcome and the file after each.
+         * Runs the timeline steps on a fresh tree through `run` and renders every change kind,
+         * outcome and the file after each.
          */
-        async function renderTimelineSteps(through: 'method' | 'run'): Promise<string> {
+        async function renderTimelineSteps(): Promise<string> {
             const root = await Fs.promises.mkdtemp(Path.join(os.tmpdir(), 'herp-config-adapter-registry-'));
             try {
                 await createBundle(root, 'masterdata');
                 const config = new ConfigMigrationAdapter(root);
-                const byName: MigrationAdapter = config;
                 const lines: Array<string> = [];
                 for (const [action, params] of TIMELINE_STEPS) {
                     lines.push(`${action} ${String(params.name)} — before: ${await config.changeKind(action, params)}`);
-                    const handler = byName[action];
                     try {
-                        await (through === 'run' ? config.run(action, params) : handler?.call(config, params));
+                        await config.run(action, params);
                         lines.push('ok');
                     } catch (error) {
                         lines.push(`error: ${error instanceof Error ? error.message : String(error)}`);
@@ -1216,26 +1223,17 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
-        it('writes the built-in timeline through run to the bytes of its own methods, with the same change kinds', async () => {
-            registry.resetForTests([]);
-            const byMethod = await renderTimelineSteps('method');
-            registry.resetForTests();
+        it('writes the built-in timeline through run to its bytes, with its change kinds', async () => {
             expect(registry.get('timeline')).toBe(timelineDescriptor);
-            const byRun = await renderTimelineSteps('run');
 
-            expect(byRun).toBe(byMethod);
-            // Not equal by being empty: create, the no-op save, the update and both removes took place.
-            expect(byMethod.split('\n').filter((line) => line.startsWith('ensureTimeline') || line.startsWith('removeTimeline'))).toEqual([
-                'ensureTimeline feed — before: create',
-                'ensureTimeline feed — before: unchanged',
-                'ensureTimeline feed — before: update',
-                'removeTimeline feed — before: update',
-                'removeTimeline ghost — before: update',
-            ]);
-            expect(byMethod).toContain('error: Timeline "ghost" not found');
-            // Today's timeline update keeps a cleared description as '' — the registry path too.
-            expect(byMethod).toContain("label: Parcel feed\ndescription: ''\ntarget:");
-            expect(byMethod).toMatch(/deleted: true\n$/);
+            // Create, the no-op save, the update (a cleared description kept as '') and both removes.
+            expect(await renderTimelineSteps()).toBe([
+                'ensureTimeline feed — before: create', 'ok', 'after: unchanged', ...CREATED_YML,
+                'ensureTimeline feed — before: unchanged', 'ok', 'after: unchanged', ...CREATED_YML,
+                'ensureTimeline feed — before: update', 'ok', 'after: unchanged', ...UPDATED_YML,
+                'removeTimeline feed — before: update', 'ok', 'after: update', ...REMOVED_YML,
+                'removeTimeline ghost — before: update', 'error: Timeline "ghost" not found', 'after: update', ...REMOVED_YML,
+            ].join('\n'));
         });
 
 

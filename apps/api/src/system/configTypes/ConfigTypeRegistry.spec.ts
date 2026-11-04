@@ -63,7 +63,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle, Entity and Field: every row of CONFIG_TYPES), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle, Entity and Field: every row of CONFIG_TYPES), knowing nothing of an unregistered type, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families through their members only, plain prefixes for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c; a list of hid references item by item, as the form and
@@ -990,7 +990,22 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.list().map(({ type }) => type).sort()).toEqual(CONFIG_TYPES.map(({ type }) => type).sort());
     });
 
-    it('emptied: every central place keeps its legacy path', () => {
+    it('an unregistered type is unknown: no lookup, action, capture entry, schema, linkable flag or name param answers for it', () => {
+        // Beside the built-in types: a type of no CONFIG_TYPES row.
+        expect(registry.get('gizmo')).toBeUndefined();
+        expect(registry.byPrefix(`Gizmo.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefixIgnoringCase(`gizmo.${HEX}`)).toBeUndefined();
+        expect(registry.operationFor('ensureGizmo')).toBeUndefined();
+        expect(registry.operationFor('removeGizmo')).toBeUndefined();
+        expect([...registry.migrationActions()].filter((action) => action.endsWith('Gizmo'))).toEqual([]);
+        expect(registry.captureEntries().filter(({ type }) => type === 'gizmo')).toEqual([]);
+        expect(registry.notCapturedTypes().has('gizmo')).toBe(false);
+        expect(registry.schemaClassOf('gizmo')).toBeUndefined();
+        expect(registry.linkableOf(`Gizmo.${HEX}`)).toBeUndefined();
+        expect(registry.nameParamOf('gizmo')).toBeUndefined();
+        expect(registry.isNamedGlobally('gizmo')).toBe(false);
+
+        // Emptied, the built-in types are unknown the same way.
         registry.resetForTests([]);
         expect(registry.list()).toEqual([]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBeUndefined();
