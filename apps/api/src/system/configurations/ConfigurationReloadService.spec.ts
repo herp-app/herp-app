@@ -1,15 +1,16 @@
 import { jest } from '@jest/globals';
 import TestSetup from '../../../test/TestSetup.js';
 import ConfigurationGenerator from '../../../test/ConfigurationGenerator.js';
-import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
 import BundleService from '../bundles/BundleService.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+import { BUILT_IN_CONFIG_TYPES } from '../configTypes/builtInConfigTypes.js';
 import { defineConfigType } from '../configTypes/defineConfigType.js';
 import ContentService from '../content/ContentService.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import type Field from '../fields/Field.js';
 import FieldService from '../fields/FieldService.js';
 import Resolver from '../resolver/Resolver.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
 import TimelineConfigService from '../timelines/TimelineConfigService.js';
 import WorkflowConfigService from '../workflows/WorkflowConfigService.js';
 import ConfigurationService from './ConfigurationService.js';
@@ -17,10 +18,10 @@ import ConfigurationReloadService from './ConfigurationReloadService.js';
 
 /**
  * @file Unit tests of ConfigurationReloadService: after a reload the Resolver answers with the
- * rebuilt configurations, not with the ones it cached before; a config type registered in
- * ConfigTypeRegistry rebuilds through its descriptor's runtime in its lifecycle slot (B2d, a probe
- * registered only here), the Resolver cache is dropped around every step as before, and its failing
- * does not stop the registries after it.
+ * rebuilt configurations, not with the ones it cached before; a config type rebuilds through its
+ * descriptor's runtime in its lifecycle slot (a probe in place of the built-in Timeline, registered
+ * only here, beside the other built-ins and the content schemas), the Resolver cache is dropped
+ * around every step as before, and its failing does not stop the registries after it.
  */
 
 describe('ConfigurationReloadService', () => {
@@ -95,9 +96,11 @@ describe('ConfigurationReloadService', () => {
         expect(labelInContentSchema()).toBe('New label');
     });
 
-    // B2d: the reload plan comes from LIFECYCLE_SLOTS; a registered type's slot reloads through its
-    // runtime, in the place its legacy registry had (after the content schemas, before the workflows).
-    describe('a config type registered in ConfigTypeRegistry (B2d)', () => {
+    // The reload plan comes from LIFECYCLE_SLOTS; a type's slot reloads through its runtime at its
+    // place (the timelines after the content schemas, before the workflows). The probe stands in for
+    // the built-in Timeline: every other slot reloads through its built-in's runtime, and the content
+    // schemas through ContentService.
+    describe('a config type reloading through its descriptor\'s runtime', () => {
         const registry = ConfigTypeRegistry.getInstance();
 
         afterEach(() => {
@@ -105,21 +108,22 @@ describe('ConfigurationReloadService', () => {
         });
 
         function registerTimeline(reload: () => Promise<void>): void {
-            registry.resetForTests([defineConfigType({ ...timelineDescriptor, runtime: async () => ({ getById: () => undefined, reload }) })]);
+            const probe = defineConfigType({ ...timelineConfigType, runtime: async () => ({ getById: () => undefined, reload }) });
+            registry.resetForTests(BUILT_IN_CONFIG_TYPES.map((descriptor) => (descriptor === timelineConfigType ? probe : descriptor)));
         }
 
-        it('reloads through its runtime in its slot, its legacy service untouched', async () => {
+        it('reloads through its runtime in its slot, the built-in\'s service untouched', async () => {
             const runtimeReload = jest.fn(async (): Promise<void> => undefined);
             registerTimeline(runtimeReload);
-            const legacy = jest.spyOn(TimelineConfigService.getInstance(), 'reload');
+            const builtIn = jest.spyOn(TimelineConfigService.getInstance(), 'reload');
             const before = jest.spyOn(ContentService.getInstance(), 'reload');
             const after = jest.spyOn(WorkflowConfigService.getInstance(), 'reload');
-            spies.push(legacy, before, after);
+            spies.push(builtIn, before, after);
 
             await ConfigurationReloadService.getInstance().reload();
 
             expect(runtimeReload).toHaveBeenCalledTimes(1);
-            expect(legacy).not.toHaveBeenCalled();
+            expect(builtIn).not.toHaveBeenCalled();
             expect(before.mock.invocationCallOrder[0]).toBeLessThan(runtimeReload.mock.invocationCallOrder[0]);
             expect(runtimeReload.mock.invocationCallOrder[0]).toBeLessThan(after.mock.invocationCallOrder[0]);
         });

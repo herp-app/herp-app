@@ -17,11 +17,11 @@ import { LIFECYCLE_OWNERS, LIFECYCLE_SLOTS, reloadSlots, type IReloadStep, type 
  * reload order of ConfigurationReloadService exactly as they are today — read from bootstrap's
  * source and from the plan a reload runs — every slot boots inside its phase's block of bootstrap.ts,
  * every configuration type has a slot or an owner, and the registered types' schema classes are
- * loaded before the first slot boots. ConfigTypeRegistry's reloadPlan takes the legacy steps by
- * name in the table's order, and a registered type's slot through its runtime; in production the
- * built-in Field, FieldWidgetType, FieldWidget, Bundle, Entity, Menu, Persona, Timeline (B3a), Workflow,
- * Translation, Form, Display, Dashboard, AssetType, Layout and View reload through their runtimes, each
- * at its own slot, so the plan is today's.
+ * loaded before the first slot boots. ConfigTypeRegistry's reloadPlan takes the steps it is handed by
+ * name in the table's order, and a registered type's slot through its runtime; in production every
+ * slot a reload rebuilds but the content schemas belongs to a built-in type and reloads through its
+ * runtime, and ConfigurationReloadService hands it the content schemas' step alone, so the plan is
+ * today's.
  * Probe descriptors are registered only inside a test and removed with `resetForTests`.
  */
 
@@ -164,7 +164,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
 
     // ── reload ────────────────────────────────────────────────────────
 
-    it('a reload plan holds the table\'s reload order, which is today\'s, each step named after its slot', async () => {
+    it('a reload plan holds the table\'s reload order, which is today\'s, each step named after its slot, from the content schemas\' step alone', async () => {
         const original = registry.reloadPlan.bind(registry);
         const handed: Array<Array<string>> = [];
         const planned: Array<Array<string>> = [];
@@ -181,7 +181,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
         await ConfigurationReloadService.getInstance().reload();
 
         expect(reloadSlots().map((row) => row.reloadName)).toEqual(TODAY_RELOAD);
-        expect(handed).toEqual([TODAY_RELOAD]);
+        expect(handed).toEqual([['content schemas']]);
         expect(planned).toEqual([TODAY_RELOAD]);
         expect(ran).toEqual(TODAY_RELOAD);
     });
