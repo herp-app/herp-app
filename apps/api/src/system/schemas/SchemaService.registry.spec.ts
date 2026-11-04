@@ -3,8 +3,12 @@ import { timelineDescriptor, viewDescriptor } from '../../../test/configTypes/le
 import { resolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 import CounterSchema from '../counters/CounterSchema.js';
+import { BUILT_IN_CONFIG_TYPES } from '../configTypes/builtInConfigTypes.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { defineConfigType } from '../configTypes/defineConfigType.js';
+import ContextSchema from '../contexts/ContextSchema.js';
+import EventLogSchema from '../eventLogs/EventLogSchema.js';
+import PermissionSchema from '../permissions/PermissionSchema.js';
 import TimelineSchema from '../timelines/TimelineSchema.js';
 import ViewSchema from '../views/ViewSchema.js';
 import Resolver from '../resolver/Resolver.js';
@@ -14,18 +18,19 @@ import SchemaService from './SchemaService.js';
 /**
  * @file SchemaService with config types registered in ConfigTypeRegistry (BC plan step 2, B2b),
  * proven with probe descriptors registered inside a test and removed with `resetForTests`: a
- * registered type gets the schema class its descriptor names — before the switch, in either
- * spelling of the type, one instance per class, also for a type no switch knows (Counter) and
- * through `Resolver.getSchema` — only after `loadRuntime`; the empty registry keeps the switch, and
- * a reset hands the built-in Timeline back its loaded class (B3a), as it does the built-in View, so
- * the loadRuntime check runs on a copy of View's descriptor. The built-in Counter (Q3, BQ3) has a
- * schema of its own, which no switch knows: the registry is the only way to it.
+ * registered type gets the schema class its descriptor names — in either spelling of the type, one
+ * instance per class, also for Counter and through `Resolver.getSchema` — only after `loadRuntime`.
+ * The registry is the only way to a config type's schema: a type it does not hold has none, and the
+ * empty registry leaves only the system types that are no config type (context, permission,
+ * eventLog). A reset hands the built-in Timeline back its loaded class (B3a), as it does the
+ * built-in View, so the loadRuntime check runs on a copy of View's descriptor. The built-in Counter
+ * (Q3, BQ3) has a schema of its own.
  */
 
-/** A schema class no switch case builds: the registry is the only way to it. */
+/** A schema class only a probe names: an answer of it comes from the probe's descriptor. */
 class ProbeTimelineSchema extends TimelineSchema {}
 
-/** Another schema for Counter, which no switch knows either. */
+/** Another schema for Counter, so an answer of it comes from the probe too. */
 class CounterProbeSchema extends Schema {
     constructor() {
         super('Counter');
@@ -51,17 +56,25 @@ describe('SchemaService with registered config types (B2b)', () => {
     });
 
 
-    it('the empty registry: every type comes from the switch, Counter has no schema', async () => {
+    it('the empty registry: no config type has a schema, the system types keep theirs', async () => {
         registry.resetForTests([]);
-        const timeline = service.getSchema('timeline');
 
-        expect(timeline?.constructor).toBe(TimelineSchema);
-        expect(service.getSchema('timeline') === timeline).toBe(true);
+        for (const { type } of BUILT_IN_CONFIG_TYPES) {
+            expect([type, service.getSchema(type as never)]).toEqual([type, undefined]);
+        }
+        expect(service.getSchemaGeneric('Timeline')).toBeUndefined();
         expect(service.getSchemaGeneric('counter')).toBeUndefined();
         await expect(Resolver.getSchema('Counter')).rejects.toThrow('Resolver: unknown type "Counter"');
+
+        const permission = service.getSchema('permission');
+        expect(permission?.constructor).toBe(PermissionSchema);
+        expect(service.getSchema('permission') === permission).toBe(true);
+        expect(service.getSchemaGeneric('Permission') === permission).toBe(true);
+        expect(service.getSchema('context')?.constructor).toBe(ContextSchema);
+        expect(service.getSchema('eventLog')?.constructor).toBe(EventLogSchema);
     });
 
-    it('a registered type gets its descriptor\'s schema class before the switch, one instance in either spelling', async () => {
+    it('a registered type gets its descriptor\'s schema class, one instance in either spelling; a type left out gets none', async () => {
         registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable: false, schema: ProbeTimelineSchema })]);
         await registry.loadRuntime();
 
@@ -71,10 +84,10 @@ describe('SchemaService with registered config types (B2b)', () => {
         expect(service.getSchemaGeneric('Timeline') === timeline).toBe(true);
         expect(service.getSchemaGeneric('timeline') === timeline).toBe(true);
         expect((await Resolver.getSchema('Timeline')) === timeline).toBe(true);
-        expect(service.getSchema('view')?.constructor).toBe(ViewSchema);
+        expect(service.getSchema('view')).toBeUndefined();
     });
 
-    it('answers a type no switch knows', async () => {
+    it('answers Counter with the class its probe names', async () => {
         registry.resetForTests([resolutionProbe(counterConfigType, { linkable: false, schema: CounterProbeSchema })]);
         await registry.loadRuntime();
 
@@ -123,7 +136,7 @@ describe('SchemaService with registered config types (B2b)', () => {
         expect(service.getSchema('view')?.constructor).toBe(ViewSchema);
     });
 
-    it('back to the built-in class once the probe is gone, without a second loadRuntime — and to the switch once emptied', async () => {
+    it('back to the built-in class once the probe is gone, without a second loadRuntime — and to no schema once emptied', async () => {
         registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable: false, schema: ProbeTimelineSchema })]);
         await registry.loadRuntime();
         expect(service.getSchema('timeline')?.constructor).toBe(ProbeTimelineSchema);
@@ -135,6 +148,6 @@ describe('SchemaService with registered config types (B2b)', () => {
 
         registry.resetForTests([]);
 
-        expect(service.getSchema('timeline')?.constructor).toBe(TimelineSchema);
+        expect(service.getSchema('timeline')).toBeUndefined();
     });
 });

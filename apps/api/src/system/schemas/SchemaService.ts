@@ -1,34 +1,36 @@
 import _ from "lodash";
-import AssetTypeSchema from "../assetTypes/AssetTypeSchema.js";
-import BundleSchema from "../bundles/BundleSchema.js";
+import type AssetTypeSchema from "../assetTypes/AssetTypeSchema.js";
+import type BundleSchema from "../bundles/BundleSchema.js";
 import ContextSchema from "../contexts/ContextSchema.js";
-import DashboardSchema from "../dashboards/DashboardSchema.js";
-import DisplaySchema from "../displays/DisplaySchema.js";
-import TimelineSchema from "../timelines/TimelineSchema.js";
-import ListSchema from "../lists/ListSchema.js";
-import TranslationSchema from "../translations/TranslationSchema.js";
-import EntitySchema from "../entities/EntitySchema.js";
+import type DashboardSchema from "../dashboards/DashboardSchema.js";
+import type DisplaySchema from "../displays/DisplaySchema.js";
+import type TimelineSchema from "../timelines/TimelineSchema.js";
+import type ListSchema from "../lists/ListSchema.js";
+import type TranslationSchema from "../translations/TranslationSchema.js";
+import type EntitySchema from "../entities/EntitySchema.js";
 import EventLogSchema from "../eventLogs/EventLogSchema.js";
-import FieldWidgetSchema from "../fieldWidgets/FieldWidgetSchema.js";
-import FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema.js";
-import FormSchema from "../forms/FormSchema.js";
-import LayoutEmbeddedSchema from "../layout/embedded/LayoutEmbeddedSchema.js";
-import LayoutSchema from "../layout/LayoutSchema.js";
-import MenuSchema from "../menu/MenuSchema.js";
-import AppSchema from "../apps/model/AppSchema.js";
+import type FieldWidgetSchema from "../fieldWidgets/FieldWidgetSchema.js";
+import type FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema.js";
+import type FormSchema from "../forms/FormSchema.js";
+import type LayoutEmbeddedSchema from "../layout/embedded/LayoutEmbeddedSchema.js";
+import type LayoutSchema from "../layout/LayoutSchema.js";
+import type MenuSchema from "../menu/MenuSchema.js";
+import type AppSchema from "../apps/model/AppSchema.js";
 import PermissionSchema from "../permissions/PermissionSchema.js";
-import PersonaSchema from "../personas/PersonaSchema.js";
-import ViewSchema from "../views/ViewSchema.js";
-import WorkflowSchema from "../workflows/WorkflowSchema.js";
+import type PersonaSchema from "../personas/PersonaSchema.js";
+import type ViewSchema from "../views/ViewSchema.js";
+import type WorkflowSchema from "../workflows/WorkflowSchema.js";
 import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import SchemaBase from "./SchemaBase.js";
 
 /**
  * @file The schemas of the system's own document types (bundle, menu, permission, …), one instance
  * per type, created on first use. A config type registered in ConfigTypeRegistry gets the schema
- * class its descriptor names; every other type keeps the switch below.
+ * class its descriptor names, and only that one: an unregistered type has none. The system types
+ * that are no config type (context, permission, eventLog) keep the switch below.
  */
 
+/** The schema each typed `getSchema` caller is answered with, by type. */
 type SchemaRegistry = {
     bundle?: BundleSchema;
     fieldWidgetType?: FieldWidgetTypeSchema;
@@ -53,10 +55,13 @@ type SchemaRegistry = {
     translation?: TranslationSchema;
 };
 
+/** The system types without a config type descriptor, whose schemas this service builds itself. */
+type SystemSchemas = Pick<SchemaRegistry, "context" | "permission" | "eventLog">;
+
 class SchemaService {
     private static instance: SchemaService;
 
-    private _registry: SchemaRegistry = {};
+    private _registry: SystemSchemas = {};
     /** The schema instances of registered config types, by type. */
     private _registeredSchemas: Map<string, SchemaBase> = new Map();
     private _generics: {[key: string]: SchemaBase} = {};
@@ -78,7 +83,7 @@ class SchemaService {
      */
     public setSchemaGeneric(schema: SchemaBase) {
         // skip all schemas in registry.
-        if (this._registry[schema.name]) {
+        if (this._registry[schema.name as keyof SystemSchemas]) {
             return;
         }
 
@@ -118,53 +123,9 @@ class SchemaService {
             }
             return schema as SchemaRegistry[T];
         }
-        if (!this._registry[t]) {            
-            switch (t) {
-                case "bundle":
-                    this._registry.bundle = new BundleSchema();
-                    break;
-                case "fieldWidgetType":
-                    this._registry.fieldWidgetType = new FieldWidgetTypeSchema();
-                    break;
-                case "fieldWidget":
-                    this._registry.fieldWidget = new FieldWidgetSchema();
-                    break;
-                case "entity":
-                    this._registry.entity = new EntitySchema();
-                    break;
-                case "view":
-                    this._registry.view = new ViewSchema();
-                    break;
-                case "workflow":
-                    this._registry.workflow = new WorkflowSchema();
-                    break;
-                case "form":
-                    this._registry.form = new FormSchema();
-                    break;
-                case "layout":
-                    this._registry.layout = new LayoutSchema();
-                    break;
-                case "layoutEmbedded":
-                    this._registry.layoutEmbedded = new LayoutEmbeddedSchema();
-                    break;
-                case "menu":
-                    this._registry.menu = new MenuSchema();
-                    break;
-                case "persona":
-                    this._registry.persona = new PersonaSchema();
-                    break;
-                case "app":
-                    this._registry.app = new AppSchema();
-                    break;
-                case "display":
-                    this._registry.display = new DisplaySchema();
-                    break;
-                case "dashboard":
-                    this._registry.dashboard = new DashboardSchema();
-                    break;
-                case "assetType":
-                    this._registry.assetType = new AssetTypeSchema();
-                    break;
+        const system = t as keyof SystemSchemas;
+        if (!this._registry[system]) {
+            switch (system) {
                 case "context":
                     this._registry.context = new ContextSchema();
                     break;
@@ -174,20 +135,11 @@ class SchemaService {
                 case "eventLog":
                     this._registry.eventLog = new EventLogSchema();
                     break;
-                case "translation":
-                    this._registry.translation = new TranslationSchema();
-                    break;
-                case "list":
-                    this._registry.list = new ListSchema();
-                    break;
-                case "timeline":
-                    this._registry.timeline = new TimelineSchema();
-                    break;
             }
         }
 
 
-        return this._registry[t];
+        return this._registry[system] as SchemaRegistry[T];
     }
 }
 
