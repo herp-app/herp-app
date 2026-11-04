@@ -7,17 +7,16 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configEvents, type IConfigEvent } from './configEventSource.js';
 
 /**
- * @file configEvents asks ConfigTypeRegistry first (B2c): a document of a registered type is named by
- * its descriptor's identity param, every other one as before (NAME_PARAM_BY_TYPE, else `name`). With
- * every migration type registered as its CONFIG_TYPES row states it, as probes and as the built-in
- * types, every operation announces the events pinned here; probes named otherwise show that the
- * registry is asked, ahead of the legacy table, and that a field inside an entity, a bundle and a
- * rename keep their own naming; the built-in counter (Q3, BQ3), which no legacy table knows, by its
- * name; the built-in translation by its language, as the legacy table names it with the registry
- * emptied; the built-in bundle by its own branch, whichever way it is registered; the built-in entity
- * by its name, also through the instructions that stay by name, and as the entity a field inside it
- * changes; the built-in field as a field and the entity that lists it, also through the instructions
- * that stay by name. Probes are registered inside a test and removed again with `resetForTests`.
+ * @file configEvents asks ConfigTypeRegistry (B2c): a document of a registered type is named by its
+ * descriptor's identity param, an unregistered one by its `name`. With every migration type
+ * registered as its CONFIG_TYPES row states it, as probes and as the built-in types, every operation
+ * announces the events pinned here; probes named otherwise show that the registry is asked, and that
+ * a field inside an entity, a bundle and a rename keep their own naming; the built-in counter (Q3,
+ * BQ3) by its name; the built-in translation by its language; the built-in bundle by its own branch,
+ * whichever way it is registered; the built-in entity by its name, also through the instructions that
+ * stay by name, and as the entity a field inside it changes; the built-in field as a field and the
+ * entity that lists it, also through the instructions that stay by name. Probes are registered inside
+ * a test and removed again with `resetForTests`.
  */
 
 const operation = (action: string, params: Record<string, unknown>): IMigrationOperation => ({ action, params } as IMigrationOperation);
@@ -110,7 +109,7 @@ const PINNED_EVENTS: Record<string, Array<Array<IConfigEvent>>> = {
 };
 
 
-describe('configEvents asks ConfigTypeRegistry first (B2c)', () => {
+describe('configEvents asks ConfigTypeRegistry (B2c)', () => {
     const registry = ConfigTypeRegistry.getInstance();
 
     afterEach(() => {
@@ -132,11 +131,9 @@ describe('configEvents asks ConfigTypeRegistry first (B2c)', () => {
     });
 
 
-    it('a registered type is named by its descriptor, ahead of the legacy table', () => {
+    it('a registered type is named by its descriptor', () => {
         const ensure = operation('ensureTranslation', { bundle: 'his', language: 'de', name: 'strings' });
-        // The built-in translation by its language, and the legacy table the same with the registry emptied.
-        expect(sourcesOf(ensure)).toEqual([['translation', 'his', 'de']]);
-        registry.resetForTests([]);
+        // The built-in translation by its language.
         expect(sourcesOf(ensure)).toEqual([['translation', 'his', 'de']]);
 
         registry.resetForTests([rowProbe('translation', 'name')]);
@@ -144,7 +141,7 @@ describe('configEvents asks ConfigTypeRegistry first (B2c)', () => {
     });
 
 
-    it('a registered type the legacy table does not know is named by its identity', () => {
+    it('an unregistered type is named by its name, a registered one by its identity', () => {
         registry.resetForTests([]);
         const ensure = operation('ensureCounter', { bundle: 'his', name: 'parcelNumber', language: 'de', _hid: COUNTER_HID });
         const remove = operation('removeCounter', { bundle: 'his', name: 'parcelNumber', language: 'de' });

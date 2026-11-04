@@ -5,7 +5,8 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 /**
  * @file What a migration operation changed, as config events: one `[type, bundle, name, hid?]`
  * announcement per changed configuration object, which MigrationService emits after a run. A
- * document of a type registered in ConfigTypeRegistry is named by its descriptor's identity param.
+ * document of a type registered in ConfigTypeRegistry is named by its descriptor's identity param,
+ * any other one by its `name`.
  */
 
 /** One announcement: which object changed, where it lives, and how. */
@@ -22,14 +23,6 @@ const FIELD_IN_ENTITY_ACTIONS = new Set([
     'ensureField', 'ensureFieldInEntity', 'addField', 'removeField',
     'renameField', 'changeFieldType', 'setDefault',
 ]);
-
-/**
- * Operations whose identity is not a `name`. A translation is one file per bundle and language.
- * The legacy rows: a type registered in ConfigTypeRegistry is named by its descriptor instead.
- */
-const NAME_PARAM_BY_TYPE: Record<string, string> = {
-    translation: 'language',
-};
 
 const asString = (value: unknown): string | undefined =>
     typeof value === 'string' && value ? value : undefined;
@@ -62,8 +55,8 @@ function path(type: string, bundle?: string, name?: string, hid?: string): Array
  * Everything is read from the operation's own parameters, with no lookup in the loaded
  * configuration: the bundle may have been created moments ago by an earlier operation of the same
  * run. Only which parameter names the object comes from its type's descriptor, for a type registered
- * in ConfigTypeRegistry. Where a parameter is absent the source is simply shorter — a less specific
- * announcement is still worth making, an invented one is not.
+ * in ConfigTypeRegistry; any other one is named by `name`. Where a parameter is absent the source is
+ * simply shorter — a less specific announcement is still worth making, an invented one is not.
  */
 export function configEvents(operation: IMigrationOperation): Array<IConfigEvent> {
     const params = operation.params as Record<string, unknown> | undefined;
@@ -127,7 +120,8 @@ export function configEvents(operation: IMigrationOperation): Array<IConfigEvent
         return events;
     }
 
-    const nameParam = ConfigTypeRegistry.getInstance().nameParamOf(type) ?? NAME_PARAM_BY_TYPE[type] ?? 'name';
+    // A translation is one file per bundle and language: its descriptor names it by `language`.
+    const nameParam = ConfigTypeRegistry.getInstance().nameParamOf(type) ?? 'name';
     const name = asString(params[nameParam]);
     return [{ source: path(type, bundle, name, hid), action, hid }];
 }
