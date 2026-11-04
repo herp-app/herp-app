@@ -11,7 +11,7 @@ import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import ConfigMigrationAdapter from "../migrations/ConfigMigrationAdapter.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { configEvents } from "../migrations/configEventSource.js";
+import { configEvents } from "../migrations/configEvents.js";
 import Resolver from "../resolver/Resolver.js";
 import TimelineResolver from "../../resolvers/TimelineResolver.js";
 import type { ITimeline } from "./Timeline.js";

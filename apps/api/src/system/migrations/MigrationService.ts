@@ -10,7 +10,7 @@ import MigrationExecutor from './MigrationExecutor.js';
 import type { MigrationProgress } from './MigrationExecutor.js';
 import type MigrationAdapter from './MigrationAdapter.js';
 import { consoleError, consoleLog, consoleWarn } from '../utils/helper.js';
-import { configEvents } from './configEventSource.js';
+import { configEvents } from './configEvents.js';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
 import { isConfigOnlyMigration } from './migrationClassification.js';

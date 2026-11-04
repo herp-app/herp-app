@@ -5,7 +5,7 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType, type ConfigLifecycle, type IConfigTypeDescriptor } from '../configTypes/defineConfigType.js';
 import { BUILT_IN_CONFIG_TYPES } from '../configTypes/builtInConfigTypes.js';
 import { bundleToEnsureOperations } from './bundleToEnsureOperations.js';
-import { configEvents } from './configEventSource.js';
+import { configEvents } from './configEvents.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 
 /**

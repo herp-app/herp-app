@@ -20,7 +20,7 @@ import ConfigurationService from '../../configurations/ConfigurationService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 import { bundleToEnsureOperations } from '../../migrations/bundleToEnsureOperations.js';
-import { configEvents, type IConfigEvent } from '../../migrations/configEventSource.js';
+import { configEvents, type IConfigEvent } from '../../migrations/configEvents.js';
 import FieldService from '../../fields/FieldService.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
 import FieldWidgetService from '../../fieldWidgets/FieldWidgetService.js';

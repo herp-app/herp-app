@@ -1117,7 +1117,7 @@ describe('ConfigTypeRegistry', () => {
 
     it('names every config type through lodash as its former local helpers did', () => {
         // The old first-letter helpers of ConfigTypeRegistry, defineConfigType, validateAppConfigurations,
-        // SchemaService, the Resolver and configEventSource, restated here.
+        // SchemaService, the Resolver and configEvents, restated here.
         const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
         const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
         const localeLowerFirst = (text: string): string => text.charAt(0).toLocaleLowerCase() + text.slice(1);

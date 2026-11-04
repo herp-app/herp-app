@@ -4,7 +4,7 @@ import type { IMigrationOperation } from 'herp-types';
 import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { everyRowProbe, rowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
-import { configEvents, type IConfigEvent } from './configEventSource.js';
+import { configEvents, type IConfigEvent } from './configEvents.js';
 
 /**
  * @file configEvents asks ConfigTypeRegistry: a document of a registered type is named by its

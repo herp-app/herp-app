@@ -1128,12 +1128,12 @@ const SPEC_DIR = Path.dirname(fileURLToPath(import.meta.url));
 const SOURCE_DIR = Path.join(SPEC_DIR, '../../..');
 /**
  * What names the actions but builds no designer save: the migration layer's adapters, its capture and
- * its event source, and the registry. Any other file is counted, so a builder a save calls, such as
+ * its config events, and the registry. Any other file is counted, so a builder a save calls, such as
  * buildFieldMigrationOps, is counted wherever it lives.
  */
 const NOT_DESIGNER_SOURCES = [
     'system/migrations/ConfigMigrationAdapter.ts', 'system/migrations/MongoMigrationAdapter.ts', 'system/migrations/bundleToEnsureOperations.ts',
-    'system/migrations/configEventSource.ts', 'system/configTypes',
+    'system/migrations/configEvents.ts', 'system/configTypes',
 ].map((path) => Path.join(SOURCE_DIR, path));
 
 function sourceFiles(directory: string): Array<string> {

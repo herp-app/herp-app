@@ -1,8 +1,8 @@
 import type { IMigrationOperation } from 'herp-types';
-import { configEvents } from './configEventSource.js';
+import { configEvents } from './configEvents.js';
 
 /**
- * The one pattern the whole system announces configuration changes under. The source is matched by
+ * @file The one pattern the whole system announces configuration changes under. The source is matched by
  * prefix on the client, so the segments are a hierarchy and their order is the contract: a listener
  * on `["menu"]` must see every menu, one on `["menu","his"]` only that bundle's. The hid rides as the
  * last segment, so a listener keyed by path and one keyed by hid are both served.
