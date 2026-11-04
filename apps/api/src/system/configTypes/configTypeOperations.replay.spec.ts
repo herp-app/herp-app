@@ -19,8 +19,8 @@ import { defineConfigType, type IMigrationPersistence } from './defineConfigType
 /**
  * @file Replay proof of the generic configuration operations (D5): every bundle of a configuration
  * tree is captured and its timeline, view, assetType, menu, workflow, fieldWidgetType,
- * layoutEmbedded, dashboard, persona, fieldWidget and display operations are applied through the
- * legacy writers and through the generic operations (its counters, BQ3, through their reference writer and the built-in descriptor),
+ * layoutEmbedded, dashboard, persona, fieldWidget, display and form operations are applied through
+ * the legacy writers and through the generic operations (its counters, BQ3, through their reference writer and the built-in descriptor),
  * onto an empty tree and onto a copy of the tree itself; app deliveries likewise, grouped
  * per bundle as an installation groups them. Both sides must leave identical trees, results, change
  * kinds and log lines; the capture itself must stay the same with every migration type registered in
@@ -93,6 +93,13 @@ const FIXTURE = {
     // An empty context schema: a create leaves it out, an update onto the tree deletes it.
     [`${SAFETY_BUNDLE}/displays/parcel.display.yml`]: doc('display', 'Display', 'displayDoc', 'parcel', {
         defaultFieldDesign: 'none', entity: ENTITY, actions: [fixtureHid('Menu', 'menuDoc')], contextSchema: {},
+        layouts: [{ layout: fixtureHid('Layout', 'layoutDoc'), slots: [{ slotId: 'main', element: { field: { fieldReference: fixtureHid('Field__string', 'field') } } }] }],
+    }),
+    // An empty header title: a create leaves it out, an update onto the tree writes it as it is; the
+    // action layout and the context schema, which declares a key, are written by both.
+    [`${SAFETY_BUNDLE}/forms/parcel.form.yml`]: doc('form', 'Form', 'formDoc', 'parcel', {
+        headerTitle: '', entity: ENTITY, actions: [fixtureHid('Menu', 'menuDoc')], actionLayout: ['save', fixtureHid('Menu', 'menuDoc')],
+        contextSchema: { duplicate: { type: 'field', fieldType: 'boolean', name: 'duplicate', label: 'Duplicate' } },
         layouts: [{ layout: fixtureHid('Layout', 'layoutDoc'), slots: [{ slotId: 'main', element: { field: { fieldReference: fixtureHid('Field__string', 'field') } } }] }],
     }),
     // As the counters of his are written: `type` before `_hid`, a comment above a setting.

@@ -17,11 +17,13 @@ import { dashboardConfigType } from '../dashboards/dashboard.configType.js';
 import { personaConfigType } from '../personas/persona.configType.js';
 import { fieldWidgetConfigType } from '../fieldWidgets/fieldWidget.configType.js';
 import { displayConfigType } from '../displays/display.configType.js';
+import { formConfigType } from '../forms/form.configType.js';
 import AppService from '../apps/AppService.js';
 import CounterService from '../counters/CounterService.js';
 import DashboardService from '../dashboards/DashboardService.js';
 import DisplayService from '../displays/DisplayService.js';
 import FieldWidgetService from '../fieldWidgets/FieldWidgetService.js';
+import FormService from '../forms/FormService.js';
 import LayoutService from '../layout/LayoutService.js';
 import MenuService from '../menu/MenuService.js';
 import PersonaService from '../personas/PersonaService.js';
@@ -36,7 +38,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget and Display; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display and Form; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c; a list of hid references item by item, as the form and
@@ -99,23 +101,23 @@ describe('ConfigTypeRegistry', () => {
     it('holds the built-in types: Timeline, resolvable by server code only and never cached, captured and reloaded in its own slot', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
-            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType,
+            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
-            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType,
+            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
         expect([...registry.migrationActions()]).toEqual([
             'ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter', 'ensureView', 'removeView', 'ensureMenu', 'removeMenu',
             'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard', 'ensurePersona', 'removePersona',
-            'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay',
+            'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay', 'ensureForm', 'removeForm',
         ]);
         expect(registry.captureEntries()).toEqual([
             { type: 'layoutEmbedded', action: 'ensureLayoutEmbedded', order: 30 },
-            { type: 'view', action: 'ensureView', order: 40 }, { type: 'display', action: 'ensureDisplay', order: 60 },
-            { type: 'dashboard', action: 'ensureDashboard', order: 70 },
+            { type: 'view', action: 'ensureView', order: 40 }, { type: 'form', action: 'ensureForm', order: 50 },
+            { type: 'display', action: 'ensureDisplay', order: 60 }, { type: 'dashboard', action: 'ensureDashboard', order: 70 },
             { type: 'menu', action: 'ensureMenu', order: 80 }, { type: 'persona', action: 'ensurePersona', order: 90 },
             { type: 'fieldWidget', action: 'ensureFieldWidget', order: 100 },
             { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'counter', action: 'ensureCounter', order: 135 },
@@ -484,6 +486,51 @@ describe('ConfigTypeRegistry', () => {
             await plan.find((step) => step.name === 'displays')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
             expect(legacyDisplays).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: Form, resolvable and cached, written by ensureForm / removeForm, captured after the views, reloaded in its own slot', async () => {
+        const MISSING = `Form.${HEX.replace('6', '7')}`;
+        expect(registry.get('form')).toBe(formConfigType);
+        expect(registry.byPrefix(`Form.${HEX}`)).toBe(formConfigType);
+        expect(registry.byPrefixIgnoringCase(`form.${HEX}`)).toBe(formConfigType);
+        expect(registry.operationFor('ensureForm')).toEqual({ descriptor: formConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeForm')).toEqual({ descriptor: formConfigType, verb: 'remove' });
+        expect(formConfigType).toMatchObject({
+            type: 'form', prefix: 'Form', linkable: true, cache: true, capture: { order: 50 }, resolverNoun: 'form',
+            lifecycle: { slot: 'form' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
+        });
+        expect(registry.linkableOf(`Form.${HEX}`)).toBe(true);
+        expect(registry.cacheOf(`Form.${HEX}`)).toBe(true);
+        expect(registry.nameParamOf('form')).toBe('name');
+        expect(registry.isNamedGlobally('form')).toBe(false);
+        // A designer save sends its menu actions item by item as strings, its action layout as it is.
+        const menu = new HerpId('Menu.6ae0c0360d9019a408145560');
+        const actionLayout = ['save', String(menu)];
+        const values = {
+            _hid: `Form.${HEX}`, bundle: 'Bundle.6ae0c02263af6111bc32e306', name: 'parcel', label: 'Parcel', actions: [menu, null], actionLayout,
+        } as unknown as IValues;
+        const params = registry.toParams('form', values, 'safety');
+        expect(params.actions).toStrictEqual([String(menu), undefined]);
+        expect(params.actionLayout).toBe(actionLayout);
+        // Looked up in FormService's loaded forms; its slot reloads through FormService, not a legacy step.
+        const form = { _hid: `Form.${HEX}` } as unknown as ReturnType<FormService['getFormById']>;
+        const lookup = jest.spyOn(FormService.getInstance(), 'getFormById').mockImplementation((hid) => (hid === `Form.${HEX}` ? form : undefined));
+        const reload = jest.spyOn(FormService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(`Form.${HEX}`)).toBe(form);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Form.${HEX}`, MISSING]);
+            const legacyForms = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'forms' ? legacyForms : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'forms')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyForms).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();

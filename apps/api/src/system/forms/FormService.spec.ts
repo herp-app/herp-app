@@ -12,6 +12,15 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
+import { legacyFormParams } from "../../../test/configTypes/legacyDescriptors.js";
+
+/**
+ * @file Unit tests of FormService: loading, creating and updating forms, and the `ensureForm` params
+ * of a create and an update, built through the registered Form descriptor
+ * (ConfigTypeRegistry.toParams) — the object its former hand-written builder built
+ * (legacyFormParams), its actions mapped item by item, its action layout as it is, key order
+ * included.
+ */
 
 // @ts-ignore
 FormService.getInstance = jest.fn().mockImplementation(() => { return new FormService(); });
@@ -22,10 +31,11 @@ BundleService.getInstance = jest.fn().mockImplementation(() => ({
     init: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
 }));
 
+/** MigrationService's one stand-in: the operations of every save are read back from its calls. */
+const createAndApplyMigration = jest.fn<MigrationService["createAndApplyMigration"]>().mockResolvedValue(null);
+
 // @ts-ignore
-MigrationService.getInstance = jest.fn().mockImplementation(() => ({
-    createAndApplyMigration: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-}));
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({ createAndApplyMigration }));
 
 describe("Form App Tests", () => {
 
@@ -178,6 +188,51 @@ describe("Form App Tests", () => {
         expect(newForm).toHaveProperty("_hid");
         expect(formService.getForms().data).toHaveLength(1);
         expect(formService.getForms().data[0].label).toEqual("Super Form");
+    });
+
+    it("a create and an update hand the migration the params the former builder built, key order included", async () => {
+        const formService = FormService.getInstance();
+        await formService.init();
+        // The params of the one operation the last save handed MigrationService.
+        const lastParams = () => {
+            const calls = createAndApplyMigration.mock.calls;
+            return calls[calls.length - 1][3][0].params;
+        };
+        // IForm types an action as the menu it populates to; the document holds its hid.
+        const actionsOf = (...hids: Array<string>) => hids as unknown as IForm["actions"];
+        const form: IForm = {
+            ...ConfigurationGenerator.forms.user(),
+            _hid: "Form.6ae87b3a50fb657aba38f73e",
+            name: "parcelForm",
+            label: "Parcel",
+            description: "Edit a parcel",
+            headerTitle: "{{values.name}}",
+            actions: actionsOf("Menu.6ae8779960223e1219bde16c", "Menu.6ae8779e9339aea2f2740ce0"),
+            actionLayout: ["save", "Menu.6ae8779960223e1219bde16c", "saveBack"],
+        };
+
+        const created = await formService.createForm(form);
+        const createParams = lastParams();
+        expect(Object.entries(createParams)).toEqual(Object.entries(legacyFormParams(created.values, "myBundle")));
+        expect(createParams).toStrictEqual(legacyFormParams(created.values, "myBundle"));
+        expect(createParams).toMatchObject({
+            _hid: "Form.6ae87b3a50fb657aba38f73e", bundle: "myBundle", bundleHid: "Bundle.60225c7f7b6d3248e45a5f00",
+            entity: form.entity.toString(),
+            actions: ["Menu.6ae8779960223e1219bde16c", "Menu.6ae8779e9339aea2f2740ce0"],
+            actionLayout: ["save", "Menu.6ae8779960223e1219bde16c", "saveBack"],
+        });
+
+        const updated = await formService.updateForm("Form.6ae87b3a50fb657aba38f73e", {
+            ...form,
+            label: "Parcels",
+            description: undefined,
+            actions: actionsOf("Menu.6ae8779e9339aea2f2740ce0"),
+            actionLayout: ["saveBack"],
+        });
+        const updateParams = lastParams();
+        expect(Object.entries(updateParams)).toEqual(Object.entries(legacyFormParams(updated.values, "myBundle")));
+        expect(updateParams).toStrictEqual(legacyFormParams(updated.values, "myBundle"));
+        expect(updateParams).toMatchObject({ _hid: "Form.6ae87b3a50fb657aba38f73e", label: "Parcels", actionLayout: ["saveBack"] });
     });
 
     it("should not update a not existing form", async () => {

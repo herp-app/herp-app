@@ -19,8 +19,8 @@ import { LIFECYCLE_OWNERS, LIFECYCLE_SLOTS, reloadSlots, type IReloadStep, type 
  * every configuration type has a slot or an owner, and the registered types' schema classes are
  * loaded before the first slot boots. ConfigTypeRegistry's reloadPlan takes the legacy steps by
  * name in the table's order, and a registered type's slot through its runtime; in production the
- * built-in FieldWidget, Menu, Persona, Timeline (B3a), Display, Dashboard and View reload through
- * their runtimes, each at its own slot, so the plan is today's.
+ * built-in FieldWidget, Menu, Persona, Timeline (B3a), Form, Display, Dashboard and View reload
+ * through their runtimes, each at its own slot, so the plan is today's.
  * Probe descriptors are registered only inside a test and removed with `resetForTests`.
  */
 
@@ -204,6 +204,8 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
         });
 
         it('a slot neither a registered type nor a legacy step reloads throws', () => {
+            // Emptied: the built-in Form would reload the forms through its runtime.
+            registry.resetForTests([]);
             expect(() => registry.reloadPlan(legacySteps(TODAY_RELOAD.filter((name) => name !== 'forms'), [])))
                 .toThrow('ConfigTypeRegistry: nothing reloads the forms (lifecycle slot "form")');
         });

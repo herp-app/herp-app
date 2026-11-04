@@ -11,6 +11,13 @@ import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { Query } from "mingo";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file Registry of Forms: loads system and configured forms, creates/updates them through
+ * MigrationService, and answers lookups (by id, filtered lists). The `ensureForm` params of a
+ * create and an update are built from Form's registered descriptor (form.configType.ts).
+ */
 
 class FormService {
     private static instance: FormService;
@@ -92,20 +99,7 @@ class FormService {
                 bundleName,
                 source,
                 `Create form ${values.name}`,
-                [{ action: 'ensureForm', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    headerTitle: values.headerTitle,
-                    entity: values.entity?.toString(),
-                    layouts: values.layouts,
-                    actions: values.actions?.map(a => a?.toString()),
-                    actionLayout: values.actionLayout,
-                    contextSchema: values.contextSchema,
-                }}],
+                [{ action: 'ensureForm', params: ConfigTypeRegistry.getInstance().toParams('form', values, bundleName) }],
             );
             return newForm;
         } else {
@@ -133,20 +127,7 @@ class FormService {
                 bundleName,
                 source,
                 `Update form ${values.name}`,
-                [{ action: 'ensureForm', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    headerTitle: values.headerTitle,
-                    entity: values.entity?.toString(),
-                    layouts: values.layouts,
-                    actions: values.actions?.map(a => a?.toString()),
-                    actionLayout: values.actionLayout,
-                    contextSchema: values.contextSchema,
-                }}],
+                [{ action: 'ensureForm', params: ConfigTypeRegistry.getInstance().toParams('form', values, bundleName) }],
             );
             return this.forms[existingFormArrayIndex];
         } else {

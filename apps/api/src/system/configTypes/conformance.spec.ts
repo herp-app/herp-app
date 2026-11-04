@@ -22,7 +22,7 @@ import type { IConfigTypeDescriptor } from './defineConfigType.js';
  * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
  * built-in Timeline ("server" since B3b), AppInstance ("server" since B8a), AppSettings ("server";
  * both with a hid derived from their app's), View, Menu, LayoutEmbedded, Dashboard, Persona,
- * FieldWidget and Display (all linkable true, handed out by `resolve`) resolve their fixtures.
+ * FieldWidget, Display and Form (all linkable true, handed out by `resolve`) resolve their fixtures.
  */
 
 /** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
@@ -69,6 +69,11 @@ const RESOLVABLE_FIXTURES: Record<string, IValues> = {
     display: {
         _hid: fixtureHid('Display', 'displayDoc'), type: 'display', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel',
         headerTitle: '{{values.name}}', defaultFieldDesign: 'box', entity: fixtureHid('Entity', 'entity'), actions: [fixtureHid('Menu', 'menuDoc')],
+    },
+    form: {
+        _hid: fixtureHid('Form', 'formDoc'), type: 'form', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel',
+        headerTitle: '{{values.name}}', entity: fixtureHid('Entity', 'entity'), actions: [fixtureHid('Menu', 'menuDoc')],
+        actionLayout: ['save', fixtureHid('Menu', 'menuDoc')],
     },
 };
 
@@ -151,12 +156,12 @@ describe('config type conformance — resolution of every registered type (desig
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
         // Timeline is resolvable since B3b, AppInstance since B8a, and AppSettings (all "server", uncached), View,
-        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget and Display (linkable and cached, as their former switch cases): checked against their fixture documents.
+        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display and Form (linkable and cached, as their former switch cases): checked against their fixture documents.
         expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
             .toEqual([
                 ['timeline', 'server', false], ['appInstance', 'server', false], ['appSettings', 'server', false], ['view', true, true], ['menu', true, true],
                 ['layoutEmbedded', true, true], ['dashboard', true, true], ['persona', true, true], ['fieldWidget', true, true],
-                ['display', true, true],
+                ['display', true, true], ['form', true, true],
             ]);
         for (const descriptor of registry.list()) {
             await expectConforms(descriptor);
