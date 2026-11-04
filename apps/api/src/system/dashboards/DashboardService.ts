@@ -9,8 +9,15 @@ import { rebuildRegistry, setConfiguration } from "../configurations/Configurati
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
+
+/**
+ * @file The dashboard registry (`*.dashboard.yml`): boots and reloads the documents, answers them
+ * by hid and filter, and writes a create or an update as an `ensureDashboard` migration, its params
+ * built from Dashboard's registered descriptor (dashboard.configType.ts).
+ */
 
 class DashboardService {
     private static instance: DashboardService;
@@ -79,15 +86,7 @@ class DashboardService {
                 bundleName,
                 source,
                 `Create dashboard ${values.name}`,
-                [{ action: 'ensureDashboard', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    layouts: values.layouts,
-                }}],
+                [{ action: 'ensureDashboard', params: ConfigTypeRegistry.getInstance().toParams('dashboard', values, bundleName) }],
             );
             return newDashboard;
         } else {
@@ -108,15 +107,7 @@ class DashboardService {
                 bundleName,
                 source,
                 `Update dashboard ${values.name}`,
-                [{ action: 'ensureDashboard', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    layouts: values.layouts,
-                }}],
+                [{ action: 'ensureDashboard', params: ConfigTypeRegistry.getInstance().toParams('dashboard', values, bundleName) }],
             );
             return this._dashboards[existingDashboardArrayIndex];
         } else {

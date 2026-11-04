@@ -8,10 +8,11 @@ import {
     SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid, type FixtureHexName,
 } from '../../../test/configSafetyNet/configTree.js';
 import {
-    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, legacyMenuParams, legacyTimelineParams, menuDescriptor, timelineDescriptor,
-    timelineParamsSinceB3c, type ILegacyPair,
+    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, legacyDashboardParams, legacyMenuParams, legacyTimelineParams,
+    menuDescriptor, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
 } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
+import type { IDashboard } from '../dashboards/Dashboard.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import type { IMenu } from '../menu/Menu.js';
 import type { ITimeline } from '../timelines/Timeline.js';
@@ -21,8 +22,8 @@ import type { IConfigKeyRule } from './keyRules.js';
 
 /**
  * @file Differential proof of the generic configuration operations (D5): for timeline, view,
- * assetType, menu, workflow, fieldWidgetType and layoutEmbedded, the generic ensure / remove /
- * change detection driven by a test-local descriptor (test/configTypes/legacyDescriptors.ts) must
+ * assetType, menu, workflow, fieldWidgetType, layoutEmbedded and dashboard, the generic ensure /
+ * remove / change detection driven by a test-local descriptor (test/configTypes/legacyDescriptors.ts) must
  * do exactly what the type's legacy functions do — the same yml bytes in the same files, the same
  * results and errors, the same log lines, the same change kinds before and after. The matrix: every
  * key (label, each rule key, keys no writer knows) × absent / undefined / null / "" / 0 / false /
@@ -32,9 +33,10 @@ import type { IConfigKeyRule } from './keyRules.js';
  * empty bundle hid taken as delivered and a null one falling back to the name, removes of present, missing and
  * soft-deleted documents, an unknown bundle. Also: the designer params of a timeline equal
  * TimelineConfigService's hand-written builder (legacyTimelineParams, replaced by the registry in
- * B3a) with the counts B3c added, and those of a menu MenuService's (legacyMenuParams, replaced by
- * the registry as well), key order included. Timeline, View, Menu and LayoutEmbedded run with their
- * production descriptors (timeline/view/menu/layoutEmbedded.configType.ts), the three others with
+ * B3a) with the counts B3c added, those of a menu MenuService's (legacyMenuParams) and those of a
+ * dashboard DashboardService's (legacyDashboardParams), both replaced by the registry as well, key
+ * order included. Timeline, View, Menu, LayoutEmbedded and Dashboard run with their production
+ * descriptors (timeline/view/menu/layoutEmbedded/dashboard.configType.ts), the three others with
  * their test-local drafts.
  * B3c's counts are held to their contract over the whole value matrix besides: 0 (and every other
  * value) written on create and update, a cleared value (null or "") never written on create and
@@ -56,6 +58,8 @@ const APP = fixtureHid('App', 'app');
 const USER = fixtureHid('Content__system__users', 'user');
 const LAYOUT = fixtureHid('Layout', 'layout');
 const OTHER_BUNDLE = fixtureHid('Bundle', 'secondBundle');
+/** The layouts of a dashboard: a layout with a view placed into one of its slots. */
+const DASHBOARD_LAYOUTS = [{ layout: LAYOUT, slots: [{ slotId: 'main', element: { view: { viewReference: VIEW } } }] }];
 
 interface ITypeCase {
     pair: ILegacyPair;
@@ -126,6 +130,11 @@ const CASES: Array<ITypeCase> = [
         pair: pairOf('layoutEmbedded'), doc: 'layoutEmbedded', sibling: 'layoutEmbeddedSibling',
         full: { description: 'Trigger actions', embeddedType: { app: { app: APP, endpoint: 'ui/actions' } } },
         ignored: { deleted: true, root: { elements: [LAYOUT] }, 'x-operator': 'kept' },
+    },
+    {
+        pair: pairOf('dashboard'), doc: 'dashboard', sibling: 'dashboardSibling',
+        full: { description: 'The parcels of the day', layouts: DASHBOARD_LAYOUTS },
+        ignored: { 'x-operator': 'kept' },
     },
     {
         pair: pairOf('counter'), doc: 'counter', sibling: 'counterSibling',
@@ -358,6 +367,8 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
             ['workflow change detection by keys', mutate('workflow', () => ({ changeKind: 'keys' })), stale('workflow', { debug: true }), ensureSteps({ ...IDENTITY, debug: false })],
             ['fieldWidgetType soft-removed', mutate('fieldWidgetType', () => ({ remove: 'soft' })), stale('fieldWidgetType', {}), [{ kind: 'remove', params: IDENTITY }]],
             ['layoutEmbedded with another noun', mutate('layoutEmbedded', () => ({}), { noun: 'embedded layout' }), bundle, ensureSteps(IDENTITY)],
+            ['dashboard empty description written on create (onCreate "defined")', mutate('dashboard', (p) => ({ keys: withRule(p, 'description', { onCreate: 'defined' }) })),
+                bundle, ensureSteps({ ...IDENTITY, description: '' })],
             ['timeline found by another write identifier', mutate('timeline', () => ({ writeIdentifiers: ['_hid', 'type'] })),
                 { ...bundle, [SHARED_FILE]: [namesake(caseOf('timeline')), yaml.dump(stored(caseOf('timeline'), {}))].join('---\n') }, ensureSteps({ ...IDENTITY, label: 'x' })],
             // B3c: the rules of the counts, each one misstated.
@@ -446,6 +457,24 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         for (const values of variants) {
             const expected = legacyMenuParams(values as unknown as IMenu, SAFETY_BUNDLE);
             const actual = configParams(menuDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
+            expect(Object.entries(actual)).toEqual(Object.entries(expected));
+            expect(actual).toStrictEqual(expected);
+        }
+    });
+
+    it('the designer params of a dashboard equal DashboardService\'s former builder, key order included', () => {
+        const hid = { toString: () => fixtureHid('Dashboard', 'dashboard') };
+        const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
+        const variants: Array<Values> = [
+            { _hid: hid, bundle: bundleHid, name: 'overview', label: 'Overview', description: 'The parcels of the day', layouts: DASHBOARD_LAYOUTS, deleted: true },
+            { _hid: hid, bundle: bundleHid, name: 'overview', label: 'Overview' },
+            { _hid: fixtureHid('Dashboard', 'dashboard'), bundle: SAFETY_BUNDLE_HID, name: 'overview', label: 'Overview', layouts: [] },
+            { _hid: hid, bundle: bundleHid, name: 'overview', label: undefined, description: null, layouts: null },
+            { _hid: hid, bundle: bundleHid, name: 'overview', label: '', description: '', layouts: undefined },
+        ];
+        for (const values of variants) {
+            const expected = legacyDashboardParams(values as unknown as IDashboard, SAFETY_BUNDLE);
+            const actual = configParams(dashboardDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
             expect(Object.entries(actual)).toEqual(Object.entries(expected));
             expect(actual).toStrictEqual(expected);
         }

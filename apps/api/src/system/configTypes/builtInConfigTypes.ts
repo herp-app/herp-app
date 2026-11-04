@@ -6,18 +6,19 @@ import { appSettingsConfigType } from '../apps/settings/appSettings.configType.j
 import { viewConfigType } from '../views/view.configType.js';
 import { menuConfigType } from '../menu/menu.configType.js';
 import { layoutEmbeddedConfigType } from '../layout/embedded/layoutEmbedded.configType.js';
+import { dashboardConfigType } from '../dashboards/dashboard.configType.js';
 
 /**
  * @file The configuration types registered at startup, one descriptor each: Timeline (step 3, B3a),
  * Counter (Q3, BQ3; it never had a legacy path), AppInstance (B8a, persisted by AppService through
  * the DAO), AppSettings (persisted by AppSettingsService through the DAO; it never had a legacy
- * path either), View, Menu and LayoutEmbedded (loaded by LayoutService with the layouts) so far —
- * every other type still takes its legacy path in the central places, where the legacy branches of
- * Timeline, View, Menu and LayoutEmbedded stay as unused fallbacks. Pure: imports only the
- * descriptor files, which reach schemas and services lazily.
+ * path either), View, Menu, LayoutEmbedded (loaded by LayoutService with the layouts) and
+ * Dashboard so far — every other type still takes its legacy path in the central places, where the
+ * legacy branches of Timeline, View, Menu, LayoutEmbedded and Dashboard stay as unused fallbacks.
+ * Pure: imports only the descriptor files, which reach schemas and services lazily.
  */
 
 export const BUILT_IN_CONFIG_TYPES: ReadonlyArray<IConfigTypeDescriptor> = [
     timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType,
-    layoutEmbeddedConfigType,
+    layoutEmbeddedConfigType, dashboardConfigType,
 ];

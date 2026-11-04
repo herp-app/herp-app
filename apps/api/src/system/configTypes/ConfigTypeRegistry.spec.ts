@@ -13,8 +13,10 @@ import { appSettingsConfigType } from '../apps/settings/appSettings.configType.j
 import { viewConfigType } from '../views/view.configType.js';
 import { menuConfigType } from '../menu/menu.configType.js';
 import { layoutEmbeddedConfigType } from '../layout/embedded/layoutEmbedded.configType.js';
+import { dashboardConfigType } from '../dashboards/dashboard.configType.js';
 import AppService from '../apps/AppService.js';
 import CounterService from '../counters/CounterService.js';
+import DashboardService from '../dashboards/DashboardService.js';
 import LayoutService from '../layout/LayoutService.js';
 import MenuService from '../menu/MenuService.js';
 import ViewService from '../views/ViewService.js';
@@ -27,7 +29,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu and LayoutEmbedded; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded and Dashboard; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, the
@@ -79,19 +81,22 @@ describe('ConfigTypeRegistry', () => {
     it('holds the built-in types: Timeline, resolvable by server code only and never cached, captured and reloaded in its own slot', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
+            dashboardConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
+            dashboardConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
         expect([...registry.migrationActions()]).toEqual([
             'ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter', 'ensureView', 'removeView', 'ensureMenu', 'removeMenu',
-            'ensureLayoutEmbedded', 'removeLayoutEmbedded',
+            'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard',
         ]);
         expect(registry.captureEntries()).toEqual([
             { type: 'layoutEmbedded', action: 'ensureLayoutEmbedded', order: 30 },
-            { type: 'view', action: 'ensureView', order: 40 }, { type: 'menu', action: 'ensureMenu', order: 80 },
+            { type: 'view', action: 'ensureView', order: 40 }, { type: 'dashboard', action: 'ensureDashboard', order: 70 },
+            { type: 'menu', action: 'ensureMenu', order: 80 },
             { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'counter', action: 'ensureCounter', order: 135 },
         ]);
         expect([...registry.notCapturedTypes()]).toEqual(['appInstance', 'appSettings']);
@@ -312,6 +317,42 @@ describe('ConfigTypeRegistry', () => {
         } finally {
             lookup.mockRestore();
             runtimeOf.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: Dashboard, resolvable and cached, written by ensureDashboard / removeDashboard, captured after the displays, reloaded in its own slot', async () => {
+        const MISSING = `Dashboard.${HEX.replace('6', '7')}`;
+        expect(registry.get('dashboard')).toBe(dashboardConfigType);
+        expect(registry.byPrefix(`Dashboard.${HEX}`)).toBe(dashboardConfigType);
+        expect(registry.byPrefixIgnoringCase(`dashboard.${HEX}`)).toBe(dashboardConfigType);
+        expect(registry.operationFor('ensureDashboard')).toEqual({ descriptor: dashboardConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeDashboard')).toEqual({ descriptor: dashboardConfigType, verb: 'remove' });
+        expect(dashboardConfigType).toMatchObject({
+            type: 'dashboard', prefix: 'Dashboard', linkable: true, cache: true, capture: { order: 70 }, resolverNoun: 'dashboard',
+            lifecycle: { slot: 'dashboard' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
+        });
+        expect(registry.linkableOf(`Dashboard.${HEX}`)).toBe(true);
+        expect(registry.cacheOf(`Dashboard.${HEX}`)).toBe(true);
+        expect(registry.nameParamOf('dashboard')).toBe('name');
+        expect(registry.isNamedGlobally('dashboard')).toBe(false);
+        // Looked up in DashboardService's loaded dashboards; its slot reloads through DashboardService, not a legacy step.
+        const dashboard = { _hid: `Dashboard.${HEX}` } as unknown as ReturnType<DashboardService['getDashboardById']>;
+        const lookup = jest.spyOn(DashboardService.getInstance(), 'getDashboardById').mockImplementation((hid) => (hid === `Dashboard.${HEX}` ? dashboard : undefined));
+        const reload = jest.spyOn(DashboardService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(`Dashboard.${HEX}`)).toBe(dashboard);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Dashboard.${HEX}`, MISSING]);
+            const legacyDashboards = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'dashboards' ? legacyDashboards : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'dashboards')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyDashboards).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
         }
     });
 
