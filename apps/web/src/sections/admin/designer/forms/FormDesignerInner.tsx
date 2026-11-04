@@ -36,8 +36,9 @@ import { DataContextProvider, useDataContextClear, useDataContextSet } from '../
 import { HostContextPublisher } from '../../../../app/dataContext/HostContextPublisher';
 
 /**
- * @file The form designer's editing surface: layout canvas, field palette and settings sidebar of
- * one form, with its metadata edits (an emptied description is saved as null).
+ * @file The editing surface of the form designer. It shows the layout canvas, the field palette and
+ * the settings sidebar of one form. It also saves the metadata edits, and an emptied description is
+ * saved as null.
  */
 
 /** History module id for the layout-choice state. Distinct from
@@ -280,8 +281,8 @@ export function FormDesignerInner({
 
         // Standalone layout element (text / display / view). The palette drag
         // carries `layoutElementKind`; we drop a placement with an empty
-        // initial element block and select it so the right-sidebar settings
-        // (Phase 4) opens for first-config. No field-create / entity-update —
+        // initial element block and select it, so the right-sidebar settings
+        // open for the first configuration. No field-create / entity-update —
         // these variants don't live in `entity.fields`.
         const layoutKind = activeData.layoutElementKind;
         if (isStandaloneKind(layoutKind)) {
@@ -400,8 +401,7 @@ export function FormDesignerInner({
             const field = fieldHid ? fieldsByHid[fieldHid] : undefined;
             const embedded = embeddedHid ? embeddedByHid[embeddedHid] : undefined;
 
-            // Carry the saved `slot.widget` (per-placement override — see
-            // notes/WIDGET_OVERRIDES_MIGRATION.md).
+            // Carry the saved `slot.widget` (the per-placement widget override).
             const widgetRef = (slot as { widget?: unknown }).widget;
             const widgetHid = typeof widgetRef === 'string'
                 ? widgetRef

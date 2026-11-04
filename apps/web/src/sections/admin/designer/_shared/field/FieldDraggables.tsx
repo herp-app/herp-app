@@ -5,6 +5,11 @@ import WebIcon from '@mui/icons-material/Web';
 import { useDraggable } from '@dnd-kit/core';
 import type { EmbeddedLayout } from '../layout/placedField';
 
+/**
+ * @file Drag cards for the designer palettes: entity fields, field types,
+ * embedded layouts and standalone layout elements.
+ */
+
 /** Existing entity-field card. Drag data: `{ type:'element', fieldHid,
  *  fieldName, label }`. Default placement path in `FormDesigner.handlePaletteDrop`
  *  consumes it. `fieldName` is needed to key the field into `entity.fields`
@@ -127,7 +132,7 @@ export function EmbeddedDraggable({ item }: { item: EmbeddedLayout }) {
  *  timeline). Presentational: label/description/Icon come from the central
  *  registry (see standaloneElements.tsx). Drag data carries `layoutElementKind`;
  *  the designer drop handlers create a placement with an empty element block of
- *  that variant. See notes/STANDALONE_LAYOUT_ELEMENTS.md. */
+ *  that variant. */
 export function LayoutElementDraggable({ kind, label, description, Icon }: {
     kind: LayoutSlotElementVariantKey;
     label: string;
@@ -138,7 +143,7 @@ export function LayoutElementDraggable({ kind, label, description, Icon }: {
         id: `layout-element-${kind}`,
         // Mark the payload kind so `handlePaletteDrop` can dispatch:
         // - `type: 'element'` keeps the existing palette-element drop path.
-        // - `layoutElementKind` is the new branch discriminator.
+        // - `layoutElementKind` picks the layout-element branch.
         data: { type: 'element', layoutElementKind: kind },
     });
     return (

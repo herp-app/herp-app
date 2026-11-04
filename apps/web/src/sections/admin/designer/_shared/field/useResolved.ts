@@ -5,26 +5,24 @@ import { useFieldFromResolver, useWidgetFromResolver } from './FieldResolver';
 import { hydrateField, useDesignerStore, useStoreSnapshot } from './DesignerStore';
 
 /**
- * Single source of truth for "look up the latest version of a designer
- * resource the user is editing". Replaces the ad-hoc resolution logic that
- * grew copy-pasted across FieldChip, FieldStructureEditor, FieldEdit,
- * DocumentLayoutPreview and WidgetConfigurator — every consumer was doing the
- * same change-set → saved-snapshot → loaded fallback chain with subtle
- * inconsistencies.
+ * @file Single source of truth for "look up the latest version of a designer
+ * resource the user is editing". FieldChip, FieldStructureEditor, FieldEdit,
+ * DocumentLayoutPreview and WidgetConfigurator all use it, so they all follow
+ * the same change-set → saved-snapshot → loaded fallback chain.
  *
  * Resolution order, in priority:
  *   1. Pending `change.op` for this hid in the current scope
  *      (`kind: 'create'` or `'update'` → fresh data)
  *   2. `savedSnapshot` (last successfully-saved data — survives clearChanges)
  *   3. `loaded` fallback the caller supplies (loaded fetch, embedded value)
- *   4. `<FieldResolverProvider>` map — populated by the DataLoader boundary
- *      (P4): every embedded sub-field/widget from the initial load lives
- *      here, so render sites that only have a hid-string can still
+ *   4. `<FieldResolverProvider>` map, filled at the DataLoader boundary.
+ *      Every embedded sub-field/widget from the initial load lives
+ *      here, so render sites that only have a hid string can still
  *      resolve the full IField without a fetch.
  *
  * The hook always normalizes `_hid` on the returned object: for a create
  * we set it to the create's tempHid, for everything else to the queried
- * hid. Callers no longer need to spread `{ _hid: ... }` themselves.
+ * hid. Callers do not need to spread `{ _hid: ... }` themselves.
  */
 
 /** Resolve a field by hid. `loaded` is the fall-through (e.g. an embedded
@@ -92,7 +90,7 @@ export function useResolvedField(
                 result = { ...result, defaultDisplayWidget: (loaded as IField).defaultDisplayWidget };
             }
         }
-        // P4: re-embed sub-field/widget hid references from the flat store
+        // Re-embed sub-field/widget hid references from the flat store
         // so runtime renderers (FieldsLayer / FieldBlockDefault /
         // FieldMultipleDefault / …) see the embedded shape they expect.
         // `loaded` is passed as a fallback so missing sub-fields can be

@@ -1,9 +1,9 @@
 import type { IField, IFieldWidget, ISchema, IValues } from 'herp-types';
 
 /**
- * P4 (Live-Overlay variant): walk a Form / Display / Entity / Field
- * payload and COLLECT every embedded `IField` / `IFieldWidget` into two
- * arrays. The tree shape itself is NOT rewritten — downstream consumers
+ * @file Walks a Form / Display / Entity / Field payload and COLLECTS every
+ * embedded `IField` / `IFieldWidget` into two arrays. The tree shape itself
+ * is NOT rewritten — downstream consumers
  * (FormDesignerInner.fieldsByHid, render-layer widgets) keep iterating
  * the embedded shape they always have.
  *
@@ -82,10 +82,9 @@ function walkField(
 /**
  * Walk a designer payload (Form / Display / Entity / Field) and collect
  * every embedded sub-field/widget for resolver-map hydration. The returned
- * `value` is the input passed through unchanged — Option B keeps the
- * embedded tree as the rendering source of truth, the resolver only
- * supplies fallback lookups + the change-set provides live overlay via
- * `useResolvedField`.
+ * `value` is the input, unchanged. The embedded tree stays the rendering
+ * source of truth. The resolver only supplies fallback lookups, and the
+ * change-set gives the live overlay through `useResolvedField`.
  */
 export function normalizeForResolver<T extends IValues>(input: T): NormalizeResult<T> {
     const fields = new Map<string, IField>();

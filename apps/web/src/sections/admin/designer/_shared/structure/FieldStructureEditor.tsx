@@ -21,7 +21,7 @@ import { FieldEditContext } from '../widget/WidgetChooser';
 import { useDesignerMode } from '../state/designerMode.atom';
 
 /**
- * Generic 3-pane editor for an `ISchema` (Record<key, IField>):
+ * @file Generic 3-pane editor for an `ISchema` (Record<key, IField>):
  *   left   — list of entries with editable key, getLabel-derived label,
  *            delete button, and an "Add field" footer
  *   middle — `<FieldPreview>` of the selected field
@@ -34,9 +34,9 @@ import { useDesignerMode } from '../state/designerMode.atom';
  * later Entity) holds a `fields` map of key → fieldHid string. Reference
  * rewriting via `references.ts` swaps tempHids for realHids on save.
  *
- * Props are intentionally shape-agnostic: `parentHid` + `getFieldsFromParent`
- * + `pushParentFieldsUpdate` lets the same component drive a FieldDocument's
- * embedded fields today and an Entity's top-level fields tomorrow.
+ * Props are intentionally shape-agnostic: `fields` + `onFieldsChange` let the
+ * same component drive a FieldDocument's embedded fields and, later, an
+ * Entity's top-level fields.
  */
 
 export interface FieldStructurePreviewApi {
@@ -78,9 +78,8 @@ export interface FieldStructureEditorProps {
      * field-state plumbing. Used e.g. to plug in a layout-aware preview that
      * places sub-fields on a `LayoutDesigner` canvas.
      *
-     * Per DESIGNER_STRUCTURE.md: components stand free; extending them with a
-     * custom preview is generic and consumer-driven, not via fieldType
-     * branching inside the editor.
+     * Components stand free. A consumer extends the editor with a custom
+     * preview. The editor itself never branches on fieldType for this.
      */
     renderPreview?: (api: FieldStructurePreviewApi) => React.ReactNode;
 }
@@ -421,11 +420,11 @@ function appendField(
 ): { next: ISchema; key: string; tempHid: TempHid; data: IField; extraChanges: DesignerChange[] } | undefined {
     const made = createNewSubField(fieldType, bundle, new Set(Object.keys(fields)));
     if (!made) return undefined;
-    // P4 (Live-Overlay variant): parent.fields[key] stays as an embedded
-    // IField — that's the "seed" shape the runtime/render layer iterates.
-    // Live edits flow through DesignerSave's change-set; renderers consult
-    // `useResolvedField(sub._hid, embeddedSub)` so change-set overlays the
-    // embedded seed without an explicit sync step (EmbeddedSubFieldsSync).
+    // parent.fields[key] stays an embedded IField. That is the seed shape
+    // the runtime and render layer iterate. Live edits flow through
+    // DesignerSave's change-set. Renderers call
+    // `useResolvedField(sub._hid, embeddedSub)`, so the change-set overlays
+    // the embedded seed without a separate sync step.
     const next: ISchema = { ...fields, [made.key]: made.data };
     return { next, key: made.key, tempHid: made.tempHid, data: made.data, extraChanges: made.extraChanges };
 }

@@ -24,7 +24,7 @@ import { useSaveVersion } from '../save/DesignerSave';
 import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
 
 /**
- * Standalone Field-Edit component.
+ * @file Standalone Field-Edit component.
  *
  * Loads the field by `hid`, fetches its `IFieldTypeInformation` schema, and
  * renders a `<Form>` for the field's settings. Form-widget overrides:
@@ -41,9 +41,9 @@ import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
  * and forwarded as `lockItemsWidgets` in `FieldEditContext`.
  *
  * Saving: every form change pushes a full `field:update` snapshot into the
- * surrounding `<DesignerSave>`. Per DESIGNER_STRUCTURE.md the field is the
- * snapshot owner — the inner `<WidgetConfigurator>` skips its own `field:update`
- * push when given an `onWidgetCommit` callback (wired by the chooser button).
+ * surrounding `<DesignerSave>`. The field owns the snapshot, so the inner
+ * `<WidgetConfigurator>` skips its own `field:update` push when it gets an
+ * `onWidgetCommit` callback (the chooser button wires it).
  */
 
 export interface FieldEditProps {
@@ -55,9 +55,8 @@ export interface FieldEditProps {
     previewValue?: unknown;
     /** ElementPlacer placement id when the FieldEdit is opened from a
      *  canvas chip click (FormDesigner / DisplayDesigner). When set, the
-     *  Widgets fieldset gets a per-placement override chooser below the
-     *  field-level defaults (`slot.widget` — see
-     *  `notes/WIDGET_OVERRIDES_MIGRATION.md`). Unset for opens that don't
+     *  Widgets fieldset gets a per-placement override chooser (`slot.widget`)
+     *  below the field-level defaults. Unset for opens that don't
      *  come from a placement (no per-placement scope, no button). */
     placementId?: string;
     /** Set by a parent multiple-field whose chosen INPUT widget is a

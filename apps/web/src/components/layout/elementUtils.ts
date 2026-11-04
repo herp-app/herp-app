@@ -7,6 +7,11 @@ import {
 } from 'herp-types';
 import { getHid } from '../../utils/helper';
 
+/**
+ * @file Helpers to read and build layout slot elements (field, embedded layout,
+ * text, display, view, …) and to reduce their references to bare hid strings.
+ */
+
 /** Coerce a `HerpId` (string or `{ _hid }`) to a bare hid string. Wraps
  *  `getHid` so call sites that already know the value is set don't have to
  *  re-handle the undefined branch. */
@@ -17,11 +22,10 @@ function refToHid(ref: HerpId | undefined): string | undefined {
 }
 
 /**
- * Block-shape access helpers for `ILayoutSlotMapping.element`. After the
- * cut-over (notes/STANDALONE_LAYOUT_ELEMENTS.md § Migration plan) `element`
- * is always already in Block shape, so this is now a thin type-narrowed
- * pass-through. Kept as a single read entry-point so future enrichments
- * (extra defensive coercion, telemetry, …) only need one touch point.
+ * Block-shape access helpers for `ILayoutSlotMapping.element`. All ymls are
+ * migrated, so `element` is always in Block shape and this is only a thin,
+ * type-narrowed pass-through. It stays the single read entry point, so later
+ * additions (extra coercion, telemetry, …) touch only one place.
  */
 export function asSlotElementBlock(
     element: ILayoutSlotMapping['element'] | undefined,

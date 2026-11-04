@@ -1,11 +1,10 @@
 /**
- * Backward-compat re-export of the new DesignerStore (P4).
+ * @file Backward-compat re-export of the DesignerStore.
  *
- * Old code imports `FieldResolverProvider`, `useFieldResolver`,
+ * Older code imports `FieldResolverProvider`, `useFieldResolver`,
  * `useFieldFromResolver`, `useWidgetFromResolver`, `useFieldFromResolverLazy`
- * from this file. Those names are aliases of the new store's API; the new
- * canonical entry point is `./DesignerStore`. New code should import from
- * there directly.
+ * from this file. These names are aliases of the store's API. The canonical
+ * entry point is `./DesignerStore`, and new code should import from there.
  */
 export {
     DesignerStoreProvider as FieldResolverProvider,

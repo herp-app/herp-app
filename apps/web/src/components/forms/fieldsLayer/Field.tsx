@@ -19,6 +19,12 @@ import resolveDataInputScope from "../../fields/dataInputField/resolveDataInputS
 import { isFieldInputDisabled } from "../../fields/FieldUtils";
 import { FieldReadOnlyContext } from "./FieldReadOnlyContext";
 
+/**
+ * @file Renders one form field. It reads the field state from the form, picks
+ * the input widget and wraps it for data input when needed. Inside a designer
+ * it shows unsaved field and widget edits live.
+ */
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean };
 
@@ -78,7 +84,7 @@ type PropsRenderer = {
         },
         [fieldState.schemaPath, props.field, schema],
     );
-    // P4 (Live-Overlay): when this Field is being rendered inside a designer
+    // When this Field is rendered inside a designer
     // (FormDesigner / DisplayDesigner / FieldEdit preview), `useResolvedField`
     // overlays the embedded shape with any pending `field:update` from
     // DesignerSave's change-set. Outside a designer there's no DesignerSave
