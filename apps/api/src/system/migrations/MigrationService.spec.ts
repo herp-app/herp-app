@@ -19,10 +19,15 @@ import { readTree, renderTree, tempBase, writeTree } from '../../../test/configT
 /**
  * @file Tests of MigrationService against an in-memory Mongo: boot runs (on-demand migrations
  * excepted), applying and creating migrations (config-only ones written only on request), version
- * bookkeeping and status. End to end with a real ConfigMigrationAdapter, the built-in timeline is
- * written through the registry's `run` (the adapter has no method named like its actions) by a
- * designer save, a migration file, its replay at boot and an app delivery, to the bytes pinned here
- * (an update's cleared description deletes its key).
+ * bookkeeping and status; a migration whose bundle is no config name is refused before its file is
+ * written, and so, against a real ConfigMigrationAdapter, is one whose operation names a config file
+ * by something that is no config name — a data migration, a config-only one by default and with
+ * writeEnsureMigrations on — with nothing written, no migrations folder and no operation before it
+ * either, while an operation no config operation implements is its own adapter's. End to end with a
+ * real ConfigMigrationAdapter, the built-in timeline is written through the registry's `run` (the
+ * adapter has no method named like its actions) by a designer save, a migration file, its replay at
+ * boot and an app delivery, to the bytes pinned here (an update's cleared description deletes its
+ * key).
  */
 
 
@@ -481,6 +486,100 @@ describe('MigrationService', () => {
 
             const files = await Fs.promises.readdir(Path.join(tmpDir, 'masterdata', 'migrations'));
             expect(files[0]).toBe('0001__add-special-field.migration.yml');
+        });
+
+
+        // The bundle names the folder the file goes to: one that is no config name could steer it
+        // out of the tree. Refused before the file or anything else is written, so no operation runs.
+        it.each(['../../escaped', 'sub/probe', 'sub\\probe', '.hidden'])('refuses a migration whose bundle %j is no config name before writing its file', async (bundle) => {
+            const tree = Path.join(tmpDir, 'tree');
+            await Fs.promises.mkdir(tree);
+            const app = MigrationService.getInstance();
+            const adapter = createMockAdapter('test', ['addField']);
+            app.registerAdapter(adapter);
+            await app.init(tree);
+
+            await expect(app.createAndApplyMigration(
+                bundle,
+                'user',
+                'Add field',
+                [{ action: 'addField', params: { entity: 'test', name: 'x', fieldType: 'string' } }],
+            )).rejects.toThrow(`Migration "Add field" refused: bundle ${JSON.stringify(bundle)} is no config name`);
+
+            expect((adapter as unknown as { addField: jest.Mock }).addField).not.toHaveBeenCalled();
+            expect(await Fs.promises.readdir(tmpDir, { recursive: true })).toEqual(['tree']);
+            expect((await app.getStatus()).applied).toHaveLength(0);
+        });
+
+
+        // What an operation names a config file by is checked before the file too, by the params the
+        // config adapter itself checks (configNameParamsOf). Refused by the adapter alone, the file
+        // would already lie in a new migrations folder: taken back out on the refusal, the folder left
+        // behind, and after a crash in between a migration that fails every boot. No operation runs,
+        // a valid one before the refused one neither.
+        describe('a migration whose operation names a config file by something that is no config name', () => {
+            const ENTITY_HID = fixtureHid('Entity', 'entity');
+            const WEIGHT_HID = fixtureHid('Field__string', 'field');
+            const WIDTH_HID = fixtureHid('Field__string', 'widthField');
+            const SAFETY = { bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
+            const RENAME: IMigration['operations'] = [
+                { action: 'renameField', params: { entity: 'parcel', from: 'weight', to: '../../../x', ...SAFETY } },
+            ];
+            const DOCK: IMigration['operations'] = [
+                { action: 'ensureField', params: { _hid: WIDTH_HID, name: 'width', label: 'Width', fieldType: 'string', ...SAFETY } },
+                { action: 'ensureFieldInEntity', params: { entity: 'parcel', key: '../../../x', field: WIDTH_HID, ...SAFETY } },
+            ];
+
+            /** A booted service with a real config adapter on a tree below tmpDir: the safety bundle, its parcel and the parcel's weight. */
+            async function bootTree(): Promise<MigrationService> {
+                const tree = Path.join(tmpDir, 'tree');
+                await writeTree(tree, {
+                    [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE,
+                    [`${SAFETY_BUNDLE}/entities/parcel.entity.yml`]: yaml.dump({ _hid: ENTITY_HID, type: 'entity', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel', fields: { weight: WEIGHT_HID } }),
+                    [`${SAFETY_BUNDLE}/fields/weight.field.yml`]: yaml.dump({ _hid: WEIGHT_HID, type: 'field', bundle: SAFETY_BUNDLE_HID, name: 'weight', label: 'Weight', fieldType: 'string' }),
+                });
+                const app = MigrationService.getInstance();
+                app.registerAdapter(new ConfigMigrationAdapter(tree));
+                await app.init(tree);
+                return app;
+            }
+
+            it.each([
+                ['a data migration', RENAME, undefined, 'renameField to "../../../x"'],
+                ['a config-only migration', DOCK, undefined, 'ensureFieldInEntity key "../../../x"'],
+                ['a config-only migration with writeEnsureMigrations on', DOCK, 'on', 'ensureFieldInEntity key "../../../x"'],
+            ])('%s is refused before anything is written, its file and folder included', async (_kind, operations, writeEnsureMigrations, refused) => {
+                nconf.set('configurationManagement:writeEnsureMigrations', writeEnsureMigrations);
+                try {
+                    const app = await bootTree();
+                    const before = await readTree(tmpDir);
+                    const folders = await Fs.promises.readdir(tmpDir, { recursive: true });
+
+                    await expect(app.createAndApplyMigration(SAFETY_BUNDLE, 'user', 'Change parcel', operations))
+                        .rejects.toThrow(`Migration "Change parcel" refused: ${refused} is no config name: it becomes part of a file path`);
+
+                    expect(await Fs.promises.readdir(tmpDir, { recursive: true })).toEqual(folders);
+                    expect(await readTree(tmpDir)).toEqual(before);
+                    expect((await app.getStatus()).applied).toHaveLength(0);
+                } finally {
+                    nconf.set('configurationManagement:writeEnsureMigrations', undefined);
+                }
+            });
+
+            it('leaves an operation no config operation implements to its own adapter', async () => {
+                const app = MigrationService.getInstance();
+                const adapter = createMockAdapter('mongodb', ['databaseScript']);
+                app.registerAdapter(adapter);
+                await app.init(tmpDir);
+
+                const migration = await app.createAndApplyMigration(SAFETY_BUNDLE, 'user', 'Fix prices', [
+                    { action: 'databaseScript', params: { name: 'fix/prices', bundle: '../legacy', scriptPath: '../scripts/fixPrices.js' } },
+                ]);
+
+                expect(migration?._mid).toBe('Migration.safety.1');
+                expect((adapter as unknown as { databaseScript: jest.Mock }).databaseScript).toHaveBeenCalled();
+                expect(await Fs.promises.readdir(Path.join(tmpDir, SAFETY_BUNDLE, 'migrations'))).toEqual(['0001__fix-prices.migration.yml']);
+            });
         });
     });
 

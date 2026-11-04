@@ -8,13 +8,17 @@ import type { ConfigOperationContext } from './configOperations/index.js';
 import * as ops from './configOperations/index.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { changeKindOf, ensureConfig, removeConfig } from '../configTypes/configTypeOperations.js';
+import { configNameParamsOf, configNameProblems } from '../configTypes/configNames.js';
 
 /**
  * @file The migration adapter of the configuration tree: writes the ymls of every `ensure<Type>` /
  * `remove<Type>` and of the entity and field instructions, and says what each would change. The
  * actions of the config types in ConfigTypeRegistry are supported, run (`run`) and classified
  * through the registry's generic operations; the entity and field instructions keep their methods
- * below, and they and the removes of an entity or a field keep their detectors.
+ * below, and they and the removes of an entity or a field keep their detectors. Every operation is
+ * refused before it writes anything when a value its files are named by — the bundle, the name of
+ * the document it writes or renames to, a translation's language, the key a field docks under — is
+ * no config name (configNames, whose configNameParamsOf says which params those are).
  */
 
 const __filename = fileURLToPath(import.meta.url);
@@ -32,6 +36,20 @@ const CHANGE_KIND_MAP: Record<string, (ctx: ConfigOperationContext, params: IMig
     removeField: ops.removeFieldChangeKind,
     renameField: ops.renameFieldChangeKind,
 };
+
+
+/**
+ * Refuse `action` when a param it names a config file by (configNameParamsOf) holds a value that is
+ * no config name, before it writes anything. MigrationService asks the same before it writes a
+ * migration file; this check is the one every other path meets, a boot replaying a file already on
+ * disk among them.
+ */
+function refuseNonNames(action: MigrationAction, params: IMigrationOperationParams): void {
+    const problems = configNameProblems(params, configNameParamsOf(action));
+    if (problems.length) {
+        throw new Error(problems.join('; '));
+    }
+}
 
 
 /**
@@ -66,12 +84,15 @@ class ConfigMigrationAdapter implements MigrationAdapter {
      * The `ensure<Type>` / `remove<Type>` of a config type registered in ConfigTypeRegistry, through
      * the generic operations its descriptor drives. The executor hands nothing else to `run` — every
      * other action goes to the method named like it — so any other action has no implementation here.
+     * The bundle and the param naming the document (its name, a translation's language) must be
+     * config names.
      */
     public async run(action: MigrationAction, params: IMigrationOperationParams): Promise<void> {
         const operation = ConfigTypeRegistry.getInstance().operationFor(action);
         if (!operation) {
             throw new Error(`Adapter "${this.name}" claims to support "${action}" but has no implementation`);
         }
+        refuseNonNames(action, params);
         const write = operation.verb === 'ensure' ? ensureConfig : removeConfig;
         return write(this._ctx, operation.descriptor, params);
     }
@@ -108,10 +129,12 @@ class ConfigMigrationAdapter implements MigrationAdapter {
     // ── Entity Instructions ────────────────────────────────────────────
 
     public async createEntity(params: IMigrationOperationParams): Promise<void> {
+        refuseNonNames('createEntity', params);
         return ops.createEntity(this._ctx, params);
     }
 
     public async renameEntity(params: IMigrationOperationParams): Promise<void> {
+        refuseNonNames('renameEntity', params);
         return ops.renameEntity(this._ctx, params);
     }
 
@@ -119,22 +142,27 @@ class ConfigMigrationAdapter implements MigrationAdapter {
     // ── Field Instructions ─────────────────────────────────────────────
 
     public async ensureFieldInEntity(params: IMigrationOperationParams): Promise<void> {
+        refuseNonNames('ensureFieldInEntity', params);
         return ops.ensureFieldInEntity(this._ctx, params);
     }
 
     public async addField(params: IMigrationOperationParams): Promise<void> {
+        refuseNonNames('addField', params);
         return ops.addField(this._ctx, params);
     }
 
     public async renameField(params: IMigrationOperationParams): Promise<void> {
+        refuseNonNames('renameField', params);
         return ops.renameField(this._ctx, params);
     }
 
     public async changeFieldType(params: IMigrationOperationParams): Promise<void> {
+        refuseNonNames('changeFieldType', params);
         return ops.changeFieldType(this._ctx, params);
     }
 
     public async setDefault(params: IMigrationOperationParams): Promise<void> {
+        refuseNonNames('setDefault', params);
         return ops.setDefault(this._ctx, params);
     }
 }

@@ -27,8 +27,8 @@ import { validateAppConfigurations } from './validateAppConfigurations.js';
  * that name is the one an install updates, another type's document of that name no clash. A name
  * that already holds numbers without any definition (the counter runtime's `namesInUse`, mocked
  * here) is refused with the way out named unless the delivering bundle defines it (BQ3b) — a
- * soft-deleted definition defines nothing, another letter case or surrounding whitespace names another
- * counter, a state that cannot be read or a counter runtime that does not report it fails loud; the
+ * soft-deleted definition defines nothing, another letter case names another counter and surrounding
+ * whitespace no config name, a state that cannot be read or a counter runtime that does not report it fails loud; the
  * state is asked once per delivery, and only when it delivers a counter no live document defines. And the
  * types a capture never ships (B8a, design C10): an app record or an app instance — although
  * AppInstance has a schema now — is refused with its own message and checked no further, also when
@@ -36,6 +36,12 @@ import { validateAppConfigurations } from './validateAppConfigurations.js';
  * the app's settings document among them, refused by that same rule before its schema is asked. The
  * registry alone names those types: the built-in ones are the CONFIG_TYPES rows of capture 'never',
  * and without App's descriptor an app record is an unknown configuration type, not an unshippable one.
+ * And names: a bundle, a document, a translation's language or the key an entity docks a field under
+ * that is no config name (a path out of its folder, a separator, a backslash, a leading dot) is
+ * refused with its type and value, every one of a delivery at once, while names of letters, digits,
+ * `_` and `-` pass. A document is named in a message by its type, escaped, and its name, JSON-quoted,
+ * as its hid is when delivered twice: a line break in either cannot forge another entry of the
+ * operator's message, nor one a counter name clash quotes as it is delivered.
  */
 
 type Delivered = NonNullable<IAppInstallationData['configurations']>[number];
@@ -265,14 +271,13 @@ describe('validateAppConfigurations — app-delivered counters (BQ3)', () => {
         expect(namesInUse).toHaveBeenCalledTimes(2);
     });
 
-    it('compares names exactly, as CounterService keys a counter: another letter case or surrounding whitespace is another counter (BQ3b)', async () => {
+    it('compares names exactly, as CounterService keys a counter: another letter case is another counter, surrounding whitespace no config name (BQ3b)', async () => {
         namesInUse.mockResolvedValue(new Set(['invoiceNumber']));
-        const variants = [
-            counter('InvoiceNumber', {}, BUNDLE_HID, fixtureHid('Counter', 'counterSibling')),
-            counter(' invoiceNumber ', {}, BUNDLE_HID, RETIRED_COUNTER_HID),
-        ];
-        await expect(validateAppConfigurations(variants)).resolves.toBeUndefined();
-        expect(await problemsOf([...variants, counter('invoiceNumber')])).toEqual([
+        const otherCase = counter('InvoiceNumber', {}, BUNDLE_HID, fixtureHid('Counter', 'counterSibling'));
+        const padded = counter(' invoiceNumber ', {}, BUNDLE_HID, RETIRED_COUNTER_HID);
+        await expect(validateAppConfigurations([otherCase])).resolves.toBeUndefined();
+        expect(await problemsOf([otherCase, padded, counter('invoiceNumber')])).toEqual([
+            'counter " invoiceNumber ": name " invoiceNumber " is no config name: it becomes part of a file path, so it may hold letters, digits, "_" and "-" only',
             expect.stringMatching(/^counter "invoiceNumber" already holds state in this installation/),
         ]);
     });
@@ -284,6 +289,19 @@ describe('validateAppConfigurations — app-delivered counters (BQ3)', () => {
             expect.stringMatching(/^counter "trackingNumber" already holds state in this installation and bundle pricing/),
         ]);
         expect(namesInUse).toHaveBeenCalledTimes(1);
+    });
+
+    // A name clash quotes a delivered name as it is: its line break is escaped where the problems are
+    // joined, so it starts no entry of its own.
+    it('keeps a clash of a name holding a line break one entry of the message', async () => {
+        const forged = 'x\n- menu "forged": all good';
+        namesInUse.mockResolvedValue(new Set([forged]));
+        expect(await problemsOf([counter(forged), counter(forged, {}, BUNDLE_HID, fixtureHid('Counter', 'counterSibling'))])).toEqual([
+            expect.stringMatching(/^counter "x\\n- menu \\"forged\\": all good": name /),
+            expect.stringMatching(/^counter "x\\n- menu \\"forged\\": all good": name /),
+            'counter "x\\n- menu "forged": all good" is delivered more than once — counter names are global',
+            expect.stringMatching(/^counter "x\\n- menu "forged": all good" already holds state in this installation/),
+        ]);
     });
 
     it('fails loud when the counter state cannot be read — never lets the name through (BQ3b)', async () => {
@@ -413,6 +431,91 @@ describe('validateAppConfigurations — types an app may never ship (B8a, C10)',
         expect(await problemsOf([OWN_APP, INSTANCE])).toEqual([
             'appInstance "pricing.herp.app": an app may not ship appInstance configurations — the core alone writes them',
             'app "pricing.herp.app": unknown configuration type "app"',
+        ]);
+    });
+});
+
+
+describe('validateAppConfigurations — names that are no config names', () => {
+    const test = new TestSetup();
+    /** Out of its folder, into a folder below, a backslash and a leading dot. */
+    const NON_NAMES = ['../../../escaped', 'sub/probe', 'sub\\probe', '.hidden'];
+    const bundle = (name: string): Delivered => ({ _hid: BUNDLE_HID, type: 'bundle', name, label: 'Pricing' });
+    const menu = (name: string): Delivered => ({
+        _hid: 'Menu.aa0000000000000000000050', type: 'menu', bundle: BUNDLE_HID, name, label: 'Prices', action: { custom: 'prices' },
+    });
+    const translation = (language: string): Delivered => ({
+        _hid: 'Translation.aa0000000000000000000060', type: 'translation', bundle: BUNDLE_HID, language, strings: { Price: 'Preis' },
+    });
+    const field = (name: string): Delivered => ({ ...priceField, name });
+    /** An entity docking the price field under `key`. */
+    const entity = (key: string): Delivered => ({
+        _hid: 'Entity.aa0000000000000000000070', type: 'entity', bundle: BUNDLE_HID, name: 'price', label: 'Price', fields: { [key]: FIELD_HID },
+    });
+
+    /** The refusal of a delivered document named `name` whose `key` holds `value`. */
+    function refusal(document: Delivered, key: string, value: string, name = value): string {
+        return `${document.type} ${JSON.stringify(name)}: ${key} ${JSON.stringify(value)} is no config name: it becomes part of a file path, so it may hold letters, digits, "_" and "-" only`;
+    }
+
+    beforeAll(async () => {
+        await test.beforeAll();
+        // Nothing on disk yet: the delivered bundle is the one everything points at.
+        test.spy(ConfigurationDAO.getInstance(), 'getAll').mockResolvedValue([]);
+    });
+
+    beforeEach(async () => {
+        await test.beforeEach();
+    });
+
+    afterEach(async () => {
+        await test.afterEach();
+    });
+
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+
+    it('accepts names of letters, digits, "_" and "-"', async () => {
+        await expect(validateAppConfigurations([bundle('pricing-tools'), menu('price_list'), translation('de-CH'), field('unit_price'), entity('unit_price-2')]))
+            .resolves.toBeUndefined();
+    });
+
+    it('refuses a bundle, a document, a language and a docked key that are no config names, every one of them', async () => {
+        for (const nonName of NON_NAMES) {
+            const delivery = [bundle(nonName), menu(nonName), translation(nonName), field(nonName), entity(nonName)];
+            expect(await problemsOf(delivery)).toEqual([
+                refusal(delivery[0], 'name', nonName),
+                refusal(delivery[1], 'name', nonName),
+                refusal(delivery[2], 'language', nonName),
+                refusal(delivery[3], 'name', nonName),
+                // The key the capture docks the field under, which removeField later takes it out by.
+                refusal(delivery[4], 'key', nonName, 'price'),
+            ]);
+        }
+    });
+
+    // Each entry of the operator's message starts a line with "- ": a name, a type or a hid holding
+    // a line break would forge one, quoted as it is delivered.
+    it('names a document by its escaped type and its JSON-quoted name, so neither forges an entry', async () => {
+        const forged = 'x\n- menu "forged": all good';
+        expect(await problemsOf([bundle('pricing'), menu(forged)])).toEqual([refusal(menu(forged), 'name', forged)]);
+
+        const gizmo: Delivered = { _hid: 'Gizmo.aa0000000000000000000080', type: `gizmo${forged}`, bundle: BUNDLE_HID, name: 'probe' };
+        expect(await problemsOf([bundle('pricing'), gizmo])).toEqual([
+            'gizmox\\n- menu \\"forged\\": all good "probe": unknown configuration type "gizmox\\n- menu \\"forged\\": all good"',
+        ]);
+
+        const twice: Delivered = { _hid: `Menu.aa0000000000000000000050${forged}`, type: 'menu', bundle: BUNDLE_HID, label: 'Prices', action: { custom: 'prices' } };
+        expect((await problemsOf([bundle('pricing'), twice, twice])).filter((problem) => problem.includes('delivered twice'))).toEqual([
+            'menu "Menu.aa0000000000000000000050x\\n- menu \\"forged\\": all good" is delivered twice (Menu.aa0000000000000000000050x\\n- menu \\"forged\\": all good) — one of its files is a stray copy',
+        ]);
+    });
+
+    it('names an ordinary document exactly as before: its type and its name in quotes', async () => {
+        expect(await problemsOf([bundle('pricing'), menu('prices'), menu('prices')])).toEqual([
+            'menu "prices" is delivered twice (Menu.aa0000000000000000000050) — one of its files is a stray copy',
         ]);
     });
 });

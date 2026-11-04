@@ -33,7 +33,8 @@ export class FileConfigStore {
     /**
      * A new file at `relativePath` below the tree, holding only `data`: a raw overwrite (`mkdir -p`
      * of the type's own `directory` and a js-yaml dump), so a same-named file holding other documents
-     * is replaced and a name holding a path separator finds no folder and fails (D5 quirks).
+     * is replaced (D5 quirk) and a file below that folder finds none and fails. No name leads there:
+     * ConfigMigrationAdapter refuses a name that is no config name (configNames) before it creates.
      */
     public async create(directory: string, relativePath: string, data: ConfigDocument): Promise<void> {
         await Fs.promises.mkdir(Path.join(this._ctx.configurationsPath, directory), { recursive: true });

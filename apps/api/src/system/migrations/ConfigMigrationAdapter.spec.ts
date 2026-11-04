@@ -5,6 +5,7 @@ import * as yaml from 'js-yaml';
 import type { ConfigChangeKind, IMigrationOperationParams, MigrationAction } from 'herp-types';
 import { hidPattern } from 'herp-types';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
+import type { MigrationActionMethods } from './MigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
 import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
@@ -19,7 +20,12 @@ import { counterConfigType } from '../counters/counter.configType.js';
  * (B3a) written through `run` to the bytes and change kinds pinned here (a cleared description
  * deletes its key), the built-in counter, a type only the registry knows (Q3, BQ3), a registered
  * type's remove keeping the switch's detector, a config type's actions unsupported without its
- * descriptor, and the "no implementation" error for the rest.
+ * descriptor, and the "no implementation" error for the rest. And every registered type's ensure and
+ * remove and every entity or field instruction refused before it writes anything when its bundle,
+ * the name of the document it writes or renames to, a translation's language or the key a field
+ * docks under is no config name (`sub/probe` among them, which once failed half-way with ENOENT) —
+ * a dock refusing exactly the keys removeField refuses as names — while names of letters, digits,
+ * `_` and `-` are written.
  */
 
 
@@ -1348,6 +1354,155 @@ describe('ConfigMigrationAdapter', () => {
                 );
             }
             expect(await Fs.promises.readdir(Path.join(tmpDir, 'masterdata'))).toEqual(['masterdata.bundle.yml']);
+        });
+    });
+
+
+    describe('names that are no config names (configNames)', () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        /** Out of the tree, into a folder below, a backslash and a leading dot. */
+        const NON_NAMES = ['../../../escaped', 'sub/probe', 'sub\\probe', '.hidden'];
+        let tree: string;
+        let config: ConfigMigrationAdapter;
+
+        /** Every file and folder below `directory`, folders ending in `/`, sorted. */
+        async function entriesBelow(directory: string): Promise<Array<string>> {
+            const entries: Array<string> = [];
+            const walk = async (current: string): Promise<void> => {
+                for (const entry of await Fs.promises.readdir(current, { withFileTypes: true })) {
+                    const fullPath = Path.join(current, entry.name);
+                    const relativePath = Path.relative(directory, fullPath);
+                    if (entry.isDirectory()) {
+                        entries.push(`${relativePath}/`);
+                        await walk(fullPath);
+                    } else {
+                        entries.push(relativePath);
+                    }
+                }
+            };
+            await walk(directory);
+            return entries.sort();
+        }
+
+        /** What a call did: `ok`, or its error message. */
+        async function outcomeOf(call: () => Promise<void>): Promise<string> {
+            try {
+                await call();
+                return 'ok';
+            } catch (error) {
+                return error instanceof Error ? error.message : String(error);
+            }
+        }
+
+        /** The refusal of the value of `key`. */
+        function refusal(key: string, value: string): string {
+            return `${key} ${JSON.stringify(value)} is no config name: it becomes part of a file path, so it may hold letters, digits, "_" and "-" only`;
+        }
+
+        beforeEach(async () => {
+            // The tree one folder down, so a write steered out of it still lands where entriesBelow looks.
+            tree = Path.join(tmpDir, 'tree');
+            await createBundle(tree, 'masterdata');
+            await createEntity(tree, 'masterdata', 'product', TEST_BUNDLE_HID, { title: TEST_FIELD_HID });
+            await createField(tree, 'masterdata', 'title');
+            config = new ConfigMigrationAdapter(tree);
+        });
+
+
+        it('refuses the ensure and remove of every registered type whose bundle or document name is no config name, and writes nothing', async () => {
+            const before = await entriesBelow(tmpDir);
+            const outcomes: Array<string> = [];
+            const refusals: Array<string> = [];
+            for (const descriptor of registry.list()) {
+                const nameParam = registry.nameParamOf(descriptor.type);
+                if (!nameParam) {
+                    continue; // not written through migrations
+                }
+                const typeName = `${descriptor.type.charAt(0).toUpperCase()}${descriptor.type.slice(1)}`;
+                for (const action of [`ensure${typeName}`, `remove${typeName}`] as Array<MigrationAction>) {
+                    for (const key of ['bundle', nameParam]) {
+                        for (const nonName of NON_NAMES) {
+                            const params = { [nameParam]: 'probe', label: 'Probe', fieldType: 'string', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID, [key]: nonName };
+                            outcomes.push(`${action} ${key}: ${await outcomeOf(() => config.run(action, params))}`);
+                            refusals.push(`${action} ${key}: ${refusal(key, nonName)}`);
+                        }
+                    }
+                }
+            }
+            expect(outcomes).toEqual(refusals);
+            expect(outcomes.length).toBeGreaterThan(0);
+            expect(await entriesBelow(tmpDir)).toEqual(before);
+        });
+
+
+        it('refuses an entity or field instruction whose bundle, the name it creates or renames to, or the key it docks under is no config name, and writes nothing', async () => {
+            const instructions: Array<[MigrationAction, IMigrationOperationParams, ReadonlyArray<string>]> = [
+                ['createEntity', { name: 'article', bundle: 'masterdata' }, ['bundle', 'name']],
+                ['renameEntity', { from: 'product', to: 'article', bundle: 'masterdata' }, ['bundle', 'to']],
+                ['ensureFieldInEntity', { entity: 'product', key: 'heading', field: TEST_FIELD_HID, bundle: 'masterdata' }, ['bundle', 'key']],
+                ['addField', { entity: 'product', name: 'subtitle', fieldType: 'string', bundle: 'masterdata' }, ['bundle', 'name']],
+                ['renameField', { entity: 'product', from: 'title', to: 'heading', bundle: 'masterdata' }, ['bundle', 'to']],
+                ['changeFieldType', { entity: 'product', name: 'title', from: 'string', to: 'number', bundle: 'masterdata' }, ['bundle']],
+                ['setDefault', { entity: 'product', name: 'title', default: 'untitled', bundle: 'masterdata' }, ['bundle']],
+            ];
+            const methods: MigrationActionMethods = config;
+            const before = await entriesBelow(tmpDir);
+            const outcomes: Array<string> = [];
+            const refusals: Array<string> = [];
+            for (const [action, params, keys] of instructions) {
+                const method = methods[action];
+                if (!method) {
+                    throw new Error(`ConfigMigrationAdapter has no method ${action}`);
+                }
+                for (const key of keys) {
+                    for (const nonName of NON_NAMES) {
+                        outcomes.push(`${action} ${key}: ${await outcomeOf(() => method.call(config, { ...params, [key]: nonName }))}`);
+                        refusals.push(`${action} ${key}: ${refusal(key, nonName)}`);
+                    }
+                }
+            }
+            expect(outcomes).toEqual(refusals);
+            expect(await entriesBelow(tmpDir)).toEqual(before);
+        });
+
+
+        // A docked field's key is the name its entity knows it by: removeField takes it out by that
+        // `name`, which is refused when it is no config name. So a dock refuses what a remove would,
+        // and a key it docks can be removed again.
+        it('docks under a key exactly what removeField takes out by name', async () => {
+            const before = await entriesBelow(tmpDir);
+            const dock = (key: string) => outcomeOf(() => config.ensureFieldInEntity({ entity: 'product', key, field: TEST_FIELD_HID, bundle: 'masterdata' }));
+            const remove = (name: string) => outcomeOf(() => config.run('removeField', { entity: 'product', name, bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID }));
+            for (const nonName of NON_NAMES) {
+                expect([await dock(nonName), await remove(nonName)]).toEqual([refusal('key', nonName), refusal('name', nonName)]);
+            }
+            expect(await entriesBelow(tmpDir)).toEqual(before);
+
+            await createEntity(tree, 'masterdata', 'variant', TEST_BUNDLE_HID, {}, 'Entity.dddddddddddddddddddddddd');
+            await config.ensureFieldInEntity({ entity: 'variant', key: 'sub_title-2', field: TEST_FIELD_HID, bundle: 'masterdata' });
+            expect(readYaml<IConfigYaml>(Path.join(tree, 'masterdata', 'variant.entity.yml')).fields).toEqual({ 'sub_title-2': TEST_FIELD_HID });
+            await config.run('removeField', { entity: 'variant', name: 'sub_title-2', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID });
+            expect(readYaml<IConfigYaml>(Path.join(tree, 'masterdata', 'variant.entity.yml')).fields).toEqual({});
+        });
+
+
+        it('writes names of letters, digits, "_" and "-", the shape of every name the configurations hold', async () => {
+            await config.run('ensureView', { name: 'list_all-2', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID, label: 'All' });
+            await config.run('ensureTranslation', { language: 'de-CH', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID, strings: { Parcel: 'Paket' } });
+            await config.run('ensureBundle', { name: 'masterdata-management', label: 'Management' });
+            await config.createEntity({ name: 'form_addresses', bundle: 'masterdata' });
+            await config.renameField({ entity: 'product', from: 'title', to: 'sub_title-2', bundle: 'masterdata' });
+
+            expect((await entriesBelow(tree)).filter((entry) => !entry.endsWith('/'))).toEqual([
+                'masterdata-management/masterdata-management.bundle.yml',
+                'masterdata/entities/form_addresses.entity.yml',
+                'masterdata/masterdata.bundle.yml',
+                'masterdata/product.entity.yml',
+                'masterdata/title.field.yml',
+                'masterdata/translation.masterdata.de-CH.yml',
+                'masterdata/views/list_all-2.view.yml',
+            ]);
+            expect(readYaml<IConfigYaml>(Path.join(tree, 'masterdata', 'product.entity.yml')).fields).toEqual({ 'sub_title-2': TEST_FIELD_HID });
         });
     });
 });

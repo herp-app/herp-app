@@ -10,9 +10,9 @@ import { DaoConfigStore, FileConfigStore } from './ConfigStore.js';
 
 /**
  * @file The configuration stores: the file store finds documents by a recursive scan (soft-deleted
- * ones included), creates a file by a raw overwrite, writes a document back in place within a
- * multi-document file and unlinks a whole file; the DAO store reads raw or substituted and writes
- * through ConfigurationDAO.set into its folder.
+ * ones included), creates a file by a raw overwrite and only in the type's own folder, writes a
+ * document back in place within a multi-document file and unlinks a whole file; the DAO store reads
+ * raw or substituted and writes through ConfigurationDAO.set into its folder.
  */
 
 const BUNDLE = 'Bundle.6ae0c02263af6111bc32e306';
@@ -43,7 +43,9 @@ describe('FileConfigStore', () => {
     });
 
     it('makes only the type\'s own folder: a file below it fails and leaves nothing behind', async () => {
-        await expect(store.create('b/views', 'b/views/sub/list.view.yml', { type: 'view', name: 'sub/list' })).rejects.toThrow('ENOENT');
+        // No name leads below it: ConfigMigrationAdapter refuses `sub/list` as no config name before
+        // a create. The store fails such a path on its own.
+        await expect(store.create('b/views', 'b/views/sub/list.view.yml', { type: 'view', name: 'list' })).rejects.toThrow('ENOENT');
         expect(await Fs.promises.readdir(Path.join(root, 'b', 'views'))).toEqual([]);
     });
 

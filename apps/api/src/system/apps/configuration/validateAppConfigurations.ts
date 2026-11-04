@@ -6,6 +6,7 @@ import FieldService from '../../fields/FieldService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
+import { configNameProblems } from '../../configTypes/configNames.js';
 import { globalNameClashes, stateOnlyNameClashes } from '../../configTypes/globalNames.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
 import type { IFieldWidgetType } from '../../fieldWidgets/FieldWidgetType.js';
@@ -13,18 +14,43 @@ import AppError from '../AppError.js';
 
 /**
  * @file Validation of the configurations an app delivers, before they are written: types an app may
- * never ship (those a capture never ships: app, appInstance, appSettings), duplicate hids, a build
- * through each type's schema, the rules of a globally named type (configTypes/globalNames: a counter
- * name another bundle already defines, or one that already holds state without a definition of the
- * delivering bundle), and references to hids that neither the delivery nor the system knows.
+ * never ship (those a capture never ships: app, appInstance, appSettings), duplicate hids, a name
+ * that is no config name (configTypes/configNames: the name of a document or a bundle, a
+ * translation's language, the key an entity docks a field under), a build through each type's
+ * schema, the rules of a globally named type (configTypes/globalNames: a counter name another bundle
+ * already defines, or one that already holds state without a definition of the delivering bundle),
+ * and references to hids that neither the delivery nor the system knows. A delivered type, name or
+ * hid is shown escaped, and every problem is one line of the message — a line break a schema or a
+ * name clash carries into it from a delivered value is escaped too — so none can forge another entry.
  */
 
 type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
 
-/** How a configuration is named in a message — not every type has a `name`. */
+/**
+ * A delivered value shown unquoted in a message: JSON-escaped, so a line break in it cannot start
+ * another entry of the message. An ordinary type or hid reads as it is.
+ */
+function escaped(value: unknown): string {
+    return JSON.stringify(String(value)).slice(1, -1);
+}
+
+const LINE_BREAKS: Record<string, string> = { '\r': '\\r', '\n': '\\n', '\u2028': '\\u2028', '\u2029': '\\u2029' };
+
+/**
+ * A problem as one entry of the message: a line break in it — from a schema error or a name clash
+ * that quotes a delivered value as it is — is escaped, so it cannot start another entry.
+ */
+function oneLine(problem: string): string {
+    return problem.replace(/[\r\n\u2028\u2029]/g, (lineBreak) => LINE_BREAKS[lineBreak]);
+}
+
+/**
+ * How a configuration is named in a message — not every type has a `name`: its type escaped, its
+ * identifier JSON-quoted as configNameProblems quotes a value, so `menu "parcels"` for an ordinary one.
+ */
 function describe(configuration: ServiceConfiguration): string {
     const identifier = configuration.name ?? configuration.language ?? configuration._hid;
-    return `${configuration.type} "${identifier}"`;
+    return `${escaped(configuration.type)} ${JSON.stringify(String(identifier))}`;
 }
 
 /**
@@ -63,7 +89,7 @@ function buildThroughSchema(configuration: ServiceConfiguration): void {
 
     const schema = SchemaService.getInstance().getSchemaGeneric(configuration.type);
     if (!schema) {
-        throw new Error(`unknown configuration type "${configuration.type}"`);
+        throw new Error(`unknown configuration type ${JSON.stringify(String(configuration.type))}`);
     }
     schema.build(configuration as unknown as IValues);
 }
@@ -144,9 +170,26 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
             continue;
         }
         if (seenHids.has(configuration._hid)) {
-            problems.push(`${describe(configuration)} is delivered twice (${configuration._hid}) — one of its files is a stray copy`);
+            problems.push(`${describe(configuration)} is delivered twice (${escaped(configuration._hid)}) — one of its files is a stray copy`);
         }
         seenHids.add(configuration._hid);
+    }
+
+    // The value a document is named by — a bundle's name, a translation's language — becomes part of
+    // the path the operations derived from the delivery file it under, and an entity's field keys are
+    // the keys its fields are docked under. One that is no config name is refused here, before the
+    // first write, instead of by that write half-way through the installation.
+    const registry = ConfigTypeRegistry.getInstance();
+    for (const configuration of configurations) {
+        const nameParam = registry.nameParamOf(String(configuration.type));
+        const docked = configuration.type === 'entity' && _.isPlainObject(configuration.fields) ? Object.keys(configuration.fields) : [];
+        const nameProblems = [
+            ...nameParam ? configNameProblems(configuration, [nameParam]) : [],
+            ...docked.flatMap((key) => configNameProblems({ key }, ['key'])),
+        ];
+        for (const problem of nameProblems) {
+            problems.push(`${describe(configuration)}: ${problem}`);
+        }
     }
 
     // A `fieldWidget` resolves its `widgetType` through the registry while it is built. An app that
@@ -236,7 +279,7 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
     if (problems.length) {
         throw new AppError(
             'badData',
-            `The app delivers ${problems.length} invalid configuration(s):\n- ${problems.join('\n- ')}`,
+            `The app delivers ${problems.length} invalid configuration(s):\n- ${problems.map(oneLine).join('\n- ')}`,
         );
     }
 }

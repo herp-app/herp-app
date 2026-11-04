@@ -5,7 +5,16 @@ import MigrationService from '../../migrations/MigrationService.js';
 import type { MigrationProgress } from '../../migrations/MigrationExecutor.js';
 import AdministrationError from '../../systemLogMessages/AdministrationError.js';
 import AppError from '../AppError.js';
+import { configNameParamsOf, configNameProblems } from '../../configTypes/configNames.js';
 import { consoleError, consoleLog, consoleWarn } from '../../utils/helper.js';
+
+/**
+ * @file The migrations an app ships: which of them an install or update runs (selectMigrations),
+ * the identity each is tracked under (appMigrationKey), the validation that refuses a set before the
+ * first write of the installation (validateAppMigrations: actions outside the app contract or of no
+ * adapter, the system bundle, a value that is no config name, targets nothing knows), and applying
+ * them (applyAppMigrations).
+ */
 
 /**
  * Which of an app's migrations to apply.
@@ -115,10 +124,12 @@ interface IDeliveredConfiguration {
  * Refuse a shipped migration set the core would not, or must not, run.
  *
  * Called from the install/update validation step — before the first write, where the operator sees
- * the reason — and again defensively by {@link applyAppMigrations}. Three classes of refusal:
+ * the reason — and again defensively by {@link applyAppMigrations}. Four classes of refusal:
  * an action outside the app contract (see {@link isAllowedServiceAction}); an action no
  * registered adapter supports at all — a typo that would otherwise be reported "done" without
- * anything having happened; and, when the delivered configurations are handed in, an operation
+ * anything having happened; a migration bundle or an operation param that names a config file by
+ * something that is no config name (configNames), which the write would refuse only after the
+ * installation's earlier writes; and, when the delivered configurations are handed in, an operation
  * whose target entity or field exists neither today nor in the delivery. That last check is what
  * keeps the migrations-before-configuration order honest: a migration referencing state that
  * nothing ships would wedge the update at apply time, in a retry loop far harder to read than a
@@ -144,6 +155,9 @@ export async function validateAppMigrations(
         if (String(migration.bundle) === 'system') {
             problems.push(`${migration.label} (${migration.version}): an app migration may not target the system bundle`);
         }
+        for (const problem of configNameProblems({ bundle: migration.bundle }, ['bundle'])) {
+            problems.push(`${migration.label} (${migration.version}): ${problem}`);
+        }
 
         for (const operation of migration.operations) {
             const params = operation.params as Record<string, unknown>;
@@ -158,6 +172,11 @@ export async function validateAppMigrations(
             }
             if (String(params?.bundle ?? '') === 'system') {
                 problems.push(`${migration.label} (${migration.version}): "${operation.action}" targets the system bundle, which no app may touch`);
+                continue;
+            }
+            const nameProblems = configNameProblems(params ?? {}, configNameParamsOf(operation.action));
+            if (nameProblems.length) {
+                problems.push(...nameProblems.map((problem) => `${migration.label} (${migration.version}): "${operation.action}" ${problem}`));
                 continue;
             }
 

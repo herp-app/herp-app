@@ -33,7 +33,9 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
 /**
  * @file Installing an app: the operator's consent turning into everything the app is given — the
  * settings schema its package declares among it — and the order that makes it safe. The container
- * is the last step, so an install that fails halfway has never let the app's own code run.
+ * is the last step, so an install that fails halfway has never let the app's own code run; a
+ * delivery the validation refuses, such as one naming a bundle or a document by something that is
+ * no config name, writes nothing at all.
  */
 describe('installing an app', () => {
 
@@ -574,6 +576,37 @@ describe('installing an app', () => {
 
             await expect(appService.installApp(app1._hid.toString()))
                 .rejects.toThrow(/delivered twice/);
+        });
+
+        // A name becomes part of the path its document is filed under, a bundle's its folder: a
+        // delivery naming them to walk out of their folders is refused by the validation, before the
+        // app user, the installation's first write, and before any configuration is applied.
+        it('refuses a delivery naming a bundle or a document by something that is no config name, before the first write', async () => {
+            const steered = async () => ({
+                data: {
+                    configurations: [
+                        { type: 'bundle', _hid: 'Bundle.60225c7f7b6d3248e45a5f00', name: '../../escaped', label: 'Escaped' },
+                        {
+                            type: 'menu', _hid: 'Menu.dddddddddddddddddddddddd', bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                            name: 'sub/probe', label: 'Probe', action: { custom: 'probe' },
+                        },
+                    ],
+                    permissions: [],
+                },
+            });
+            // Once per read: the review arms the checksum, the install re-reads to verify it.
+            axiosGetMock.mockImplementationOnce(steered).mockImplementationOnce(steered);
+            test.spy(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async () => []);
+            const applied = test.spy(MigrationService.getInstance(), 'applyConfigurationOperations');
+            const appService = AppService.getInstance();
+            await appService.init();
+            await appService.getInstallInfo(app1._hid.toString());
+
+            const refused = appService.installApp(app1._hid.toString());
+            await expect(refused).rejects.toThrow('bundle "../../escaped": name "../../escaped" is no config name');
+            await expect(refused).rejects.toThrow('menu "sub/probe": name "sub/probe" is no config name');
+            expect(test.mocks.UserService.createUser).not.toHaveBeenCalled();
+            expect(applied).not.toHaveBeenCalled();
         });
 
         // One writer per app: a double-click or a second administrator racing the first run
