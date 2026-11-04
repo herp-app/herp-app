@@ -22,7 +22,7 @@ import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
  * progress is reported per operation; classifyOperations says what operations would change. With a
  * probe descriptor in ConfigTypeRegistry, a registered type's actions go to an adapter's `run`
  * while everything else keeps the by-name dispatch and its "no implementation" error — and the
- * built-in counter, a type only the registry knows (Q3, BQ3), runs end to end through a real
+ * built-in counter, a type only the registry knows, runs end to end through a real
  * ConfigMigrationAdapter. The built-in entity's remove runs through both real adapters: `run` on the
  * config adapter, which has no method named like it, the method named like it on the Mongo adapter,
  * which has no `run`; each once, config first, and a retry finds its end state reached. So do the
@@ -599,7 +599,7 @@ describe('MigrationExecutor', () => {
         });
 
 
-        it('runs the built-in counter, a type only the registry knows, end to end through a real ConfigMigrationAdapter (BQ3)', async () => {
+        it('runs the built-in counter, a type only the registry knows, end to end through a real ConfigMigrationAdapter', async () => {
             const root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-executor-registry-'));
             try {
                 await writeTree(root, { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE });

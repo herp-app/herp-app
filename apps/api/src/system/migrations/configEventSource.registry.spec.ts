@@ -7,12 +7,12 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configEvents, type IConfigEvent } from './configEventSource.js';
 
 /**
- * @file configEvents asks ConfigTypeRegistry (B2c): a document of a registered type is named by its
+ * @file configEvents asks ConfigTypeRegistry: a document of a registered type is named by its
  * descriptor's identity param, an unregistered one by its `name`. With every migration type
  * registered as its CONFIG_TYPES row states it, as probes and as the built-in types, every operation
  * announces the events pinned here; probes named otherwise show that the registry is asked, and that
- * a field inside an entity, a bundle and a rename keep their own naming; the built-in counter (Q3,
- * BQ3) by its name; the built-in translation by its language; the built-in bundle by its own branch,
+ * a field inside an entity, a bundle and a rename keep their own naming; the built-in counter by
+ * its name; the built-in translation by its language; the built-in bundle by its own branch,
  * whichever way it is registered; the built-in entity by its name, also through the instructions that
  * stay by name, and as the entity a field inside it changes; the built-in field as a field and the
  * entity that lists it, also through the instructions that stay by name. Probes are registered inside
@@ -109,7 +109,7 @@ const PINNED_EVENTS: Record<string, Array<Array<IConfigEvent>>> = {
 };
 
 
-describe('configEvents asks ConfigTypeRegistry (B2c)', () => {
+describe('configEvents asks ConfigTypeRegistry', () => {
     const registry = ConfigTypeRegistry.getInstance();
 
     afterEach(() => {

@@ -31,7 +31,7 @@ import { appOwnedHid } from '../model/appOwnedHid.js';
 /**
  * @file The installation backwards: the access goes, everything describing or holding data stays.
  * And removing, which is the separate second decision that the app is not wanted at all. Through
- * all of an app's life its instance document (B8a) is looked up as the last step left it.
+ * all of an app's life its instance document is looked up as the last step left it.
  */
 describe('uninstalling an app', () => {
 
@@ -140,9 +140,9 @@ describe('uninstalling an app', () => {
         expect(app.getAppById(id)).toBeUndefined();
     });
 
-    // B8a: the instance document is looked up by its hid, derived from the app's, over the apps as
-    // they are now — no map that a step could leave behind. After every step it is what that step
-    // wrote, and a removed app has none.
+    // The instance document is looked up by its hid, derived from the app's, over the apps as they
+    // are now. There is no map that a step could leave behind. After every step it is what that
+    // step wrote, and a removed app has none.
     it('answers the app\'s instance as each step left it: add, install, update, uninstall, remove', async () => {
         const instanceHid = appOwnedHid('AppInstance', APP_HID);
         const lastWritten = (): IValues | undefined => test.mocks.ConfigurationDAO.set.mock.calls

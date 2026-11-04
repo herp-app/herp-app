@@ -10,10 +10,10 @@ import { counterConfigType } from '../counters/counter.configType.js';
 
 /**
  * @file captureBundle takes what it emits and what it skips from ConfigTypeRegistry alone: a type is
- * emitted at its descriptor's capture order — the built-in Counter (Q3, BQ3) between workflow and
+ * emitted at its descriptor's capture order — the built-in Counter between workflow and
  * translation, announced like any document, and failing loud without its descriptor; a type moved
  * to another position; a type its descriptor says a capture never ships, or has no mapping for, of
- * either persistence (the built-in AppInstance, B8a); the app registration, skipped while its
+ * either persistence (the built-in AppInstance); the app registration, skipped while its
  * descriptor says so and failing loud like any type once it maps it nowhere; and bundle, entity and
  * field, emitted by the capture's own steps only while their descriptors say 'special'.
  * In production the registry holds every built-in type (BUILT_IN_CONFIG_TYPES): every probe takes
@@ -70,8 +70,8 @@ describe('captureBundle takes what it emits and skips from ConfigTypeRegistry', 
     });
 
 
-    it('the built-in counter is captured at its order, between workflow and translation, and announced like any document (BQ3)', () => {
-        // Without its descriptor a counter fails loud, as every capture of one did before Q3 (G6).
+    it('the built-in counter is captured at its order, between workflow and translation, and announced like any document', () => {
+        // Without its descriptor a counter fails loud.
         const unmapped = `captureBundle: config type "counter" (${String(COUNTER._hid)}) has no emit mapping`;
         const withoutCounter = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== counterConfigType);
         registry.resetForTests(withoutCounter);
@@ -147,9 +147,9 @@ describe('captureBundle takes what it emits and skips from ConfigTypeRegistry', 
     });
 
 
-    // A dao type's documents are filed beside their owner and never shipped: the built-in AppInstance
-    // (B8a) closes G18 through its descriptor. A capture skips a 'never' type of any persistence,
-    // and only those: a dao type without a mapping still fails loud.
+    // A dao type's documents are filed beside their owner and never shipped. The built-in AppInstance
+    // is skipped through its descriptor. A capture skips a 'never' type of any persistence, and only
+    // those. A dao type without a mapping still fails loud.
     it('a registered dao type a capture never ships is skipped, one without a mapping fails loud', () => {
         expect(capture(documents(APP_INSTANCE))).toEqual(capture(documents()));
         registry.resetForTests(builtInsWith(daoProbe(GIZMO_INFO)));

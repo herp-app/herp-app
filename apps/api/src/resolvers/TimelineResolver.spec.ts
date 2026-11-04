@@ -16,8 +16,8 @@ import ValidationError from "../system/schemas/ValidationError.js";
  * @file Unit tests of TimelineResolver: the per-source permission filtering of the feed and the
  * designer preview, the gate on the timeline's target entity (config reads on read, create or
  * update; the feed on read), the Timeline permission on config CRUD, and what a designer update
- * hands the service: a cleared count or description as null (B3c), any other cleared value dropped
- * as before, and without a body the stored timeline.
+ * hands the service. A cleared count or description goes on as null, and any other cleared value
+ * is dropped. Without a body the service gets the stored timeline.
  */
 
 void ConfigurationGenerator;
@@ -273,7 +273,7 @@ describe("TimelineResolver", () => {
             ).rejects.toBeInstanceOf(PermissionError);
         });
 
-        it("updateTimeline hands a cleared count or description on to the service as null, 0 and a count not sent as they are, any other cleared value dropped as before (B3c)", async () => {
+        it("updateTimeline hands a cleared count or description on to the service as null, 0 and a count not sent as they are, and drops any other cleared value", async () => {
             const stored = storedTimeline({
                 type: "timeline", name: "userTimeline", label: "Users", description: "Feed of a user", target: usersEntityHid(),
                 sources: { comments: true }, pageSize: 20, collapseThreshold: 4, collapseVisibleBefore: 1, collapseVisibleAfter: 1,
@@ -292,7 +292,7 @@ describe("TimelineResolver", () => {
             expect("sources" in configuration).toBe(false);
         });
 
-        it("updateTimeline without a body hands the service the stored timeline, as before B3c", async () => {
+        it("updateTimeline without a body hands the service the stored timeline", async () => {
             const stored = storedTimeline({ type: "timeline", name: "userTimeline", label: "Users", target: usersEntityHid(), pageSize: 20 });
             jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(stored);
             const update = jest.spyOn(TimelineConfigService.getInstance(), "updateTimeline").mockResolvedValue(stored);

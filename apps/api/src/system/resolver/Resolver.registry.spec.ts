@@ -21,18 +21,18 @@ import { appOwnedHid } from '../apps/model/appOwnedHid.js';
 import Resolver from './Resolver.js';
 
 /**
- * @file The Resolver with config types registered in ConfigTypeRegistry (BC plan step 2, B2b),
- * proven with probe descriptors registered inside a test and removed with `resetForTests`: a
+ * @file The Resolver with config types registered in ConfigTypeRegistry, proven with probe
+ * descriptors registered inside a test and removed with `resetForTests`: a
  * registered resolvable type is resolved through its runtime alone (in any letter case, as the
  * Resolver has always matched), a miss names the descriptor's resolver noun, `cache: false` reads
  * the owner every time and primes nothing; a `"server"` type is refused by `resolve` exactly like
  * an unknown prefix — so `resolveOptional`, `BaseCollection.resolve` and populate keep the hid —
  * and admitted only by `resolveServer`, its plain-value primes refused; a registered type that is
- * not linkable is an unknown prefix, even one its owner holds. The built-in types' dispatch is the
- * safety net's (`__safety__/resolverDispatch.spec.ts`). The built-in AppInstance (B8a) end to end over the real
- * AppService: resolveServer answers the live instance of a loaded app, every time anew, resolve
+ * not linkable is an unknown prefix, even one its owner holds. The dispatch of the built-in types
+ * is tested in `configTypes/__safety__/resolverDispatch.spec.ts`. The built-in AppInstance end to
+ * end over the real AppService: resolveServer answers the live instance of a loaded app, every time anew, resolve
  * refuses it, and no forged prime stands in for it. An id without a dot is read as its whole type,
- * by the server gate and for a primed value too (BH: `typeOfHidOrType`, as `split('.')[0]` did).
+ * by the server gate and for a primed value too, through `typeOfHidOrType`.
  */
 
 const TIMELINE = fixtureHid('Timeline', 'timeline');
@@ -58,7 +58,7 @@ function fake<T = BaseCollection>(hid: string): T {
     return { fakeOf: hid } as unknown as T;
 }
 
-describe('Resolver with registered config types (B2b)', () => {
+describe('Resolver with registered config types', () => {
 
     const test = new TestSetup();
     const registry = ConfigTypeRegistry.getInstance();
@@ -154,7 +154,7 @@ describe('Resolver with registered config types (B2b)', () => {
             expect(getById).not.toHaveBeenCalled();
         });
 
-        it('reads an id without a dot as its whole type, also for a primed value (BH)', async () => {
+        it('reads an id without a dot as its whole type, also for a primed value', async () => {
             const getById = lookup(() => undefined);
             await register(timelineDescriptor, { linkable: true, getById });
 
@@ -242,7 +242,7 @@ describe('Resolver with registered config types (B2b)', () => {
             expect(getById).not.toHaveBeenCalled();
         });
 
-        it('reads an id without a dot as its whole type: resolve refuses a bare "Timeline", resolveServer reads it (BH)', async () => {
+        it('reads an id without a dot as its whole type: resolve refuses a bare "Timeline", resolveServer reads it', async () => {
             const getById = lookup((hid) => fake(hid));
             await register(timelineDescriptor, { linkable: 'server', getById });
 
@@ -360,9 +360,9 @@ describe('Resolver with registered config types (B2b)', () => {
     });
 
 
-    // B8a: where this installation runs an app, resolvable by server code only. The real runtime:
-    // AppService computes the instance from its loaded apps on every call.
-    describe('the built-in AppInstance (B8a)', () => {
+    // Where this installation runs an app, resolvable by server code only. These tests use the real
+    // runtime, so AppService computes the instance from its loaded apps on every call.
+    describe('the built-in AppInstance', () => {
         const APP = fixtureHid('App', 'app');
         const INSTANCE = appOwnedHid('AppInstance', APP);
         let loaded: App;

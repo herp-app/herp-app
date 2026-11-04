@@ -16,15 +16,15 @@ import Schema from './Schema.js';
 import SchemaService from './SchemaService.js';
 
 /**
- * @file SchemaService with config types registered in ConfigTypeRegistry (BC plan step 2, B2b),
- * proven with probe descriptors registered inside a test and removed with `resetForTests`: a
+ * @file SchemaService with config types registered in ConfigTypeRegistry, proven with probe
+ * descriptors registered inside a test and removed with `resetForTests`: a
  * registered type gets the schema class its descriptor names — in either spelling of the type, one
  * instance per class, also for Counter and through `Resolver.getSchema` — only after `loadRuntime`.
  * The registry is the only way to a config type's schema: a type it does not hold has none, and the
  * empty registry leaves only the system types that are no config type (context, permission,
- * eventLog). A reset hands the built-in Timeline back its loaded class (B3a), as it does the
+ * eventLog). A reset hands the built-in Timeline back its loaded class, as it does the
  * built-in View, so the loadRuntime check runs on a copy of View's descriptor. The built-in Counter
- * (Q3, BQ3) has a schema of its own.
+ * has a schema of its own.
  */
 
 /** A schema class only a probe names: an answer of it comes from the probe's descriptor. */
@@ -37,7 +37,7 @@ class CounterProbeSchema extends Schema {
     }
 }
 
-describe('SchemaService with registered config types (B2b)', () => {
+describe('SchemaService with registered config types', () => {
 
     const test = new TestSetup();
     const registry = ConfigTypeRegistry.getInstance();
@@ -95,7 +95,7 @@ describe('SchemaService with registered config types (B2b)', () => {
         expect((await Resolver.getSchema('Counter')).name).toBe('Counter');
     });
 
-    // BQ3: an app may deliver a counter, so it is built through its schema like every delivered document.
+    // An app may deliver a counter, so it is built through its schema like every delivered document.
     it('the built-in counter answers CounterSchema, which builds a counter yml and refuses an unknown period or kind and a start below 1', async () => {
         registry.resetForTests();
         await registry.loadRuntime();

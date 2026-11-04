@@ -9,8 +9,8 @@ import { hasAppInstanceFields, mergeAppRecord, persistApp, splitAppRecord, untru
 /**
  * @file Specs for the split of an app record into the committed record and this installation's
  * instance document. The split is what lets a developer commit an app record without carrying their
- * localhost process to the live host, and pull it there without losing the managed container. Since
- * B8a the instance is a BC: its hid, derived from the app's, is its first key, it names its app, a
+ * localhost process to the live host, and pull it there without losing the managed container. The
+ * instance is a BC: its hid, derived from the app's, is its first key, it names its app, a
  * stored hid or app that differs is reported and never trusted, and record and instance are written
  * through their config types' stores.
  */

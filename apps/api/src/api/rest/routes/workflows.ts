@@ -321,10 +321,10 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
     });
 
-    // Generic resume channel (external callbacks, Phase 5). Authenticated
-    // route; the correlation token is the actual gate — `resumed: false`
-    // covers both "unknown/not suspended" and "wrong token" without leaking
-    // which one it was.
+    // Generic resume channel for external callbacks. The route needs an api key
+    // or a JWT, but the correlation token is the real gate. `resumed: false` covers
+    // both "unknown or not suspended" and "wrong token", so it does not tell which
+    // one it was.
     fastify.route<{ Params: { jobId: string }, Body: { token: string; payload?: Record<string, unknown> } }>({
         method: "POST",
         url: "/api/workflows/jobs/:jobId/resume",

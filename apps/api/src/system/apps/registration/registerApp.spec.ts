@@ -90,8 +90,8 @@ describe('registering an app', () => {
         // Assert
         // Record + instance.
         expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(2);
-        // The instance is filed under the hid derived from the app's, first, and names its app (B8a);
-        // the lookup by that hid answers what was written.
+        // The instance is filed under the hid derived from the app's, first, and names its app.
+        // The lookup by that hid answers what was written.
         const [, [instance]] = test.mocks.ConfigurationDAO.set.mock.calls as Array<[IValues]>;
         const instanceHid = appOwnedHid('AppInstance', String(mockApp._hid));
         expect(instance).toStrictEqual({

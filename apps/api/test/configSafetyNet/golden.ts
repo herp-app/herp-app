@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { expect } from '@jest/globals';
 
 /**
- * @file Golden files of the configuration safety net: a spec renders what the code does today as
- * text and compares it byte for byte with `goldens/<name>` next to the spec. A missing golden fails;
- * `HERP_UPDATE_GOLDENS=1` (re)writes them — only ever followed by reading the diff, because a
+ * @file Golden files for config specs. A spec renders what the code does as text and compares it
+ * byte for byte with `goldens/<name>` next to the spec. A missing golden fails.
+ * `HERP_UPDATE_GOLDENS=1` writes or rewrites them. Always read the diff after that, because a
  * golden that was regenerated without review proves nothing. A second code path that must render
  * the same golden compares with it and never writes it.
  */

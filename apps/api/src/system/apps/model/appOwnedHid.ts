@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 
 /**
- * @file The hid of a document an app owns one of per installation (D2): its AppInstance — and, with
+ * @file The hid of a document an app owns one of per installation: its AppInstance — and, with
  * the app-settings feature, its AppSettings — is named by a hid derived from the app's hid instead of
  * a random one. Derived, so it is the same in every installation, needs no migration and can be
  * recomputed by any core that dropped it from the yml; a stored hid is never trusted over it.

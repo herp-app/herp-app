@@ -7,7 +7,7 @@ import MigrationExecutor from '../../src/system/migrations/MigrationExecutor.js'
 import MigrationTracker from '../../src/system/migrations/MigrationTracker.js';
 
 /**
- * @file Harness of the configuration safety net (BC registry, step 0): a throw-away configuration
+ * @file Harness of the configuration safety net: a throw-away configuration
  * tree in the OS temp folder, the migration executor wired to the config adapter the way
  * MigrationService wires it (so every operation takes the production dispatch path, `_sourcePath`
  * included), and a byte-exact rendering of what an operation did to the tree.
@@ -70,7 +70,7 @@ const FIXTURE_HEX = {
     assetTypeSibling: '6ae0c0476897dc46d9303f26',
     workflowSibling: '6ae0c047ae51a8bcb16e35d6',
     counterSibling: '6ae23b80fcdbc2ba96bde453',
-    /** A counter of the same name filed under another bundle (counter names are global, BQ3). */
+    /** A counter of the same name filed under another bundle (counter names are global). */
     counterNamesake: '6ae23b814ed7f1112019417d',
 } as const;
 
@@ -106,10 +106,10 @@ export type TreeSnapshot = Map<string, string>;
 
 
 /**
- * The folder trees are created in. A tree path that lands in a yml (as the executor's `_sourcePath`
- * did through the field writers before B0s) is folded by js-yaml at its spaces — a temp folder with
- * a space would split the path over two lines, past `mask`, and fail the golden for that reason
- * alone instead of showing the leak. Such a TMPDIR falls back to /tmp.
+ * The folder trees are created in. Older field writers put the executor's `_sourcePath` into a
+ * yml. A tree path that lands in a yml like that is folded by js-yaml at its spaces. A temp folder
+ * with a space would split the path over two lines, past `mask`, and fail the golden for that
+ * reason alone instead of showing the leak. Such a TMPDIR falls back to /tmp.
  */
 function tempBase(): string {
     const base = os.tmpdir();

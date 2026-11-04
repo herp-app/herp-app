@@ -873,7 +873,7 @@ describe('MigrationService', () => {
     });
 
 
-    describe('the built-in timeline, end to end through a real ConfigMigrationAdapter (B2a)', () => {
+    describe('the built-in timeline, end to end through a real ConfigMigrationAdapter', () => {
         const registry = ConfigTypeRegistry.getInstance();
         const FEED = { name: 'feed', bundle: SAFETY_BUNDLE };
         const TIMELINE_HID = fixtureHid('Timeline', 'timeline');

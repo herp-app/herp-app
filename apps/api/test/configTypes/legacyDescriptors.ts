@@ -37,7 +37,7 @@ import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
 export const timelineDescriptor = timelineConfigType;
 
 /**
- * TimelineConfigService's hand-written designer params builder as it stood until B3a, verbatim:
+ * TimelineConfigService's hand-written designer params builder, kept verbatim.
  * `ConfigTypeRegistry.toParams('timeline', …)` replaced it and must build the same object.
  */
 export function legacyTimelineParams(values: ITimeline, bundleName: string) {
@@ -54,13 +54,13 @@ export function legacyTimelineParams(values: ITimeline, bundleName: string) {
     };
 }
 
-/** The four counts of a timeline B3c persists (gap G1/S5), in TimelineSchema's order. */
+/** The four counts a timeline persists, in TimelineSchema's order. */
 export const TIMELINE_COUNT_KEYS = ['pageSize', 'collapseThreshold', 'collapseVisibleBefore', 'collapseVisibleAfter'] as const;
 
 /**
- * The designer params of B3c: the former builder's (legacyTimelineParams) with the four counts
- * after `description`; on an update, a count or the description `previous` held and `values` no
- * longer hold travels as null, so the writer deletes it.
+ * The designer params of a timeline: the former builder's (legacyTimelineParams) with the four
+ * counts after `description`. On an update, a count or the description that `previous` held and
+ * `values` no longer hold travels as null, so the writer deletes it.
  */
 export function timelineParamsSinceB3c(values: ITimeline, bundleName: string, previous?: IValues) {
     const { _hid, name, bundle, bundleHid, label, description, ...rest } = legacyTimelineParams(values, bundleName);

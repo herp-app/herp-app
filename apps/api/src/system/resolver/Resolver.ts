@@ -100,7 +100,7 @@ export interface ResolverOutputs {
     "Persona": { value: Persona; schema: PersonaSchema; obj: IPersona; };
     /** Resolvable by server code only (`linkable: "server"`): through `resolveServer`, never `resolve`. */
     "Timeline": { value: Timeline; schema: TimelineSchema; obj: ITimeline; };
-    /** Resolvable by server code only: where this installation runs an app (AppService, B8a). */
+    /** Resolvable by server code only: where this installation runs an app (AppService). */
     "AppInstance": { value: AppInstance; schema: AppInstanceSchema; obj: IAppInstance; };
     /** Resolvable by server code only: an app's settings, read through its settings schema (AppService). */
     "AppSettings": { value: AppSettings; schema: AppSettingsSchema; obj: IAppSettingsDocument; };
@@ -344,7 +344,7 @@ class ResolverImpl {
 
     private async _resolve<T extends keyof ResolverOutputs>(type: T, id: string): Promise<ResolverOutputs[T]["value"]> {
         await this._ensureListener();
-        // A registered type with `cache: false` is read from its owner every time (design C5).
+        // A registered type with `cache: false` is read from its owner every time.
         const cacheable = this._isCacheable(id);
         const cached = cacheable ? this._cache.get(id) : undefined;
         if (cached) return cached as ResolverOutputs[T]["value"];
