@@ -6,8 +6,8 @@ import * as yaml from 'js-yaml';
 import { CONFIG_TYPES } from 'herp-types';
 import type { IMigrationOperation, MigrationAction } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
-import { ConfigTree, SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid, renderChanges } from '../../../../test/configSafetyNet/configTree.js';
-import { expectGolden, expectSameAsGolden } from '../../../../test/configSafetyNet/golden.js';
+import { ConfigTree, FIXTURE_BUNDLE, FIXTURE_BUNDLE_HID, fixtureHid, renderChanges } from '../../../../test/configTree/configTree.js';
+import { expectGolden, expectSameAsGolden } from '../../../../test/configTree/golden.js';
 import { everyRowProbe, rowProbe } from '../../../../test/configTypes/probeDescriptors.js';
 import { appConfigType } from '../../apps/model/app.configType.js';
 import { appInstanceConfigType } from '../../apps/model/appInstance.configType.js';
@@ -145,7 +145,7 @@ function bootstrapInitCalls(): Array<string> {
 
 // ── capture fixture: one document of every captured type ──────────────
 
-const B = SAFETY_BUNDLE_HID;
+const B = FIXTURE_BUNDLE_HID;
 const ENTITY = fixtureHid('Entity', 'entity');
 const WIDTH = fixtureHid('Field__number', 'widthField');
 const NOTE = fixtureHid('Field__string', 'noteField');
@@ -156,7 +156,7 @@ const PREFILL = [{ field: 'customer', source: '{{contentId}}' }];
 
 function bundleConfigs(): Array<IValues> {
     return [
-        { _hid: B, type: 'bundle', name: SAFETY_BUNDLE, label: 'Safety net', icon: 'shield', color: '#3366ff' },
+        { _hid: B, type: 'bundle', name: FIXTURE_BUNDLE, label: 'Safety net', icon: 'shield', color: '#3366ff' },
         { _hid: ENTITY, type: 'entity', bundle: B, name: 'parcel', label: 'Parcel', description: 'A parcel', disableVersion: false, fields: { width: WIDTH, note: NOTE } },
         { _hid: WIDTH, type: 'field', bundle: B, name: 'width', fieldType: 'number', label: 'Width', defaultValue: 0, options: { min: 0 } },
         { _hid: NOTE, type: 'field', bundle: B, name: 'note', fieldType: 'string', label: 'Note', optional: true },
@@ -188,7 +188,7 @@ const CAPTURED_ACTIONS: Array<MigrationAction> = [
 
 /** The update a captured document of `type` announces: `[type, bundle, name, hid?]`. */
 const updateOf = (type: string, name: string, hid?: string): IConfigEvent => ({
-    source: hid ? [type, SAFETY_BUNDLE, name, hid] : [type, SAFETY_BUNDLE, name], action: 'update', hid,
+    source: hid ? [type, FIXTURE_BUNDLE, name, hid] : [type, FIXTURE_BUNDLE, name], action: 'update', hid,
 });
 
 /**
@@ -196,7 +196,7 @@ const updateOf = (type: string, name: string, hid?: string): IConfigEvent => ({
  * dock as the entity whose field list it changes, a translation by its language.
  */
 const CAPTURED_EVENTS: Array<IConfigEvent> = [
-    { source: ['bundle', SAFETY_BUNDLE, B], action: 'update', hid: B },
+    { source: ['bundle', FIXTURE_BUNDLE, B], action: 'update', hid: B },
     updateOf('entity', 'parcel', ENTITY),
     updateOf('field', 'width', WIDTH),
     updateOf('field', 'note', NOTE),
@@ -222,7 +222,7 @@ const CAPTURED_EVENTS: Array<IConfigEvent> = [
 
 /** The fixture bundle's capture applied operation by operation to an empty configuration folder, rendered. */
 async function renderCaptureReplay(): Promise<string> {
-    const operations: Array<IMigrationOperation> = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B);
+    const operations: Array<IMigrationOperation> = bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B);
     const tree = await ConfigTree.create({}, false);
     try {
         const before = await tree.snapshot();
@@ -399,20 +399,20 @@ describe('reload and capture coverage per config type', () => {
 
         expect(calls).toEqual(expectedReloads());
         expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['field', 'fieldWidgetType', 'fieldWidget', 'bundle', 'entity', 'menu', 'persona', 'timeline', 'workflow', 'translation', 'form', 'display', 'dashboard', 'assetType', 'layout', 'view']);
-        expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B), null, 2));
+        expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B), null, 2));
     });
 
 
     // ── capture ───────────────────────────────────────────────────────
 
     it('captures every config type with a migration writer, in dependency order', () => {
-        const operations = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B);
+        const operations = bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B);
         expect(operations.map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
     });
 
 
     it('the capture of a bundle holding every captured type is unchanged (golden)', () => {
-        const operations = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B);
+        const operations = bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B);
         expectGolden(import.meta.url, 'capture.golden.json', JSON.stringify(operations, null, 2));
     });
 
@@ -423,13 +423,13 @@ describe('reload and capture coverage per config type', () => {
 
 
     it('a menu\'s prefill list travels with the capture and reaches the yml when the capture is applied', async () => {
-        const operation = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B).find(({ params }) => params._hid === MENU) as IMigrationOperation;
+        const operation = bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B).find(({ params }) => params._hid === MENU) as IMigrationOperation;
         expect(operation.params.prefill).toEqual(PREFILL);
 
         const tree = await ConfigTree.create({}, false);
         try {
             expect(await tree.apply(operation.action, operation.params)).toBe('ok');
-            expect(yaml.load(await tree.read(`${SAFETY_BUNDLE}/menus/parcels.menu.yml`) as string)).toMatchObject({ prefill: PREFILL });
+            expect(yaml.load(await tree.read(`${FIXTURE_BUNDLE}/menus/parcels.menu.yml`) as string)).toMatchObject({ prefill: PREFILL });
             expect(await tree.classify(operation.action, operation.params)).toBe('unchanged');
         } finally {
             await tree.dispose();
@@ -438,13 +438,13 @@ describe('reload and capture coverage per config type', () => {
 
 
     it('a persona\'s description travels with the capture and reaches the yml when the capture is applied', async () => {
-        const operation = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B).find(({ params }) => params._hid === fixtureHid('Persona', 'persona')) as IMigrationOperation;
+        const operation = bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B).find(({ params }) => params._hid === fixtureHid('Persona', 'persona')) as IMigrationOperation;
         expect(operation.params.description).toBe('Ships');
 
         const tree = await ConfigTree.create({}, false);
         try {
             expect(await tree.apply(operation.action, operation.params)).toBe('ok');
-            expect(yaml.load(await tree.read(`${SAFETY_BUNDLE}/personas/shipper.persona.yml`) as string)).toMatchObject({ description: 'Ships' });
+            expect(yaml.load(await tree.read(`${FIXTURE_BUNDLE}/personas/shipper.persona.yml`) as string)).toMatchObject({ description: 'Ships' });
             expect(await tree.classify(operation.action, operation.params)).toBe('unchanged');
         } finally {
             await tree.dispose();
@@ -456,9 +456,9 @@ describe('reload and capture coverage per config type', () => {
     // capture must not ship it on, for any type, because toParams is generic.
     it('never emits a _sourcePath a document carries', () => {
         const polluted = bundleConfigs().map((config) => ({ ...config, _sourcePath: '/elsewhere/migrations/0061__update-field-productcode.migration.yml' }));
-        const operations = bundleToEnsureOperations(polluted, SAFETY_BUNDLE, B);
+        const operations = bundleToEnsureOperations(polluted, FIXTURE_BUNDLE, B);
         expect(operations.filter((operation) => '_sourcePath' in operation.params)).toEqual([]);
-        expect(operations).toEqual(bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B));
+        expect(operations).toEqual(bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B));
     });
 
 
@@ -478,15 +478,15 @@ describe('reload and capture coverage per config type', () => {
             { _hid: fixtureHid('AppSettings', 'appSettings'), type: 'appSettings', bundle: B, name: 'safety.app', app: app._hid, values: { url: 'x' } },
         ];
 
-        expect(bundleToEnsureOperations([...bundleConfigs(), app, ...instances, ...settings], SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+        expect(bundleToEnsureOperations([...bundleConfigs(), app, ...instances, ...settings], FIXTURE_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
 
         // Without their descriptors all of them fail loud: nothing but a descriptor skips a type.
         const owners = new Set<string>(['app', 'appInstance', 'appSettings']);
         ConfigTypeRegistry.getInstance().resetForTests(BUILT_IN_CONFIG_TYPES.filter((descriptor) => !owners.has(descriptor.type)));
         try {
-            expect(bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+            expect(bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
             for (const document of [app, ...instances, ...settings]) {
-                expect(() => bundleToEnsureOperations([...bundleConfigs(), document], SAFETY_BUNDLE, B))
+                expect(() => bundleToEnsureOperations([...bundleConfigs(), document], FIXTURE_BUNDLE, B))
                     .toThrow(`bundleToEnsureOperations: config type "${document.type}" (${String(document._hid)}) has no emit mapping`);
             }
         } finally {
@@ -502,7 +502,7 @@ describe('reload and capture coverage per config type', () => {
         { type: 'gizmo', hid: 'Gizmo.6ae0c0581091ca8648c09940', gap: 'an unknown type fails loud' },
     ])('a $type document makes the capture throw ($gap)', ({ type, hid }) => {
         const document = { _hid: hid, type, bundle: B, name: 'probe', label: 'Probe' };
-        expect(() => bundleToEnsureOperations([...bundleConfigs(), document], SAFETY_BUNDLE, B))
+        expect(() => bundleToEnsureOperations([...bundleConfigs(), document], FIXTURE_BUNDLE, B))
             .toThrow(`bundleToEnsureOperations: config type "${type}" (${hid}) has no emit mapping`);
     });
 
@@ -512,21 +512,21 @@ describe('reload and capture coverage per config type', () => {
     // workflows, and the create path files it where the counter ymls are filed.
     it('a counter document is captured right after the workflows and written to <bundle>/counters/', async () => {
         const counter = { _hid: counterHid, type: 'counter', bundle: B, name: 'parcelNumber', label: 'Parcel number', period: 'year', start: 1000, kind: 'serial' };
-        const operations = bundleToEnsureOperations([...bundleConfigs(), counter], SAFETY_BUNDLE, B);
+        const operations = bundleToEnsureOperations([...bundleConfigs(), counter], FIXTURE_BUNDLE, B);
         const translation = CAPTURED_ACTIONS.indexOf('ensureTranslation');
         expect(operations.map((operation) => operation.action)).toEqual([
             ...CAPTURED_ACTIONS.slice(0, translation), 'ensureCounter', ...CAPTURED_ACTIONS.slice(translation),
         ]);
         const ensureCounter = operations[translation];
         expect(ensureCounter.params).toStrictEqual({
-            _hid: counterHid, name: 'parcelNumber', label: 'Parcel number', period: 'year', start: 1000, kind: 'serial', bundle: SAFETY_BUNDLE, bundleHid: B,
+            _hid: counterHid, name: 'parcelNumber', label: 'Parcel number', period: 'year', start: 1000, kind: 'serial', bundle: FIXTURE_BUNDLE, bundleHid: B,
         });
-        expect(operations.filter((operation) => operation !== ensureCounter)).toEqual(bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B));
+        expect(operations.filter((operation) => operation !== ensureCounter)).toEqual(bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B));
 
         const tree = await ConfigTree.create();
         try {
             expect(await tree.apply(ensureCounter.action, ensureCounter.params)).toBe('ok');
-            expect(await tree.read(`${SAFETY_BUNDLE}/counters/parcelNumber.counter.yml`)).toBe([
+            expect(await tree.read(`${FIXTURE_BUNDLE}/counters/parcelNumber.counter.yml`)).toBe([
                 `_hid: ${counterHid}`, 'type: counter', `bundle: ${B}`, 'name: parcelNumber', 'label: Parcel number',
                 'period: year', 'start: 1000', 'kind: serial', '',
             ].join('\n'));
@@ -538,7 +538,7 @@ describe('reload and capture coverage per config type', () => {
         // Without its descriptor a counter fails loud.
         ConfigTypeRegistry.getInstance().resetForTests(BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== counterConfigType));
         try {
-            expect(() => bundleToEnsureOperations([...bundleConfigs(), counter], SAFETY_BUNDLE, B))
+            expect(() => bundleToEnsureOperations([...bundleConfigs(), counter], FIXTURE_BUNDLE, B))
                 .toThrow(`bundleToEnsureOperations: config type "counter" (${counterHid}) has no emit mapping`);
         } finally {
             ConfigTypeRegistry.getInstance().resetForTests();
@@ -560,7 +560,7 @@ describe('reload and capture coverage per config type', () => {
 
         /** The capture of the fixture bundle, and the config events its operations announce. */
         function captureWithEvents(): { operations: Array<IMigrationOperation>; events: Array<IConfigEvent> } {
-            const operations = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B);
+            const operations = bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B);
             return { operations, events: operations.flatMap((operation) => configEvents(operation)) };
         }
 
@@ -584,7 +584,7 @@ describe('reload and capture coverage per config type', () => {
         it.each(MIGRATION_TYPES)('%s restated as its row, in place of its built-in: the same operations (golden)', (type) => {
             registry.resetForTests(BUILT_IN_CONFIG_TYPES.map((descriptor) => (descriptor.type === type ? rowProbe(type) : descriptor)));
             expect(registry.get(type)).not.toBe(BUILT_IN_CONFIG_TYPES.find((descriptor) => descriptor.type === type));
-            expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B), null, 2));
+            expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(bundleToEnsureOperations(bundleConfigs(), FIXTURE_BUNDLE, B), null, 2));
         });
 
 
@@ -596,7 +596,7 @@ describe('reload and capture coverage per config type', () => {
             ];
             const outcome = (documents: Array<IValues>): string => {
                 try {
-                    return JSON.stringify(bundleToEnsureOperations([...bundleConfigs(), ...documents], SAFETY_BUNDLE, B));
+                    return JSON.stringify(bundleToEnsureOperations([...bundleConfigs(), ...documents], FIXTURE_BUNDLE, B));
                 } catch (error) {
                     return `error: ${error instanceof Error ? error.message : String(error)}`;
                 }

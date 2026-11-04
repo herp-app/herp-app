@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import TestSetup from '../../../test/TestSetup.js';
-import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { fixtureHid } from '../../../test/configTree/configTree.js';
 import MigrationService from '../migrations/MigrationService.js';
 import type { IAssetType } from './AssetType.js';
 import AssetTypeService from './AssetTypeService.js';

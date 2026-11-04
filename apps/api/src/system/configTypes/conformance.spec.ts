@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { hidType, typeFamilyOf } from 'herp-types';
 import TestSetup from '../../../test/TestSetup.js';
-import { SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_HID, fixtureHid } from '../../../test/configTree/configTree.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { resolutionProbe, rowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import type BaseCollection from '../fields/BaseCollection.js';
@@ -35,90 +35,90 @@ import { defineConfigType, type IConfigTypeDescriptor, type IConfigTypeRuntime }
 /** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
 const RESOLVABLE_FIXTURES: Record<string, IValues> = {
     timeline: {
-        _hid: fixtureHid('Timeline', 'timeline'), type: 'timeline', bundle: SAFETY_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed',
+        _hid: fixtureHid('Timeline', 'timeline'), type: 'timeline', bundle: FIXTURE_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed',
         target: fixtureHid('Entity', 'entity'), sources: { versions: true },
     },
     appInstance: {
-        _hid: appOwnedHid('AppInstance', fixtureHid('App', 'app')), type: 'appInstance', bundle: SAFETY_BUNDLE_HID, name: 'safety.app',
+        _hid: appOwnedHid('AppInstance', fixtureHid('App', 'app')), type: 'appInstance', bundle: FIXTURE_BUNDLE_HID, name: 'safety.app',
         app: fixtureHid('App', 'app'), host: 'safety-app', port: 6100, managed: true, alias: 'safety-app',
     },
     appSettings: {
-        _hid: appOwnedHid('AppSettings', fixtureHid('App', 'app')), type: 'appSettings', bundle: SAFETY_BUNDLE_HID, name: 'safety.app',
+        _hid: appOwnedHid('AppSettings', fixtureHid('App', 'app')), type: 'appSettings', bundle: FIXTURE_BUNDLE_HID, name: 'safety.app',
         app: fixtureHid('App', 'app'), values: { url: 'http://safety:3000', endpoints: [{ path: '/a' }] },
     },
     view: {
-        _hid: fixtureHid('View', 'viewDoc'), type: 'view', bundle: SAFETY_BUNDLE_HID, name: 'parcels', label: 'Parcels',
+        _hid: fixtureHid('View', 'viewDoc'), type: 'view', bundle: FIXTURE_BUNDLE_HID, name: 'parcels', label: 'Parcels',
         entity: fixtureHid('Entity', 'entity'), defaultLimit: 25,
     },
     menu: {
-        _hid: fixtureHid('Menu', 'menuDoc'), type: 'menu', bundle: SAFETY_BUNDLE_HID, name: 'parcels', label: 'Parcels',
+        _hid: fixtureHid('Menu', 'menuDoc'), type: 'menu', bundle: FIXTURE_BUNDLE_HID, name: 'parcels', label: 'Parcels',
         icon: 'local_shipping', weight: 2, action: { link: fixtureHid('View', 'viewDoc') },
     },
     layoutEmbedded: {
-        _hid: fixtureHid('LayoutEmbedded', 'layoutEmbedded'), type: 'layoutEmbedded', bundle: SAFETY_BUNDLE_HID, name: 'actions', label: 'Actions',
+        _hid: fixtureHid('LayoutEmbedded', 'layoutEmbedded'), type: 'layoutEmbedded', bundle: FIXTURE_BUNDLE_HID, name: 'actions', label: 'Actions',
         embeddedType: { app: { app: fixtureHid('App', 'app'), endpoint: 'ui/actions' } },
     },
     dashboard: {
-        _hid: fixtureHid('Dashboard', 'dashboard'), type: 'dashboard', bundle: SAFETY_BUNDLE_HID, name: 'overview', label: 'Overview',
+        _hid: fixtureHid('Dashboard', 'dashboard'), type: 'dashboard', bundle: FIXTURE_BUNDLE_HID, name: 'overview', label: 'Overview',
         description: 'The parcels of the day',
         layouts: [{ layout: fixtureHid('Layout', 'layoutDoc'), slots: [{ slotId: 'main', element: { view: { viewReference: fixtureHid('View', 'viewDoc') } } }] }],
     },
     persona: {
-        _hid: fixtureHid('Persona', 'persona'), type: 'persona', bundle: SAFETY_BUNDLE_HID, name: 'shipper', label: 'Shipper',
+        _hid: fixtureHid('Persona', 'persona'), type: 'persona', bundle: FIXTURE_BUNDLE_HID, name: 'shipper', label: 'Shipper',
         icon: 'person', color: '#3366ff', primaryMenu: fixtureHid('Menu', 'menuDoc'), weight: 2,
     },
     // The built-in textarea widget type: FieldWidgetSchema checks the type, the field's type and the configuration against it.
     fieldWidget: {
-        _hid: fixtureHid('FieldWidget', 'fieldWidget'), type: 'fieldWidget', bundle: SAFETY_BUNDLE_HID, name: 'notes', label: 'Notes',
+        _hid: fixtureHid('FieldWidget', 'fieldWidget'), type: 'fieldWidget', bundle: FIXTURE_BUNDLE_HID, name: 'notes', label: 'Notes',
         description: 'Notes of a parcel', widgetType: 'FieldWidgetType.61b9e2a62bc24cb4aa9440e7', forField: fixtureHid('Field__string', 'field'),
         configuration: { minRows: 3 },
     },
     display: {
-        _hid: fixtureHid('Display', 'displayDoc'), type: 'display', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel',
+        _hid: fixtureHid('Display', 'displayDoc'), type: 'display', bundle: FIXTURE_BUNDLE_HID, name: 'parcel', label: 'Parcel',
         headerTitle: '{{values.name}}', defaultFieldDesign: 'box', entity: fixtureHid('Entity', 'entity'), actions: [fixtureHid('Menu', 'menuDoc')],
     },
     form: {
-        _hid: fixtureHid('Form', 'formDoc'), type: 'form', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel',
+        _hid: fixtureHid('Form', 'formDoc'), type: 'form', bundle: FIXTURE_BUNDLE_HID, name: 'parcel', label: 'Parcel',
         headerTitle: '{{values.name}}', entity: fixtureHid('Entity', 'entity'), actions: [fixtureHid('Menu', 'menuDoc')],
         actionLayout: ['save', fixtureHid('Menu', 'menuDoc')],
     },
     // LayoutSchema grows its fields from the root it builds and takes no validation mode, so a valid region tree.
     layout: {
-        _hid: fixtureHid('Layout', 'layoutDoc'), type: 'layout', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel',
+        _hid: fixtureHid('Layout', 'layoutDoc'), type: 'layout', bundle: FIXTURE_BUNDLE_HID, name: 'parcel', label: 'Parcel',
         root: { id: 'root', layout: 'stack', elements: [{ heading: { id: 'title', props: { text: 'Parcel', level: 1 } } }, { slot: { id: 'main' } }] },
     },
     // AssetTypeSchema's build takes no validation mode either, so a document a create accepts.
     assetType: {
-        _hid: fixtureHid('AssetType', 'assetType'), type: 'assetType', bundle: SAFETY_BUNDLE_HID, name: 'notes', label: 'Notes',
+        _hid: fixtureHid('AssetType', 'assetType'), type: 'assetType', bundle: FIXTURE_BUNDLE_HID, name: 'notes', label: 'Notes',
         description: 'Delivery notes', allowed: { extensions: ['pdf'] }, viewer: { internal: { kind: 'pdf' } },
     },
     // FieldWidgetTypeSchema's build takes no validation mode either, so a document a create accepts.
     fieldWidgetType: {
-        _hid: fixtureHid('FieldWidgetType', 'fieldWidgetType'), type: 'fieldWidgetType', bundle: SAFETY_BUNDLE_HID, name: 'priceInput', label: 'Price',
+        _hid: fixtureHid('FieldWidgetType', 'fieldWidgetType'), type: 'fieldWidgetType', bundle: FIXTURE_BUNDLE_HID, name: 'priceInput', label: 'Price',
         description: 'The price of a parcel', widgetType: 'input', forFieldsOf: 'Field__document', multiple: false,
     },
     workflow: {
-        _hid: fixtureHid('Workflow', 'workflow'), type: 'workflow', bundle: SAFETY_BUNDLE_HID, name: 'notify', label: 'Notify',
+        _hid: fixtureHid('Workflow', 'workflow'), type: 'workflow', bundle: FIXTURE_BUNDLE_HID, name: 'notify', label: 'Notify',
         description: 'Notify on shipment', icon: 'bolt', concurrency: { policy: 'drop' }, timeout: 60, runAs: fixtureHid('Content__system__users', 'user'),
         nodes: [{ id: 'start', nodeType: 'NodeTypeMeta.60bd8989fbb09614608860b6' }, { id: 'end', nodeType: 'NodeTypeMeta.60bebe3cbe2e9d6da93ce844' }],
         edges: [{ from: 'start', to: 'end' }],
     },
     // The record as AppService holds it: merged with this installation's instance fields.
     app: {
-        _hid: fixtureHid('App', 'app'), type: 'app', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', label: 'Safety app',
+        _hid: fixtureHid('App', 'app'), type: 'app', bundle: FIXTURE_BUNDLE_HID, name: 'safety.app', label: 'Safety app',
         version: '1.0.0', host: 'safety-app', port: 6100, managed: true, alias: 'safety-app',
     },
     // A bundle has no bundle above it: its document carries no `bundle` key.
     bundle: {
-        _hid: SAFETY_BUNDLE_HID, type: 'bundle', name: SAFETY_BUNDLE, label: 'Safety net', description: 'The parcels', icon: 'shield',
+        _hid: FIXTURE_BUNDLE_HID, type: 'bundle', name: FIXTURE_BUNDLE, label: 'Safety net', description: 'The parcels', icon: 'shield',
     },
     entity: {
-        _hid: fixtureHid('Entity', 'entity'), type: 'entity', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel',
+        _hid: fixtureHid('Entity', 'entity'), type: 'entity', bundle: FIXTURE_BUNDLE_HID, name: 'parcel', label: 'Parcel',
         description: 'A parcel', disableVersion: true, fields: {},
     },
     // A prefix family: the hid carries a member's prefix.
     field: {
-        _hid: fixtureHid('Field__string', 'field'), type: 'field', bundle: SAFETY_BUNDLE_HID, name: 'note', fieldType: 'string', label: 'Note', optional: true,
+        _hid: fixtureHid('Field__string', 'field'), type: 'field', bundle: FIXTURE_BUNDLE_HID, name: 'note', fieldType: 'string', label: 'Note', optional: true,
     },
 };
 

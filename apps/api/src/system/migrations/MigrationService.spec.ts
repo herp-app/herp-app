@@ -12,7 +12,7 @@ import type { MigrationOperationHandler } from './MigrationAdapter.js';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import type { ConfigChangeKind, IMigration, MigrationAction } from 'herp-types';
-import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_FILE, FIXTURE_BUNDLE_HID, FIXTURE_BUNDLE_PATH, fixtureHid } from '../../../test/configTree/configTree.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { readTree, renderTree, tempBase, writeTree } from '../../../test/configTypes/tempConfigTree.js';
 
@@ -521,7 +521,7 @@ describe('MigrationService', () => {
             const ENTITY_HID = fixtureHid('Entity', 'entity');
             const WEIGHT_HID = fixtureHid('Field__string', 'field');
             const WIDTH_HID = fixtureHid('Field__string', 'widthField');
-            const SAFETY = { bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
+            const SAFETY = { bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID };
             const RENAME: IMigration['operations'] = [
                 { action: 'renameField', params: { entity: 'parcel', from: 'weight', to: '../../../x', ...SAFETY } },
             ];
@@ -530,13 +530,13 @@ describe('MigrationService', () => {
                 { action: 'ensureFieldInEntity', params: { entity: 'parcel', key: '../../../x', field: WIDTH_HID, ...SAFETY } },
             ];
 
-            /** A booted service with a real config adapter on a tree below tmpDir: the safety bundle, its parcel and the parcel's weight. */
+            /** A booted service with a real config adapter on a tree below tmpDir. The tree holds the fixture bundle, its parcel and the parcel's weight. */
             async function bootTree(): Promise<MigrationService> {
                 const tree = Path.join(tmpDir, 'tree');
                 await writeTree(tree, {
-                    [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE,
-                    [`${SAFETY_BUNDLE}/entities/parcel.entity.yml`]: yaml.dump({ _hid: ENTITY_HID, type: 'entity', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel', fields: { weight: WEIGHT_HID } }),
-                    [`${SAFETY_BUNDLE}/fields/weight.field.yml`]: yaml.dump({ _hid: WEIGHT_HID, type: 'field', bundle: SAFETY_BUNDLE_HID, name: 'weight', label: 'Weight', fieldType: 'string' }),
+                    [FIXTURE_BUNDLE_PATH]: FIXTURE_BUNDLE_FILE,
+                    [`${FIXTURE_BUNDLE}/entities/parcel.entity.yml`]: yaml.dump({ _hid: ENTITY_HID, type: 'entity', bundle: FIXTURE_BUNDLE_HID, name: 'parcel', label: 'Parcel', fields: { weight: WEIGHT_HID } }),
+                    [`${FIXTURE_BUNDLE}/fields/weight.field.yml`]: yaml.dump({ _hid: WEIGHT_HID, type: 'field', bundle: FIXTURE_BUNDLE_HID, name: 'weight', label: 'Weight', fieldType: 'string' }),
                 });
                 const app = MigrationService.getInstance();
                 app.registerAdapter(new ConfigMigrationAdapter(tree));
@@ -555,7 +555,7 @@ describe('MigrationService', () => {
                     const before = await readTree(tmpDir);
                     const folders = await Fs.promises.readdir(tmpDir, { recursive: true });
 
-                    await expect(app.createAndApplyMigration(SAFETY_BUNDLE, 'user', 'Change parcel', operations))
+                    await expect(app.createAndApplyMigration(FIXTURE_BUNDLE, 'user', 'Change parcel', operations))
                         .rejects.toThrow(`Migration "Change parcel" refused: ${refused} is no config name: it becomes part of a file path`);
 
                     expect(await Fs.promises.readdir(tmpDir, { recursive: true })).toEqual(folders);
@@ -572,13 +572,13 @@ describe('MigrationService', () => {
                 app.registerAdapter(adapter);
                 await app.init(tmpDir);
 
-                const migration = await app.createAndApplyMigration(SAFETY_BUNDLE, 'user', 'Fix prices', [
+                const migration = await app.createAndApplyMigration(FIXTURE_BUNDLE, 'user', 'Fix prices', [
                     { action: 'databaseScript', params: { name: 'fix/prices', bundle: '../legacy', scriptPath: '../scripts/fixPrices.js' } },
                 ]);
 
                 expect(migration?._mid).toBe('Migration.safety.1');
                 expect((adapter as unknown as { databaseScript: jest.Mock }).databaseScript).toHaveBeenCalled();
-                expect(await Fs.promises.readdir(Path.join(tmpDir, SAFETY_BUNDLE, 'migrations'))).toEqual(['0001__fix-prices.migration.yml']);
+                expect(await Fs.promises.readdir(Path.join(tmpDir, FIXTURE_BUNDLE, 'migrations'))).toEqual(['0001__fix-prices.migration.yml']);
             });
         });
     });
@@ -875,7 +875,7 @@ describe('MigrationService', () => {
 
     describe('the built-in timeline, end to end through a real ConfigMigrationAdapter', () => {
         const registry = ConfigTypeRegistry.getInstance();
-        const FEED = { name: 'feed', bundle: SAFETY_BUNDLE };
+        const FEED = { name: 'feed', bundle: FIXTURE_BUNDLE };
         const TIMELINE_HID = fixtureHid('Timeline', 'timeline');
         const TARGET = fixtureHid('Entity', 'entity');
         const ACTION = fixtureHid('Menu', 'menu');
@@ -889,12 +889,12 @@ describe('MigrationService', () => {
         const REMOVE: IMigration['operations'] = [{ action: 'removeTimeline', params: FEED }];
 
         /** The rendered bundle file, which no timeline operation touches. */
-        const BUNDLE_FILE = ['== safety/safety.bundle.yml', SAFETY_BUNDLE_FILE, '=='];
+        const BUNDLE_FILE = ['== safety/safety.bundle.yml', FIXTURE_BUNDLE_FILE, '=='];
 
         /** The rendered timeline yml after the update, which cleared its description; `deleted` after the remove too. */
         const timelineFile = (deleted: boolean): Array<string> => [
             '== safety/timelines/feed.timeline.yml',
-            `_hid: ${TIMELINE_HID}`, 'type: timeline', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: feed', 'label: Parcel feed',
+            `_hid: ${TIMELINE_HID}`, 'type: timeline', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: feed', 'label: Parcel feed',
             `target: ${TARGET}`, 'sources:', '  versions: true', '  comments: true', 'actions: []', ...(deleted ? ['deleted: true'] : []), '',
             '==',
         ];
@@ -934,7 +934,7 @@ describe('MigrationService', () => {
         }
 
         /**
-         * Runs `work` on a fresh tree holding the safety bundle and an empty tracker, the timeline
+         * Runs `work` on a fresh tree holding the fixture bundle and an empty tracker, the timeline
          * actions taken through the registry. Renders what `work` reports and every file afterwards,
          * and lists how each timeline operation reached the adapter (`run <action>`: the adapter has no
          * method named like it).
@@ -946,7 +946,7 @@ describe('MigrationService', () => {
                 expect(registry.get('timeline')).toBe(timelineConfigType);
                 const methods: MigrationAdapter = ConfigMigrationAdapter.prototype;
                 expect([methods.ensureTimeline, methods.removeTimeline]).toEqual([undefined, undefined]);
-                await writeTree(root, { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE });
+                await writeTree(root, { [FIXTURE_BUNDLE_PATH]: FIXTURE_BUNDLE_FILE });
                 await clearCollections();
                 const report = await work(await boot(root), root);
                 return {
@@ -962,7 +962,7 @@ describe('MigrationService', () => {
         /** What a designer save classifies and whether it left a migration file. */
         async function save(service: MigrationService, operations: IMigration['operations']): Promise<string> {
             const kinds = await service.executor.classifyOperations(operations);
-            const migration = await service.createAndApplyMigration(SAFETY_BUNDLE, 'user', 'Save timeline', operations);
+            const migration = await service.createAndApplyMigration(FIXTURE_BUNDLE, 'user', 'Save timeline', operations);
             return `${operations[0].action} ${kinds.join(',')} → ${migration?._mid ?? 'no migration file'}`;
         }
 
@@ -997,13 +997,13 @@ describe('MigrationService', () => {
             try {
                 const work: Work = async (service, root) => {
                     const report = [await save(service, CREATE), await save(service, UPDATE), await save(service, REMOVE)];
-                    const written = await Fs.promises.readFile(Path.join(root, SAFETY_BUNDLE, 'timelines', 'feed.timeline.yml'), 'utf-8');
+                    const written = await Fs.promises.readFile(Path.join(root, FIXTURE_BUNDLE, 'timelines', 'feed.timeline.yml'), 'utf-8');
 
                     // Another instance: no yml of the timeline, nothing applied — the boot replays the three files.
-                    await Fs.promises.rm(Path.join(root, SAFETY_BUNDLE, 'timelines'), { recursive: true });
+                    await Fs.promises.rm(Path.join(root, FIXTURE_BUNDLE, 'timelines'), { recursive: true });
                     await clearCollections();
                     const rebooted = await boot(root);
-                    const replayed = await Fs.promises.readFile(Path.join(root, SAFETY_BUNDLE, 'timelines', 'feed.timeline.yml'), 'utf-8');
+                    const replayed = await Fs.promises.readFile(Path.join(root, FIXTURE_BUNDLE, 'timelines', 'feed.timeline.yml'), 'utf-8');
                     report.push(`replayed: ${(await rebooted.getStatus()).applied.map((migration) => migration._mid).join(', ')}`);
                     report.push(`replay wrote the same yml: ${String(replayed === written)}`);
                     return report;

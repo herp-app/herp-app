@@ -6,7 +6,7 @@ import type BaseCollection from '../fields/BaseCollection.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import type { ConfigOperationContext } from '../migrations/configOperations/types.js';
 import TimelineSchema from '../timelines/TimelineSchema.js';
-import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_FILE, FIXTURE_BUNDLE_HID, FIXTURE_BUNDLE_PATH, fixtureHid } from '../../../test/configTree/configTree.js';
 import { tempBase, writeTree } from '../../../test/configTypes/tempConfigTree.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { workflowConfigType } from '../workflows/workflow.configType.js';
@@ -26,7 +26,7 @@ import type { IConfigKeyRule } from './keyRules.js';
  * this spec.
  */
 
-const BUNDLE = { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE };
+const BUNDLE = { [FIXTURE_BUNDLE_PATH]: FIXTURE_BUNDLE_FILE };
 const COUNTER_HID = 'Counter.6ae1a6c7a71900d2fca39ff1';
 const APP_INSTANCE_HID = 'AppInstance.6ae1a6c8b8bce4f77d148ac1';
 const APP_SETTINGS_HID = 'AppSettings.6ae1a6c812f9c30472846762';
@@ -69,8 +69,8 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
     });
 
     describe('Timeline: resolvable by server code only, with its counts', () => {
-        const file = `${SAFETY_BUNDLE}/timelines/feed.timeline.yml`;
-        const identity = { name: 'feed', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID, _hid: fixtureHid('Timeline', 'timeline') };
+        const file = `${FIXTURE_BUNDLE}/timelines/feed.timeline.yml`;
+        const identity = { name: 'feed', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID, _hid: fixtureHid('Timeline', 'timeline') };
 
         it('states the counts after the description, written but a cleared value on create, deleted when cleared on update', () => {
             expect(timelinePersistence.keys.map((rule) => rule.key)).toEqual([
@@ -94,7 +94,7 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
                 ...identity, label: 'Feed', pageSize: 20, collapseThreshold: null, collapseVisibleBefore: 0, collapseVisibleAfter: '',
             } as IMigrationOperationParams);
             expect(await read(root, file)).toBe([
-                `_hid: ${identity._hid}`, 'type: timeline', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: feed', 'label: Feed',
+                `_hid: ${identity._hid}`, 'type: timeline', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: feed', 'label: Feed',
                 'pageSize: 20', 'collapseVisibleBefore: 0', '',
             ].join('\n'));
 
@@ -102,7 +102,7 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
             expect(await changeKindOf(ctx, timelineConfigType, update)).toBe('update');
             await ensureConfig(ctx, timelineConfigType, update);
             expect(await read(root, file)).toBe([
-                `_hid: ${identity._hid}`, 'type: timeline', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: feed', 'label: Feed',
+                `_hid: ${identity._hid}`, 'type: timeline', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: feed', 'label: Feed',
                 'collapseThreshold: 0', '',
             ].join('\n'));
             // A cleared value and an absent key are the same: no no-op migration on the next save.
@@ -111,9 +111,9 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
 
         it('the designer params carry the counts', () => {
             registry.resetForTests([timelineConfigType]);
-            const values = { _hid: identity._hid, bundle: SAFETY_BUNDLE_HID, name: 'feed', label: 'Feed', pageSize: 50, collapseThreshold: 4, deleted: true } as unknown as IValues;
-            expect(registry.toParams('timeline', values, SAFETY_BUNDLE)).toEqual({
-                _hid: identity._hid, name: 'feed', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID, label: 'Feed',
+            const values = { _hid: identity._hid, bundle: FIXTURE_BUNDLE_HID, name: 'feed', label: 'Feed', pageSize: 50, collapseThreshold: 4, deleted: true } as unknown as IValues;
+            expect(registry.toParams('timeline', values, FIXTURE_BUNDLE)).toEqual({
+                _hid: identity._hid, name: 'feed', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID, label: 'Feed',
                 description: undefined, target: undefined, sources: undefined, actions: undefined,
                 pageSize: 50, collapseThreshold: 4, collapseVisibleBefore: undefined, collapseVisibleAfter: undefined,
             });
@@ -124,7 +124,7 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
     // its production descriptor (counter.configType.ts). Period, start and kind leave a cleared value
     // out of a create and delete it on an update. So a create never writes a cleared start as null.
     describe('Counter as a migration type', () => {
-        const identity = { name: 'orderNumber', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
+        const identity = { name: 'orderNumber', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID };
 
         it('claims ensureCounter / removeCounter and is captured right after workflow', () => {
             registry.resetForTests([counter, workflowConfigType, timelineConfigType]);
@@ -136,19 +136,19 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
 
         it('creates <bundle>/counters/<name>.counter.yml and updates a hand-written one in its key order (comments go, as accepted)', async () => {
             await ensureConfig(ctx, counter, { ...identity, _hid: COUNTER_HID, label: 'Order number', period: 'week', start: 1 } as IMigrationOperationParams);
-            const created = `${SAFETY_BUNDLE}/counters/orderNumber.counter.yml`;
+            const created = `${FIXTURE_BUNDLE}/counters/orderNumber.counter.yml`;
             expect(await read(root, created)).toBe([
-                `_hid: ${COUNTER_HID}`, 'type: counter', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: orderNumber', 'label: Order number',
+                `_hid: ${COUNTER_HID}`, 'type: counter', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: orderNumber', 'label: Order number',
                 'period: week', 'start: 1', '',
             ].join('\n'));
 
             await Fs.promises.writeFile(Path.join(root, created), [
-                'type: counter', `_hid: ${COUNTER_HID}`, `bundle: ${SAFETY_BUNDLE_HID}`, 'name: orderNumber', 'label: Order number',
+                'type: counter', `_hid: ${COUNTER_HID}`, `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: orderNumber', 'label: Order number',
                 '# Starts again at 1 every ISO week.', 'period: week', '',
             ].join('\n'));
             await ensureConfig(ctx, counter, { ...identity, period: 'month', kind: 'serial' } as IMigrationOperationParams);
             expect(await read(root, created)).toBe([
-                'type: counter', `_hid: ${COUNTER_HID}`, `bundle: ${SAFETY_BUNDLE_HID}`, 'name: orderNumber', 'label: Order number',
+                'type: counter', `_hid: ${COUNTER_HID}`, `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: orderNumber', 'label: Order number',
                 'period: month', 'kind: serial', '',
             ].join('\n'));
             expect(await changeKindOf(ctx, counter, { ...identity, period: 'month' } as IMigrationOperationParams)).toBe('unchanged');

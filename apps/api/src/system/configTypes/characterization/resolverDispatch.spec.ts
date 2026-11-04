@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import TestSetup from '../../../../test/TestSetup.js';
-import { SAFETY_BUNDLE_HID, fixtureHid } from '../../../../test/configSafetyNet/configTree.js';
+import { FIXTURE_BUNDLE_HID, fixtureHid } from '../../../../test/configTree/configTree.js';
 import Resolver from '../../resolver/Resolver.js';
 import EntityService from '../../entities/EntityService.js';
 import BundleService from '../../bundles/BundleService.js';
@@ -356,7 +356,7 @@ describe('Resolver dispatch per hid prefix', () => {
             const hid = fixtureHid('Timeline', 'timeline');
             const calls = track(jest.spyOn(TimelineConfigService.getInstance(), 'getTimelineById').mockImplementation(() => undefined));
             const forged = {
-                _hid: hid, type: 'timeline', bundle: SAFETY_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed', target: fixtureHid('Entity', 'entity'),
+                _hid: hid, type: 'timeline', bundle: FIXTURE_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed', target: fixtureHid('Entity', 'entity'),
             };
             await Resolver.primeCache(hid, forged);
             Resolver.primeRaw(hid, forged);
@@ -395,7 +395,7 @@ describe('Resolver dispatch per hid prefix', () => {
             const hid = fixtureHid('AppInstance', 'appInstance');
             const calls = track(jest.spyOn(AppService.getInstance(), 'getAppInstanceByHid').mockImplementation(() => undefined));
             const forged = {
-                _hid: hid, type: 'appInstance', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', app: fixtureHid('App', 'app'), host: 'forged.example', port: 443,
+                _hid: hid, type: 'appInstance', bundle: FIXTURE_BUNDLE_HID, name: 'safety.app', app: fixtureHid('App', 'app'), host: 'forged.example', port: 443,
             };
             await Resolver.primeCache(hid, forged);
             Resolver.primeRaw(hid, forged);
@@ -435,7 +435,7 @@ describe('Resolver dispatch per hid prefix', () => {
             const hid = fixtureHid('AppSettings', 'appSettings');
             const calls = track(jest.spyOn(AppService.getInstance(), 'getAppSettingsByHid').mockImplementation(async () => undefined));
             const forged = {
-                _hid: hid, type: 'appSettings', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', app: fixtureHid('App', 'app'), values: { url: 'http://forged.example' },
+                _hid: hid, type: 'appSettings', bundle: FIXTURE_BUNDLE_HID, name: 'safety.app', app: fixtureHid('App', 'app'), values: { url: 'http://forged.example' },
             };
             await Resolver.primeCache(hid, forged);
             Resolver.primeRaw(hid, forged);

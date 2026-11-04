@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { hidHex } from 'herp-types';
 import TestSetup from '../../../test/TestSetup.js';
-import { SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { FIXTURE_BUNDLE_HID, fixtureHid } from '../../../test/configTree/configTree.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { viewConfigType } from '../views/view.configType.js';
 import { resolutionProbe, type IResolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
@@ -42,7 +42,7 @@ const VIEW = fixtureHid('View', 'viewDoc');
 const ENTITY = fixtureHid('Entity', 'entity');
 
 const TIMELINE_VALUES: IValues = {
-    _hid: TIMELINE, type: 'timeline', bundle: SAFETY_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed', target: ENTITY,
+    _hid: TIMELINE, type: 'timeline', bundle: FIXTURE_BUNDLE_HID, name: 'parcelFeed', label: 'Parcel feed', target: ENTITY,
 };
 
 /** The stored document as the owner would answer it: built through the registered schema. */
@@ -371,7 +371,7 @@ describe('Resolver with registered config types', () => {
         function load(host: string): void {
             const service = AppService.getInstance();
             const app = new AppSchema().build({
-                _hid: APP, type: 'app', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', label: 'Safety app', version: '1.0.0',
+                _hid: APP, type: 'app', bundle: FIXTURE_BUNDLE_HID, name: 'safety.app', label: 'Safety app', version: '1.0.0',
                 host, port: 6100, managed: true, alias: 'safety-app',
             });
             const index = service.allApps.findIndex((entry) => entry._hid.toString() === APP);
@@ -397,7 +397,7 @@ describe('Resolver with registered config types', () => {
             const first = await Resolver.resolveServer('AppInstance', INSTANCE);
             expect(first).toBeInstanceOf(AppInstance);
             expect(first.values).toStrictEqual({
-                _hid: INSTANCE, type: 'appInstance', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', app: APP, host: 'safety-app', port: 6100, managed: true, alias: 'safety-app',
+                _hid: INSTANCE, type: 'appInstance', bundle: FIXTURE_BUNDLE_HID, name: 'safety.app', app: APP, host: 'safety-app', port: 6100, managed: true, alias: 'safety-app',
             });
 
             load('safety-app-2');
@@ -415,7 +415,7 @@ describe('Resolver with registered config types', () => {
         });
 
         it('no prime stands in for it: forged plain values, a built instance or a forged schema name', async () => {
-            const forged = { _hid: INSTANCE, type: 'appInstance', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', app: APP, host: 'forged.example', port: 443 };
+            const forged = { _hid: INSTANCE, type: 'appInstance', bundle: FIXTURE_BUNDLE_HID, name: 'safety.app', app: APP, host: 'forged.example', port: 443 };
             const foreign = `Foreign.${hidHex(VIEW)}`;
             Resolver.primeRaw(INSTANCE, forged);
             await Resolver.primeCache(INSTANCE, forged);
@@ -444,7 +444,7 @@ async function messageOf(resolution: Promise<unknown>): Promise<string> {
 /** A document with one reference (`feed`) to a timeline — the shape of a layout slot's `timelineReference` — or to another type. */
 function holderOf(hid: string, type = 'Timeline'): BaseCollection {
     const schema = new Schema('BaseCollection').load({
-        feed: { type: 'field', fieldType: 'reference', bundle: SAFETY_BUNDLE_HID, name: 'feed', label: 'Feed', reference: { type } },
+        feed: { type: 'field', fieldType: 'reference', bundle: FIXTURE_BUNDLE_HID, name: 'feed', label: 'Feed', reference: { type } },
     });
     return schema.build({ feed: hid });
 }

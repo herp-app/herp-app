@@ -8,7 +8,7 @@ import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
 import type { MigrationActionMethods } from './MigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
-import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { fixtureHid } from '../../../test/configTree/configTree.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 

@@ -3,10 +3,10 @@ import * as yaml from 'js-yaml';
 import _ from 'lodash';
 import type { IMigrationOperationParams, MigrationAction } from 'herp-types';
 import {
-    ConfigTree, SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid, renderChanges,
+    ConfigTree, FIXTURE_BUNDLE, FIXTURE_BUNDLE_HID, fixtureHid, renderChanges,
     type FixtureHexName, type TreeFiles,
-} from '../../../../test/configSafetyNet/configTree.js';
-import { expectGolden, expectSameAsGolden } from '../../../../test/configSafetyNet/golden.js';
+} from '../../../../test/configTree/configTree.js';
+import { expectGolden, expectSameAsGolden } from '../../../../test/configTree/golden.js';
 import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import type { MigrationActionMethods } from '../../migrations/MigrationAdapter.js';
 
@@ -355,7 +355,7 @@ async function renderMatrix(subject: MatrixSubject): Promise<string> {
 // ── document types ────────────────────────────────────────────────────
 
 function ownFile(c: DocTypeCase): string {
-    return `${SAFETY_BUNDLE}/${c.folder}/probe.${c.type}.yml`;
+    return `${FIXTURE_BUNDLE}/${c.folder}/probe.${c.type}.yml`;
 }
 
 function dumpKeys(values: Values): string {
@@ -369,7 +369,7 @@ function handWritten(c: DocTypeCase, extra: Values = {}): string {
         `# A ${c.type} kept by hand — comments and key order are the operator's.`,
         `type: ${c.type}`,
         `_hid: ${fixtureHid(c.prefix, c.doc)}`,
-        `bundle: ${SAFETY_BUNDLE_HID}`,
+        `bundle: ${FIXTURE_BUNDLE_HID}`,
         'name: probe',
         'label: Probe # an inline comment',
         dumpKeys({ ...reversed, ...extra }),
@@ -380,12 +380,12 @@ function handWritten(c: DocTypeCase, extra: Values = {}): string {
 
 function neighbour(type: 'menu' | 'view'): string {
     const hid = type === 'menu' ? fixtureHid('Menu', 'neighbourMenu') : fixtureHid('View', 'neighbourView');
-    return yaml.dump({ _hid: hid, type, bundle: SAFETY_BUNDLE_HID, name: 'neighbour', label: 'Neighbour' });
+    return yaml.dump({ _hid: hid, type, bundle: FIXTURE_BUNDLE_HID, name: 'neighbour', label: 'Neighbour' });
 }
 
 /** A hand-written multi-document file: a menu, the document under test, a sibling of its type. */
 function sharedFile(c: DocTypeCase): string {
-    const sibling = { _hid: fixtureHid(c.prefix, c.sibling), type: c.type, bundle: SAFETY_BUNDLE_HID, name: 'sibling', label: 'Sibling' };
+    const sibling = { _hid: fixtureHid(c.prefix, c.sibling), type: c.type, bundle: FIXTURE_BUNDLE_HID, name: 'sibling', label: 'Sibling' };
     return [
         '# Several documents in one file, as his keeps a view with its menus.',
         neighbour('menu').trimEnd(),
@@ -416,11 +416,11 @@ function sharedFileWithNamesake(c: DocTypeCase): string {
     ].join('\n');
 }
 
-const SHARED_FILE = `${SAFETY_BUNDLE}/shared/shared.yml`;
+const SHARED_FILE = `${FIXTURE_BUNDLE}/shared/shared.yml`;
 
 function docScenarios(c: DocTypeCase): Array<Scenario> {
     const hid = fixtureHid(c.prefix, c.doc);
-    const identity: IMigrationOperationParams = { name: 'probe', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
+    const identity: IMigrationOperationParams = { name: 'probe', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID };
     return [
         {
             title: 'create: every key, delivered hid and label',
@@ -428,7 +428,7 @@ function docScenarios(c: DocTypeCase): Array<Scenario> {
         },
         {
             title: 'create: minimal — no hid, no label, bundle looked up by name',
-            action: c.ensure, params: { name: 'probe', bundle: SAFETY_BUNDLE },
+            action: c.ensure, params: { name: 'probe', bundle: FIXTURE_BUNDLE },
         },
         {
             title: 'create: a delivered soft-deleted document',
@@ -466,7 +466,7 @@ function docScenarios(c: DocTypeCase): Array<Scenario> {
         {
             title: 'remove: bundle looked up by name',
             seed: { [ownFile(c)]: handWritten(c) },
-            action: c.remove, params: { name: 'probe', bundle: SAFETY_BUNDLE },
+            action: c.remove, params: { name: 'probe', bundle: FIXTURE_BUNDLE },
         },
         {
             title: c.removeUnlinks
@@ -490,7 +490,7 @@ function docScenarios(c: DocTypeCase): Array<Scenario> {
         },
         {
             title: 'create: bundleHid given, no bundle of that name on disk — no lookup, filed under the name',
-            action: c.ensure, params: { _hid: hid, name: 'probe', bundle: 'nowhere', bundleHid: SAFETY_BUNDLE_HID, label: 'Probe' },
+            action: c.ensure, params: { _hid: hid, name: 'probe', bundle: 'nowhere', bundleHid: FIXTURE_BUNDLE_HID, label: 'Probe' },
         },
         {
             title: 'update: a multi-document file where a same-named document of another bundle comes first — writeFile matches name + type and overwrites that namesake (defect)',
@@ -524,10 +524,10 @@ function docMatrix(c: DocTypeCase): MatrixSubject {
     const hid = fixtureHid(c.prefix, c.doc);
     return {
         ensure: c.ensure,
-        identity: { name: 'probe', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID },
+        identity: { name: 'probe', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID },
         create: { _hid: hid },
         file: ownFile(c),
-        document: (extra) => yaml.dump({ _hid: hid, type: c.type, bundle: SAFETY_BUNDLE_HID, name: 'probe', label: 'Probe', ...extra }),
+        document: (extra) => yaml.dump({ _hid: hid, type: c.type, bundle: FIXTURE_BUNDLE_HID, name: 'probe', label: 'Probe', ...extra }),
         keys: [...new Set(['label', ...Object.keys(c.full), 'deleted'])],
     };
 }
@@ -599,7 +599,7 @@ const SECOND_ENTITY = fixtureHid('Entity', 'secondEntity');
 const NOTE_FIELD = fixtureHid('Field__string', 'noteField');
 const WIDTH_FIELD = fixtureHid('Field__number', 'widthField');
 const FOREIGN_FIELD = fixtureHid('Field__string', 'foreignField');
-const PARCEL_FILE = `${SAFETY_BUNDLE}/entities/parcel.entity.yml`;
+const PARCEL_FILE = `${FIXTURE_BUNDLE}/entities/parcel.entity.yml`;
 const ENTITY_KEYS_FULL: Values = {
     description: 'A parcel on its way', disableTenantScope: false, disableVersionSnapshot: true, disableVersion: false,
     versionSquashWindowMinutes: 10, defaultMenu: MENU, defaultDisplay: DISPLAY, defaultReferenceLabel: '{{values.name}}',
@@ -612,7 +612,7 @@ function parcelHandWritten(fields: Record<string, string> = { width: WIDTH_FIELD
         '# The parcel entity, kept by hand.',
         'type: entity',
         `_hid: ${ENTITY}`,
-        `bundle: ${SAFETY_BUNDLE_HID}`,
+        `bundle: ${FIXTURE_BUNDLE_HID}`,
         'name: parcel',
         'label: Parcel # an inline comment',
         yaml.dump({ ...reversed, ...extra, fields }).trimEnd(),
@@ -622,11 +622,11 @@ function parcelHandWritten(fields: Record<string, string> = { width: WIDTH_FIELD
 }
 
 function widthFieldFile(): string {
-    return yaml.dump({ _hid: WIDTH_FIELD, type: 'field', fieldType: 'number', bundle: SAFETY_BUNDLE_HID, name: 'width', label: 'Width', defaultValue: 0 });
+    return yaml.dump({ _hid: WIDTH_FIELD, type: 'field', fieldType: 'number', bundle: FIXTURE_BUNDLE_HID, name: 'width', label: 'Width', defaultValue: 0 });
 }
 
 function entityScenarios(): Array<Scenario> {
-    const identity: IMigrationOperationParams = { name: 'parcel', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
+    const identity: IMigrationOperationParams = { name: 'parcel', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID };
     const seeded = { [PARCEL_FILE]: parcelHandWritten() };
     return [
         {
@@ -655,21 +655,21 @@ function entityScenarios(): Array<Scenario> {
         { title: 'createEntity: already there', seed: seeded, action: 'createEntity', params: { ...identity, label: 'Parcel' } },
         {
             title: 'createEntity: new entity',
-            action: 'createEntity', params: { _hid: SECOND_ENTITY, name: 'carrier', bundle: SAFETY_BUNDLE, label: 'Carrier', description: 'Who ships', defaultMenu: MENU },
+            action: 'createEntity', params: { _hid: SECOND_ENTITY, name: 'carrier', bundle: FIXTURE_BUNDLE, label: 'Carrier', description: 'Who ships', defaultMenu: MENU },
         },
         { title: 'removeEntity', seed: seeded, action: 'removeEntity', params: identity },
         { title: 'removeEntity: already absent', action: 'removeEntity', params: identity },
         {
             title: 'renameEntity',
             seed: seeded,
-            action: 'renameEntity', params: { bundle: SAFETY_BUNDLE, from: 'parcel', to: 'consignment', label: 'Consignment' },
+            action: 'renameEntity', params: { bundle: FIXTURE_BUNDLE, from: 'parcel', to: 'consignment', label: 'Consignment' },
         },
         {
             title: 'renameEntity: already renamed',
             seed: { [PARCEL_FILE]: parcelHandWritten().replace('name: parcel', 'name: consignment') },
-            action: 'renameEntity', params: { bundle: SAFETY_BUNDLE, from: 'parcel', to: 'consignment' },
+            action: 'renameEntity', params: { bundle: FIXTURE_BUNDLE, from: 'parcel', to: 'consignment' },
         },
-        { title: 'renameEntity: neither name exists', action: 'renameEntity', params: { bundle: SAFETY_BUNDLE, from: 'parcel', to: 'consignment' } },
+        { title: 'renameEntity: neither name exists', action: 'renameEntity', params: { bundle: FIXTURE_BUNDLE, from: 'parcel', to: 'consignment' } },
         {
             title: 'ensureEntity create: a long label — the dump folds a line over 80 characters',
             action: 'ensureEntity', params: { _hid: ENTITY, ...identity, label: LONG_TEXT },
@@ -690,10 +690,10 @@ function entityScenarios(): Array<Scenario> {
 function entityMatrix(): MatrixSubject {
     return {
         ensure: 'ensureEntity',
-        identity: { name: 'parcel', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID },
+        identity: { name: 'parcel', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID },
         create: { _hid: ENTITY },
         file: PARCEL_FILE,
-        document: (extra) => yaml.dump({ _hid: ENTITY, type: 'entity', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Probe', fields: {}, ...extra }),
+        document: (extra) => yaml.dump({ _hid: ENTITY, type: 'entity', bundle: FIXTURE_BUNDLE_HID, name: 'parcel', label: 'Probe', fields: {}, ...extra }),
         keys: ['label', ...Object.keys(ENTITY_KEYS_FULL), 'fields'],
     };
 }
@@ -701,13 +701,13 @@ function entityMatrix(): MatrixSubject {
 
 // ── field ─────────────────────────────────────────────────────────────
 
-const NOTE_FILE = `${SAFETY_BUNDLE}/fields/note.field.yml`;
+const NOTE_FILE = `${FIXTURE_BUNDLE}/fields/note.field.yml`;
 const NOTE_HAND_WRITTEN = [
     '# The note field, kept by hand.',
     'type: field',
     `_hid: ${NOTE_FIELD}`,
     'fieldType: string',
-    `bundle: ${SAFETY_BUNDLE_HID}`,
+    `bundle: ${FIXTURE_BUNDLE_HID}`,
     'name: note',
     'label: Note # an inline comment',
     'options:',
@@ -719,33 +719,33 @@ const NOTE_HAND_WRITTEN = [
 function fieldScenarios(): Array<Scenario> {
     const withParcel = (fields: Record<string, string>): TreeFiles => ({
         [PARCEL_FILE]: parcelHandWritten(fields),
-        [`${SAFETY_BUNDLE}/fields/width.field.yml`]: widthFieldFile(),
+        [`${FIXTURE_BUNDLE}/fields/width.field.yml`]: widthFieldFile(),
     });
-    const onParcel = { entity: 'parcel', bundle: SAFETY_BUNDLE };
+    const onParcel = { entity: 'parcel', bundle: FIXTURE_BUNDLE };
     return [
         {
             title: 'ensureField standalone create: passthrough keys, optional, default → defaultValue',
             action: 'ensureField',
-            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note', optional: true, default: 'n/a', options: { maxLength: 80 }, description: 'Free text' },
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, fieldType: 'string', label: 'Note', optional: true, default: 'n/a', options: { maxLength: 80 }, description: 'Free text' },
         },
         {
             title: 'ensureField standalone create from a migration file: the executor\'s _sourcePath stays out of the yml',
             // Older cores wrote this path into the yml, folded by js-yaml (`>-`). The golden shows it is gone.
-            sourcePath: `${SAFETY_BUNDLE}/migrations/0001__create-the-note-field-of-the-safety-net-bundle.migration.yml`,
+            sourcePath: `${FIXTURE_BUNDLE}/migrations/0001__create-the-note-field-of-the-safety-net-bundle.migration.yml`,
             action: 'ensureField',
-            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, fieldType: 'string', label: 'Note' },
         },
         {
             title: 'ensureField standalone update by hid: no label sent → the label falls back to the name',
             seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN },
             action: 'ensureField',
-            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', optional: false, description: 'Changed' },
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, fieldType: 'string', optional: false, description: 'Changed' },
         },
         {
             title: 'ensureField standalone: hid unknown, the name is taken by another field',
             seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN.replace(NOTE_FIELD, FOREIGN_FIELD) },
             action: 'ensureField',
-            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, fieldType: 'string', label: 'Note' },
         },
         {
             title: 'ensureField on an entity: creates the field file and docks it',
@@ -765,12 +765,12 @@ function fieldScenarios(): Array<Scenario> {
         {
             title: 'ensureFieldInEntity: docks an existing field by hid',
             seed: { ...withParcel({ width: WIDTH_FIELD }), [NOTE_FILE]: NOTE_HAND_WRITTEN },
-            action: 'ensureFieldInEntity', params: { ...onParcel, bundleHid: SAFETY_BUNDLE_HID, key: 'note', field: NOTE_FIELD },
+            action: 'ensureFieldInEntity', params: { ...onParcel, bundleHid: FIXTURE_BUNDLE_HID, key: 'note', field: NOTE_FIELD },
         },
         {
             title: 'ensureFieldInEntity: the field does not exist',
             seed: withParcel({ width: WIDTH_FIELD }),
-            action: 'ensureFieldInEntity', params: { ...onParcel, bundleHid: SAFETY_BUNDLE_HID, key: 'note', field: NOTE_FIELD },
+            action: 'ensureFieldInEntity', params: { ...onParcel, bundleHid: FIXTURE_BUNDLE_HID, key: 'note', field: NOTE_FIELD },
         },
         {
             title: 'addField',
@@ -790,14 +790,14 @@ function fieldScenarios(): Array<Scenario> {
         // update, addFieldToEntity) — each stays locked, so no generic writer can bring it back.
         {
             title: 'ensureField standalone update from a migration file: _sourcePath stays out of the yml',
-            sourcePath: `${SAFETY_BUNDLE}/migrations/0002__update-the-note-field-of-the-safety-net-bundle.migration.yml`,
+            sourcePath: `${FIXTURE_BUNDLE}/migrations/0002__update-the-note-field-of-the-safety-net-bundle.migration.yml`,
             seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN },
             action: 'ensureField',
-            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, fieldType: 'string', label: 'Note' },
         },
         {
             title: 'addField from a migration file: _sourcePath stays out of the new field yml',
-            sourcePath: `${SAFETY_BUNDLE}/migrations/0003__add-the-note-field-to-the-parcel-of-the-safety-bundle.migration.yml`,
+            sourcePath: `${FIXTURE_BUNDLE}/migrations/0003__add-the-note-field-to-the-parcel-of-the-safety-bundle.migration.yml`,
             seed: withParcel({ width: WIDTH_FIELD }),
             action: 'addField', params: { _hid: NOTE_FIELD, ...onParcel, name: 'note', fieldType: 'string', label: 'Note' },
         },
@@ -807,18 +807,18 @@ function fieldScenarios(): Array<Scenario> {
             title: 'ensureField standalone update of a yml that still carries an older core\'s _sourcePath: the update drops it',
             seed: { [NOTE_FILE]: `${NOTE_HAND_WRITTEN}_sourcePath: /elsewhere/migrations/0061__update-field-productcode.migration.yml\n` },
             action: 'ensureField',
-            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, fieldType: 'string', label: 'Note' },
         },
         {
             title: 'ensureField standalone create: a long description — the dump folds a line over 80 characters',
             action: 'ensureField',
-            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note', description: LONG_TEXT },
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, fieldType: 'string', label: 'Note', description: LONG_TEXT },
         },
         {
             title: 'ensureField standalone update: a multi-line description — the dump picks the block style',
             seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN },
             action: 'ensureField',
-            params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note', description: MULTI_LINE_TEXT },
+            params: { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, fieldType: 'string', label: 'Note', description: MULTI_LINE_TEXT },
         },
     ];
 }
@@ -826,10 +826,10 @@ function fieldScenarios(): Array<Scenario> {
 function fieldMatrix(): MatrixSubject {
     return {
         ensure: 'ensureField',
-        identity: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID, fieldType: 'string' },
+        identity: { _hid: NOTE_FIELD, name: 'note', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID, fieldType: 'string' },
         create: {},
         file: NOTE_FILE,
-        document: (extra) => yaml.dump({ _hid: NOTE_FIELD, type: 'field', fieldType: 'string', bundle: SAFETY_BUNDLE_HID, name: 'note', label: 'Probe', ...extra }),
+        document: (extra) => yaml.dump({ _hid: NOTE_FIELD, type: 'field', fieldType: 'string', bundle: FIXTURE_BUNDLE_HID, name: 'note', label: 'Probe', ...extra }),
         keys: ['label', 'optional', 'default', 'description', 'options'],
         storedKey: (key) => (key === 'default' ? 'defaultValue' : key),
     };
@@ -840,15 +840,15 @@ function fieldMatrix(): MatrixSubject {
 
 const TRANSLATION_DE = fixtureHid('Translation', 'translationDe');
 const TRANSLATION_EN = fixtureHid('Translation', 'translationEn');
-const DE_FILE = `${SAFETY_BUNDLE}/translation.${SAFETY_BUNDLE}.de.yml`;
-const EN_FILE = `${SAFETY_BUNDLE}/translation.${SAFETY_BUNDLE}.en.yml`;
+const DE_FILE = `${FIXTURE_BUNDLE}/translation.${FIXTURE_BUNDLE}.de.yml`;
+const EN_FILE = `${FIXTURE_BUNDLE}/translation.${FIXTURE_BUNDLE}.en.yml`;
 
 function translationFile(hid: string, language: string, strings: Record<string, string>): string {
     return [
         `# ${language} strings of the safety bundle, kept by hand.`,
         `_hid: ${hid}`,
         'type: translation',
-        `bundle: ${SAFETY_BUNDLE_HID}`,
+        `bundle: ${FIXTURE_BUNDLE_HID}`,
         `language: ${language}`,
         yaml.dump({ strings }).trimEnd(),
         '',
@@ -856,7 +856,7 @@ function translationFile(hid: string, language: string, strings: Record<string, 
 }
 
 function translationScenarios(): Array<Scenario> {
-    const identity = { bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
+    const identity = { bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID };
     const shipped = { Parcel: 'Paket', Carrier: 'Spediteur' };
     const seeded = { [DE_FILE]: translationFile(TRANSLATION_DE, 'de', { Parcel: 'Packerl', Own: 'Eigenes' }) };
     return [
@@ -966,7 +966,7 @@ function everyScenario(): Array<Scenario> {
 }
 
 /** The migration file the `_sourcePath` sweep runs every scenario from that names none of its own. */
-const SWEEP_MIGRATION_FILE = `${SAFETY_BUNDLE}/migrations/0004__the-sweep-of-every-writer.migration.yml`;
+const SWEEP_MIGRATION_FILE = `${FIXTURE_BUNDLE}/migrations/0004__the-sweep-of-every-writer.migration.yml`;
 
 /** Every scenario, run from a migration file, that leaves a `_sourcePath` key in a yml. */
 async function sourcePathLeaks(scenarios: Array<Scenario>): Promise<Array<string>> {

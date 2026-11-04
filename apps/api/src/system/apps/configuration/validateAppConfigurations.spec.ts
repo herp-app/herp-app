@@ -2,7 +2,7 @@ import { jest } from '@jest/globals';
 import type { IAppInstallationData, IConfigTypeInfo, IValues } from 'herp-types';
 import { CONFIG_TYPES, hidPattern } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
-import { fixtureHid } from '../../../../test/configSafetyNet/configTree.js';
+import { fixtureHid } from '../../../../test/configTree/configTree.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';

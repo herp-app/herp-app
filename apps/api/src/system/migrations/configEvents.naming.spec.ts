@@ -1,7 +1,7 @@
 import _ from 'lodash';
 import { CONFIG_TYPES } from 'herp-types';
 import type { IMigrationOperation } from 'herp-types';
-import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { fixtureHid } from '../../../test/configTree/configTree.js';
 import { everyRowProbe, rowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configEvents, type IConfigEvent } from './configEvents.js';

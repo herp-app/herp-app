@@ -1,5 +1,5 @@
 import type { IConfigTypeInfo, IMigrationOperation } from 'herp-types';
-import { SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_HID, fixtureHid } from '../../../test/configTree/configTree.js';
 import { rowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType, type ConfigLifecycle, type IConfigTypeDescriptor } from '../configTypes/defineConfigType.js';
@@ -20,10 +20,10 @@ import { counterConfigType } from '../counters/counter.configType.js';
  * the place of its built-in inside its test, and `resetForTests` restores them.
  */
 
-const B = SAFETY_BUNDLE_HID;
+const B = FIXTURE_BUNDLE_HID;
 type Config = Record<string, unknown>;
 
-const BUNDLE: Config = { _hid: B, type: 'bundle', name: SAFETY_BUNDLE, label: 'Safety net' };
+const BUNDLE: Config = { _hid: B, type: 'bundle', name: FIXTURE_BUNDLE, label: 'Safety net' };
 const VIEW: Config = { _hid: fixtureHid('View', 'viewDoc'), type: 'view', bundle: B, name: 'parcels', label: 'Parcels' };
 const MENU: Config = { _hid: fixtureHid('Menu', 'menuDoc'), type: 'menu', bundle: B, name: 'parcels', label: 'Parcels', action: { link: VIEW._hid } };
 const WORKFLOW: Config = { _hid: fixtureHid('Workflow', 'workflow'), type: 'workflow', bundle: B, name: 'notify', label: 'Notify' };
@@ -31,7 +31,7 @@ const TRANSLATION: Config = { _hid: fixtureHid('Translation', 'translationDe'), 
 const COUNTER: Config = { _hid: fixtureHid('Counter', 'counter'), type: 'counter', bundle: B, name: 'parcelNumber', label: 'Parcel number', period: 'year' };
 const APP: Config = { _hid: fixtureHid('App', 'app'), type: 'app', bundle: B, name: 'safety.app', label: 'Safety app' };
 const APP_INSTANCE: Config = { _hid: fixtureHid('AppInstance', 'appInstance'), type: 'appInstance', bundle: B, name: 'safety.app', host: 'localhost' };
-/** A type of no CONFIG_TYPES row (the unknown type of the safety net): a capture knows it through its probe alone. */
+/** A type with no CONFIG_TYPES row. It is the unknown type of the config specs. A capture knows it only through its probe. */
 const GIZMO: Config = { _hid: 'Gizmo.6ae0c0581091ca8648c09940', type: 'gizmo', bundle: B, name: 'probe', label: 'Probe' };
 const GIZMO_INFO: IConfigTypeInfo = {
     type: 'gizmo', prefix: 'Gizmo', folder: { root: 'system/gizmos' }, migration: false, linkable: false, capture: 'never', liveRefresh: [],
@@ -39,7 +39,7 @@ const GIZMO_INFO: IConfigTypeInfo = {
 
 /** The bundle with a view, a menu, a workflow and a translation, and `extra` after them. */
 const documents = (...extra: Array<Config>): Array<Config> => [BUNDLE, VIEW, MENU, WORKFLOW, TRANSLATION, ...extra];
-const capture = (configs: Array<Config>): Array<IMigrationOperation> => bundleToEnsureOperations(configs, SAFETY_BUNDLE, B);
+const capture = (configs: Array<Config>): Array<IMigrationOperation> => bundleToEnsureOperations(configs, FIXTURE_BUNDLE, B);
 const actionsOf = (configs: Array<Config>): Array<string> => capture(configs).map((operation) => operation.action);
 
 /** The built-in types with each probe in place of the built-in of its type, or after them for a type of no row. */
@@ -79,9 +79,9 @@ describe('bundleToEnsureOperations takes what it emits and skips from ConfigType
 
         registry.resetForTests();
         expect(registry.get('counter')).toBe(counterConfigType);
-        const filed = { bundle: SAFETY_BUNDLE, bundleHid: B };
+        const filed = { bundle: FIXTURE_BUNDLE, bundleHid: B };
         const without = [
-            { action: 'ensureBundle', params: { _hid: B, name: SAFETY_BUNDLE, label: 'Safety net', ...filed } },
+            { action: 'ensureBundle', params: { _hid: B, name: FIXTURE_BUNDLE, label: 'Safety net', ...filed } },
             { action: 'ensureView', params: { _hid: VIEW._hid, name: 'parcels', label: 'Parcels', ...filed } },
             { action: 'ensureMenu', params: { _hid: MENU._hid, name: 'parcels', label: 'Parcels', action: { link: VIEW._hid }, ...filed } },
             { action: 'ensureWorkflow', params: { _hid: WORKFLOW._hid, name: 'notify', label: 'Notify', ...filed } },
@@ -95,11 +95,11 @@ describe('bundleToEnsureOperations takes what it emits and skips from ConfigType
         ]);
         const counter = operations.find((operation) => operation.action === 'ensureCounter');
         expect(counter?.params).toStrictEqual({
-            _hid: COUNTER._hid, name: 'parcelNumber', label: 'Parcel number', period: 'year', bundle: SAFETY_BUNDLE, bundleHid: B,
+            _hid: COUNTER._hid, name: 'parcelNumber', label: 'Parcel number', period: 'year', bundle: FIXTURE_BUNDLE, bundleHid: B,
         });
         expect(operations.filter((operation) => operation !== counter)).toEqual(without);
         expect(configEvents(counter as IMigrationOperation)).toEqual([
-            { source: ['counter', SAFETY_BUNDLE, 'parcelNumber', COUNTER._hid], action: 'update', hid: COUNTER._hid },
+            { source: ['counter', FIXTURE_BUNDLE, 'parcelNumber', COUNTER._hid], action: 'update', hid: COUNTER._hid },
         ]);
 
         // Asked on every capture: without the descriptor the counter fails loud again.

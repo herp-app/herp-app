@@ -7,7 +7,7 @@ import _ from 'lodash';
 import { CONFIG_TYPES } from 'herp-types';
 import type { ConfigTypeName, IMigrationOperationParams, MigrationAction } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
-import { ConfigTree, SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid, type FixtureHexName } from '../../../../test/configSafetyNet/configTree.js';
+import { ConfigTree, FIXTURE_BUNDLE, FIXTURE_BUNDLE_HID, fixtureHid, type FixtureHexName } from '../../../../test/configTree/configTree.js';
 import type { IAssetType } from '../../assetTypes/AssetType.js';
 import AssetTypeService from '../../assetTypes/AssetTypeService.js';
 import type { IBundle } from '../../bundles/Bundle.js';
@@ -233,10 +233,10 @@ function docProbe(type: ConfigTypeName, doc: FixtureHexName, probe: Omit<IKeyPro
     const { prefix, folder } = configTypeInfo(type);
     const hid = fixtureHid(prefix, doc);
     return {
-        identity: { name: 'probe', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID },
+        identity: { name: 'probe', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID },
         create: { _hid: hid },
-        file: Path.posix.join(SAFETY_BUNDLE, 'bundle' in folder ? folder.bundle : '', `probe.${type}.yml`),
-        document: (extra) => yaml.dump({ _hid: hid, type, bundle: SAFETY_BUNDLE_HID, name: 'probe', label: 'Probe', ...extra }),
+        file: Path.posix.join(FIXTURE_BUNDLE, 'bundle' in folder ? folder.bundle : '', `probe.${type}.yml`),
+        document: (extra) => yaml.dump({ _hid: hid, type, bundle: FIXTURE_BUNDLE_HID, name: 'probe', label: 'Probe', ...extra }),
         ...probe,
     };
 }
@@ -476,11 +476,11 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
         },
     },
     entity: {
-        identity: { name: 'parcel', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID },
+        identity: { name: 'parcel', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID },
         create: { _hid: fixtureHid('Entity', 'entity') },
-        file: `${SAFETY_BUNDLE}/entities/parcel.entity.yml`,
+        file: `${FIXTURE_BUNDLE}/entities/parcel.entity.yml`,
         document: (extra) => yaml.dump({
-            _hid: fixtureHid('Entity', 'entity'), type: 'entity', bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel', fields: {}, ...extra,
+            _hid: fixtureHid('Entity', 'entity'), type: 'entity', bundle: FIXTURE_BUNDLE_HID, name: 'parcel', label: 'Parcel', fields: {}, ...extra,
         }),
         schemaOnly: { fields: 'deliberate: the map is rebuilt additively by ensureField and ensureFieldInEntity, never written wholesale (ENTITY_KEYS)' },
         hookKeys: ENTITY_KEYS,
@@ -501,11 +501,11 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
         },
     },
     field: {
-        identity: { _hid: fixtureHid('Field__string', 'noteField'), name: 'note', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID, fieldType: 'string' },
+        identity: { _hid: fixtureHid('Field__string', 'noteField'), name: 'note', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID, fieldType: 'string' },
         create: {},
-        file: `${SAFETY_BUNDLE}/fields/note.field.yml`,
+        file: `${FIXTURE_BUNDLE}/fields/note.field.yml`,
         document: (extra) => yaml.dump({
-            _hid: fixtureHid('Field__string', 'noteField'), type: 'field', fieldType: 'string', bundle: SAFETY_BUNDLE_HID, name: 'note', label: 'Note', ...extra,
+            _hid: fixtureHid('Field__string', 'noteField'), type: 'field', fieldType: 'string', bundle: FIXTURE_BUNDLE_HID, name: 'note', label: 'Note', ...extra,
         }),
         // A prefix family has no schema of its own, and a member's holds no fields, only its Joi keys:
         // those of the string field stand for what every member shares.
@@ -540,11 +540,11 @@ const KEY_PROBES: Record<string, IKeyProbe> = {
         },
     },
     translation: {
-        identity: { bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID, language: 'de' },
+        identity: { bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID, language: 'de' },
         create: { _hid: fixtureHid('Translation', 'translationDe') },
-        file: `${SAFETY_BUNDLE}/translation.${SAFETY_BUNDLE}.de.yml`,
+        file: `${FIXTURE_BUNDLE}/translation.${FIXTURE_BUNDLE}.de.yml`,
         document: (extra) => yaml.dump({
-            _hid: fixtureHid('Translation', 'translationDe'), type: 'translation', bundle: SAFETY_BUNDLE_HID, language: 'de', strings: {}, ...extra,
+            _hid: fixtureHid('Translation', 'translationDe'), type: 'translation', bundle: FIXTURE_BUNDLE_HID, language: 'de', strings: {}, ...extra,
         }),
         descriptorOnly: { strings: 'merged by ensureTranslation; TranslationSchema validates strings outside its fields (Joi pattern)' },
         designer: { kind: 'none', why: 'delivered as yml or by an app; TranslationService offers no save' },
@@ -1107,14 +1107,14 @@ const HID_OBJECT = { toString: (): string => 'Menu.probe' };
  */
 function referenceDifferences(descriptor: IConfigTypeDescriptor, probe: IKeyProbe, fields: Record<string, ISchemaField> = schemaFieldsOf(descriptor)): Array<string> {
     const rules = persistenceOf(descriptor).keys.filter((rule) => rule.param !== false);
-    const values: IValues = { _hid: 'hid', name: 'probe', bundle: SAFETY_BUNDLE_HID, label: 'Probe' };
+    const values: IValues = { _hid: 'hid', name: 'probe', bundle: FIXTURE_BUNDLE_HID, label: 'Probe' };
     const expected = new Map<string, unknown>();
     for (const rule of rules) {
         const asked = referenceRuleOf(fields[rule.key]);
         values[rule.key] = asked === 'each' || rule.reference === 'each' ? [HID_OBJECT] : HID_OBJECT;
         expected.set(rule.key, asked === 'each' ? [String(HID_OBJECT)] : asked ? String(HID_OBJECT) : values[rule.key]);
     }
-    const params = configParams(descriptor, values, SAFETY_BUNDLE);
+    const params = configParams(descriptor, values, FIXTURE_BUNDLE);
     const found = rules.map((rule) => rule.key).filter((key) => !_.isEqual(params[key], expected.get(key)));
     return unnamedDifferences(found, probe.notReference, (key) => {
         const asked = referenceRuleOf(fields[key]);
