@@ -29,8 +29,8 @@ import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
  * and matrices run through ConfigMigrationAdapter.run and the generic operations and must render
  * the same goldens (B2a). Counter (BQ3) has no legacy writer: `counter.golden.txt` locks what its
  * built-in descriptor writes through the generic operations since it became a migration type.
- * Translation is built in through hooks into its legacy functions: its golden renders the same
- * through them and, with the registry emptied, through the adapter's methods.
+ * Translation and Bundle are built in through hooks into their legacy functions: their goldens render
+ * the same through them and, with the registry emptied, through the adapter's methods.
  * Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
  */
 
@@ -907,6 +907,17 @@ function translationScenarios(): Array<Scenario> {
 }
 
 
+/** What `bundle.golden.txt` holds: every bundle scenario, then its matrix, through the production dispatch. */
+async function renderBundleGolden(): Promise<string> {
+    const sections = [
+        header('bundle migration writers (ensureBundle, removeBundle, changeKind)'),
+        ...await renderScenarios(bundleScenarios()),
+        await renderMatrix(bundleMatrix()),
+    ];
+    return sections.join('\n\n');
+}
+
+
 /** What `translation.golden.txt` holds: every translation scenario through the production dispatch. */
 async function renderTranslationGolden(): Promise<string> {
     const sections = [
@@ -982,12 +993,37 @@ describe('config migration writers — golden characterization (BC registry step
 
 
     it('bundle: ensureBundle / removeBundle / changeKind', async () => {
-        const sections = [
-            header('bundle migration writers (ensureBundle, removeBundle, changeKind)'),
-            ...await renderScenarios(bundleScenarios()),
-            await renderMatrix(bundleMatrix()),
-        ];
-        expectGolden(import.meta.url, 'bundle.golden.txt', sections.join('\n\n'));
+        expectGolden(import.meta.url, 'bundle.golden.txt', await renderBundleGolden());
+    });
+
+
+    // The built-in descriptor hooks the legacy functions: the dispatch reaches them through
+    // ConfigMigrationAdapter.run, never through the methods named like the actions, which render the
+    // same golden when the registry is emptied.
+    it('bundle: through the descriptor\'s hooks and, with the registry emptied, through the adapter\'s methods, the same golden', async () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        const methods: MigrationActionMethods = ConfigMigrationAdapter.prototype;
+        const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
+        const ensureByName = jest.spyOn(methods, 'ensureBundle');
+        const removeByName = jest.spyOn(methods, 'removeBundle');
+        try {
+            expectSameAsGolden(import.meta.url, 'bundle.golden.txt', await renderBundleGolden());
+            expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual(['ensureBundle', 'removeBundle']);
+            expect(ensureByName).not.toHaveBeenCalled();
+            expect(removeByName).not.toHaveBeenCalled();
+
+            run.mockClear();
+            registry.resetForTests([]);
+            expectSameAsGolden(import.meta.url, 'bundle.golden.txt', await renderBundleGolden());
+            expect(run).not.toHaveBeenCalled();
+            expect(ensureByName).toHaveBeenCalled();
+            expect(removeByName).toHaveBeenCalled();
+        } finally {
+            registry.resetForTests();
+            run.mockRestore();
+            ensureByName.mockRestore();
+            removeByName.mockRestore();
+        }
     });
 
 

@@ -13,8 +13,9 @@ import { configEvents } from './configEventSource.js';
  * it announced before; probes named otherwise show that the registry is asked, ahead of the legacy
  * table, and that a field inside an entity, a bundle and a rename keep their own naming; the built-in
  * counter (Q3, BQ3), which no legacy table knows, by its name; the built-in translation by its
- * language, as the legacy table names it with the registry emptied. Probes are registered inside a
- * test and removed again with `resetForTests`.
+ * language, as the legacy table names it with the registry emptied; the built-in bundle by its own
+ * branch, whichever way it is registered. Probes are registered inside a test and removed again with
+ * `resetForTests`.
  */
 
 const operation = (action: string, params: Record<string, unknown>): IMigrationOperation => ({ action, params } as IMigrationOperation);
@@ -99,9 +100,15 @@ describe('configEvents asks ConfigTypeRegistry first (B2c)', () => {
         const params = PARAMS[0];
         const operations = ['ensureField', 'ensureFieldInEntity', 'addField', 'removeField', 'renameField', 'setDefault', 'ensureBundle', 'renameEntity']
             .map((action) => operation(action, params));
+        registry.resetForTests([]);
         const unregistered = operations.map((op) => configEvents(op));
 
         registry.resetForTests((['field', 'entity', 'bundle'] as const).map((type) => rowProbe(type, 'language')));
+        expect(operations.map((op) => configEvents(op))).toEqual(unregistered);
+
+        // The built-in bundle says the same.
+        registry.resetForTests();
+        expect(registry.operationFor('ensureBundle')?.descriptor.type).toBe('bundle');
         expect(operations.map((op) => configEvents(op))).toEqual(unregistered);
     });
 });

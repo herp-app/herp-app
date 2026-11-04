@@ -8,6 +8,7 @@ import TimelineSchema from '../timelines/TimelineSchema.js';
 import TranslationSchema from '../translations/TranslationSchema.js';
 import ListSchema from '../lists/ListSchema.js';
 import AppSchema from '../apps/model/AppSchema.js';
+import BundleSchema from '../bundles/BundleSchema.js';
 import { layoutEmbeddedDescriptor, timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
@@ -28,8 +29,10 @@ import { workflowConfigType } from '../workflows/workflow.configType.js';
 import { translationConfigType } from '../translations/translation.configType.js';
 import { listConfigType } from '../lists/list.configType.js';
 import { appConfigType } from '../apps/model/app.configType.js';
+import { bundleConfigType } from '../bundles/bundle.configType.js';
 import AppService from '../apps/AppService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
+import BundleService from '../bundles/BundleService.js';
 import CounterService from '../counters/CounterService.js';
 import DashboardService from '../dashboards/DashboardService.js';
 import DisplayService from '../displays/DisplayService.js';
@@ -53,7 +56,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List and App; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List, App and Bundle; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c; a list of hid references item by item, as the form and
@@ -117,12 +120,12 @@ describe('ConfigTypeRegistry', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
-            workflowConfigType, translationConfigType, listConfigType, appConfigType,
+            workflowConfigType, translationConfigType, listConfigType, appConfigType, bundleConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
-            workflowConfigType, translationConfigType, listConfigType, appConfigType,
+            workflowConfigType, translationConfigType, listConfigType, appConfigType, bundleConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
@@ -131,7 +134,7 @@ describe('ConfigTypeRegistry', () => {
             'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard', 'ensurePersona', 'removePersona',
             'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay', 'ensureForm', 'removeForm', 'ensureLayout', 'removeLayout',
             'ensureAssetType', 'removeAssetType', 'ensureFieldWidgetType', 'removeFieldWidgetType', 'ensureWorkflow', 'removeWorkflow',
-            'ensureTranslation', 'removeTranslation',
+            'ensureTranslation', 'removeTranslation', 'ensureBundle', 'removeBundle',
         ]);
         expect(registry.captureEntries()).toEqual([
             { type: 'fieldWidgetType', action: 'ensureFieldWidgetType', order: 10 },
@@ -821,6 +824,51 @@ describe('ConfigTypeRegistry', () => {
             expect(reloadSlots().map((slot) => slot.slot)).not.toContain('app');
         } finally {
             lookup.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: Bundle, found by its name alone and written through hooks, resolvable and cached, emitted by a capture step of its own, reloaded in its own slot', async () => {
+        const MISSING = `Bundle.${HEX.replace('6', '7')}`;
+        expect(registry.get('bundle')).toBe(bundleConfigType);
+        expect(registry.byPrefix(`Bundle.${HEX}`)).toBe(bundleConfigType);
+        expect(registry.byPrefixIgnoringCase(`bundle.${HEX}`)).toBe(bundleConfigType);
+        expect(registry.operationFor('ensureBundle')).toEqual({ descriptor: bundleConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeBundle')).toEqual({ descriptor: bundleConfigType, verb: 'remove' });
+        expect(bundleConfigType).toMatchObject({
+            type: 'bundle', prefix: 'Bundle', linkable: true, cache: true, capture: 'special', resolverNoun: 'bundle',
+            lifecycle: { slot: 'bundle' },
+            persistence: {
+                kind: 'migration', identity: ['name'], writeIdentifiers: ['_hid', 'type'],
+                keys: [{ key: 'description' }, { key: 'icon' }, { key: 'color' }], remove: 'unlink', changeKind: 'keys',
+            },
+        });
+        expect(await bundleConfigType.schema()).toBe(BundleSchema);
+        expect(registry.nameParamOf('bundle')).toBe('name');
+        expect(registry.isNamedGlobally('bundle')).toBe(false);
+        // Neither placed among the document types nor skipped: the capture's first step emits it.
+        expect(registry.captureEntries().map(({ type }) => type)).not.toContain('bundle');
+        expect(registry.notCapturedTypes().has('bundle')).toBe(false);
+        // Resolvable and cached, as its former switch case: its owner answers.
+        expect(registry.linkableOf(`Bundle.${HEX}`)).toBe(true);
+        expect(registry.cacheOf(`Bundle.${HEX}`)).toBe(true);
+        const bundle = { _hid: `Bundle.${HEX}` } as unknown as ReturnType<BundleService['getBundleById']>;
+        const lookup = jest.spyOn(BundleService.getInstance(), 'getBundleById').mockImplementation((hid) => (hid === `Bundle.${HEX}` ? bundle : undefined));
+        const reload = jest.spyOn(BundleService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(`Bundle.${HEX}`)).toBe(bundle);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Bundle.${HEX}`, MISSING]);
+            // Its slot reloads through the service, not the legacy step.
+            const legacyBundles = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'bundles' ? legacyBundles : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'bundles')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyBundles).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
         }
     });
 

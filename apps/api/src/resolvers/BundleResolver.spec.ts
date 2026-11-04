@@ -16,6 +16,13 @@ import User from "../system/user/User.js";
 import BundleResolver from "./BundleResolver.js";
 import contentSystemConfiguration from "../system/content/ContentSystemConfigurations.js";
 import FieldService from "../system/fields/FieldService.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file BundleResolver: reading, creating and updating bundles under the permissions of the user.
+ * Bundle is a registered config type, so SchemaService answers it only once the registry has loaded
+ * its schema classes.
+ */
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => {
@@ -59,7 +66,7 @@ describe("Test BundleResolver", () => {
     const socketServiceGetNamespaceMock = jest.spyOn(SocketService.getInstance(), "getNamespace");
     socketServiceGetNamespaceMock.mockImplementation(() => ({
         sendEvent: jest.fn(),
-    } as any));
+    } as unknown as ReturnType<SocketService["getNamespace"]>));
 
    let user: User;
 
@@ -67,6 +74,7 @@ describe("Test BundleResolver", () => {
         contentSystemConfiguration();
         configurationServiceMock.mockResolvedValueOnce([]);
         await FieldService.getInstance().init();
+        await ConfigTypeRegistry.getInstance().loadRuntime();
         await BundleService.getInstance().init();
 
         user = new User({

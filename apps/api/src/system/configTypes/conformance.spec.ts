@@ -1,7 +1,7 @@
 import { jest } from '@jest/globals';
 import { hidType } from 'herp-types';
 import TestSetup from '../../../test/TestSetup.js';
-import { SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
 import { resolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
 import type { IValues } from '../fields/BaseCollection.js';
@@ -22,7 +22,7 @@ import type { IConfigTypeDescriptor } from './defineConfigType.js';
  * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
  * built-in Timeline ("server" since B3b), AppInstance ("server" since B8a), AppSettings ("server";
  * both with a hid derived from their app's), View, Menu, LayoutEmbedded, Dashboard, Persona,
- * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow and App (all linkable true, handed out by `resolve`) resolve their fixtures;
+ * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App and Bundle (all linkable true, handed out by `resolve`) resolve their fixtures;
  * the built-in Counter, Translation and List (linkable false) need none.
  */
 
@@ -101,6 +101,10 @@ const RESOLVABLE_FIXTURES: Record<string, IValues> = {
     app: {
         _hid: fixtureHid('App', 'app'), type: 'app', bundle: SAFETY_BUNDLE_HID, name: 'safety.app', label: 'Safety app',
         version: '1.0.0', host: 'safety-app', port: 6100, managed: true, alias: 'safety-app',
+    },
+    // A bundle has no bundle above it: its document carries no `bundle` key.
+    bundle: {
+        _hid: SAFETY_BUNDLE_HID, type: 'bundle', name: SAFETY_BUNDLE, label: 'Safety net', description: 'The parcels', icon: 'shield',
     },
 };
 
@@ -183,13 +187,13 @@ describe('config type conformance — resolution of every registered type (desig
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
         // Timeline is resolvable since B3b, AppInstance since B8a, and AppSettings (all "server", uncached), View,
-        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow and App (linkable and cached, as their former switch cases): checked against their fixture documents.
+        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App and Bundle (linkable and cached, as their former switch cases): checked against their fixture documents.
         expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
             .toEqual([
                 ['timeline', 'server', false], ['appInstance', 'server', false], ['appSettings', 'server', false], ['view', true, true], ['menu', true, true],
                 ['layoutEmbedded', true, true], ['dashboard', true, true], ['persona', true, true], ['fieldWidget', true, true],
                 ['display', true, true], ['form', true, true], ['layout', true, true], ['assetType', true, true], ['fieldWidgetType', true, true], ['workflow', true, true],
-                ['app', true, true],
+                ['app', true, true], ['bundle', true, true],
             ]);
         expect(registry.list().filter((descriptor) => descriptor.linkable === false).map((descriptor) => descriptor.type)).toEqual(['counter', 'translation', 'list']);
         for (const descriptor of registry.list()) {

@@ -73,7 +73,9 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * settings documents like the instance's, and with the registry emptied both fail loud. The built-in
  * List changes nothing, and has no writer: its slot is never reloaded, and a list still makes the
  * capture throw. The built-in App changes nothing either: its slot is never reloaded, and a capture
- * skips the app registration through its descriptor as it does through the legacy skip list.
+ * skips the app registration through its descriptor as it does through the legacy skip list. The
+ * built-in Bundle reloads through its runtime at its own place, and the capture's first step still
+ * emits it.
  */
 
 const SPEC_DIR = Path.dirname(fileURLToPath(import.meta.url));
@@ -371,10 +373,11 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     // Nor does App: its slot is never reloaded, and the fixture holds no app.
     // The built-in View, Menu, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow and Translation reload through their runtimes at their own places too, and are shipped at their positions.
     // The built-in LayoutEmbedded has no slot of its own: the layouts' slot reloads it, and it is shipped at its position.
-    it('the built-in types: the same reloads in the same order, the widget types, the field widgets, the menus, the personas, the timelines, the workflows, the translations, the forms, the displays, the dashboards, the asset types, the layouts and the views through their runtimes, and the same capture (B3a, BQ3, B8a)', async () => {
+    // The built-in Bundle reloads through its runtime at its own place too, and the capture's first step still emits it.
+    it('the built-in types: the same reloads in the same order, the widget types, the field widgets, the bundles, the menus, the personas, the timelines, the workflows, the translations, the forms, the displays, the dashboards, the asset types, the layouts and the views through their runtimes, and the same capture (B3a, BQ3, B8a)', async () => {
         const registry = ConfigTypeRegistry.getInstance();
         expect(registry.list().map((descriptor) => descriptor.type)).toEqual([
-            'timeline', 'counter', 'appInstance', 'appSettings', 'view', 'menu', 'layoutEmbedded', 'dashboard', 'persona', 'fieldWidget', 'display', 'form', 'layout', 'assetType', 'fieldWidgetType', 'workflow', 'translation', 'list', 'app',
+            'timeline', 'counter', 'appInstance', 'appSettings', 'view', 'menu', 'layoutEmbedded', 'dashboard', 'persona', 'fieldWidget', 'display', 'form', 'layout', 'assetType', 'fieldWidgetType', 'workflow', 'translation', 'list', 'app', 'bundle',
         ]);
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
         spies.push(runtimeOf);
@@ -397,7 +400,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
             expect(calls).toEqual(legacyCalls);
             expect(calls).toEqual(expectedReloads());
-            expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['fieldWidgetType', 'fieldWidget', 'menu', 'persona', 'timeline', 'workflow', 'translation', 'form', 'display', 'dashboard', 'assetType', 'layout', 'view']);
+            expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['fieldWidgetType', 'fieldWidget', 'bundle', 'menu', 'persona', 'timeline', 'workflow', 'translation', 'form', 'display', 'dashboard', 'assetType', 'layout', 'view']);
             expect(JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2)).toBe(legacyCapture);
             expectSameAsGolden(import.meta.url, 'capture.golden.json', legacyCapture);
         } finally {
