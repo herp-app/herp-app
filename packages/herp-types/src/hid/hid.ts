@@ -20,8 +20,7 @@
  * `Hid<T>` via `asHid` at trust boundaries (yml load, schema-validated
  * input, etc.).
  *
- * Replaces the role `ReferenceValue<T>` had before the
- * REFERENCE_VALUE_REFACTOR (see notes/REFERENCE_VALUE_REFACTOR_PLAN.md).
+ * It takes over the role of the old `ReferenceValue<T>` class.
  * Lazy resolution now lives on `Resolver.resolve(type, hid)` /
  * `BaseCollection.resolve(path)`, separated from the stored value shape.
  */

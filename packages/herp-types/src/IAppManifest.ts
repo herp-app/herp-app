@@ -130,8 +130,8 @@ export interface IAppManifest {
     /** The bundle this app owns and installs into. */
     bundle: string;
     /**
-     * App identity. Authored today; will become optional and be minted by the core at first
-     * registration in a later H1 step.
+     * App identity. The app author writes it today. Later it may become optional, and the core
+     * would then mint it at the first registration.
      */
     hid: HerpId;
     /**
@@ -157,8 +157,8 @@ export interface IAppManifest {
     /** Configurations delivered at install (unchanged wire shape). */
     configurations?: IAppInstallationData["configurations"];
     /**
-     * Ensure migrations the app ships. Hand-authored for now; generated from the app's
-     * config by the capture tool in a later step. Applied via MigrationService at install.
+     * Ensure migrations the app ships, written by hand. They are merged with the ones in the
+     * migrations folder. Applied via MigrationService at install.
      */
     migrations?: IAppInstallationData["migrations"];
     /**
@@ -169,7 +169,7 @@ export interface IAppManifest {
      * assembles its manifest programmatically should not have to write files to say something.
      */
     releases?: IAppInstallationData["releases"];
-    /** Declared outbound destinations. Declaration only — not enforced until H2. */
+    /** Declared outbound destinations. Only declared for now, not enforced yet. */
     egress?: Array<string>;
     /**
      * Ports the app needs reachable from outside the core's network. Asking, not taking: the

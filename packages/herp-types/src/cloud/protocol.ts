@@ -7,7 +7,7 @@
  * constants and pure functions only, and no Node API.
  *
  * Paying customers are `account`s here. A herp tenant is one opaque request header that the cloud
- * passes on unread, and appears nowhere else (plan §2).
+ * passes on unread, and appears nowhere else.
  */
 
 /**
@@ -18,7 +18,7 @@
  */
 export const CLOUD_PROTOCOL_VERSION = 1;
 
-/** Limits of the envelope transport (plan §10.3, stage 1). The relay and the core both enforce them. */
+/** Limits of the envelope transport. The relay and the core both enforce them. */
 export const CLOUD_TUNNEL_LIMITS = {
     /**
      * Body bytes, request and response alike; for the JSON form on HTTP, the decoded bytes. A request
@@ -66,7 +66,7 @@ export const CLOUD_TUNNEL_BYTE_BUDGETS = {
     coreOutbound: { capacityBytes: 32 * 1024 * 1024, refillBytesPerSecond: 12 * 1024 * 1024 },
 } as const;
 
-/** Liveness above socket.io's own ping (plan §12.2). */
+/** Liveness above socket.io's own ping. */
 export const CLOUD_TUNNEL_TIMING = {
     /**
      * How often the core sends `heartbeat`. The relay notes the core's drift and answers with its
@@ -80,7 +80,7 @@ export const CLOUD_TUNNEL_TIMING = {
 
 /**
  * The `Host` of every request the tunnel injects, with an explicit port. Fixed, so that a signature
- * computed outside the instance (a central app's App-Key request, plan §8.5) signs the same `host`
+ * computed outside the instance (a central app's App-Key request) signs the same `host`
  * line fastify-api-key rebuilds from the injected request. herp-connect signs `host: <host>:<port>`,
  * so a cloud transport configured with host `https://tunnel.herp-cloud.invalid` and port 443 signs
  * this exact line without a change to its signer; a WHATWG URL keeps the port for `http`, and inject

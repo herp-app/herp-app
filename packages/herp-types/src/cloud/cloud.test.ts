@@ -32,6 +32,11 @@ import {
 } from './index.js';
 import type { CloudSocketNoticeCode } from './index.js';
 
+/**
+ * @file Tests of the herp Cloud wire protocol: its readers and guards, its limits and constants, and
+ * the rules of the protocol folder (no tenant names, no imports from outside, no Node globals).
+ */
+
 describe('cloudRequestTarget', () => {
     it('joins path and query with one question mark', () => {
         assert.equal(cloudRequestTarget({ path: '/api/content/crm/customers' }), '/api/content/crm/customers');
@@ -359,7 +364,7 @@ describe('CLOUD_SOCKET_EVENTS', () => {
     });
 });
 
-describe('the protocol folder (plan §16)', () => {
+describe('the protocol folder', () => {
     const folder = new URL('.', import.meta.url);
     const sources = readdirSync(folder).filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
     const code = (file: string): string => readFileSync(new URL(file, folder), 'utf8')

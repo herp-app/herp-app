@@ -10,13 +10,12 @@ import type { MigrationAction } from './IMigration.js';
  * the prefix, the capture order captureBundle emits the document types in, the folders, paths and
  * flags it states — and, at compile time (`tsc -p tsconfig.test.json`), that the `MigrationAction`
  * derived from it is exactly the literal union IMigration.ts spelled out before, plus the counter
- * pair Q3 added (BQ3). AppInstance is resolvable by server code only and never captured since B8a,
- * and so is AppSettings.
+ * pair. AppInstance and AppSettings are resolvable by server code only and are never captured.
  */
 
 /**
  * MigrationAction as IMigration.ts spelled it out before it was derived from CONFIG_TYPES (27a99830),
- * plus ensureCounter / removeCounter: counter became a migration type (Q3, BQ3).
+ * plus ensureCounter / removeCounter, because counter is a migration type now.
  */
 const LITERAL_MIGRATION_ACTIONS = [
     'ensureBundle', 'removeBundle',
@@ -48,7 +47,7 @@ type Equals<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B
 
 // Compile-time proof: deriving the config actions from the table changed nothing but the counter pair.
 const derivedIsLiteral: Equals<MigrationAction, LiteralMigrationAction> = true;
-// The counter row says migration: true (Q3), so its pair is a config migration action.
+// The counter row says migration: true, so its pair is a config migration action.
 const counterAction: ConfigMigrationAction = 'ensureCounter';
 
 /** The document types in the order a capture emits them (captureBundle, by the rows' capture order). */
@@ -91,10 +90,10 @@ describe('CONFIG_TYPES', () => {
 
     it('states today\'s capture refusals and resolution', () => {
         const capture = Object.fromEntries(CONFIG_TYPES.map((row) => [row.type, row.capture]));
-        // B8a (G18 closed): an app's instance document is skipped like its registration, and its
-        // settings document too.
+        // An app's instance document is skipped like its registration, and so is its settings
+        // document.
         assert.deepEqual([capture.app, capture.appInstance, capture.appSettings, capture.list], ['never', 'never', 'never', 'unmapped']);
-        // Q3 (gap G6): captured right after the workflows, no longer refused.
+        // Counters are captured right after the workflows.
         assert.deepEqual(capture.counter, { order: 135 });
         const serverOnly = CONFIG_TYPES.filter((row) => row.linkable === 'server').map((row) => row.type);
         assert.deepEqual(serverOnly, ['timeline', 'appInstance', 'appSettings']);

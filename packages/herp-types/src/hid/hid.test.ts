@@ -193,7 +193,8 @@ describe("hid module", () => {
         });
 
         it("reads like the config type registry's family match before it", () => {
-            // ConfigTypeRegistry.byPrefix up to BQ3b: the part before the first `__`, when non-empty.
+            // Before `ConfigTypeRegistry.byPrefix` used typeFamilyOf, it took the part before the
+            // first `__`, when that part was not empty.
             const before = (prefix: string): string | undefined => {
                 const separator = prefix.indexOf("__");
                 return separator <= 0 ? undefined : prefix.slice(0, separator);

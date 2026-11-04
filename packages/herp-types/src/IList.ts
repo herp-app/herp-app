@@ -1,10 +1,14 @@
 import type { Hid } from "./Hid.js";
 
 /**
- * Dimensions the platform can convert within (see notes/FIELD_TYPES_PLAN.md,
- * "Where units live"). Conversion is only defined WITHIN one dimension via a
- * unit's `factor` to the dimension's base unit — never across dimensions.
- * Currency deliberately has no factors (rates are time-dependent).
+ * @file The list config contract: curated configuration lists such as units, currencies and
+ * countries, their items, and the measure dimensions that units belong to.
+ */
+
+/**
+ * Dimensions the platform can convert within. A unit converts to the base unit of its dimension
+ * by its `factor`. There is no conversion across dimensions. Currency has no factors on purpose,
+ * because exchange rates change over time.
  */
 export const MEASURE_DIMENSIONS = [
     "length",
@@ -47,7 +51,7 @@ export interface IList {
     bundle: string | Hid<"Bundle">;
     name: string;
     label: string;
-    /** Field definitions for list-specific item fields (variant B). Shorthand
+    /** Field definitions for list-specific item fields. Shorthand
      *  allowed: name/bundle/type are filled in from the map key and defaults. */
     itemFields?: { [fieldName: string]: { fieldType: string; [option: string]: unknown } };
     items: Array<IListItem>;
