@@ -29,8 +29,8 @@ import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
  * and matrices run through ConfigMigrationAdapter.run and the generic operations and must render
  * the same goldens (B2a). Counter (BQ3) has no legacy writer: `counter.golden.txt` locks what its
  * built-in descriptor writes through the generic operations since it became a migration type.
- * Translation and Bundle are built in through hooks into their legacy functions: their goldens render
- * the same through them and, with the registry emptied, through the adapter's methods.
+ * Translation, Bundle and Entity are built in through hooks into their legacy functions: their goldens
+ * render the same through them and, with the registry emptied, through the adapter's methods.
  * Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
  */
 
@@ -918,6 +918,17 @@ async function renderBundleGolden(): Promise<string> {
 }
 
 
+/** What `entity.golden.txt` holds: every entity scenario, then its matrix, through the production dispatch. */
+async function renderEntityGolden(): Promise<string> {
+    const sections = [
+        header('entity migration writers (ensureEntity, createEntity, removeEntity, renameEntity, changeKind)'),
+        ...await renderScenarios(entityScenarios()),
+        await renderMatrix(entityMatrix()),
+    ];
+    return sections.join('\n\n');
+}
+
+
 /** What `translation.golden.txt` holds: every translation scenario through the production dispatch. */
 async function renderTranslationGolden(): Promise<string> {
     const sections = [
@@ -1028,12 +1039,43 @@ describe('config migration writers — golden characterization (BC registry step
 
 
     it('entity: ensureEntity / createEntity / removeEntity / renameEntity / changeKind', async () => {
-        const sections = [
-            header('entity migration writers (ensureEntity, createEntity, removeEntity, renameEntity, changeKind)'),
-            ...await renderScenarios(entityScenarios()),
-            await renderMatrix(entityMatrix()),
-        ];
-        expectGolden(import.meta.url, 'entity.golden.txt', sections.join('\n\n'));
+        expectGolden(import.meta.url, 'entity.golden.txt', await renderEntityGolden());
+    });
+
+
+    // The built-in descriptor hooks the legacy functions: the dispatch reaches them through
+    // ConfigMigrationAdapter.run, never through the methods named like the actions, which render the
+    // same golden when the registry is emptied. createEntity and renameEntity stay by name either way.
+    it('entity: through the descriptor\'s hooks and, with the registry emptied, through the adapter\'s methods, the same golden', async () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        const methods: MigrationActionMethods = ConfigMigrationAdapter.prototype;
+        const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
+        const ensureByName = jest.spyOn(methods, 'ensureEntity');
+        const removeByName = jest.spyOn(methods, 'removeEntity');
+        const createByName = jest.spyOn(methods, 'createEntity');
+        const renameByName = jest.spyOn(methods, 'renameEntity');
+        try {
+            expectSameAsGolden(import.meta.url, 'entity.golden.txt', await renderEntityGolden());
+            expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual(['ensureEntity', 'removeEntity']);
+            expect(ensureByName).not.toHaveBeenCalled();
+            expect(removeByName).not.toHaveBeenCalled();
+            expect(createByName).toHaveBeenCalled();
+            expect(renameByName).toHaveBeenCalled();
+
+            run.mockClear();
+            registry.resetForTests([]);
+            expectSameAsGolden(import.meta.url, 'entity.golden.txt', await renderEntityGolden());
+            expect(run).not.toHaveBeenCalled();
+            expect(ensureByName).toHaveBeenCalled();
+            expect(removeByName).toHaveBeenCalled();
+        } finally {
+            registry.resetForTests();
+            run.mockRestore();
+            ensureByName.mockRestore();
+            removeByName.mockRestore();
+            createByName.mockRestore();
+            renameByName.mockRestore();
+        }
     });
 
 

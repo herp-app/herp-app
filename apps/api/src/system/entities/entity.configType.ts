@@ -1,0 +1,46 @@
+import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigType.js";
+
+/**
+ * @file Entity as a registered configuration type: found by its name within its bundle and filed as
+ * `<bundle>/entities/<name>.entity.yml`. The generic writer does not fit it: an ensure creates a
+ * missing bundle on its way, a cleared value deletes its key while a cleared label stays and `false`
+ * stays a value of the three flags, and a remove of an absent entity is no error, so a retried
+ * migration finds its end state reached. So all three operations are hooks into
+ * migrations/configOperations/entityOperations, which stays their implementation, and the key rules
+ * below only state what they persist (its ENTITY_KEYS without the label). `fields` is deliberately no
+ * key: `ensureField` and `ensureFieldInEntity` rebuild that map additively, nothing writes it whole.
+ * Linkable, capture and folder come from its herp-types CONFIG_TYPES row: linkable true; `"special"` —
+ * a capture emits it by steps of its own, the entity, then its fields, then their docks. `createEntity`
+ * and `renameEntity` stay instructions of ConfigMigrationAdapter, the data side of a remove stays
+ * MongoMigrationAdapter's method, and the retry detector of `removeEntity` stays in the adapter's
+ * table. Pure: the schema class, EntityService and the writers are reached lazily.
+ */
+
+const operations = () => import("../migrations/configOperations/entityOperations.js");
+
+export const entityConfigType = defineConfigType({
+    info: configTypeInfo("entity"),
+    noun: "entity", nounCapitalized: "Entity",
+    schema: async () => (await import("./EntitySchema.js")).default,
+    runtime: async () => {
+        const { default: EntityService } = await import("./EntityService.js");
+        return {
+            reload: () => EntityService.getInstance().reload(),
+            getById: (hid: string) => EntityService.getInstance().getEntityById(hid),
+        };
+    },
+    lifecycle: { slot: "entity" },
+    persistence: {
+        kind: "migration", identity: ["name"], writeIdentifiers: ["bundle", "name", "type"],
+        keys: [
+            { key: "description" }, { key: "disableTenantScope" }, { key: "disableVersionSnapshot" }, { key: "disableVersion" },
+            { key: "versionSquashWindowMinutes" }, { key: "defaultMenu" }, { key: "defaultDisplay" }, { key: "defaultReferenceLabel" }, { key: "search" },
+        ],
+        remove: "unlink", changeKind: "keys",
+        hooks: {
+            ensure: async (ctx, params) => (await operations()).ensureEntity(ctx, params),
+            remove: async (ctx, params) => (await operations()).removeEntity(ctx, params),
+            changeKind: async (ctx, params) => (await operations()).entityChangeKind(ctx, params),
+        },
+    },
+});

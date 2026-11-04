@@ -14,8 +14,9 @@ import { configEvents } from './configEventSource.js';
  * table, and that a field inside an entity, a bundle and a rename keep their own naming; the built-in
  * counter (Q3, BQ3), which no legacy table knows, by its name; the built-in translation by its
  * language, as the legacy table names it with the registry emptied; the built-in bundle by its own
- * branch, whichever way it is registered. Probes are registered inside a test and removed again with
- * `resetForTests`.
+ * branch, whichever way it is registered; the built-in entity by its name, also through the instructions
+ * that stay by name, and as the entity a field inside it changes. Probes are registered inside a test
+ * and removed again with `resetForTests`.
  */
 
 const operation = (action: string, params: Record<string, unknown>): IMigrationOperation => ({ action, params } as IMigrationOperation);
@@ -110,5 +111,19 @@ describe('configEvents asks ConfigTypeRegistry first (B2c)', () => {
         registry.resetForTests();
         expect(registry.operationFor('ensureBundle')?.descriptor.type).toBe('bundle');
         expect(operations.map((op) => configEvents(op))).toEqual(unregistered);
+    });
+
+    it('the built-in entity is announced as with the registry emptied, through its own actions and the instructions by name', () => {
+        const hid = fixtureHid('Entity', 'entity');
+        const params = { name: 'parcels', bundle: 'his', _hid: hid, entity: 'parcel', from: 'old', to: 'new' };
+        const operations = ['ensureEntity', 'removeEntity', 'createEntity', 'renameEntity', 'addField', 'ensureFieldInEntity']
+            .map((action) => operation(action, params));
+        registry.resetForTests([]);
+        const unregistered = operations.map((op) => configEvents(op));
+
+        registry.resetForTests();
+        expect(registry.operationFor('ensureEntity')?.descriptor.type).toBe('entity');
+        expect(operations.map((op) => configEvents(op))).toEqual(unregistered);
+        expect(unregistered[0]).toEqual([{ source: ['entity', 'his', 'parcels', hid], action: 'update', hid }]);
     });
 });

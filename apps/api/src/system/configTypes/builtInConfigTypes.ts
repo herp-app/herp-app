@@ -19,6 +19,7 @@ import { translationConfigType } from '../translations/translation.configType.js
 import { listConfigType } from '../lists/list.configType.js';
 import { appConfigType } from '../apps/model/app.configType.js';
 import { bundleConfigType } from '../bundles/bundle.configType.js';
+import { entityConfigType } from '../entities/entity.configType.js';
 
 /**
  * @file The configuration types registered at startup, one descriptor each: Timeline (step 3, B3a),
@@ -27,10 +28,10 @@ import { bundleConfigType } from '../bundles/bundle.configType.js';
  * path either), View, Menu, LayoutEmbedded (loaded by LayoutService with the layouts), Dashboard,
  * Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation
  * (written through hooks), List (hand-edited, no writer), App (persisted by persistApp through the
- * DAO, cached by the Resolver) and Bundle (written through hooks) so far — every other type still
- * takes its legacy path in the central places, where the legacy branches of Timeline, View, Menu,
- * LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType,
- * Workflow, Translation, List, App and Bundle stay as unused fallbacks.
+ * DAO, cached by the Resolver), Bundle and Entity (both written through hooks) so far — every other
+ * type still takes its legacy path in the central places, where the legacy branches of Timeline, View,
+ * Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType,
+ * FieldWidgetType, Workflow, Translation, List, App, Bundle and Entity stay as unused fallbacks.
  * Pure: imports only the descriptor files, which reach schemas and services lazily.
  */
 
@@ -38,5 +39,5 @@ export const BUILT_IN_CONFIG_TYPES: ReadonlyArray<IConfigTypeDescriptor> = [
     timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType,
     layoutEmbeddedConfigType, dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType,
     layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType, workflowConfigType, translationConfigType, listConfigType,
-    appConfigType, bundleConfigType,
+    appConfigType, bundleConfigType, entityConfigType,
 ];

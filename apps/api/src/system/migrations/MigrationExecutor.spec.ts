@@ -8,6 +8,7 @@ import MigrationTracker from './MigrationTracker.js';
 import type MigrationAdapter from './MigrationAdapter.js';
 import type { MigrationOperationHandler } from './MigrationAdapter.js';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
+import MongoMigrationAdapter from './MongoMigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
 import type { ConfigChangeKind, IMigration, IMigrationOperationEvent, MigrationAction } from 'herp-types';
@@ -22,7 +23,9 @@ import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
  * probe descriptor in ConfigTypeRegistry, a registered type's actions go to an adapter's `run`
  * while everything else keeps the by-name dispatch and its "no implementation" error — and the
  * built-in counter, a type only the registry knows (Q3, BQ3), runs end to end through a real
- * ConfigMigrationAdapter.
+ * ConfigMigrationAdapter. The built-in entity's remove runs through both real adapters: `run` on the
+ * config adapter, the method named like it on the Mongo adapter, which has no `run`; each once, config
+ * first, and a retry finds its end state reached.
  */
 
 
@@ -624,6 +627,146 @@ describe('MigrationExecutor', () => {
             } finally {
                 await Fs.promises.rm(root, { recursive: true, force: true });
             }
+        });
+
+
+        describe('the built-in entity through the real adapters', () => {
+            const ENTITY_FILE = Path.join(SAFETY_BUNDLE, 'entities', 'parcel.entity.yml');
+            const COLLECTION = `${SAFETY_BUNDLE}__parcel`;
+            const REMOVE: IMigration['operations'] = [{ action: 'removeEntity', params: { name: 'parcel', bundle: SAFETY_BUNDLE } }];
+
+            let root: string;
+            let config: ConfigMigrationAdapter;
+            let mongo: MongoMigrationAdapter;
+
+            const collectionExists = async (): Promise<boolean> => (
+                (await Mongoose.connection.db?.listCollections({ name: COLLECTION }).toArray() ?? []).length > 0
+            );
+
+            const fileExists = (): Promise<boolean> => Fs.promises.access(Path.join(root, ENTITY_FILE)).then(() => true, () => false);
+
+            beforeEach(async () => {
+                root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-executor-entity-'));
+                await writeTree(root, {
+                    [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE,
+                    [ENTITY_FILE]: [
+                        `_hid: ${fixtureHid('Entity', 'entity')}`, 'type: entity', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: parcel', 'label: Parcel', 'fields: {}', '',
+                    ].join('\n'),
+                });
+                await Mongoose.connection.db?.collection(COLLECTION).insertOne({ name: 'A parcel' });
+                config = new ConfigMigrationAdapter(root);
+                mongo = new MongoMigrationAdapter();
+                executor.registerAdapter(config);
+                executor.registerAdapter(mongo);
+            });
+
+            afterEach(async () => {
+                await Mongoose.connection.db?.dropCollection(COLLECTION).catch(() => undefined);
+                await Mongoose.connection.db?.dropCollection(`${SAFETY_BUNDLE}__consignment`).catch(() => undefined);
+                await Fs.promises.rm(root, { recursive: true, force: true });
+            });
+
+
+            it('removeEntity runs config.run and the Mongo method exactly once each, in registration order', async () => {
+                const calls: Array<string> = [];
+                const configRun = config.run.bind(config);
+                const configMethod = jest.spyOn(config, 'removeEntity');
+                const run = jest.spyOn(config, 'run').mockImplementation(async (action, params) => {
+                    calls.push(`config.run ${action}`);
+                    expect(await fileExists()).toBe(true);
+                    await configRun(action, params);
+                    expect(await fileExists()).toBe(false);
+                });
+                const mongoRemove = mongo.removeEntity.bind(mongo);
+                const mongoMethod = jest.spyOn(mongo, 'removeEntity').mockImplementation(async (params) => {
+                    calls.push('mongodb.removeEntity');
+                    // The config half is done by now, the data half still to come.
+                    expect(await fileExists()).toBe(false);
+                    expect(await collectionExists()).toBe(true);
+                    await mongoRemove(params);
+                });
+
+                await executor.applyOperations(REMOVE);
+
+                expect(calls).toEqual(['config.run removeEntity', 'mongodb.removeEntity']);
+                expect(run).toHaveBeenCalledTimes(1);
+                expect(mongoMethod).toHaveBeenCalledTimes(1);
+                expect(configMethod).not.toHaveBeenCalled();
+                expect(await collectionExists()).toBe(false);
+            });
+
+
+            it('with the registry emptied, both adapters run it by name, in the same order and to the same end', async () => {
+                registry.resetForTests([]);
+                const calls: Array<string> = [];
+                const run = jest.spyOn(config, 'run');
+                const configRemove = config.removeEntity.bind(config);
+                jest.spyOn(config, 'removeEntity').mockImplementation(async (params) => {
+                    calls.push('config.removeEntity');
+                    await configRemove(params);
+                });
+                const mongoRemove = mongo.removeEntity.bind(mongo);
+                jest.spyOn(mongo, 'removeEntity').mockImplementation(async (params) => {
+                    calls.push('mongodb.removeEntity');
+                    await mongoRemove(params);
+                });
+
+                await executor.applyOperations(REMOVE);
+
+                expect(calls).toEqual(['config.removeEntity', 'mongodb.removeEntity']);
+                expect(run).not.toHaveBeenCalled();
+                expect(await fileExists()).toBe(false);
+                expect(await collectionExists()).toBe(false);
+            });
+
+
+            it('both adapters say what is left of removeEntity through their detectors, and a retry finds its end state reached', async () => {
+                expect(await executor.classifyOperations(REMOVE)).toEqual(['update']);
+
+                await executor.applyOperations(REMOVE);
+                expect(await fileExists()).toBe(false);
+                expect(await collectionExists()).toBe(false);
+
+                expect(await executor.classifyOperations(REMOVE)).toEqual(['unchanged']);
+                await expect(executor.applyOperations(REMOVE)).resolves.toBeUndefined();
+            });
+
+
+            it('the Mongo adapter claims no ensureEntity: it reaches the config adapter\'s run alone and creates the file', async () => {
+                const mongoSupports = jest.spyOn(mongo, 'supports');
+                const run = jest.spyOn(config, 'run');
+                const ensure: IMigration['operations'] = [{ action: 'ensureEntity', params: {
+                    _hid: fixtureHid('Entity', 'secondEntity'), name: 'carrier', bundle: SAFETY_BUNDLE, label: 'Carrier',
+                } }];
+
+                expect(await executor.classifyOperations(ensure)).toEqual(['create']);
+                await executor.applyOperations(ensure);
+
+                expect(mongoSupports).toHaveBeenCalledWith('ensureEntity');
+                expect(run.mock.calls.map(([action]) => action)).toEqual(['ensureEntity']);
+                expect(await Fs.promises.readFile(Path.join(root, SAFETY_BUNDLE, 'entities', 'carrier.entity.yml'), 'utf-8')).toBe([
+                    `_hid: ${fixtureHid('Entity', 'secondEntity')}`, 'type: entity', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: carrier', 'label: Carrier', 'fields: {}', '',
+                ].join('\n'));
+                expect(await executor.classifyOperations(ensure)).toEqual(['unchanged']);
+            });
+
+
+            it('createEntity and renameEntity stay by name on both adapters that claim them', async () => {
+                const run = jest.spyOn(config, 'run');
+                const created = jest.spyOn(config, 'createEntity');
+                const renamedConfig = jest.spyOn(config, 'renameEntity');
+                const renamedMongo = jest.spyOn(mongo, 'renameEntity');
+
+                await executor.applyOperations([
+                    { action: 'createEntity', params: { name: 'carrier', bundle: SAFETY_BUNDLE, label: 'Carrier' } },
+                    { action: 'renameEntity', params: { bundle: SAFETY_BUNDLE, from: 'parcel', to: 'consignment' } },
+                ]);
+
+                expect(run).not.toHaveBeenCalled();
+                expect(created).toHaveBeenCalledTimes(1);
+                expect(renamedConfig).toHaveBeenCalledTimes(1);
+                expect(renamedMongo).toHaveBeenCalledTimes(1);
+            });
         });
     });
 });
