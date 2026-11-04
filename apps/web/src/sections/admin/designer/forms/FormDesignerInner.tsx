@@ -35,6 +35,11 @@ import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
 import { HostContextPublisher } from '../../../../app/dataContext/HostContextPublisher';
 
+/**
+ * @file The form designer's editing surface: layout canvas, field palette and settings sidebar of
+ * one form, with its metadata edits (an emptied description is saved as null).
+ */
+
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
  *  collide with their internal edit entries in the shared past/future stack. */
@@ -64,7 +69,7 @@ export function FormDesignerInner({
     // passed to `FormSync`, which owns the single push channel for the
     // form hid — pushing metadata from a second site would clobber the
     // sync's `form:update` (latest-update-wins).
-    const [metadataEdits, setMetadataEdits] = useState<Partial<IForm>>({});
+    const [metadataEdits, setMetadataEdits] = useState<Omit<Partial<IForm>, 'description'> & { description?: string | null }>({});
     // Header-title / header-action edits. `undefined` = untouched (fall back
     // to the loaded form); a value = explicit edit. Header-action menu refs
     // are always carried as bare hids so `FormSync` pushes clean references
@@ -89,7 +94,8 @@ export function FormDesignerInner({
             label: typeof next.label === 'string' ? next.label : undefined,
             name: typeof next.name === 'string' ? next.name : undefined,
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
-            description: typeof next.description === 'string' ? next.description : undefined,
+            // An emptied description goes out as null, so the save takes it out of the yml.
+            description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
         });
     }, []);
     const handleHeaderTitleChange = useCallback((next: string) => setHeaderTitleEdit(next), []);

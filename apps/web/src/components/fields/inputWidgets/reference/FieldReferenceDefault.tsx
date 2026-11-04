@@ -212,8 +212,10 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
                 // while a search is only narrowing the visible options, so a valid
                 // selection is never dropped. Never reached in valueKey mode
                 // (no by-id content there — legacy values must survive).
+                // Silent: no user emptied it, so a save does not send it as a clear (an
+                // opened record must not lose a stored link without anyone touching it).
                 setTimeout(() => {
-                    formActions.setValue({ fieldPath: path, value: null });
+                    formActions.setValue({ fieldPath: path, value: null, silent: true });
                 }, 100);
             }
         }

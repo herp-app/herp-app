@@ -2,6 +2,11 @@ import { isEqual } from 'lodash';
 import type { IField } from 'herp-types';
 import type { DraftFieldMigration } from './types';
 
+/**
+ * @file Which data migrations a field change in a designer asks for (rename, type change,
+ * remove, a default for records without a value). An emptied value counts as none.
+ */
+
 type FieldShape = { name?: unknown; fieldType?: unknown; defaultValue?: unknown; optional?: unknown };
 
 /**
@@ -19,8 +24,10 @@ function isRequired(field: FieldShape): boolean {
  *
  * A fresh field usually requires none — there are no stored values to migrate. A fresh *required*
  * one is the exception: every record that already exists lacks a value it is now supposed to have,
- * and filling them is the only way to give it one. Whether any record exists is not decided here —
- * this stays pure, and the save gate drops the question for an entity that holds none.
+ * and filling them is the only way to give it one. So is a fresh field with a default: only a
+ * create fills a default, so the existing records get it only through this migration. Whether any
+ * record exists is not decided here — this stays pure, and the save gate drops the question for an
+ * entity that holds none.
  *
  * Pure: no store/React imports. The caller injects the owning entity name + field hid.
  */
@@ -33,7 +40,7 @@ export function detectFieldMigrations(
 
     if (!baseline) {
         const created = current as FieldShape | null;
-        if (!created || !isRequired(created)) {
+        if (!created || (!isRequired(created) && created.defaultValue == null)) {
             return [];
         }
         return [{
@@ -43,6 +50,7 @@ export function detectFieldMigrations(
             value: created.defaultValue,
             fieldType: String(created.fieldType ?? ''),
             isNewField: true,
+            ...(isRequired(created) ? {} : { optionalField: true }),
         }];
     }
 
@@ -74,8 +82,9 @@ export function detectFieldMigrations(
     //
     // Becoming required is the more consequential of the two: until now a record without a value was
     // valid, from now on it is not, and nothing else in the save path would mention that.
-    if (!isEqual(prev.defaultValue, next.defaultValue) || (isRequired(next) && !isRequired(prev))) {
-        drafts.push({ ...base, kind: 'setDefault', field, value: next.defaultValue, fieldType: String(next.fieldType ?? '') });
+    // An emptied default arrives as null (the form's clear) and is no change from none.
+    if (!isEqual(prev.defaultValue ?? undefined, next.defaultValue ?? undefined) || (isRequired(next) && !isRequired(prev))) {
+        drafts.push({ ...base, kind: 'setDefault', field, value: next.defaultValue, fieldType: String(next.fieldType ?? ''), ...(isRequired(next) ? {} : { optionalField: true }) });
     }
 
     return drafts;

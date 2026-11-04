@@ -24,6 +24,11 @@ import { DataContextProvider } from '../../../../app/dataContext/DataContext';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 
+/**
+ * @file The dashboard designer's editing surface: layout canvas and settings sidebar of one
+ * dashboard, with its metadata edits (an emptied description is saved as null).
+ */
+
 const LAYOUT_CHOICE_MODULE_ID = 'dashboardDesigner.layoutChoice';
 
 /**
@@ -53,7 +58,7 @@ export function DashboardDesignerInner({
     // Metadata edits — held here so the merged result feeds `DashboardSync`
     // (single `dashboard:update` push channel) and the editor UI (live label
     // in the section header).
-    const [metadataEdits, setMetadataEdits] = useState<Partial<IDashboard>>({});
+    const [metadataEdits, setMetadataEdits] = useState<Omit<Partial<IDashboard>, 'description'> & { description?: string | null }>({});
     const editedDashboard = useMemo<IDashboard>(
         () => ({ ...dashboard, ...metadataEdits } as IDashboard),
         [dashboard, metadataEdits],
@@ -63,7 +68,8 @@ export function DashboardDesignerInner({
             label: typeof next.label === 'string' ? next.label : undefined,
             name: typeof next.name === 'string' ? next.name : undefined,
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
-            description: typeof next.description === 'string' ? next.description : undefined,
+            // An emptied description goes out as null, so the save takes it out of the yml.
+            description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
         });
     }, []);
 
