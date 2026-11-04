@@ -16,6 +16,11 @@ jest.unstable_mockModule('../../../system/apps/AppService.js', () => ({
 
 const { pluginServiceProxy } = await import('./appProxy.js');
 
+/**
+ * @file Spec of the app proxy: the upstream looked up per request, the caller forwarded under its own
+ * header without core credentials, and the ui kind refusing writes and the app's core routes.
+ */
+
 /** A fake app: answers every request with the path it received. */
 function startApp(): Promise<{ port: number; close: () => Promise<void> }> {
     return new Promise((resolve) => {
@@ -111,6 +116,52 @@ describe('app proxy', () => {
         apps.set('backup-herp-app', { name: 'backup.herp.app' });
         const response = await fastify.inject({ method: 'GET', url: '/apps/backup-herp-app/api/status' });
         expect(response.statusCode).toBe(503);
+    });
+
+    it('lets the ui only read: any other method answers 405', async () => {
+        apps.set('pdf-herp-app', { name: 'pdf.herp.app', host: '127.0.0.1', port: app.port });
+        for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
+            const response = await fastify.inject({ method, url: '/apps/pdf-herp-app/ui/widgets/widgets.js', payload: {} });
+            expect(response.statusCode).toBe(405);
+        }
+        const head = await fastify.inject({ method: 'HEAD', url: '/apps/pdf-herp-app/ui/widgets/widgets.js' });
+        expect(head.statusCode).toBe(200);
+    });
+
+    it('never reaches the routes an app serves the core through the ui', async () => {
+        apps.set('pdf-herp-app', { name: 'pdf.herp.app', host: '127.0.0.1', port: app.port, corePaths: ['/sync/all', '/render/createPdf'] });
+        const blocked = [
+            '/install',
+            '/api/preview',
+            '/api',
+            '/nodes/createPdf',
+            '/files/abc',
+            '/sync/all',
+            '/render/createPdf',
+            // The same paths spelled so a plain prefix check would miss them.
+            '/INSTALL',
+            '//install',
+            '/widgets/../install',
+            '/widgets/%2e%2e/install',
+            '/%69nstall',
+            '/widgets%2F..%2Finstall',
+            '/widgets\\..\\install',
+            '/install?x=1',
+        ];
+        for (const path of blocked) {
+            const response = await fastify.inject({ method: 'GET', url: `/apps/pdf-herp-app/ui${path}` });
+            expect({ path, status: response.statusCode }).toEqual({ path, status: 404 });
+        }
+        const page = await fastify.inject({ method: 'GET', url: '/apps/pdf-herp-app/ui/installer.html' });
+        expect(page.statusCode).toBe(200);
+    });
+
+    it('keeps the api kind under the app\'s /api', async () => {
+        apps.set('pdf-herp-app', { name: 'pdf.herp.app', host: '127.0.0.1', port: app.port });
+        for (const path of ['/../install', '/%2e%2e/install', '/x/../../nodes/createPdf']) {
+            const response = await fastify.inject({ method: 'POST', url: `/apps/pdf-herp-app/api${path}`, payload: {} });
+            expect({ path, status: response.statusCode }).toEqual({ path, status: 404 });
+        }
     });
 
     it('follows an app that moved to another address', async () => {

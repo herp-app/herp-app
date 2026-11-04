@@ -14,6 +14,11 @@ import HerpAppUiAddon from "./HerpAppUiAddon.js";
 import { loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } from "./appManifest.js";
 import { configurationPathOf } from "herp-types/app";
 
+/**
+ * @file The app SDK's entry: an app's configuration, its core connection, the listeners for the
+ * core (routes, tasks, nodes, widget bundles) and for the outside (publicRoutes).
+ */
+
 export { HerpAppConfiguration, HerpAppInstance, HerpAppUiAddon, HerpAppAddon, HerpAppNode };
 
 export interface IAppConfiguration<C = {}> {
@@ -333,8 +338,9 @@ export default class HerpApp<AppConfiguration = {}> {
      * Serve a folder of built files under the app's UI root — the widget bundles a
      * `fieldWidgetType` document points at with `source.entry`.
      *
-     * The core proxies `/apps/<safeName>/ui/<path>` to `http://<host>:<port>/<path>` without
-     * authentication, so a bundle built to `<root>/price.js` and served with the default prefix is
+     * The core proxies `/apps/<safeName>/ui/<path>` to `http://<host>:<port>/<path>` for a logged-in
+     * user, for GET and HEAD only, and never to the SDK's own routes or the app's tasks and nodes.
+     * So a bundle built to `<root>/price.js` and served with the default prefix is
      * loaded by the web app as `/apps/<safeName>/ui/widgets/price.js`, matching
      * `source.entry: widgets/price.js`. Files are served with an ETag and no max-age, so a rebuild
      * shows up on the next reload.
