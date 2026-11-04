@@ -1,0 +1,42 @@
+import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigType.js";
+
+/**
+ * @file View as a registered configuration type: the keys its `ensureView` writer persists, its
+ * lifecycle slot and its owning service. Linkable, capture position and folder come from its
+ * herp-types CONFIG_TYPES row: linkable true — `Resolver.resolve` reads a view hid from
+ * ViewService and caches it, so outputs carry populated views as before. ViewService keeps its
+ * hand-written designer params builders: a create sends only the description and the entity, an
+ * update every key, and its actions are a list of menu references, which `toParams` would not
+ * build alike. Pure: the schema class and ViewService are reached lazily.
+ */
+
+export const viewConfigType = defineConfigType({
+    info: configTypeInfo("view"),
+    noun: "view", nounCapitalized: "View",
+    schema: async () => (await import("./ViewSchema.js")).default,
+    runtime: async () => {
+        const { default: ViewService } = await import("./ViewService.js");
+        return {
+            reload: () => ViewService.getInstance().reload(),
+            getById: (hid: string) => ViewService.getInstance().getViewById(hid),
+        };
+    },
+    lifecycle: { slot: "view" },
+    persistence: {
+        kind: "migration", identity: ["name"], writeIdentifiers: ["name", "type"],
+        keys: [
+            { key: "description" }, { key: "entity", reference: true }, { key: "viewType" }, { key: "actions" },
+            // A filter or sort cleared in the designer (any falsy value) deletes the key on an update.
+            { key: "defaultFilter", keepEmpty: "falsy" },
+            { key: "defaultSort", keepEmpty: "falsy" },
+            // A create writes every value that is not undefined, a limit of 0 included.
+            { key: "defaultLimit", onCreate: "defined" },
+            { key: "defaultFieldDesign", onCreate: "defined" },
+            // Only a non-empty list is written; an update deletes the key for any other value.
+            { key: "predefinedFilters", keepEmpty: "notNonEmptyArray", onCreate: "notNonEmptyArray" },
+            // An update writes it when a migration sends it; a create never does, as for every soft-deleted type.
+            { key: "deleted", onCreate: "omit", param: false },
+        ],
+        remove: "soft", changeKind: "keys",
+    },
+});

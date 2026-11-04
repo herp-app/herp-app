@@ -13,6 +13,7 @@ import { changeKindOf, ensureConfig, removeConfig } from '../../src/system/confi
 import type { IValues } from '../../src/system/fields/BaseCollection.js';
 import { timelineConfigType } from '../../src/system/timelines/timeline.configType.js';
 import type { ITimeline } from '../../src/system/timelines/Timeline.js';
+import { viewConfigType } from '../../src/system/views/view.configType.js';
 
 /**
  * @file Descriptors of seven migration types — timeline, view, assetType, menu, workflow,
@@ -23,8 +24,9 @@ import type { ITimeline } from '../../src/system/timelines/Timeline.js';
  * calls it (B2d). Timeline's is its production descriptor, registered as a built-in type since B3a,
  * and its legacy functions write the four counts B3c added as it does; Timeline as it stood before
  * B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves a tree's timelines as they
- * are. The other six are test-local drafts, registered nowhere: a type's production descriptor
- * arrives with its own package and replaces its draft here. Counter (BQ3) never had a legacy writer:
+ * are. View's is its production descriptor too, a built-in type like Timeline. The other five are
+ * test-local drafts, registered nowhere: a type's production descriptor arrives with its own
+ * package and replaces its draft here. Counter (BQ3) never had a legacy writer:
  * `counterReferencePair` holds its production descriptor against a reference writer written by hand
  * in the legacy writers' shape, so the differential and the replay can hold it to its contract.
  */
@@ -96,32 +98,8 @@ export const timelineSinceB3cPair: ILegacyPair = {
     },
 };
 
-export const viewDescriptor = defineConfigType({
-    info: configTypeInfo('view'),
-    noun: 'view', nounCapitalized: 'View',
-    schema: async () => (await import('../../src/system/views/ViewSchema.js')).default,
-    runtime: async () => {
-        const { default: ViewService } = await import('../../src/system/views/ViewService.js');
-        return {
-            getById: (hid: string) => ViewService.getInstance().getViewById(hid),
-            reload: () => ViewService.getInstance().reload(),
-        };
-    },
-    lifecycle: { slot: 'view' },
-    persistence: {
-        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
-        keys: [
-            { key: 'description' }, { key: 'entity', reference: true }, { key: 'viewType' }, { key: 'actions' },
-            { key: 'defaultFilter', keepEmpty: 'falsy' },
-            { key: 'defaultSort', keepEmpty: 'falsy' },
-            { key: 'defaultLimit', onCreate: 'defined' },
-            { key: 'defaultFieldDesign', onCreate: 'defined' },
-            { key: 'predefinedFilters', keepEmpty: 'notNonEmptyArray', onCreate: 'notNonEmptyArray' },
-            { key: 'deleted', onCreate: 'omit', param: false },
-        ],
-        remove: 'soft', changeKind: 'keys',
-    },
-});
+/** View's production descriptor: the differential and replay specs prove it, not a copy. */
+export const viewDescriptor = viewConfigType;
 
 export const assetTypeDescriptor = defineConfigType({
     info: configTypeInfo('assetType'),

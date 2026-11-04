@@ -4,6 +4,7 @@ import { resolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 import CounterSchema from '../counters/CounterSchema.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
+import { defineConfigType } from '../configTypes/defineConfigType.js';
 import TimelineSchema from '../timelines/TimelineSchema.js';
 import ViewSchema from '../views/ViewSchema.js';
 import Resolver from '../resolver/Resolver.js';
@@ -16,8 +17,9 @@ import SchemaService from './SchemaService.js';
  * registered type gets the schema class its descriptor names — before the switch, in either
  * spelling of the type, one instance per class, also for a type no switch knows (Counter) and
  * through `Resolver.getSchema` — only after `loadRuntime`; the empty registry keeps the switch, and
- * a reset hands the built-in Timeline back its loaded class (B3a). The built-in Counter (Q3, BQ3)
- * has a schema of its own, which no switch knows: the registry is the only way to it.
+ * a reset hands the built-in Timeline back its loaded class (B3a), as it does the built-in View, so
+ * the loadRuntime check runs on a copy of View's descriptor. The built-in Counter (Q3, BQ3) has a
+ * schema of its own, which no switch knows: the registry is the only way to it.
  */
 
 /** A schema class no switch case builds: the registry is the only way to it. */
@@ -113,7 +115,8 @@ describe('SchemaService with registered config types (B2b)', () => {
     });
 
     it('a registered type is answered only after loadRuntime', async () => {
-        registry.resetForTests([viewDescriptor]);
+        // A copy of the built-in View: a reset hands the built-in itself the class TestSetup loaded.
+        registry.resetForTests([defineConfigType({ ...viewDescriptor })]);
 
         expect(() => service.getSchema('view')).toThrow('ConfigTypeRegistry: the schema of "view" was asked for before loadRuntime()');
         await registry.loadRuntime();

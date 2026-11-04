@@ -3,13 +3,17 @@ import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 import { appInstanceConfigType } from '../apps/model/appInstance.configType.js';
 import { appSettingsConfigType } from '../apps/settings/appSettings.configType.js';
+import { viewConfigType } from '../views/view.configType.js';
 
 /**
  * @file The configuration types registered at startup, one descriptor each: Timeline (step 3, B3a),
  * Counter (Q3, BQ3; it never had a legacy path), AppInstance (B8a, persisted by AppService through
- * the DAO) and AppSettings (persisted by AppSettingsService through the DAO; it never had a legacy
- * path either) so far — every other type still takes its legacy path in the central places.
- * Pure: imports only the descriptor files, which reach schemas and services lazily.
+ * the DAO), AppSettings (persisted by AppSettingsService through the DAO; it never had a legacy
+ * path either) and View so far — every other type still takes its legacy path in the central
+ * places, where the legacy branches of Timeline and View stay as unused fallbacks. Pure: imports
+ * only the descriptor files, which reach schemas and services lazily.
  */
 
-export const BUILT_IN_CONFIG_TYPES: ReadonlyArray<IConfigTypeDescriptor> = [timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType];
+export const BUILT_IN_CONFIG_TYPES: ReadonlyArray<IConfigTypeDescriptor> = [
+    timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType,
+];

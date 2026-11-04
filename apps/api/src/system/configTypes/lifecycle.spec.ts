@@ -18,8 +18,9 @@ import { LIFECYCLE_OWNERS, LIFECYCLE_SLOTS, reloadSlots, type IReloadStep, type 
  * source and from the plan a reload runs — every slot boots inside its phase's block of bootstrap.ts,
  * every configuration type has a slot or an owner, and the registered types' schema classes are
  * loaded before the first slot boots. ConfigTypeRegistry's reloadPlan takes the legacy steps by
- * name in the table's order, and a registered type's slot through its runtime; in production only
- * the built-in Timeline reloads through its runtime (B3a), at its own slot, so the plan is today's.
+ * name in the table's order, and a registered type's slot through its runtime; in production the
+ * built-in Timeline (B3a) and View reload through their runtimes, each at its own slot, so the plan
+ * is today's.
  * Probe descriptors are registered only inside a test and removed with `resetForTests`.
  */
 

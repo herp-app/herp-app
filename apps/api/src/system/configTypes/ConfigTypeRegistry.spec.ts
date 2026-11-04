@@ -10,8 +10,10 @@ import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 import { appInstanceConfigType } from '../apps/model/appInstance.configType.js';
 import { appSettingsConfigType } from '../apps/settings/appSettings.configType.js';
+import { viewConfigType } from '../views/view.configType.js';
 import AppService from '../apps/AppService.js';
 import CounterService from '../counters/CounterService.js';
+import ViewService from '../views/ViewService.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import { configParams } from './configParams.js';
@@ -21,7 +23,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, and AppSettings; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings and View; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, the
@@ -71,12 +73,13 @@ describe('ConfigTypeRegistry', () => {
     });
 
     it('holds the built-in types: Timeline, resolvable by server code only and never cached, captured and reloaded in its own slot', () => {
-        expect(BUILT_IN_CONFIG_TYPES).toEqual([timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType]);
-        expect(registry.list()).toEqual([timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType]);
+        expect(BUILT_IN_CONFIG_TYPES).toEqual([timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType]);
+        expect(registry.list()).toEqual([timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
-        expect([...registry.migrationActions()]).toEqual(['ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter']);
+        expect([...registry.migrationActions()]).toEqual(['ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter', 'ensureView', 'removeView']);
         expect(registry.captureEntries()).toEqual([
+            { type: 'view', action: 'ensureView', order: 40 },
             { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'counter', action: 'ensureCounter', order: 135 },
         ]);
         expect([...registry.notCapturedTypes()]).toEqual(['appInstance', 'appSettings']);
@@ -188,6 +191,42 @@ describe('ConfigTypeRegistry', () => {
         } finally {
             lookup.mockRestore();
             runtimeOf.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: View, resolvable and cached, written by ensureView / removeView, captured after the embedded layouts, reloaded in its own slot', async () => {
+        const MISSING = `View.${HEX.replace('6', '7')}`;
+        expect(registry.get('view')).toBe(viewConfigType);
+        expect(registry.byPrefix(`View.${HEX}`)).toBe(viewConfigType);
+        expect(registry.byPrefixIgnoringCase(`view.${HEX}`)).toBe(viewConfigType);
+        expect(registry.operationFor('ensureView')).toEqual({ descriptor: viewConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeView')).toEqual({ descriptor: viewConfigType, verb: 'remove' });
+        expect(viewConfigType).toMatchObject({
+            type: 'view', prefix: 'View', linkable: true, cache: true, capture: { order: 40 }, resolverNoun: 'view',
+            lifecycle: { slot: 'view' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
+        });
+        expect(registry.linkableOf(`View.${HEX}`)).toBe(true);
+        expect(registry.cacheOf(`View.${HEX}`)).toBe(true);
+        expect(registry.nameParamOf('view')).toBe('name');
+        expect(registry.isNamedGlobally('view')).toBe(false);
+        // Looked up in ViewService's loaded views; its slot reloads through ViewService, not a legacy step.
+        const view = { _hid: `View.${HEX}` } as unknown as ReturnType<ViewService['getViewById']>;
+        const lookup = jest.spyOn(ViewService.getInstance(), 'getViewById').mockImplementation((hid) => (hid === `View.${HEX}` ? view : undefined));
+        const reload = jest.spyOn(ViewService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(`View.${HEX}`)).toBe(view);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`View.${HEX}`, MISSING]);
+            const legacyViews = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'views' ? legacyViews : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'views')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyViews).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
         }
     });
 
