@@ -2,6 +2,7 @@ import * as Fs from 'fs';
 import * as Path from 'path';
 import * as os from 'os';
 import type { ConfigChangeKind, IMigrationOperationParams, MigrationAction } from 'herp-types';
+import { toHid } from 'herp-types';
 import ConfigMigrationAdapter from '../../src/system/migrations/ConfigMigrationAdapter.js';
 import MigrationExecutor from '../../src/system/migrations/MigrationExecutor.js';
 import MigrationTracker from '../../src/system/migrations/MigrationTracker.js';
@@ -78,7 +79,7 @@ export type FixtureHexName = keyof typeof FIXTURE_HEX;
 
 /** A fixture hid: `<prefix>.<hex of the named fixture>`. */
 export function fixtureHid(prefix: string, name: FixtureHexName): string {
-    return `${prefix}.${FIXTURE_HEX[name]}`;
+    return toHid(prefix, FIXTURE_HEX[name]);
 }
 
 const KNOWN_HEX = new Set<string>(Object.values(FIXTURE_HEX));

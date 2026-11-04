@@ -10,9 +10,15 @@ import _ from "lodash";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
 import type { IFieldMultiple as IFieldMultipleBase, IFieldOptions, Hid } from "herp-types";
+import { fieldTypeOf, joinType } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 import { ITEM_HID_TYPE, itemHidOf } from "herp-types/utils";
+
+/**
+ * @file The multiple field type. Its value is a list of items of one field. The items have a
+ * sub-schema of their own, named `Field__multiple__items`.
+ */
 
 export interface IFieldMultipleOptions extends IFieldOptions {
     min?: number;
@@ -66,7 +72,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
         unique: Joi.forbidden(),
     }).id('FieldMultiple');
     
-    static schema = new SchemaStarter("Field__" + FieldMultiple.fieldType, FieldMultiple.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldMultiple.fieldType), FieldMultiple.schemaRaw);
 
     /**
      * Creates an instance of FieldString.
@@ -84,7 +90,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
             // value is a populated IField object (typeof object, not a
             // String wrapper).
             if (field.items && typeof field.items === "object" && !(field.items instanceof String)) {
-                this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items", { generateHid: false }).load({items: field.items as IField});
+                this._itemsSchema = new Schema(joinType(fieldTypeOf(FieldMultiple.fieldType), "items"), { generateHid: false }).load({items: field.items as IField});
             }
 
             // value is a reference — primitive hid string or legacy
@@ -97,7 +103,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
                 }
                 field.items = id;
 
-                this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items", { generateHid: false }).load({items: fieldInstance.values});
+                this._itemsSchema = new Schema(joinType(fieldTypeOf(FieldMultiple.fieldType), "items"), { generateHid: false }).load({items: fieldInstance.values});
             }
 
             

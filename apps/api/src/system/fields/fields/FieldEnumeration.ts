@@ -1,5 +1,6 @@
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldEnumeration as IFieldEnumerationBase, Hid } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import _ from 'lodash';
@@ -10,6 +11,10 @@ import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import { getListServiceInstance } from '../../lists/listServiceAccessor.js';
+
+/**
+ * @file The enumeration field type. Its value is one key of a fixed list of keys and values.
+ */
 
 
 export interface IFieldEnumeration extends OverrideKeys<MakeHidOptional<IFieldEnumerationBase>, {
@@ -56,7 +61,7 @@ export default class FieldEnumeration extends Field {
         })
         .id('FieldEnumeration');
 
-    static schema = new SchemaStarter("Field__" + FieldEnumeration.fieldType, FieldEnumeration.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldEnumeration.fieldType), FieldEnumeration.schemaRaw);
 
     /**
      * Creates an instance of FieldEnumeration.

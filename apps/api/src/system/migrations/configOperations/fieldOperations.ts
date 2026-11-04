@@ -1,5 +1,6 @@
 import * as Fs from 'fs';
 import type { IMigrationOperationParams, ConfigChangeKind } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import _ from 'lodash';
@@ -362,7 +363,7 @@ export async function changeFieldType(ctx: ConfigOperationContext, params: IMigr
         );
     }
 
-    const newHid = generateNewId(`Field__${to}`).toString();
+    const newHid = generateNewId(fieldTypeOf(String(to))).toString();
     fieldFile.data.fieldType = to;
     fieldFile.data._hid = newHid;
     await ctx.fileAdapter.writeFile(

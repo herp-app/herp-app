@@ -14,6 +14,7 @@ import CoreUpdateResolver from "../../resolvers/CoreUpdateResolver.js";
 import AppResolver from "../../resolvers/AppResolver.js";
 import PermissionService from "../permissions/PermissionService.js";
 import UserService from "../user/UserService.js";
+import { hidHex } from "herp-types";
 
 /** @file End-to-end tests over REST: a special permission other than the admin grant opens no System, App or unrelated content gate. */
 
@@ -222,7 +223,7 @@ describe("Special permissions other than the admin grant are not a wildcard", ()
             {
                 gate: "PUT /api/content/system/users/:id — Content__system__users: update",
                 method: "PUT",
-                url: `/api/content/system/users/${self().hid.replace("Content__system__users.", "")}`,
+                url: `/api/content/system/users/${hidHex(self().hid)}`,
                 payload: { roles: [...self().roles, adminRoleHid] },
             },
         ];

@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { toHid } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
 import { FIXTURE_BUNDLE_HID, fixtureHid } from '../../../../test/configTree/configTree.js';
 import Resolver from '../../resolver/Resolver.js';
@@ -222,7 +223,7 @@ describe('Resolver dispatch per hid prefix', () => {
 
 
     it.each(RESOLVABLE)('$prefix resolves through $owner only and is cached', async (c) => {
-        const hid = `${c.hidPrefix ?? c.prefix}.${HEX}`;
+        const hid = toHid(c.hidPrefix ?? c.prefix, HEX);
         const calls = c.stub(true);
         const others = otherOwners(c);
 
@@ -244,7 +245,7 @@ describe('Resolver dispatch per hid prefix', () => {
         if (!content) {
             throw new Error('the Content case is missing');
         }
-        const hid = `${content.hidPrefix}.${HEX}`;
+        const hid = toHid(content.hidPrefix ?? content.prefix, HEX);
         const calls = content.stub(false);
 
         await expect(Resolver.resolve('Entity', hid)).rejects.toThrow();
@@ -254,7 +255,7 @@ describe('Resolver dispatch per hid prefix', () => {
 
 
     it.each(RESOLVABLE.filter((c) => c.noun !== undefined))('$prefix: a hid its owner does not know is "$noun … could not be resolved"', async ({ prefix, hidPrefix, noun, stub }) => {
-        const hid = `${hidPrefix ?? prefix}.${HEX}`;
+        const hid = toHid(hidPrefix ?? prefix, HEX);
         stub(false);
 
         await expect(Resolver.resolve(prefix as 'Entity', hid)).rejects.toThrow(`Resolver: ${noun} ${hid} could not be resolved`);
@@ -271,14 +272,14 @@ describe('Resolver dispatch per hid prefix', () => {
     });
 
 
-    // The case-insensitive match above holds for the plain prefixes only: a Content__ hid is matched
-    // by a case-sensitive startsWith and a Field__ member by the registry only as written
-    // (byPrefixIgnoringCase), so a lower-cased one of either is an unknown prefix.
+    // The case-insensitive match above holds for the plain prefixes only. A Content__ hid is matched
+    // by its family, and that check is case-sensitive. A Field__ member is matched by the registry
+    // only as written (byPrefixIgnoringCase). So a lower-cased hid of either family is an unknown prefix.
     it.each([
         { hidPrefix: 'field__string', owner: () => track(jest.spyOn(FieldService.getInstance(), 'getFieldById').mockImplementation((id) => fake(id))) },
         { hidPrefix: 'content__safety__parcel', owner: () => track(jest.spyOn(ContentService.getInstance(), 'getByNameAndId').mockImplementation(async (args) => fake(args.id))) },
     ])('the $hidPrefix family is matched case-sensitively', async ({ hidPrefix, owner }) => {
-        const hid = `${hidPrefix}.${HEX}`;
+        const hid = toHid(hidPrefix, HEX);
         const calls = owner();
 
         await expect(Resolver.resolve('Entity', hid)).rejects.toThrow(`Resolver: unknown type prefix "${hidPrefix}" for hid "${hid}"`);
@@ -287,7 +288,7 @@ describe('Resolver dispatch per hid prefix', () => {
 
 
     it.each(NOT_LINKABLE)('$prefix is not linkable ($reason)', async ({ prefix, owner }) => {
-        const hid = `${prefix}.${HEX}`;
+        const hid = toHid(prefix, HEX);
         const calls = owner?.();
         const resolvableOwners = RESOLVABLE.map((c): [string, CallLog] => [c.owner, c.stub(false)]);
 

@@ -3,6 +3,13 @@ import _ from "lodash";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFieldBoolean } from "../fields/fields/FieldBoolean.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
+import { isHidOfType } from "herp-types";
+
+/**
+ * @file Unit tests of Schema. They cover adding and loading fields, building valid and invalid data,
+ * unknown fields in normal and strict mode, and defaults that still hold an unresolved expression.
+ * IdProvider is mocked, so every new hid is the same.
+ */
 
 // Register mock BEFORE importing dependent modules
 jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
@@ -57,7 +64,7 @@ describe("Schema Tests", () => {
 
         const data = schema.build(values);
         expect(data).toBeInstanceOf(BaseCollection);
-        expect(data.values._hid).toMatch(/^BaseCollection\./);
+        expect(isHidOfType(data.values._hid, "BaseCollection")).toBe(true);
         expect(_.omit(data.values, "_hid")).toEqual(values);
     });
 

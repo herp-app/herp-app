@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { hidType, typeFamilyOf } from 'herp-types';
+import { hidType, toHid, typeFamilyOf } from 'herp-types';
 import TestSetup from '../../../test/TestSetup.js';
 import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_HID, fixtureHid } from '../../../test/configTree/configTree.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
@@ -144,7 +144,7 @@ async function expectResolveGate(descriptor: IConfigTypeDescriptor, hid: string,
 async function expectFamilyConforms(descriptor: IConfigTypeDescriptor, runtime: IConfigTypeRuntime, fixture: IValues): Promise<void> {
     const hid = String(fixture._hid);
     const member = hidType(hid);
-    const missing = `${member}.${MISSING_HEX}`;
+    const missing = toHid(member, MISSING_HEX);
     expect([descriptor.type, typeFamilyOf(member)]).toEqual([descriptor.type, descriptor.prefix]);
 
     if (!descriptor.schema) {
@@ -167,7 +167,7 @@ async function expectFamilyConforms(descriptor: IConfigTypeDescriptor, runtime: 
         await expectResolveGate(descriptor, hid, document);
 
         for (const bare of [descriptor.prefix, descriptor.prefix.toLowerCase(), descriptor.prefix.toUpperCase()]) {
-            const bareHid = `${bare}.${MISSING_HEX}`;
+            const bareHid = toHid(bare, MISSING_HEX);
             await expect(Resolver.resolve('BaseCollection', bareHid)).rejects.toThrow(`Resolver: unknown type prefix "${bare}" for hid "${bareHid}"`);
             await expect(Resolver.resolveServer('BaseCollection', bareHid)).rejects.toThrow(`Resolver: unknown type prefix "${bare}" for hid "${bareHid}"`);
         }
@@ -182,7 +182,7 @@ async function expectFamilyConforms(descriptor: IConfigTypeDescriptor, runtime: 
 async function expectConforms(descriptor: IConfigTypeDescriptor): Promise<void> {
     const registry = ConfigTypeRegistry.getInstance();
     const runtime = await registry.runtimeOf(descriptor.type);
-    const missing = `${descriptor.prefix}.${MISSING_HEX}`;
+    const missing = toHid(descriptor.prefix, MISSING_HEX);
 
     if (descriptor.linkable === false) {
         const getById = jest.spyOn(runtime, 'getById');

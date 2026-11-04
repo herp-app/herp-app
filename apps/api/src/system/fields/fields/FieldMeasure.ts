@@ -2,7 +2,7 @@ import type { IValues } from "../BaseCollection.js";
 import type { ISchema as ISchemaInternal, IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldMeasure as IFieldMeasureBase, IMeasureValue, Hid } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
-import { MEASURE_DIMENSIONS } from "herp-types";
+import { MEASURE_DIMENSIONS, fieldTypeOf } from "herp-types";
 import Joi from "joi";
 import FieldComposite from "../FieldComposite.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
@@ -64,7 +64,7 @@ export default class FieldMeasure extends FieldComposite {
         }).required(),
     }).id("FieldMeasure");
 
-    static schema = new SchemaStarter("Field__" + FieldMeasure.fieldType, FieldMeasure.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldMeasure.fieldType), FieldMeasure.schemaRaw);
 
     constructor(field: IFieldMeasure) {
         super(field, FieldMeasure.schema);

@@ -1,5 +1,6 @@
 import type { MakeHidOptional } from "../utils/TypescriptHelpers.js";
 import type { IValues as IValuesBase } from "herp-types";
+import { typeOfHidOrType } from "herp-types";
 import type SchemaBase from "../schemas/SchemaBase.js";
 import type { ResolverOutputs } from "../resolver/Resolver.js";
 import HerpId  from "../utils/idProvider/IdProvider.js";
@@ -155,7 +156,7 @@ export default class BaseCollection {
                 if (typeof hid !== "string") {
                     throw new Error(`BaseCollection.resolveAll: array entry at "${fieldName}" is not a hid string`);
                 }
-                const refType = hid.split(".")[0];
+                const refType = typeOfHidOrType(hid);
                 return Resolver.resolve(refType as T, hid);
             }),
         );

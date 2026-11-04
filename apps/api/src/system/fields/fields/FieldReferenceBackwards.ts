@@ -2,6 +2,7 @@ import type { IValues } from '../BaseCollection.js';
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import type { IFieldReferenceBackwards as IFieldReferenceBackwardsBase, Hid } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import { consoleError, isOfType } from '../../utils/helper.js';
@@ -11,6 +12,11 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
+
+/**
+ * @file The referenceBackwards field type. It is a virtual field and stores nothing. It lists the
+ * records of another type whose reference points to this record.
+ */
 
 export interface IFieldReferenceBackwards extends OverrideKeys<IFieldReferenceBackwardsBase, {
     bundle: string | Hid<"Bundle">;
@@ -54,7 +60,7 @@ export default class FieldReferenceBackwards extends Field {
         })
         .id('FieldReferenceBackwards');
 
-    static schema = new SchemaStarter("Field__" + FieldReferenceBackwards.fieldType, FieldReferenceBackwards.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldReferenceBackwards.fieldType), FieldReferenceBackwards.schemaRaw);
 
     /**
      * Creates an instance of FieldReference.

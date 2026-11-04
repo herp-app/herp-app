@@ -32,6 +32,12 @@ import userDevicesLoggedInSystemConfiguration from "../user/UserDevicesLoggedInS
 import UserService from "../user/UserService.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { getHid } from "../utils/helper.js";
+import { hidHex, parseContentType } from "herp-types";
+
+/**
+ * @file End-to-end tests of the Resolver cache. A payload or a filter that embeds a guarded record,
+ * such as a forged role, must not put it into the cache. Only the database and server code may.
+ */
 
 // Content writes announce themselves on the websocket bus; no socket server runs here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
@@ -208,7 +214,7 @@ describe("Request payloads never seed the Resolver cache with guarded records", 
         const forged = await forgedRolesOfVictim();
         const created = await signed(attacker.key, "POST", "/api/content/shop/orders", { label: "Order" });
         expect(created.statusCode).toBe(200);
-        const id = getHid(created.json<IValues>()).replace("Content__shop__orders.", "");
+        const id = hidHex(getHid(created.json<IValues>()));
         clearCaches();
 
         const updated = await signed(attacker.key, "PUT", `/api/content/shop/orders/${id}`, { label: "Changed", approver: forged[0], approvers: forged });
@@ -263,7 +269,7 @@ describe("Request payloads never seed the Resolver cache with guarded records", 
     it.each(GUARDED_TYPES)("plain values of a stored %s record are staged by neither primeRaw nor primeCache", async (type) => {
         const hid = guardedRecords[type];
         const field = FORGED_FIELD[type];
-        const entity = type.replace("Content__system__", "");
+        const entity = parseContentType(type)?.entity ?? "";
         const stored = await storedValues(entity, hid);
         const forged: IValues = { ...JSON.parse(JSON.stringify(stored)) as IValues, [field]: FORGED_MARK };
         // The copy is complete: were the type not guarded, the cache's `read` build would keep it.

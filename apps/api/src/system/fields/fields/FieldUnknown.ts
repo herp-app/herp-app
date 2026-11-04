@@ -7,6 +7,11 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import { fieldTypeOf } from 'herp-types';
+
+/**
+ * @file The unknown field type. It is a placeholder and the fallback when no other field type fits.
+ */
 
 export interface IFieldUnknown extends IField {}
 
@@ -31,7 +36,7 @@ export default class FieldUnknown extends Field {
         })
         .id('FieldUnknown');
 
-    static schema = new SchemaStarter('Field__' + FieldUnknown.fieldType, FieldUnknown.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldUnknown.fieldType), FieldUnknown.schemaRaw);
 
 
     constructor(field: IFieldUnknown) {

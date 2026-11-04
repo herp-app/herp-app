@@ -10,6 +10,12 @@ import Field from '../Field.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
+import { fieldTypeOf } from 'herp-types';
+
+/**
+ * @file The referenceMultiple field type. Its value is the hid of one record, and that record may
+ * be of any of the allowed types.
+ */
 
 export interface IFieldReferenceMultiple extends IField {
     defaultValue?: string;
@@ -46,7 +52,7 @@ export default class FieldReferenceMultiple extends Field {
         })
         .id('FieldReferenceMultiple');
 
-    static schema = new SchemaStarter("Field__" + FieldReferenceMultiple.fieldType, FieldReferenceMultiple.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldReferenceMultiple.fieldType), FieldReferenceMultiple.schemaRaw);
 
     /**
      * Creates an instance of FieldReference.

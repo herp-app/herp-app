@@ -8,6 +8,7 @@ import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext, BundleConfig, EntityConfig, FieldConfig } from './types.js';
 import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 
 /**
  * @file Shared helpers of the config migration writers: bundle and entity lookup, the entity and
@@ -173,7 +174,7 @@ export async function ensureStandaloneField(
         );
     }
 
-    const fieldHid = (params._hid as string) || generateNewId(`Field__${fieldType}`).toString();
+    const fieldHid = (params._hid as string) || generateNewId(fieldTypeOf(fieldType)).toString();
     const fieldData: FieldConfig = {
         _hid: fieldHid,
         type: 'field',
@@ -281,7 +282,7 @@ export async function addFieldToEntity(
     if (existingField) {
         fieldHid = existingField.data._hid;
     } else {
-        fieldHid = (params._hid as string) || generateNewId(`Field__${fieldType}`).toString();
+        fieldHid = (params._hid as string) || generateNewId(fieldTypeOf(fieldType)).toString();
 
         const fieldData: FieldConfig = {
             _hid: fieldHid,

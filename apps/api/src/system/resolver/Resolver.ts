@@ -1,6 +1,6 @@
 import _ from "lodash";
 import type { Hid } from "herp-types";
-import { typeOfHidOrType } from "herp-types";
+import { CONTENT_TYPE_ROOT, FIELD_TYPE_ROOT, contentTypeOf, typeFamilyOf, typeOfHidOrType } from "herp-types";
 import type BaseCollection from "../fields/BaseCollection.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
@@ -296,15 +296,18 @@ class ResolverImpl {
      */
     public async getSchema<T extends keyof ResolverOutputs>(type: T | string): Promise<SchemaBase> {
         const t = String(type);
-        if (t.startsWith("Content__")) {
+        if (typeFamilyOf(t) === CONTENT_TYPE_ROOT) {
+            // Not parseContentType on purpose. This split ends the entity at the next "__",
+            // and it passes "Content__<bundle>" on with no entity.
             const [, bundle, entity] = t.split("__");
             const ContentService = await import("../content/ContentService.js");
             const schema = ContentService.default.getInstance().getContentSchemaByName(bundle, entity);
             if (!schema) throw new Error(`Resolver: no content schema for ${t}`);
             return schema;
         }
-        if (t.startsWith("Field__")) {
+        if (typeFamilyOf(t) === FIELD_TYPE_ROOT) {
             const FieldService = await import("../fields/FieldService.js");
+            // Not typeMemberOf on purpose. The field type ends at the next "__" here.
             const schema = FieldService.default.getInstance().getFieldSchemaByName(t.split("__")[1]);
             if (!schema) throw new Error(`Resolver: no field schema for ${t}`);
             return schema;
@@ -374,7 +377,8 @@ class ResolverImpl {
         const typePrefix = typeOfHidOrType(id);
         let loaded: BaseCollection;
 
-        if (typePrefix.startsWith("Content__")) {
+        if (typeFamilyOf(typePrefix) === CONTENT_TYPE_ROOT) {
+            // The same split as in getSchema, not parseContentType.
             const [, bundle, entity] = typePrefix.split("__");
             const ContentService = await import("../content/ContentService.js");
             loaded = await ContentService.default.getInstance().getByNameAndId({ bundle, entity, id });
@@ -385,7 +389,7 @@ class ResolverImpl {
         // Special-case parity with ReferenceValue.getPopulatedData: a
         // content document in the `system/users` bundle gets wrapped in
         // the User class so callers see role helpers etc.
-        if (loaded.schema?.name?.startsWith("Content__system__users")) {
+        if (loaded.schema?.name?.startsWith(contentTypeOf("system", "users"))) {
             const UserModule = await import("../user/User.js");
             const schema = loaded.schema as ContentSchema;
             loaded = new UserModule.default(loaded.values as IUser, schema);
