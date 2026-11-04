@@ -53,7 +53,7 @@ const LAYOUT_ROOT = { id: 'root', layout: 'stack', elements: [{ heading: { id: '
 
 describe('the designer params of the registry equal the services\' former builders', () => {
 
-    it('the designer params of a timeline equal TimelineConfigService\'s former builder with the counts of B3c, key order included', () => {
+    it('the designer params of a timeline equal TimelineConfigService\'s former builder plus the four counts, key order included', () => {
         const hid = { toString: () => fixtureHid('Timeline', 'timeline') };
         const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
         const target = { toString: () => ENTITY };

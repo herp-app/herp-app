@@ -15,8 +15,8 @@ import { isLifecycleSlot, type LifecycleSlot } from './lifecycle.js';
  * place — how its documents are written (key rules, identity, remove), where it boots and reloads,
  * how a capture ships it, whether and how the Resolver links it — on top of its herp-types
  * `CONFIG_TYPES` row, which it never repeats. Pure: type imports only besides herp-types and the
- * lifecycle table; schema classes and services are reached through lazy loaders (design 2.1, the
- * Schema ↔ field-barrel cycle).
+ * lifecycle table. Schema classes and services are reached through lazy loaders. This avoids the
+ * import cycle between Schema and the field barrel.
  */
 
 /**
@@ -41,7 +41,7 @@ export type { LifecycleSlot };
 
 /**
  * Booted and reloaded in the LIFECYCLE_SLOTS slot named after the type, or loaded by another type's
- * service (layoutEmbedded by layout, LIFECYCLE_OWNERS) — an owner the registry need not hold (C17).
+ * service (layoutEmbedded by layout, LIFECYCLE_OWNERS) — an owner the registry need not hold.
  */
 export type ConfigLifecycle = { readonly slot: LifecycleSlot } | { readonly owner: ConfigTypeName };
 
@@ -118,7 +118,7 @@ export interface IConfigTypeDefinition<B extends BaseCollection = BaseCollection
     readonly nounCapitalized: string;
     /** The type in the Resolver's "could not be resolved" error; default the yml type. */
     readonly resolverNoun?: string;
-    /** Whether the Resolver caches resolved documents; default true, false for `dao` types (C5). */
+    /** Whether the Resolver caches resolved documents. Default true, false for `dao` types. */
     readonly cache?: boolean;
     /**
      * Lazy: the schema class; loaded once by `ConfigTypeRegistry.loadRuntime()`. Only a prefix family

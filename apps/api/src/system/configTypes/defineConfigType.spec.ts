@@ -6,7 +6,7 @@ import type { LifecycleSlot } from './lifecycle.js';
  * @file `defineConfigType`: a descriptor is completed from its herp-types row (type, prefix,
  * linkable, capture — never repeated), gets its defaults (resolverNoun = type, cache off for dao
  * types) and is refused when it states something the generic code cannot serve — a lifecycle slot
- * other than the one named after its type included (B2d), a row of capture "special" (bundle,
+ * other than the one named after its type included, a row of capture "special" (bundle,
  * entity, field) without all three operation hooks, and no schema on a type that is no prefix family.
  */
 
@@ -58,7 +58,7 @@ describe('defineConfigType', () => {
         expect(descriptor).toMatchObject({ type: 'app', linkable: true, capture: 'never', cache: false });
     });
 
-    it('accepts an owner that no descriptor registers yet (C17)', () => {
+    it('accepts an owner that no descriptor registers yet', () => {
         expect(defineConfigType(timeline({ lifecycle: { owner: 'app' } })).lifecycle).toEqual({ owner: 'app' });
     });
 

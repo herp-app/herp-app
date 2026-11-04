@@ -11,12 +11,12 @@ import { FileConfigStore, type ConfigDocument } from './ConfigStore.js';
 
 /**
  * @file The generic `ensure<Type>` / `remove<Type>` / change detection of every registered migration
- * type, driven by its descriptor's key rules. They write what the per-type writers they replaced
- * wrote, byte for byte, as the goldens of `__safety__` pin: the bundle hid delivered or looked
- * up by name, the document found by a recursive scan that also matches soft-deleted ones, an update
- * mutating the stored document in place (its key order kept, a new key appended in rule order) and
- * written back by the write identifiers, a create written as a fresh file in the order `_hid, type,
- * bundle, name, label`, create defaults, then the keys.
+ * type, driven by its descriptor's key rules. They write the same bytes the old per-type writers
+ * wrote, and the goldens of `__safety__` pin these bytes. The bundle hid is delivered or looked up by
+ * name. The document is found by a recursive scan that also matches soft-deleted ones. An update
+ * changes the stored document in place. It keeps the key order, appends a new key in rule order and
+ * writes the document back by the write identifiers. A create writes a fresh file in the order
+ * `_hid, type, bundle, name, label`, then the create defaults, then the keys.
  */
 
 function migrationPersistenceOf(descriptor: IConfigTypeDescriptor): IMigrationPersistence {
@@ -140,8 +140,10 @@ export async function removeConfig(ctx: ConfigOperationContext, descriptor: ICon
 
 
 /**
- * What `ensureConfig` would do with the params. `'keys'` is the shared `configChangeKind`, false
- * positives included (D5 parity); `'clearAware'` treats a cleared param like an absent key.
+ * What `ensureConfig` would do with the params. `'keys'` is the shared `configChangeKind`. It can
+ * answer 'update' where ensure would change nothing. This matches the old per-type writers, and the
+ * goldens pin it.
+ * `'clearAware'` treats a cleared param like an absent key.
  */
 export async function changeKindOf(ctx: ConfigOperationContext, descriptor: IConfigTypeDescriptor, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
     const persistence = migrationPersistenceOf(descriptor);

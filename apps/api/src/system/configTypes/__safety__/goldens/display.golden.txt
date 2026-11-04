@@ -1,8 +1,8 @@
 # Golden of the display migration writers (ensureDisplay, removeDisplay, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
 ensureDisplay {"_hid":"Display.6ae0c03417eae03775f0dbd6","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"A parcel","headerTitle":"{{values.name}}","defaultFieldDesign":"boxWhenLabeled","entity":"Entity.6ae0c024052152df0f269552","layouts":["Layout.6ae0c027e5be0521b267e16b"],"actions":["Menu.6ae0c028465dee3eac7e78e8"],"contextSchema":{"customer":{"fieldType":"reference"}}}
@@ -39,7 +39,7 @@ name: probe
 label: probe
 ~~~
 
-## create: a delivered soft-deleted document (design critique C1)
+## create: a delivered soft-deleted document
 ensureDisplay {"_hid":"Display.6ae0c03417eae03775f0dbd6","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
 changeKind before: create · result: ok · changeKind after: update
 + safety/displays/probe.display.yml

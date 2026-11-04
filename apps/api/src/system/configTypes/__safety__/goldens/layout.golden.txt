@@ -1,8 +1,8 @@
 # Golden of the layout migration writers (ensureLayout, removeLayout, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
 ensureLayout {"_hid":"Layout.6ae0c038786c29234a21aa59","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","root":{"direction":"row","elements":[{"field":"Field__string.6ae0c025e7eab9cd4cea84ca"}]},"template":true}
@@ -32,7 +32,7 @@ name: probe
 label: probe
 ~~~
 
-## create: a delivered soft-deleted document (design critique C1)
+## create: a delivered soft-deleted document
 ensureLayout {"_hid":"Layout.6ae0c038786c29234a21aa59","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
 changeKind before: create · result: ok · changeKind after: unchanged
 + safety/layouts/probe.layout.yml

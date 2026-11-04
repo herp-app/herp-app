@@ -1,8 +1,8 @@
 # Golden of the field migration writers (ensureField, ensureFieldInEntity, addField, removeField, renameField, changeFieldType, setDefault, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## ensureField standalone create: passthrough keys, optional, default → defaultValue
 ensureField {"_hid":"Field__string.6ae0c04b6e550a1eddb970cf","name":"note","bundle":"safety","fieldType":"string","label":"Note","optional":true,"default":"n/a","options":{"maxLength":80},"description":"Free text"}
@@ -22,7 +22,7 @@ options:
 description: Free text
 ~~~
 
-## ensureField standalone create from a migration file: the executor's _sourcePath stays out of the yml (B0s — his had three such fields)
+## ensureField standalone create from a migration file: the executor's _sourcePath stays out of the yml
 ensureField {"_hid":"Field__string.6ae0c04b6e550a1eddb970cf","name":"note","bundle":"safety","fieldType":"string","label":"Note"} from safety/migrations/0001__create-the-note-field-of-the-safety-net-bundle.migration.yml
 changeKind before: create · result: ok · changeKind after: unchanged
 + safety/fields/note.field.yml
@@ -290,7 +290,7 @@ setDefault {"entity":"parcel","bundle":"safety","name":"width","default":5}
 changeKind before: update · result: ok · changeKind after: update
 (no file changed)
 
-## ensureField standalone update from a migration file: _sourcePath stays out of the yml (B0s)
+## ensureField standalone update from a migration file: _sourcePath stays out of the yml
 ensureField {"_hid":"Field__string.6ae0c04b6e550a1eddb970cf","name":"note","bundle":"safety","fieldType":"string","label":"Note"} from safety/migrations/0002__update-the-note-field-of-the-safety-net-bundle.migration.yml
 changeKind before: unchanged · result: ok · changeKind after: unchanged
 ~ safety/fields/note.field.yml
@@ -306,7 +306,7 @@ options:
 x-operator-note: a key no schema knows
 ~~~
 
-## addField from a migration file: _sourcePath stays out of the new field yml (B0s)
+## addField from a migration file: _sourcePath stays out of the new field yml
 addField {"_hid":"Field__string.6ae0c04b6e550a1eddb970cf","entity":"parcel","bundle":"safety","name":"note","fieldType":"string","label":"Note"} from safety/migrations/0003__add-the-note-field-to-the-parcel-of-the-safety-bundle.migration.yml
 changeKind before: update · result: ok · changeKind after: update
 ~ safety/entities/parcel.entity.yml
@@ -342,7 +342,7 @@ name: note
 label: Note
 ~~~
 
-## ensureField standalone update of a yml that still carries an older core's _sourcePath: the update drops it (B0s)
+## ensureField standalone update of a yml that still carries an older core's _sourcePath: the update drops it
 ensureField {"_hid":"Field__string.6ae0c04b6e550a1eddb970cf","name":"note","bundle":"safety","fieldType":"string","label":"Note"}
 changeKind before: unchanged · result: ok · changeKind after: unchanged
 ~ safety/fields/note.field.yml

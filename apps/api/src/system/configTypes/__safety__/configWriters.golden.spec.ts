@@ -11,8 +11,8 @@ import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import type { MigrationActionMethods } from '../../migrations/MigrationAdapter.js';
 
 /**
- * @file Safety net of the config type registry (BC plan, step 0): characterization ("golden") tests
- * of today's migration writers. For every config type it runs representative operations — create,
+ * @file Safety net of the config type registry: characterization ("golden") tests of the
+ * migration writers. For every config type it runs representative operations — create,
  * update with changed and cleared keys, the unchanged update, removal, comments and key order in
  * a hand-written yml, multi-document files (also with a same-named document of another bundle, which
  * pins the identifier list writeFile replaces by), long and multi-line text (which pins the dump
@@ -20,15 +20,15 @@ import type { MigrationActionMethods } from '../../migrations/MigrationAdapter.j
  * label, a delivered hid that differs from the stored one, the error paths — through the
  * production dispatch (MigrationExecutor → ConfigMigrationAdapter) and compares the exact yml
  * bytes and paths, plus what changeKind answers before and after, with `goldens/<type>.golden.txt`.
- * An empty-value matrix per key locks the create/update/changeKind rules (D5: the generic writers
- * must reproduce all of it byte for byte). A sweep runs every scenario from a migration file and
- * proves that no writer copies the executor's `_sourcePath` into a yml (the B0s leak). Every type is
- * a built-in config type, so its scenarios and matrix run through ConfigMigrationAdapter.run and the
- * generic operations, which render the goldens the per-type writers they replaced rendered. Counter
- * never had such a writer: `counter.golden.txt` locks what its built-in descriptor writes
- * through the generic operations since it became a migration type. Translation, Bundle, Entity and
- * Field are built in through hooks into their writers, which `run` reaches; the adapter has no method
- * named like their ensure and remove.
+ * An empty-value matrix per key locks the create/update/changeKind rules. The generic writers must
+ * reproduce all of it byte for byte. A sweep runs every scenario from a migration file and proves
+ * that no writer copies the executor's `_sourcePath` into a yml. Every type is a built-in config
+ * type, so its scenarios and matrix run through ConfigMigrationAdapter.run and the generic
+ * operations. The goldens were first recorded from the old hand-written writers, and the generic
+ * operations must render them unchanged. Counter never had a hand-written writer.
+ * `counter.golden.txt` locks what its built-in descriptor writes through the generic operations.
+ * Translation, Bundle, Entity and Field are built in through hooks into their writers, which `run`
+ * reaches; the adapter has no method named like their ensure and remove.
  * Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
  */
 
@@ -188,7 +188,7 @@ const DOC_TYPES: Array<DocTypeCase> = [
         },
         changed: { label: 'Notify', debug: false, nodes: [], timeout: 120 },
     },
-    // BQ3 (Q3 a): no legacy writer ever existed — the golden locks the built-in descriptor's generic writer.
+    // Counter never had a hand-written writer. Its golden locks the generic writer of the built-in descriptor.
     {
         type: 'counter', prefix: 'Counter', ensure: 'ensureCounter', remove: 'removeCounter', folder: 'counters',
         doc: 'counter', sibling: 'counterSibling',
@@ -202,10 +202,10 @@ const DOC_TYPES: Array<DocTypeCase> = [
 
 const HEADER = [
     '# Golden of the {what} as they are today, run through MigrationExecutor → ConfigMigrationAdapter.',
-    '# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must',
-    '# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·',
-    '# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim',
-    '# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.',
+    '# The generic config writers must write exactly these bytes. Per scenario: the operation and its',
+    '# params, changeKind before · result · changeKind after, then every file the operation created (+),',
+    '# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read',
+    '# <Prefix>.<generated>.',
 ].join('\n');
 
 function header(what: string): string {
@@ -431,7 +431,7 @@ function docScenarios(c: DocTypeCase): Array<Scenario> {
             action: c.ensure, params: { name: 'probe', bundle: SAFETY_BUNDLE },
         },
         {
-            title: 'create: a delivered soft-deleted document (design critique C1)',
+            title: 'create: a delivered soft-deleted document',
             action: c.ensure, params: { _hid: hid, ...identity, label: 'Probe', deleted: true },
         },
         {
@@ -729,8 +729,8 @@ function fieldScenarios(): Array<Scenario> {
             params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note', optional: true, default: 'n/a', options: { maxLength: 80 }, description: 'Free text' },
         },
         {
-            title: 'ensureField standalone create from a migration file: the executor\'s _sourcePath stays out of the yml (B0s — his had three such fields)',
-            // Before B0s this path landed in the yml, folded by js-yaml (`>-`) — the golden shows it no more.
+            title: 'ensureField standalone create from a migration file: the executor\'s _sourcePath stays out of the yml',
+            // Older cores wrote this path into the yml, folded by js-yaml (`>-`). The golden shows it is gone.
             sourcePath: `${SAFETY_BUNDLE}/migrations/0001__create-the-note-field-of-the-safety-net-bundle.migration.yml`,
             action: 'ensureField',
             params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
@@ -789,14 +789,14 @@ function fieldScenarios(): Array<Scenario> {
         // The _sourcePath leak had three write paths (helpers.ts: standalone create, standalone
         // update, addFieldToEntity) — each stays locked, so no generic writer can bring it back.
         {
-            title: 'ensureField standalone update from a migration file: _sourcePath stays out of the yml (B0s)',
+            title: 'ensureField standalone update from a migration file: _sourcePath stays out of the yml',
             sourcePath: `${SAFETY_BUNDLE}/migrations/0002__update-the-note-field-of-the-safety-net-bundle.migration.yml`,
             seed: { [NOTE_FILE]: NOTE_HAND_WRITTEN },
             action: 'ensureField',
             params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
         },
         {
-            title: 'addField from a migration file: _sourcePath stays out of the new field yml (B0s)',
+            title: 'addField from a migration file: _sourcePath stays out of the new field yml',
             sourcePath: `${SAFETY_BUNDLE}/migrations/0003__add-the-note-field-to-the-parcel-of-the-safety-bundle.migration.yml`,
             seed: withParcel({ width: WIDTH_FIELD }),
             action: 'addField', params: { _hid: NOTE_FIELD, ...onParcel, name: 'note', fieldType: 'string', label: 'Note' },
@@ -804,7 +804,7 @@ function fieldScenarios(): Array<Scenario> {
         // A field yml an older core wrote from a migration file keeps the leaked key until it is
         // written again: an update drops it, so a designer save or an app delivery still cleans it.
         {
-            title: 'ensureField standalone update of a yml that still carries an older core\'s _sourcePath: the update drops it (B0s)',
+            title: 'ensureField standalone update of a yml that still carries an older core\'s _sourcePath: the update drops it',
             seed: { [NOTE_FILE]: `${NOTE_HAND_WRITTEN}_sourcePath: /elsewhere/migrations/0061__update-field-productcode.migration.yml\n` },
             action: 'ensureField',
             params: { _hid: NOTE_FIELD, name: 'note', bundle: SAFETY_BUNDLE, fieldType: 'string', label: 'Note' },
@@ -990,7 +990,7 @@ async function sourcePathLeaks(scenarios: Array<Scenario>): Promise<Array<string
 
 // ── the specs ─────────────────────────────────────────────────────────
 
-describe('config migration writers — golden characterization (BC registry step 0)', () => {
+describe('config migration writers — golden characterization', () => {
 
     let restoreLog: () => void = () => undefined;
 
@@ -1111,10 +1111,10 @@ describe('config migration writers — golden characterization (BC registry step
     });
 
 
-    // B0s: the executor hands every operation the migration file it comes from as `_sourcePath`
+    // The executor hands every operation the migration file it comes from as `_sourcePath`
     // (a databaseScript resolves its module by it). It says where an operation came from and is
     // no part of a configuration — no writer may copy it into a yml, however it treats its params.
-    it('no writer copies the executor\'s _sourcePath into a yml, whatever the operation (B0s)', async () => {
+    it('no writer copies the executor\'s _sourcePath into a yml, whatever the operation', async () => {
         expect(await sourcePathLeaks(everyScenario())).toEqual([]);
     });
 });

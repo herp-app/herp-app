@@ -1,8 +1,8 @@
 # Golden of the persona migration writers (ensurePersona, removePersona, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
 ensurePersona {"_hid":"Persona.6ae0c0378415b399fcff41a9","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"Ships parcels","icon":"person","color":"#3366ff","primaryMenu":"Menu.6ae0c028465dee3eac7e78e8","weight":2}
@@ -34,7 +34,7 @@ label: probe
 weight: 0
 ~~~
 
-## create: a delivered soft-deleted document (design critique C1)
+## create: a delivered soft-deleted document
 ensurePersona {"_hid":"Persona.6ae0c0378415b399fcff41a9","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
 changeKind before: create · result: ok · changeKind after: update
 + safety/personas/probe.persona.yml

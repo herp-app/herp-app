@@ -1,8 +1,8 @@
 # Golden of the layoutEmbedded migration writers (ensureLayoutEmbedded, removeLayoutEmbedded, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
 ensureLayoutEmbedded {"_hid":"LayoutEmbedded.6ae0c03978bb5a22e9531eab","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"Trigger actions","embeddedType":{"app":{"app":"App.6ae0c02db369e2a6951eec0b","endpoint":"ui/actions"}}}
@@ -33,7 +33,7 @@ name: probe
 label: probe
 ~~~
 
-## create: a delivered soft-deleted document (design critique C1)
+## create: a delivered soft-deleted document
 ensureLayoutEmbedded {"_hid":"LayoutEmbedded.6ae0c03978bb5a22e9531eab","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
 changeKind before: create · result: ok · changeKind after: unchanged
 + safety/layouts/probe.layoutEmbedded.yml

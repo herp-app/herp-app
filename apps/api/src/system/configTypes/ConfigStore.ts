@@ -8,8 +8,9 @@ import type { ConfigOperationContext } from '../migrations/configOperations/type
 /**
  * @file Where configuration documents are read and written: the configuration tree on disk for the
  * migration types (what the generic operations write through), the ConfigurationDAO for the types
- * their owning service persists itself (app, appInstance, appSettings). Each method is exactly the
- * call the former per-type writers made, so a generic write produces the bytes they did (D5).
+ * their owning service persists itself (app, appInstance, appSettings). Each method makes exactly
+ * the calls the old per-type writers made, so a generic write produces the same bytes they did. The
+ * writer goldens in `__safety__` lock these bytes for the migration types.
  * Import-light (fs, js-yaml, type imports; the DAO is loaded on use): the registry, and through it the
  * capture, imports it.
  */
@@ -33,8 +34,10 @@ export class FileConfigStore {
     /**
      * A new file at `relativePath` below the tree, holding only `data`: a raw overwrite (`mkdir -p`
      * of the type's own `directory` and a js-yaml dump), so a same-named file holding other documents
-     * is replaced (D5 quirk) and a file below that folder finds none and fails. No name leads there:
-     * ConfigMigrationAdapter refuses a name that is no config name (configNames) before it creates.
+     * is replaced (a known quirk, kept so the bytes match the old per-type writers) and a file below
+     * that folder finds none and fails.
+     * No name leads there: ConfigMigrationAdapter refuses a name that is no config name (configNames)
+     * before it creates.
      */
     public async create(directory: string, relativePath: string, data: ConfigDocument): Promise<void> {
         await Fs.promises.mkdir(Path.join(this._ctx.configurationsPath, directory), { recursive: true });

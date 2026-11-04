@@ -1,8 +1,8 @@
 # Golden of the fieldWidgetType migration writers (ensureFieldWidgetType, removeFieldWidgetType, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
 ensureFieldWidgetType {"_hid":"FieldWidgetType.6ae0c03ceaa49404b4412e88","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"Price of a position","widgetType":"input","forFieldsOf":"Field__document","configurationSchema":{"currency":{"fieldType":"string"}},"exampleConfiguration":{"currency":"EUR"},"multiple":true,"systemOnly":false,"source":{"app":"App.6ae0c02db369e2a6951eec0b","entry":"widgets/price.js","export":"priceInput"},"frame":{"height":120}}
@@ -44,7 +44,7 @@ name: probe
 label: probe
 ~~~
 
-## create: a delivered soft-deleted document (design critique C1)
+## create: a delivered soft-deleted document
 ensureFieldWidgetType {"_hid":"FieldWidgetType.6ae0c03ceaa49404b4412e88","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
 changeKind before: create · result: ok · changeKind after: unchanged
 + safety/fieldWidgetTypes/probe.fieldWidgetType.yml

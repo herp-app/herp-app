@@ -24,22 +24,24 @@ import TranslationService from '../../translations/TranslationService.js';
 import ListService from '../../lists/ListService.js';
 
 /**
- * @file Safety net of the config type registry (BC plan, step 0): which hid prefixes the Resolver
- * dispatches today, to which owner service and getter (and to no other owner), with which "could
- * not be resolved" wording, that it caches the answer, that the plain prefix match ignores case (the Field__/Content__
- * families do not, and a bare Field prefix is unknown in every letter case), and which config types are not
- * linkable at all (Translation, List, Counter, AppInstance, AppSettings — G5, G6, G9, G10)
- * although some of them have a schema. Steps 1–2 route the Resolver through the registry first and
- * must leave all of this unchanged. B3b changed Timeline on purpose (Q1, G8): `resolve` still
- * refuses it like an unknown prefix, `resolveServer` reads it from TimelineConfigService, uncached,
- * and a primed timeline is no longer answered from the cache. BQ3 gave Counter a schema on purpose
- * (Q3, G6): `getSchema('Counter')` answers CounterSchema; a counter hid stays unresolvable. B8a made
- * AppInstance a BC on purpose (D2, G10): `getSchema('AppInstance')` answers AppInstanceSchema,
- * `resolve` refuses its hid like an unknown prefix, `resolveServer` asks AppService's on-demand
- * lookup every time, and a primed instance is never answered. AppSettings is a BC the same way:
- * `getSchema('AppSettings')` answers AppSettingsSchema, `resolve` refuses its hid, `resolveServer`
- * asks AppService's on-demand lookup every time, and a primed settings document is never answered.
- * No config type prefix is left without a schema, except the bare Field prefix: each Field__<fieldType> has one.
+ * @file Safety net of the config type registry. It pins which hid prefixes the Resolver dispatches,
+ * to which owner service and getter (and to no other owner), with which "could not be resolved"
+ * wording, and that it caches the answer. The plain prefix match ignores case. The Field__ and
+ * Content__ families do not, and a bare Field prefix is unknown in every letter case. `resolve`
+ * refuses some config types like an unknown prefix (Translation, List, Counter, and the server-only
+ * Timeline, AppInstance and AppSettings), although some of them have a schema. The Resolver routes these hids through the registry, and that must
+ * keep all of this unchanged.
+ * Timeline is resolvable by server code only. `resolve` refuses it like an unknown prefix,
+ * `resolveServer` reads it from TimelineConfigService without the cache, and a primed timeline is
+ * never answered from the cache. Counter has a schema, so `getSchema('Counter')` answers
+ * CounterSchema, but a counter hid stays unresolvable. AppInstance is a BC.
+ * `getSchema('AppInstance')` answers AppInstanceSchema, `resolve` refuses its hid like an unknown
+ * prefix, `resolveServer` asks AppService's on-demand lookup every time, and a primed instance is
+ * never answered. AppSettings is a BC the same way. `getSchema('AppSettings')` answers
+ * AppSettingsSchema, `resolve` refuses its hid, `resolveServer` asks AppService's on-demand lookup
+ * every time, and a primed settings document is never answered.
+ * No config type prefix is left without a schema, except the bare Field prefix. Each
+ * Field__<fieldType> has one.
  */
 
 /** The first argument of every call a spy saw. */
@@ -150,20 +152,20 @@ const RESOLVABLE: Array<DispatchCase> = [
  */
 const NOT_LINKABLE: Array<{ prefix: string; reason: string; owner?: () => CallLog }> = [
     {
-        prefix: 'Timeline', reason: 'B3b — "server": resolve refuses it like an unknown prefix, see the Timeline cases below',
+        prefix: 'Timeline', reason: '"server": resolve refuses it like an unknown prefix, see the Timeline cases below',
         owner: () => track(jest.spyOn(TimelineConfigService.getInstance(), 'getTimelineById').mockImplementation((id) => fake(id))),
     },
     {
-        prefix: 'Translation', reason: 'G9 — addressed by language, not by hid',
+        prefix: 'Translation', reason: 'addressed by language, not by hid',
         owner: () => track(jest.spyOn(TranslationService.getInstance(), 'getTranslation').mockImplementation(() => undefined)),
     },
     {
-        prefix: 'List', reason: 'G5 — addressed by name (itemsSource), new hid every boot',
+        prefix: 'List', reason: 'addressed by name (itemsSource), new hid every boot',
         owner: () => track(jest.spyOn(ListService.getInstance(), 'getList').mockImplementation(() => undefined)),
     },
-    { prefix: 'Counter', reason: 'addressed by name (`{{index(name)}}`), linkable false — a migration type with a schema since BQ3 (G6)' },
+    { prefix: 'Counter', reason: 'addressed by name (`{{index(name)}}`), linkable false — a migration type with a schema' },
     {
-        prefix: 'AppInstance', reason: 'B8a — "server": resolve refuses it like an unknown prefix, see the AppInstance cases below',
+        prefix: 'AppInstance', reason: '"server": resolve refuses it like an unknown prefix, see the AppInstance cases below',
         owner: () => track(jest.spyOn(AppService.getInstance(), 'getAppInstanceByHid').mockImplementation((id) => fake(id))),
     },
     {
@@ -186,7 +188,7 @@ const NO_SCHEMA_PREFIXES = ['Gizmo', 'Field'];
 const HEX = '6ae0c058298a15a81837ace3';
 
 
-describe('Resolver dispatch per hid prefix (BC registry step 0)', () => {
+describe('Resolver dispatch per hid prefix', () => {
 
     const test = new TestSetup();
 
@@ -313,10 +315,10 @@ describe('Resolver dispatch per hid prefix (BC registry step 0)', () => {
     });
 
 
-    // B3b (Q1, G8): Timeline is resolvable by server code only. `resolve` refuses it exactly like
-    // an unknown prefix (the NOT_LINKABLE row above), so every populate keeps the hid;
-    // `resolveServer` asks TimelineConfigService alone, every time (`cache: false`, design C5).
-    describe('Timeline, resolvable by server code only (B3b)', () => {
+    // Timeline is resolvable by server code only. `resolve` refuses it exactly like an unknown
+    // prefix (the NOT_LINKABLE row above), so every populate keeps the hid. `resolveServer` asks
+    // TimelineConfigService alone, every time (`cache: false`).
+    describe('Timeline, resolvable by server code only', () => {
 
         it('resolveServer reads it through TimelineConfigService.getTimelineById only, never from the cache', async () => {
             const hid = `Timeline.${HEX}`;
@@ -348,10 +350,8 @@ describe('Resolver dispatch per hid prefix (BC registry step 0)', () => {
             expect(calls()).toEqual([`TIMELINE.${HEX}`]);
         });
 
-        // Until B3b a plain-values prime of a timeline was accepted (only users, roles, api keys,
-        // sessions and tenants were guarded), and `resolve` then answered the Timeline from the
-        // cache although it had no case of its own (design critique C6). Now the prime is refused
-        // and the owner answers.
+        // A plain-values prime of a timeline is refused, and the owner answers. Without this guard,
+        // `resolve` would answer a Timeline from the cache although it has no case of its own.
         it('a primed Timeline is never answered: resolve refuses the hid, resolveServer asks the owner', async () => {
             const hid = fixtureHid('Timeline', 'timeline');
             const calls = track(jest.spyOn(TimelineConfigService.getInstance(), 'getTimelineById').mockImplementation(() => undefined));
@@ -368,10 +368,10 @@ describe('Resolver dispatch per hid prefix (BC registry step 0)', () => {
     });
 
 
-    // B8a (D2, G10): an app's instance document is a BC with a hid derived from the app's. Where an
-    // app runs is for server code only: `resolve` refuses it like an unknown prefix, `resolveServer`
-    // asks AppService's on-demand lookup alone, every time (`cache: false`, design C5).
-    describe('AppInstance, resolvable by server code only (B8a)', () => {
+    // An app's instance document is a BC with a hid derived from the app's. Where an app runs is
+    // for server code only: `resolve` refuses it like an unknown prefix, `resolveServer` asks
+    // AppService's on-demand lookup alone, every time (`cache: false`).
+    describe('AppInstance, resolvable by server code only', () => {
 
         it('resolveServer reads it through AppService.getAppInstanceByHid only, never from the cache', async () => {
             const hid = `AppInstance.${HEX}`;

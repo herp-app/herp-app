@@ -1,15 +1,16 @@
 import type { IMigrationOperationParams } from 'herp-types';
 
 /**
- * @file How a configuration type writes each persisted key: the per-type quirks of the former
- * `ensure<Type>` writers as data (design 2.4, D5). A rule says when an update deletes a key instead
+ * @file How a configuration type writes each persisted key: the per-type quirks of the
+ * `ensure<Type>` operations, kept as data. A rule says when an update deletes a key instead
  * of writing it, when a create leaves a key out, which default a create fills in and how a designer
  * save builds the key's param (a hid reference, or a list of them, as strings). Pure: the generic
  * operations and the registry evaluate it.
  */
 
 /**
- * The shapes of "empty" the former per-type writers knew, each exactly as one of them tested it:
+ * The shapes of "empty" a key rule can name. Each entry gives the exact test an old per-type writer
+ * used, and some keys that use it:
  * - `falsy`: `!v` (view defaultFilter / defaultSort);
  * - `noKeys`: `!(v && Object.keys(v).length > 0)` (form / display contextSchema);
  * - `falsyOrNoKeys`: `!v || (object && no keys)` (the optional assetType keys);
@@ -44,8 +45,8 @@ export interface IConfigKeyRule {
     /**
      * Create path. `'truthy'` (default): written when the param is truthy. `'defined'`: written
      * whenever it is not undefined. `'omit'`: never written by a create (`deleted` of most types:
-     * a delivered soft-deleted document is created live, G17). An Emptiness: left out on a match
-     * (undefined is always left out).
+     * a delivered soft-deleted document is created live, a known quirk). An Emptiness: left out on a
+     * match (undefined is always left out).
      */
     onCreate?: 'truthy' | 'defined' | 'omit' | Emptiness;
     /**

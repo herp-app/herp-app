@@ -1,8 +1,8 @@
 # Golden of the timeline migration writers (ensureTimeline, removeTimeline, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
 ensureTimeline {"_hid":"Timeline.6ae0c03022deadc225d9a689","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"Everything that happened to a parcel","target":"Entity.6ae0c024052152df0f269552","sources":{"versions":true,"comments":true},"actions":["Menu.6ae0c028465dee3eac7e78e8"],"pageSize":50,"collapseThreshold":4,"collapseVisibleBefore":1,"collapseVisibleAfter":1}
@@ -39,7 +39,7 @@ name: probe
 label: probe
 ~~~
 
-## create: a delivered soft-deleted document (design critique C1)
+## create: a delivered soft-deleted document
 ensureTimeline {"_hid":"Timeline.6ae0c03022deadc225d9a689","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
 changeKind before: create · result: ok · changeKind after: update
 + safety/timelines/probe.timeline.yml

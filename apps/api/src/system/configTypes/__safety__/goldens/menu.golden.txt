@@ -1,8 +1,8 @@
 # Golden of the menu migration writers (ensureMenu, removeMenu, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
 ensureMenu {"_hid":"Menu.6ae0c0360d9019a408145560","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","tabLabel":"Parcels","icon":"local_shipping","parent":"Menu.6ae0c029cf834fad55e01d40","weight":3,"action":{"link":"View.6ae0c02a2947eb6d3395cac4"},"hiddenInLeftSidebar":true,"tooltip":"All parcels","prefill":[{"field":"status","source":"open"}]}
@@ -41,7 +41,7 @@ weight: 0
 action: {}
 ~~~
 
-## create: a delivered soft-deleted document (design critique C1)
+## create: a delivered soft-deleted document
 ensureMenu {"_hid":"Menu.6ae0c0360d9019a408145560","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
 changeKind before: create · result: ok · changeKind after: update
 + safety/menus/probe.menu.yml

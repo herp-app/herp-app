@@ -17,13 +17,13 @@ import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import { defineConfigType, type IConfigTypeDescriptor, type IConfigTypeRuntime } from './defineConfigType.js';
 
 /**
- * @file Conformance of the registered config types (design 2.12), checked for every descriptor
+ * @file Conformance of the registered config types, checked for every descriptor
  * ConfigTypeRegistry.list() holds — the built-in ones, and probes to prove the checks bite: a
  * resolvable type (`linkable` true or "server") resolves a fixture hid through its runtime (mocked)
  * to an instance of its registered schema class, misses with its resolver noun, and is handed out by
  * `resolve` only when linkable true; a type that is not linkable never asks its runtime. A newly
  * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
- * built-in Timeline ("server" since B3b), AppInstance ("server" since B8a), AppSettings ("server";
+ * built-in Timeline ("server"), AppInstance ("server"), AppSettings ("server";
  * both with a hid derived from their app's), View, Menu, LayoutEmbedded, Dashboard, Persona,
  * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App, Bundle, Entity and Field (all linkable true, handed out by `resolve`) resolve their fixtures;
  * the built-in Counter, Translation and List (linkable false) need none. A prefix family conforms
@@ -237,7 +237,7 @@ const familyProbe = defineConfigType({
 });
 
 
-describe('config type conformance — resolution of every registered type (design 2.12)', () => {
+describe('config type conformance — resolution of every registered type', () => {
 
     const test = new TestSetup();
     const registry = ConfigTypeRegistry.getInstance();
@@ -258,8 +258,9 @@ describe('config type conformance — resolution of every registered type (desig
 
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
-        // Timeline is resolvable since B3b, AppInstance since B8a, and AppSettings (all "server", uncached), View,
-        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App, Bundle and Entity (linkable and cached, as their former switch cases), and Field (linkable and cached, as the Resolver's former Field__ branch): checked against their fixture documents.
+        // Timeline, AppInstance and AppSettings are "server" and uncached. View, Menu, LayoutEmbedded,
+        // Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow,
+        // App, Bundle, Entity and Field are linkable and cached. Each is checked against its fixture document.
         expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
             .toEqual([
                 ['timeline', 'server', false], ['appInstance', 'server', false], ['appSettings', 'server', false], ['view', true, true], ['menu', true, true],

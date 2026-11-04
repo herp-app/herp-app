@@ -1,8 +1,8 @@
 # Golden of the workflow migration writers (ensureWorkflow, removeWorkflow, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
 ensureWorkflow {"_hid":"Workflow.6ae0c03ddca2ba210ac7b077","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"Notify on shipment","icon":"bolt","debug":true,"disabled":false,"concurrency":1,"timeout":60,"runAs":"Content__system__users.6ae0c02eb2162dab53044465","nodes":[{"id":"start","type":"contentEvent"}],"edges":[{"from":"start","to":"end"}]}
@@ -40,7 +40,7 @@ name: probe
 label: probe
 ~~~
 
-## create: a delivered soft-deleted document (design critique C1)
+## create: a delivered soft-deleted document
 ensureWorkflow {"_hid":"Workflow.6ae0c03ddca2ba210ac7b077","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
 changeKind before: create · result: ok · changeKind after: update
 + safety/workflows/probe.workflow.yml

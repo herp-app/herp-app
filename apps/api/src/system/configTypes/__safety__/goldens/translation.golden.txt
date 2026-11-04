@@ -1,8 +1,8 @@
 # Golden of the translation migration writers (ensureTranslation, removeTranslation, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## create
 ensureTranslation {"_hid":"Translation.6ae0c04cdbca815eef47a516","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","language":"de","strings":{"Parcel":"Paket","Carrier":"Spediteur"}}

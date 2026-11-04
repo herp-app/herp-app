@@ -122,7 +122,7 @@ class ConfigTypeRegistry {
         return configParams(this._required(type), values, bundleName, previous);
     }
 
-    /** The clears of a designer's input a save hands on as null (`configParams.clearedValues`, B3c). */
+    /** The clears of a designer's input a save hands on as null (`configParams.clearedValues`). */
     public clearedValues(type: string, input: IValues): IValues {
         return clearedValues(this._required(type), input);
     }
@@ -207,7 +207,7 @@ class ConfigTypeRegistry {
     }
 
 
-    // ── lifecycle (D8) ────────────────────────────────────────────────
+    // ── lifecycle ─────────────────────────────────────────────────────
 
     /**
      * What a configuration reload runs, in LIFECYCLE_SLOTS' reload order: a slot a registered type

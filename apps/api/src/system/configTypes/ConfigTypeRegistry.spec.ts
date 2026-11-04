@@ -62,16 +62,21 @@ import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './
 import { reloadSlots } from './lifecycle.js';
 
 /**
- * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle, Entity and Field: every row of CONFIG_TYPES), knowing nothing of an unregistered type, and with probe descriptors registered — lookup by type and by hid prefix (prefix
- * families through their members only, plain prefixes for the Resolver in any letter case), the migration actions it claims,
- * designer params (a count cleared since the values before travels as null, and the clears of a
- * designer's input, its description's among them, named as null, B3c; a list of hid references item by item, as the form and
- * display builders map their actions), lazy schema and runtime loading (a prefix family may have no schema of its own), linkable and cache per hid, resolution only of resolvable types, the
- * names holding state of a globally named type from its runtime (Counter's draws, BQ3b; a runtime without it throws), capture
- * entries in order, the DAO store of a dao type, and `resetForTests`
+ * @file The config type registry. It holds the built-in types (Timeline, Counter, AppInstance,
+ * AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout,
+ * AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle, Entity and Field, so every
+ * row of CONFIG_TYPES) and knows nothing of an unregistered type. With probe descriptors registered,
+ * this spec covers the lookup by type and by hid prefix (prefix families through their members only,
+ * plain prefixes for the Resolver in any letter case) and the migration actions the registry claims.
+ * It covers the designer params: a count cleared since the values before travels as null, the clears
+ * of a designer's input are named as null (the description's among them), and a list of hid
+ * references is sent item by item, as the form and display builders map their actions. It covers lazy
+ * schema and runtime loading (a prefix family may have no schema of its own), linkable and cache per
+ * hid, and resolution only of resolvable types. The registry asks the runtime of a globally named
+ * type for the names holding state (Counter's draws). It throws when that runtime does not report
+ * them. It also covers capture entries in order, the DAO store of a dao type, and `resetForTests`
  * (a built-in type keeps the schema class it had loaded, a probe does not). The hid and type-name
- * readers it takes from the herp-types hid module and lodash read as its former local helpers (BH).
+ * readers come from the herp-types hid module and lodash, and they read as the old local helpers did.
  */
 
 const HEX = '6ae0c03022deadc225d9a689';
@@ -104,7 +109,7 @@ const appDao = defineConfigType({
     persistence: { kind: 'dao', read: 'raw' },
 });
 
-/** The built-in timeline (linkable "server" since B3b, Q1), its lookup a mock. */
+/** The built-in timeline (linkable "server"), its lookup a mock. */
 function serverTimeline(getById: (hid: string) => BaseCollection | undefined): IConfigTypeDescriptor {
     return defineConfigType({ ...timelineDescriptor, runtime: async () => ({ getById }) });
 }
@@ -119,7 +124,7 @@ function timelineWithListedActions(): IConfigTypeDescriptor {
     return defineConfigType({ ...timelineDescriptor, persistence: { ...persistence, keys } });
 }
 
-/** Timeline as B3a registered it: not linkable, cached like every migration type by default. */
+/** A probe timeline that is not linkable. It is cached, as every migration type is by default. */
 function unlinkedTimeline(runtime: IConfigTypeDescriptor['runtime']): IConfigTypeDescriptor {
     const info: IConfigTypeInfo = { ...configTypeInfo('timeline'), linkable: false };
     return defineConfigType({ ...timelineDescriptor, info, cache: true, runtime });
@@ -170,7 +175,7 @@ describe('ConfigTypeRegistry', () => {
         expect(timelineConfigType.lifecycle).toEqual({ slot: 'timeline' });
     });
 
-    it('holds the built-in types: Counter (Q3), written by ensureCounter / removeCounter, captured after workflow, named globally, not linkable, never reloaded', async () => {
+    it('holds the built-in types: Counter, written by ensureCounter / removeCounter, captured after workflow, named globally, not linkable, never reloaded', async () => {
         expect(registry.get('counter')).toBe(counterConfigType);
         expect(registry.byPrefix(`Counter.${HEX}`)).toBe(counterConfigType);
         expect(registry.operationFor('ensureCounter')).toEqual({ descriptor: counterConfigType, verb: 'ensure' });
@@ -190,7 +195,7 @@ describe('ConfigTypeRegistry', () => {
         }
     });
 
-    it('asks the runtime of a globally named type for the names holding state (BQ3b): Counter through CounterService, never another type, and throws for one that does not report it', async () => {
+    it('asks the runtime of a globally named type for the names holding state: Counter through CounterService, never another type, and throws for one that does not report it', async () => {
         const names = jest.spyOn(CounterService.getInstance(), 'namesInUse').mockResolvedValue(new Set(['orderNumber']));
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
         try {
@@ -216,7 +221,7 @@ describe('ConfigTypeRegistry', () => {
         }
     });
 
-    it('holds the built-in types: AppInstance (B8a), written by AppService through the DAO, resolvable by server code only and never cached, never captured, loaded with the apps', async () => {
+    it('holds the built-in types: AppInstance, written by AppService through the DAO, resolvable by server code only and never cached, never captured, loaded with the apps', async () => {
         expect(registry.get('appInstance')).toBe(appInstanceConfigType);
         expect(registry.byPrefix(`AppInstance.${HEX}`)).toBe(appInstanceConfigType);
         expect(appInstanceConfigType).toMatchObject({
@@ -864,7 +869,7 @@ describe('ConfigTypeRegistry', () => {
         // Neither placed among the document types nor skipped: the capture's first step emits it.
         expect(registry.captureEntries().map(({ type }) => type)).not.toContain('bundle');
         expect(registry.notCapturedTypes().has('bundle')).toBe(false);
-        // Resolvable and cached, as its former switch case: its owner answers.
+        // Resolvable and cached. Its owner answers.
         expect(registry.byPrefix(`Bundle.${HEX}`)?.linkable).toBe(true);
         expect(registry.byPrefix(`Bundle.${HEX}`)?.cache).toBe(true);
         const bundle = { _hid: `Bundle.${HEX}` } as unknown as ReturnType<BundleService['getBundleById']>;
@@ -912,7 +917,7 @@ describe('ConfigTypeRegistry', () => {
         // Neither placed among the document types nor skipped: the capture's own steps emit it.
         expect(registry.captureEntries().map(({ type }) => type)).not.toContain('entity');
         expect(registry.notCapturedTypes().has('entity')).toBe(false);
-        // Resolvable and cached, as its former switch case: its owner answers.
+        // Resolvable and cached. Its owner answers.
         expect(registry.byPrefix(`Entity.${HEX}`)?.linkable).toBe(true);
         expect(registry.byPrefix(`Entity.${HEX}`)?.cache).toBe(true);
         const entity = { _hid: `Entity.${HEX}` } as unknown as ReturnType<EntityService['getEntityById']>;
@@ -967,7 +972,7 @@ describe('ConfigTypeRegistry', () => {
         // Neither placed among the document types nor skipped: the capture's own steps emit it.
         expect(registry.captureEntries().map(({ type }) => type)).not.toContain('field');
         expect(registry.notCapturedTypes().has('field')).toBe(false);
-        // Resolvable and cached, as the Resolver's former Field__ branch had it: its owner answers.
+        // Resolvable and cached. Its owner answers.
         expect(registry.byPrefix(HID)?.linkable).toBe(true);
         expect(registry.byPrefix(HID)?.cache).toBe(true);
         expect(registry.byPrefix(`Field.${HEX}`)?.linkable).toBeUndefined();
@@ -1074,13 +1079,14 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.byPrefix('__x')).toBeUndefined();
     });
 
-    it('reads a hid prefix and its family as its former local helpers did (BH), a family by its members only', () => {
+    it('reads a hid prefix and its family as its former local helpers did, a family by its members only', () => {
         registry.resetForTests([timelineDescriptor, layoutEmbeddedDescriptor, fieldFamily]);
         const plain = registry.list().filter((descriptor) => !descriptor.prefixFamily);
         const byPrefix = new Map(registry.list().map((descriptor) => [descriptor.prefix, descriptor]));
         const plainByPrefix = new Map(plain.map((descriptor) => [descriptor.prefix, descriptor]));
         const byLowerPrefix = new Map(plain.map((descriptor) => [descriptor.prefix.toLowerCase(), descriptor]));
-        // byPrefix / byPrefixIgnoringCase up to BQ3b, with the exact match of a plain prefix only: prefixOf by indexOf('.'), the family by indexOf('__').
+        // The old byPrefix / byPrefixIgnoringCase, restated here. They match a plain prefix exactly.
+        // The prefix ends at indexOf('.'), the family name at indexOf('__').
         const prefixBefore = (hidOrPrefix: string): string => {
             const dot = hidOrPrefix.indexOf('.');
             return dot < 0 ? hidOrPrefix : hidOrPrefix.slice(0, dot);
@@ -1109,9 +1115,9 @@ describe('ConfigTypeRegistry', () => {
         expect(now.filter(([, exact]) => exact !== undefined).length).toBe(8);
     });
 
-    it('names every config type through lodash as its former local helpers did (BH)', () => {
-        // The first-letter helpers of ConfigTypeRegistry, defineConfigType, validateAppConfigurations,
-        // SchemaService, the Resolver and configEventSource up to BQ3b.
+    it('names every config type through lodash as its former local helpers did', () => {
+        // The old first-letter helpers of ConfigTypeRegistry, defineConfigType, validateAppConfigurations,
+        // SchemaService, the Resolver and configEventSource, restated here.
         const capitalize = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
         const lowerFirst = (text: string): string => text.charAt(0).toLowerCase() + text.slice(1);
         const localeLowerFirst = (text: string): string => text.charAt(0).toLocaleLowerCase() + text.slice(1);
@@ -1150,7 +1156,7 @@ describe('ConfigTypeRegistry', () => {
         const values = { _hid: `Timeline.${HEX}`, bundle: 'Bundle.6ae0c02263af6111bc32e306', name: 'feed', label: 'Feed', target: 'Entity.6ae0c024052152df0f269552' } as unknown as IValues;
         expect(registry.toParams('timeline', values, 'safety')).toEqual(configParams(timelineDescriptor, values, 'safety'));
         expect(() => registry.toParams('view', values, 'safety')).toThrow('config type "view" is not registered');
-        // An update hands the values before on: a count they held and the values lost travels as null (B3c).
+        // An update hands the values before on: a count they held and the values lost travels as null.
         const previous = { ...values, pageSize: 20 } as IValues;
         expect(registry.toParams('timeline', values, 'safety', previous)).toStrictEqual(configParams(timelineDescriptor, values, 'safety', previous));
         expect(registry.toParams('timeline', values, 'safety', previous).pageSize).toBeNull();
@@ -1177,7 +1183,7 @@ describe('ConfigTypeRegistry', () => {
         expect(configParams(timelineDescriptor, { ...base, actions } as unknown as IValues, 'safety').actions).toBe(actions);
     });
 
-    it('names the clears of a designer\'s input as null, only for the keys an update deletes when cleared (B3c)', () => {
+    it('names the clears of a designer\'s input as null, only for the keys an update deletes when cleared', () => {
         registry.resetForTests([timelineDescriptor, viewDescriptor]);
         const input = { pageSize: null, collapseThreshold: '', collapseVisibleBefore: 0, description: null, target: null } as unknown as IValues;
         // The description and the counts are cleared; a cleared target stays a value, as its writer writes it.

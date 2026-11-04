@@ -16,14 +16,13 @@ import { counterConfigType as counter } from '../counters/counter.configType.js'
 import type { IConfigKeyRule } from './keyRules.js';
 
 /**
- * @file The descriptor model states the types the later Phase B packages register, each without a
- * special case in the generic code: Timeline as B3b / B3c made it — its production descriptor now
- * (linkable `'server'`, cache off, the four counts with `onCreate` and `keepEmpty`
- * `'nullOrEmptyString'`: the model had `onCreate: 'defined'`, which wrote a cleared count as null
- * on create) — Counter as a migration type (Q3 a: ensureCounter, captured after workflow), its
- * production descriptor since BQ3, and AppInstance / AppSettings as `dao` types (linkable
- * `'server'`, cache off, never captured). Rows a later package changes are stated here as that
- * package will have them; those descriptors are probes, registered only here.
+ * @file The descriptor model states the config types that need more than the defaults, each without
+ * a special case in the generic code. Timeline uses its production descriptor: linkable `'server'`,
+ * cache off, and the four counts with `onCreate` and `keepEmpty` `'nullOrEmptyString'`, so a create
+ * never writes a cleared count. Counter is a migration type (ensureCounter, captured after
+ * workflow), also with its production descriptor. AppInstance and AppSettings are `dao` types
+ * (linkable `'server'`, cache off, never captured). Their descriptors are probes, registered only in
+ * this spec.
  */
 
 const BUNDLE = { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE };
@@ -34,7 +33,7 @@ const APP_SETTINGS_HID = 'AppSettings.6ae1a6c812f9c30472846762';
 const PAGINATION_KEYS: ReadonlyArray<IConfigKeyRule> = ['pageSize', 'collapseThreshold', 'collapseVisibleBefore', 'collapseVisibleAfter']
     .map((key) => ({ key, onCreate: 'nullOrEmptyString', keepEmpty: 'nullOrEmptyString' } as const));
 
-/** Timeline after B3b (linkable 'server', cache off) and B3c (the counts, after `description`): its production descriptor. */
+/** The persistence of Timeline's production descriptor. That descriptor is linkable 'server', uncached and holds the counts after `description`. */
 const timelinePersistence = timelineDescriptor.persistence as IMigrationPersistence;
 
 function daoType(info: IConfigTypeInfo, read: 'raw' | 'substituted', getById: (hid: string) => BaseCollection | undefined): IConfigTypeDescriptor {
@@ -52,7 +51,7 @@ async function read(root: string, relativePath: string): Promise<string> {
     return Fs.promises.readFile(Path.join(root, relativePath), 'utf-8');
 }
 
-describe('the descriptor model states the types still to come without special cases', () => {
+describe('the descriptor model states Timeline, Counter, AppInstance and AppSettings without special cases', () => {
     const registry = ConfigTypeRegistry.getInstance();
     let root: string;
     let ctx: ConfigOperationContext;
@@ -68,7 +67,7 @@ describe('the descriptor model states the types still to come without special ca
         await Fs.promises.rm(root, { recursive: true, force: true });
     });
 
-    describe('Timeline after B3b and B3c', () => {
+    describe('Timeline: resolvable by server code only, with its counts', () => {
         const file = `${SAFETY_BUNDLE}/timelines/feed.timeline.yml`;
         const identity = { name: 'feed', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID, _hid: fixtureHid('Timeline', 'timeline') };
 
@@ -85,7 +84,7 @@ describe('the descriptor model states the types still to come without special ca
             expect(timelineDescriptor).toMatchObject({ linkable: 'server', cache: false, capture: { order: 120 } });
             expect(registry.byPrefix(identity._hid)?.linkable).toBe('server');
             expect(registry.byPrefix(identity._hid)?.cache).toBe(false);
-            // The registry looks the document up; refusing it to a client is the Resolver's gate (C6).
+            // The registry looks the document up. Refusing it to a client is the Resolver's job.
             expect(await registry.resolve(identity._hid)).toBe(document);
         });
 
@@ -120,11 +119,10 @@ describe('the descriptor model states the types still to come without special ca
         });
     });
 
-    // Counter as Q3 (a) makes it — a migration type, captured right after workflow (order 130) — is
-    // its production descriptor since BQ3 (counter.configType.ts). The model had `start` with
-    // `onCreate: 'defined'`, which wrote a cleared start as null on create; period, start and kind
-    // now leave a cleared value out of a create and delete it on an update.
-    describe('Counter as a migration type (Q3 a)', () => {
+    // Counter is a migration type, captured right after workflow (order 135, workflow has 130), with
+    // its production descriptor (counter.configType.ts). Period, start and kind leave a cleared value
+    // out of a create and delete it on an update. So a create never writes a cleared start as null.
+    describe('Counter as a migration type', () => {
         const identity = { name: 'orderNumber', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
 
         it('claims ensureCounter / removeCounter and is captured right after workflow', () => {

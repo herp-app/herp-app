@@ -1,8 +1,8 @@
 # Golden of the entity migration writers (ensureEntity, createEntity, removeEntity, renameEntity, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
-# Locked before the config type registry (notes/BC_CONSISTENCY_PLAN.md, D5: the generic writers must
-# reproduce these bytes). Per scenario: the operation and its params, changeKind before · result ·
-# changeKind after, then every file the operation created (+), changed (~) or deleted (-), verbatim
-# between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
 
 ## ensureEntity create: every key — a fields param is ignored, the map starts empty
 ensureEntity {"_hid":"Entity.6ae0c024052152df0f269552","name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","description":"A parcel on its way","disableTenantScope":false,"disableVersionSnapshot":true,"disableVersion":false,"versionSquashWindowMinutes":10,"defaultMenu":"Menu.6ae0c028465dee3eac7e78e8","defaultDisplay":"Display.6ae0c02f18f34cead7d53bb2","defaultReferenceLabel":"{{values.name}}","search":{"fields":["name"]},"fields":{"width":"Field__number.6ae0c04b7a4eed4133b9a0d2"}}

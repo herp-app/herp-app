@@ -43,47 +43,45 @@ import CounterService from '../../counters/CounterService.js';
 import type { IValues } from '../../fields/BaseCollection.js';
 
 /**
- * @file Safety net of the config type registry (BC plan, step 0): which config types
- * ConfigurationReloadService rebuilds today and in which order, the order bootstrap.ts initialises
- * them in and the boot steps between them (D8 — read from its source) and that the reload follows
- * it, which ones it leaves out and
- * why (list: S6/G5; app: deliberate; counter:
- * read per call), and which types captureBundle emits, in which order, which it skips (app and the
- * documents filed beside it) and which make it throw (list S6/G5), and that it never
- * ships a document's `_sourcePath` (B0s). A capture of a
- * bundle holding every captured type is locked as a golden, and so is the tree that capture
- * produces when it is applied to an empty configuration folder (the create path of every writer);
- * a menu's prefill list and a persona's description reach the yml that way.
- * With the migration types restated as their CONFIG_TYPES rows state them — all of them, and each
- * in place of its built-in — the capture stays the same, and its config events are the ones pinned
- * here (B2c).
- * With the built-in types registered (every row of CONFIG_TYPES), the reload is today's and the
- * capture its golden, the fields, the widget types, the field widgets, the bundles, the entities, the
- * menus, the personas, the timelines, the workflows, the translations, the forms, the displays, the
- * dashboards, the asset types, the layouts and the views reloaded through their runtimes, the
- * embedded layouts with the layouts.
- * BQ3 closed G6 on purpose: the built-in Counter ships a bundle's counters
- * right after its workflows (a counter made the capture throw before), and a reload still leaves
- * counters alone; without its descriptor a counter fails loud as it did. B8a closed G18 on
- * purpose: the built-in AppInstance (`capture: 'never'`) is skipped like the app registration, so
- * the capture of a bundle that owns an app no longer throws over its instance document; a reload
- * leaves it to AppService as before. The built-in AppSettings is the same kind: loaded with the app
- * records (no boot call, no reload step) and `capture: 'never'`, so a capture skips the admin's
- * settings documents like the instance's, and without their descriptors both fail loud. The built-in
- * List changes nothing, and has no writer: its slot is never reloaded, and a list still makes the
- * capture throw. The built-in App changes nothing either: its slot is never reloaded, and a capture
- * skips the app registration through its descriptor alone, which fails loud without it. The
- * built-in Bundle reloads through its runtime at its own place, and the capture's first step still
- * emits it. So does the built-in Entity, and the capture's own steps still emit it, its `fields` map
- * as docks. So does the built-in Field, first of them all, and the capture's own steps still emit its
- * documents and their docks.
+ * @file Safety net of the config type registry. It pins which config types
+ * ConfigurationReloadService rebuilds and in which order. It pins the order bootstrap.ts starts them
+ * in, read from its source, with the boot steps between them, and that the reload follows this
+ * order. Three kinds are never reloaded. Lists are not, because a rebuild gives every list a new
+ * hid. The app registry is not, on purpose. Counters are not, because CounterService reads them on
+ * every call. It also pins which types captureBundle emits and in which order, which it skips (an
+ * app and the documents filed beside it) and which make it throw (a list). A capture never ships a
+ * document's `_sourcePath`.
+ * The capture of a bundle that holds every captured type is locked as a golden. So is the tree this
+ * capture writes into an empty configuration folder, which covers the create path of every writer.
+ * A menu's prefill list and a persona's description reach the yml this way.
+ * When the migration types are restated as their CONFIG_TYPES rows describe them, all of them and
+ * each in place of its built-in, the capture stays the same and its config events are the ones
+ * pinned here.
+ * With the built-in types registered (every row of CONFIG_TYPES), the reload order and the capture
+ * golden stay the same. The fields, the widget types, the field widgets, the bundles, the entities,
+ * the menus, the personas, the timelines, the workflows, the translations, the forms, the displays,
+ * the dashboards, the asset types, the layouts and the views reload through their runtimes. The
+ * embedded layouts reload with the layouts.
+ * The built-in Counter ships a bundle's counters right after its workflows, and a reload leaves
+ * counters alone. Without its descriptor a counter fails loud. The built-in AppInstance says
+ * `capture: 'never'`, so a capture skips it like the app registration. So the capture of a bundle
+ * that owns an app does not throw over its instance document. A reload leaves it to AppService. The
+ * built-in AppSettings is the same kind. It is loaded with the app records (no boot call, no reload
+ * step) and says `capture: 'never'`, so a capture skips the admin's settings documents like the
+ * instance's. Without their descriptors both fail loud. The built-in List changes nothing and has
+ * no writer. Its slot is never reloaded, and a list still makes the capture throw. The built-in App
+ * changes nothing either. Its slot is never reloaded, and a capture skips the app registration
+ * through its descriptor alone, which fails loud without it. The built-in Bundle reloads through its
+ * runtime at its own place, and the capture's first step still emits it. So does the built-in
+ * Entity, and the capture's own steps still emit it, its `fields` map as docks. So does the built-in
+ * Field, first of them all, and the capture's own steps still emit its documents and their docks.
  */
 
 const SPEC_DIR = Path.dirname(fileURLToPath(import.meta.url));
 
 type Reloadable = { reload: () => Promise<void> };
 
-/** ConfigurationReloadService's order (= bootstrap's, D8), by the name it logs a failure under. */
+/** ConfigurationReloadService's order (= bootstrap's), by the name it logs a failure under. */
 const RELOAD_ORDER: Array<[string, string, () => Reloadable]> = [
     ['fields', 'FieldService', () => FieldService.getInstance()],
     ['widget types', 'FieldWidgetTypeService', () => FieldWidgetTypeService.getInstance()],
@@ -105,10 +103,10 @@ const RELOAD_ORDER: Array<[string, string, () => Reloadable]> = [
 ];
 
 /**
- * bootstrap.ts's order of the configuration registries (D8), as `<Service>.<method>` of its
+ * bootstrap.ts's order of the configuration registries, as `<Service>.<method>` of its
  * `<Service>.getInstance().<method>()` calls. Read from the source: the boot needs a database, so
  * this is the cheapest lock on it. LIFECYCLE_SLOTS states the same order (configTypes/lifecycle.spec
- * holds it against this source, B2d); a type that later boots through the registry's phases has to
+ * holds it against this source); a type that later boots through the registry's phases has to
  * keep this list unchanged.
  */
 const BOOTSTRAP_ORDER: Array<string> = [
@@ -121,11 +119,11 @@ const BOOTSTRAP_ORDER: Array<string> = [
 
 /**
  * Every `<Service>.getInstance().init()` / `.loadConfigurations()` of bootstrap.ts, in source
- * order: the configuration registries (BOOTSTRAP_ORDER) and the boot steps between them. D8 keeps
- * the phases exactly as they are — a registry phase may not move past one of these steps either
+ * order: the configuration registries (BOOTSTRAP_ORDER) and the boot steps between them. The
+ * phases stay exactly where they are. A registry phase may not move past one of these steps either
  * (layouts boot after the blob and asset services, the timelines after the cron and notification
- * services, the workflows before the node types), which the registries' relative order alone
- * would not show.
+ * services, the workflows before the node types). The registries' relative order alone would not
+ * show this.
  */
 const BOOT_SEQUENCE: Array<string> = [
     'MongoAdapter.init', 'CounterService.init', 'SystemConfigurationService.init', 'MigrationService.init', 'CoreIdentityService.init',
@@ -168,7 +166,7 @@ function bundleConfigs(): Array<IValues> {
         { _hid: fixtureHid('FieldWidget', 'fieldWidget'), type: 'fieldWidget', bundle: B, name: 'weight', label: 'Weight', widgetType: 'input', forField: WIDTH },
         { _hid: fixtureHid('Persona', 'persona'), type: 'persona', bundle: B, name: 'shipper', label: 'Shipper', primaryMenu: MENU, description: 'Ships' },
         { _hid: MENU, type: 'menu', bundle: B, name: 'parcels', label: 'Parcels', action: { link: VIEW }, weight: 1, prefill: PREFILL },
-        // A delivered soft-deleted document (design critique C1): captured with its flag.
+        // A delivered soft-deleted document: captured with its flag.
         { _hid: fixtureHid('Menu', 'menuSibling'), type: 'menu', bundle: B, name: 'retired', label: 'Retired', action: {}, deleted: true },
         { _hid: fixtureHid('Dashboard', 'dashboard'), type: 'dashboard', bundle: B, name: 'overview', label: 'Overview', layouts: [LAYOUT] },
         { _hid: fixtureHid('Display', 'displayDoc'), type: 'display', bundle: B, name: 'parcelDisplay', label: 'Parcel', entity: ENTITY, layouts: [LAYOUT] },
@@ -248,7 +246,7 @@ async function renderCaptureReplay(): Promise<string> {
 }
 
 
-describe('reload and capture coverage per config type (BC registry step 0)', () => {
+describe('reload and capture coverage per config type', () => {
 
     const test = new TestSetup();
     const counterHid = fixtureHid('Counter', 'counter');
@@ -308,7 +306,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
     // ── reload ────────────────────────────────────────────────────────
 
-    // Not reloaded, on purpose or not: lists (S6/G5 — a hand-edited list needs a restart), the
+    // Not reloaded, on purpose or not: lists (a hand-edited list needs a restart), the
     // app registry (AppService keeps itself current and holds runtime state, see the class comment
     // of ConfigurationReloadService), the code-seeded system configurations (a second init would
     // double them), and counters (CounterService reads their definitions on every call, below).
@@ -322,7 +320,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    it('bootstrap.ts initialises the configuration registries in the D8 order, between the same boot steps', () => {
+    it('bootstrap.ts initialises the configuration registries in the lifecycle order, between the same boot steps', () => {
         const registries = new Set(BOOTSTRAP_ORDER);
         expect(BOOT_SEQUENCE.filter((call) => registries.has(call))).toEqual(BOOTSTRAP_ORDER);
         expect(bootstrapInitCalls()).toEqual(BOOT_SEQUENCE);
@@ -362,7 +360,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    it('a list rebuild gives every list a new hid (G5 — seeds carry none, lists are addressed by name)', async () => {
+    it('a list rebuild gives every list a new hid (seeds carry none, lists are addressed by name)', async () => {
         const lists = ListService.getInstance();
         const before = lists.getLists().map((list) => [list.name, String(list._hid)]);
 
@@ -376,9 +374,9 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    // B3a: Timeline is a built-in type. The reload is today's and the capture its golden: the
-    // timelines reload through the runtime of its descriptor at their own place, and the capture
-    // ships them at their position. The built-in Counter (BQ3) changes neither: its slot is never
+    // Timeline is a built-in type. The reload order and the capture golden stay the same: the
+    // timelines reload through the runtime of their descriptor at their own place, and the capture
+    // ships them at their position. The built-in Counter changes neither. Its slot is never
     // reloaded, and the fixture holds no counter.
     // Nor do AppInstance and AppSettings: the app records load them, and the fixture holds neither.
     // Nor does List: its slot is never reloaded, and the fixture holds no list.
@@ -388,7 +386,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     // The built-in Bundle reloads through its runtime at its own place too, and the capture's first step still emits it.
     // The built-in Entity reloads through its runtime at its own place too, and the capture's own steps still emit it.
     // The built-in Field reloads through its runtime at its own place, the first one, and the capture's own steps still emit it.
-    it('the built-in types: the same reloads in the same order, the fields, the widget types, the field widgets, the bundles, the entities, the menus, the personas, the timelines, the workflows, the translations, the forms, the displays, the dashboards, the asset types, the layouts and the views through their runtimes, and the same capture (B3a, BQ3, B8a)', async () => {
+    it('the built-in types: the same reloads in the same order, the fields, the widget types, the field widgets, the bundles, the entities, the menus, the personas, the timelines, the workflows, the translations, the forms, the displays, the dashboards, the asset types, the layouts and the views through their runtimes, and the same capture', async () => {
         const registry = ConfigTypeRegistry.getInstance();
         expect(registry.list().map((descriptor) => descriptor.type)).toEqual([
             'timeline', 'counter', 'appInstance', 'appSettings', 'view', 'menu', 'layoutEmbedded', 'dashboard', 'persona', 'fieldWidget', 'display', 'form', 'layout', 'assetType', 'fieldWidgetType', 'workflow', 'translation', 'list', 'app', 'bundle', 'entity', 'field',
@@ -454,9 +452,9 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    // B0s: field writers of an older core copied the executor's `_sourcePath` into the field yml
-    // (his had three). A capture must not ship it on — of any type, since toParams is generic.
-    it('never emits a _sourcePath a document carries (B0s)', () => {
+    // Field writers of an older core copied the executor's `_sourcePath` into the field yml. A
+    // capture must not ship it on, for any type, because toParams is generic.
+    it('never emits a _sourcePath a document carries', () => {
         const polluted = bundleConfigs().map((config) => ({ ...config, _sourcePath: '/elsewhere/migrations/0061__update-field-productcode.migration.yml' }));
         const operations = captureBundle(polluted, SAFETY_BUNDLE, B);
         expect(operations.filter((operation) => '_sourcePath' in operation.params)).toEqual([]);
@@ -464,10 +462,11 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    // G18 closed by B8a: at HEAD the capture of any bundle that owns an app threw over its instance
-    // document. The built-in AppInstance says `capture: 'never'`, so it is skipped like the record —
-    // an instance from before B8a (no hid) as one since (derived hid, app). The built-in AppSettings
-    // says so too, for a settings document with and without its derived hid.
+    // The built-in AppInstance says `capture: 'never'`, so a capture skips it like the app record.
+    // This holds for an older instance without a hid and for a new one with its derived hid and app.
+    // Without this, the capture of a bundle that owns an app would throw over its instance document.
+    // The built-in AppSettings says `capture: 'never'` too, for a settings document with and without
+    // its derived hid.
     it('skips the app registration, its instance document and its settings document', () => {
         const app = { _hid: fixtureHid('App', 'app'), type: 'app', bundle: B, name: 'safety.app', label: 'Safety app' };
         const instances = [
@@ -497,7 +496,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
 
     it.each([
-        { type: 'list', hid: fixtureHid('List', 'list'), gap: 'S6/G5' },
+        { type: 'list', hid: fixtureHid('List', 'list'), gap: 'no capture operation exists for a list' },
         // The runtime catalog carries no bundle, so the capture's callers never hand it over.
         { type: 'untranslated', hid: fixtureHid('Translation', 'translationEn'), gap: 'runtime catalog, never filed under a bundle' },
         { type: 'gizmo', hid: 'Gizmo.6ae0c0581091ca8648c09940', gap: 'an unknown type fails loud' },
@@ -508,10 +507,10 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    // BQ3 (Q3 a, G6 closed on purpose): ordermanagement and graphics hold counters, whose capture
-    // threw. Counter is a built-in type: the registry ships a counter through its descriptor, right
-    // after the workflows, and the create path files it as the counter ymls are filed.
-    it('a counter document is captured right after the workflows and written to <bundle>/counters/ (BQ3)', async () => {
+    // Apps such as ordermanagement and graphics hold counters, so a capture must ship them. Counter
+    // is a built-in type. The registry ships a counter through its descriptor, right after the
+    // workflows, and the create path files it where the counter ymls are filed.
+    it('a counter document is captured right after the workflows and written to <bundle>/counters/', async () => {
         const counter = { _hid: counterHid, type: 'counter', bundle: B, name: 'parcelNumber', label: 'Parcel number', period: 'year', start: 1000, kind: 'serial' };
         const operations = captureBundle([...bundleConfigs(), counter], SAFETY_BUNDLE, B);
         const translation = CAPTURED_ACTIONS.indexOf('ensureTranslation');
@@ -536,7 +535,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
             await tree.dispose();
         }
 
-        // Without its descriptor a counter fails loud, as it did before BQ3.
+        // Without its descriptor a counter fails loud.
         ConfigTypeRegistry.getInstance().resetForTests(BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== counterConfigType));
         try {
             expect(() => captureBundle([...bundleConfigs(), counter], SAFETY_BUNDLE, B))
@@ -547,11 +546,11 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    // B2c: captureBundle takes the document types from ConfigTypeRegistry — a type is emitted at its
+    // captureBundle takes the document types from ConfigTypeRegistry — a type is emitted at its
     // descriptor's capture order (the number its CONFIG_TYPES row states), and the config events name
     // its documents by its descriptor's identity. Restated as their rows say, the types must leave the
     // capture and the tree it writes as they are, and announce the events pinned above.
-    describe('registered in ConfigTypeRegistry, the capture is unchanged (B2c)', () => {
+    describe('registered in ConfigTypeRegistry, the capture is unchanged', () => {
         const registry = ConfigTypeRegistry.getInstance();
         const MIGRATION_TYPES = CONFIG_TYPES.flatMap((row) => (row.migration ? [row.type] : []));
 
