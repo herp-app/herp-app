@@ -9,8 +9,8 @@ import {
 } from '../../../test/configSafetyNet/configTree.js';
 import {
     LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, displayDescriptor, fieldWidgetDescriptor, formDescriptor,
-    legacyDashboardParams, legacyDisplayParams, legacyFieldWidgetParams, legacyFormParams, legacyMenuParams, legacyPersonaParams,
-    legacyTimelineParams, menuDescriptor, personaDescriptor, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
+    layoutDescriptor, legacyDashboardParams, legacyDisplayParams, legacyFieldWidgetParams, legacyFormParams, legacyLayoutParams, legacyMenuParams,
+    legacyPersonaParams, legacyTimelineParams, menuDescriptor, personaDescriptor, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
 } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
 import type { IDashboard } from '../dashboards/Dashboard.js';
@@ -18,6 +18,7 @@ import type { IDisplay } from '../displays/Display.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import type { IFieldWidget } from '../fieldWidgets/FieldWidget.js';
 import type { IForm } from '../forms/Form.js';
+import type { ILayout } from '../layout/Layout.js';
 import type { IMenu } from '../menu/Menu.js';
 import type { IPersona } from '../personas/Persona.js';
 import type { ITimeline } from '../timelines/Timeline.js';
@@ -28,7 +29,7 @@ import type { IConfigKeyRule } from './keyRules.js';
 /**
  * @file Differential proof of the generic configuration operations (D5): for timeline, view,
  * assetType, menu, workflow, fieldWidgetType, layoutEmbedded, dashboard, persona, fieldWidget,
- * display and form, the generic ensure / remove / change detection driven by the type's descriptor in LEGACY_PAIRS (test/configTypes/legacyDescriptors.ts) must
+ * display, form and layout, the generic ensure / remove / change detection driven by the type's descriptor in LEGACY_PAIRS (test/configTypes/legacyDescriptors.ts) must
  * do exactly what the type's legacy functions do — the same yml bytes in the same files, the same
  * results and errors, the same log lines, the same change kinds before and after. The matrix: every
  * key (label, each rule key, keys no writer knows) × absent / undefined / null / "" / 0 / false /
@@ -41,11 +42,12 @@ import type { IConfigKeyRule } from './keyRules.js';
  * B3a) with the counts B3c added, those of a menu MenuService's (legacyMenuParams), those of a
  * dashboard DashboardService's (legacyDashboardParams), those of a persona PersonaService's
  * (legacyPersonaParams), those of a field widget FieldWidgetService's (legacyFieldWidgetParams),
- * those of a display DisplayService's (legacyDisplayParams, its actions mapped item by item) and
- * those of a form FormService's (legacyFormParams, its actions likewise, its action layout as it
- * is), all replaced by the registry as well, key order included. Timeline, View, Menu,
- * LayoutEmbedded, Dashboard, Persona, FieldWidget, Display and Form run with their production
- * descriptors (timeline/view/menu/layoutEmbedded/dashboard/persona/fieldWidget/display/form.configType.ts),
+ * those of a display DisplayService's (legacyDisplayParams, its actions mapped item by item), those
+ * of a form FormService's (legacyFormParams, its actions likewise, its action layout as it is) and
+ * those of a layout LayoutService's (legacyLayoutParams, its region tree as it is), all replaced by
+ * the registry as well, key order included. Timeline, View, Menu, LayoutEmbedded, Dashboard, Persona,
+ * FieldWidget, Display, Form and Layout run with their production descriptors
+ * (timeline/view/menu/layoutEmbedded/dashboard/persona/fieldWidget/display/form/layout.configType.ts),
  * the three others with their test-local drafts.
  * B3c's counts are held to their contract over the whole value matrix besides: 0 (and every other
  * value) written on create and update, a cleared value (null or "") never written on create and
@@ -76,6 +78,8 @@ const DISPLAY_LAYOUTS = [{ layout: LAYOUT, slots: [{ slotId: 'main', element: { 
 const FORM_LAYOUTS = [{ layout: LAYOUT, slots: [{ slotId: 'main', element: { field: { fieldReference: FIELD } } }] }];
 /** The header actions of a form in their order: the built-in save buttons around a menu. */
 const ACTION_LAYOUT = ['save', MENU, 'saveBack'];
+/** The region tree of a layout: a stack holding a heading and a slot. */
+const LAYOUT_ROOT = { id: 'root', layout: 'stack', elements: [{ heading: { id: 'title', props: { text: 'Parcel', level: 1 } } }, { slot: { id: 'main' } }] };
 
 interface ITypeCase {
     pair: ILegacyPair;
@@ -177,6 +181,11 @@ const CASES: Array<ITypeCase> = [
             actionLayout: ACTION_LAYOUT, contextSchema: { duplicate: { fieldType: 'boolean' } },
         },
         ignored: { 'x-operator': 'kept' },
+    },
+    {
+        pair: pairOf('layout'), doc: 'layoutDoc', sibling: 'layoutSibling',
+        full: { root: LAYOUT_ROOT },
+        ignored: { deleted: true, template: true, 'x-operator': 'kept' },
     },
     {
         pair: pairOf('counter'), doc: 'counter', sibling: 'counterSibling',
@@ -427,6 +436,17 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
                 stale('form', { actionLayout: ACTION_LAYOUT }), ensureSteps({ ...IDENTITY, actionLayout: [] })],
             ['form cleared contextSchema kept on update (keepEmpty true)', mutate('form', (p) => ({ keys: withRule(p, 'contextSchema', { onCreate: 'noKeys' }) })),
                 stale('form', { contextSchema: { duplicate: { fieldType: 'boolean' } } }), ensureSteps({ ...IDENTITY, contextSchema: {} })],
+            ['layout soft-removed', mutate('layout', () => ({ remove: 'soft' })), stale('layout', {}), [{ kind: 'remove', params: IDENTITY }]],
+            ['layout empty root written on create (onCreate "defined")', mutate('layout', (p) => ({ keys: withRule(p, 'root', { onCreate: 'defined' }) })),
+                bundle, ensureSteps({ ...IDENTITY, root: null })],
+            ['layout cleared root deleted on update (keepEmpty "falsy")', mutate('layout', (p) => ({ keys: withRule(p, 'root', { keepEmpty: 'falsy' }) })),
+                stale('layout', { root: LAYOUT_ROOT }), ensureSteps({ ...IDENTITY, root: null })],
+            ['layout deleted written on update', mutate('layout', (p) => ({ keys: [...p.keys, { key: 'deleted', onCreate: 'omit', param: false }] })),
+                stale('layout', {}), ensureSteps({ ...IDENTITY, deleted: true })],
+            ['layout template written on create', mutate('layout', (p) => ({ keys: [...p.keys, { key: 'template' }] })),
+                bundle, ensureSteps({ ...IDENTITY, template: true })],
+            ['layout root not compared by changeKind', mutate('layout', () => ({ changeKindKeys: ['label'] })),
+                stale('layout', { root: LAYOUT_ROOT }), ensureSteps({ ...IDENTITY, root: { id: 'other' } })],
             ['timeline found by another write identifier', mutate('timeline', () => ({ writeIdentifiers: ['_hid', 'type'] })),
                 { ...bundle, [SHARED_FILE]: [namesake(caseOf('timeline')), yaml.dump(stored(caseOf('timeline'), {}))].join('---\n') }, ensureSteps({ ...IDENTITY, label: 'x' })],
             // B3c: the rules of the counts, each one misstated.
@@ -646,6 +666,26 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         const actionLayout = ['saveBack', MENU];
         const params = configParams(formDescriptor, { _hid: hid, bundle: bundleHid, name: 'parcel', label: 'Parcel', actionLayout } as unknown as IValues, SAFETY_BUNDLE);
         expect(params.actionLayout).toBe(actionLayout);
+    });
+
+    it('the designer params of a layout equal LayoutService\'s former builder, its region tree as it is, key order included', () => {
+        const hid = { toString: () => fixtureHid('Layout', 'layoutDoc') };
+        const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
+        const variants: Array<Values> = [
+            { _hid: hid, bundle: bundleHid, name: 'parcel', label: 'Parcel', root: LAYOUT_ROOT, template: true, deleted: true },
+            { _hid: hid, bundle: bundleHid, name: 'parcel', label: 'Parcel' },
+            { _hid: fixtureHid('Layout', 'layoutDoc'), bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel', root: {} },
+            { _hid: hid, bundle: bundleHid, name: 'parcel', label: undefined, root: null },
+            { _hid: hid, bundle: bundleHid, name: 'parcel', label: '', root: undefined },
+        ];
+        for (const values of variants) {
+            const expected = legacyLayoutParams(values as unknown as ILayout, SAFETY_BUNDLE);
+            const actual = configParams(layoutDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
+            expect(Object.entries(actual)).toEqual(Object.entries(expected));
+            expect(actual).toStrictEqual(expected);
+        }
+        const params = configParams(layoutDescriptor, { _hid: hid, bundle: bundleHid, name: 'parcel', label: 'Parcel', root: LAYOUT_ROOT } as unknown as IValues, SAFETY_BUNDLE);
+        expect(params.root).toBe(LAYOUT_ROOT);
     });
 
 

@@ -53,14 +53,14 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * bundle holding every captured type is locked as a golden, and so is the tree that capture
  * produces when it is applied to an empty configuration folder (the create path of every writer).
  * With the types registered in ConfigTypeRegistry as their CONFIG_TYPES rows state them — all of
- * them, each alone, and the twelve descriptors of LEGACY_PAIRS writing through the generic
- * operations — the capture, its config events and that tree stay the same (B2c). With those twelve
- * registered, a reload rebuilds the same registries in the same order, the eleven with a lifecycle
+ * them, each alone, and the thirteen descriptors of LEGACY_PAIRS writing through the generic
+ * operations — the capture, its config events and that tree stay the same (B2c). With those thirteen
+ * registered, a reload rebuilds the same registries in the same order, the twelve with a lifecycle
  * slot of their own through their descriptor's runtime (B2d). With the built-in types registered
- * (Timeline since B3a, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display and
- * Form), the reload and the capture equal those of the emptied registry, the field widgets, the
- * menus, the personas, the timelines, the forms, the displays, the dashboards and the views reloaded
- * through their runtimes, the embedded layouts with the layouts.
+ * (Timeline since B3a, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form and
+ * Layout), the reload and the capture equal those of the emptied registry, the field widgets, the
+ * menus, the personas, the timelines, the forms, the displays, the dashboards, the layouts and the
+ * views reloaded through their runtimes, the embedded layouts with the layouts.
  * BQ3 closed G6 on purpose: the built-in Counter, which has no legacy row, ships a bundle's counters
  * right after its workflows (a counter made the capture throw before), and a reload still leaves
  * counters alone; with the registry emptied a counter fails loud as it did. B8a closed G18 on
@@ -335,9 +335,9 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
 
     // B2d: the reload plan comes from LIFECYCLE_SLOTS, and a registered type's slot reloads through
-    // its descriptor's runtime. The twelve descriptors of LEGACY_PAIRS reload their own service, so the
-    // reload must stay what it is — eleven of them through the runtime, layoutEmbedded with the layouts.
-    it('the twelve descriptors of LEGACY_PAIRS registered: the same reloads in the same order, through their runtimes (B2d)', async () => {
+    // its descriptor's runtime. The thirteen descriptors of LEGACY_PAIRS reload their own service, so the
+    // reload must stay what it is — twelve of them through the runtime, layoutEmbedded with the layouts.
+    it('the thirteen descriptors of LEGACY_PAIRS registered: the same reloads in the same order, through their runtimes (B2d)', async () => {
         const registry = ConfigTypeRegistry.getInstance();
         registry.resetForTests(LEGACY_PAIRS.map((pair) => pair.descriptor));
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
@@ -350,7 +350,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
             expect(calls).toEqual(expectedReloads());
             expect(runtimeOf.mock.calls.map(([type]) => type).sort())
-                .toEqual(['assetType', 'dashboard', 'display', 'fieldWidget', 'fieldWidgetType', 'form', 'menu', 'persona', 'timeline', 'view', 'workflow']);
+                .toEqual(['assetType', 'dashboard', 'display', 'fieldWidget', 'fieldWidgetType', 'form', 'layout', 'menu', 'persona', 'timeline', 'view', 'workflow']);
         } finally {
             registry.resetForTests();
         }
@@ -362,12 +362,12 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     // its descriptor at their own place, and the capture ships them at the same position. The
     // built-in Counter (BQ3) changes neither: its slot is never reloaded, and the fixture holds no counter.
     // Nor do AppInstance and AppSettings: the app records load them, and the fixture holds neither.
-    // The built-in View, Menu, Dashboard, Persona, FieldWidget, Display and Form reload through their runtimes at their own places too, and are shipped at their positions.
-    // The built-in LayoutEmbedded has no slot of its own: the layouts' step reloads it, and it is shipped at its position.
-    it('the built-in types: the same reloads in the same order, the field widgets, the menus, the personas, the timelines, the forms, the displays, the dashboards and the views through their runtimes, and the same capture (B3a, BQ3, B8a)', async () => {
+    // The built-in View, Menu, Dashboard, Persona, FieldWidget, Display, Form and Layout reload through their runtimes at their own places too, and are shipped at their positions.
+    // The built-in LayoutEmbedded has no slot of its own: the layouts' slot reloads it, and it is shipped at its position.
+    it('the built-in types: the same reloads in the same order, the field widgets, the menus, the personas, the timelines, the forms, the displays, the dashboards, the layouts and the views through their runtimes, and the same capture (B3a, BQ3, B8a)', async () => {
         const registry = ConfigTypeRegistry.getInstance();
         expect(registry.list().map((descriptor) => descriptor.type)).toEqual([
-            'timeline', 'counter', 'appInstance', 'appSettings', 'view', 'menu', 'layoutEmbedded', 'dashboard', 'persona', 'fieldWidget', 'display', 'form',
+            'timeline', 'counter', 'appInstance', 'appSettings', 'view', 'menu', 'layoutEmbedded', 'dashboard', 'persona', 'fieldWidget', 'display', 'form', 'layout',
         ]);
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
         spies.push(runtimeOf);
@@ -390,7 +390,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
             expect(calls).toEqual(legacyCalls);
             expect(calls).toEqual(expectedReloads());
-            expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['fieldWidget', 'menu', 'persona', 'timeline', 'form', 'display', 'dashboard', 'view']);
+            expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['fieldWidget', 'menu', 'persona', 'timeline', 'form', 'display', 'dashboard', 'layout', 'view']);
             expect(JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2)).toBe(legacyCapture);
             expectSameAsGolden(import.meta.url, 'capture.golden.json', legacyCapture);
         } finally {
@@ -591,9 +591,9 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
         });
 
 
-        // The twelve descriptors of LEGACY_PAIRS write through the generic operations (B2a); captured and
+        // The thirteen descriptors of LEGACY_PAIRS write through the generic operations (B2a); captured and
         // applied with them registered, the fixture bundle must leave the very tree it leaves today.
-        it('the twelve descriptors of LEGACY_PAIRS registered: the capture applied to an empty folder writes the same tree (golden)', async () => {
+        it('the thirteen descriptors of LEGACY_PAIRS registered: the capture applied to an empty folder writes the same tree (golden)', async () => {
             registry.resetForTests(LEGACY_PAIRS.map((pair) => pair.descriptor));
             const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
             try {

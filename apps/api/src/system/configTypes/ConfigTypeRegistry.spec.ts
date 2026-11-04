@@ -18,6 +18,7 @@ import { personaConfigType } from '../personas/persona.configType.js';
 import { fieldWidgetConfigType } from '../fieldWidgets/fieldWidget.configType.js';
 import { displayConfigType } from '../displays/display.configType.js';
 import { formConfigType } from '../forms/form.configType.js';
+import { layoutConfigType } from '../layout/layout.configType.js';
 import AppService from '../apps/AppService.js';
 import CounterService from '../counters/CounterService.js';
 import DashboardService from '../dashboards/DashboardService.js';
@@ -38,7 +39,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display and Form; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form and Layout; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c; a list of hid references item by item, as the form and
@@ -101,21 +102,21 @@ describe('ConfigTypeRegistry', () => {
     it('holds the built-in types: Timeline, resolvable by server code only and never cached, captured and reloaded in its own slot', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
-            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType,
+            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
-            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType,
+            dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
         expect([...registry.migrationActions()]).toEqual([
             'ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter', 'ensureView', 'removeView', 'ensureMenu', 'removeMenu',
             'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard', 'ensurePersona', 'removePersona',
-            'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay', 'ensureForm', 'removeForm',
+            'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay', 'ensureForm', 'removeForm', 'ensureLayout', 'removeLayout',
         ]);
         expect(registry.captureEntries()).toEqual([
-            { type: 'layoutEmbedded', action: 'ensureLayoutEmbedded', order: 30 },
+            { type: 'layout', action: 'ensureLayout', order: 20 }, { type: 'layoutEmbedded', action: 'ensureLayoutEmbedded', order: 30 },
             { type: 'view', action: 'ensureView', order: 40 }, { type: 'form', action: 'ensureForm', order: 50 },
             { type: 'display', action: 'ensureDisplay', order: 60 }, { type: 'dashboard', action: 'ensureDashboard', order: 70 },
             { type: 'menu', action: 'ensureMenu', order: 80 }, { type: 'persona', action: 'ensurePersona', order: 90 },
@@ -321,24 +322,23 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.cacheOf(`LayoutEmbedded.${HEX}`)).toBe(true);
         expect(registry.nameParamOf('layoutEmbedded')).toBe('name');
         expect(registry.isNamedGlobally('layoutEmbedded')).toBe(false);
-        // Looked up in LayoutService's loaded embedded layouts; no slot of its own: the layouts' legacy step reloads them.
+        // Looked up in LayoutService's loaded embedded layouts; no slot of its own: the layouts' slot reloads them through Layout's runtime.
         const embedded = { _hid: `LayoutEmbedded.${HEX}` } as unknown as ReturnType<LayoutService['getLayoutEmbeddedById']>;
         const lookup = jest.spyOn(LayoutService.getInstance(), 'getLayoutEmbeddedById').mockImplementation((hid) => (hid === `LayoutEmbedded.${HEX}` ? embedded : undefined));
+        const reload = jest.spyOn(LayoutService.getInstance(), 'reload').mockResolvedValue(undefined);
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
         try {
             expect(await registry.resolve(`LayoutEmbedded.${HEX}`)).toBe(embedded);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`LayoutEmbedded.${HEX}`, MISSING]);
             runtimeOf.mockClear();
-            const legacyLayouts = jest.fn(async () => undefined);
-            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'layouts' ? legacyLayouts : async () => undefined,
-            })));
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({ name: slot.reloadName, reload: async () => undefined })));
             await plan.find((step) => step.name === 'layouts')?.reload();
-            expect(legacyLayouts).toHaveBeenCalledTimes(1);
-            expect(runtimeOf.mock.calls.map(([type]) => type)).not.toContain('layoutEmbedded');
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['layout']);
         } finally {
             lookup.mockRestore();
+            reload.mockRestore();
             runtimeOf.mockRestore();
         }
     });
@@ -531,6 +531,49 @@ describe('ConfigTypeRegistry', () => {
             await plan.find((step) => step.name === 'forms')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
             expect(legacyForms).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: Layout, resolvable and cached, written by ensureLayout / removeLayout, captured before the embedded layouts, reloaded in its own slot', async () => {
+        const MISSING = `Layout.${HEX.replace('6', '7')}`;
+        expect(registry.get('layout')).toBe(layoutConfigType);
+        expect(registry.byPrefix(`Layout.${HEX}`)).toBe(layoutConfigType);
+        expect(registry.byPrefixIgnoringCase(`layout.${HEX}`)).toBe(layoutConfigType);
+        expect(registry.byPrefix(`LayoutEmbedded.${HEX}`)).not.toBe(layoutConfigType);
+        expect(registry.operationFor('ensureLayout')).toEqual({ descriptor: layoutConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeLayout')).toEqual({ descriptor: layoutConfigType, verb: 'remove' });
+        expect(layoutConfigType).toMatchObject({
+            type: 'layout', prefix: 'Layout', linkable: true, cache: true, capture: { order: 20 }, resolverNoun: 'layout',
+            lifecycle: { slot: 'layout' }, persistence: { kind: 'migration', identity: ['name'], remove: 'unlink', changeKind: 'keys' },
+        });
+        expect(registry.linkableOf(`Layout.${HEX}`)).toBe(true);
+        expect(registry.cacheOf(`Layout.${HEX}`)).toBe(true);
+        expect(registry.nameParamOf('layout')).toBe('name');
+        expect(registry.isNamedGlobally('layout')).toBe(false);
+        // A designer save sends the region tree as it is, and neither the template marker nor `deleted`.
+        const root = { id: 'root', layout: 'stack', elements: [] };
+        const values = { _hid: `Layout.${HEX}`, bundle: 'Bundle.6ae0c02263af6111bc32e306', name: 'parcel', label: 'Parcel', root, template: true, deleted: true } as unknown as IValues;
+        const params = registry.toParams('layout', values, 'safety');
+        expect(params.root).toBe(root);
+        expect(Object.keys(params)).toEqual(['_hid', 'name', 'bundle', 'bundleHid', 'label', 'root']);
+        // Looked up in LayoutService's loaded layouts; its slot reloads through LayoutService, not a legacy step.
+        const layout = { _hid: `Layout.${HEX}` } as unknown as ReturnType<LayoutService['getLayoutById']>;
+        const lookup = jest.spyOn(LayoutService.getInstance(), 'getLayoutById').mockImplementation((hid) => (hid === `Layout.${HEX}` ? layout : undefined));
+        const reload = jest.spyOn(LayoutService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(`Layout.${HEX}`)).toBe(layout);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Layout.${HEX}`, MISSING]);
+            const legacyLayouts = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'layouts' ? legacyLayouts : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'layouts')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyLayouts).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();

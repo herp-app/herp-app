@@ -13,6 +13,14 @@ import LayoutEmbeddedSchema from "./embedded/LayoutEmbeddedSchema.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file Registry of layouts and embedded layouts: loads the system layouts and the configured
+ * layouts and embedded layouts, creates/updates layouts through MigrationService (system layouts are
+ * read-only), and answers lookups (by id, filtered lists). The `ensureLayout` params of a create and
+ * an update are built from Layout's registered descriptor (layout.configType.ts).
+ */
 
 /**
  * Service singleton to work with layouts
@@ -119,14 +127,7 @@ class LayoutService {
             bundleName,
             source,
             `Create layout ${values.name}`,
-            [{ action: 'ensureLayout', params: {
-                _hid: values._hid.toString(),
-                name: values.name,
-                bundle: bundleName,
-                bundleHid: values.bundle.toString(),
-                label: values.label,
-                root: values.root,
-            }}],
+            [{ action: 'ensureLayout', params: ConfigTypeRegistry.getInstance().toParams('layout', values, bundleName) }],
         );
         return newLayout;
     }
@@ -157,14 +158,7 @@ class LayoutService {
             bundleName,
             source,
             `Update layout ${values.name}`,
-            [{ action: 'ensureLayout', params: {
-                _hid: values._hid.toString(),
-                name: values.name,
-                bundle: bundleName,
-                bundleHid: values.bundle.toString(),
-                label: values.label,
-                root: values.root,
-            }}],
+            [{ action: 'ensureLayout', params: ConfigTypeRegistry.getInstance().toParams('layout', values, bundleName) }],
         );
         return this._layouts[existingLayoutArrayIndex];
     }

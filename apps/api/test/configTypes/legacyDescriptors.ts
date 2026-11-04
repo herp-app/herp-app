@@ -27,11 +27,13 @@ import { displayConfigType } from '../../src/system/displays/display.configType.
 import type { IDisplay } from '../../src/system/displays/Display.js';
 import { formConfigType } from '../../src/system/forms/form.configType.js';
 import type { IForm } from '../../src/system/forms/Form.js';
+import { layoutConfigType } from '../../src/system/layout/layout.configType.js';
+import type { ILayout } from '../../src/system/layout/Layout.js';
 
 /**
- * @file Descriptors of twelve migration types — timeline, view, assetType, menu, workflow,
- * fieldWidgetType, layoutEmbedded, dashboard, persona, fieldWidget, display and form — stating
- * today's `ensure<Type>` writers as key rules, each paired with its legacy functions in
+ * @file Descriptors of thirteen migration types — timeline, view, assetType, menu, workflow,
+ * fieldWidgetType, layoutEmbedded, dashboard, persona, fieldWidget, display, form and layout —
+ * stating today's `ensure<Type>` writers as key rules, each paired with its legacy functions in
  * `migrations/configOperations/`. The differential and replay specs run the generic operations
  * with these descriptors against the legacy functions (D5); a type with a lifecycle slot reloads
  * through its service's reload, as ConfigurationReloadService calls it (B2d). Timeline's is its
@@ -39,12 +41,12 @@ import type { IForm } from '../../src/system/forms/Form.js';
  * the four counts B3c added as it does;
  * Timeline as it stood before B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves
  * a tree's timelines as they are. View's, Menu's, LayoutEmbedded's, Dashboard's, Persona's,
- * FieldWidget's, Display's and Form's are their production descriptors too, built-in types like
- * Timeline; the designer params builders of Menu, Dashboard, Persona, FieldWidget, Display and
- * Form, which the registry replaced, are kept verbatim (legacyMenuParams, legacyDashboardParams,
- * legacyPersonaParams, legacyFieldWidgetParams, legacyDisplayParams, legacyFormParams). The other
- * three are test-local drafts, registered nowhere: a type's production descriptor arrives with its
- * own package and replaces its draft here.
+ * FieldWidget's, Display's, Form's and Layout's are their production descriptors too, built-in types
+ * like Timeline; the designer params builders of Menu, Dashboard, Persona, FieldWidget, Display,
+ * Form and Layout, which the registry replaced, are kept verbatim (legacyMenuParams,
+ * legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams, legacyDisplayParams,
+ * legacyFormParams, legacyLayoutParams). The other three are test-local drafts, registered nowhere:
+ * a type's production descriptor arrives with its own package and replaces its draft here.
  * Counter (BQ3) never had a legacy writer: `counterReferencePair` holds its production descriptor
  * against a reference writer written by hand in the legacy writers' shape, so the differential and
  * the replay can hold it to its contract.
@@ -339,6 +341,25 @@ export function legacyFormParams(values: IForm, bundleName: string) {
     };
 }
 
+/** Layout's production descriptor: the differential and replay specs prove it, not a copy. */
+export const layoutDescriptor = layoutConfigType;
+
+/**
+ * LayoutService's hand-written designer params builder of a create and an update (the same object
+ * for both), verbatim: `ConfigTypeRegistry.toParams('layout', …)` replaced it and must build the
+ * same object.
+ */
+export function legacyLayoutParams(values: ILayout, bundleName: string) {
+    return {
+        _hid: values._hid.toString(),
+        name: values.name,
+        bundle: bundleName,
+        bundleHid: values.bundle.toString(),
+        label: values.label,
+        root: values.root,
+    };
+}
+
 export const LEGACY_PAIRS: ReadonlyArray<ILegacyPair> = [
     { descriptor: timelineDescriptor, legacy: { ensure: ops.ensureTimeline, remove: ops.removeTimeline, changeKind: ops.timelineChangeKind } },
     { descriptor: viewDescriptor, legacy: { ensure: ops.ensureView, remove: ops.removeView, changeKind: ops.viewChangeKind } },
@@ -352,6 +373,7 @@ export const LEGACY_PAIRS: ReadonlyArray<ILegacyPair> = [
     { descriptor: fieldWidgetDescriptor, legacy: { ensure: ops.ensureFieldWidget, remove: ops.removeFieldWidget, changeKind: ops.fieldWidgetChangeKind } },
     { descriptor: displayDescriptor, legacy: { ensure: ops.ensureDisplay, remove: ops.removeDisplay, changeKind: ops.displayChangeKind } },
     { descriptor: formDescriptor, legacy: { ensure: ops.ensureForm, remove: ops.removeForm, changeKind: ops.formChangeKind } },
+    { descriptor: layoutDescriptor, legacy: { ensure: ops.ensureLayout, remove: ops.removeLayout, changeKind: ops.layoutChangeKind } },
 ];
 
 

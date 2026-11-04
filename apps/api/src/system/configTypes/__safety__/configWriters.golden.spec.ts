@@ -1016,7 +1016,7 @@ describe('config migration writers — golden characterization (BC registry step
     });
 
 
-    // B2a: ConfigMigrationAdapter asks ConfigTypeRegistry first. With the twelve descriptors
+    // B2a: ConfigMigrationAdapter asks ConfigTypeRegistry first. With the thirteen descriptors
     // of LEGACY_PAIRS registered, a type's scenarios and matrix take MigrationExecutor →
     // ConfigMigrationAdapter.run → the generic operations, and must render its golden unchanged:
     // the same bytes, change kinds and errors, the adapter's methods for the type never called.

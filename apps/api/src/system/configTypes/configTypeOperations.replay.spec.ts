@@ -19,8 +19,8 @@ import { defineConfigType, type IMigrationPersistence } from './defineConfigType
 /**
  * @file Replay proof of the generic configuration operations (D5): every bundle of a configuration
  * tree is captured and its timeline, view, assetType, menu, workflow, fieldWidgetType,
- * layoutEmbedded, dashboard, persona, fieldWidget, display and form operations are applied through
- * the legacy writers and through the generic operations (its counters, BQ3, through their reference writer and the built-in descriptor),
+ * layoutEmbedded, dashboard, persona, fieldWidget, display, form and layout operations are applied
+ * through the legacy writers and through the generic operations (its counters, BQ3, through their reference writer and the built-in descriptor),
  * onto an empty tree and onto a copy of the tree itself; app deliveries likewise, grouped
  * per bundle as an installation groups them. Both sides must leave identical trees, results, change
  * kinds and log lines; the capture itself must stay the same with every migration type registered in
@@ -101,6 +101,10 @@ const FIXTURE = {
         headerTitle: '', entity: ENTITY, actions: [fixtureHid('Menu', 'menuDoc')], actionLayout: ['save', fixtureHid('Menu', 'menuDoc')],
         contextSchema: { duplicate: { type: 'field', fieldType: 'boolean', name: 'duplicate', label: 'Duplicate' } },
         layouts: [{ layout: fixtureHid('Layout', 'layoutDoc'), slots: [{ slotId: 'main', element: { field: { fieldReference: fixtureHid('Field__string', 'field') } } }] }],
+    }),
+    // A template marker: it is captured, and neither side writes it; a create and an update write the region tree.
+    [`${SAFETY_BUNDLE}/layouts/parcel.layout.yml`]: doc('layout', 'Layout', 'layoutDoc', 'parcel', {
+        template: true, root: { id: 'root', layout: 'stack', elements: [{ slot: { id: 'main' } }] },
     }),
     // As the counters of his are written: `type` before `_hid`, a comment above a setting.
     [`${SAFETY_BUNDLE}/counters/parcelNumber.counter.yml`]: [
