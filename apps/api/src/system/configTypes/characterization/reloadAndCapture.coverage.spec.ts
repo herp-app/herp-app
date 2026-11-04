@@ -43,7 +43,7 @@ import CounterService from '../../counters/CounterService.js';
 import type { IValues } from '../../fields/BaseCollection.js';
 
 /**
- * @file Safety net of the config type registry. It pins which config types
+ * @file Characterization test of the config type registry. It pins which config types
  * ConfigurationReloadService rebuilds and in which order. It pins the order bootstrap.ts starts them
  * in, read from its source, with the boot steps between them, and that the reload follows this
  * order. Three kinds are never reloaded. Lists are not, because a rebuild gives every list a new

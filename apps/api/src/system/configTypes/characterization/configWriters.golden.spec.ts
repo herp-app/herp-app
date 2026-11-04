@@ -11,8 +11,8 @@ import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import type { MigrationActionMethods } from '../../migrations/MigrationAdapter.js';
 
 /**
- * @file Safety net of the config type registry: characterization ("golden") tests of the
- * migration writers. For every config type it runs representative operations — create,
+ * @file Characterization ("golden") tests of the migration writers of the config type
+ * registry. For every config type it runs representative operations — create,
  * update with changed and cleared keys, the unchanged update, removal, comments and key order in
  * a hand-written yml, multi-document files (also with a same-named document of another bundle, which
  * pins the identifier list writeFile replaces by), long and multi-line text (which pins the dump

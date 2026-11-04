@@ -24,7 +24,7 @@ import TranslationService from '../../translations/TranslationService.js';
 import ListService from '../../lists/ListService.js';
 
 /**
- * @file Safety net of the config type registry. It pins which hid prefixes the Resolver dispatches,
+ * @file Characterization test of the config type registry. It pins which hid prefixes the Resolver dispatches,
  * to which owner service and getter (and to no other owner), with which "could not be resolved"
  * wording, and that it caches the answer. The plain prefix match ignores case. The Field__ and
  * Content__ families do not, and a bare Field prefix is unknown in every letter case. `resolve`

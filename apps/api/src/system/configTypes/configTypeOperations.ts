@@ -12,7 +12,7 @@ import { FileConfigStore, type ConfigDocument } from './ConfigStore.js';
 /**
  * @file The generic `ensure<Type>` / `remove<Type>` / change detection of every registered migration
  * type, driven by its descriptor's key rules. They write the same bytes the old per-type writers
- * wrote, and the goldens of `__safety__` pin these bytes. The bundle hid is delivered or looked up by
+ * wrote, and the goldens of `characterization` pin these bytes. The bundle hid is delivered or looked up by
  * name. The document is found by a recursive scan that also matches soft-deleted ones. An update
  * changes the stored document in place. It keeps the key order, appends a new key in rule order and
  * writes the document back by the write identifiers. A create writes a fresh file in the order

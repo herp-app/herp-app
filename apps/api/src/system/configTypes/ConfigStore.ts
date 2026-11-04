@@ -10,7 +10,7 @@ import type { ConfigOperationContext } from '../migrations/configOperations/type
  * migration types (what the generic operations write through), the ConfigurationDAO for the types
  * their owning service persists itself (app, appInstance, appSettings). Each method makes exactly
  * the calls the old per-type writers made, so a generic write produces the same bytes they did. The
- * writer goldens in `__safety__` lock these bytes for the migration types.
+ * writer goldens in `characterization` lock these bytes for the migration types.
  * Import-light (fs, js-yaml, type imports; the DAO is loaded on use): the registry, and through it the
  * capture, imports it.
  */

@@ -30,7 +30,7 @@ import Resolver from './Resolver.js';
  * an unknown prefix — so `resolveOptional`, `BaseCollection.resolve` and populate keep the hid —
  * and admitted only by `resolveServer`, its plain-value primes refused; a registered type that is
  * not linkable is an unknown prefix, even one its owner holds. The dispatch of the built-in types
- * is tested in `configTypes/__safety__/resolverDispatch.spec.ts`. The built-in AppInstance end to
+ * is tested in `configTypes/characterization/resolverDispatch.spec.ts`. The built-in AppInstance end to
  * end over the real AppService: resolveServer answers the live instance of a loaded app, every time anew, resolve
  * refuses it, and no forged prime stands in for it. An id without a dot is read as its whole type,
  * by the server gate and for a primed value too, through `typeOfHidOrType`.
