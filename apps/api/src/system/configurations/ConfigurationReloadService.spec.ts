@@ -138,7 +138,7 @@ describe('ConfigurationReloadService', () => {
             const plan = registry.reloadPlan.bind(registry);
             const clearCache = Resolver.clearCache.bind(Resolver);
             const names: Array<string> = [];
-            spies.push(jest.spyOn(registry, 'reloadPlan').mockImplementation((legacy) => plan(legacy).map((step) => {
+            spies.push(jest.spyOn(registry, 'reloadPlan').mockImplementation((steps) => plan(steps).map((step) => {
                 names.push(step.name);
                 return { name: step.name, reload: async () => {
                     calls.push(step.name);

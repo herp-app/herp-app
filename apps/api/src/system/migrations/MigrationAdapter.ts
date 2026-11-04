@@ -10,7 +10,7 @@ import type { IMigrationOperationParams, MigrationAction , ConfigChangeKind } fr
 export type MigrationOperationHandler = (params: IMigrationOperationParams) => Promise<void>;
 
 /**
- * One optional method per action, named like it (`ensureMenu`, `removeField`, `databaseScript`, …):
+ * One optional method per action, named like it (`renameEntity`, `removeField`, `databaseScript`, …):
  * the executor dispatches every action an adapter supports by this name, unless `run` takes it.
  */
 export type MigrationActionMethods = { [Action in MigrationAction]?: MigrationOperationHandler };

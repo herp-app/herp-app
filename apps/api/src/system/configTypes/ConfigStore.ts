@@ -9,8 +9,9 @@ import type { ConfigOperationContext } from '../migrations/configOperations/type
  * @file Where configuration documents are read and written: the configuration tree on disk for the
  * migration types (what the generic operations write through), the ConfigurationDAO for the types
  * their owning service persists itself (app, appInstance, appSettings). Each method is exactly the
- * call the legacy writers make, so a generic write produces the same bytes (D5). Import-light (fs,
- * js-yaml, type imports; the DAO is loaded on use): the registry, and through it the capture, imports it.
+ * call the former per-type writers made, so a generic write produces the bytes they did (D5).
+ * Import-light (fs, js-yaml, type imports; the DAO is loaded on use): the registry, and through it the
+ * capture, imports it.
  */
 
 /** A configuration document as read from or written to a yml. */

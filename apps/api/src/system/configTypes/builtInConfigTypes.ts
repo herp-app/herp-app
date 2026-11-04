@@ -24,17 +24,17 @@ import { fieldConfigType } from '../fields/field.configType.js';
 
 /**
  * @file The configuration types registered at startup, one descriptor each, for every row of
- * CONFIG_TYPES: Timeline (step 3, B3a), Counter (Q3, BQ3; it never had a legacy path), AppInstance
- * (B8a, persisted by AppService through the DAO), AppSettings (persisted by AppSettingsService through
- * the DAO; it never had a legacy path either), View, Menu, LayoutEmbedded (loaded by LayoutService with
- * the layouts), Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType,
- * Workflow, Translation (written through hooks), List (hand-edited, no writer), App (persisted by
- * persistApp through the DAO, cached by the Resolver), Bundle and Entity (both written through hooks),
- * and Field (written through hooks, a prefix family without a schema of its own). SchemaService,
- * the Resolver, captureBundle (whose own steps emit bundle, entity and field), the config events and
- * the configuration reload (whose one step of its own rebuilds the content schemas, a slot of no
- * config type) answer config types from the registry alone, and so does ConfigMigrationAdapter but
- * for the retry detectors of removeEntity and removeField, which no descriptor states.
+ * CONFIG_TYPES: Timeline, Counter, AppInstance (persisted by AppService through the DAO), AppSettings
+ * (persisted by AppSettingsService through the DAO), View, Menu, LayoutEmbedded (loaded by
+ * LayoutService with the layouts), Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType,
+ * FieldWidgetType, Workflow, Translation (written through hooks), List (hand-edited, no writer), App
+ * (persisted by persistApp through the DAO, cached by the Resolver), Bundle and Entity (both written
+ * through hooks), and Field (written through hooks, a prefix family without a schema of its own).
+ * SchemaService, the Resolver, captureBundle (whose own steps emit bundle, entity and field), the
+ * config events and the configuration reload (whose one step of its own rebuilds the content schemas,
+ * a slot of no config type) answer config types from the registry alone, and so does
+ * ConfigMigrationAdapter but for the retry detectors of removeEntity and removeField, which no
+ * descriptor states.
  * Pure: imports only the descriptor files, which reach schemas and services lazily.
  */
 

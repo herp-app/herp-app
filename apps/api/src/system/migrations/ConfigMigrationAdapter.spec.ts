@@ -1154,7 +1154,7 @@ describe('ConfigMigrationAdapter', () => {
     });
 
 
-    describe('registered config types (ConfigTypeRegistry first)', () => {
+    describe('registered config types (through ConfigTypeRegistry)', () => {
         const registry = ConfigTypeRegistry.getInstance();
         const TIMELINE_HID = fixtureHid('Timeline', 'timeline');
         const TIMELINE = { name: 'feed', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID };

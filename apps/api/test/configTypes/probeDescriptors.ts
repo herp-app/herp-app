@@ -7,7 +7,7 @@ import { configTypeInfo, defineConfigType, type ConfigLifecycle, type IConfigTyp
 import { LIFECYCLE_OWNERS, isLifecycleSlot } from '../../src/system/configTypes/lifecycle.js';
 
 /**
- * @file Probe descriptors for the specs that prove a consult point asks ConfigTypeRegistry first:
+ * @file Probe descriptors for the specs that prove a consult point answers from ConfigTypeRegistry:
  * `resolutionProbe`, any descriptor restated as linkable true, "server" or false, with its own cache
  * flag, resolver noun, lookup or schema class, and `rowProbe`, any migration type as its CONFIG_TYPES
  * row states it, for the capture and the config events, in the lifecycle slot (or under the owner)

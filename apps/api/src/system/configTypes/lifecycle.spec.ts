@@ -69,8 +69,8 @@ function bootstrapCalls(): Array<{ call: string; at: number }> {
         .map((match) => ({ call: `${match[1]}.${match[2]}`, at: match.index ?? -1 }));
 }
 
-/** Legacy steps that record their name into `calls`. */
-function legacySteps(names: ReadonlyArray<string>, calls: Array<string>): Array<IReloadStep> {
+/** Reload steps that record their name into `calls`. */
+function recordingSteps(names: ReadonlyArray<string>, calls: Array<string>): Array<IReloadStep> {
     return names.map((name) => ({ name, reload: async () => {
         calls.push(name);
     } }));
@@ -169,11 +169,11 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
         const handed: Array<Array<string>> = [];
         const planned: Array<Array<string>> = [];
         const ran: Array<string> = [];
-        spies.push(jest.spyOn(registry, 'reloadPlan').mockImplementation((legacy) => {
-            handed.push(legacy.map((step) => step.name));
-            const plan = original(legacy);
+        spies.push(jest.spyOn(registry, 'reloadPlan').mockImplementation((steps) => {
+            handed.push(steps.map((step) => step.name));
+            const plan = original(steps);
             planned.push(plan.map((step) => step.name));
-            return legacySteps(plan.map((step) => step.name), ran);
+            return recordingSteps(plan.map((step) => step.name), ran);
         }));
         spies.push(jest.spyOn(ConfigurationService.getInstance(), 'loadConfigurations').mockResolvedValue(undefined));
         spies.push(jest.spyOn(console, 'log').mockImplementation(() => undefined));
@@ -191,23 +191,23 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
 
     describe('ConfigTypeRegistry.reloadPlan', () => {
 
-        it('empty registry: the legacy steps themselves, in reload order whatever order they come in', () => {
+        it('empty registry: the handed steps themselves, in reload order whatever order they come in', () => {
             registry.resetForTests([]);
-            const steps = legacySteps(TODAY_RELOAD, []);
+            const steps = recordingSteps(TODAY_RELOAD, []);
             const plan = registry.reloadPlan([...steps].reverse());
             expect(plan.map((step) => step.name)).toEqual(TODAY_RELOAD);
             plan.forEach((step, index) => expect(step === steps[index]).toBe(true));
         });
 
-        it('a legacy step of no slot follows the slots, in its order', () => {
-            const plan = registry.reloadPlan(legacySteps(['gizmos', ...TODAY_RELOAD, 'widgets'], []));
+        it('a handed step of no slot follows the slots, in its order', () => {
+            const plan = registry.reloadPlan(recordingSteps(['gizmos', ...TODAY_RELOAD, 'widgets'], []));
             expect(plan.map((step) => step.name)).toEqual([...TODAY_RELOAD, 'gizmos', 'widgets']);
         });
 
-        it('a slot neither a registered type nor a legacy step reloads throws', () => {
+        it('a slot neither a registered type nor a handed step reloads throws', () => {
             // Emptied: the built-in Form would reload the forms through its runtime.
             registry.resetForTests([]);
-            expect(() => registry.reloadPlan(legacySteps(TODAY_RELOAD.filter((name) => name !== 'forms'), [])))
+            expect(() => registry.reloadPlan(recordingSteps(TODAY_RELOAD.filter((name) => name !== 'forms'), [])))
                 .toThrow('ConfigTypeRegistry: nothing reloads the forms (lifecycle slot "form")');
         });
 
@@ -215,7 +215,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
             const calls: Array<string> = [];
             registry.resetForTests([withReload(timelineDescriptor, calls), withReload(workflowDescriptor, calls)]);
 
-            const plan = registry.reloadPlan(legacySteps(TODAY_RELOAD, calls));
+            const plan = registry.reloadPlan(recordingSteps(TODAY_RELOAD, calls));
             expect(plan.map((step) => step.name)).toEqual(TODAY_RELOAD);
             for (const step of plan) {
                 await step.reload();
@@ -224,11 +224,11 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
             expect(calls).toEqual(TODAY_RELOAD.map((name) => ({ timelines: 'reload timeline', workflows: 'reload workflow' }[name] ?? name)));
         });
 
-        it('a registered type is reloaded through its runtime even when no legacy step names its slot', async () => {
+        it('a registered type is reloaded through its runtime even when no handed step names its slot', async () => {
             const calls: Array<string> = [];
             registry.resetForTests([withReload(timelineDescriptor, calls)]);
 
-            const plan = registry.reloadPlan(legacySteps(TODAY_RELOAD.filter((name) => name !== 'timelines'), calls));
+            const plan = registry.reloadPlan(recordingSteps(TODAY_RELOAD.filter((name) => name !== 'timelines'), calls));
             for (const step of plan) {
                 await step.reload();
             }
@@ -237,7 +237,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
         });
 
         it('a registered type of a slot never reloaded, or loaded by an owner, changes nothing', () => {
-            const steps = legacySteps(TODAY_RELOAD, []);
+            const steps = recordingSteps(TODAY_RELOAD, []);
             const app = defineConfigType({
                 info: configTypeInfo('app'), noun: 'app', nounCapitalized: 'App',
                 schema: async () => {
@@ -249,7 +249,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
                 lifecycle: { slot: 'app' },
                 persistence: { kind: 'dao', read: 'raw' },
             });
-            // A type that has a slot but says another service loads it leaves that slot to its legacy step.
+            // A type that has a slot but says another service loads it leaves that slot to its handed step.
             const ownedTimeline = defineConfigType({ ...timelineDescriptor, lifecycle: { owner: 'workflow' } });
             registry.resetForTests([counterConfigType, app, layoutEmbeddedDescriptor, ownedTimeline]);
             expect(registry.list().map((descriptor) => descriptor.lifecycle)).toEqual([{ slot: 'counter' }, { slot: 'app' }, { owner: 'layout' }, { owner: 'workflow' }]);
@@ -271,7 +271,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
             });
             registry.resetForTests([failing]);
 
-            const plan = registry.reloadPlan(legacySteps(TODAY_RELOAD, calls));
+            const plan = registry.reloadPlan(recordingSteps(TODAY_RELOAD, calls));
             const timelines = plan.find((step) => step.name === 'timelines');
             await expect(timelines?.reload()).rejects.toThrow('timelines broke');
         });
@@ -280,7 +280,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
             const calls: Array<string> = [];
             registry.resetForTests([withReload(timelineDescriptor, calls, false)]);
 
-            const plan = registry.reloadPlan(legacySteps(TODAY_RELOAD, calls));
+            const plan = registry.reloadPlan(recordingSteps(TODAY_RELOAD, calls));
             const timelines = plan.find((step) => step.name === 'timelines');
             await expect(timelines?.reload()).rejects.toThrow('config type "timeline" takes the reload slot "timeline" but its runtime has no reload');
             expect(calls).toEqual([]);

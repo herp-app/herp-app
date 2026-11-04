@@ -17,7 +17,7 @@ import Resolver from '../system/resolver/Resolver.js';
  * @file A menu's `action.link` against the Resolver's "server" gate (BC plan step 2, B2b, design
  * critique C6): MenuResolver resolves a link of any prefix and puts the populated document into its
  * output. A link to a config type resolvable by server code only stays the hid there — the gate is
- * the Resolver's, not the caller's — while a linkable type (the empty registry, or a probe
+ * the Resolver's, not the caller's — while a linkable type (the built-in View, or a probe
  * registered as linkable) is populated as before. The probe restates View, a type a menu may link,
  * and is removed with `resetForTests`.
  */
@@ -68,7 +68,7 @@ describe('MenuResolver: action.link and the Resolver\'s "server" gate (B2b)', ()
     }
 
 
-    it('the empty registry: the linked view is populated into the menu', async () => {
+    it('the built-in View: the linked view is populated into the menu', async () => {
         expect(await linkOf()).toMatchObject({ _hid: view._hid.toString(), name: 'user_table' });
     });
 

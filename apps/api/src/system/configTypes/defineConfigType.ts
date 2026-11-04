@@ -19,9 +19,11 @@ import { isLifecycleSlot, type LifecycleSlot } from './lifecycle.js';
  * Schema ↔ field-barrel cycle).
  */
 
-/** What the owning service offers the registry: its lifecycle and the lookup by hid. */
+/**
+ * What the owning service offers the registry: its reload and the lookup by hid. Booting is no part
+ * of it: bootstrap.ts boots every lifecycle slot by an explicit line of its own.
+ */
 export interface IConfigTypeRuntime<B extends BaseCollection = BaseCollection> {
-    init?(): Promise<void>;
     reload?(): Promise<void>;
     getById(hid: string): B | undefined | Promise<B | undefined>;
     /**
@@ -123,7 +125,7 @@ export interface IConfigTypeDefinition<B extends BaseCollection = BaseCollection
      * may leave it out: each member has a schema of its own, and SchemaService answers nothing for the type.
      */
     readonly schema?: () => Promise<new () => SchemaBase>;
-    /** Lazy: the owning service's lifecycle and lookup by hid. */
+    /** Lazy: the owning service's reload and lookup by hid. */
     readonly runtime: () => Promise<IConfigTypeRuntime<B>>;
     readonly lifecycle: ConfigLifecycle;
     readonly persistence: ConfigPersistence;

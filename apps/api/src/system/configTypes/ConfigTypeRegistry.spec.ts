@@ -76,6 +76,12 @@ import { reloadSlots } from './lifecycle.js';
 
 const HEX = '6ae0c03022deadc225d9a689';
 
+/** The `ensure<Type>` / `remove<Type>` of the given types the registry claims, in their order. */
+function claimedActions(types: ReadonlyArray<string>): Array<string> {
+    return types.flatMap((type) => [`ensure${_.upperFirst(type)}`, `remove${_.upperFirst(type)}`])
+        .filter((action) => ConfigTypeRegistry.getInstance().operationFor(action) !== undefined);
+}
+
 const fieldFamily = defineConfigType({
     info: configTypeInfo('field'), prefixFamily: true, noun: 'field', nounCapitalized: 'Field',
     schema: async () => TimelineSchema,
@@ -139,7 +145,7 @@ describe('ConfigTypeRegistry', () => {
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
-        expect([...registry.migrationActions()]).toEqual([
+        expect(claimedActions(registry.list().map(({ type }) => type))).toEqual([
             'ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter', 'ensureView', 'removeView', 'ensureMenu', 'removeMenu',
             'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard', 'ensurePersona', 'removePersona',
             'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay', 'ensureForm', 'removeForm', 'ensureLayout', 'removeLayout',
@@ -157,8 +163,8 @@ describe('ConfigTypeRegistry', () => {
             { type: 'counter', action: 'ensureCounter', order: 135 }, { type: 'translation', action: 'ensureTranslation', order: 140 },
         ]);
         expect([...registry.notCapturedTypes()]).toEqual(['appInstance', 'appSettings', 'app']);
-        expect(registry.linkableOf(`Timeline.${HEX}`)).toBe('server');
-        expect(registry.cacheOf(`Timeline.${HEX}`)).toBe(false);
+        expect(registry.byPrefix(`Timeline.${HEX}`)?.linkable).toBe('server');
+        expect(registry.byPrefix(`Timeline.${HEX}`)?.cache).toBe(false);
         expect(registry.nameParamOf('timeline')).toBe('name');
         expect(registry.isNamedGlobally('timeline')).toBe(false);
         expect(timelineConfigType.lifecycle).toEqual({ slot: 'timeline' });
@@ -169,7 +175,7 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.byPrefix(`Counter.${HEX}`)).toBe(counterConfigType);
         expect(registry.operationFor('ensureCounter')).toEqual({ descriptor: counterConfigType, verb: 'ensure' });
         expect(registry.operationFor('removeCounter')).toEqual({ descriptor: counterConfigType, verb: 'remove' });
-        expect(registry.linkableOf(`Counter.${HEX}`)).toBe(false);
+        expect(registry.byPrefix(`Counter.${HEX}`)?.linkable).toBe(false);
         expect(await registry.resolve(`Counter.${HEX}`)).toBeUndefined();
         expect(registry.nameParamOf('counter')).toBe('name');
         expect(registry.isNamedGlobally('counter')).toBe(true);
@@ -220,7 +226,7 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.operationFor('ensureAppInstance')).toBeUndefined();
         expect(registry.nameParamOf('appInstance')).toBeUndefined();
         expect(registry.store('appInstance')).toMatchObject({ directory: 'system/apps', read: 'substituted' });
-        expect(registry.cacheOf(`AppInstance.${HEX}`)).toBe(false);
+        expect(registry.byPrefix(`AppInstance.${HEX}`)?.cache).toBe(false);
         // Looked up in AppService's loaded apps on every call.
         const instance = { _hid: `AppInstance.${HEX}` } as unknown as ReturnType<AppService['getAppInstanceByHid']>;
         const lookup = jest.spyOn(AppService.getInstance(), 'getAppInstanceByHid').mockImplementation((hid) => (hid === `AppInstance.${HEX}` ? instance : undefined));
@@ -249,7 +255,7 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.operationFor('ensureAppSettings')).toBeUndefined();
         expect(registry.nameParamOf('appSettings')).toBeUndefined();
         expect(registry.store('appSettings')).toMatchObject({ directory: 'system/apps', read: 'raw' });
-        expect(registry.cacheOf(`AppSettings.${HEX}`)).toBe(false);
+        expect(registry.byPrefix(`AppSettings.${HEX}`)?.cache).toBe(false);
         // Looked up through AppService's loaded apps on every call.
         const settings = { _hid: `AppSettings.${HEX}` } as unknown as Awaited<ReturnType<AppService['getAppSettingsByHid']>>;
         const lookup = jest.spyOn(AppService.getInstance(), 'getAppSettingsByHid').mockImplementation(async (hid) => (hid === `AppSettings.${HEX}` ? settings : undefined));
@@ -279,11 +285,11 @@ describe('ConfigTypeRegistry', () => {
             type: 'view', prefix: 'View', linkable: true, cache: true, capture: { order: 40 }, resolverNoun: 'view',
             lifecycle: { slot: 'view' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
         });
-        expect(registry.linkableOf(`View.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`View.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`View.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`View.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('view')).toBe('name');
         expect(registry.isNamedGlobally('view')).toBe(false);
-        // Looked up in ViewService's loaded views; its slot reloads through ViewService, not a legacy step.
+        // Looked up in ViewService's loaded views; its slot reloads through ViewService, not the step handed for it.
         const view = { _hid: `View.${HEX}` } as unknown as ReturnType<ViewService['getViewById']>;
         const lookup = jest.spyOn(ViewService.getInstance(), 'getViewById').mockImplementation((hid) => (hid === `View.${HEX}` ? view : undefined));
         const reload = jest.spyOn(ViewService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -291,13 +297,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`View.${HEX}`)).toBe(view);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`View.${HEX}`, MISSING]);
-            const legacyViews = jest.fn(async () => undefined);
+            const handedViews = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'views' ? legacyViews : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'views' ? handedViews : async () => undefined,
             })));
             await plan.find((step) => step.name === 'views')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyViews).not.toHaveBeenCalled();
+            expect(handedViews).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -315,11 +321,11 @@ describe('ConfigTypeRegistry', () => {
             type: 'menu', prefix: 'Menu', linkable: true, cache: true, capture: { order: 80 }, resolverNoun: 'menu',
             lifecycle: { slot: 'menu' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
         });
-        expect(registry.linkableOf(`Menu.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`Menu.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`Menu.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`Menu.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('menu')).toBe('name');
         expect(registry.isNamedGlobally('menu')).toBe(false);
-        // Looked up in MenuService's loaded menus; its slot reloads through MenuService, not a legacy step.
+        // Looked up in MenuService's loaded menus; its slot reloads through MenuService, not the step handed for it.
         const menu = { _hid: `Menu.${HEX}` } as unknown as ReturnType<MenuService['getMenuById']>;
         const lookup = jest.spyOn(MenuService.getInstance(), 'getMenuById').mockImplementation((hid) => (hid === `Menu.${HEX}` ? menu : undefined));
         const reload = jest.spyOn(MenuService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -327,13 +333,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`Menu.${HEX}`)).toBe(menu);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Menu.${HEX}`, MISSING]);
-            const legacyMenus = jest.fn(async () => undefined);
+            const handedMenus = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'menus' ? legacyMenus : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'menus' ? handedMenus : async () => undefined,
             })));
             await plan.find((step) => step.name === 'menus')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyMenus).not.toHaveBeenCalled();
+            expect(handedMenus).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -351,8 +357,8 @@ describe('ConfigTypeRegistry', () => {
             type: 'layoutEmbedded', prefix: 'LayoutEmbedded', linkable: true, cache: true, capture: { order: 30 }, resolverNoun: 'layoutEmbedded',
             lifecycle: { owner: 'layout' }, persistence: { kind: 'migration', identity: ['name'], remove: 'unlink', changeKind: 'keys' },
         });
-        expect(registry.linkableOf(`LayoutEmbedded.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`LayoutEmbedded.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`LayoutEmbedded.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`LayoutEmbedded.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('layoutEmbedded')).toBe('name');
         expect(registry.isNamedGlobally('layoutEmbedded')).toBe(false);
         // Looked up in LayoutService's loaded embedded layouts; no slot of its own: the layouts' slot reloads them through Layout's runtime.
@@ -387,11 +393,11 @@ describe('ConfigTypeRegistry', () => {
             type: 'dashboard', prefix: 'Dashboard', linkable: true, cache: true, capture: { order: 70 }, resolverNoun: 'dashboard',
             lifecycle: { slot: 'dashboard' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
         });
-        expect(registry.linkableOf(`Dashboard.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`Dashboard.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`Dashboard.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`Dashboard.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('dashboard')).toBe('name');
         expect(registry.isNamedGlobally('dashboard')).toBe(false);
-        // Looked up in DashboardService's loaded dashboards; its slot reloads through DashboardService, not a legacy step.
+        // Looked up in DashboardService's loaded dashboards; its slot reloads through DashboardService, not the step handed for it.
         const dashboard = { _hid: `Dashboard.${HEX}` } as unknown as ReturnType<DashboardService['getDashboardById']>;
         const lookup = jest.spyOn(DashboardService.getInstance(), 'getDashboardById').mockImplementation((hid) => (hid === `Dashboard.${HEX}` ? dashboard : undefined));
         const reload = jest.spyOn(DashboardService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -399,13 +405,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`Dashboard.${HEX}`)).toBe(dashboard);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Dashboard.${HEX}`, MISSING]);
-            const legacyDashboards = jest.fn(async () => undefined);
+            const handedDashboards = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'dashboards' ? legacyDashboards : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'dashboards' ? handedDashboards : async () => undefined,
             })));
             await plan.find((step) => step.name === 'dashboards')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyDashboards).not.toHaveBeenCalled();
+            expect(handedDashboards).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -423,11 +429,11 @@ describe('ConfigTypeRegistry', () => {
             type: 'persona', prefix: 'Persona', linkable: true, cache: true, capture: { order: 90 }, resolverNoun: 'persona',
             lifecycle: { slot: 'persona' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
         });
-        expect(registry.linkableOf(`Persona.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`Persona.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`Persona.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`Persona.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('persona')).toBe('name');
         expect(registry.isNamedGlobally('persona')).toBe(false);
-        // Looked up in PersonaService's loaded personas; its slot reloads through PersonaService, not a legacy step.
+        // Looked up in PersonaService's loaded personas; its slot reloads through PersonaService, not the step handed for it.
         const persona = { _hid: `Persona.${HEX}` } as unknown as ReturnType<PersonaService['getPersonaById']>;
         const lookup = jest.spyOn(PersonaService.getInstance(), 'getPersonaById').mockImplementation((hid) => (hid === `Persona.${HEX}` ? persona : undefined));
         const reload = jest.spyOn(PersonaService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -435,13 +441,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`Persona.${HEX}`)).toBe(persona);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Persona.${HEX}`, MISSING]);
-            const legacyPersonas = jest.fn(async () => undefined);
+            const handedPersonas = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'personas' ? legacyPersonas : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'personas' ? handedPersonas : async () => undefined,
             })));
             await plan.find((step) => step.name === 'personas')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyPersonas).not.toHaveBeenCalled();
+            expect(handedPersonas).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -460,11 +466,11 @@ describe('ConfigTypeRegistry', () => {
             type: 'fieldWidget', prefix: 'FieldWidget', linkable: true, cache: true, capture: { order: 100 }, resolverNoun: 'fieldWidget',
             lifecycle: { slot: 'fieldWidget' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
         });
-        expect(registry.linkableOf(`FieldWidget.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`FieldWidget.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`FieldWidget.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`FieldWidget.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('fieldWidget')).toBe('name');
         expect(registry.isNamedGlobally('fieldWidget')).toBe(false);
-        // Looked up in FieldWidgetService's loaded widgets; its slot reloads through FieldWidgetService, not a legacy step.
+        // Looked up in FieldWidgetService's loaded widgets; its slot reloads through FieldWidgetService, not the step handed for it.
         const widget = { _hid: `FieldWidget.${HEX}` } as unknown as ReturnType<FieldWidgetService['getFieldWidgetById']>;
         const lookup = jest.spyOn(FieldWidgetService.getInstance(), 'getFieldWidgetById').mockImplementation((hid) => (hid === `FieldWidget.${HEX}` ? widget : undefined));
         const reload = jest.spyOn(FieldWidgetService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -472,13 +478,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`FieldWidget.${HEX}`)).toBe(widget);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`FieldWidget.${HEX}`, MISSING]);
-            const legacyFieldWidgets = jest.fn(async () => undefined);
+            const handedFieldWidgets = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'field widgets' ? legacyFieldWidgets : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'field widgets' ? handedFieldWidgets : async () => undefined,
             })));
             await plan.find((step) => step.name === 'field widgets')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyFieldWidgets).not.toHaveBeenCalled();
+            expect(handedFieldWidgets).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -496,15 +502,15 @@ describe('ConfigTypeRegistry', () => {
             type: 'display', prefix: 'Display', linkable: true, cache: true, capture: { order: 60 }, resolverNoun: 'display',
             lifecycle: { slot: 'display' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
         });
-        expect(registry.linkableOf(`Display.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`Display.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`Display.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`Display.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('display')).toBe('name');
         expect(registry.isNamedGlobally('display')).toBe(false);
         // A designer save sends its menu actions item by item as strings.
         const menu = new HerpId('Menu.6ae0c0360d9019a408145560');
         const values = { _hid: `Display.${HEX}`, bundle: 'Bundle.6ae0c02263af6111bc32e306', name: 'parcel', label: 'Parcel', actions: [menu, null] } as unknown as IValues;
         expect(registry.toParams('display', values, 'safety').actions).toStrictEqual([String(menu), undefined]);
-        // Looked up in DisplayService's loaded displays; its slot reloads through DisplayService, not a legacy step.
+        // Looked up in DisplayService's loaded displays; its slot reloads through DisplayService, not the step handed for it.
         const display = { _hid: `Display.${HEX}` } as unknown as ReturnType<DisplayService['getDisplayById']>;
         const lookup = jest.spyOn(DisplayService.getInstance(), 'getDisplayById').mockImplementation((hid) => (hid === `Display.${HEX}` ? display : undefined));
         const reload = jest.spyOn(DisplayService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -512,13 +518,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`Display.${HEX}`)).toBe(display);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Display.${HEX}`, MISSING]);
-            const legacyDisplays = jest.fn(async () => undefined);
+            const handedDisplays = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'displays' ? legacyDisplays : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'displays' ? handedDisplays : async () => undefined,
             })));
             await plan.find((step) => step.name === 'displays')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyDisplays).not.toHaveBeenCalled();
+            expect(handedDisplays).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -536,8 +542,8 @@ describe('ConfigTypeRegistry', () => {
             type: 'form', prefix: 'Form', linkable: true, cache: true, capture: { order: 50 }, resolverNoun: 'form',
             lifecycle: { slot: 'form' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
         });
-        expect(registry.linkableOf(`Form.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`Form.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`Form.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`Form.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('form')).toBe('name');
         expect(registry.isNamedGlobally('form')).toBe(false);
         // A designer save sends its menu actions item by item as strings, its action layout as it is.
@@ -549,7 +555,7 @@ describe('ConfigTypeRegistry', () => {
         const params = registry.toParams('form', values, 'safety');
         expect(params.actions).toStrictEqual([String(menu), undefined]);
         expect(params.actionLayout).toBe(actionLayout);
-        // Looked up in FormService's loaded forms; its slot reloads through FormService, not a legacy step.
+        // Looked up in FormService's loaded forms; its slot reloads through FormService, not the step handed for it.
         const form = { _hid: `Form.${HEX}` } as unknown as ReturnType<FormService['getFormById']>;
         const lookup = jest.spyOn(FormService.getInstance(), 'getFormById').mockImplementation((hid) => (hid === `Form.${HEX}` ? form : undefined));
         const reload = jest.spyOn(FormService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -557,13 +563,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`Form.${HEX}`)).toBe(form);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Form.${HEX}`, MISSING]);
-            const legacyForms = jest.fn(async () => undefined);
+            const handedForms = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'forms' ? legacyForms : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'forms' ? handedForms : async () => undefined,
             })));
             await plan.find((step) => step.name === 'forms')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyForms).not.toHaveBeenCalled();
+            expect(handedForms).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -582,8 +588,8 @@ describe('ConfigTypeRegistry', () => {
             type: 'layout', prefix: 'Layout', linkable: true, cache: true, capture: { order: 20 }, resolverNoun: 'layout',
             lifecycle: { slot: 'layout' }, persistence: { kind: 'migration', identity: ['name'], remove: 'unlink', changeKind: 'keys' },
         });
-        expect(registry.linkableOf(`Layout.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`Layout.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`Layout.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`Layout.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('layout')).toBe('name');
         expect(registry.isNamedGlobally('layout')).toBe(false);
         // A designer save sends the region tree as it is, and neither the template marker nor `deleted`.
@@ -592,7 +598,7 @@ describe('ConfigTypeRegistry', () => {
         const params = registry.toParams('layout', values, 'safety');
         expect(params.root).toBe(root);
         expect(Object.keys(params)).toEqual(['_hid', 'name', 'bundle', 'bundleHid', 'label', 'root']);
-        // Looked up in LayoutService's loaded layouts; its slot reloads through LayoutService, not a legacy step.
+        // Looked up in LayoutService's loaded layouts; its slot reloads through LayoutService, not the step handed for it.
         const layout = { _hid: `Layout.${HEX}` } as unknown as ReturnType<LayoutService['getLayoutById']>;
         const lookup = jest.spyOn(LayoutService.getInstance(), 'getLayoutById').mockImplementation((hid) => (hid === `Layout.${HEX}` ? layout : undefined));
         const reload = jest.spyOn(LayoutService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -600,13 +606,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`Layout.${HEX}`)).toBe(layout);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Layout.${HEX}`, MISSING]);
-            const legacyLayouts = jest.fn(async () => undefined);
+            const handedLayouts = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'layouts' ? legacyLayouts : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'layouts' ? handedLayouts : async () => undefined,
             })));
             await plan.find((step) => step.name === 'layouts')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyLayouts).not.toHaveBeenCalled();
+            expect(handedLayouts).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -628,11 +634,11 @@ describe('ConfigTypeRegistry', () => {
                 createOrder: ['description', 'allowed', 'fields', 'viewer', 'previewService', 'constraints', 'versioning', 'deleted'],
             },
         });
-        expect(registry.linkableOf(`AssetType.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`AssetType.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`AssetType.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`AssetType.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('assetType')).toBe('name');
         expect(registry.isNamedGlobally('assetType')).toBe(false);
-        // Looked up in AssetTypeService's loaded types; its slot reloads through AssetTypeService, not a legacy step.
+        // Looked up in AssetTypeService's loaded types; its slot reloads through AssetTypeService, not the step handed for it.
         const assetType = { _hid: `AssetType.${HEX}` } as unknown as ReturnType<AssetTypeService['getAssetTypeById']>;
         const lookup = jest.spyOn(AssetTypeService.getInstance(), 'getAssetTypeById').mockImplementation((hid) => (hid === `AssetType.${HEX}` ? assetType : undefined));
         const reload = jest.spyOn(AssetTypeService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -640,13 +646,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`AssetType.${HEX}`)).toBe(assetType);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`AssetType.${HEX}`, MISSING]);
-            const legacyAssetTypes = jest.fn(async () => undefined);
+            const handedAssetTypes = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'asset types' ? legacyAssetTypes : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'asset types' ? handedAssetTypes : async () => undefined,
             })));
             await plan.find((step) => step.name === 'asset types')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyAssetTypes).not.toHaveBeenCalled();
+            expect(handedAssetTypes).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -665,11 +671,11 @@ describe('ConfigTypeRegistry', () => {
             type: 'fieldWidgetType', prefix: 'FieldWidgetType', linkable: true, cache: true, capture: { order: 10 }, resolverNoun: 'fieldWidgetType',
             lifecycle: { slot: 'fieldWidgetType' }, persistence: { kind: 'migration', identity: ['name'], remove: 'unlink', changeKind: 'keys' },
         });
-        expect(registry.linkableOf(`FieldWidgetType.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`FieldWidgetType.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`FieldWidgetType.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`FieldWidgetType.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('fieldWidgetType')).toBe('name');
         expect(registry.isNamedGlobally('fieldWidgetType')).toBe(false);
-        // Looked up in FieldWidgetTypeService; its slot reloads through FieldWidgetTypeService, not a legacy step.
+        // Looked up in FieldWidgetTypeService; its slot reloads through FieldWidgetTypeService, not the step handed for it.
         const widgetType = { _hid: `FieldWidgetType.${HEX}` } as unknown as ReturnType<FieldWidgetTypeService['getFieldWidgetTypeById']>;
         // The service builds its code types when it is created, which takes a booted system: a stand-in instead.
         const service = {
@@ -681,13 +687,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`FieldWidgetType.${HEX}`)).toBe(widgetType);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(service.getFieldWidgetTypeById.mock.calls.map(([hid]) => hid)).toEqual([`FieldWidgetType.${HEX}`, MISSING]);
-            const legacyWidgetTypes = jest.fn(async () => undefined);
+            const handedWidgetTypes = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'widget types' ? legacyWidgetTypes : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'widget types' ? handedWidgetTypes : async () => undefined,
             })));
             await plan.find((step) => step.name === 'widget types')?.reload();
             expect(service.reload).toHaveBeenCalledTimes(1);
-            expect(legacyWidgetTypes).not.toHaveBeenCalled();
+            expect(handedWidgetTypes).not.toHaveBeenCalled();
         } finally {
             getInstance.mockRestore();
         }
@@ -704,8 +710,8 @@ describe('ConfigTypeRegistry', () => {
             type: 'workflow', prefix: 'Workflow', linkable: true, cache: true, capture: { order: 130 }, resolverNoun: 'workflow',
             lifecycle: { slot: 'workflow' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'clearAware' },
         });
-        expect(registry.linkableOf(`Workflow.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`Workflow.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`Workflow.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`Workflow.${HEX}`)?.cache).toBe(true);
         expect(registry.nameParamOf('workflow')).toBe('name');
         expect(registry.isNamedGlobally('workflow')).toBe(false);
         // A designer save sends the run-as user as a string and the graph as it is, and never `deleted`.
@@ -716,7 +722,7 @@ describe('ConfigTypeRegistry', () => {
         expect(params.runAs).toBe(`Content__system__users.${HEX}`);
         expect(params.nodes).toBe(nodes);
         expect(Object.keys(params)).toEqual(['_hid', 'name', 'bundle', 'bundleHid', 'label', 'description', 'icon', 'debug', 'disabled', 'concurrency', 'timeout', 'runAs', 'nodes', 'edges']);
-        // Looked up in WorkflowConfigService's loaded workflows; its slot reloads through the service, not a legacy step.
+        // Looked up in WorkflowConfigService's loaded workflows; its slot reloads through the service, not the step handed for it.
         const workflow = { _hid: `Workflow.${HEX}` } as unknown as ReturnType<WorkflowConfigService['getWorkflowById']>;
         const lookup = jest.spyOn(WorkflowConfigService.getInstance(), 'getWorkflowById').mockImplementation((hid) => (hid === `Workflow.${HEX}` ? workflow : undefined));
         const reload = jest.spyOn(WorkflowConfigService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -724,13 +730,13 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`Workflow.${HEX}`)).toBe(workflow);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Workflow.${HEX}`, MISSING]);
-            const legacyWorkflows = jest.fn(async () => undefined);
+            const handedWorkflows = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'workflows' ? legacyWorkflows : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'workflows' ? handedWorkflows : async () => undefined,
             })));
             await plan.find((step) => step.name === 'workflows')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyWorkflows).not.toHaveBeenCalled();
+            expect(handedWorkflows).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -753,20 +759,20 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.nameParamOf('translation')).toBe('language');
         expect(registry.isNamedGlobally('translation')).toBe(false);
         expect(createdFilePath(translationConfigType, { bundle: 'safety', language: 'de' })).toBe('safety/translation.safety.de.yml');
-        // Not resolvable: a hid is never asked for, and its slot reloads through the service, not a legacy step.
-        expect(registry.linkableOf(`Translation.${HEX}`)).toBe(false);
-        expect(registry.cacheOf(`Translation.${HEX}`)).toBe(true);
+        // Not resolvable: a hid is never asked for, and its slot reloads through the service, not the step handed for it.
+        expect(registry.byPrefix(`Translation.${HEX}`)?.linkable).toBe(false);
+        expect(registry.byPrefix(`Translation.${HEX}`)?.cache).toBe(true);
         expect(await registry.resolve(`Translation.${HEX}`)).toBeUndefined();
         expect(await (await registry.runtimeOf('translation')).getById(`Translation.${HEX}`)).toBeUndefined();
         const reload = jest.spyOn(TranslationService.getInstance(), 'reload').mockResolvedValue(undefined);
         try {
-            const legacyTranslations = jest.fn(async () => undefined);
+            const handedTranslations = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'translations' ? legacyTranslations : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'translations' ? handedTranslations : async () => undefined,
             })));
             await plan.find((step) => step.name === 'translations')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyTranslations).not.toHaveBeenCalled();
+            expect(handedTranslations).not.toHaveBeenCalled();
         } finally {
             reload.mockRestore();
         }
@@ -791,8 +797,8 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.captureEntries().map(({ type }) => type)).not.toContain('list');
         expect(registry.notCapturedTypes().has('list')).toBe(false);
         // Not resolvable: a hid is never asked for.
-        expect(registry.linkableOf(`List.${HEX}`)).toBe(false);
-        expect(registry.cacheOf(`List.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`List.${HEX}`)?.linkable).toBe(false);
+        expect(registry.byPrefix(`List.${HEX}`)?.cache).toBe(true);
         expect(await registry.resolve(`List.${HEX}`)).toBeUndefined();
         // Booted by its explicit line and never reloaded: the runtime offers the lookup alone, and the plan has no list step.
         const runtime = await registry.runtimeOf('list');
@@ -821,8 +827,8 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.captureEntries().map(({ type }) => type)).not.toContain('app');
         expect(registry.notCapturedTypes().has('app')).toBe(true);
         // Resolvable and cached: its owner answers with the record AppService holds.
-        expect(registry.linkableOf(`App.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`App.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`App.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`App.${HEX}`)?.cache).toBe(true);
         const app = { _hid: `App.${HEX}` } as unknown as ReturnType<AppService['getAppById']>;
         const lookup = jest.spyOn(AppService.getInstance(), 'getAppById').mockImplementation((hid) => (hid === `App.${HEX}` ? app : undefined));
         try {
@@ -859,8 +865,8 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.captureEntries().map(({ type }) => type)).not.toContain('bundle');
         expect(registry.notCapturedTypes().has('bundle')).toBe(false);
         // Resolvable and cached, as its former switch case: its owner answers.
-        expect(registry.linkableOf(`Bundle.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`Bundle.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`Bundle.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`Bundle.${HEX}`)?.cache).toBe(true);
         const bundle = { _hid: `Bundle.${HEX}` } as unknown as ReturnType<BundleService['getBundleById']>;
         const lookup = jest.spyOn(BundleService.getInstance(), 'getBundleById').mockImplementation((hid) => (hid === `Bundle.${HEX}` ? bundle : undefined));
         const reload = jest.spyOn(BundleService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -868,14 +874,14 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`Bundle.${HEX}`)).toBe(bundle);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Bundle.${HEX}`, MISSING]);
-            // Its slot reloads through the service, not the legacy step.
-            const legacyBundles = jest.fn(async () => undefined);
+            // Its slot reloads through the service, not the step handed for it.
+            const handedBundles = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'bundles' ? legacyBundles : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'bundles' ? handedBundles : async () => undefined,
             })));
             await plan.find((step) => step.name === 'bundles')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyBundles).not.toHaveBeenCalled();
+            expect(handedBundles).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -907,8 +913,8 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.captureEntries().map(({ type }) => type)).not.toContain('entity');
         expect(registry.notCapturedTypes().has('entity')).toBe(false);
         // Resolvable and cached, as its former switch case: its owner answers.
-        expect(registry.linkableOf(`Entity.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`Entity.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`Entity.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`Entity.${HEX}`)?.cache).toBe(true);
         const entity = { _hid: `Entity.${HEX}` } as unknown as ReturnType<EntityService['getEntityById']>;
         const lookup = jest.spyOn(EntityService.getInstance(), 'getEntityById').mockImplementation((hid) => (hid === `Entity.${HEX}` ? entity : undefined));
         const reload = jest.spyOn(EntityService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -916,14 +922,14 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(`Entity.${HEX}`)).toBe(entity);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Entity.${HEX}`, MISSING]);
-            // Its slot reloads through the service, not the legacy step.
-            const legacyEntities = jest.fn(async () => undefined);
+            // Its slot reloads through the service, not the step handed for it.
+            const handedEntities = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'entities' ? legacyEntities : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'entities' ? handedEntities : async () => undefined,
             })));
             await plan.find((step) => step.name === 'entities')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyEntities).not.toHaveBeenCalled();
+            expect(handedEntities).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -962,9 +968,9 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.captureEntries().map(({ type }) => type)).not.toContain('field');
         expect(registry.notCapturedTypes().has('field')).toBe(false);
         // Resolvable and cached, as the Resolver's former Field__ branch had it: its owner answers.
-        expect(registry.linkableOf(HID)).toBe(true);
-        expect(registry.cacheOf(HID)).toBe(true);
-        expect(registry.linkableOf(`Field.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefix(HID)?.linkable).toBe(true);
+        expect(registry.byPrefix(HID)?.cache).toBe(true);
+        expect(registry.byPrefix(`Field.${HEX}`)?.linkable).toBeUndefined();
         const field = { _hid: HID } as unknown as ReturnType<FieldService['getFieldById']>;
         const lookup = jest.spyOn(FieldService.getInstance(), 'getFieldById').mockImplementation((hid) => (hid === HID ? field : undefined));
         const reload = jest.spyOn(FieldService.getInstance(), 'reload').mockResolvedValue(undefined);
@@ -972,14 +978,14 @@ describe('ConfigTypeRegistry', () => {
             expect(await registry.resolve(HID)).toBe(field);
             expect(await registry.resolve(MISSING)).toBeUndefined();
             expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([HID, MISSING]);
-            // Its slot reloads through the service, not the legacy step.
-            const legacyFields = jest.fn(async () => undefined);
+            // Its slot reloads through the service, not the step handed for it.
+            const handedFields = jest.fn(async () => undefined);
             const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
-                name: slot.reloadName, reload: slot.reloadName === 'fields' ? legacyFields : async () => undefined,
+                name: slot.reloadName, reload: slot.reloadName === 'fields' ? handedFields : async () => undefined,
             })));
             await plan.find((step) => step.name === 'fields')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
-            expect(legacyFields).not.toHaveBeenCalled();
+            expect(handedFields).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();
@@ -997,11 +1003,11 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.byPrefixIgnoringCase(`gizmo.${HEX}`)).toBeUndefined();
         expect(registry.operationFor('ensureGizmo')).toBeUndefined();
         expect(registry.operationFor('removeGizmo')).toBeUndefined();
-        expect([...registry.migrationActions()].filter((action) => action.endsWith('Gizmo'))).toEqual([]);
+        expect(claimedActions(['gizmo'])).toEqual([]);
         expect(registry.captureEntries().filter(({ type }) => type === 'gizmo')).toEqual([]);
         expect(registry.notCapturedTypes().has('gizmo')).toBe(false);
         expect(registry.schemaClassOf('gizmo')).toBeUndefined();
-        expect(registry.linkableOf(`Gizmo.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefix(`Gizmo.${HEX}`)?.linkable).toBeUndefined();
         expect(registry.nameParamOf('gizmo')).toBeUndefined();
         expect(registry.isNamedGlobally('gizmo')).toBe(false);
 
@@ -1010,11 +1016,11 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.list()).toEqual([]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBeUndefined();
         expect(registry.operationFor('ensureTimeline')).toBeUndefined();
-        expect(registry.migrationActions().size).toBe(0);
+        expect(claimedActions(CONFIG_TYPES.map(({ type }) => type))).toEqual([]);
         expect(registry.captureEntries()).toEqual([]);
         expect(registry.notCapturedTypes().size).toBe(0);
         expect(registry.schemaClassOf('timeline')).toBeUndefined();
-        expect(registry.linkableOf(`Timeline.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefix(`Timeline.${HEX}`)?.linkable).toBeUndefined();
         expect(registry.nameParamOf('timeline')).toBeUndefined();
         expect(registry.operationFor('ensureCounter')).toBeUndefined();
         expect(registry.isNamedGlobally('counter')).toBe(false);
@@ -1134,7 +1140,7 @@ describe('ConfigTypeRegistry', () => {
         expect(registry.operationFor('ensureApp')).toBeUndefined();
         expect(registry.operationFor('createTimeline')).toBeUndefined();
         expect(registry.operationFor('ensuretimeline')).toBeUndefined();
-        expect([...registry.migrationActions()].sort()).toEqual(['ensureLayoutEmbedded', 'ensureTimeline', 'removeLayoutEmbedded', 'removeTimeline']);
+        expect(claimedActions(registry.list().map(({ type }) => type)).sort()).toEqual(['ensureLayoutEmbedded', 'ensureTimeline', 'removeLayoutEmbedded', 'removeTimeline']);
         expect(registry.nameParamOf('timeline')).toBe('name');
         expect(registry.nameParamOf('app')).toBeUndefined();
     });
@@ -1197,8 +1203,8 @@ describe('ConfigTypeRegistry', () => {
         const document = { _hid: `Timeline.${HEX}` } as unknown as BaseCollection;
         const getById = jest.fn((hid: string) => (hid === `Timeline.${HEX}` ? document : undefined));
         registry.resetForTests([serverTimeline(getById)]);
-        expect(registry.linkableOf(`Timeline.${HEX}`)).toBe('server');
-        expect(registry.cacheOf(`Timeline.${HEX}`)).toBe(false);
+        expect(registry.byPrefix(`Timeline.${HEX}`)?.linkable).toBe('server');
+        expect(registry.byPrefix(`Timeline.${HEX}`)?.cache).toBe(false);
         expect(await registry.resolve(`Timeline.${HEX}`)).toBe(document);
         expect(await registry.resolve('Timeline.6ae0c03e3299723f0d0835d3')).toBeUndefined();
         expect(await registry.runtimeOf('timeline')).toBe(await registry.runtimeOf('timeline'));
@@ -1208,8 +1214,8 @@ describe('ConfigTypeRegistry', () => {
     it('never resolves a type that is not linkable, nor an unregistered prefix', async () => {
         const runtime = jest.fn(timelineDescriptor.runtime);
         registry.resetForTests([unlinkedTimeline(runtime)]);
-        expect(registry.linkableOf('Timeline')).toBe(false);
-        expect(registry.cacheOf('Timeline')).toBe(true);
+        expect(registry.byPrefix('Timeline')?.linkable).toBe(false);
+        expect(registry.byPrefix('Timeline')?.cache).toBe(true);
         expect(await registry.resolve(`Timeline.${HEX}`)).toBeUndefined();
         expect(await registry.resolve(`View.${HEX}`)).toBeUndefined();
         expect(runtime).not.toHaveBeenCalled();
@@ -1218,11 +1224,11 @@ describe('ConfigTypeRegistry', () => {
     it('answers a prefix family by its members only: linkable, cache and the lookup', async () => {
         const getById = jest.fn((hid: string): BaseCollection | undefined => (hid === `Field__string.${HEX}` ? ({ _hid: hid } as unknown as BaseCollection) : undefined));
         registry.resetForTests([defineConfigType({ ...fieldFamily, runtime: async () => ({ getById }) })]);
-        expect(registry.linkableOf(`Field__string.${HEX}`)).toBe(true);
-        expect(registry.cacheOf(`Field__string.${HEX}`)).toBe(true);
+        expect(registry.byPrefix(`Field__string.${HEX}`)?.linkable).toBe(true);
+        expect(registry.byPrefix(`Field__string.${HEX}`)?.cache).toBe(true);
         expect(await registry.resolve(`Field__string.${HEX}`)).toEqual({ _hid: `Field__string.${HEX}` });
-        expect(registry.linkableOf(`Field.${HEX}`)).toBeUndefined();
-        expect(registry.cacheOf(`Field.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefix(`Field.${HEX}`)?.linkable).toBeUndefined();
+        expect(registry.byPrefix(`Field.${HEX}`)?.cache).toBeUndefined();
         expect(await registry.resolve(`Field.${HEX}`)).toBeUndefined();
         expect(getById.mock.calls).toEqual([[`Field__string.${HEX}`]]);
     });

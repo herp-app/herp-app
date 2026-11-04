@@ -33,7 +33,6 @@ export const counterConfigType = defineConfigType({
     runtime: async () => {
         const { default: CounterService } = await import("./CounterService.js");
         return {
-            init: () => CounterService.getInstance().init(),
             // Never asked: the type is not linkable, a counter is addressed by its name.
             getById: () => undefined,
             // A counter exists from its first draw on, without any yml definition.

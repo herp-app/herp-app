@@ -1,5 +1,5 @@
 import _ from 'lodash';
-import type { ConfigLinkable, IMigrationOperationParams, MigrationAction } from 'herp-types';
+import type { IMigrationOperationParams, MigrationAction } from 'herp-types';
 import { typeFamilyOf, typeOfHidOrType } from 'herp-types';
 import type BaseCollection from '../fields/BaseCollection.js';
 import type { IValues } from '../fields/BaseCollection.js';
@@ -13,8 +13,11 @@ import { reloadSlots, type IReloadStep, type IReloadedSlot } from './lifecycle.j
 /**
  * @file The registry of configuration types: one descriptor per type, asked by every central place
  * (migration adapter, SchemaService, Resolver, capture, config events, reload plan) instead of a per-type
- * switch. Registered types take the generic path there; everything else keeps its legacy path.
- * Holds BUILT_IN_CONFIG_TYPES; tests register probe descriptors and restore with `resetForTests`.
+ * switch. Holds BUILT_IN_CONFIG_TYPES, a descriptor for every CONFIG_TYPES row, and those places know a
+ * configuration type through it alone: a type it does not hold is unknown to them. The migration
+ * adapter's entity and field instructions and its removeEntity/removeField retry detectors are no
+ * config type's ensure or remove and stay by name. Tests register
+ * probe descriptors and restore with `resetForTests`.
  * Import-light (pure descriptors, the ConfigStore; schemas and services are loaded lazily), so the
  * capture and the migration adapter can ask it without pulling in the system graph.
  */
@@ -111,19 +114,6 @@ class ConfigTypeRegistry {
         return { descriptor, verb: match[1] as 'ensure' | 'remove' };
     }
 
-    /** Every `ensure<Type>` / `remove<Type>` of the registered migration types. */
-    public migrationActions(): ReadonlySet<MigrationAction> {
-        const actions = new Set<MigrationAction>();
-        for (const descriptor of this._byType.values()) {
-            if (descriptor.persistence.kind === 'migration') {
-                // A migration type's row has `migration: true`, so both are ConfigMigrationActions.
-                actions.add(`ensure${_.upperFirst(descriptor.type)}` as MigrationAction);
-                actions.add(`remove${_.upperFirst(descriptor.type)}` as MigrationAction);
-            }
-        }
-        return actions;
-    }
-
     /**
      * The `ensure<Type>` params of a designer save of a document of a registered migration type;
      * `previous`, on an update, are the values before it (a key cleared since travels as null).
@@ -194,16 +184,6 @@ class ConfigTypeRegistry {
         return schema;
     }
 
-    /** Whether a hid of the prefix is linkable; undefined when no registered type owns it. */
-    public linkableOf(hidOrPrefix: string): ConfigLinkable | undefined {
-        return this.byPrefix(hidOrPrefix)?.linkable;
-    }
-
-    /** Whether the Resolver may cache documents of the hid's type; undefined when unregistered. */
-    public cacheOf(hidOrPrefix: string): boolean | undefined {
-        return this.byPrefix(hidOrPrefix)?.cache;
-    }
-
     /**
      * The document of a hid of a resolvable registered type (`linkable` true or `'server'`), from its
      * owning service. Who may see a `'server'` document is the Resolver's gate, not this lookup's.
@@ -231,25 +211,26 @@ class ConfigTypeRegistry {
 
     /**
      * What a configuration reload runs, in LIFECYCLE_SLOTS' reload order: a slot a registered type
-     * takes reloads through that type's runtime, every other slot through the legacy step of its
-     * reload name. Legacy steps of no slot (yet) follow, in their order. A slot with neither throws:
-     * a registry left out of a reload would answer from before it.
+     * takes reloads through that type's runtime, every other slot (in production the content schemas
+     * alone, which are no config type) through the handed step of its reload name. Handed steps of no
+     * slot follow, in their order. A slot with neither throws: a registry left out of a reload would
+     * answer from before it.
      */
-    public reloadPlan(legacy: ReadonlyArray<IReloadStep>): Array<IReloadStep> {
+    public reloadPlan(steps: ReadonlyArray<IReloadStep>): Array<IReloadStep> {
         const slots = reloadSlots();
         const plan = slots.map((slot): IReloadStep => {
             const descriptor = this._byType.get(slot.slot);
             if (descriptor && 'slot' in descriptor.lifecycle) {
                 return { name: slot.reloadName, reload: () => this._reloadThroughRuntime(descriptor, slot) };
             }
-            const step = legacy.find((candidate) => candidate.name === slot.reloadName);
+            const step = steps.find((candidate) => candidate.name === slot.reloadName);
             if (!step) {
                 throw new Error(`ConfigTypeRegistry: nothing reloads the ${slot.reloadName} (lifecycle slot "${slot.slot}")`);
             }
             return step;
         });
         const slotted = new Set(slots.map((slot): string => slot.reloadName));
-        return [...plan, ...legacy.filter((step) => !slotted.has(step.name))];
+        return [...plan, ...steps.filter((step) => !slotted.has(step.name))];
     }
 
     private async _reloadThroughRuntime(descriptor: IConfigTypeDescriptor, slot: IReloadedSlot): Promise<void> {

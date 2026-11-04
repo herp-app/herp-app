@@ -1,7 +1,7 @@
 import type { IMigrationOperationParams } from 'herp-types';
 
 /**
- * @file How a configuration type writes each persisted key: the per-type quirks of the legacy
+ * @file How a configuration type writes each persisted key: the per-type quirks of the former
  * `ensure<Type>` writers as data (design 2.4, D5). A rule says when an update deletes a key instead
  * of writing it, when a create leaves a key out, which default a create fills in and how a designer
  * save builds the key's param (a hid reference, or a list of them, as strings). Pure: the generic
@@ -9,7 +9,7 @@ import type { IMigrationOperationParams } from 'herp-types';
  */
 
 /**
- * The shapes of "empty" the legacy writers know, each exactly as one of them tests it:
+ * The shapes of "empty" the former per-type writers knew, each exactly as one of them tested it:
  * - `falsy`: `!v` (view defaultFilter / defaultSort);
  * - `noKeys`: `!(v && Object.keys(v).length > 0)` (form / display contextSchema);
  * - `falsyOrNoKeys`: `!v || (object && no keys)` (the optional assetType keys);

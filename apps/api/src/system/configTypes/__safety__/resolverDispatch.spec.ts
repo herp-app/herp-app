@@ -269,9 +269,9 @@ describe('Resolver dispatch per hid prefix (BC registry step 0)', () => {
     });
 
 
-    // The case-insensitive match above is the switch of the plain prefixes only: the Field__ and
-    // Content__ families are matched with a case-sensitive startsWith, so a lower-cased one falls
-    // through to that switch and is an unknown prefix. A registry lookup must keep the asymmetry.
+    // The case-insensitive match above holds for the plain prefixes only: a Content__ hid is matched
+    // by a case-sensitive startsWith and a Field__ member by the registry only as written
+    // (byPrefixIgnoringCase), so a lower-cased one of either is an unknown prefix.
     it.each([
         { hidPrefix: 'field__string', owner: () => track(jest.spyOn(FieldService.getInstance(), 'getFieldById').mockImplementation((id) => fake(id))) },
         { hidPrefix: 'content__safety__parcel', owner: () => track(jest.spyOn(ContentService.getInstance(), 'getByNameAndId').mockImplementation(async (args) => fake(args.id))) },

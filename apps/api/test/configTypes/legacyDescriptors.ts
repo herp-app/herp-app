@@ -17,15 +17,13 @@ import { formConfigType } from '../../src/system/forms/form.configType.js';
 import type { IForm } from '../../src/system/forms/Form.js';
 import { layoutConfigType } from '../../src/system/layout/layout.configType.js';
 import type { ILayout } from '../../src/system/layout/Layout.js';
-import { assetTypeConfigType } from '../../src/system/assetTypes/assetType.configType.js';
-import { fieldWidgetTypeConfigType } from '../../src/system/fieldWidgets/fieldWidgetType.configType.js';
 import { workflowConfigType } from '../../src/system/workflows/workflow.configType.js';
 import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
 
 /**
- * @file The production descriptors of thirteen migration types — timeline, view, assetType, menu,
- * workflow, fieldWidgetType, layoutEmbedded, dashboard, persona, fieldWidget, display, form and
- * layout — under the names the specs import them by, and the hand-written designer params builders
+ * @file The production descriptors of eleven migration types — timeline, view, menu, workflow,
+ * layoutEmbedded, dashboard, persona, fieldWidget, display, form and layout — under the names the
+ * specs import them by, and the hand-written designer params builders
  * `ConfigTypeRegistry.toParams` replaced, kept verbatim: legacyTimelineParams, legacyMenuParams,
  * legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams, legacyDisplayParams,
  * legacyFormParams, legacyLayoutParams and legacyWorkflowParams. A timeline sends its four counts
@@ -74,9 +72,6 @@ export function timelineParamsSinceB3c(values: ITimeline, bundleName: string, pr
 
 /** View's production descriptor. */
 export const viewDescriptor = viewConfigType;
-
-/** AssetType's production descriptor. */
-export const assetTypeDescriptor = assetTypeConfigType;
 
 /** Menu's production descriptor. */
 export const menuDescriptor = menuConfigType;
@@ -133,9 +128,6 @@ export function legacyWorkflowParams(values: IWorkflow, bundleName: string) {
         edges: values.edges,
     };
 }
-
-/** FieldWidgetType's production descriptor. */
-export const fieldWidgetTypeDescriptor = fieldWidgetTypeConfigType;
 
 /** LayoutEmbedded's production descriptor. */
 export const layoutEmbeddedDescriptor = layoutEmbeddedConfigType;

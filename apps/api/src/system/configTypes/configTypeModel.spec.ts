@@ -83,8 +83,8 @@ describe('the descriptor model states the types still to come without special ca
             const document = { _hid: identity._hid } as unknown as BaseCollection;
             registry.resetForTests([defineConfigType({ ...timelineDescriptor, runtime: async () => ({ getById: () => document }) })]);
             expect(timelineDescriptor).toMatchObject({ linkable: 'server', cache: false, capture: { order: 120 } });
-            expect(registry.linkableOf(identity._hid)).toBe('server');
-            expect(registry.cacheOf(identity._hid)).toBe(false);
+            expect(registry.byPrefix(identity._hid)?.linkable).toBe('server');
+            expect(registry.byPrefix(identity._hid)?.cache).toBe(false);
             // The registry looks the document up; refusing it to a client is the Resolver's gate (C6).
             expect(await registry.resolve(identity._hid)).toBe(document);
         });
@@ -166,14 +166,15 @@ describe('the descriptor model states the types still to come without special ca
             registry.resetForTests([appInstance, appSettings]);
             expect(appInstance).toMatchObject({ type: 'appInstance', linkable: 'server', cache: false, capture: 'never' });
             expect(appSettings).toMatchObject({ type: 'appSettings', linkable: 'server', cache: false, capture: 'never' });
-            expect(registry.cacheOf(APP_INSTANCE_HID)).toBe(false);
-            expect(registry.cacheOf(APP_SETTINGS_HID)).toBe(false);
+            expect(registry.byPrefix(APP_INSTANCE_HID)?.cache).toBe(false);
+            expect(registry.byPrefix(APP_SETTINGS_HID)?.cache).toBe(false);
             expect(await registry.resolve(APP_INSTANCE_HID)).toBe(instance);
             expect(await registry.resolve(APP_SETTINGS_HID)).toBe(settings);
             expect([...registry.notCapturedTypes()].sort()).toEqual(['appInstance', 'appSettings']);
             expect(registry.captureEntries()).toEqual([]);
-            expect(registry.migrationActions().size).toBe(0);
-            expect(registry.operationFor('ensureAppSettings')).toBeUndefined();
+            for (const action of ['ensureAppInstance', 'removeAppInstance', 'ensureAppSettings', 'removeAppSettings']) {
+                expect(registry.operationFor(action)).toBeUndefined();
+            }
             expect(registry.nameParamOf('appSettings')).toBeUndefined();
         });
 

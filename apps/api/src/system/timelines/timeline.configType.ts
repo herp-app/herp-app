@@ -30,7 +30,6 @@ export const timelineConfigType = defineConfigType({
     runtime: async () => {
         const { default: TimelineConfigService } = await import("./TimelineConfigService.js");
         return {
-            init: () => TimelineConfigService.getInstance().init(),
             reload: () => TimelineConfigService.getInstance().reload(),
             getById: (hid: string) => TimelineConfigService.getInstance().getTimelineById(hid),
         };
