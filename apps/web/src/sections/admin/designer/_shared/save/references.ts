@@ -1,7 +1,9 @@
+import { CONFIG_TYPES } from 'herp-types';
+
 /**
- * Resource types saved by DesignerSave, the cross-resource reference graph,
- * and the save order. Co-locating these keeps them consistent: the order must
- * be a valid topological sort of REFERENCES (referenced types saved first).
+ * @file Resource types saved by DesignerSave, the cross-resource reference graph,
+ * the save order and the endpoints the types are saved to. Co-locating these
+ * keeps them consistent: the order must cover every type REFERENCES names.
  *
  * Reference paths are tentative for non-trivial shapes (layout slot assignments,
  * entity field arrays); they are refined per real save flow in later phases.
@@ -301,29 +303,39 @@ export const SAVE_ORDER: ResourceType[] = [
     'workflow',
 ];
 
+type RestPathRow = Extract<(typeof CONFIG_TYPES)[number], { restPath: string }>;
+
+// The restPath of every CONFIG_TYPES row that has one.
+const REST_PATHS = Object.fromEntries(
+    CONFIG_TYPES
+        .filter((row): row is RestPathRow => 'restPath' in row)
+        .map((row) => [row.type, row.restPath]),
+) as Record<RestPathRow['type'], string>;
+
 /**
- * Endpoints used to label requests in dryRun logs and (eventually) hit the
- * backend in Phase 8. Plural-form REST defaults; refined when wiring real saves.
+ * The REST path of each resource type, read from its CONFIG_TYPES row:
+ * DesignerSave POSTs, PUTs and DELETEs there, labels its dryRun log with it and
+ * invalidates the queries below it after a commit.
  */
 export const ENDPOINTS: Record<ResourceType, string> = {
-    field: '/fields',
-    form: '/forms',
-    layout: '/layouts',
-    display: '/displays',
-    dashboard: '/dashboards',
-    menu: '/menus',
+    field: REST_PATHS.field,
+    form: REST_PATHS.form,
+    layout: REST_PATHS.layout,
+    display: REST_PATHS.display,
+    dashboard: REST_PATHS.dashboard,
+    menu: REST_PATHS.menu,
     // Both input + display widgets share the `/fieldWidgets` endpoint;
     // discrimination is via the `widgetType` field on the document itself.
-    inputWidget: '/fieldWidgets',
-    displayWidget: '/fieldWidgets',
-    entity: '/entities',
-    assetType: '/asset-types',
-    // Leaves — referenced from slot-variant paths but not (yet) written by
-    // DesignerSave. Endpoints kept here for completeness so the rewriter's
-    // dryRun log can label them if one ever shows up as a `kind: 'create'`.
+    inputWidget: REST_PATHS.fieldWidget,
+    displayWidget: REST_PATHS.fieldWidget,
+    entity: REST_PATHS.entity,
+    assetType: REST_PATHS.assetType,
+    // Not its row's restPath (`/layouts/embedded`): a leaf referenced from
+    // slot-variant paths but not (yet) written by DesignerSave, so neither a
+    // request nor an invalidation reaches this literal.
     layoutEmbedded: '/layoutEmbeddeds',
-    view: '/views',
-    workflow: '/workflows',
+    view: REST_PATHS.view,
+    workflow: REST_PATHS.workflow,
 };
 
 /**
