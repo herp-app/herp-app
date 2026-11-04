@@ -10,6 +10,14 @@ import contentSystemConfiguration from "../content/ContentSystemConfigurations.j
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
+import { legacyFieldWidgetParams } from "../../../test/configTypes/legacyDescriptors.js";
+
+/**
+ * @file Unit tests of FieldWidgetService: loading, creating and updating field widgets (each of a
+ * widget type, for a field), and the `ensureFieldWidget` params of a create and an update, built
+ * through the registered FieldWidget descriptor (ConfigTypeRegistry.toParams) — the object its
+ * former hand-written builder built (legacyFieldWidgetParams), key order included.
+ */
 
 // @ts-ignore
 FieldWidgetService.getInstance = jest.fn().mockImplementation(() => { return new FieldWidgetService(); });
@@ -20,10 +28,11 @@ BundleService.getInstance = jest.fn().mockImplementation(() => ({
     init: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
 }));
 
+/** MigrationService's one stand-in: the operations of every save are read back from its calls. */
+const createAndApplyMigration = jest.fn<MigrationService["createAndApplyMigration"]>().mockResolvedValue(null);
+
 // @ts-ignore
-MigrationService.getInstance = jest.fn().mockImplementation(() => ({
-    createAndApplyMigration: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-}));
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({ createAndApplyMigration }));
 
 describe("FieldWidget App Tests", () => {
     const field1 = ConfigurationGenerator.fields.fieldString();
@@ -171,6 +180,44 @@ describe("FieldWidget App Tests", () => {
         expect(newFieldWidget).toHaveProperty("_hid");
         expect(fieldWidgetService.getFieldWidgets().data).toHaveLength(1);
         expect(fieldWidgetService.getFieldWidgets().data[0].label).toEqual("Super FieldWidget");
+    });
+
+    it("a create and an update hand the migration the params the former builder built, key order included", async () => {
+        const fieldWidgetService = FieldWidgetService.getInstance();
+        await fieldWidgetService.init();
+        // The params of the one operation the last save handed MigrationService.
+        const lastParams = () => {
+            const calls = createAndApplyMigration.mock.calls;
+            return calls[calls.length - 1][3][0].params;
+        };
+        const widget = {
+            ...ConfigurationGenerator.fieldWidgets.stringMultiline(field1._hid.toString()),
+            _hid: "FieldWidget.5e46457051e6aab371ec6699",
+            name: "parcelNotes",
+            label: "Parcel notes",
+            description: "Notes of a parcel",
+            configuration: { minRows: 3 },
+        };
+
+        const created = await fieldWidgetService.createFieldWidget(widget);
+        const createParams = lastParams();
+        expect(Object.entries(createParams)).toEqual(Object.entries(legacyFieldWidgetParams(created.values, "myBundle")));
+        expect(createParams).toStrictEqual(legacyFieldWidgetParams(created.values, "myBundle"));
+        expect(createParams).toMatchObject({
+            _hid: "FieldWidget.5e46457051e6aab371ec6699", bundle: "myBundle", bundleHid: "Bundle.60225c7f7b6d3248e45a5f00",
+            widgetType: "FieldWidgetType.61b9e2a62bc24cb4aa9440e7", forField: field1._hid.toString(), description: "Notes of a parcel",
+        });
+
+        const updated = await fieldWidgetService.updateFieldWidget("FieldWidget.5e46457051e6aab371ec6699", {
+            ...widget,
+            label: "Notes",
+            description: undefined,
+            configuration: {},
+        });
+        const updateParams = lastParams();
+        expect(Object.entries(updateParams)).toEqual(Object.entries(legacyFieldWidgetParams(updated.values, "myBundle")));
+        expect(updateParams).toStrictEqual(legacyFieldWidgetParams(updated.values, "myBundle"));
+        expect(updateParams).toMatchObject({ _hid: "FieldWidget.5e46457051e6aab371ec6699", label: "Notes" });
     });
 
     it("should not update a not existing fieldWidget", async () => {

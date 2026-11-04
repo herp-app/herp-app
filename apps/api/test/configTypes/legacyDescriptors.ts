@@ -21,21 +21,25 @@ import { dashboardConfigType } from '../../src/system/dashboards/dashboard.confi
 import type { IDashboard } from '../../src/system/dashboards/Dashboard.js';
 import { personaConfigType } from '../../src/system/personas/persona.configType.js';
 import type { IPersona } from '../../src/system/personas/Persona.js';
+import { fieldWidgetConfigType } from '../../src/system/fieldWidgets/fieldWidget.configType.js';
+import type { IFieldWidget } from '../../src/system/fieldWidgets/FieldWidget.js';
 
 /**
- * @file Descriptors of nine migration types — timeline, view, assetType, menu, workflow,
- * fieldWidgetType, layoutEmbedded, dashboard and persona — stating today's `ensure<Type>` writers as
- * key rules, each paired with its legacy functions in `migrations/configOperations/`. The
- * differential and replay specs run the generic operations with these descriptors against the
- * legacy functions (D5); a type with a lifecycle slot reloads through its service's reload, as
- * ConfigurationReloadService calls it (B2d). Timeline's is its production descriptor, registered as
- * a built-in type since B3a, and its legacy functions write the four counts B3c added as it does;
+ * @file Descriptors of ten migration types — timeline, view, assetType, menu, workflow,
+ * fieldWidgetType, layoutEmbedded, dashboard, persona and fieldWidget — stating today's
+ * `ensure<Type>` writers as key rules, each paired with its legacy functions in
+ * `migrations/configOperations/`. The differential and replay specs run the generic operations
+ * with these descriptors against the legacy functions (D5); a type with a lifecycle slot reloads
+ * through its service's reload, as ConfigurationReloadService calls it (B2d). Timeline's is its
+ * production descriptor, registered as a built-in type since B3a, and its legacy functions write
+ * the four counts B3c added as it does;
  * Timeline as it stood before B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves
- * a tree's timelines as they are. View's, Menu's, LayoutEmbedded's, Dashboard's and Persona's are
- * their production descriptors too, built-in types like Timeline; the designer params builders of
- * Menu, Dashboard and Persona, which the registry replaced, are kept verbatim (legacyMenuParams,
- * legacyDashboardParams, legacyPersonaParams). The other three are test-local drafts, registered
- * nowhere: a type's production descriptor arrives with its own package and replaces its draft here.
+ * a tree's timelines as they are. View's, Menu's, LayoutEmbedded's, Dashboard's, Persona's and
+ * FieldWidget's are their production descriptors too, built-in types like Timeline; the designer
+ * params builders of Menu, Dashboard, Persona and FieldWidget, which the registry replaced, are kept
+ * verbatim (legacyMenuParams, legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams).
+ * The other three are test-local drafts, registered nowhere: a type's production descriptor
+ * arrives with its own package and replaces its draft here.
  * Counter (BQ3) never had a legacy writer: `counterReferencePair` holds its production descriptor
  * against a reference writer written by hand in the legacy writers' shape, so the differential and
  * the replay can hold it to its contract.
@@ -257,6 +261,28 @@ export function legacyPersonaParams(values: IPersona, bundleName: string) {
     };
 }
 
+/** FieldWidget's production descriptor: the differential and replay specs prove it, not a copy. */
+export const fieldWidgetDescriptor = fieldWidgetConfigType;
+
+/**
+ * FieldWidgetService's hand-written designer params builder of a create and an update (the same
+ * object for both), verbatim: `ConfigTypeRegistry.toParams('fieldWidget', …)` replaced it and must
+ * build the same object.
+ */
+export function legacyFieldWidgetParams(values: IFieldWidget, bundleName: string) {
+    return {
+        _hid: values._hid.toString(),
+        name: values.name,
+        bundle: bundleName,
+        bundleHid: values.bundle.toString(),
+        label: values.label,
+        description: values.description,
+        widgetType: values.widgetType?.toString(),
+        forField: values.forField?.toString(),
+        configuration: values.configuration,
+    };
+}
+
 export const LEGACY_PAIRS: ReadonlyArray<ILegacyPair> = [
     { descriptor: timelineDescriptor, legacy: { ensure: ops.ensureTimeline, remove: ops.removeTimeline, changeKind: ops.timelineChangeKind } },
     { descriptor: viewDescriptor, legacy: { ensure: ops.ensureView, remove: ops.removeView, changeKind: ops.viewChangeKind } },
@@ -267,6 +293,7 @@ export const LEGACY_PAIRS: ReadonlyArray<ILegacyPair> = [
     { descriptor: layoutEmbeddedDescriptor, legacy: { ensure: ops.ensureLayoutEmbedded, remove: ops.removeLayoutEmbedded, changeKind: ops.layoutEmbeddedChangeKind } },
     { descriptor: dashboardDescriptor, legacy: { ensure: ops.ensureDashboard, remove: ops.removeDashboard, changeKind: ops.dashboardChangeKind } },
     { descriptor: personaDescriptor, legacy: { ensure: ops.ensurePersona, remove: ops.removePersona, changeKind: ops.personaChangeKind } },
+    { descriptor: fieldWidgetDescriptor, legacy: { ensure: ops.ensureFieldWidget, remove: ops.removeFieldWidget, changeKind: ops.fieldWidgetChangeKind } },
 ];
 
 

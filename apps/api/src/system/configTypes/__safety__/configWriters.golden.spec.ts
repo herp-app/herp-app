@@ -25,7 +25,7 @@ import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
  * An empty-value matrix per key locks the create/update/changeKind rules (D5: the generic writers
  * must reproduce all of it byte for byte). A sweep runs every scenario from a migration file and
  * proves that no writer copies the executor's `_sourcePath` into a yml (the B0s leak). With the
- * test-local descriptors of legacyDescriptors registered in ConfigTypeRegistry, the same scenarios
+ * descriptors of legacyDescriptors' LEGACY_PAIRS registered in ConfigTypeRegistry, the same scenarios
  * and matrices run through ConfigMigrationAdapter.run and the generic operations and must render
  * the same goldens (B2a). Counter (BQ3) has no legacy writer: `counter.golden.txt` locks what its
  * built-in descriptor writes through the generic operations since it became a migration type.
@@ -1016,8 +1016,8 @@ describe('config migration writers — golden characterization (BC registry step
     });
 
 
-    // B2a: ConfigMigrationAdapter asks ConfigTypeRegistry first. With the nine test-local
-    // descriptors registered, a type's scenarios and matrix take MigrationExecutor →
+    // B2a: ConfigMigrationAdapter asks ConfigTypeRegistry first. With the ten descriptors
+    // of LEGACY_PAIRS registered, a type's scenarios and matrix take MigrationExecutor →
     // ConfigMigrationAdapter.run → the generic operations, and must render its golden unchanged:
     // the same bytes, change kinds and errors, the adapter's methods for the type never called.
     describe('registered in ConfigTypeRegistry, the generic writers render the same goldens (B2a)', () => {
@@ -1033,7 +1033,7 @@ describe('config migration writers — golden characterization (BC registry step
         });
 
 
-        it('covers every test-local descriptor', () => {
+        it('covers every descriptor of LEGACY_PAIRS', () => {
             expect(registered.map((c) => c.type).sort()).toEqual(LEGACY_PAIRS.map((pair) => pair.descriptor.type).sort());
         });
 

@@ -11,6 +11,14 @@ import SchemaService from "../schemas/SchemaService.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file The field widget registry (`*.fieldWidget.yml`): boots and reloads the documents, answers
+ * them by hid and filter, and writes the designer's changes as `ensureFieldWidget` /
+ * `removeFieldWidget` migrations; the params of a create and an update are built from FieldWidget's
+ * registered descriptor (fieldWidget.configType.ts).
+ */
 
 /**
  * Service singleton to work with layouts
@@ -171,17 +179,7 @@ class FieldWidgetService {
             bundleName,
             source,
             `Create fieldWidget ${values.name}`,
-            [{ action: 'ensureFieldWidget', params: {
-                _hid: values._hid.toString(),
-                name: values.name,
-                bundle: bundleName,
-                bundleHid: values.bundle.toString(),
-                label: values.label,
-                description: values.description,
-                widgetType: values.widgetType?.toString(),
-                forField: values.forField?.toString(),
-                configuration: values.configuration,
-            }}],
+            [{ action: 'ensureFieldWidget', params: ConfigTypeRegistry.getInstance().toParams('fieldWidget', values, bundleName) }],
         );
         return newFieldWidget;
     }
@@ -206,17 +204,7 @@ class FieldWidgetService {
                 bundleName,
                 source,
                 `Update fieldWidget ${values.name}`,
-                [{ action: 'ensureFieldWidget', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    widgetType: values.widgetType?.toString(),
-                    forField: values.forField?.toString(),
-                    configuration: values.configuration,
-                }}],
+                [{ action: 'ensureFieldWidget', params: ConfigTypeRegistry.getInstance().toParams('fieldWidget', values, bundleName) }],
             );
             return this._widgets[existingFieldWidgetArrayIndex];
         } else {

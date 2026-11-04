@@ -8,12 +8,14 @@ import {
     SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid, type FixtureHexName,
 } from '../../../test/configSafetyNet/configTree.js';
 import {
-    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, legacyDashboardParams, legacyMenuParams, legacyPersonaParams,
-    legacyTimelineParams, menuDescriptor, personaDescriptor, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
+    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, fieldWidgetDescriptor, legacyDashboardParams, legacyFieldWidgetParams,
+    legacyMenuParams, legacyPersonaParams, legacyTimelineParams, menuDescriptor, personaDescriptor, timelineDescriptor, timelineParamsSinceB3c,
+    type ILegacyPair,
 } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
 import type { IDashboard } from '../dashboards/Dashboard.js';
 import type { IValues } from '../fields/BaseCollection.js';
+import type { IFieldWidget } from '../fieldWidgets/FieldWidget.js';
 import type { IMenu } from '../menu/Menu.js';
 import type { IPersona } from '../personas/Persona.js';
 import type { ITimeline } from '../timelines/Timeline.js';
@@ -23,8 +25,8 @@ import type { IConfigKeyRule } from './keyRules.js';
 
 /**
  * @file Differential proof of the generic configuration operations (D5): for timeline, view,
- * assetType, menu, workflow, fieldWidgetType, layoutEmbedded, dashboard and persona, the generic
- * ensure / remove / change detection driven by a test-local descriptor (test/configTypes/legacyDescriptors.ts) must
+ * assetType, menu, workflow, fieldWidgetType, layoutEmbedded, dashboard, persona and fieldWidget, the
+ * generic ensure / remove / change detection driven by the type's descriptor in LEGACY_PAIRS (test/configTypes/legacyDescriptors.ts) must
  * do exactly what the type's legacy functions do — the same yml bytes in the same files, the same
  * results and errors, the same log lines, the same change kinds before and after. The matrix: every
  * key (label, each rule key, keys no writer knows) × absent / undefined / null / "" / 0 / false /
@@ -35,11 +37,12 @@ import type { IConfigKeyRule } from './keyRules.js';
  * soft-deleted documents, an unknown bundle. Also: the designer params of a timeline equal
  * TimelineConfigService's hand-written builder (legacyTimelineParams, replaced by the registry in
  * B3a) with the counts B3c added, those of a menu MenuService's (legacyMenuParams), those of a
- * dashboard DashboardService's (legacyDashboardParams) and those of a persona PersonaService's
- * (legacyPersonaParams), all replaced by the registry as well, key order included. Timeline, View,
- * Menu, LayoutEmbedded, Dashboard and Persona run with their production descriptors
- * (timeline/view/menu/layoutEmbedded/dashboard/persona.configType.ts), the three others with their
- * test-local drafts.
+ * dashboard DashboardService's (legacyDashboardParams), those of a persona PersonaService's
+ * (legacyPersonaParams) and those of a field widget FieldWidgetService's (legacyFieldWidgetParams),
+ * all replaced by the registry as well, key order included. Timeline, View, Menu, LayoutEmbedded,
+ * Dashboard, Persona and FieldWidget run with their production descriptors
+ * (timeline/view/menu/layoutEmbedded/dashboard/persona/fieldWidget.configType.ts), the three others
+ * with their test-local drafts.
  * B3c's counts are held to their contract over the whole value matrix besides: 0 (and every other
  * value) written on create and update, a cleared value (null or "") never written on create and
  * deleting the key on update, a value not sent leaving the key alone. Counter (BQ3) has no legacy
@@ -53,6 +56,7 @@ type Values = Record<string, unknown>;
 
 const ENTITY = fixtureHid('Entity', 'entity');
 const FIELD = fixtureHid('Field__string', 'field');
+const WIDGET_TYPE = fixtureHid('FieldWidgetType', 'fieldWidgetType');
 const MENU = fixtureHid('Menu', 'menu');
 const PARENT_MENU = fixtureHid('Menu', 'parentMenu');
 const VIEW = fixtureHid('View', 'view');
@@ -142,6 +146,11 @@ const CASES: Array<ITypeCase> = [
         pair: pairOf('persona'), doc: 'persona', sibling: 'personaSibling',
         full: { icon: 'person', color: '#3366ff', primaryMenu: MENU, weight: 2 },
         ignored: { description: 'Ships parcels', 'x-operator': 'kept' },
+    },
+    {
+        pair: pairOf('fieldWidget'), doc: 'fieldWidget', sibling: 'fieldWidgetSibling',
+        full: { description: 'Notes of a parcel', widgetType: WIDGET_TYPE, forField: FIELD, configuration: { minRows: 3 } },
+        ignored: { 'x-operator': 'kept' },
     },
     {
         pair: pairOf('counter'), doc: 'counter', sibling: 'counterSibling',
@@ -377,6 +386,9 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
             ['dashboard empty description written on create (onCreate "defined")', mutate('dashboard', (p) => ({ keys: withRule(p, 'description', { onCreate: 'defined' }) })),
                 bundle, ensureSteps({ ...IDENTITY, description: '' })],
             ['persona without the weight default', mutate('persona', (p) => ({ keys: withRule(p, 'weight', {}) })), bundle, ensureSteps(IDENTITY)],
+            ['fieldWidget empty configuration deleted on update (keepEmpty "noKeys")', mutate('fieldWidget', (p) => ({ keys: withRule(p, 'configuration', { keepEmpty: 'noKeys' }) })),
+                stale('fieldWidget', { configuration: { minRows: 3 } }), ensureSteps({ ...IDENTITY, configuration: {} })],
+            ['fieldWidget missing under another noun', mutate('fieldWidget', () => ({}), { nounCapitalized: 'Field widget' }), bundle, [{ kind: 'remove', params: IDENTITY }]],
             ['timeline found by another write identifier', mutate('timeline', () => ({ writeIdentifiers: ['_hid', 'type'] })),
                 { ...bundle, [SHARED_FILE]: [namesake(caseOf('timeline')), yaml.dump(stored(caseOf('timeline'), {}))].join('---\n') }, ensureSteps({ ...IDENTITY, label: 'x' })],
             // B3c: the rules of the counts, each one misstated.
@@ -504,6 +516,29 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         for (const values of variants) {
             const expected = legacyPersonaParams(values as unknown as IPersona, SAFETY_BUNDLE);
             const actual = configParams(personaDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
+            expect(Object.entries(actual)).toEqual(Object.entries(expected));
+            expect(actual).toStrictEqual(expected);
+        }
+    });
+
+    it('the designer params of a field widget equal FieldWidgetService\'s former builder, key order included', () => {
+        const hid = { toString: () => fixtureHid('FieldWidget', 'fieldWidget') };
+        const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
+        const widgetType = { toString: () => WIDGET_TYPE };
+        const forField = { toString: () => FIELD };
+        const variants: Array<Values> = [
+            {
+                _hid: hid, bundle: bundleHid, name: 'notes', label: 'Notes', description: 'Notes of a parcel', widgetType, forField,
+                configuration: { minRows: 3 }, deleted: true,
+            },
+            { _hid: hid, bundle: bundleHid, name: 'notes', label: 'Notes' },
+            { _hid: fixtureHid('FieldWidget', 'fieldWidget'), bundle: SAFETY_BUNDLE_HID, name: 'notes', label: 'Notes', widgetType: WIDGET_TYPE, forField: FIELD, configuration: {} },
+            { _hid: hid, bundle: bundleHid, name: 'notes', label: undefined, description: null, widgetType: null, forField: null, configuration: undefined },
+            { _hid: hid, bundle: bundleHid, name: 'notes', label: '', description: '', widgetType, forField: undefined, configuration: null },
+        ];
+        for (const values of variants) {
+            const expected = legacyFieldWidgetParams(values as unknown as IFieldWidget, SAFETY_BUNDLE);
+            const actual = configParams(fieldWidgetDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
             expect(Object.entries(actual)).toEqual(Object.entries(expected));
             expect(actual).toStrictEqual(expected);
         }

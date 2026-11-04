@@ -21,8 +21,8 @@ import type { IConfigTypeDescriptor } from './defineConfigType.js';
  * `resolve` only when linkable true; a type that is not linkable never asks its runtime. A newly
  * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
  * built-in Timeline ("server" since B3b), AppInstance ("server" since B8a), AppSettings ("server";
- * both with a hid derived from their app's), View, Menu, LayoutEmbedded, Dashboard and Persona (all
- * linkable true, handed out by `resolve`) resolve their fixtures.
+ * both with a hid derived from their app's), View, Menu, LayoutEmbedded, Dashboard, Persona and
+ * FieldWidget (all linkable true, handed out by `resolve`) resolve their fixtures.
  */
 
 /** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
@@ -59,6 +59,12 @@ const RESOLVABLE_FIXTURES: Record<string, IValues> = {
     persona: {
         _hid: fixtureHid('Persona', 'persona'), type: 'persona', bundle: SAFETY_BUNDLE_HID, name: 'shipper', label: 'Shipper',
         icon: 'person', color: '#3366ff', primaryMenu: fixtureHid('Menu', 'menuDoc'), weight: 2,
+    },
+    // The built-in textarea widget type: FieldWidgetSchema checks the type, the field's type and the configuration against it.
+    fieldWidget: {
+        _hid: fixtureHid('FieldWidget', 'fieldWidget'), type: 'fieldWidget', bundle: SAFETY_BUNDLE_HID, name: 'notes', label: 'Notes',
+        description: 'Notes of a parcel', widgetType: 'FieldWidgetType.61b9e2a62bc24cb4aa9440e7', forField: fixtureHid('Field__string', 'field'),
+        configuration: { minRows: 3 },
     },
 };
 
@@ -141,11 +147,11 @@ describe('config type conformance — resolution of every registered type (desig
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
         // Timeline is resolvable since B3b, AppInstance since B8a, and AppSettings (all "server", uncached), View,
-        // Menu, LayoutEmbedded, Dashboard and Persona (linkable and cached, as their former switch cases): checked against their fixture documents.
+        // Menu, LayoutEmbedded, Dashboard, Persona and FieldWidget (linkable and cached, as their former switch cases): checked against their fixture documents.
         expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
             .toEqual([
                 ['timeline', 'server', false], ['appInstance', 'server', false], ['appSettings', 'server', false], ['view', true, true], ['menu', true, true],
-                ['layoutEmbedded', true, true], ['dashboard', true, true], ['persona', true, true],
+                ['layoutEmbedded', true, true], ['dashboard', true, true], ['persona', true, true], ['fieldWidget', true, true],
             ]);
         for (const descriptor of registry.list()) {
             await expectConforms(descriptor);
