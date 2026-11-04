@@ -60,8 +60,10 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
         } else {
             // Config-type reference (Entity / Bundle / View / Form / AssetType / …):
             // resolve via the config endpoint (getFetchPathById) so the label
-            // renders instead of a blank — configs carry a `label`.
-            contentUrl = `${getFetchPathById(field.reference.type)}/${getHid(value)}`;
+            // renders instead of a blank — configs carry a `label`. A type no
+            // endpoint serves by hid has nothing to fetch.
+            const fetchPath = getFetchPathById(field.reference.type);
+            contentUrl = fetchPath ? `${fetchPath}/${getHid(value)}` : undefined;
         }
     }
 
@@ -83,7 +85,8 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
 
     const hasValue = !!value && !!referenceLabel;
 
-    if (value && !embedded && isLoading) {
+    // Only for a request on its way: a query without a path stays `isLoading` for good.
+    if (contentUrl && isLoading) {
         return <Skeleton variant="circular" width={40} height={40} />;
     }
 

@@ -330,10 +330,7 @@ export const ENDPOINTS: Record<ResourceType, string> = {
     displayWidget: REST_PATHS.fieldWidget,
     entity: REST_PATHS.entity,
     assetType: REST_PATHS.assetType,
-    // Not its row's restPath (`/layouts/embedded`): a leaf referenced from
-    // slot-variant paths but not (yet) written by DesignerSave, so neither a
-    // request nor an invalidation reaches this literal.
-    layoutEmbedded: '/layoutEmbeddeds',
+    layoutEmbedded: REST_PATHS.layoutEmbedded,
     view: REST_PATHS.view,
     workflow: REST_PATHS.workflow,
 };

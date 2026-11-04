@@ -1,31 +1,30 @@
-import { parseContentType } from "herp-types";
+import { CONFIG_TYPES, parseContentType, typeFamilyOf, typeOfHidOrType } from "herp-types";
 
 /**
- * @file `getFetchPathById`: the REST list path of a reference type (`Entity` → `/entities`,
- * `Content__<bundle>__<entity>` → `/content/<bundle>/<entity>`).
+ * @file `getFetchPathById`: the REST list path of a reference type or hid: the `restPath` of its
+ * CONFIG_TYPES row (`Entity` → `/entities`, `Field__string` → `/fields`), or the content path
+ * (`Content__<bundle>__<entity>` → `/content/<bundle>/<entity>`).
  */
-export default function getFetchPathById(id: string): string {
 
-    if (id.startsWith("Entity")) {
-        return `/entities`;
-    }
-    if (id.startsWith("Bundle")) {
-        return `/bundles`;
-    }
-    if (id.startsWith("View")) {
-        return `/views`;
-    }
-    if (id.startsWith("Form")) {
-        return `/forms`;
-    }
-    if (id.startsWith("AssetType")) {
-        return `/asset-types`;
-    }
+type RestPathRow = Extract<(typeof CONFIG_TYPES)[number], { restPath: string }>;
 
-    if (id.startsWith("Content__")) {
-        const ref = parseContentType(id);
-        return ref ? `/content/${ref.bundle}/${ref.entity}` : id.toLowerCase() + "s";
+const REST_PATH_BY_PREFIX = new Map<string, string>(
+    CONFIG_TYPES
+        .filter((row): row is RestPathRow => "restPath" in row)
+        .map((row): [string, string] => [row.prefix, row.restPath]),
+);
+
+/**
+ * The path a type's documents are listed at, and fetched by hid below. Undefined for a type no
+ * endpoint serves that way: one without a row, a row without a `restPath`, a content type without
+ * an entity. A family member (`Field__string`) reads the row of its family.
+ */
+export default function getFetchPathById(id: string): string | undefined {
+    const type = typeOfHidOrType(id);
+    const contentRef = parseContentType(type);
+    if (contentRef) {
+        return `/content/${contentRef.bundle}/${contentRef.entity}`;
     }
 
-    return "/" + id.toLowerCase() + "s"; // auto add plural
+    return REST_PATH_BY_PREFIX.get(typeFamilyOf(type) ?? type);
 }

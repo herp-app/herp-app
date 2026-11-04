@@ -9,7 +9,8 @@ import getFetchPathById from "./getFetchPathById";
 
 /**
  * @file `useContentById`: fetches one record (or configuration) by its hid through the endpoint its
- * type names.
+ * type names. A hid whose type names none, or of a family member (`Field__string`), sends no request:
+ * its query fails at once with the default query function's "No path is given".
  */
 
 /**
@@ -46,15 +47,17 @@ export default function useContentById<R extends IValues = IValues>(contentId?: 
     }
 
     if (type && !type.includes(CONTENT_TYPE_SEPARATOR)) {
-        queryString.push(`${getFetchPathById(type)}/${contentId}`);
+        const fetchPath = getFetchPathById(type);
+        if (fetchPath) queryString.push(`${fetchPath}/${contentId}`);
     }
 
     const queryState= useQuery<R, ErrorResponse>(queryString, {
         enabled: !!contentId,
         cacheTime: 1000 * 60 * 60,
         staleTime: 500,
-        // A missing record stays missing — retrying a 404 only multiplies the requests.
-        retry: (failureCount, error) => !isNotFoundError(error) && failureCount < 3,
+        // A missing record stays missing — retrying a 404 only multiplies the requests. Without a
+        // path no request went out, and a retry would only keep the caller loading for seconds.
+        retry: (failureCount, error) => queryString.length > 0 && !isNotFoundError(error) && failureCount < 3,
         meta: {
             headers: {
                 "HerpContextId": contextId,
