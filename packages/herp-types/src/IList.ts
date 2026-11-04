@@ -1,4 +1,4 @@
-import type { Hid } from "./Hid.js";
+import type { Hid } from "./hid/index.js";
 
 /**
  * @file The list config contract: curated configuration lists such as units, currencies and

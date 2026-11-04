@@ -1,7 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import * as root from "../types.js";
-import * as compat from "../Hid.js";
 import {
     CONTENT_TYPE_ROOT,
     CONTENT_TYPE_SEPARATOR,
@@ -25,8 +24,7 @@ import type { Hid } from "./index.js";
 /**
  * @file Covers the hid module: the hid shape, its readers, the family of a type, content types and
  * `getHid`, including the edge cases (`Field__x`, `Content__a__b`, `Item.`, `__x`, uppercase/lowercase,
- * wrong length), and that the package root and the `Hid.js` compatibility entry export the same
- * functions.
+ * wrong length), and that the package root exports the same functions.
  */
 
 const HEX = "0123456789abcdef01234567";
@@ -305,10 +303,9 @@ describe("hid module", () => {
     });
 
     describe("exports", () => {
-        it("are reachable from the package root and the Hid.js compatibility entry", () => {
+        it("are reachable from the package root", () => {
             for (const name of ["HID_PATTERN", "asHid", "contentTypeOf", "getHid", "hidHex", "hidPattern", "hidType", "isHid", "isHidOfType", "parseContentHid", "parseContentType", "typeFamilyOf", "typeOfHidOrType", "CONTENT_TYPE_ROOT", "CONTENT_TYPE_SEPARATOR", "TYPE_SEPARATOR"] as const) {
                 assert.ok(name in root, `root exports ${name}`);
-                assert.equal(root[name], compat[name], `root and Hid.js export the same ${name}`);
             }
             assert.equal(root.isHidOfType, isHidOfType);
             assert.equal(root.typeFamilyOf, typeFamilyOf);

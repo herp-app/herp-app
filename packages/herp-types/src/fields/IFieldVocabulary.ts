@@ -1,5 +1,9 @@
-import type { Hid } from "../Hid.js";
+import type { Hid } from "../hid/index.js";
 import type { IField, IFieldOptions } from "../IFields.js";
+
+/**
+ * @file The vocabulary field contract: a field that stores a stable term key from a shared vocabulary.
+ */
 
 export interface IFieldVocabularyOptions extends IFieldOptions {
     /**

@@ -11,7 +11,7 @@ function Test () {
 export default Test;
 
 
-export * from './Hid.js';
+export * from './hid/index.js';
 export * from './general.js';
 export * from './uiState.js';
 export * from './IApp.js';

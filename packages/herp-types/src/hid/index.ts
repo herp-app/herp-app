@@ -4,7 +4,7 @@
  * of a type (`TYPE_SEPARATOR`, `typeFamilyOf`), content types (`contentTypeOf`, `parseContentType`,
  * `parseContentHid`) and `getHid`, the stringifier of a reference value. api and web use these
  * instead of their own regexes and `split` parsing.
- * Re-exported from the package root (via `Hid.ts`).
+ * Re-exported from the package root (`types.ts`).
  */
 export { HID_PATTERN, TYPE_SEPARATOR, asHid, hidHex, hidPattern, hidType, isHid, isHidOfType, typeFamilyOf, typeOfHidOrType } from "./hid.js";
 export type { Hid } from "./hid.js";
