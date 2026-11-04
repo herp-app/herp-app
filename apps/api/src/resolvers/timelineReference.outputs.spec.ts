@@ -33,8 +33,9 @@ import MenuResolver from './MenuResolver.js';
  * C6) are rendered through their resolvers, beside every other built-in type, with Timeline
  * unregistered (HEAD), registered as B3a had it (not linkable) and as the built-in type now is. All
  * three render byte for byte the same, the `timelineReference` and the forged link a hid string, and
- * TimelineConfigService is never asked. A probe registering Timeline as linkable true proves the
- * comparison sees a populated timeline: those outputs then differ.
+ * TimelineConfigService is never asked. A probe registering Timeline as linkable true, beside the
+ * same other built-in types, proves the comparison sees a populated timeline: those outputs then
+ * differ.
  */
 
 /** The outputs of one registry state, serialised as a client receives them. */
@@ -44,6 +45,8 @@ describe('outputs that reference a timeline (B3b)', () => {
 
     const test = new TestSetup();
     const registry = ConfigTypeRegistry.getInstance();
+    /** Every built-in type but Timeline, which each registry state restates. */
+    const others = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== timelineDescriptor);
 
     const usersEntity = () => SystemConfigurationService.getInstance().getHid('entity', 'system', 'users');
 
@@ -144,7 +147,6 @@ describe('outputs that reference a timeline (B3b)', () => {
 
 
     it('renders every output byte for byte as before: Timeline unregistered (HEAD), not linkable (B3a), "server" (B3b)', async () => {
-        const others = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== timelineDescriptor);
         const head = await renderWith(others);
         const b3a = await renderWith([...others, resolutionProbe(timelineDescriptor, { linkable: false, cache: true })]);
         const b3b = await renderWith();
@@ -164,7 +166,7 @@ describe('outputs that reference a timeline (B3b)', () => {
 
     it('a timeline registered as linkable true would be populated into them: the comparison sees it', async () => {
         const b3b = await renderWith();
-        const linkable = await renderWith([resolutionProbe(timelineDescriptor, { linkable: true })]);
+        const linkable = await renderWith([...others, resolutionProbe(timelineDescriptor, { linkable: true })]);
 
         expect(linkable.asked).toBeGreaterThan(0);
         expect(timelineElementOf(linkable.outputs.form)).toMatchObject({ _hid: timelineHid, name: 'userFeed' });

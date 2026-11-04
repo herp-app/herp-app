@@ -23,13 +23,13 @@ import Resolver from './Resolver.js';
 /**
  * @file The Resolver with config types registered in ConfigTypeRegistry (BC plan step 2, B2b),
  * proven with probe descriptors registered inside a test and removed with `resetForTests`: a
- * registered resolvable type is resolved through its runtime before the per-type switch (in any
- * letter case, as the switch matches), a miss names the descriptor's resolver noun, `cache: false`
- * reads the owner every time and primes nothing; a `"server"` type is refused by `resolve` exactly
- * like an unknown prefix — so `resolveOptional`, `BaseCollection.resolve` and populate keep the
- * hid — and admitted only by `resolveServer`, its plain-value primes refused; a registered type
- * that is not linkable keeps the switch. The empty registry's dispatch is the safety net's
- * (`__safety__/resolverDispatch.spec.ts`). The built-in AppInstance (B8a) end to end over the real
+ * registered resolvable type is resolved through its runtime alone (in any letter case, as the
+ * Resolver has always matched), a miss names the descriptor's resolver noun, `cache: false` reads
+ * the owner every time and primes nothing; a `"server"` type is refused by `resolve` exactly like
+ * an unknown prefix — so `resolveOptional`, `BaseCollection.resolve` and populate keep the hid —
+ * and admitted only by `resolveServer`, its plain-value primes refused; a registered type that is
+ * not linkable is an unknown prefix, even one its owner holds. The built-in types' dispatch is the
+ * safety net's (`__safety__/resolverDispatch.spec.ts`). The built-in AppInstance (B8a) end to end over the real
  * AppService: resolveServer answers the live instance of a loaded app, every time anew, resolve
  * refuses it, and no forged prime stands in for it. An id without a dot is read as its whole type,
  * by the server gate and for a primed value too (BH: `typeOfHidOrType`, as `split('.')[0]` did).
@@ -64,9 +64,13 @@ describe('Resolver with registered config types (B2b)', () => {
     const registry = ConfigTypeRegistry.getInstance();
     const spies: Array<{ mockRestore: () => void }> = [];
 
-    /** Register one probe, its schema loaded; `getById` answers the timeline fixture by default. */
-    async function register(base: IConfigTypeDescriptor, probe: Partial<IResolutionProbe> & Pick<IResolutionProbe, 'linkable'>): Promise<void> {
-        registry.resetForTests([resolutionProbe(base, probe)]);
+    /** Register one probe beside `beside`, their schemas loaded; `getById` answers the timeline fixture by default. */
+    async function register(
+        base: IConfigTypeDescriptor,
+        probe: Partial<IResolutionProbe> & Pick<IResolutionProbe, 'linkable'>,
+        beside: ReadonlyArray<IConfigTypeDescriptor> = [],
+    ): Promise<void> {
+        registry.resetForTests([resolutionProbe(base, probe), ...beside]);
         await registry.loadRuntime();
     }
 
@@ -97,7 +101,7 @@ describe('Resolver with registered config types (B2b)', () => {
 
     describe('linkable true', () => {
 
-        it('resolves through the registered runtime before the switch, and caches the answer', async () => {
+        it('resolves through the registered runtime alone, and caches the answer', async () => {
             const getById = lookup((hid) => fake(hid));
             const legacy = jest.spyOn(ViewService.getInstance(), 'getViewById');
             spies.push(legacy);
@@ -112,7 +116,7 @@ describe('Resolver with registered config types (B2b)', () => {
             expect(legacy).not.toHaveBeenCalled();
         });
 
-        it('matches a registered prefix in any letter case, as the switch does, and hands the hid on as given', async () => {
+        it('matches a registered prefix in any letter case, and hands the hid on as given', async () => {
             const getById = lookup((hid) => fake(hid));
             await register(viewDescriptor, { linkable: true, getById });
             const lower = `view.${hidHex(VIEW)}`;
@@ -123,7 +127,7 @@ describe('Resolver with registered config types (B2b)', () => {
             expect(getById.mock.calls).toEqual([[lower], [upper]]);
         });
 
-        it('a hid the owner does not know is "<type> … could not be resolved", like the switch, and is not cached', async () => {
+        it('a hid the owner does not know is "<type> … could not be resolved", and is not cached', async () => {
             const getById = lookup(() => undefined);
             await register(viewDescriptor, { linkable: true, getById });
 
@@ -276,7 +280,7 @@ describe('Resolver with registered config types (B2b)', () => {
         it('resolveServer resolves every other hid as resolve does', async () => {
             const getById = jest.spyOn(ViewService.getInstance(), 'getViewById').mockImplementation((hid) => fake(hid));
             spies.push(getById);
-            await register(timelineDescriptor, { linkable: 'server', getById: lookup(() => undefined) });
+            await register(timelineDescriptor, { linkable: 'server', getById: lookup(() => undefined) }, [viewDescriptor]);
 
             expect(await Resolver.resolveServer('View', VIEW)).toEqual(fake(VIEW));
             await expect(Resolver.resolveServer('BaseCollection', `Nothing.${hidHex(VIEW)}`)).rejects.toThrow('Resolver: unknown type prefix "Nothing"');
@@ -325,7 +329,7 @@ describe('Resolver with registered config types (B2b)', () => {
 
     describe('linkable false', () => {
 
-        it('a registered type that is not linkable keeps the switch: Timeline has no case', async () => {
+        it('a registered type that is not linkable is an unknown prefix, for resolve and resolveServer', async () => {
             const getById = lookup((hid) => fake(hid));
             await register(timelineDescriptor, { linkable: false, getById });
 
@@ -334,14 +338,15 @@ describe('Resolver with registered config types (B2b)', () => {
             expect(getById).not.toHaveBeenCalled();
         });
 
-        it('… and a type the switch knows still resolves through its owner, never the registered runtime', async () => {
+        it('… even one its owner holds: neither the registered runtime nor the owner is asked', async () => {
             const getById = lookup((hid) => fake(`probe ${hid}`));
-            const legacy = jest.spyOn(ViewService.getInstance(), 'getViewById').mockImplementation((hid) => fake(hid));
-            spies.push(legacy);
+            const owner = jest.spyOn(ViewService.getInstance(), 'getViewById').mockImplementation((hid) => fake(hid));
+            spies.push(owner);
             await register(viewDescriptor, { linkable: false, getById });
 
-            expect(await Resolver.resolve('View', VIEW)).toEqual(fake(VIEW));
-            expect(legacy.mock.calls).toEqual([[VIEW]]);
+            await expect(Resolver.resolve('View', VIEW)).rejects.toThrow(`Resolver: unknown type prefix "View" for hid "${VIEW}"`);
+            await expect(Resolver.resolveServer('View', VIEW)).rejects.toThrow(`Resolver: unknown type prefix "View" for hid "${VIEW}"`);
+            expect(owner).not.toHaveBeenCalled();
             expect(getById).not.toHaveBeenCalled();
         });
 

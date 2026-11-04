@@ -961,7 +961,7 @@ describe('ConfigTypeRegistry', () => {
         // Neither placed among the document types nor skipped: the capture's own steps emit it.
         expect(registry.captureEntries().map(({ type }) => type)).not.toContain('field');
         expect(registry.notCapturedTypes().has('field')).toBe(false);
-        // Resolvable and cached, as the Resolver's Field__ branch has it: its owner answers.
+        // Resolvable and cached, as the Resolver's former Field__ branch had it: its owner answers.
         expect(registry.linkableOf(HID)).toBe(true);
         expect(registry.cacheOf(HID)).toBe(true);
         expect(registry.linkableOf(`Field.${HEX}`)).toBeUndefined();

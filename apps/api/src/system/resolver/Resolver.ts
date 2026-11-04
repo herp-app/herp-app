@@ -65,12 +65,13 @@ import { namesGuardedType } from "../permissions/guardedTypes.js";
 
 /**
  * @file The Resolver: turns a hid into its populated BaseCollection through the service that owns
- * the type, and caches the result per hid until a write invalidates it. A config type registered
- * in ConfigTypeRegistry is resolved through its descriptor first (its runtime, its cache flag, its
- * "could not be resolved" noun); a `"server"` type only through `resolveServer` — `resolve` refuses
- * it like an unknown prefix, so a populate or a menu link keeps its hid. A `Content__` or `Field__`
- * hid is answered by its service ahead of the registry, and an unregistered prefix keeps the
- * per-type switch.
+ * the type, and caches the result per hid until a write invalidates it. A config type is resolved
+ * through its descriptor in ConfigTypeRegistry (its runtime, its cache flag, its "could not be
+ * resolved" noun), a `Field__<fieldType>` hid through the Field family's; a `"server"` type only
+ * through `resolveServer` — `resolve` refuses it like an unknown prefix, so a populate or a menu
+ * link keeps its hid. A `Content__` hid is answered by ContentService ahead of the registry, a
+ * `User` hid by UserService, and every other prefix, a config type that is not linkable among
+ * them, is unknown.
  */
 
 /**
@@ -124,8 +125,8 @@ function isAuthoritativeSystemType(hid: string, schemaName?: string): boolean {
 
 
 /**
- * The registered config type a hid (or a schema name) belongs to, matched like the switch below:
- * a plain prefix in any letter case, a family member as written.
+ * The registered config type a hid (or a schema name) belongs to, matched as the Resolver has
+ * always matched hids: a plain prefix in any letter case, a family member as written.
  */
 function registeredTypeOf(hidOrType: string): IConfigTypeDescriptor | undefined {
     return ConfigTypeRegistry.getInstance().byPrefixIgnoringCase(hidOrType);
@@ -164,11 +165,11 @@ export function hidsOfEventPayload(payload: Record<string, unknown> | undefined)
 
 
 /**
- * Single dispatch table replacing the per-type `switch` that previously
+ * Single dispatch replacing the per-type `switch` that previously
  * lived inside `ReferenceValue._resolveFromService`. Lookups are
- * case-insensitive against the hid prefix; the `Field__<fieldType>`
- * prefix family routes through the `Field` branch (it has its own
- * sub-dispatch via `FieldService.getFieldById`).
+ * case-insensitive against a plain hid prefix; a `Field__<fieldType>`
+ * member reaches the Field family's runtime (`FieldService.getFieldById`)
+ * only as written.
  *
  * Caching: per-hid result cached in `_cache`. Invalidation is driven by
  * EventLogService events (create/update/delete) — same semantics as the
@@ -377,11 +378,6 @@ class ResolverImpl {
             const [, bundle, entity] = typePrefix.split("__");
             const ContentService = await import("../content/ContentService.js");
             loaded = await ContentService.default.getInstance().getByNameAndId({ bundle, entity, id });
-        } else if (typePrefix.startsWith("Field__")) {
-            const FieldService = await import("../fields/FieldService.js");
-            const field = FieldService.default.getInstance().getFieldById(id);
-            if (!field) throw new Error(`Resolver: field ${id} could not be resolved`);
-            loaded = field;
         } else {
             loaded = await this._resolveByPrefix(typePrefix, id);
         }
@@ -463,6 +459,11 @@ class ResolverImpl {
     }
 
 
+    /**
+     * A resolvable registered config type through its runtime (a `Field__<fieldType>` member through
+     * the Field family's), a user through UserService; every other prefix is unknown — a registered
+     * type that is not linkable too.
+     */
     private async _resolveByPrefix(prefix: string, id: string): Promise<BaseCollection> {
         const registered = registeredTypeOf(prefix);
         if (registered && registered.linkable !== false) {
@@ -470,106 +471,13 @@ class ResolverImpl {
             if (!loaded) throw new Error(`Resolver: ${registered.resolverNoun} ${id} could not be resolved`);
             return loaded;
         }
-        switch (prefix.toLowerCase()) {
-            case "entity": {
-                const EntityService = await import("../entities/EntityService.js");
-                const e = EntityService.default.getInstance().getEntityById(id);
-                if (!e) throw new Error(`Resolver: entity ${id} could not be resolved`);
-                return e;
-            }
-            case "bundle": {
-                const BundleService = await import("../bundles/BundleService.js");
-                const b = BundleService.default.getInstance().getBundleById(id);
-                if (!b) throw new Error(`Resolver: bundle ${id} could not be resolved`);
-                return b;
-            }
-            case "layout": {
-                const LayoutService = await import("../layout/LayoutService.js");
-                const l = LayoutService.default.getInstance().getLayoutById(id);
-                if (!l) throw new Error(`Resolver: layout ${id} could not be resolved`);
-                return l;
-            }
-            case "layoutembedded": {
-                const LayoutService = await import("../layout/LayoutService.js");
-                const l = LayoutService.default.getInstance().getLayoutEmbeddedById(id);
-                if (!l) throw new Error(`Resolver: layoutEmbedded ${id} could not be resolved`);
-                return l;
-            }
-            case "form": {
-                const FormService = await import("../forms/FormService.js");
-                const f = FormService.default.getInstance().getFormById(id);
-                if (!f) throw new Error(`Resolver: form ${id} could not be resolved`);
-                return f;
-            }
-            case "menu": {
-                const MenuService = await import("../menu/MenuService.js");
-                const m = MenuService.default.getInstance().getMenuById(id);
-                if (!m) throw new Error(`Resolver: menu ${id} could not be resolved`);
-                return m;
-            }
-            case "view": {
-                const ViewService = await import("../views/ViewService.js");
-                const v = ViewService.default.getInstance().getViewById(id);
-                if (!v) throw new Error(`Resolver: view ${id} could not be resolved`);
-                return v;
-            }
-            case "workflow": {
-                const WorkflowConfigService = await import("../workflows/WorkflowConfigService.js");
-                const w = WorkflowConfigService.default.getInstance().getWorkflowById(id);
-                if (!w) throw new Error(`Resolver: workflow ${id} could not be resolved`);
-                return w;
-            }
-            case "app": {
-                const AppService = await import("../apps/AppService.js");
-                const m = AppService.default.getInstance().getAppById(id);
-                if (!m) throw new Error(`Resolver: app ${id} could not be resolved`);
-                return m;
-            }
-            case "fieldwidgettype": {
-                const FieldWidgetTypeService = await import("../fieldWidgets/FieldWidgetTypeService.js");
-                const w = FieldWidgetTypeService.default.getInstance().getFieldWidgetTypeById(id);
-                if (!w) throw new Error(`Resolver: fieldWidgetType ${id} could not be resolved`);
-                return w;
-            }
-            case "fieldwidget": {
-                const FieldWidgetService = await import("../fieldWidgets/FieldWidgetService.js");
-                const w = FieldWidgetService.default.getInstance().getFieldWidgetById(id);
-                if (!w) throw new Error(`Resolver: fieldWidget ${id} could not be resolved`);
-                return w;
-            }
-            case "display": {
-                const DisplayService = await import("../displays/DisplayService.js");
-                const d = DisplayService.default.getInstance().getDisplayById(id);
-                if (!d) throw new Error(`Resolver: display ${id} could not be resolved`);
-                return d;
-            }
-            case "dashboard": {
-                const DashboardService = await import("../dashboards/DashboardService.js");
-                const d = DashboardService.default.getInstance().getDashboardById(id);
-                if (!d) throw new Error(`Resolver: dashboard ${id} could not be resolved`);
-                return d;
-            }
-            case "assettype": {
-                const AssetTypeService = await import("../assetTypes/AssetTypeService.js");
-                const a = AssetTypeService.default.getInstance().getAssetTypeById(id);
-                if (!a) throw new Error(`Resolver: assetType ${id} could not be resolved`);
-                return a;
-            }
-            case "persona": {
-                const PersonaService = await import("../personas/PersonaService.js");
-                const p = PersonaService.default.getInstance().getPersonaById(id);
-                if (!p) throw new Error(`Resolver: persona ${id} could not be resolved`);
-                return p;
-            }
-            case "user": {
-                const UserService = await import("../user/UserService.js");
-                const u = await UserService.default.getInstance().getUserById(id);
-                if (!u) throw new Error(`Resolver: user ${id} could not be resolved`);
-                return u as unknown as BaseCollection;
-            }
-            default:
-                throw unknownTypePrefix(prefix, id);
+        if (prefix.toLowerCase() === "user") {
+            const UserService = await import("../user/UserService.js");
+            const u = await UserService.default.getInstance().getUserById(id);
+            if (!u) throw new Error(`Resolver: user ${id} could not be resolved`);
+            return u as unknown as BaseCollection;
         }
+        throw unknownTypePrefix(prefix, id);
     }
 }
 

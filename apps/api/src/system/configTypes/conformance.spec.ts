@@ -259,7 +259,7 @@ describe('config type conformance — resolution of every registered type (desig
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
         // Timeline is resolvable since B3b, AppInstance since B8a, and AppSettings (all "server", uncached), View,
-        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App, Bundle and Entity (linkable and cached, as their former switch cases), and Field (linkable and cached, as the Resolver's Field__ branch): checked against their fixture documents.
+        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App, Bundle and Entity (linkable and cached, as their former switch cases), and Field (linkable and cached, as the Resolver's former Field__ branch): checked against their fixture documents.
         expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
             .toEqual([
                 ['timeline', 'server', false], ['appInstance', 'server', false], ['appSettings', 'server', false], ['view', true, true], ['menu', true, true],

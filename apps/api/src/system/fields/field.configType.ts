@@ -10,8 +10,8 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * state. All three operations are hooks into migrations/configOperations/fieldOperations, which stays
  * their implementation. Linkable, capture and folder come from its herp-types CONFIG_TYPES row: linkable
  * true; `"special"` — a capture emits it by steps of its own, the field documents, then their docks.
- * The Resolver keeps its `Field__` branches, which read a member's schema and document from FieldService
- * ahead of the registry. `ensureFieldInEntity`, `addField`, `renameField`, `changeFieldType` and
+ * The Resolver reads a member's document through the runtime below, and keeps its `Field__` schema
+ * branch, which reads a member's schema from FieldService. `ensureFieldInEntity`, `addField`, `renameField`, `changeFieldType` and
  * `setDefault` stay instructions of ConfigMigrationAdapter, the data side of `ensureField` and
  * `removeField` stays MongoMigrationAdapter's methods, and the retry detector of `removeField` stays in
  * the adapter's table. Pure: FieldService and the writers, which import SystemConfigurationService, are
