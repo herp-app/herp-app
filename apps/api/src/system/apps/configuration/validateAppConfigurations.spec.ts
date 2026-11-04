@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import type { IAppInstallationData, IConfigTypeInfo, IValues } from 'herp-types';
-import { hidPattern } from 'herp-types';
+import { CONFIG_TYPES, hidPattern } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
 import { fixtureHid } from '../../../../test/configSafetyNet/configTree.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
@@ -8,6 +8,8 @@ import SystemConfigurationService from '../../configurations/SystemConfiguration
 import ConfigTypeRegistry from '../../configTypes/ConfigTypeRegistry.js';
 import SchemaService from '../../schemas/SchemaService.js';
 import { defineConfigType } from '../../configTypes/defineConfigType.js';
+import { BUILT_IN_CONFIG_TYPES } from '../../configTypes/builtInConfigTypes.js';
+import { appConfigType } from '../model/app.configType.js';
 import CounterService from '../../counters/CounterService.js';
 import { counterConfigType } from '../../counters/counter.configType.js';
 import { appOwnedHid } from '../model/appOwnedHid.js';
@@ -31,7 +33,9 @@ import { validateAppConfigurations } from './validateAppConfigurations.js';
  * types a capture never ships (B8a, design C10): an app record or an app instance — although
  * AppInstance has a schema now — is refused with its own message and checked no further, also when
  * its type starts with a capital letter, as is any registered type that says `capture: 'never'` —
- * the app's settings document among them, refused by that same rule before its schema is asked.
+ * the app's settings document among them, refused by that same rule before its schema is asked. The
+ * registry alone names those types: the built-in ones are the CONFIG_TYPES rows of capture 'never',
+ * and without App's descriptor an app record is an unknown configuration type, not an unshippable one.
  */
 
 type Delivered = NonNullable<IAppInstallationData['configurations']>[number];
@@ -396,5 +400,19 @@ describe('validateAppConfigurations — types an app may never ship (B8a, C10)',
         ConfigTypeRegistry.getInstance().resetForTests([...ConfigTypeRegistry.getInstance().list(), gizmo]);
         const delivered: Delivered = { _hid: 'Gizmo.aa0000000000000000000040', type: 'gizmo', bundle: BUNDLE_HID, name: 'probe' };
         expect(await problemsOf([delivered])).toEqual(['gizmo "probe": an app may not ship gizmo configurations — the core alone writes them']);
+    });
+
+    // No list beside the registry: the built-in descriptors cover every CONFIG_TYPES row of capture
+    // 'never', and a type is refused only while its descriptor says so.
+    it('takes the types it refuses from the registry alone', async () => {
+        const never = CONFIG_TYPES.flatMap((row): Array<string> => (row.capture === 'never' ? [row.type] : []));
+        expect(never).toEqual(['app', 'appInstance', 'appSettings']);
+        expect([...ConfigTypeRegistry.getInstance().notCapturedTypes()].sort()).toEqual(never);
+
+        ConfigTypeRegistry.getInstance().resetForTests(BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== appConfigType));
+        expect(await problemsOf([OWN_APP, INSTANCE])).toEqual([
+            'appInstance "pricing.herp.app": an app may not ship appInstance configurations — the core alone writes them',
+            'app "pricing.herp.app": unknown configuration type "app"',
+        ]);
     });
 });

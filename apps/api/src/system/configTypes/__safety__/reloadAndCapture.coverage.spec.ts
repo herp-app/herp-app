@@ -3,13 +3,13 @@ import * as Fs from 'fs';
 import * as Path from 'path';
 import { fileURLToPath } from 'node:url';
 import * as yaml from 'js-yaml';
-import _ from 'lodash';
 import { CONFIG_TYPES } from 'herp-types';
 import type { IMigrationOperation, MigrationAction } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
 import { ConfigTree, SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid, renderChanges } from '../../../../test/configSafetyNet/configTree.js';
 import { expectGolden, expectSameAsGolden } from '../../../../test/configSafetyNet/golden.js';
 import { everyRowProbe, rowProbe } from '../../../../test/configTypes/probeDescriptors.js';
+import { appConfigType } from '../../apps/model/app.configType.js';
 import { appInstanceConfigType } from '../../apps/model/appInstance.configType.js';
 import { appSettingsConfigType } from '../../apps/settings/appSettings.configType.js';
 import { counterConfigType } from '../../counters/counter.configType.js';
@@ -54,25 +54,25 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * bundle holding every captured type is locked as a golden, and so is the tree that capture
  * produces when it is applied to an empty configuration folder (the create path of every writer);
  * a menu's prefill list and a persona's description reach the yml that way.
- * With the types registered in ConfigTypeRegistry as their CONFIG_TYPES rows state them — all of
- * them, and each alone — the capture stays the same, and its config events are the ones pinned
+ * With the migration types restated as their CONFIG_TYPES rows state them — all of them, and each
+ * in place of its built-in — the capture stays the same, and its config events are the ones pinned
  * here (B2c).
  * With the built-in types registered (every row of CONFIG_TYPES), the reload is today's and the
  * capture its golden, the fields, the widget types, the field widgets, the bundles, the entities, the
  * menus, the personas, the timelines, the workflows, the translations, the forms, the displays, the
  * dashboards, the asset types, the layouts and the views reloaded through their runtimes, the
  * embedded layouts with the layouts.
- * BQ3 closed G6 on purpose: the built-in Counter, which has no legacy row, ships a bundle's counters
+ * BQ3 closed G6 on purpose: the built-in Counter ships a bundle's counters
  * right after its workflows (a counter made the capture throw before), and a reload still leaves
  * counters alone; without its descriptor a counter fails loud as it did. B8a closed G18 on
  * purpose: the built-in AppInstance (`capture: 'never'`) is skipped like the app registration, so
  * the capture of a bundle that owns an app no longer throws over its instance document; a reload
  * leaves it to AppService as before. The built-in AppSettings is the same kind: loaded with the app
  * records (no boot call, no reload step) and `capture: 'never'`, so a capture skips the admin's
- * settings documents like the instance's, and with the registry emptied both fail loud. The built-in
+ * settings documents like the instance's, and without their descriptors both fail loud. The built-in
  * List changes nothing, and has no writer: its slot is never reloaded, and a list still makes the
  * capture throw. The built-in App changes nothing either: its slot is never reloaded, and a capture
- * skips the app registration through its descriptor as it does through the legacy skip list. The
+ * skips the app registration through its descriptor alone, which fails loud without it. The
  * built-in Bundle reloads through its runtime at its own place, and the capture's first step still
  * emits it. So does the built-in Entity, and the capture's own steps still emit it, its `fields` map
  * as docks. So does the built-in Field, first of them all, and the capture's own steps still emit its
@@ -481,11 +481,12 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
         expect(captureBundle([...bundleConfigs(), app, ...instances, ...settings], SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
 
-        // With the registry emptied both fail loud: only `app` is on the legacy skip list.
-        ConfigTypeRegistry.getInstance().resetForTests([]);
+        // Without their descriptors all of them fail loud: nothing but a descriptor skips a type.
+        const owners = new Set<string>(['app', 'appInstance', 'appSettings']);
+        ConfigTypeRegistry.getInstance().resetForTests(BUILT_IN_CONFIG_TYPES.filter((descriptor) => !owners.has(descriptor.type)));
         try {
-            expect(captureBundle([...bundleConfigs(), app], SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
-            for (const document of [...instances, ...settings]) {
+            expect(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+            for (const document of [app, ...instances, ...settings]) {
                 expect(() => captureBundle([...bundleConfigs(), document], SAFETY_BUNDLE, B))
                     .toThrow(`captureBundle: config type "${document.type}" (${String(document._hid)}) has no emit mapping`);
             }
@@ -508,7 +509,7 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
 
     // BQ3 (Q3 a, G6 closed on purpose): ordermanagement and graphics hold counters, whose capture
-    // threw. Counter is a built-in type with no legacy row: the registry alone ships a counter, right
+    // threw. Counter is a built-in type: the registry ships a counter through its descriptor, right
     // after the workflows, and the create path files it as the counter ymls are filed.
     it('a counter document is captured right after the workflows and written to <bundle>/counters/ (BQ3)', async () => {
         const counter = { _hid: counterHid, type: 'counter', bundle: B, name: 'parcelNumber', label: 'Parcel number', period: 'year', start: 1000, kind: 'serial' };
@@ -546,17 +547,13 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    // B2c: captureBundle asks ConfigTypeRegistry first — a registered type is emitted at its
-    // descriptor's capture order (the number its CONFIG_TYPES row states) in place of its legacy row,
-    // and the config events name its documents by its descriptor's identity. Registered as their
-    // rows say, the types must leave the capture and the tree it writes as they are, and announce the
-    // events pinned above.
+    // B2c: captureBundle takes the document types from ConfigTypeRegistry — a type is emitted at its
+    // descriptor's capture order (the number its CONFIG_TYPES row states), and the config events name
+    // its documents by its descriptor's identity. Restated as their rows say, the types must leave the
+    // capture and the tree it writes as they are, and announce the events pinned above.
     describe('registered in ConfigTypeRegistry, the capture is unchanged (B2c)', () => {
         const registry = ConfigTypeRegistry.getInstance();
         const MIGRATION_TYPES = CONFIG_TYPES.flatMap((row) => (row.migration ? [row.type] : []));
-        // Counter (BQ3) is captured through the registry alone: it has no legacy row to pin.
-        const POSITIONS = CONFIG_TYPES.flatMap((row) => (typeof row.capture === 'object' && row.type !== 'counter' ? [{ type: row.type, order: row.capture.order }] : []));
-        const ensureOf = (type: string): string => `ensure${_.upperFirst(type)}`;
 
         afterEach(() => {
             registry.resetForTests();
@@ -584,28 +581,11 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
         });
 
 
-        // One type registered among the legacy rows: its position must interleave with theirs.
-        it.each(MIGRATION_TYPES)('%s registered alone: the same operations (golden)', (type) => {
-            registry.resetForTests([rowProbe(type)]);
+        // One type restated as its row among the built-ins: its position must interleave with theirs.
+        it.each(MIGRATION_TYPES)('%s restated as its row, in place of its built-in: the same operations (golden)', (type) => {
+            registry.resetForTests(BUILT_IN_CONFIG_TYPES.map((descriptor) => (descriptor.type === type ? rowProbe(type) : descriptor)));
+            expect(registry.get(type)).not.toBe(BUILT_IN_CONFIG_TYPES.find((descriptor) => descriptor.type === type));
             expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2));
-        });
-
-
-        // The legacy rows sit at the positions the CONFIG_TYPES rows state, so a registered type lands
-        // where its row did: a counter probe one before a type's position is emitted right before
-        // it, one at its position right after it (on an equal position the legacy row comes first).
-        it.each(POSITIONS)('the legacy row of $type sits at its CONFIG_TYPES position $order', ({ type, order }) => {
-            const counter = { _hid: counterHid, type: 'counter', bundle: B, name: 'parcelNumber', label: 'Parcel number' };
-            const ensure = ensureOf(type);
-            const actionsWithCounterAt = (position: number): Array<string> => {
-                registry.resetForTests([rowProbe('counter', 'name', { migration: true, capture: { order: position } })]);
-                return captureBundle([...bundleConfigs(), counter], SAFETY_BUNDLE, B).map((operation): string => operation.action);
-            };
-
-            const before = actionsWithCounterAt(order - 1);
-            expect(before[before.indexOf('ensureCounter') + 1]).toBe(ensure);
-            const after = actionsWithCounterAt(order);
-            expect(after[after.indexOf('ensureCounter') - 1]).toBe(ensure);
         });
 
 
@@ -623,11 +603,11 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
                 }
             };
             const cases = [[app], ...beside.map((document) => [document])];
-            const unregistered = cases.map(outcome);
+            const builtIns = cases.map(outcome);
 
-            // The built-in AppInstance and AppSettings stay registered beside them: they are what skips their documents.
-            registry.resetForTests([...everyRowProbe(), appInstanceConfigType, appSettingsConfigType]);
-            expect(cases.map(outcome)).toEqual(unregistered);
+            // The built-in App, AppInstance and AppSettings stay registered beside them: they are what skips their documents.
+            registry.resetForTests([...everyRowProbe(), appConfigType, appInstanceConfigType, appSettingsConfigType]);
+            expect(cases.map(outcome)).toEqual(builtIns);
         });
     });
 });

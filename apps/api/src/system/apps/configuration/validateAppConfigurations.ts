@@ -1,6 +1,6 @@
 import _ from 'lodash';
 import type { IAppInstallationData, IValues } from 'herp-types';
-import { CONFIG_TYPES, isHid, isHidOfType } from 'herp-types';
+import { isHid, isHidOfType } from 'herp-types';
 import SchemaService from '../../schemas/SchemaService.js';
 import FieldService from '../../fields/FieldService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
@@ -13,9 +13,9 @@ import AppError from '../AppError.js';
 
 /**
  * @file Validation of the configurations an app delivers, before they are written: types an app may
- * never ship (those a capture never ships: app, appInstance), duplicate hids, a build through each
- * type's schema, the rules of a globally named type (configTypes/globalNames: a counter name
- * another bundle already defines, or one that already holds state without a definition of the
+ * never ship (those a capture never ships: app, appInstance, appSettings), duplicate hids, a build
+ * through each type's schema, the rules of a globally named type (configTypes/globalNames: a counter
+ * name another bundle already defines, or one that already holds state without a definition of the
  * delivering bundle), and references to hids that neither the delivery nor the system knows.
  */
 
@@ -28,14 +28,13 @@ function describe(configuration: ServiceConfiguration): string {
 }
 
 /**
- * The types a capture never ships (`capture: 'never'`): the ones a registered descriptor says so of,
- * and those the CONFIG_TYPES rows say so of. They are this installation's own — an app's
- * registration and where it runs, written by the core alone — so no app may deliver one, although
- * some of them have a schema a delivered document would build through (design C10).
+ * The types a capture never ships (`capture: 'never'`), as their registered descriptors say. They
+ * are this installation's own — an app's registration, where it runs and its settings, written by
+ * the core alone — so no app may deliver one, although some of them have a schema a delivered
+ * document would build through (design C10).
  */
 function notShippableTypes(): ReadonlySet<string> {
-    const rows = CONFIG_TYPES.flatMap((row): Array<string> => (row.capture === 'never' ? [row.type] : []));
-    return new Set([...ConfigTypeRegistry.getInstance().notCapturedTypes(), ...rows]);
+    return ConfigTypeRegistry.getInstance().notCapturedTypes();
 }
 
 /**

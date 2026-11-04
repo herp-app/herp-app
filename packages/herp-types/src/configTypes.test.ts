@@ -51,7 +51,7 @@ const derivedIsLiteral: Equals<MigrationAction, LiteralMigrationAction> = true;
 // The counter row says migration: true (Q3), so its pair is a config migration action.
 const counterAction: ConfigMigrationAction = 'ensureCounter';
 
-/** captureBundle's DOC_TYPE_ORDER: the document types in the order a capture emits them. */
+/** The document types in the order a capture emits them (captureBundle, by the rows' capture order). */
 const CAPTURE_DOC_TYPE_ORDER = [
     'fieldWidgetType', 'layout', 'layoutEmbedded', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget',
     'assetType', 'timeline', 'workflow', 'counter', 'translation',

@@ -7,17 +7,17 @@ import { BUILT_IN_CONFIG_TYPES } from '../configTypes/builtInConfigTypes.js';
 import { captureBundle } from './captureBundle.js';
 import { configEvents } from './configEventSource.js';
 import { counterConfigType } from '../counters/counter.configType.js';
-import { appInstanceConfigType } from '../apps/model/appInstance.configType.js';
 
 /**
- * @file captureBundle asks ConfigTypeRegistry first (B2c): a registered type is emitted at its
- * descriptor's capture order in place of its DOC_TYPE_ORDER / DOC_ACTION row — the built-in Counter
- * (Q3, BQ3), which has no legacy row and is captured through the registry alone, between workflow
- * and translation, announced like any document; a type moved to another position; a type its
- * descriptor says a capture never ships, or has no mapping for, of either persistence (the built-in
- * AppInstance, B8a) — and the types a capture skips are the legacy ones joined with the registry's.
- * In production the registry holds every built-in type (BUILT_IN_CONFIG_TYPES): every probe is
- * registered inside its test and removed again with `resetForTests`.
+ * @file captureBundle takes what it emits and what it skips from ConfigTypeRegistry alone: a type is
+ * emitted at its descriptor's capture order — the built-in Counter (Q3, BQ3) between workflow and
+ * translation, announced like any document, and failing loud without its descriptor; a type moved
+ * to another position; a type its descriptor says a capture never ships, or has no mapping for, of
+ * either persistence (the built-in AppInstance, B8a); the app registration, skipped while its
+ * descriptor says so and failing loud like any type once it maps it nowhere; and bundle, entity and
+ * field, emitted by the capture's own steps only while their descriptors say 'special'.
+ * In production the registry holds every built-in type (BUILT_IN_CONFIG_TYPES): every probe takes
+ * the place of its built-in inside its test, and `resetForTests` restores them.
  */
 
 const B = SAFETY_BUNDLE_HID;
@@ -31,10 +31,7 @@ const TRANSLATION: Config = { _hid: fixtureHid('Translation', 'translationDe'), 
 const COUNTER: Config = { _hid: fixtureHid('Counter', 'counter'), type: 'counter', bundle: B, name: 'parcelNumber', label: 'Parcel number', period: 'year' };
 const APP: Config = { _hid: fixtureHid('App', 'app'), type: 'app', bundle: B, name: 'safety.app', label: 'Safety app' };
 const APP_INSTANCE: Config = { _hid: fixtureHid('AppInstance', 'appInstance'), type: 'appInstance', bundle: B, name: 'safety.app', host: 'localhost' };
-/**
- * A type of no CONFIG_TYPES row and in no legacy list (the unknown type of the safety net), so a
- * capture skips it through the registry alone, with or without the app-settings feature.
- */
+/** A type of no CONFIG_TYPES row (the unknown type of the safety net): a capture knows it through its probe alone. */
 const GIZMO: Config = { _hid: 'Gizmo.6ae0c0581091ca8648c09940', type: 'gizmo', bundle: B, name: 'probe', label: 'Probe' };
 const GIZMO_INFO: IConfigTypeInfo = {
     type: 'gizmo', prefix: 'Gizmo', folder: { root: 'system/gizmos' }, migration: false, linkable: false, capture: 'never', liveRefresh: [],
@@ -44,6 +41,12 @@ const GIZMO_INFO: IConfigTypeInfo = {
 const documents = (...extra: Array<Config>): Array<Config> => [BUNDLE, VIEW, MENU, WORKFLOW, TRANSLATION, ...extra];
 const capture = (configs: Array<Config>): Array<IMigrationOperation> => captureBundle(configs, SAFETY_BUNDLE, B);
 const actionsOf = (configs: Array<Config>): Array<string> => capture(configs).map((operation) => operation.action);
+
+/** The built-in types with each probe in place of the built-in of its type, or after them for a type of no row. */
+function builtInsWith(...probes: Array<IConfigTypeDescriptor>): Array<IConfigTypeDescriptor> {
+    const replaced = BUILT_IN_CONFIG_TYPES.map((descriptor) => probes.find((probe) => probe.type === descriptor.type) ?? descriptor);
+    return [...replaced, ...probes.filter((probe) => !replaced.includes(probe))];
+}
 
 /** A type persisted through the DAO, as its row states it; a capture never loads its schema or runtime. */
 function daoProbe(info: IConfigTypeInfo, lifecycle: ConfigLifecycle = { owner: 'app' }): IConfigTypeDescriptor {
@@ -59,7 +62,7 @@ function daoProbe(info: IConfigTypeInfo, lifecycle: ConfigLifecycle = { owner: '
 }
 
 
-describe('captureBundle asks ConfigTypeRegistry first (B2c)', () => {
+describe('captureBundle takes what it emits and skips from ConfigTypeRegistry', () => {
     const registry = ConfigTypeRegistry.getInstance();
 
     afterEach(() => {
@@ -68,7 +71,7 @@ describe('captureBundle asks ConfigTypeRegistry first (B2c)', () => {
 
 
     it('the built-in counter is captured at its order, between workflow and translation, and announced like any document (BQ3)', () => {
-        // No legacy row: without its descriptor a counter fails loud, as every capture of one did before Q3 (G6).
+        // Without its descriptor a counter fails loud, as every capture of one did before Q3 (G6).
         const unmapped = `captureBundle: config type "counter" (${String(COUNTER._hid)}) has no emit mapping`;
         const withoutCounter = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== counterConfigType);
         registry.resetForTests(withoutCounter);
@@ -105,47 +108,54 @@ describe('captureBundle asks ConfigTypeRegistry first (B2c)', () => {
     });
 
 
-    it('a registered type takes its descriptor\'s position in place of its legacy row, and is emitted once', () => {
-        registry.resetForTests([rowProbe('view', 'name', { capture: { order: 135 } })]);
+    it('a type is emitted at its descriptor\'s position, and once', () => {
+        registry.resetForTests(builtInsWith(rowProbe('view', 'name', { capture: { order: 135 } })));
         expect(actionsOf(documents())).toEqual(['ensureBundle', 'ensureMenu', 'ensureWorkflow', 'ensureView', 'ensureTranslation']);
     });
 
 
-    it('on an equal position the legacy row comes first', () => {
-        registry.resetForTests([rowProbe('counter', 'name', { migration: true, capture: { order: 130 } })]);
-        expect(actionsOf(documents(COUNTER))).toEqual(['ensureBundle', 'ensureView', 'ensureMenu', 'ensureWorkflow', 'ensureCounter', 'ensureTranslation']);
-    });
-
-
-    it('a registered type a capture never ships is skipped, its legacy row unread', () => {
-        registry.resetForTests([rowProbe('view', 'name', { capture: 'never' }), rowProbe('counter', 'name', { migration: true, capture: 'never' })]);
+    it('a type its descriptor says a capture never ships is skipped', () => {
+        registry.resetForTests(builtInsWith(rowProbe('view', 'name', { capture: 'never' }), rowProbe('counter', 'name', { migration: true, capture: 'never' })));
         expect(actionsOf(documents(COUNTER))).toEqual(['ensureBundle', 'ensureMenu', 'ensureWorkflow', 'ensureTranslation']);
     });
 
 
-    it('a registered type without an emit mapping fails loud, its legacy row unread', () => {
-        registry.resetForTests([rowProbe('view', 'name', { capture: 'unmapped' })]);
+    it('a type its descriptor maps nowhere fails loud', () => {
+        registry.resetForTests(builtInsWith(rowProbe('view', 'name', { capture: 'unmapped' })));
+        expect(() => capture(documents())).toThrow(`captureBundle: config type "view" (${String(VIEW._hid)}) has no emit mapping`);
+    });
+
+    // The capture's own steps emit bundle, entity and field: each counts as emitted only while its
+    // descriptor says 'special', and a descriptor saying so of a type no step emits gains no step.
+    it('a type the capture\'s own steps emit needs its special descriptor, and no other type becomes one', () => {
+        registry.resetForTests(BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor.type !== 'bundle'));
+        expect(() => capture(documents())).toThrow(`captureBundle: config type "bundle" (${String(B)}) has no emit mapping`);
+
+        registry.resetForTests(builtInsWith(rowProbe('view', 'name', { capture: 'special' })));
         expect(() => capture(documents())).toThrow(`captureBundle: config type "view" (${String(VIEW._hid)}) has no emit mapping`);
     });
 
 
-    // The legacy skip list names what a capture must never ship, such as an installation's app
-    // registration: a descriptor can add a type to it, not take one off it.
-    it('the types a capture skips are the legacy ones joined with the registry\'s', () => {
-        registry.resetForTests([daoProbe({ ...configTypeInfo('app'), capture: 'unmapped' }, { slot: 'app' })]);
+    // An installation's app registration is never shipped: its built-in descriptor says so, and
+    // nothing else does — a descriptor that maps it nowhere makes it fail loud like any type.
+    it('the app registration is skipped through its descriptor alone', () => {
+        expect(registry.get('app')?.capture).toBe('never');
         expect(capture(documents(APP))).toEqual(capture(documents()));
+
+        registry.resetForTests(builtInsWith(daoProbe({ ...configTypeInfo('app'), capture: 'unmapped' }, { slot: 'app' })));
+        expect(() => capture(documents(APP))).toThrow(`captureBundle: config type "app" (${String(APP._hid)}) has no emit mapping`);
     });
 
 
     // A dao type's documents are filed beside their owner and never shipped: the built-in AppInstance
-    // (B8a) closes G18 through the registry, with no legacy entry. The skip list takes a 'never'
-    // type of any persistence, and only those: a dao type without a mapping still fails loud.
+    // (B8a) closes G18 through its descriptor. A capture skips a 'never' type of any persistence,
+    // and only those: a dao type without a mapping still fails loud.
     it('a registered dao type a capture never ships is skipped, one without a mapping fails loud', () => {
         expect(capture(documents(APP_INSTANCE))).toEqual(capture(documents()));
-        registry.resetForTests([appInstanceConfigType, daoProbe(GIZMO_INFO)]);
+        registry.resetForTests(builtInsWith(daoProbe(GIZMO_INFO)));
         expect(capture(documents(APP_INSTANCE, GIZMO))).toEqual(capture(documents()));
 
-        registry.resetForTests([daoProbe({ ...GIZMO_INFO, capture: 'unmapped' })]);
+        registry.resetForTests(builtInsWith(daoProbe({ ...GIZMO_INFO, capture: 'unmapped' })));
         expect(() => capture(documents(GIZMO))).toThrow(`captureBundle: config type "gizmo" (${String(GIZMO._hid)}) has no emit mapping`);
     });
 });
