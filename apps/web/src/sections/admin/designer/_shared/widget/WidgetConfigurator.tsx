@@ -1,5 +1,5 @@
 import type { IEntity, IField, IFieldMultiple, IFieldReference, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
-import { parseContentType } from 'herp-types';
+import { fieldTypeOf, parseContentType } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import { makeItemWidgetChooserButton } from './ItemWidgetChooserButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -174,7 +174,7 @@ export function WidgetConfigurator({
     // Standard fetch — widgets registered for the host field's type.
     const directFilterStr = useMemo(() => {
         if (!fieldType) return null;
-        return JSON.stringify({ widgetType: mode, forFieldsOf: `Field__${fieldType}` });
+        return JSON.stringify({ widgetType: mode, forFieldsOf: fieldTypeOf(fieldType) });
     }, [fieldType, mode]);
     const directQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
         !widgetTypesProp && directFilterStr
@@ -188,7 +188,7 @@ export function WidgetConfigurator({
     // offered when the host is not multiple — would crash on non-array values.
     const itemsFilterStr = useMemo(() => {
         if (!itemsFieldType) return null;
-        return JSON.stringify({ widgetType: mode, forFieldsOf: `Field__${itemsFieldType}`, multiple: true });
+        return JSON.stringify({ widgetType: mode, forFieldsOf: fieldTypeOf(itemsFieldType), multiple: true });
     }, [itemsFieldType, mode]);
     const itemsQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
         !widgetTypesProp && itemsFilterStr

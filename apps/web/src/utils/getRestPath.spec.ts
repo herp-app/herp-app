@@ -1,4 +1,4 @@
-import { CONFIG_TYPES } from "herp-types";
+import { CONFIG_TYPES, toHid } from "herp-types";
 import { describe, expect, it } from "vitest";
 import getRestPath from "./getRestPath";
 
@@ -15,7 +15,7 @@ describe("getRestPath", () => {
 
     it.each(rows)("%s reads the restPath of its row: %s", (prefix, restPath) => {
         expect(getRestPath(prefix)).toBe(restPath);
-        expect(getRestPath(`${prefix}.${HEX}`)).toBe(restPath);
+        expect(getRestPath(toHid(prefix, HEX))).toBe(restPath);
     });
 
     it.each([
@@ -29,17 +29,17 @@ describe("getRestPath", () => {
 
     it("answers a family member with its family's row", () => {
         expect(getRestPath("Field__string")).toBe("/fields");
-        expect(getRestPath(`Field__string.${HEX}`)).toBe("/fields");
+        expect(getRestPath(toHid("Field__string", HEX))).toBe("/fields");
     });
 
     it("answers a content type with its content path", () => {
         expect(getRestPath("Content__crm__customers")).toBe("/content/crm/customers");
-        expect(getRestPath(`Content__crm__customers.${HEX}`)).toBe("/content/crm/customers");
+        expect(getRestPath(toHid("Content__crm__customers", HEX))).toBe("/content/crm/customers");
     });
 
     it.each(["Translation", "AppInstance", "AppSettings", "List", "Counter"])("%s has no restPath and no path", (prefix) => {
         expect(getRestPath(prefix)).toBeUndefined();
-        expect(getRestPath(`${prefix}.${HEX}`)).toBeUndefined();
+        expect(getRestPath(toHid(prefix, HEX))).toBeUndefined();
     });
 
     it.each(["User", "Content", "Content__crm", "EntityWithSuffix", "entity", ""])("%j names no endpoint", (type) => {

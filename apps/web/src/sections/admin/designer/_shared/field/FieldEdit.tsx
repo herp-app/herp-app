@@ -1,4 +1,5 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation, IFieldWidget, IListResponse, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import { useContext, useMemo, useRef } from 'react';
@@ -231,11 +232,11 @@ export default function FieldEdit({
     // DISPLAY widget also covers the items.
     const combinedInputFilter = useMemo(() => {
         if (!isMultiple || !items || !showsInput) return null;
-        return JSON.stringify({ widgetType: 'input', forFieldsOf: `Field__${items.fieldType}`, multiple: true });
+        return JSON.stringify({ widgetType: 'input', forFieldsOf: fieldTypeOf(items.fieldType), multiple: true });
     }, [isMultiple, items, showsInput]);
     const combinedDisplayFilter = useMemo(() => {
         if (!isMultiple || !items || !showsDisplay) return null;
-        return JSON.stringify({ widgetType: 'display', forFieldsOf: `Field__${items.fieldType}`, multiple: true });
+        return JSON.stringify({ widgetType: 'display', forFieldsOf: fieldTypeOf(items.fieldType), multiple: true });
     }, [isMultiple, items, showsDisplay]);
     const combinedInputQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
         combinedInputFilter ? `/fieldWidgets/types?filter=${encodeURIComponent(combinedInputFilter)}` : undefined,

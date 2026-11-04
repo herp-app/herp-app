@@ -8,7 +8,7 @@ import { renderStandaloneSettings } from './standaloneElements';
 import { useLayoutEntity } from './LayoutEntityContext';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getBundleName, isValidHid } from '../../../../../utils/helper';
+import { getBundleName, isHidOrTempId } from '../../../../../utils/helper';
 import T from '../../../../../components/translation/Translation';
 
 /**
@@ -42,7 +42,7 @@ export function PlacementSettings({ placementId, entityHid }: { placementId: str
     // (`Content__system__users`) so user/role/time conditions still work.
     const { contentType: fixedContentType } = useLayoutEntity();
     const { data: entity } = useConfiguration<IEntity>(
-        !fixedContentType && entityHid && isValidHid(entityHid) ? `/entities/${entityHid}` : undefined,
+        !fixedContentType && entityHid && isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined,
     );
     const contentType = useMemo<string | undefined>(() => {
         if (fixedContentType) return fixedContentType;

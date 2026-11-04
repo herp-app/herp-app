@@ -10,6 +10,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import { getHid } from '../../../../../utils/helper';
 import { type FieldTypes } from '../../../fields/fieldsEmptyData';
 import { createNewSubField } from '../save/subFieldFactory';
 import type { DesignerChange, TempHid } from '../save/references';
@@ -97,11 +98,13 @@ export default function FieldStructureEditor({
     // field in the right pane — binding selection to the key would unmount
     // the FieldEdit form mid-edit (and steal focus from the name input).
     // The hid is stable for the lifetime of the field.
+    // An entry is an embedded field or its hid string (after a rewrite, or a new temp id).
+    // getHid reads the hid of both.
     const entries = useMemo(() => Object.entries(fields), [fields]);
     const hidsBySchemaOrder = useMemo<string[]>(() => {
         const out: string[] = [];
         for (const [, sub] of entries) {
-            const hid = subEntryHid(sub);
+            const hid = getHid(sub);
             if (hid) out.push(hid);
         }
         return out;
@@ -126,7 +129,7 @@ export default function FieldStructureEditor({
     const selectedKey = useMemo<string | undefined>(() => {
         if (!selectedHid) return undefined;
         for (const [k, sub] of entries) {
-            if (subEntryHid(sub) === selectedHid) return k;
+            if (getHid(sub) === selectedHid) return k;
         }
         return undefined;
     }, [selectedHid, entries]);
@@ -159,7 +162,7 @@ export default function FieldStructureEditor({
                                     ? (
                                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 560, mx: 'auto' }}>
                                             {entries.map(([key, sub]) => {
-                                                const hid = subEntryHid(sub);
+                                                const hid = getHid(sub);
                                                 if (!hid) return null;
                                                 return (
                                                     <FieldPreviewSlot
@@ -237,15 +240,6 @@ export default function FieldStructureEditor({
             />
         </Box>
     );
-}
-
-/** Resolve a schema entry to its hid, regardless of whether the entry is an
- *  embedded IField object (loaded shape) or a hid string (post-rewrite or
- *  freshly-allocated tempHid). */
-function subEntryHid(sub: IField | string): string | undefined {
-    if (typeof sub === 'string') return sub;
-    if (sub && typeof sub === 'object' && '_hid' in sub) return String((sub as IField)._hid);
-    return undefined;
 }
 
 // ── FieldType picker (re-used add flow) ──────────────────────────────

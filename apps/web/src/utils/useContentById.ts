@@ -1,7 +1,7 @@
 import type { QueryKey, QueryObserverResult, RefetchOptions, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
 import type { ErrorResponse } from "./queryErrorNotification";
 import type { IQuery, IValues } from "herp-types";
-import { CONTENT_TYPE_SEPARATOR, parseContentType, typeOfHidOrType } from "herp-types";
+import { parseContentType, typeFamilyOf, typeOfHidOrType } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useDataContextHid } from "../app/dataContext/DataContext";
@@ -46,7 +46,9 @@ export default function useContentById<R extends IValues = IValues>(contentId?: 
         } 
     }
 
-    if (type && !type.includes(CONTENT_TYPE_SEPARATOR)) {
+    // Only a type without a family gets its config path here. A content type got its path above.
+    // Another family member, such as `Field__string`, gets no path.
+    if (type && typeFamilyOf(type) === undefined) {
         const fetchPath = getRestPath(type);
         if (fetchPath) queryString.push(`${fetchPath}/${contentId}`);
     }

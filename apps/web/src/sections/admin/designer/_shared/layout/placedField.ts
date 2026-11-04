@@ -1,5 +1,5 @@
 import type { FieldDesignMode, HerpId, ILayoutCondition, ILayoutSlotElement, LayoutSlotElementVariantKey } from 'herp-types';
-import { slotElementVariantKey } from 'herp-types';
+import { isHidOfType, slotElementVariantKey } from 'herp-types';
 import type { IPlacedElement } from './ElementPlacer';
 import { getHid } from '../../../../../utils/helper';
 
@@ -46,13 +46,9 @@ export interface EmbeddedLayout {
     bundle: string;
 }
 
-/** Embedded-layout hid prefix from the backend (`LayoutEmbedded.<id>`). Used
- *  by palette consumers and a handful of legacy sites; the placer state itself
- *  no longer relies on it for variant dispatch. */
-export const EMBEDDED_HID_PREFIX = 'LayoutEmbedded.';
-
+/** Is `hid` the hid of an embedded layout (`LayoutEmbedded.<id>`)? Only the type is checked. */
 export function isEmbeddedHid(hid: string | undefined): boolean {
-    return !!hid && hid.startsWith(EMBEDDED_HID_PREFIX);
+    return isHidOfType(hid, 'LayoutEmbedded');
 }
 
 // ── Variant accessors ────────────────────────────────────────────────────

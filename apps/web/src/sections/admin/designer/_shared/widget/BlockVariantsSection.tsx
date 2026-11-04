@@ -1,4 +1,5 @@
 import type { IField, IFieldWidget, ISchema, IListResponse } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import {
     Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
     IconButton, Tooltip, Typography,
@@ -18,6 +19,11 @@ import { useFieldUpdater } from '../field/useFieldUpdater';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { WidgetConfigurator } from './WidgetConfigurator';
+
+/**
+ * @file The widget chooser for the variants of a block widget. Each variant shows its default widget
+ * or a widget that is set only for this block widget.
+ */
 
 /**
  * Per-variant widget chooser for block widgets whose `configuration.variants[]`
@@ -145,7 +151,7 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
     const activeWidget = isOverridden ? overrideWidget : defaultWidget;
 
     // Active widget TYPE label.
-    const typesFilter = JSON.stringify({ widgetType: mode, forFieldsOf: `Field__${subField.fieldType}` });
+    const typesFilter = JSON.stringify({ widgetType: mode, forFieldsOf: fieldTypeOf(subField.fieldType) });
     const typesQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
         `/fieldWidgets/types?filter=${encodeURIComponent(typesFilter)}`,
     );

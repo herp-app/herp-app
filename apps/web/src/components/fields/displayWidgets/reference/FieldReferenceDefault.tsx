@@ -1,5 +1,5 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { parseContentType } from 'herp-types';
+import { CONTENT_TYPE_ROOT, parseContentType, typeFamilyOf } from 'herp-types';
 import { Typography, Skeleton } from '@mui/material';
 import { useMemo } from 'react';
 import { has } from 'lodash';
@@ -52,7 +52,7 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
 
     let contentUrl: string | undefined;
     if (value && !embedded) {
-        if (field.reference.type.startsWith('Content__')) {
+        if (typeFamilyOf(field.reference.type) === CONTENT_TYPE_ROOT) {
             const referenceRef = parseContentType(field.reference.type);
             contentUrl = referenceRef
                 ? withPopulate(`/content/${referenceRef.bundle}/${referenceRef.entity}/${getHid(value)}`, templatePopulate)

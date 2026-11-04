@@ -7,7 +7,7 @@ import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getHid, isValidHid } from '../../../../../utils/helper';
+import { getHid, isHidOrTempId } from '../../../../../utils/helper';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { contentId as contentIdContract, contentValues, hostContext } from 'herp-context';
 import DisplayChooser from '../../displays/DisplayChooser';
@@ -58,7 +58,7 @@ export function DisplayElementSettings({
             ? getHid(value.displayReference)
             : '';
     const { data: displayDoc } = useConfiguration<IDisplay>(
-        isValidHid(displayHid) ? `/displays/${displayHid}` : undefined,
+        isHidOrTempId(displayHid) ? `/displays/${displayHid}` : undefined,
     );
 
     // `Content__<bundle>__<entity>` is the herp content-type identifier

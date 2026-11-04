@@ -4,7 +4,7 @@ import { useRef } from 'react';
 import { ViewProvider } from '../views/ViewContext';
 import View from '../views/View';
 import useConfiguration from '../../utils/useConfiguration';
-import { getHid, isValidHid } from '../../utils/helper';
+import { getHid, isHidOrTempId } from '../../utils/helper';
 import HtmlComment from '../../utils/HtmlComment';
 import { ScopedSectionActions } from '../../ui/section/ScopedSectionActions';
 
@@ -24,7 +24,7 @@ import { ScopedSectionActions } from '../../ui/section/ScopedSectionActions';
  * — the same channel the URL / settings layers feed query filters through.
  *
  * **Stability invariants** (canvas-editing experience):
- *   - Only fetch against fully-formed hids (`isValidHid`). Half-typed
+ *   - Only fetch against full hids or temp ids (`isHidOrTempId`). Half-typed
  *     `viewReference` values produce 500s and worse — toggle `viewDoc`
  *     between defined / undefined, cycling the View subtree's mount state.
  *   - Hold a `lastGoodRef` so the View stays mounted across re-fetches
@@ -37,7 +37,7 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
             ? getHid(variant.viewReference)
             : '';
     const { data: viewDoc } = useConfiguration<IView>(
-        isValidHid(viewHid) ? `/views/${viewHid}` : undefined,
+        isHidOrTempId(viewHid) ? `/views/${viewHid}` : undefined,
     );
 
     const lastGoodRef = useRef<IView | null>(null);

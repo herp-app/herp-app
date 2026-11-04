@@ -1,4 +1,5 @@
 import type { IField, IFieldsInputWidgetProps, IFieldTypeInformation, IFieldWidget, IListResponse } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import {
     Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
     IconButton, Tooltip, Typography,
@@ -21,6 +22,11 @@ import type { PlacedField } from '../layout/placedField';
 import { useResolvedWidget } from '../field/useResolved';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator } from './WidgetConfigurator';
+
+/**
+ * @file The widget chooser of a field settings panel, one per role (input or display). It shows the
+ * default widget of the field or a widget that is set only for this placement.
+ */
 
 /**
  * Unified widget chooser (one per role) for a field-settings panel. Replaces
@@ -108,7 +114,7 @@ function WidgetChooser(props: Props) {
 
     // Active widget TYPE label, matched from the field-type's widget catalogue.
     const fieldType = ctx?.field?.fieldType ?? '';
-    const typesFilter = fieldType ? JSON.stringify({ widgetType: mode, forFieldsOf: `Field__${fieldType}` }) : '';
+    const typesFilter = fieldType ? JSON.stringify({ widgetType: mode, forFieldsOf: fieldTypeOf(fieldType) }) : '';
     const typesQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
         typesFilter ? `/fieldWidgets/types?filter=${encodeURIComponent(typesFilter)}` : undefined,
     );

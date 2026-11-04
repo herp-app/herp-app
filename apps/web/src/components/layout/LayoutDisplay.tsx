@@ -4,9 +4,13 @@ import { hasExpressions } from 'herp-expressions';
 import { useMemo, useRef } from 'react';
 import Display from '../displays/Display';
 import useConfiguration from '../../utils/useConfiguration';
-import { getHid, isValidHid } from '../../utils/helper';
+import { getHid, isHidOrTempId } from '../../utils/helper';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
 import HtmlComment from '../../utils/HtmlComment';
+
+/**
+ * @file Layout element that shows a record through a display in a dashboard, display or form layout.
+ */
 
 const DisplayCard = styled(Card)(() => ({
     backgroundColor: 'inherit',
@@ -63,9 +67,9 @@ export default function LayoutDisplay({ display: variant }: { display: IElementD
     // worse — toggles `contentValues` between defined / undefined on each
     // re-fetch, which used to cycle the Display subtree's mount state.
     const { data: displayDoc } = useConfiguration<IDisplay>(
-        isValidHid(displayHid) ? `/displays/${displayHid}` : undefined,
+        isHidOrTempId(displayHid) ? `/displays/${displayHid}` : undefined,
     );
-    const contentPath = displayDoc && isValidHid(contentId)
+    const contentPath = displayDoc && isHidOrTempId(contentId)
         ? `/content/${displayDoc.entity.bundle}/${displayDoc.entity.name}/${contentId}`
         : undefined;
     const { data: contentValues } = useConfiguration<IValues>(contentPath);

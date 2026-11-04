@@ -2,8 +2,13 @@ import type { ITimelineEntry } from "herp-types";
 import Axios from "axios";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { Config } from "../../Config";
-import { isValidHid } from "../../utils/helper";
+import { isHidOrTempId } from "../../utils/helper";
 import { useDataContextById } from "../../app/dataContext/DataContext";
+
+/**
+ * @file Hooks of the timeline. They read the hid of the record that hosts a timeline and load the
+ * feed of a timeline page by page.
+ */
 
 export interface ITimelineFeedResponse {
     data: ITimelineEntry[];
@@ -41,7 +46,7 @@ export function useHostRecordHid(): string {
  */
 export function useTimeline(timelineId: string, enabled = true) {
     const parentHid = useHostRecordHid();
-    const active = enabled && isValidHid(timelineId) && isValidHid(parentHid);
+    const active = enabled && isHidOrTempId(timelineId) && isHidOrTempId(parentHid);
     const base = `/timelines/${timelineId}/feed/${parentHid}`;
 
     return useInfiniteQuery<ITimelineFeedResponse, Error, ITimelineFeedResponse, string[]>({
