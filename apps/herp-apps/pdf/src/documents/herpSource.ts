@@ -1,21 +1,20 @@
-import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
+import { contentTypeOf, hidHex, isHidOfType, type IListResponse, type IValues, type RestApiQueryString } from "herp-types";
 import type { IDocumentSource, IStationery, ITemplateRef } from "./documentService.js";
 import type { IPdfTemplate } from "../template/types.js";
 
 /**
- * The herp side of the document service: template and stationery documents out
- * of this app's own bundle, asset bytes for the images and letterheads it
- * inlines.
+ * @file The herp side of the document service. It reads the template and stationery documents of
+ * this app's own bundle. It also reads the bytes of the assets (images and letterheads) that it
+ * puts into a document.
  *
- * Deliberately the ONLY thing this app reads. Record data arrives as a node
- * input from the workflow's fetch node, so the app needs no permission on
- * anyone's business data and stays free of domain knowledge.
+ * This is on purpose the ONLY thing this app reads. Record data comes in as a node input from the
+ * workflow's fetch node. So the app needs no permission on anyone's business data and stays free
+ * of domain knowledge.
  *
- * Everything is read IN THE JOB'S TENANT. Templates and stationery are normal
- * tenant-scoped records, and a template is selected by KEY: one workflow then
- * serves every tenant, each with its own layout, texts and letterhead under
- * the same key. A tenant without one falls back to the default tenant's, so a
- * shared template stays possible.
+ * Everything is read IN THE JOB'S TENANT. Templates and stationery are normal records of a tenant.
+ * A template is picked by its KEY, so one workflow serves every tenant, each with its own layout,
+ * texts and letterhead under the same key. A tenant without one falls back to the one of the
+ * default tenant, so a shared template is still possible.
  */
 
 /** Read options of a tenant-scoped read. */
@@ -50,7 +49,8 @@ const STATIONERY_FOLLOWING_DOCUMENT = "stationeryFollowingDocument";
 const STATIONERY_FIRST_ASSET = "stationeryLetterheadFirst";
 const STATIONERY_FOLLOWING_ASSET = "stationeryLetterheadFollowing";
 
-const ASSET_PREFIX = "Content__system__assets.";
+/** The type of an asset hid. */
+const ASSET_TYPE = contentTypeOf("system", "assets");
 
 /** An asset field's value as a hid — populated or not. */
 function assetHidOf(value: unknown): string | undefined {
@@ -116,7 +116,7 @@ export class HerpDocumentSource implements IDocumentSource {
     }
 
     public async asset(hid: string, preview: boolean, tenant?: string): Promise<{ data: Buffer; contentType: string } | undefined> {
-        const id = hid.startsWith(ASSET_PREFIX) ? hid.slice(ASSET_PREFIX.length) : hid;
+        const id = isHidOfType(hid, ASSET_TYPE) ? hidHex(hid) : hid;
         try {
             const result = await this._rest.getBinary(`/assets/${id}/${preview ? "preview" : "blob"}`, { tenant });
             return { data: result.data, contentType: result.contentType ?? "application/octet-stream" };

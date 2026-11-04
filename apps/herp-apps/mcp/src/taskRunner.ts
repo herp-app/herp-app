@@ -1,6 +1,11 @@
 import type HerpConnect from "herp-connect";
-import type { IValues } from "herp-types";
+import { contentTypeOf, type IValues } from "herp-types";
 import type { IAiTask } from "./taskRegistry.js";
+
+/**
+ * @file Runs the search, list and get AI tasks behind the MCP tools. Each task reads one entity
+ * and gives back only the fields it names.
+ */
 
 const DEFAULT_RESULT_LIMIT = 3;
 /** Long rich-text values are cut so a single document cannot flood the model context. */
@@ -63,7 +68,7 @@ function exactMatch(value: unknown) {
 
 export async function runGetTask(connector: HerpConnect, task: IAiTask, hid: string) {
     // A task is scoped to one entity; refuse hids pointing anywhere else.
-    const expectedPrefix = `Content__${task.targetBundle}__${task.targetEntity}.`;
+    const expectedPrefix = `${contentTypeOf(task.targetBundle, task.targetEntity)}.`;
     if (!hid.startsWith(expectedPrefix)) {
         throw new Error(`This tool only reads ${task.targetBundle}/${task.targetEntity} documents (hid must start with "${expectedPrefix}").`);
     }

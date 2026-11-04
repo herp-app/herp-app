@@ -1,4 +1,10 @@
+import { CONTENT_TYPE_ROOT, typeFamilyOf } from "herp-types";
 import type { TransformContext } from "./index.js";
+
+/**
+ * @file The toTable lookup that `resolve` and `resolveMultiple` share. It loads a herp content hid
+ * first when the value is one, then runs the lookup query against the source database.
+ */
 
 /** The toTable lookup config shared by `resolve` and `resolveMultiple`. */
 export interface IToTableLookupConfig {
@@ -39,7 +45,7 @@ export async function lookupToTable(
     let valueToSearch: unknown = value;
 
     // dereference herp _hid → field value first
-    if (typeof value === "string" && value.startsWith("Content__")) {
+    if (typeof value === "string" && typeFamilyOf(value) === CONTENT_TYPE_ROOT) {
         try {
             let pending = derefCache?.get(value);
             if (!pending) {

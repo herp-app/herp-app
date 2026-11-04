@@ -3,6 +3,7 @@ import type { IAppIcon, IAppInstallationData, IAppReleaseImage } from "../IApp.j
 import type { IAppMigration } from "../IMigration.js";
 import type { IAppRelease } from "../IAppRelease.js";
 import type { IAppManifest } from "../IAppManifest.js";
+import { hidPattern } from "../hid/index.js";
 
 /**
  * @file What an app says it is, read from the files it ships.
@@ -253,8 +254,8 @@ export const APP_NAME_PATTERN = /^[a-z0-9][a-z0-9_.-]{0,31}$/;
 const NAME_PATTERN = APP_NAME_PATTERN;
 
 /** The two identities a manifest carries, in the only shape the core mints them in. */
-const HID_PATTERN = /^App\.[0-9a-f]{24}$/;
-const BUNDLE_PATTERN = /^Bundle\.[0-9a-f]{24}$/;
+const APP_HID_PATTERN = hidPattern("App");
+const BUNDLE_HID_PATTERN = hidPattern("Bundle");
 
 /**
  * Semantic version, MAJOR.MINOR.PATCH with optional pre-release/build. Checked at authoring time
@@ -400,10 +401,10 @@ export function parseManifest(content: string, source: string): IAppManifest {
     if (!NAME_PATTERN.test(manifest.name)) {
         throw new Error(`"${source}": name "${manifest.name}" is not usable — lowercase letters, digits, "_", ".", "-", starting with a letter or digit, at most 32 characters. It becomes the container name and a folder name.`);
     }
-    if (!HID_PATTERN.test(String(manifest.hid))) {
+    if (!APP_HID_PATTERN.test(String(manifest.hid))) {
         throw new Error(`"${source}": hid "${manifest.hid}" is not an app id — expected "App." followed by 24 hex characters.`);
     }
-    if (!BUNDLE_PATTERN.test(String(manifest.bundle))) {
+    if (!BUNDLE_HID_PATTERN.test(String(manifest.bundle))) {
         throw new Error(`"${source}": bundle "${manifest.bundle}" is not a bundle id — expected "Bundle." followed by 24 hex characters.`);
     }
     if (!SEMVER_PATTERN.test(manifest.version)) {
