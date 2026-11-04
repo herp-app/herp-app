@@ -1,4 +1,5 @@
 import type { IBundle, IListResponse, IMenu, IPersona, ISchema, IValues } from 'herp-types';
+import { CONFIG_TYPES } from 'herp-types';
 import {
     Box,
     Button,
@@ -126,18 +127,19 @@ export interface MenuQuickCreateProps {
 
 type ActionKind = 'link' | 'edit' | 'display' | 'delete';
 type TargetType = 'form' | 'display' | 'view' | 'dashboard';
+type TargetRow = Extract<(typeof CONFIG_TYPES)[number], { type: TargetType }>;
 const TARGET_TYPE_LABEL: Record<TargetType, string> = {
     form: 'Form',
     display: 'Display',
     view: 'View',
     dashboard: 'Dashboard',
 };
-const TARGET_TYPE_ENDPOINT: Record<TargetType, string> = {
-    form: '/forms',
-    display: '/displays',
-    view: '/views',
-    dashboard: '/dashboards',
-};
+// The list path a target type's resources are fetched from: the restPath of its CONFIG_TYPES row.
+const TARGET_TYPE_ENDPOINT = Object.fromEntries(
+    CONFIG_TYPES
+        .filter((row): row is TargetRow => row.type in TARGET_TYPE_LABEL)
+        .map((row) => [row.type, row.restPath]),
+) as Record<TargetType, string>;
 
 // Per action kind, the set of resource types the target picker should
 // offer. `link` ("Open") is permissive — any target makes sense as a
