@@ -130,9 +130,9 @@ const DOC_TYPES: Array<DocTypeCase> = [
         doc: 'menuDoc', sibling: 'menuSibling',
         full: {
             tabLabel: 'Parcels', icon: 'local_shipping', parent: PARENT_MENU, weight: 3, action: { link: VIEW },
-            hiddenInLeftSidebar: true, tooltip: 'All parcels', prefill: { status: 'open' },
+            hiddenInLeftSidebar: true, tooltip: 'All parcels', prefill: [{ field: 'status', source: 'open' }],
         },
-        changed: { label: 'Shipments', weight: 0, hiddenInLeftSidebar: false, tooltip: '', prefill: { status: 'closed' } },
+        changed: { label: 'Shipments', weight: 0, hiddenInLeftSidebar: false, tooltip: '', prefill: [{ field: 'status', source: 'closed' }] },
     },
     {
         type: 'persona', prefix: 'Persona', ensure: 'ensurePersona', remove: 'removePersona', folder: 'personas',

@@ -10,8 +10,8 @@ import {
 import {
     LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, displayDescriptor, fieldWidgetDescriptor, formDescriptor,
     layoutDescriptor, legacyDashboardParams, legacyDisplayParams, legacyFieldWidgetParams, legacyFormParams, legacyLayoutParams, legacyMenuParams,
-    legacyPersonaParams, legacyTimelineParams, legacyWorkflowParams, menuDescriptor, personaDescriptor, timelineDescriptor, timelineParamsSinceB3c,
-    workflowDescriptor, type ILegacyPair,
+    legacyPersonaParams, legacyTimelineParams, legacyWorkflowParams, menuDescriptor, menuParamsWithPrefill, personaDescriptor, timelineDescriptor,
+    timelineParamsSinceB3c, workflowDescriptor, type ILegacyPair,
 } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
 import type { IDashboard } from '../dashboards/Dashboard.js';
@@ -41,8 +41,8 @@ import type { IConfigKeyRule } from './keyRules.js';
  * empty bundle hid taken as delivered and a null one falling back to the name, removes of present, missing and
  * soft-deleted documents, an unknown bundle. Also: the designer params of a timeline equal
  * TimelineConfigService's hand-written builder (legacyTimelineParams, replaced by the registry in
- * B3a) with the counts B3c added, those of a menu MenuService's (legacyMenuParams), those of a
- * dashboard DashboardService's (legacyDashboardParams), those of a persona PersonaService's
+ * B3a) with the counts B3c added, those of a menu MenuService's (legacyMenuParams) with its prefill,
+ * those of a dashboard DashboardService's (legacyDashboardParams), those of a persona PersonaService's
  * (legacyPersonaParams), those of a field widget FieldWidgetService's (legacyFieldWidgetParams),
  * those of a display DisplayService's (legacyDisplayParams, its actions mapped item by item), those
  * of a form FormService's (legacyFormParams, its actions likewise, its action layout as it is),
@@ -56,7 +56,9 @@ import type { IConfigKeyRule } from './keyRules.js';
  * writer: its production descriptor runs the same matrix against a reference writer stating its
  * contract by hand (legacyDescriptors' counterReferencePair) — period, start and kind written
  * unless cleared, deleted when cleared on an update, `deleted` never written by a create, a soft
- * remove.
+ * remove. A menu's prefill is held to its contract over the same matrix: a non-empty list written on
+ * create and update, anything else never written on create and deleting the key on update, a value
+ * not sent leaving the key alone.
  */
 
 type Values = Record<string, unknown>;
@@ -79,6 +81,8 @@ const DISPLAY_LAYOUTS = [{ layout: LAYOUT, slots: [{ slotId: 'main', element: { 
 const FORM_LAYOUTS = [{ layout: LAYOUT, slots: [{ slotId: 'main', element: { field: { fieldReference: FIELD } } }] }];
 /** The header actions of a form in their order: the built-in save buttons around a menu. */
 const ACTION_LAYOUT = ['save', MENU, 'saveBack'];
+/** The prefill of a menu: a field of the form it opens, filled from the record on screen. */
+const MENU_PREFILL = [{ field: 'customer', source: '{{contentId}}' }];
 /** The region tree of a layout: a stack holding a heading and a slot. */
 const LAYOUT_ROOT = { id: 'root', layout: 'stack', elements: [{ heading: { id: 'title', props: { text: 'Parcel', level: 1 } } }, { slot: { id: 'main' } }] };
 
@@ -88,7 +92,7 @@ interface ITypeCase {
     sibling: FixtureHexName;
     /** A realistic value of every key the writer persists. */
     full: Values;
-    /** Keys the type's schema knows but no writer persists (G2), and an operator key. */
+    /** Keys the type's schema knows but no writer persists, and an operator key. */
     ignored: Values;
 }
 
@@ -127,8 +131,11 @@ const CASES: Array<ITypeCase> = [
     },
     {
         pair: pairOf('menu'), doc: 'menuDoc', sibling: 'menuSibling',
-        full: { tabLabel: 'Parcels', icon: 'local_shipping', parent: PARENT_MENU, weight: 3, action: { link: VIEW }, hiddenInLeftSidebar: true, tooltip: 'All parcels' },
-        ignored: { prefill: { status: 'open' }, 'x-operator': 'kept' },
+        full: {
+            tabLabel: 'Parcels', icon: 'local_shipping', parent: PARENT_MENU, weight: 3, action: { link: VIEW }, hiddenInLeftSidebar: true, tooltip: 'All parcels',
+            prefill: MENU_PREFILL,
+        },
+        ignored: { 'x-operator': 'kept' },
     },
     {
         pair: pairOf('workflow'), doc: 'workflow', sibling: 'workflowSibling',
@@ -301,6 +308,20 @@ async function compare(twins: TwinTrees, c: ITypeCase, title: string, seed: Tree
 describe('generic config operations = legacy writers, byte for byte (D5 differential)', () => {
     let twins: TwinTrees;
 
+    /** One side on a fresh tree: the change kind, the ensure, the change kind again, and what the document holds under `key` then. */
+    async function ensureOn(c: ITypeCase, side: Side, seed: TreeFiles, key: string, params: IMigrationOperationParams): Promise<string> {
+        const root = twins.root(side);
+        await Fs.promises.rm(root, { recursive: true, force: true });
+        await Fs.promises.mkdir(root, { recursive: true });
+        await writeTree(root, seed);
+        const ctx = { configurationsPath: root, fileAdapter: FileAdapter.getInstance() };
+        const before = await runStep(ctx, c.pair, side, { kind: 'changeKind', params });
+        const result = await runStep(ctx, c.pair, side, { kind: 'ensure', params });
+        const after = await runStep(ctx, c.pair, side, { kind: 'changeKind', params });
+        const document = yaml.load(await Fs.promises.readFile(Path.join(root, ownFile(c)), 'utf-8')) as Values;
+        return `${before} · ${result} · ${after} · ${key in document ? `${key}: ${JSON.stringify(document[key])}` : 'no key'}`;
+    }
+
     beforeAll(async () => {
         twins = await TwinTrees.create();
     });
@@ -463,6 +484,15 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
                 bundle, ensureSteps({ ...IDENTITY, description: 'd', pageSize: 20, target: ENTITY })],
             ['timeline counts not compared by changeKind', mutate('timeline', () => ({ changeKindKeys: ['label', 'description', 'target', 'sources', 'actions', 'deleted'] })),
                 stale('timeline', { pageSize: 50 }), ensureSteps({ ...IDENTITY, pageSize: 20 })],
+            // The rules of a menu's prefill, each one misstated.
+            ['menu empty prefill written on create (onCreate "defined")', mutate('menu', (p) => ({ keys: withRule(p, 'prefill', { onCreate: 'defined', keepEmpty: 'notNonEmptyArray' }) })),
+                bundle, ensureSteps({ ...IDENTITY, prefill: [] })],
+            ['menu emptied prefill kept on update (keepEmpty true)', mutate('menu', (p) => ({ keys: withRule(p, 'prefill', { onCreate: 'notNonEmptyArray' }) })),
+                stale('menu', { prefill: MENU_PREFILL }), ensureSteps({ ...IDENTITY, prefill: [] })],
+            ['menu prefill created before the tooltip', mutate('menu', (p) => ({ keys: [...p.keys.filter((rule) => rule.key === 'prefill'), ...p.keys.filter((rule) => rule.key !== 'prefill')] })),
+                bundle, ensureSteps({ ...IDENTITY, tooltip: 't', prefill: MENU_PREFILL })],
+            ['menu prefill not compared by changeKind', mutate('menu', () => ({ changeKindKeys: ['label', 'tabLabel', 'icon', 'parent', 'weight', 'action', 'hiddenInLeftSidebar', 'tooltip', 'deleted'] })),
+                stale('menu', { prefill: MENU_PREFILL }), ensureSteps({ ...IDENTITY, prefill: [{ field: 'customer', source: 'other' }] })],
             // BQ3: the counter's rules, each one misstated against its reference.
             ['counter start written as null on create (onCreate "defined")', mutate('counter', (p) => ({ keys: withRule(p, 'start', { onCreate: 'defined', keepEmpty: 'nullOrEmptyString' }) })),
                 bundle, ensureSteps({ ...IDENTITY, start: null })],
@@ -517,7 +547,7 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         expect(Object.entries(neverHeld).filter(([key]) => key === 'pageSize')).toEqual([['pageSize', undefined]]);
     });
 
-    it('the designer params of a menu equal MenuService\'s former builder, key order included', () => {
+    it('the designer params of a menu equal MenuService\'s former builder with the prefill, key order included', () => {
         const hid = { toString: () => fixtureHid('Menu', 'menuDoc') };
         const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
         const parent = { toString: () => PARENT_MENU };
@@ -530,14 +560,16 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
             { _hid: fixtureHid('Menu', 'menuDoc'), bundle: SAFETY_BUNDLE_HID, name: 'parcels', label: 'Parcels', parent: PARENT_MENU, action: { edit: fixtureHid('Form', 'formDoc') } },
             {
                 _hid: hid, bundle: bundleHid, name: 'parcels', label: undefined, tabLabel: null, icon: '', parent: null, weight: 0, action: {},
-                hiddenInLeftSidebar: false, tooltip: undefined,
+                hiddenInLeftSidebar: false, tooltip: undefined, prefill: [],
             },
         ];
         for (const values of variants) {
-            const expected = legacyMenuParams(values as unknown as IMenu, SAFETY_BUNDLE);
+            const expected = menuParamsWithPrefill(values as unknown as IMenu, SAFETY_BUNDLE);
             const actual = configParams(menuDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
             expect(Object.entries(actual)).toEqual(Object.entries(expected));
             expect(actual).toStrictEqual(expected);
+            // Besides the prefill, the former builder's object.
+            expect(Object.entries(_.omit(actual, 'prefill'))).toEqual(Object.entries(legacyMenuParams(values as unknown as IMenu, SAFETY_BUNDLE)));
         }
     });
 
@@ -731,19 +763,6 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         const DETECTOR_CLEARED = new Set(['null', '""', '[]', '{}']);
         const bundle = { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE };
 
-        async function ensureOn(side: Side, seed: TreeFiles, key: string, params: IMigrationOperationParams): Promise<string> {
-            const root = twins.root(side);
-            await Fs.promises.rm(root, { recursive: true, force: true });
-            await Fs.promises.mkdir(root, { recursive: true });
-            await writeTree(root, seed);
-            const ctx = { configurationsPath: root, fileAdapter: FileAdapter.getInstance() };
-            const before = await runStep(ctx, c.pair, side, { kind: 'changeKind', params });
-            const result = await runStep(ctx, c.pair, side, { kind: 'ensure', params });
-            const after = await runStep(ctx, c.pair, side, { kind: 'changeKind', params });
-            const document = yaml.load(await Fs.promises.readFile(Path.join(root, ownFile(c)), 'utf-8')) as Values;
-            return `${before} · ${result} · ${after} · ${key in document ? `${key}: ${JSON.stringify(document[key])}` : 'no key'}`;
-        }
-
         it.each([...TIMELINE_COUNT_KEYS])('%s', async (key) => {
             const actual: Array<string> = [];
             const expected: Array<string> = [];
@@ -769,7 +788,57 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
                         }
                         const cellTitle = `${side} ${seedTitle}, ${key}=${shapeTitle}: `;
                         expected.push(cellTitle + outcome);
-                        actual.push(cellTitle + await ensureOn(side, seed, key, params));
+                        actual.push(cellTitle + await ensureOn(c, side, seed, key, params));
+                    }
+                }
+            }
+            expect(actual).toEqual(expected);
+        });
+    });
+
+
+    // A menu's prefill is a list, as a designer sends it (MenuSchema): a create writes a non-empty
+    // one and leaves anything else out, an update writes a non-empty one and deletes the key for
+    // anything else — the [] a designer empties it to above all; a value not sent leaves the key
+    // alone. Both sides are held to it over every shape, on a create, over a stored prefill and over
+    // a document without one, with the change kinds before and after.
+    describe('the prefill of a menu over the whole value matrix', () => {
+        const c = CASES.find((candidate) => candidate.pair.descriptor.type === 'menu') as ITypeCase;
+        const key = 'prefill';
+        const STORED = [{ field: 'status', source: 'open' }];
+        const NOT_SENT = new Set(['absent', 'undefined']);
+        const LISTS = new Set(['[1]', 'value']);
+        /** Shapes the shared change detection takes for a cleared value: unchanged over an absent key. Any other non-list stays an update, for nothing writes it. */
+        const DETECTOR_CLEARED = new Set(['null', '""', '[]', '{}']);
+        const bundle = { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE };
+
+        it('a non-empty list is written, anything else is not, and deletes a stored one', async () => {
+            const actual: Array<string> = [];
+            const expected: Array<string> = [];
+            const seeds: Array<[string, TreeFiles]> = [
+                ['create', bundle],
+                ['update of a stored prefill', { ...bundle, [ownFile(c)]: yaml.dump(stored(c, { [key]: STORED })) }],
+                ['update without the key', { ...bundle, [ownFile(c)]: yaml.dump(stored(c, {})) }],
+            ];
+            for (const side of ['legacy', 'generic'] as const) {
+                for (const [seedTitle, seed] of seeds) {
+                    for (const [shapeTitle, shape] of SHAPES) {
+                        const params = withShape(c, { ...IDENTITY, _hid: hidOf(c, c.doc) }, key, shape, true);
+                        const sent = !NOT_SENT.has(shapeTitle);
+                        const list = LISTS.has(shapeTitle);
+                        const after = sent && !list && !DETECTOR_CLEARED.has(shapeTitle) ? 'update' : 'unchanged';
+                        const written = `${key}: ${JSON.stringify(params[key])}`;
+                        let outcome: string;
+                        if (seedTitle === 'create') {
+                            outcome = `kind create · ensure ok · kind ${after} · ${list ? written : 'no key'}`;
+                        } else if (seedTitle === 'update of a stored prefill') {
+                            outcome = `kind ${sent ? 'update' : 'unchanged'} · ensure ok · kind ${after} · ${!sent ? `${key}: ${JSON.stringify(STORED)}` : list ? written : 'no key'}`;
+                        } else {
+                            outcome = `kind ${sent && !DETECTOR_CLEARED.has(shapeTitle) ? 'update' : 'unchanged'} · ensure ok · kind ${after} · ${list ? written : 'no key'}`;
+                        }
+                        const cellTitle = `${side} ${seedTitle}, ${key}=${shapeTitle}: `;
+                        expected.push(cellTitle + outcome);
+                        actual.push(cellTitle + await ensureOn(c, side, seed, key, params));
                     }
                 }
             }

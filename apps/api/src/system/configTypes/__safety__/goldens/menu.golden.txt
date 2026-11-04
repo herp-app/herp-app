@@ -5,7 +5,7 @@
 # between ~~~ fences. Hids a writer generated read <Prefix>.<generated>.
 
 ## create: every key, delivered hid and label
-ensureMenu {"_hid":"Menu.6ae0c0360d9019a408145560","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","tabLabel":"Parcels","icon":"local_shipping","parent":"Menu.6ae0c029cf834fad55e01d40","weight":3,"action":{"link":"View.6ae0c02a2947eb6d3395cac4"},"hiddenInLeftSidebar":true,"tooltip":"All parcels","prefill":{"status":"open"}}
+ensureMenu {"_hid":"Menu.6ae0c0360d9019a408145560","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","tabLabel":"Parcels","icon":"local_shipping","parent":"Menu.6ae0c029cf834fad55e01d40","weight":3,"action":{"link":"View.6ae0c02a2947eb6d3395cac4"},"hiddenInLeftSidebar":true,"tooltip":"All parcels","prefill":[{"field":"status","source":"open"}]}
 changeKind before: create · result: ok · changeKind after: unchanged
 + safety/menus/probe.menu.yml
 ~~~
@@ -22,6 +22,9 @@ icon: local_shipping
 parent: Menu.6ae0c029cf834fad55e01d40
 hiddenInLeftSidebar: true
 tooltip: All parcels
+prefill:
+  - field: status
+    source: open
 ~~~
 
 ## create: minimal — no hid, no label, bundle looked up by name
@@ -72,7 +75,7 @@ action: {}
 ~~~
 
 ## update: hand-written document (comments, own key order, operator key) with changed and cleared keys
-ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":{"status":"closed"}}
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":[{"field":"status","source":"closed"}]}
 changeKind before: update · result: ok · changeKind after: unchanged
 ~ safety/menus/probe.menu.yml
 ~~~
@@ -82,7 +85,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Shipments
 prefill:
-  status: open
+  - field: status
+    source: closed
 tooltip: ''
 hiddenInLeftSidebar: false
 action:
@@ -95,7 +99,7 @@ x-operator-note: a key no schema knows
 ~~~
 
 ## update: every key as on disk ("unchanged") — the file is rewritten all the same
-ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","tabLabel":"Parcels","icon":"local_shipping","parent":"Menu.6ae0c029cf834fad55e01d40","weight":3,"action":{"link":"View.6ae0c02a2947eb6d3395cac4"},"hiddenInLeftSidebar":true,"tooltip":"All parcels","prefill":{"status":"open"}}
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","tabLabel":"Parcels","icon":"local_shipping","parent":"Menu.6ae0c029cf834fad55e01d40","weight":3,"action":{"link":"View.6ae0c02a2947eb6d3395cac4"},"hiddenInLeftSidebar":true,"tooltip":"All parcels","prefill":[{"field":"status","source":"open"}]}
 changeKind before: unchanged · result: ok · changeKind after: unchanged
 ~ safety/menus/probe.menu.yml
 ~~~
@@ -105,7 +109,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Probe
 prefill:
-  status: open
+  - field: status
+    source: open
 tooltip: All parcels
 hiddenInLeftSidebar: true
 action:
@@ -118,7 +123,7 @@ x-operator-note: a key no schema knows
 ~~~
 
 ## update: inside a multi-document file
-ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":{"status":"closed"}}
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":[{"field":"status","source":"closed"}]}
 changeKind before: update · result: ok · changeKind after: unchanged
 ~ safety/shared/shared.yml
 ~~~
@@ -137,7 +142,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Shipments
 prefill:
-  status: open
+  - field: status
+    source: closed
 tooltip: ''
 hiddenInLeftSidebar: false
 action:
@@ -157,7 +163,7 @@ label: Sibling
 ~~~
 
 ## update: a soft-deleted document
-ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":{"status":"closed"}}
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":[{"field":"status","source":"closed"}]}
 changeKind before: update · result: ok · changeKind after: unchanged
 ~ safety/menus/probe.menu.yml
 ~~~
@@ -167,7 +173,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Shipments
 prefill:
-  status: open
+  - field: status
+    source: closed
 tooltip: ''
 hiddenInLeftSidebar: false
 action:
@@ -191,7 +198,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Probe
 prefill:
-  status: open
+  - field: status
+    source: open
 tooltip: All parcels
 hiddenInLeftSidebar: true
 action:
@@ -224,7 +232,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Probe
 prefill:
-  status: open
+  - field: status
+    source: open
 tooltip: All parcels
 hiddenInLeftSidebar: true
 action:
@@ -282,7 +291,8 @@ label: >-
 
   and a third.
 prefill:
-  status: open
+  - field: status
+    source: open
 tooltip: All parcels
 hiddenInLeftSidebar: true
 action:
@@ -309,7 +319,7 @@ action: {}
 ~~~
 
 ## update: a multi-document file where a same-named document of another bundle comes first — writeFile matches name + type and overwrites that namesake (defect)
-ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":{"status":"closed"}}
+ensureMenu {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Shipments","weight":0,"hiddenInLeftSidebar":false,"tooltip":"","prefill":[{"field":"status","source":"closed"}]}
 changeKind before: update · result: ok · changeKind after: unchanged
 ~ safety/shared/shared.yml
 ~~~
@@ -328,7 +338,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Shipments
 prefill:
-  status: open
+  - field: status
+    source: closed
 tooltip: ''
 hiddenInLeftSidebar: false
 action:
@@ -346,7 +357,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Probe
 prefill:
-  status: open
+  - field: status
+    source: open
 tooltip: All parcels
 hiddenInLeftSidebar: true
 action:
@@ -378,7 +390,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Probe
 prefill:
-  status: open
+  - field: status
+    source: open
 tooltip: All parcels
 hiddenInLeftSidebar: true
 action:
@@ -397,7 +410,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Probe
 prefill:
-  status: open
+  - field: status
+    source: open
 tooltip: All parcels
 hiddenInLeftSidebar: true
 action:
@@ -420,7 +434,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Probe
 prefill:
-  status: open
+  - field: status
+    source: open
 tooltip: All parcels
 hiddenInLeftSidebar: true
 action:
@@ -443,7 +458,8 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Probe
 prefill:
-  status: open
+  - field: status
+    source: open
 tooltip: All parcels
 hiddenInLeftSidebar: true
 action:
@@ -484,7 +500,7 @@ weight               W     W   W  W      W   W   W
 action               W     W   W  W      W   W   W
 hiddenInLeftSidebar  W     W   W  W      W   W   W
 tooltip              W     W   W  W      W   W   W
-prefill              K     K   K  K      K   K   K
+prefill              -     -   -  -      -   -   -
 deleted              W     W   W  W      W   W   W
 
 ### changeKind: stored document without the key
@@ -497,7 +513,7 @@ weight               =     =   u  u      =   =   u
 action               =     =   u  u      =   =   u
 hiddenInLeftSidebar  =     =   u  u      =   =   u
 tooltip              =     =   u  u      =   =   u
-prefill              =     =   =  =      =   =   =
+prefill              =     =   u  u      =   =   u
 deleted              =     =   u  u      =   =   u
 
 ### changeKind: stored document holding "old" under the key
@@ -510,5 +526,5 @@ weight               u     u   u  u      u   u   u
 action               u     u   u  u      u   u   u
 hiddenInLeftSidebar  u     u   u  u      u   u   u
 tooltip              u     u   u  u      u   u   u
-prefill              =     =   =  =      =   =   =
+prefill              u     u   u  u      u   u   u
 deleted              u     u   u  u      u   u   u

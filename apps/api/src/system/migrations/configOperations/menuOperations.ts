@@ -8,9 +8,22 @@ import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext } from './types.js';
 import { findBundleHid, configChangeKind } from './helpers.js';
 
+/**
+ * @file The menu migration operations by name — ensureMenu, removeMenu and their change detection.
+ * Menu is a registered config type (menu.configType.ts), so a migration reaches the generic
+ * operations instead; these stay as the reference the differential and replay specs hold the generic
+ * ones to, and run only while Menu is not registered (a spec empties the registry). They write what
+ * its descriptor writes, the prefill included.
+ */
+
+/** A prefill is a list: anything but a non-empty one is never written and deletes the key. */
+function isClearedPrefill(value: unknown): boolean {
+    return !(Array.isArray(value) && value.length > 0);
+}
+
 
 export async function menuChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
-    return configChangeKind(ctx, 'menu', params, ['label', 'tabLabel', 'icon', 'parent', 'weight', 'action', 'hiddenInLeftSidebar', 'tooltip', 'deleted']);
+    return configChangeKind(ctx, 'menu', params, ['label', 'tabLabel', 'icon', 'parent', 'weight', 'action', 'hiddenInLeftSidebar', 'tooltip', 'prefill', 'deleted']);
 }
 
 
@@ -33,6 +46,9 @@ export async function ensureMenu(ctx: ConfigOperationContext, params: IMigration
         if (params.action !== undefined) data.action = params.action;
         if (params.hiddenInLeftSidebar !== undefined) data.hiddenInLeftSidebar = params.hiddenInLeftSidebar;
         if (params.tooltip !== undefined) data.tooltip = params.tooltip;
+        if (params.prefill !== undefined) {
+            if (isClearedPrefill(params.prefill)) delete data.prefill; else data.prefill = params.prefill;
+        }
         if (params.deleted !== undefined) data.deleted = params.deleted;
         await ctx.fileAdapter.writeFile(
             data,
@@ -60,6 +76,7 @@ export async function ensureMenu(ctx: ConfigOperationContext, params: IMigration
     if (params.parent) menuData.parent = params.parent;
     if (params.hiddenInLeftSidebar) menuData.hiddenInLeftSidebar = params.hiddenInLeftSidebar;
     if (params.tooltip) menuData.tooltip = params.tooltip;
+    if (!isClearedPrefill(params.prefill)) menuData.prefill = params.prefill;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('menu'));
     await Fs.promises.mkdir(dirPath, { recursive: true });

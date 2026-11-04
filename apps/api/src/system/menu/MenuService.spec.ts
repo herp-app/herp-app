@@ -6,7 +6,7 @@ import Menu, { type IMenu } from "./Menu.js";
 import MenuService from "./MenuService.js";
 import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
-import { legacyMenuParams } from "../../../test/configTypes/legacyDescriptors.js";
+import { menuParamsWithPrefill } from "../../../test/configTypes/legacyDescriptors.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
 
@@ -14,7 +14,9 @@ import MigrationService from "../migrations/MigrationService.js";
  * @file MenuService: loads the menus of the configuration (a later document of the same name and
  * bundle wins), answers them by hid, creates and updates them, and builds the `ensureMenu` params
  * of a create and an update through the registered Menu descriptor (ConfigTypeRegistry.toParams) —
- * the object its former hand-written builder built (legacyMenuParams), key order included.
+ * the object its former hand-written builder built, key order included, and the prefill besides
+ * (menuParamsWithPrefill): as set, as changed, as stored when an update does not send it, and as the
+ * empty list a designer empties it to, which deletes the key in the yml.
  */
 
 type MigrationCall = Parameters<MigrationService["createAndApplyMigration"]>;
@@ -228,14 +230,15 @@ describe("Menu App Tests", () => {
         expect(menuService.getMenus().data[1].label).toEqual("BarBar");
     });
 
-    it("a create and an update hand the migration the params the former builder built, key order included", async () => {
+    // The params of the one operation the last save handed MigrationService.
+    const lastParams = () => {
+        const calls = migration.createAndApplyMigration.mock.calls;
+        return calls[calls.length - 1][3][0].params;
+    };
+
+    it("a create and an update hand the migration the params the former builder built with the prefill, key order included", async () => {
         const menuService = MenuService.getInstance();
         await menuService.init();
-        // The params of the one operation the last save handed MigrationService.
-        const lastParams = () => {
-            const calls = migration.createAndApplyMigration.mock.calls;
-            return calls[calls.length - 1][3][0].params;
-        };
 
         const created = await menuService.createMenu({
             label: "Parcels",
@@ -252,8 +255,8 @@ describe("Menu App Tests", () => {
             tooltip: "Every parcel",
         });
         const createParams = lastParams();
-        expect(Object.entries(createParams)).toEqual(Object.entries(legacyMenuParams(created.values, "myBundle")));
-        expect(createParams).toStrictEqual(legacyMenuParams(created.values, "myBundle"));
+        expect(Object.entries(createParams)).toEqual(Object.entries(menuParamsWithPrefill(created.values, "myBundle")));
+        expect(createParams).toStrictEqual(menuParamsWithPrefill(created.values, "myBundle"));
         expect(createParams).toMatchObject({ bundle: "myBundle", tabLabel: "All parcels", weight: 3, hiddenInLeftSidebar: true });
 
         const updated = await menuService.updateMenu(created._hid.toString(), {
@@ -267,9 +270,37 @@ describe("Menu App Tests", () => {
             },
         });
         const updateParams = lastParams();
-        expect(Object.entries(updateParams)).toEqual(Object.entries(legacyMenuParams(updated.values, "myBundle")));
-        expect(updateParams).toStrictEqual(legacyMenuParams(updated.values, "myBundle"));
+        expect(Object.entries(updateParams)).toEqual(Object.entries(menuParamsWithPrefill(updated.values, "myBundle")));
+        expect(updateParams).toStrictEqual(menuParamsWithPrefill(updated.values, "myBundle"));
         expect(updateParams).toMatchObject({ label: "Open parcels", parent: "Menu.5e464570b8bb5fe826741c97" });
+    });
+
+    it("a designer's prefill reaches the params: set on a create, changed and emptied on an update, as stored when an update does not send it", async () => {
+        const menuService = MenuService.getInstance();
+        await menuService.init();
+        const menu: IMenu = {
+            label: "Parcels",
+            name: "parcels",
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            action: {
+                link: "Form.5e464570b8bb5fe826741c97",
+            },
+        };
+        const prefill = [{ field: "customer", source: "{{contentId}}" }];
+
+        const created = await menuService.createMenu({ ...menu, prefill });
+        expect(lastParams().prefill).toEqual(prefill);
+
+        const changed = [{ field: "customer", source: "{{values.customer}}" }];
+        await menuService.updateMenu(created._hid.toString(), { ...menu, prefill: changed });
+        expect(lastParams().prefill).toEqual(changed);
+
+        await menuService.updateMenu(created._hid.toString(), menu);
+        expect(lastParams().prefill).toEqual(changed);
+
+        await menuService.updateMenu(created._hid.toString(), { ...menu, prefill: [] });
+        expect(lastParams().prefill).toEqual([]);
     });
 
     it("should not update a not existing menu", async () => {

@@ -60,7 +60,7 @@ const FIXTURE = {
     [`${SAFETY_BUNDLE}/views/parcels.view.yml`]: [
         '# A view with its menus, as his keeps them',
         doc('view', 'View', 'viewDoc', 'parcels', { entity: ENTITY, defaultLimit: 0, predefinedFilters: [] }),
-        doc('menu', 'Menu', 'menuDoc', 'parcels', { weight: 2, action: { link: fixtureHid('View', 'viewDoc') } }),
+        doc('menu', 'Menu', 'menuDoc', 'parcels', { weight: 2, action: { link: fixtureHid('View', 'viewDoc') }, prefill: [{ field: 'customer', source: '{{contentId}}' }] }),
         doc('menu', 'Menu', 'menuSibling', 'parcelsOpen', { parent: fixtureHid('Menu', 'menuDoc'), deleted: true }),
     ].join('---\n'),
     [`${SAFETY_BUNDLE}/timelines/parcel.timeline.yml`]: [

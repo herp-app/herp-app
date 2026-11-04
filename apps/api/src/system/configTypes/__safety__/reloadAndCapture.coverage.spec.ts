@@ -2,6 +2,7 @@ import { jest } from '@jest/globals';
 import * as Fs from 'fs';
 import * as Path from 'path';
 import { fileURLToPath } from 'node:url';
+import * as yaml from 'js-yaml';
 import _ from 'lodash';
 import { CONFIG_TYPES } from 'herp-types';
 import type { IMigrationOperation, MigrationAction } from 'herp-types';
@@ -51,7 +52,8 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * documents filed beside it) and which make it throw (list S6/G5), and that it never
  * ships a document's `_sourcePath` (B0s). A capture of a
  * bundle holding every captured type is locked as a golden, and so is the tree that capture
- * produces when it is applied to an empty configuration folder (the create path of every writer).
+ * produces when it is applied to an empty configuration folder (the create path of every writer);
+ * a menu's prefill list reaches the yml that way.
  * With the types registered in ConfigTypeRegistry as their CONFIG_TYPES rows state them — all of
  * them, each alone, and the thirteen descriptors of LEGACY_PAIRS writing through the generic
  * operations — the capture, its config events and that tree stay the same (B2c). With those thirteen
@@ -155,6 +157,7 @@ const NOTE = fixtureHid('Field__string', 'noteField');
 const LAYOUT = fixtureHid('Layout', 'layoutDoc');
 const VIEW = fixtureHid('View', 'viewDoc');
 const MENU = fixtureHid('Menu', 'menuDoc');
+const PREFILL = [{ field: 'customer', source: '{{contentId}}' }];
 
 function bundleConfigs(): Array<IValues> {
     return [
@@ -167,7 +170,7 @@ function bundleConfigs(): Array<IValues> {
         { _hid: fixtureHid('AssetType', 'assetType'), type: 'assetType', bundle: B, name: 'notes', label: 'Notes', allowed: { extensions: ['pdf'] } },
         { _hid: fixtureHid('FieldWidget', 'fieldWidget'), type: 'fieldWidget', bundle: B, name: 'weight', label: 'Weight', widgetType: 'input', forField: WIDTH },
         { _hid: fixtureHid('Persona', 'persona'), type: 'persona', bundle: B, name: 'shipper', label: 'Shipper', primaryMenu: MENU, description: 'Ships' },
-        { _hid: MENU, type: 'menu', bundle: B, name: 'parcels', label: 'Parcels', action: { link: VIEW }, weight: 1, prefill: { status: 'open' } },
+        { _hid: MENU, type: 'menu', bundle: B, name: 'parcels', label: 'Parcels', action: { link: VIEW }, weight: 1, prefill: PREFILL },
         // A delivered soft-deleted document (design critique C1): captured with its flag.
         { _hid: fixtureHid('Menu', 'menuSibling'), type: 'menu', bundle: B, name: 'retired', label: 'Retired', action: {}, deleted: true },
         { _hid: fixtureHid('Dashboard', 'dashboard'), type: 'dashboard', bundle: B, name: 'overview', label: 'Overview', layouts: [LAYOUT] },
@@ -429,6 +432,21 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
 
     it('applying that capture to an empty configuration folder writes the same tree (golden)', async () => {
         expectGolden(import.meta.url, 'capture-replay.golden.txt', await renderCaptureReplay());
+    });
+
+
+    it('a menu\'s prefill list travels with the capture and reaches the yml when the capture is applied', async () => {
+        const operation = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B).find(({ params }) => params._hid === MENU) as IMigrationOperation;
+        expect(operation.params.prefill).toEqual(PREFILL);
+
+        const tree = await ConfigTree.create({}, false);
+        try {
+            expect(await tree.apply(operation.action, operation.params)).toBe('ok');
+            expect(yaml.load(await tree.read(`${SAFETY_BUNDLE}/menus/parcels.menu.yml`) as string)).toMatchObject({ prefill: PREFILL });
+            expect(await tree.classify(operation.action, operation.params)).toBe('unchanged');
+        } finally {
+            await tree.dispose();
+        }
     });
 
 

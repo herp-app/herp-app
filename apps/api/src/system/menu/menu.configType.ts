@@ -6,9 +6,8 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * herp-types CONFIG_TYPES row: linkable true — `Resolver.resolve` reads a menu hid from
  * MenuService and caches it, so outputs carry populated menus (a parent, the actions of a view or
  * a timeline) as before. MenuService builds the params of a designer save from these keys
- * (`ConfigTypeRegistry.toParams`), so they are the one list of what a menu save sends. A menu's
- * prefill is in MenuSchema but not among them: no writer persists it yet. Pure: the schema class
- * and MenuService are reached lazily.
+ * (`ConfigTypeRegistry.toParams`), so they are the one list of what a menu save sends. Pure: the
+ * schema class and MenuService are reached lazily.
  */
 
 export const menuConfigType = defineConfigType({
@@ -31,6 +30,8 @@ export const menuConfigType = defineConfigType({
             { key: "weight", createDefault: () => 0 },
             { key: "action", createDefault: () => ({}) },
             { key: "hiddenInLeftSidebar" }, { key: "tooltip" },
+            // A list: a create writes only a non-empty one, an update deletes the key for anything else (a designer empties it to []).
+            { key: "prefill", keepEmpty: "notNonEmptyArray", onCreate: "notNonEmptyArray" },
             // An update writes it when a migration sends it; a create never does, a designer save never sends it.
             { key: "deleted", onCreate: "omit", param: false },
         ],

@@ -155,6 +155,9 @@ label: Parcels
 weight: 1
 action:
   link: View.6ae0c03379c220ab3db40c85
+prefill:
+  - field: customer
+    source: '{{contentId}}'
 ~~~
 + safety/menus/retired.menu.yml
 ~~~

@@ -179,9 +179,12 @@
         "link": "View.6ae0c03379c220ab3db40c85"
       },
       "weight": 1,
-      "prefill": {
-        "status": "open"
-      },
+      "prefill": [
+        {
+          "field": "customer",
+          "source": "{{contentId}}"
+        }
+      ],
       "bundle": "safety",
       "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
     }
