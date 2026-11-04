@@ -1,4 +1,6 @@
-import type { ISchema } from "../../schemas/ISchema.js";
+import type { ISchema, ISchemaValidationOptions } from "../../schemas/ISchema.js";
+import type BaseCollection from "../../fields/BaseCollection.js";
+import type { IValues } from "../../fields/BaseCollection.js";
 import { parseWorkflowUserForm, workflowUserFormSchema } from "herp-types";
 import Schema from "../../schemas/Schema.js";
 import { getFieldInstance } from "../../fields/fields/index.js";
@@ -6,7 +8,8 @@ import { getFieldInstance } from "../../fields/fields/index.js";
 /**
  * @file Validation schema of a workflow task's stored form (field map or IWorkflowUserForm
  * blob): parses either shape and sanitizes the field definitions (no hids, widgets or
- * expression resolution) so user submissions validate like content.
+ * expression resolution) so user submissions validate like content, a `null` emptying a field
+ * as it does in a record.
  */
 
 /**
@@ -72,5 +75,10 @@ export default class WorkflowUserFormSchema extends Schema {
             throw new Error("The workflow user form declares no fields");
         }
         return new WorkflowUserFormSchema(formFields);
+    }
+
+    /** Submissions follow the record contract: a `null` empties a field (nullEmpties). */
+    build(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): BaseCollection {
+        return super.build(data, dataBeforeUpdate, { nullEmpties: true, ...options });
     }
 }

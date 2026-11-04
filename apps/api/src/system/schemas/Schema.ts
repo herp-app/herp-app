@@ -16,6 +16,11 @@ import { releaseCounterDraws } from "../counters/counterDraws.js";
  * @file The field-backed schema: builds and validates values field by field (`build`), runs the
  * asynchronous preparation pass write paths need first (`prepare`) and resolves the expressions
  * of fields in resolve mode.
+ *
+ * A `null` in the data of an update means "empty": the key is left out, for every field type. For
+ * records (`nullEmpties`) a create reads it the same way, and no default fills it. An absent key
+ * means "not given". With `applyDefaults: false` an absent key also stays absent (see
+ * ISchemaValidationOptions).
  */
 
 /**
@@ -276,14 +281,46 @@ export default class Schema extends SchemaBase {
 
             let output: IValues = {};
 
+            const authoring = validationMode === ValidationMode.create || validationMode === ValidationMode.update;
+
             for (const [fieldName, field] of Object.entries(this._fields)) {
                 const hasIncomingValue = !!data && Object.prototype.hasOwnProperty.call(data, fieldName);
+                const valueBefore = dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined;
+
+                // A null empties the field. A protected or forbidden field keeps its stored value
+                // on an update, which its own validate decides. A create refuses it for a required
+                // field; an update leaves that to the strict re-validation of the whole record
+                // (a null entry of a list wrapper there just removes the entry).
+                if (
+                    authoring
+                    && (options?.nullEmpties === true || validationMode === ValidationMode.update)
+                    && hasIncomingValue
+                    && data![fieldName] === null
+                    && !options?.keepEmptyValues
+                    && !(validationMode === ValidationMode.update && (field.protected || field.forbidden) && valueBefore !== undefined)
+                ) {
+                    if (validationMode === ValidationMode.create && field.optional !== true && !field.forbidden) {
+                        throw new ValidationError({ path: field.path, message: "This field is required" });
+                    }
+                    continue;
+                }
+
+                // Without defaults an absent key is validated as an update with nothing before:
+                // that fills no default, but a field still generates its own value.
+                const withoutDefault = options?.applyDefaults === false
+                    && !hasIncomingValue
+                    && validationMode !== ValidationMode.update
+                    && !field.generatesValue;
 
                 let val =  field.validate(
-                    {...options, validationMode},
+                    {...options, validationMode: withoutDefault ? ValidationMode.update : validationMode},
                     hasIncomingValue ? data![fieldName] : undefined,
-                    dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined,
+                    valueBefore,
                 );
+
+                if (withoutDefault && val === undefined && validationMode === ValidationMode.create && field.optional !== true && !field.forbidden) {
+                    throw new ValidationError({ path: field.path, message: "This field is required" });
+                }
 
                 // Resolve expressions for fields with mode 'resolve'
                 if (

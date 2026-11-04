@@ -41,6 +41,21 @@ export interface ISchemaValidationOptions {
      * report of FieldReference).
      */
     keyValuePaths?: ReadonlyArray<FieldPath>;
+    /**
+     * `false`: a key the data does not hold stays absent, no default fills it. What a field
+     * generates for itself (a missing hid, a serial, a counter default) is still generated (see
+     * Field.generatesValue). Used where defaults must not reach the stored value: content reads
+     * and the revalidation of an update (a default belongs to creating a record), and the
+     * comparison of a configuration's save-back. Default `true`.
+     */
+    applyDefaults?: boolean;
+    /**
+     * A `null` in the data of a create means "empty" as it does in an update: the key is left
+     * out, no default fills it, and a required field refuses it. The contract of records
+     * (content, workflow task forms, app settings); a configuration file loads in create mode and
+     * keeps its nulls as written. Carried into nested builds.
+     */
+    nullEmpties?: boolean;
 }
 
 export interface IValidationOptions extends ISchemaValidationOptions {

@@ -9,6 +9,11 @@ import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
 
+/**
+ * @file The hid field: a record's identifier, generated on creation when none is given and kept
+ * on every update.
+ */
+
 
 export interface IFieldHid extends OverrideKeys<MakeHidOptional<IFieldHidBase>, {
     bundle: string | Hid<"Bundle">;
@@ -58,6 +63,11 @@ export default class FieldHid extends Field {
         this.idType = field.idType;
     }
 
+
+    /** A required hid is generated when missing, never filled from a default. */
+    public get generatesValue(): boolean {
+        return true;
+    }
 
     /**
      * Validates and returns the new hid. This field is auto protected and generate a new hid on creation without values.

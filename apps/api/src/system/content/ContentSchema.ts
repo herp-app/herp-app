@@ -1,11 +1,18 @@
 import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IContent } from "./Content.js";
 import Schema from "../schemas/Schema.js";
+import { ValidationMode } from "../schemas/ISchema.js";
 import Content from "./Content.js";
 import ValidationError from "../schemas/ValidationError.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldService from "../fields/FieldService.js";
 import EntityService from "../entities/EntityService.js";
+
+/**
+ * @file The schema of an entity's records: the entity's fields plus the system fields (audit,
+ * deleted, tenant). A default belongs to creating a record, so reading one fills none: what a
+ * read shows is what is stored. A `null` in a create or an update empties a field (nullEmpties).
+ */
 
 
 /**
@@ -15,6 +22,9 @@ import EntityService from "../entities/EntityService.js";
  * @class ContentSchema
  * @extends {Schema}
  */
+/** The modes that read a stored record rather than author one. */
+const READ_MODES: ReadonlyArray<ValidationMode> = [ValidationMode.read, ValidationMode.saveLoad, ValidationMode.saveRead];
+
 export default class ContentSchema extends Schema {
 
     public bundle: string;
@@ -72,7 +82,8 @@ export default class ContentSchema extends Schema {
      */
     build(data: IContent, dataBeforeUpdate?: IContent, options?: ISchemaValidationOptions): Content {
         try {
-            const fieldsValues = super.build(data, dataBeforeUpdate, options);
+            const reading = options?.validationMode !== undefined && READ_MODES.includes(options.validationMode);
+            const fieldsValues = super.build(data, dataBeforeUpdate, { ...(reading ? { applyDefaults: false } : {}), nullEmpties: true, ...options });
             return new Content({bundle: this.bundle, entity: this.entity, values: fieldsValues.values}, this);
         } catch (e) {
             if (e instanceof ValidationError) {

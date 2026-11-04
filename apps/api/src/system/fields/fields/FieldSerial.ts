@@ -335,6 +335,11 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         return String(resolveExpressions(expressions, resolverContext));
     }
 
+    /** A serial with a format generates its number; it is no default. */
+    public get generatesValue(): boolean {
+        return this._format !== undefined && this.optional !== true;
+    }
+
     /**
      * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
      *

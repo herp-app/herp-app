@@ -107,6 +107,11 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
         return Number.isFinite(num) ? num : 1;
     }
 
+    /** A counter default (`{{index(name)}}`) draws a number; a literal default is a plain default. */
+    public get generatesValue(): boolean {
+        return this._counterNames().length > 0;
+    }
+
     /**
      * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
      *
