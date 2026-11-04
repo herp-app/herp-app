@@ -22,7 +22,8 @@ import type { IConfigTypeDescriptor } from './defineConfigType.js';
  * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
  * built-in Timeline ("server" since B3b), AppInstance ("server" since B8a), AppSettings ("server";
  * both with a hid derived from their app's), View, Menu, LayoutEmbedded, Dashboard, Persona,
- * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType and Workflow (all linkable true, handed out by `resolve`) resolve their fixtures.
+ * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType and Workflow (all linkable true, handed out by `resolve`) resolve their fixtures;
+ * the built-in Counter and Translation (linkable false) need none.
  */
 
 /** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
@@ -184,6 +185,7 @@ describe('config type conformance — resolution of every registered type (desig
                 ['layoutEmbedded', true, true], ['dashboard', true, true], ['persona', true, true], ['fieldWidget', true, true],
                 ['display', true, true], ['form', true, true], ['layout', true, true], ['assetType', true, true], ['fieldWidgetType', true, true], ['workflow', true, true],
             ]);
+        expect(registry.list().filter((descriptor) => descriptor.linkable === false).map((descriptor) => descriptor.type)).toEqual(['counter', 'translation']);
         for (const descriptor of registry.list()) {
             await expectConforms(descriptor);
         }

@@ -29,6 +29,8 @@ import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
  * and matrices run through ConfigMigrationAdapter.run and the generic operations and must render
  * the same goldens (B2a). Counter (BQ3) has no legacy writer: `counter.golden.txt` locks what its
  * built-in descriptor writes through the generic operations since it became a migration type.
+ * Translation is built in through hooks into its legacy functions: its golden renders the same
+ * through them and, with the registry emptied, through the adapter's methods.
  * Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
  */
 
@@ -905,6 +907,16 @@ function translationScenarios(): Array<Scenario> {
 }
 
 
+/** What `translation.golden.txt` holds: every translation scenario through the production dispatch. */
+async function renderTranslationGolden(): Promise<string> {
+    const sections = [
+        header('translation migration writers (ensureTranslation, removeTranslation, changeKind)'),
+        ...await renderScenarios(translationScenarios()),
+    ];
+    return sections.join('\n\n');
+}
+
+
 /** The golden of a document type: its scenarios, then its empty-value matrix. */
 async function renderDocGolden(c: DocTypeCase): Promise<string> {
     return [
@@ -1000,11 +1012,37 @@ describe('config migration writers — golden characterization (BC registry step
 
 
     it('translation: ensureTranslation / removeTranslation / changeKind', async () => {
-        const sections = [
-            header('translation migration writers (ensureTranslation, removeTranslation, changeKind)'),
-            ...await renderScenarios(translationScenarios()),
-        ];
-        expectGolden(import.meta.url, 'translation.golden.txt', sections.join('\n\n'));
+        expectGolden(import.meta.url, 'translation.golden.txt', await renderTranslationGolden());
+    });
+
+
+    // The built-in descriptor hooks the legacy functions: the dispatch reaches them through
+    // ConfigMigrationAdapter.run, never through the methods named like the actions, which render the
+    // same golden when the registry is emptied.
+    it('translation: through the descriptor\'s hooks and, with the registry emptied, through the adapter\'s methods, the same golden', async () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        const methods: MigrationActionMethods = ConfigMigrationAdapter.prototype;
+        const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
+        const ensureByName = jest.spyOn(methods, 'ensureTranslation');
+        const removeByName = jest.spyOn(methods, 'removeTranslation');
+        try {
+            expectSameAsGolden(import.meta.url, 'translation.golden.txt', await renderTranslationGolden());
+            expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual(['ensureTranslation', 'removeTranslation']);
+            expect(ensureByName).not.toHaveBeenCalled();
+            expect(removeByName).not.toHaveBeenCalled();
+
+            run.mockClear();
+            registry.resetForTests([]);
+            expectSameAsGolden(import.meta.url, 'translation.golden.txt', await renderTranslationGolden());
+            expect(run).not.toHaveBeenCalled();
+            expect(ensureByName).toHaveBeenCalled();
+            expect(removeByName).toHaveBeenCalled();
+        } finally {
+            registry.resetForTests();
+            run.mockRestore();
+            ensureByName.mockRestore();
+            removeByName.mockRestore();
+        }
     });
 
 

@@ -5,6 +5,7 @@ import type { IConfigTypeInfo } from 'herp-types';
 import type BaseCollection from '../fields/BaseCollection.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import TimelineSchema from '../timelines/TimelineSchema.js';
+import TranslationSchema from '../translations/TranslationSchema.js';
 import { layoutEmbeddedDescriptor, timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
@@ -22,6 +23,7 @@ import { layoutConfigType } from '../layout/layout.configType.js';
 import { assetTypeConfigType } from '../assetTypes/assetType.configType.js';
 import { fieldWidgetTypeConfigType } from '../fieldWidgets/fieldWidgetType.configType.js';
 import { workflowConfigType } from '../workflows/workflow.configType.js';
+import { translationConfigType } from '../translations/translation.configType.js';
 import AppService from '../apps/AppService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
 import CounterService from '../counters/CounterService.js';
@@ -33,19 +35,21 @@ import FormService from '../forms/FormService.js';
 import LayoutService from '../layout/LayoutService.js';
 import MenuService from '../menu/MenuService.js';
 import PersonaService from '../personas/PersonaService.js';
+import TranslationService from '../translations/TranslationService.js';
 import ViewService from '../views/ViewService.js';
 import WorkflowConfigService from '../workflows/WorkflowConfigService.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
 import { configParams } from './configParams.js';
+import { createdFilePath } from './configTypeOperations.js';
 import { DaoConfigStore } from './ConfigStore.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './defineConfigType.js';
 import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType and Workflow; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow and Translation; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c; a list of hid references item by item, as the form and
@@ -109,12 +113,12 @@ describe('ConfigTypeRegistry', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
-            workflowConfigType,
+            workflowConfigType, translationConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
-            workflowConfigType,
+            workflowConfigType, translationConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
@@ -123,6 +127,7 @@ describe('ConfigTypeRegistry', () => {
             'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard', 'ensurePersona', 'removePersona',
             'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay', 'ensureForm', 'removeForm', 'ensureLayout', 'removeLayout',
             'ensureAssetType', 'removeAssetType', 'ensureFieldWidgetType', 'removeFieldWidgetType', 'ensureWorkflow', 'removeWorkflow',
+            'ensureTranslation', 'removeTranslation',
         ]);
         expect(registry.captureEntries()).toEqual([
             { type: 'fieldWidgetType', action: 'ensureFieldWidgetType', order: 10 },
@@ -132,7 +137,7 @@ describe('ConfigTypeRegistry', () => {
             { type: 'menu', action: 'ensureMenu', order: 80 }, { type: 'persona', action: 'ensurePersona', order: 90 },
             { type: 'fieldWidget', action: 'ensureFieldWidget', order: 100 }, { type: 'assetType', action: 'ensureAssetType', order: 110 },
             { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'workflow', action: 'ensureWorkflow', order: 130 },
-            { type: 'counter', action: 'ensureCounter', order: 135 },
+            { type: 'counter', action: 'ensureCounter', order: 135 }, { type: 'translation', action: 'ensureTranslation', order: 140 },
         ]);
         expect([...registry.notCapturedTypes()]).toEqual(['appInstance', 'appSettings']);
         expect(registry.linkableOf(`Timeline.${HEX}`)).toBe('server');
@@ -711,6 +716,41 @@ describe('ConfigTypeRegistry', () => {
             expect(legacyWorkflows).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
+            reload.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: Translation, found by its language and written through hooks, not resolvable, captured last, reloaded in its own slot', async () => {
+        expect(registry.get('translation')).toBe(translationConfigType);
+        expect(registry.byPrefix(`Translation.${HEX}`)).toBe(translationConfigType);
+        expect(registry.byPrefixIgnoringCase(`translation.${HEX}`)).toBe(translationConfigType);
+        expect(registry.operationFor('ensureTranslation')).toEqual({ descriptor: translationConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeTranslation')).toEqual({ descriptor: translationConfigType, verb: 'remove' });
+        expect(translationConfigType).toMatchObject({
+            type: 'translation', prefix: 'Translation', linkable: false, cache: true, capture: { order: 140 }, resolverNoun: 'translation',
+            lifecycle: { slot: 'translation' },
+            persistence: { kind: 'migration', identity: ['language'], writeIdentifiers: ['language', 'type'], keys: [{ key: 'strings' }], remove: 'soft', changeKind: 'keys' },
+        });
+        expect(await translationConfigType.schema()).toBe(TranslationSchema);
+        // Named by its language, filed at its bundle's root.
+        expect(registry.nameParamOf('translation')).toBe('language');
+        expect(registry.isNamedGlobally('translation')).toBe(false);
+        expect(createdFilePath(translationConfigType, { bundle: 'safety', language: 'de' })).toBe('safety/translation.safety.de.yml');
+        // Not resolvable: a hid is never asked for, and its slot reloads through the service, not a legacy step.
+        expect(registry.linkableOf(`Translation.${HEX}`)).toBe(false);
+        expect(registry.cacheOf(`Translation.${HEX}`)).toBe(true);
+        expect(await registry.resolve(`Translation.${HEX}`)).toBeUndefined();
+        expect(await (await registry.runtimeOf('translation')).getById(`Translation.${HEX}`)).toBeUndefined();
+        const reload = jest.spyOn(TranslationService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            const legacyTranslations = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'translations' ? legacyTranslations : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'translations')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyTranslations).not.toHaveBeenCalled();
+        } finally {
             reload.mockRestore();
         }
     });

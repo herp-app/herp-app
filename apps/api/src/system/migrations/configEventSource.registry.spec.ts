@@ -12,8 +12,9 @@ import { configEvents } from './configEventSource.js';
  * every migration type registered as its CONFIG_TYPES row states it, every operation announces what
  * it announced before; probes named otherwise show that the registry is asked, ahead of the legacy
  * table, and that a field inside an entity, a bundle and a rename keep their own naming; the built-in
- * counter (Q3, BQ3), which no legacy table knows, by its name. Probes are registered inside a test and
- * removed again with `resetForTests`.
+ * counter (Q3, BQ3), which no legacy table knows, by its name; the built-in translation by its
+ * language, as the legacy table names it with the registry emptied. Probes are registered inside a
+ * test and removed again with `resetForTests`.
  */
 
 const operation = (action: string, params: Record<string, unknown>): IMigrationOperation => ({ action, params } as IMigrationOperation);
@@ -50,16 +51,24 @@ describe('configEvents asks ConfigTypeRegistry first (B2c)', () => {
 
     it('every migration type registered as its row states it: every operation announces the same events', () => {
         const operations = ACTIONS.flatMap((action) => PARAMS.map((params) => operation(action, params)));
+        registry.resetForTests([]);
         const unregistered = operations.map((op) => configEvents(op));
         expect(unregistered.filter((events) => events.length > 0).length).toBeGreaterThan(operations.length / 2);
 
         registry.resetForTests(everyRowProbe());
+        expect(operations.map((op) => configEvents(op))).toEqual(unregistered);
+
+        // The built-in types say the same.
+        registry.resetForTests();
         expect(operations.map((op) => configEvents(op))).toEqual(unregistered);
     });
 
 
     it('a registered type is named by its descriptor, ahead of the legacy table', () => {
         const ensure = operation('ensureTranslation', { bundle: 'his', language: 'de', name: 'strings' });
+        // The built-in translation by its language, and the legacy table the same with the registry emptied.
+        expect(sourcesOf(ensure)).toEqual([['translation', 'his', 'de']]);
+        registry.resetForTests([]);
         expect(sourcesOf(ensure)).toEqual([['translation', 'his', 'de']]);
 
         registry.resetForTests([rowProbe('translation', 'name')]);
