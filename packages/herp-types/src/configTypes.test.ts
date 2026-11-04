@@ -7,7 +7,7 @@ import type { MigrationAction } from './IMigration.js';
 
 /**
  * @file Covers the config type table: unique types and prefixes, `type` as the lower camel case of
- * the prefix, the capture order captureBundle emits the document types in, the folders, paths and
+ * the prefix, the capture order bundleToEnsureOperations emits the document types in, the folders, paths and
  * flags it states — and, at compile time (`tsc -p tsconfig.test.json`), that the `MigrationAction`
  * derived from it is exactly the literal union IMigration.ts spelled out before, plus the counter
  * pair. AppInstance and AppSettings are resolvable by server code only and are never captured.
@@ -50,7 +50,7 @@ const derivedIsLiteral: Equals<MigrationAction, LiteralMigrationAction> = true;
 // The counter row says migration: true, so its pair is a config migration action.
 const counterAction: ConfigMigrationAction = 'ensureCounter';
 
-/** The document types in the order a capture emits them (captureBundle, by the rows' capture order). */
+/** The document types in the order a capture emits them (bundleToEnsureOperations, by the rows' capture order). */
 const CAPTURE_DOC_TYPE_ORDER = [
     'fieldWidgetType', 'layout', 'layoutEmbedded', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget',
     'assetType', 'timeline', 'workflow', 'counter', 'translation',
@@ -76,7 +76,7 @@ describe('CONFIG_TYPES', () => {
         }
     });
 
-    it('captures the migrated types — bundle, entity and field by steps of their own, the others in captureBundle\'s order', () => {
+    it('captures the migrated types — bundle, entity and field by steps of their own, the others in bundleToEnsureOperations\'s order', () => {
         for (const row of CONFIG_TYPES) {
             const captured = row.capture === 'special' || typeof row.capture === 'object';
             assert.equal(captured, row.migration, row.type);

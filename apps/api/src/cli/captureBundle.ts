@@ -2,7 +2,7 @@ import * as Fs from 'fs';
 import * as yaml from 'js-yaml';
 import { bootstrapSystem } from '../bootstrap.js';
 import ConfigurationDAO from '../system/configurations/ConfigurationDAO.js';
-import { captureBundle } from '../system/migrations/captureBundle.js';
+import { bundleToEnsureOperations } from '../system/migrations/bundleToEnsureOperations.js';
 import { consoleLog, consoleError } from '../system/utils/helper.js';
 
 /**
@@ -52,7 +52,7 @@ async function main(): Promise<void> {
     const bundleHid = String(bundleConfig._hid);
     const configObjects = [bundleConfig, ...all.filter((config) => String(config.bundle) === bundleHid)];
 
-    const operations = captureBundle(configObjects, bundleName, bundleHid);
+    const operations = bundleToEnsureOperations(configObjects, bundleName, bundleHid);
     const output = yaml.dump({
         bundle: bundleName,
         label: args.label ?? `Capture of ${bundleName}`,

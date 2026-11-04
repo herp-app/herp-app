@@ -6,10 +6,10 @@ import type { IMigrationOperation, IValues } from 'herp-types';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
 import MigrationExecutor from './MigrationExecutor.js';
 import MigrationTracker from './MigrationTracker.js';
-import { captureBundle } from './captureBundle.js';
+import { bundleToEnsureOperations } from './bundleToEnsureOperations.js';
 
 /**
- * @file Spec of captureBundle: round-trips (the captured operations applied through MigrationExecutor
+ * @file Spec of bundleToEnsureOperations: round-trips (the captured operations applied through MigrationExecutor
  * and a ConfigMigrationAdapter, as an installation applies them), emit order, docks that never delete
  * foreign fields, the fail-loud rule for unmapped types and the types a capture skips.
  */
@@ -75,7 +75,7 @@ async function applyOps(tmpDir: string, ops: Array<IMigrationOperation>) {
 }
 
 
-describe('captureBundle', () => {
+describe('bundleToEnsureOperations', () => {
     let tmpDir: string;
 
     beforeEach(async () => {
@@ -88,7 +88,7 @@ describe('captureBundle', () => {
 
 
     it('round-trips a bundle: applying captured ops reproduces entities, fields, docks and docs', async () => {
-        const ops = captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID);
+        const ops = bundleToEnsureOperations(sourceConfigs(), 'testbundle', BUNDLE_HID);
         await applyOps(tmpDir, ops);
 
         // entity + its fields map, rebuilt via ensureFieldInEntity (order-independent contents)
@@ -129,7 +129,7 @@ describe('captureBundle', () => {
             },
         ];
 
-        const ops = captureBundle(configs, 'testbundle', BUNDLE_HID);
+        const ops = bundleToEnsureOperations(configs, 'testbundle', BUNDLE_HID);
         expect(ops.some((o) => o.action === 'ensureLayoutEmbedded')).toBe(true);
 
         await applyOps(tmpDir, ops);
@@ -163,11 +163,11 @@ describe('captureBundle', () => {
             },
         ];
 
-        const actions = captureBundle(configs, 'testbundle', BUNDLE_HID).map((o) => o.action);
+        const actions = bundleToEnsureOperations(configs, 'testbundle', BUNDLE_HID).map((o) => o.action);
         expect(actions.indexOf('ensureFieldWidgetType')).toBeGreaterThan(-1);
         expect(actions.indexOf('ensureFieldWidgetType')).toBeLessThan(actions.indexOf('ensureFieldWidget'));
 
-        await applyOps(tmpDir, captureBundle(configs, 'testbundle', BUNDLE_HID));
+        await applyOps(tmpDir, bundleToEnsureOperations(configs, 'testbundle', BUNDLE_HID));
 
         const file = findYaml(tmpDir, 'priceInput.fieldWidgetType.yml');
         expect(file).toMatch(/[/\\]fieldWidgetTypes[/\\]/);
@@ -184,7 +184,7 @@ describe('captureBundle', () => {
             ...sourceConfigs(),
             { _hid: 'Unmapped.a00000000000000000000001', type: 'unmappedType', bundle: BUNDLE_HID, name: 'x', label: 'X' },
         ];
-        expect(() => captureBundle(configs, 'testbundle', BUNDLE_HID)).toThrow(/no emit mapping/);
+        expect(() => bundleToEnsureOperations(configs, 'testbundle', BUNDLE_HID)).toThrow(/no emit mapping/);
     });
 
 
@@ -198,13 +198,13 @@ describe('captureBundle', () => {
             { type: 'appInstance', bundle: BUNDLE_HID, name: 'shipping', host: 'localhost' },
             { type: 'appSettings', bundle: BUNDLE_HID, name: 'shipping', app: 'App.a00000000000000000000001', values: { url: 'x' } },
         ];
-        const operations = captureBundle(configs, 'testbundle', BUNDLE_HID);
-        expect(operations).toEqual(captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID));
+        const operations = bundleToEnsureOperations(configs, 'testbundle', BUNDLE_HID);
+        expect(operations).toEqual(bundleToEnsureOperations(sourceConfigs(), 'testbundle', BUNDLE_HID));
     });
 
 
     it('emits ops in dependency order: bundle < entities < fields < docks < doc types', async () => {
-        const actions: Array<string> = captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID).map((o) => o.action);
+        const actions: Array<string> = bundleToEnsureOperations(sourceConfigs(), 'testbundle', BUNDLE_HID).map((o) => o.action);
         const first = (a: string) => actions.indexOf(a);
         expect(first('ensureBundle')).toBeLessThan(first('ensureEntity'));
         expect(first('ensureEntity')).toBeLessThan(first('ensureField'));
@@ -227,7 +227,7 @@ describe('captureBundle', () => {
             _hid: ADMIN_HID, type: 'field', bundle: BUNDLE_HID, name: 'adminNote', fieldType: 'string', label: 'Admin Note',
         });
 
-        await applyOps(tmpDir, captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID));
+        await applyOps(tmpDir, bundleToEnsureOperations(sourceConfigs(), 'testbundle', BUNDLE_HID));
 
         // Admin field survives AND the app's fields were added alongside it.
         const parcel = readConfig(tmpDir, 'parcel.entity.yml');

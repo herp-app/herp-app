@@ -4,12 +4,12 @@ import { rowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType, type ConfigLifecycle, type IConfigTypeDescriptor } from '../configTypes/defineConfigType.js';
 import { BUILT_IN_CONFIG_TYPES } from '../configTypes/builtInConfigTypes.js';
-import { captureBundle } from './captureBundle.js';
+import { bundleToEnsureOperations } from './bundleToEnsureOperations.js';
 import { configEvents } from './configEventSource.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 
 /**
- * @file captureBundle takes what it emits and what it skips from ConfigTypeRegistry alone: a type is
+ * @file bundleToEnsureOperations takes what it emits and what it skips from ConfigTypeRegistry alone: a type is
  * emitted at its descriptor's capture order — the built-in Counter between workflow and
  * translation, announced like any document, and failing loud without its descriptor; a type moved
  * to another position; a type its descriptor says a capture never ships, or has no mapping for, of
@@ -39,7 +39,7 @@ const GIZMO_INFO: IConfigTypeInfo = {
 
 /** The bundle with a view, a menu, a workflow and a translation, and `extra` after them. */
 const documents = (...extra: Array<Config>): Array<Config> => [BUNDLE, VIEW, MENU, WORKFLOW, TRANSLATION, ...extra];
-const capture = (configs: Array<Config>): Array<IMigrationOperation> => captureBundle(configs, SAFETY_BUNDLE, B);
+const capture = (configs: Array<Config>): Array<IMigrationOperation> => bundleToEnsureOperations(configs, SAFETY_BUNDLE, B);
 const actionsOf = (configs: Array<Config>): Array<string> => capture(configs).map((operation) => operation.action);
 
 /** The built-in types with each probe in place of the built-in of its type, or after them for a type of no row. */
@@ -62,7 +62,7 @@ function daoProbe(info: IConfigTypeInfo, lifecycle: ConfigLifecycle = { owner: '
 }
 
 
-describe('captureBundle takes what it emits and skips from ConfigTypeRegistry', () => {
+describe('bundleToEnsureOperations takes what it emits and skips from ConfigTypeRegistry', () => {
     const registry = ConfigTypeRegistry.getInstance();
 
     afterEach(() => {
@@ -72,7 +72,7 @@ describe('captureBundle takes what it emits and skips from ConfigTypeRegistry', 
 
     it('the built-in counter is captured at its order, between workflow and translation, and announced like any document', () => {
         // Without its descriptor a counter fails loud.
-        const unmapped = `captureBundle: config type "counter" (${String(COUNTER._hid)}) has no emit mapping`;
+        const unmapped = `bundleToEnsureOperations: config type "counter" (${String(COUNTER._hid)}) has no emit mapping`;
         const withoutCounter = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== counterConfigType);
         registry.resetForTests(withoutCounter);
         expect(() => capture(documents(COUNTER))).toThrow(unmapped);
@@ -122,17 +122,17 @@ describe('captureBundle takes what it emits and skips from ConfigTypeRegistry', 
 
     it('a type its descriptor maps nowhere fails loud', () => {
         registry.resetForTests(builtInsWith(rowProbe('view', 'name', { capture: 'unmapped' })));
-        expect(() => capture(documents())).toThrow(`captureBundle: config type "view" (${String(VIEW._hid)}) has no emit mapping`);
+        expect(() => capture(documents())).toThrow(`bundleToEnsureOperations: config type "view" (${String(VIEW._hid)}) has no emit mapping`);
     });
 
     // The capture's own steps emit bundle, entity and field: each counts as emitted only while its
     // descriptor says 'special', and a descriptor saying so of a type no step emits gains no step.
     it('a type the capture\'s own steps emit needs its special descriptor, and no other type becomes one', () => {
         registry.resetForTests(BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor.type !== 'bundle'));
-        expect(() => capture(documents())).toThrow(`captureBundle: config type "bundle" (${String(B)}) has no emit mapping`);
+        expect(() => capture(documents())).toThrow(`bundleToEnsureOperations: config type "bundle" (${String(B)}) has no emit mapping`);
 
         registry.resetForTests(builtInsWith(rowProbe('view', 'name', { capture: 'special' })));
-        expect(() => capture(documents())).toThrow(`captureBundle: config type "view" (${String(VIEW._hid)}) has no emit mapping`);
+        expect(() => capture(documents())).toThrow(`bundleToEnsureOperations: config type "view" (${String(VIEW._hid)}) has no emit mapping`);
     });
 
 
@@ -143,7 +143,7 @@ describe('captureBundle takes what it emits and skips from ConfigTypeRegistry', 
         expect(capture(documents(APP))).toEqual(capture(documents()));
 
         registry.resetForTests(builtInsWith(daoProbe({ ...configTypeInfo('app'), capture: 'unmapped' }, { slot: 'app' })));
-        expect(() => capture(documents(APP))).toThrow(`captureBundle: config type "app" (${String(APP._hid)}) has no emit mapping`);
+        expect(() => capture(documents(APP))).toThrow(`bundleToEnsureOperations: config type "app" (${String(APP._hid)}) has no emit mapping`);
     });
 
 
@@ -156,6 +156,6 @@ describe('captureBundle takes what it emits and skips from ConfigTypeRegistry', 
         expect(capture(documents(APP_INSTANCE, GIZMO))).toEqual(capture(documents()));
 
         registry.resetForTests(builtInsWith(daoProbe({ ...GIZMO_INFO, capture: 'unmapped' })));
-        expect(() => capture(documents(GIZMO))).toThrow(`captureBundle: config type "gizmo" (${String(GIZMO._hid)}) has no emit mapping`);
+        expect(() => capture(documents(GIZMO))).toThrow(`bundleToEnsureOperations: config type "gizmo" (${String(GIZMO._hid)}) has no emit mapping`);
     });
 });

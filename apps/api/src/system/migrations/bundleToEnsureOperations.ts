@@ -37,7 +37,7 @@ const NEVER_CAPTURED_KEYS = new Set<string>(['type', '_sourcePath']);
  * ones, remap the stored bundle HID to the bundle NAME the writers expect, and pass the hid as
  * `bundleHid` so the generic writers skip the lookup.
  */
-function toParams(config: ConfigObject, bundleName: string, bundleHid: string, omitKeys: Array<string>): IMigrationOperationParams {
+function storedConfigToParams(config: ConfigObject, bundleName: string, bundleHid: string, omitKeys: Array<string>): IMigrationOperationParams {
     const params: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(config)) {
         if (NEVER_CAPTURED_KEYS.has(key) || omitKeys.includes(key)) {
@@ -70,7 +70,7 @@ function toParams(config: ConfigObject, bundleName: string, bundleHid: string, o
  * @param bundleName    the bundle NAME (op params + folder layout use the name)
  * @param bundleHid     the bundle hid (kept as the on-disk `bundle` key)
  */
-export function captureBundle(configObjects: Array<ConfigObject>, bundleName: string, bundleHid: string): Array<IMigrationOperation> {
+export function bundleToEnsureOperations(configObjects: Array<ConfigObject>, bundleName: string, bundleHid: string): Array<IMigrationOperation> {
     const ops: Array<IMigrationOperation> = [];
     const byType = (type: string): Array<ConfigObject> => configObjects.filter((config) => config.type === type);
     const registry = ConfigTypeRegistry.getInstance();
@@ -90,7 +90,7 @@ export function captureBundle(configObjects: Array<ConfigObject>, bundleName: st
         const type = String(config.type);
         if (!EMITTED_TYPES.has(type) && !skipped.has(type)) {
             throw new Error(
-                `captureBundle: config type "${type}" (${String(config._hid)}) has no emit mapping — it `
+                `bundleToEnsureOperations: config type "${type}" (${String(config._hid)}) has no emit mapping — it `
                 + `would be silently dropped. Give its CONFIG_TYPES row a capture position, or capture 'never' `
                 + `if a bundle capture should never ship it, and register its descriptor in BUILT_IN_CONFIG_TYPES.`,
             );
@@ -101,18 +101,18 @@ export function captureBundle(configObjects: Array<ConfigObject>, bundleName: st
     const bundleConfig = configObjects.find((config) => config.type === 'bundle' && String(config._hid) === bundleHid)
         ?? configObjects.find((config) => config.type === 'bundle');
     if (bundleConfig) {
-        ops.push({ action: 'ensureBundle', params: toParams(bundleConfig, bundleName, bundleHid, ['bundle']) });
+        ops.push({ action: 'ensureBundle', params: storedConfigToParams(bundleConfig, bundleName, bundleHid, ['bundle']) });
     }
 
     // 2. entities (without their fields map — the docks below rebuild it additively)
     const entities = byType('entity');
     for (const entity of entities) {
-        ops.push({ action: 'ensureEntity', params: toParams(entity, bundleName, bundleHid, ['fields', 'bundle']) });
+        ops.push({ action: 'ensureEntity', params: storedConfigToParams(entity, bundleName, bundleHid, ['fields', 'bundle']) });
     }
 
     // 3. fields — standalone, creating the field files
     for (const field of byType('field')) {
-        ops.push({ action: 'ensureField', params: toParams(field, bundleName, bundleHid, ['bundle']) });
+        ops.push({ action: 'ensureField', params: storedConfigToParams(field, bundleName, bundleHid, ['bundle']) });
     }
 
     // 4. dock each field into its entity/entities by hid (additive, preserves foreign fields)
@@ -132,7 +132,7 @@ export function captureBundle(configObjects: Array<ConfigObject>, bundleName: st
     // 5. document types, in dependency-friendly order (their descriptors' positions)
     for (const { type, action } of docTypes) {
         for (const config of byType(type)) {
-            ops.push({ action, params: toParams(config, bundleName, bundleHid, ['bundle']) });
+            ops.push({ action, params: storedConfigToParams(config, bundleName, bundleHid, ['bundle']) });
         }
     }
 

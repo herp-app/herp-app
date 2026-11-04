@@ -1,4 +1,4 @@
-# Golden: captureBundle of the fixture bundle, applied operation by operation to an empty
+# Golden: bundleToEnsureOperations of the fixture bundle, applied operation by operation to an empty
 # configuration folder through MigrationExecutor → ConfigMigrationAdapter (the create path of
 # every writer). Results first, then every file written, verbatim between ~~~ fences.
 

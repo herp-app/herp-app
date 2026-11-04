@@ -5,10 +5,15 @@ import { consoleError } from '../../utils/helper.js';
 import { appConfigurationGroups, type ServiceConfiguration } from './appConfigurationGroups.js';
 
 /**
+ * @file Applies the bundle configurations an app ships in its install manifest. Each bundle group
+ * runs as ensure operations, one group after the other.
+ */
+
+/**
  * Apply the bundle configuration an app ships in its install manifest.
  *
  * The app delivers plain config objects — its current state — and the core derives the
- * `ensure*` operations from them here, via the same {@link captureBundle} that backs the capture
+ * `ensure*` operations from them here, via the same {@link bundleToEnsureOperations} that backs the capture
  * CLI. That keeps an app free of generated operation lists: it maintains readable config ymls,
  * and sequencing, `_mid` and change detection stay where they belong, with the core.
  *

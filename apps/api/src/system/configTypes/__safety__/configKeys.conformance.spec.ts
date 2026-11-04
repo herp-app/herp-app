@@ -1132,7 +1132,7 @@ const SOURCE_DIR = Path.join(SPEC_DIR, '../../..');
  * buildFieldMigrationOps, is counted wherever it lives.
  */
 const NOT_DESIGNER_SOURCES = [
-    'system/migrations/ConfigMigrationAdapter.ts', 'system/migrations/MongoMigrationAdapter.ts', 'system/migrations/captureBundle.ts',
+    'system/migrations/ConfigMigrationAdapter.ts', 'system/migrations/MongoMigrationAdapter.ts', 'system/migrations/bundleToEnsureOperations.ts',
     'system/migrations/configEventSource.ts', 'system/configTypes',
 ].map((path) => Path.join(SOURCE_DIR, path));
 

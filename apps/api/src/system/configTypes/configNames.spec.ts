@@ -37,7 +37,7 @@ import type { IFieldWidget } from '../fieldWidgets/FieldWidget.js';
 import type { IForm } from '../forms/Form.js';
 import type { ILayout } from '../layout/Layout.js';
 import type { IMenu } from '../menu/Menu.js';
-import { captureBundle } from '../migrations/captureBundle.js';
+import { bundleToEnsureOperations } from '../migrations/bundleToEnsureOperations.js';
 import ConfigMigrationAdapter from '../migrations/ConfigMigrationAdapter.js';
 import MigrationExecutor from '../migrations/MigrationExecutor.js';
 import MigrationService from '../migrations/MigrationService.js';
@@ -370,7 +370,7 @@ describe('a captured bundle refuses, when applied, a name that is no config name
     /** What applying each operation did: `<action> ok`, or `<action>` and the error. */
     async function applied(bundleName: string, name: string): Promise<Array<string>> {
         const outcomes: Array<string> = [];
-        for (const operation of captureBundle(documents(name), bundleName, SAFETY_BUNDLE_HID)) {
+        for (const operation of bundleToEnsureOperations(documents(name), bundleName, SAFETY_BUNDLE_HID)) {
             try {
                 await executor.applyOperations([operation]);
                 outcomes.push(`${operation.action} ok`);

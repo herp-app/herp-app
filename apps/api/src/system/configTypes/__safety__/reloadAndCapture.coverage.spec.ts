@@ -19,7 +19,7 @@ import ConfigurationReloadService from '../../configurations/ConfigurationReload
 import ConfigurationService from '../../configurations/ConfigurationService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
-import { captureBundle } from '../../migrations/captureBundle.js';
+import { bundleToEnsureOperations } from '../../migrations/bundleToEnsureOperations.js';
 import { configEvents, type IConfigEvent } from '../../migrations/configEventSource.js';
 import FieldService from '../../fields/FieldService.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
@@ -48,7 +48,7 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * in, read from its source, with the boot steps between them, and that the reload follows this
  * order. Three kinds are never reloaded. Lists are not, because a rebuild gives every list a new
  * hid. The app registry is not, on purpose. Counters are not, because CounterService reads them on
- * every call. It also pins which types captureBundle emits and in which order, which it skips (an
+ * every call. It also pins which types bundleToEnsureOperations emits and in which order, which it skips (an
  * app and the documents filed beside it) and which make it throw (a list). A capture never ships a
  * document's `_sourcePath`.
  * The capture of a bundle that holds every captured type is locked as a golden. So is the tree this
@@ -179,7 +179,7 @@ function bundleConfigs(): Array<IValues> {
     ];
 }
 
-/** The order captureBundle emits: bundle, entities, fields, docks, then the document types by position. */
+/** The order bundleToEnsureOperations emits: bundle, entities, fields, docks, then the document types by position. */
 const CAPTURED_ACTIONS: Array<MigrationAction> = [
     'ensureBundle', 'ensureEntity', 'ensureField', 'ensureField', 'ensureFieldInEntity', 'ensureFieldInEntity',
     'ensureFieldWidgetType', 'ensureLayout', 'ensureLayoutEmbedded', 'ensureView', 'ensureForm', 'ensureDisplay', 'ensureDashboard',
@@ -222,7 +222,7 @@ const CAPTURED_EVENTS: Array<IConfigEvent> = [
 
 /** The fixture bundle's capture applied operation by operation to an empty configuration folder, rendered. */
 async function renderCaptureReplay(): Promise<string> {
-    const operations: Array<IMigrationOperation> = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B);
+    const operations: Array<IMigrationOperation> = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B);
     const tree = await ConfigTree.create({}, false);
     try {
         const before = await tree.snapshot();
@@ -232,7 +232,7 @@ async function renderCaptureReplay(): Promise<string> {
         }
         const after = await tree.snapshot();
         return [
-            '# Golden: captureBundle of the fixture bundle, applied operation by operation to an empty',
+            '# Golden: bundleToEnsureOperations of the fixture bundle, applied operation by operation to an empty',
             '# configuration folder through MigrationExecutor → ConfigMigrationAdapter (the create path of',
             '# every writer). Results first, then every file written, verbatim between ~~~ fences.',
             '',
@@ -399,20 +399,20 @@ describe('reload and capture coverage per config type', () => {
 
         expect(calls).toEqual(expectedReloads());
         expect(runtimeOf.mock.calls.map(([type]) => type)).toEqual(['field', 'fieldWidgetType', 'fieldWidget', 'bundle', 'entity', 'menu', 'persona', 'timeline', 'workflow', 'translation', 'form', 'display', 'dashboard', 'assetType', 'layout', 'view']);
-        expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2));
+        expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B), null, 2));
     });
 
 
     // ── capture ───────────────────────────────────────────────────────
 
     it('captures every config type with a migration writer, in dependency order', () => {
-        const operations = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B);
+        const operations = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B);
         expect(operations.map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
     });
 
 
     it('the capture of a bundle holding every captured type is unchanged (golden)', () => {
-        const operations = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B);
+        const operations = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B);
         expectGolden(import.meta.url, 'capture.golden.json', JSON.stringify(operations, null, 2));
     });
 
@@ -423,7 +423,7 @@ describe('reload and capture coverage per config type', () => {
 
 
     it('a menu\'s prefill list travels with the capture and reaches the yml when the capture is applied', async () => {
-        const operation = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B).find(({ params }) => params._hid === MENU) as IMigrationOperation;
+        const operation = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B).find(({ params }) => params._hid === MENU) as IMigrationOperation;
         expect(operation.params.prefill).toEqual(PREFILL);
 
         const tree = await ConfigTree.create({}, false);
@@ -438,7 +438,7 @@ describe('reload and capture coverage per config type', () => {
 
 
     it('a persona\'s description travels with the capture and reaches the yml when the capture is applied', async () => {
-        const operation = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B).find(({ params }) => params._hid === fixtureHid('Persona', 'persona')) as IMigrationOperation;
+        const operation = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B).find(({ params }) => params._hid === fixtureHid('Persona', 'persona')) as IMigrationOperation;
         expect(operation.params.description).toBe('Ships');
 
         const tree = await ConfigTree.create({}, false);
@@ -456,9 +456,9 @@ describe('reload and capture coverage per config type', () => {
     // capture must not ship it on, for any type, because toParams is generic.
     it('never emits a _sourcePath a document carries', () => {
         const polluted = bundleConfigs().map((config) => ({ ...config, _sourcePath: '/elsewhere/migrations/0061__update-field-productcode.migration.yml' }));
-        const operations = captureBundle(polluted, SAFETY_BUNDLE, B);
+        const operations = bundleToEnsureOperations(polluted, SAFETY_BUNDLE, B);
         expect(operations.filter((operation) => '_sourcePath' in operation.params)).toEqual([]);
-        expect(operations).toEqual(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B));
+        expect(operations).toEqual(bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B));
     });
 
 
@@ -478,16 +478,16 @@ describe('reload and capture coverage per config type', () => {
             { _hid: fixtureHid('AppSettings', 'appSettings'), type: 'appSettings', bundle: B, name: 'safety.app', app: app._hid, values: { url: 'x' } },
         ];
 
-        expect(captureBundle([...bundleConfigs(), app, ...instances, ...settings], SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+        expect(bundleToEnsureOperations([...bundleConfigs(), app, ...instances, ...settings], SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
 
         // Without their descriptors all of them fail loud: nothing but a descriptor skips a type.
         const owners = new Set<string>(['app', 'appInstance', 'appSettings']);
         ConfigTypeRegistry.getInstance().resetForTests(BUILT_IN_CONFIG_TYPES.filter((descriptor) => !owners.has(descriptor.type)));
         try {
-            expect(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
+            expect(bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B).map((operation) => operation.action)).toEqual(CAPTURED_ACTIONS);
             for (const document of [app, ...instances, ...settings]) {
-                expect(() => captureBundle([...bundleConfigs(), document], SAFETY_BUNDLE, B))
-                    .toThrow(`captureBundle: config type "${document.type}" (${String(document._hid)}) has no emit mapping`);
+                expect(() => bundleToEnsureOperations([...bundleConfigs(), document], SAFETY_BUNDLE, B))
+                    .toThrow(`bundleToEnsureOperations: config type "${document.type}" (${String(document._hid)}) has no emit mapping`);
             }
         } finally {
             ConfigTypeRegistry.getInstance().resetForTests();
@@ -502,8 +502,8 @@ describe('reload and capture coverage per config type', () => {
         { type: 'gizmo', hid: 'Gizmo.6ae0c0581091ca8648c09940', gap: 'an unknown type fails loud' },
     ])('a $type document makes the capture throw ($gap)', ({ type, hid }) => {
         const document = { _hid: hid, type, bundle: B, name: 'probe', label: 'Probe' };
-        expect(() => captureBundle([...bundleConfigs(), document], SAFETY_BUNDLE, B))
-            .toThrow(`captureBundle: config type "${type}" (${hid}) has no emit mapping`);
+        expect(() => bundleToEnsureOperations([...bundleConfigs(), document], SAFETY_BUNDLE, B))
+            .toThrow(`bundleToEnsureOperations: config type "${type}" (${hid}) has no emit mapping`);
     });
 
 
@@ -512,7 +512,7 @@ describe('reload and capture coverage per config type', () => {
     // workflows, and the create path files it where the counter ymls are filed.
     it('a counter document is captured right after the workflows and written to <bundle>/counters/', async () => {
         const counter = { _hid: counterHid, type: 'counter', bundle: B, name: 'parcelNumber', label: 'Parcel number', period: 'year', start: 1000, kind: 'serial' };
-        const operations = captureBundle([...bundleConfigs(), counter], SAFETY_BUNDLE, B);
+        const operations = bundleToEnsureOperations([...bundleConfigs(), counter], SAFETY_BUNDLE, B);
         const translation = CAPTURED_ACTIONS.indexOf('ensureTranslation');
         expect(operations.map((operation) => operation.action)).toEqual([
             ...CAPTURED_ACTIONS.slice(0, translation), 'ensureCounter', ...CAPTURED_ACTIONS.slice(translation),
@@ -521,7 +521,7 @@ describe('reload and capture coverage per config type', () => {
         expect(ensureCounter.params).toStrictEqual({
             _hid: counterHid, name: 'parcelNumber', label: 'Parcel number', period: 'year', start: 1000, kind: 'serial', bundle: SAFETY_BUNDLE, bundleHid: B,
         });
-        expect(operations.filter((operation) => operation !== ensureCounter)).toEqual(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B));
+        expect(operations.filter((operation) => operation !== ensureCounter)).toEqual(bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B));
 
         const tree = await ConfigTree.create();
         try {
@@ -538,15 +538,15 @@ describe('reload and capture coverage per config type', () => {
         // Without its descriptor a counter fails loud.
         ConfigTypeRegistry.getInstance().resetForTests(BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== counterConfigType));
         try {
-            expect(() => captureBundle([...bundleConfigs(), counter], SAFETY_BUNDLE, B))
-                .toThrow(`captureBundle: config type "counter" (${counterHid}) has no emit mapping`);
+            expect(() => bundleToEnsureOperations([...bundleConfigs(), counter], SAFETY_BUNDLE, B))
+                .toThrow(`bundleToEnsureOperations: config type "counter" (${counterHid}) has no emit mapping`);
         } finally {
             ConfigTypeRegistry.getInstance().resetForTests();
         }
     });
 
 
-    // captureBundle takes the document types from ConfigTypeRegistry — a type is emitted at its
+    // bundleToEnsureOperations takes the document types from ConfigTypeRegistry — a type is emitted at its
     // descriptor's capture order (the number its CONFIG_TYPES row states), and the config events name
     // its documents by its descriptor's identity. Restated as their rows say, the types must leave the
     // capture and the tree it writes as they are, and announce the events pinned above.
@@ -560,7 +560,7 @@ describe('reload and capture coverage per config type', () => {
 
         /** The capture of the fixture bundle, and the config events its operations announce. */
         function captureWithEvents(): { operations: Array<IMigrationOperation>; events: Array<IConfigEvent> } {
-            const operations = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B);
+            const operations = bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B);
             return { operations, events: operations.flatMap((operation) => configEvents(operation)) };
         }
 
@@ -584,7 +584,7 @@ describe('reload and capture coverage per config type', () => {
         it.each(MIGRATION_TYPES)('%s restated as its row, in place of its built-in: the same operations (golden)', (type) => {
             registry.resetForTests(BUILT_IN_CONFIG_TYPES.map((descriptor) => (descriptor.type === type ? rowProbe(type) : descriptor)));
             expect(registry.get(type)).not.toBe(BUILT_IN_CONFIG_TYPES.find((descriptor) => descriptor.type === type));
-            expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(captureBundle(bundleConfigs(), SAFETY_BUNDLE, B), null, 2));
+            expectSameAsGolden(import.meta.url, 'capture.golden.json', JSON.stringify(bundleToEnsureOperations(bundleConfigs(), SAFETY_BUNDLE, B), null, 2));
         });
 
 
@@ -596,7 +596,7 @@ describe('reload and capture coverage per config type', () => {
             ];
             const outcome = (documents: Array<IValues>): string => {
                 try {
-                    return JSON.stringify(captureBundle([...bundleConfigs(), ...documents], SAFETY_BUNDLE, B));
+                    return JSON.stringify(bundleToEnsureOperations([...bundleConfigs(), ...documents], SAFETY_BUNDLE, B));
                 } catch (error) {
                     return `error: ${error instanceof Error ? error.message : String(error)}`;
                 }
