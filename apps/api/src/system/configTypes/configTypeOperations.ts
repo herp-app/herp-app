@@ -46,6 +46,11 @@ function folderOf(descriptor: IConfigTypeDescriptor): string {
     return 'bundle' in descriptor.info.folder ? descriptor.info.folder.bundle : '';
 }
 
+/** The folder a create makes, relative to the configuration root: `<bundle>/<row folder>`. */
+function createdDirectory(descriptor: IConfigTypeDescriptor, params: IMigrationOperationParams): string {
+    return Path.join(params.bundle as string, folderOf(descriptor));
+}
+
 /**
  * The file a create writes, relative to the configuration root: `<bundle>/<row folder>/<file name>.yml`
  * (default file name `<name>.<type>`) — also what a message names when it asks for such a document.
@@ -53,7 +58,7 @@ function folderOf(descriptor: IConfigTypeDescriptor): string {
 export function createdFilePath(descriptor: IConfigTypeDescriptor, params: IMigrationOperationParams): string {
     const persistence = migrationPersistenceOf(descriptor);
     const fileName = persistence.fileName?.(params) ?? `${params.name}.${descriptor.type}`;
-    return Path.join(params.bundle as string, folderOf(descriptor), `${fileName}.yml`);
+    return Path.join(createdDirectory(descriptor, params), `${fileName}.yml`);
 }
 
 
@@ -103,7 +108,7 @@ export async function ensureConfig(ctx: ConfigOperationContext, descriptor: ICon
             data[key] = params[key];
         }
     }
-    await store.create(createdFilePath(descriptor, params), data);
+    await store.create(createdDirectory(descriptor, params), createdFilePath(descriptor, params), data);
     consoleLog(`Created ${descriptor.noun} "${name}" in bundle "${bundle}"`);
 }
 

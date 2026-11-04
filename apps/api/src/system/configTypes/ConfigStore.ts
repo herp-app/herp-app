@@ -31,12 +31,12 @@ export class FileConfigStore {
 
     /**
      * A new file at `relativePath` below the tree, holding only `data`: a raw overwrite (`mkdir -p`
-     * and a js-yaml dump), so a same-named file holding other documents is replaced (D5 quirk).
+     * of the type's own `directory` and a js-yaml dump), so a same-named file holding other documents
+     * is replaced and a name holding a path separator finds no folder and fails (D5 quirks).
      */
-    public async create(relativePath: string, data: ConfigDocument): Promise<void> {
-        const filePath = Path.join(this._ctx.configurationsPath, relativePath);
-        await Fs.promises.mkdir(Path.dirname(filePath), { recursive: true });
-        await Fs.promises.writeFile(filePath, yaml.dump(data));
+    public async create(directory: string, relativePath: string, data: ConfigDocument): Promise<void> {
+        await Fs.promises.mkdir(Path.join(this._ctx.configurationsPath, directory), { recursive: true });
+        await Fs.promises.writeFile(Path.join(this._ctx.configurationsPath, relativePath), yaml.dump(data));
     }
 
     /**

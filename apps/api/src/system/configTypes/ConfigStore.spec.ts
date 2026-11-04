@@ -35,11 +35,16 @@ describe('FileConfigStore', () => {
     it('creates a file by overwriting whatever was there, and finds a soft-deleted document', async () => {
         await Fs.promises.mkdir(Path.join(root, 'b', 'views'), { recursive: true });
         await Fs.promises.writeFile(Path.join(root, 'b', 'views', 'list.view.yml'), '# old\nname: other\n---\nname: third\n');
-        await store.create('b/views/list.view.yml', { _hid: VIEW, type: 'view', bundle: BUNDLE, name: 'list', deleted: true });
+        await store.create('b/views', 'b/views/list.view.yml', { _hid: VIEW, type: 'view', bundle: BUNDLE, name: 'list', deleted: true });
         expect(await Fs.promises.readFile(Path.join(root, 'b', 'views', 'list.view.yml'), 'utf-8'))
             .toBe(`_hid: ${VIEW}\ntype: view\nbundle: ${BUNDLE}\nname: list\ndeleted: true\n`);
         expect((await store.find({ type: 'view', name: 'list', bundle: BUNDLE }))?.data._hid).toBe(VIEW);
         expect(await store.find({ type: 'view', name: 'other' })).toBeNull();
+    });
+
+    it('makes only the type\'s own folder: a file below it fails and leaves nothing behind', async () => {
+        await expect(store.create('b/views', 'b/views/sub/list.view.yml', { type: 'view', name: 'sub/list' })).rejects.toThrow('ENOENT');
+        expect(await Fs.promises.readdir(Path.join(root, 'b', 'views'))).toEqual([]);
     });
 
     it('writes a document back in place, keeping the other documents of its file (each led by a separator)', async () => {

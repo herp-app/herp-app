@@ -280,6 +280,7 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
                 ['delivered soft-deleted document over a live one', { ...bundle, [ownFile(c)]: yaml.dump(stored(c, c.full)) }, ensureSteps({ ...full, deleted: true })],
                 ['live delivery over a soft-deleted one', { ...bundle, [ownFile(c)]: yaml.dump(stored(c, { ...c.full, deleted: true })) }, ensureSteps({ ...full, deleted: false })],
                 ['create without hid and label, the bundle looked up by name', bundle, ensureSteps({ name: 'probe', bundle: SAFETY_BUNDLE })],
+                ['create under a name holding a path separator', bundle, ensureSteps({ ...IDENTITY, name: 'sub/probe' })],
                 ['create with an empty hid (a new one is generated)', bundle, ensureSteps({ ...IDENTITY, _hid: '' })],
                 ['create with a null hid (a new one is generated)', bundle, ensureSteps({ ...IDENTITY, _hid: null })],
                 ['an empty bundle hid is taken as delivered', { ...bundle, [ownFile(c)]: yaml.dump(stored(c, {})) }, ensureSteps({ ...IDENTITY, bundleHid: '', label: 'x' })],
