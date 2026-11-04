@@ -58,8 +58,8 @@ export const CONFIG_TYPES = [
     { type: 'menu', prefix: 'Menu', folder: { bundle: 'menus' }, restPath: '/menus', migration: true, linkable: true, capture: { order: 80 }, liveRefresh: [] },
     { type: 'persona', prefix: 'Persona', folder: { bundle: 'personas' }, restPath: '/personas', migration: true, linkable: true, capture: { order: 90 }, liveRefresh: ['/personas'] },
     { type: 'layout', prefix: 'Layout', folder: { bundle: 'layouts' }, restPath: '/layouts', migration: true, linkable: true, capture: { order: 20 }, liveRefresh: ['/layouts'] },
-    // Filed with the layouts; its own config event refetches nothing — the web matches the
-    // `['layout']` subscription element by element, not as a prefix of `layoutEmbedded` (G13).
+    // Filed with the layouts; its own config event refetches nothing — the web looks an event's source
+    // up by its exact type, not as a prefix of `layout`, and this row lists no collection (G13).
     { type: 'layoutEmbedded', prefix: 'LayoutEmbedded', folder: { bundle: 'layouts' }, restPath: '/layouts/embedded', migration: true, linkable: true, capture: { order: 30 }, liveRefresh: [] },
     { type: 'form', prefix: 'Form', folder: { bundle: 'forms' }, restPath: '/forms', migration: true, linkable: true, capture: { order: 50 }, liveRefresh: ['/forms'] },
     { type: 'view', prefix: 'View', folder: { bundle: 'views' }, restPath: '/views', migration: true, linkable: true, capture: { order: 40 }, liveRefresh: ['/views'] },
