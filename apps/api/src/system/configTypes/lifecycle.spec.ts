@@ -6,7 +6,9 @@ import { CONFIG_TYPES } from 'herp-types';
 import type { ConfigTypeName } from 'herp-types';
 import ConfigurationReloadService from '../configurations/ConfigurationReloadService.js';
 import ConfigurationService from '../configurations/ConfigurationService.js';
-import { layoutEmbeddedDescriptor, timelineDescriptor, workflowDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { layoutEmbeddedConfigType } from '../layout/embedded/layoutEmbedded.configType.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
+import { workflowConfigType } from '../workflows/workflow.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './defineConfigType.js';
@@ -213,7 +215,7 @@ describe('lifecycle slots: the boot and reload order', () => {
 
         it('a registered type\'s slot reloads through its runtime, at the slot\'s place and under its name', async () => {
             const calls: Array<string> = [];
-            registry.resetForTests([withReload(timelineDescriptor, calls), withReload(workflowDescriptor, calls)]);
+            registry.resetForTests([withReload(timelineConfigType, calls), withReload(workflowConfigType, calls)]);
 
             const plan = registry.reloadPlan(recordingSteps(TODAY_RELOAD, calls));
             expect(plan.map((step) => step.name)).toEqual(TODAY_RELOAD);
@@ -226,7 +228,7 @@ describe('lifecycle slots: the boot and reload order', () => {
 
         it('a registered type is reloaded through its runtime even when no handed step names its slot', async () => {
             const calls: Array<string> = [];
-            registry.resetForTests([withReload(timelineDescriptor, calls)]);
+            registry.resetForTests([withReload(timelineConfigType, calls)]);
 
             const plan = registry.reloadPlan(recordingSteps(TODAY_RELOAD.filter((name) => name !== 'timelines'), calls));
             for (const step of plan) {
@@ -250,8 +252,8 @@ describe('lifecycle slots: the boot and reload order', () => {
                 persistence: { kind: 'dao', read: 'raw' },
             });
             // A type that has a slot but says another service loads it leaves that slot to its handed step.
-            const ownedTimeline = defineConfigType({ ...timelineDescriptor, lifecycle: { owner: 'workflow' } });
-            registry.resetForTests([counterConfigType, app, layoutEmbeddedDescriptor, ownedTimeline]);
+            const ownedTimeline = defineConfigType({ ...timelineConfigType, lifecycle: { owner: 'workflow' } });
+            registry.resetForTests([counterConfigType, app, layoutEmbeddedConfigType, ownedTimeline]);
             expect(registry.list().map((descriptor) => descriptor.lifecycle)).toEqual([{ slot: 'counter' }, { slot: 'app' }, { owner: 'layout' }, { owner: 'workflow' }]);
 
             const plan = registry.reloadPlan(steps);
@@ -261,7 +263,7 @@ describe('lifecycle slots: the boot and reload order', () => {
         it('a registered type whose reload fails rejects its own step, which the reload service logs and passes', async () => {
             const calls: Array<string> = [];
             const failing = defineConfigType({
-                ...timelineDescriptor,
+                ...timelineConfigType,
                 runtime: async () => ({
                     getById: () => undefined,
                     reload: async () => {
@@ -278,7 +280,7 @@ describe('lifecycle slots: the boot and reload order', () => {
 
         it('a registered type whose runtime has no reload fails its own step only', async () => {
             const calls: Array<string> = [];
-            registry.resetForTests([withReload(timelineDescriptor, calls, false)]);
+            registry.resetForTests([withReload(timelineConfigType, calls, false)]);
 
             const plan = registry.reloadPlan(recordingSteps(TODAY_RELOAD, calls));
             const timelines = plan.find((step) => step.name === 'timelines');

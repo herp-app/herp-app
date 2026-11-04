@@ -10,7 +10,7 @@ import contentSystemConfiguration from "../content/ContentSystemConfigurations.j
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { legacyFieldWidgetParams } from "../../../test/configTypes/legacyDescriptors.js";
+import { legacyFieldWidgetParams } from "../../../test/configTypes/legacyDesignerParams.js";
 
 /**
  * @file Unit tests of FieldWidgetService: loading, creating and updating field widgets (each of a

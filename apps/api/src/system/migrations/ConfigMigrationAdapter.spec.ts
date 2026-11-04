@@ -9,7 +9,7 @@ import type { MigrationActionMethods } from './MigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
 import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 
 /**
@@ -1235,7 +1235,7 @@ describe('ConfigMigrationAdapter', () => {
 
 
         it('writes the built-in timeline through run to its bytes, with its change kinds', async () => {
-            expect(registry.get('timeline')).toBe(timelineDescriptor);
+            expect(registry.get('timeline')).toBe(timelineConfigType);
 
             // Create, the no-op save, the update (a description cleared to '' deletes its key) and both removes.
             expect(await renderTimelineSteps()).toBe([
@@ -1345,7 +1345,7 @@ describe('ConfigMigrationAdapter', () => {
 
         it('refuses in run every action no registered type owns, in the executor\'s wording, and writes nothing', async () => {
             await createBundle(tmpDir, 'masterdata');
-            registry.resetForTests([timelineDescriptor]);
+            registry.resetForTests([timelineConfigType]);
             const actions: Array<MigrationAction> = ['ensureView', 'removeView', 'setDefault', 'ensureTranslation', 'script'];
 
             for (const action of actions) {

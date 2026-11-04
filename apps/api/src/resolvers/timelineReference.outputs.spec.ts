@@ -7,7 +7,7 @@ import type { ITimeline } from '../system/timelines/Timeline.js';
 import TestSetup from '../../test/TestSetup.js';
 import ContentGenerator from '../../test/ContentGenerator.js';
 import ConfigurationGenerator from '../../test/ConfigurationGenerator.js';
-import { timelineDescriptor } from '../../test/configTypes/legacyDescriptors.js';
+import { timelineConfigType } from '../system/timelines/timeline.configType.js';
 import { resolutionProbe } from '../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../system/configTypes/ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from '../system/configTypes/builtInConfigTypes.js';
@@ -47,7 +47,7 @@ describe('outputs that reference a timeline', () => {
     const test = new TestSetup();
     const registry = ConfigTypeRegistry.getInstance();
     /** Every built-in type but Timeline, which each registry state restates. */
-    const others = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== timelineDescriptor);
+    const others = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== timelineConfigType);
 
     const usersEntity = () => SystemConfigurationService.getInstance().getHid('entity', 'system', 'users');
 
@@ -149,7 +149,7 @@ describe('outputs that reference a timeline', () => {
 
     it('renders every output byte for byte the same: Timeline not registered, not linkable, and "server"', async () => {
         const head = await renderWith(others);
-        const b3a = await renderWith([...others, resolutionProbe(timelineDescriptor, { linkable: false, cache: true })]);
+        const b3a = await renderWith([...others, resolutionProbe(timelineConfigType, { linkable: false, cache: true })]);
         const b3b = await renderWith();
 
         expect(registry.get('timeline')).toMatchObject({ linkable: 'server', cache: false });
@@ -167,7 +167,7 @@ describe('outputs that reference a timeline', () => {
 
     it('a timeline registered as linkable true would be populated into them: the comparison sees it', async () => {
         const b3b = await renderWith();
-        const linkable = await renderWith([...others, resolutionProbe(timelineDescriptor, { linkable: true })]);
+        const linkable = await renderWith([...others, resolutionProbe(timelineConfigType, { linkable: true })]);
 
         expect(linkable.asked).toBeGreaterThan(0);
         expect(timelineElementOf(linkable.outputs.form)).toMatchObject({ _hid: timelineHid, name: 'userFeed' });

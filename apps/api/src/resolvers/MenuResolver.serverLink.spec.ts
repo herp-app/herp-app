@@ -5,7 +5,7 @@ import MenuResolver from './MenuResolver.js';
 import TestSetup from '../../test/TestSetup.js';
 import ContentGenerator from '../../test/ContentGenerator.js';
 import ConfigurationGenerator from '../../test/ConfigurationGenerator.js';
-import { viewDescriptor } from '../../test/configTypes/legacyDescriptors.js';
+import { viewConfigType } from '../system/views/view.configType.js';
 import { resolutionProbe } from '../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../system/configTypes/ConfigTypeRegistry.js';
 import type { ConfigLinkable } from 'herp-types';
@@ -57,7 +57,7 @@ describe('MenuResolver: action.link and the Resolver\'s "server" gate', () => {
     }
 
     async function registerView(linkable: ConfigLinkable): Promise<void> {
-        registry.resetForTests([resolutionProbe(viewDescriptor, { linkable })]);
+        registry.resetForTests([resolutionProbe(viewConfigType, { linkable })]);
         await registry.loadRuntime();
     }
 

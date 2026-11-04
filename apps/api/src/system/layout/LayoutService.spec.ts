@@ -9,7 +9,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { legacyLayoutParams } from "../../../test/configTypes/legacyDescriptors.js";
+import { legacyLayoutParams } from "../../../test/configTypes/legacyDesignerParams.js";
 
 /**
  * @file Unit tests of LayoutService: loading, creating and updating layouts, and the `ensureLayout`

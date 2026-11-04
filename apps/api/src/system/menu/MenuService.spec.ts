@@ -6,7 +6,7 @@ import Menu, { type IMenu } from "./Menu.js";
 import MenuService from "./MenuService.js";
 import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
-import { menuParamsWithPrefill } from "../../../test/configTypes/legacyDescriptors.js";
+import { menuParamsWithPrefill } from "../../../test/configTypes/legacyDesignerParams.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
 

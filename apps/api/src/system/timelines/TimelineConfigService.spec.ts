@@ -4,7 +4,8 @@ import * as yaml from "js-yaml";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../test/ContentGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
-import { TIMELINE_COUNT_KEYS, legacyTimelineParams, timelineDescriptor, timelineParamsSinceB3c } from "../../../test/configTypes/legacyDescriptors.js";
+import { TIMELINE_COUNT_KEYS, legacyTimelineParams, timelineParamsWithCounts } from "../../../test/configTypes/legacyDesignerParams.js";
+import { timelineConfigType } from "./timeline.configType.js";
 import { resolutionProbe } from "../../../test/configTypes/probeDescriptors.js";
 import { readDocuments, tempBase } from "../../../test/configTypes/twinTrees.js";
 import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
@@ -96,8 +97,8 @@ describe("TimelineConfigService (CRUD via migration)", () => {
             actions: ["Menu.60225caf44a0b4492923d4f4"],
         }), "test");
         const createParams = lastOperations()[0].params;
-        expect(Object.entries(createParams)).toEqual(Object.entries(timelineParamsSinceB3c(created.values, "tl")));
-        expect(createParams).toStrictEqual(timelineParamsSinceB3c(created.values, "tl"));
+        expect(Object.entries(createParams)).toEqual(Object.entries(timelineParamsWithCounts(created.values, "tl")));
+        expect(createParams).toStrictEqual(timelineParamsWithCounts(created.values, "tl"));
         // A create carries the schema's defaults, the same counts the load's save-back writes into the yml.
         expect(createParams).toMatchObject({ pageSize: 50, collapseThreshold: 4, collapseVisibleBefore: 1, collapseVisibleAfter: 1 });
         const { pageSize, collapseThreshold, collapseVisibleBefore, collapseVisibleAfter, ...former } = createParams;
@@ -112,13 +113,13 @@ describe("TimelineConfigService (CRUD via migration)", () => {
             actions: [],
         }), "test");
         const updateParams = lastOperations()[0].params;
-        expect(Object.entries(updateParams)).toEqual(Object.entries(timelineParamsSinceB3c(updated.values, "tl", created.values)));
-        expect(updateParams).toStrictEqual(timelineParamsSinceB3c(updated.values, "tl", created.values));
+        expect(Object.entries(updateParams)).toEqual(Object.entries(timelineParamsWithCounts(updated.values, "tl", created.values)));
+        expect(updateParams).toStrictEqual(timelineParamsWithCounts(updated.values, "tl", created.values));
 
         const minimal = await service.createTimeline(timeline({ name: "bare", label: "Bare", target: "Entity.60225caf44a0b4492923d4f5" }), "test");
         const minimalParams = lastOperations()[0].params;
-        expect(Object.entries(minimalParams)).toEqual(Object.entries(timelineParamsSinceB3c(minimal.values, "tl")));
-        expect(minimalParams).toStrictEqual(timelineParamsSinceB3c(minimal.values, "tl"));
+        expect(Object.entries(minimalParams)).toEqual(Object.entries(timelineParamsWithCounts(minimal.values, "tl")));
+        expect(minimalParams).toStrictEqual(timelineParamsWithCounts(minimal.values, "tl"));
     });
 
     it("an update hands on a count cleared in the designer as null, 0 and the counts it was not sent as they are", async () => {
@@ -129,7 +130,7 @@ describe("TimelineConfigService (CRUD via migration)", () => {
         const updated = await service.updateTimeline(created._hid.toString(), cleared, "test");
 
         const params = lastOperations()[0].params;
-        expect(Object.entries(params)).toEqual(Object.entries(timelineParamsSinceB3c(updated.values, "tl", created.values)));
+        expect(Object.entries(params)).toEqual(Object.entries(timelineParamsWithCounts(updated.values, "tl", created.values)));
         expect(TIMELINE_COUNT_KEYS.map((key) => [key, params[key]])).toEqual([
             ["pageSize", null], ["collapseThreshold", 4], ["collapseVisibleBefore", 0], ["collapseVisibleAfter", 1],
         ]);
@@ -167,7 +168,7 @@ describe("TimelineConfigService (CRUD via migration)", () => {
     it("the delete's config event evicts a cached timeline: the hid in the params is what names it", async () => {
         // Timeline is restated as cached. This proves that the hid in the params evicts the document of any cached type.
         const registry = ConfigTypeRegistry.getInstance();
-        registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable: "server", cache: true })]);
+        registry.resetForTests([resolutionProbe(timelineConfigType, { linkable: "server", cache: true })]);
         await registry.loadRuntime();
         const service = TimelineConfigService.getInstance();
         const kept = await service.createTimeline(timeline({ name: "keptcached", label: "Kept", target: "Entity.60225caf44a0b4492923d4f5" }), "test");

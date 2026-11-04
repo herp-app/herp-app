@@ -4,7 +4,7 @@ import TestSetup from "../../../test/TestSetup.js";
 import type { IWorkflow } from "./Workflow.js";
 import WorkflowConfigService from "./WorkflowConfigService.js";
 import NodeTypeService from "./engine/NodeTypeService.js";
-import { legacyWorkflowParams } from "../../../test/configTypes/legacyDescriptors.js";
+import { legacyWorkflowParams } from "../../../test/configTypes/legacyDesignerParams.js";
 
 /**
  * @file WorkflowConfigService: creates, updates and deletes workflows through MigrationService, its

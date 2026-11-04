@@ -2,7 +2,8 @@ import { jest } from '@jest/globals';
 import { hidHex } from 'herp-types';
 import TestSetup from '../../../test/TestSetup.js';
 import { SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
+import { viewConfigType } from '../views/view.configType.js';
 import { resolutionProbe, type IResolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import type { IConfigTypeDescriptor } from '../configTypes/defineConfigType.js';
@@ -105,7 +106,7 @@ describe('Resolver with registered config types', () => {
             const getById = lookup((hid) => fake(hid));
             const legacy = jest.spyOn(ViewService.getInstance(), 'getViewById');
             spies.push(legacy);
-            await register(viewDescriptor, { linkable: true, getById });
+            await register(viewConfigType, { linkable: true, getById });
 
             const first = await Resolver.resolve('View', VIEW);
             const second = await Resolver.resolve('View', VIEW);
@@ -118,7 +119,7 @@ describe('Resolver with registered config types', () => {
 
         it('matches a registered prefix in any letter case, and hands the hid on as given', async () => {
             const getById = lookup((hid) => fake(hid));
-            await register(viewDescriptor, { linkable: true, getById });
+            await register(viewConfigType, { linkable: true, getById });
             const lower = `view.${hidHex(VIEW)}`;
             const upper = `VIEW.${hidHex(VIEW)}`;
 
@@ -129,7 +130,7 @@ describe('Resolver with registered config types', () => {
 
         it('a hid the owner does not know is "<type> … could not be resolved", and is not cached', async () => {
             const getById = lookup(() => undefined);
-            await register(viewDescriptor, { linkable: true, getById });
+            await register(viewConfigType, { linkable: true, getById });
 
             await expect(Resolver.resolve('View', VIEW)).rejects.toThrow(`Resolver: view ${VIEW} could not be resolved`);
             expect(await Resolver.resolveOptional('View', VIEW)).toBeUndefined();
@@ -137,14 +138,14 @@ describe('Resolver with registered config types', () => {
         });
 
         it('names the descriptor\'s resolver noun in that error', async () => {
-            await register(timelineDescriptor, { linkable: true, resolverNoun: 'feed', getById: lookup(() => undefined) });
+            await register(timelineConfigType, { linkable: true, resolverNoun: 'feed', getById: lookup(() => undefined) });
 
             await expect(Resolver.resolve('BaseCollection', TIMELINE)).rejects.toThrow(`Resolver: feed ${TIMELINE} could not be resolved`);
         });
 
         it('builds a primed plain value through the registered schema (no runtime asked), as for every cached type', async () => {
             const getById = lookup(() => undefined);
-            await register(timelineDescriptor, { linkable: true, getById });
+            await register(timelineConfigType, { linkable: true, getById });
 
             await Resolver.primeCache(TIMELINE, TIMELINE_VALUES);
             const timeline = await Resolver.resolve('BaseCollection', TIMELINE);
@@ -156,7 +157,7 @@ describe('Resolver with registered config types', () => {
 
         it('reads an id without a dot as its whole type, also for a primed value', async () => {
             const getById = lookup(() => undefined);
-            await register(timelineDescriptor, { linkable: true, getById });
+            await register(timelineConfigType, { linkable: true, getById });
 
             Resolver.primeRaw('Timeline', TIMELINE_VALUES);
             expect((await Resolver.resolve('BaseCollection', 'Timeline')).values.name).toBe('parcelFeed');
@@ -169,7 +170,7 @@ describe('Resolver with registered config types', () => {
         });
 
         it('populate puts the resolved document into the output', async () => {
-            await register(timelineDescriptor, { linkable: true, getById: lookup((hid) => (hid === TIMELINE ? stored(TIMELINE_VALUES) : undefined)) });
+            await register(timelineConfigType, { linkable: true, getById: lookup((hid) => (hid === TIMELINE ? stored(TIMELINE_VALUES) : undefined)) });
 
             const output = await populateByLevel({ maxLevel: 1, data: holderOf(TIMELINE) });
 
@@ -182,7 +183,7 @@ describe('Resolver with registered config types', () => {
 
         it('cache false: every resolve reads the owner, nothing is kept', async () => {
             const getById = lookup((hid) => fake(hid));
-            await register(timelineDescriptor, { linkable: true, cache: false, getById });
+            await register(timelineConfigType, { linkable: true, cache: false, getById });
 
             const first = await Resolver.resolve('BaseCollection', TIMELINE);
             const second = await Resolver.resolve('BaseCollection', TIMELINE);
@@ -194,7 +195,7 @@ describe('Resolver with registered config types', () => {
 
         it('cache false: neither a built instance nor plain values are primed', async () => {
             const getById = lookup((hid) => fake(hid));
-            await register(timelineDescriptor, { linkable: true, cache: false, getById });
+            await register(timelineConfigType, { linkable: true, cache: false, getById });
 
             await Resolver.primeCache(TIMELINE, stored(TIMELINE_VALUES));
             Resolver.primeRaw(OTHER_TIMELINE, { ...TIMELINE_VALUES, _hid: OTHER_TIMELINE });
@@ -206,7 +207,7 @@ describe('Resolver with registered config types', () => {
 
         it('cache false holds for a hid in any letter case, as the type is matched', async () => {
             const getById = lookup((hid) => fake(hid));
-            await register(timelineDescriptor, { linkable: true, cache: false, getById });
+            await register(timelineConfigType, { linkable: true, cache: false, getById });
             const lower = `timeline.${hidHex(TIMELINE)}`;
 
             await Resolver.primeCache(lower, stored(TIMELINE_VALUES));
@@ -218,7 +219,7 @@ describe('Resolver with registered config types', () => {
 
         it('cache true: a built instance primed by server code is answered from the cache', async () => {
             const getById = lookup((hid) => fake(hid));
-            await register(timelineDescriptor, { linkable: true, cache: true, getById });
+            await register(timelineConfigType, { linkable: true, cache: true, getById });
             const primed = stored(TIMELINE_VALUES);
 
             await Resolver.primeCache(TIMELINE, primed);
@@ -233,7 +234,7 @@ describe('Resolver with registered config types', () => {
 
         it('resolve refuses it exactly like an unknown prefix, in any letter case, without asking the owner', async () => {
             const getById = lookup((hid) => fake(hid));
-            await register(timelineDescriptor, { linkable: 'server', getById });
+            await register(timelineConfigType, { linkable: 'server', getById });
             const lower = `timeline.${hidHex(TIMELINE)}`;
 
             await expect(Resolver.resolve('BaseCollection', TIMELINE)).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${TIMELINE}"`);
@@ -244,7 +245,7 @@ describe('Resolver with registered config types', () => {
 
         it('reads an id without a dot as its whole type: resolve refuses a bare "Timeline", resolveServer reads it', async () => {
             const getById = lookup((hid) => fake(hid));
-            await register(timelineDescriptor, { linkable: 'server', getById });
+            await register(timelineConfigType, { linkable: 'server', getById });
 
             await expect(Resolver.resolve('BaseCollection', 'Timeline')).rejects.toThrow('Resolver: unknown type prefix "Timeline" for hid "Timeline"');
             expect(await Resolver.resolveOptional('BaseCollection', 'timeline')).toBeUndefined();
@@ -254,7 +255,7 @@ describe('Resolver with registered config types', () => {
         });
 
         it('the refusal is the unknown-prefix error character for character', async () => {
-            await register(timelineDescriptor, { linkable: 'server', getById: lookup((hid) => fake(hid)) });
+            await register(timelineConfigType, { linkable: 'server', getById: lookup((hid) => fake(hid)) });
             const refused = await messageOf(Resolver.resolve('BaseCollection', TIMELINE));
             registry.resetForTests();
             const unknown = await messageOf(Resolver.resolve('BaseCollection', TIMELINE));
@@ -265,7 +266,7 @@ describe('Resolver with registered config types', () => {
 
         it('resolveServer is the way in: it reads the owner, and resolve still refuses what it cached', async () => {
             const getById = lookup((hid) => (hid === TIMELINE ? fake(hid) : undefined));
-            await register(timelineDescriptor, { linkable: 'server', cache: true, getById });
+            await register(timelineConfigType, { linkable: 'server', cache: true, getById });
 
             const first = await Resolver.resolveServer('BaseCollection', TIMELINE);
             const second = await Resolver.resolveServer('BaseCollection', TIMELINE);
@@ -280,7 +281,7 @@ describe('Resolver with registered config types', () => {
         it('resolveServer resolves every other hid as resolve does', async () => {
             const getById = jest.spyOn(ViewService.getInstance(), 'getViewById').mockImplementation((hid) => fake(hid));
             spies.push(getById);
-            await register(timelineDescriptor, { linkable: 'server', getById: lookup(() => undefined) }, [viewDescriptor]);
+            await register(timelineConfigType, { linkable: 'server', getById: lookup(() => undefined) }, [viewConfigType]);
 
             expect(await Resolver.resolveServer('View', VIEW)).toEqual(fake(VIEW));
             await expect(Resolver.resolveServer('BaseCollection', `Nothing.${hidHex(VIEW)}`)).rejects.toThrow('Resolver: unknown type prefix "Nothing"');
@@ -289,7 +290,7 @@ describe('Resolver with registered config types', () => {
 
         it('refuses plain-value primes — by hid or by schema name — so a forged document never stands in for the stored one', async () => {
             const getById = lookup((hid) => (hid === TIMELINE ? stored(TIMELINE_VALUES) : undefined));
-            await register(timelineDescriptor, { linkable: 'server', cache: true, getById });
+            await register(timelineConfigType, { linkable: 'server', cache: true, getById });
             const forged = { ...TIMELINE_VALUES, label: 'Forged' };
             const foreign = `Foreign.${hidHex(VIEW)}`;
 
@@ -304,7 +305,7 @@ describe('Resolver with registered config types', () => {
 
         it('a built instance primed by server code reaches resolveServer, never resolve', async () => {
             const getById = lookup(() => undefined);
-            await register(timelineDescriptor, { linkable: 'server', cache: true, getById });
+            await register(timelineConfigType, { linkable: 'server', cache: true, getById });
             const primed = stored(TIMELINE_VALUES);
 
             await Resolver.primeCache(TIMELINE, primed);
@@ -315,7 +316,7 @@ describe('Resolver with registered config types', () => {
 
         it('populate and BaseCollection.resolve keep the hid as for an unknown prefix', async () => {
             const getById = lookup((hid) => (hid === TIMELINE ? stored(TIMELINE_VALUES) : undefined));
-            await register(timelineDescriptor, { linkable: 'server', getById });
+            await register(timelineConfigType, { linkable: 'server', getById });
             const holder = holderOf(TIMELINE);
 
             const output = await populateByLevel({ maxLevel: 1, data: holder });
@@ -331,7 +332,7 @@ describe('Resolver with registered config types', () => {
 
         it('a registered type that is not linkable is an unknown prefix, for resolve and resolveServer', async () => {
             const getById = lookup((hid) => fake(hid));
-            await register(timelineDescriptor, { linkable: false, getById });
+            await register(timelineConfigType, { linkable: false, getById });
 
             await expect(Resolver.resolve('BaseCollection', TIMELINE)).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${TIMELINE}"`);
             await expect(Resolver.resolveServer('BaseCollection', TIMELINE)).rejects.toThrow(`Resolver: unknown type prefix "Timeline" for hid "${TIMELINE}"`);
@@ -342,7 +343,7 @@ describe('Resolver with registered config types', () => {
             const getById = lookup((hid) => fake(`probe ${hid}`));
             const owner = jest.spyOn(ViewService.getInstance(), 'getViewById').mockImplementation((hid) => fake(hid));
             spies.push(owner);
-            await register(viewDescriptor, { linkable: false, getById });
+            await register(viewConfigType, { linkable: false, getById });
 
             await expect(Resolver.resolve('View', VIEW)).rejects.toThrow(`Resolver: unknown type prefix "View" for hid "${VIEW}"`);
             await expect(Resolver.resolveServer('View', VIEW)).rejects.toThrow(`Resolver: unknown type prefix "View" for hid "${VIEW}"`);
@@ -351,7 +352,7 @@ describe('Resolver with registered config types', () => {
         });
 
         it('populate keeps the hid', async () => {
-            await register(timelineDescriptor, { linkable: false, getById: lookup((hid) => stored({ ...TIMELINE_VALUES, _hid: hid })) });
+            await register(timelineConfigType, { linkable: false, getById: lookup((hid) => stored({ ...TIMELINE_VALUES, _hid: hid })) });
 
             const output = await populateByLevel({ maxLevel: 1, data: holderOf(TIMELINE) });
 

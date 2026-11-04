@@ -13,7 +13,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { legacyDisplayParams } from "../../../test/configTypes/legacyDescriptors.js";
+import { legacyDisplayParams } from "../../../test/configTypes/legacyDesignerParams.js";
 
 /**
  * @file Unit tests of DisplayService: loading, creating and updating displays, and the

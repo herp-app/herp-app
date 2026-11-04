@@ -8,7 +8,8 @@ import type { ConfigOperationContext } from '../migrations/configOperations/type
 import TimelineSchema from '../timelines/TimelineSchema.js';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
-import { timelineDescriptor, workflowDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
+import { workflowConfigType } from '../workflows/workflow.configType.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { changeKindOf, ensureConfig } from './configTypeOperations.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from './defineConfigType.js';
@@ -34,7 +35,7 @@ const PAGINATION_KEYS: ReadonlyArray<IConfigKeyRule> = ['pageSize', 'collapseThr
     .map((key) => ({ key, onCreate: 'nullOrEmptyString', keepEmpty: 'nullOrEmptyString' } as const));
 
 /** The persistence of Timeline's production descriptor. That descriptor is linkable 'server', uncached and holds the counts after `description`. */
-const timelinePersistence = timelineDescriptor.persistence as IMigrationPersistence;
+const timelinePersistence = timelineConfigType.persistence as IMigrationPersistence;
 
 function daoType(info: IConfigTypeInfo, read: 'raw' | 'substituted', getById: (hid: string) => BaseCollection | undefined): IConfigTypeDescriptor {
     return defineConfigType({
@@ -80,8 +81,8 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
 
         it('is resolvable by server code only and never cached', async () => {
             const document = { _hid: identity._hid } as unknown as BaseCollection;
-            registry.resetForTests([defineConfigType({ ...timelineDescriptor, runtime: async () => ({ getById: () => document }) })]);
-            expect(timelineDescriptor).toMatchObject({ linkable: 'server', cache: false, capture: { order: 120 } });
+            registry.resetForTests([defineConfigType({ ...timelineConfigType, runtime: async () => ({ getById: () => document }) })]);
+            expect(timelineConfigType).toMatchObject({ linkable: 'server', cache: false, capture: { order: 120 } });
             expect(registry.byPrefix(identity._hid)?.linkable).toBe('server');
             expect(registry.byPrefix(identity._hid)?.cache).toBe(false);
             // The registry looks the document up. Refusing it to a client is the Resolver's job.
@@ -89,7 +90,7 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
         });
 
         it('a create writes 0 but never a cleared value, an update deletes a cleared key and keeps 0', async () => {
-            await ensureConfig(ctx, timelineDescriptor, {
+            await ensureConfig(ctx, timelineConfigType, {
                 ...identity, label: 'Feed', pageSize: 20, collapseThreshold: null, collapseVisibleBefore: 0, collapseVisibleAfter: '',
             } as IMigrationOperationParams);
             expect(await read(root, file)).toBe([
@@ -98,18 +99,18 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
             ].join('\n'));
 
             const update = { ...identity, pageSize: '', collapseVisibleBefore: null, collapseThreshold: 0, collapseVisibleAfter: null } as IMigrationOperationParams;
-            expect(await changeKindOf(ctx, timelineDescriptor, update)).toBe('update');
-            await ensureConfig(ctx, timelineDescriptor, update);
+            expect(await changeKindOf(ctx, timelineConfigType, update)).toBe('update');
+            await ensureConfig(ctx, timelineConfigType, update);
             expect(await read(root, file)).toBe([
                 `_hid: ${identity._hid}`, 'type: timeline', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: feed', 'label: Feed',
                 'collapseThreshold: 0', '',
             ].join('\n'));
             // A cleared value and an absent key are the same: no no-op migration on the next save.
-            expect(await changeKindOf(ctx, timelineDescriptor, update)).toBe('unchanged');
+            expect(await changeKindOf(ctx, timelineConfigType, update)).toBe('unchanged');
         });
 
         it('the designer params carry the counts', () => {
-            registry.resetForTests([timelineDescriptor]);
+            registry.resetForTests([timelineConfigType]);
             const values = { _hid: identity._hid, bundle: SAFETY_BUNDLE_HID, name: 'feed', label: 'Feed', pageSize: 50, collapseThreshold: 4, deleted: true } as unknown as IValues;
             expect(registry.toParams('timeline', values, SAFETY_BUNDLE)).toEqual({
                 _hid: identity._hid, name: 'feed', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID, label: 'Feed',
@@ -126,7 +127,7 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
         const identity = { name: 'orderNumber', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
 
         it('claims ensureCounter / removeCounter and is captured right after workflow', () => {
-            registry.resetForTests([counter, workflowDescriptor, timelineDescriptor]);
+            registry.resetForTests([counter, workflowConfigType, timelineConfigType]);
             expect(registry.operationFor('ensureCounter')).toEqual({ descriptor: counter, verb: 'ensure' });
             expect(registry.operationFor('removeCounter')).toEqual({ descriptor: counter, verb: 'remove' });
             expect(registry.captureEntries().map((entry) => entry.action)).toEqual(['ensureTimeline', 'ensureWorkflow', 'ensureCounter']);

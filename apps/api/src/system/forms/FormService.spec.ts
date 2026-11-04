@@ -12,7 +12,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { legacyFormParams } from "../../../test/configTypes/legacyDescriptors.js";
+import { legacyFormParams } from "../../../test/configTypes/legacyDesignerParams.js";
 
 /**
  * @file Unit tests of FormService: loading, creating and updating forms, and the `ensureForm` params

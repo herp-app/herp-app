@@ -8,7 +8,7 @@ import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { personaParamsWithDescription } from "../../../test/configTypes/legacyDescriptors.js";
+import { personaParamsWithDescription } from "../../../test/configTypes/legacyDesignerParams.js";
 
 /**
  * @file Unit tests of PersonaService: loading, creating and updating personas (each pointing at a

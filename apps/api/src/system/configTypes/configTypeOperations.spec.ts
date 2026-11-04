@@ -5,7 +5,7 @@ import _ from 'lodash';
 import type { IMigrationOperationParams } from 'herp-types';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid, type FixtureHexName } from '../../../test/configSafetyNet/configTree.js';
-import { TIMELINE_COUNT_KEYS } from '../../../test/configTypes/legacyDescriptors.js';
+import { TIMELINE_COUNT_KEYS } from '../../../test/configTypes/legacyDesignerParams.js';
 import { tempBase, writeTree, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
 import { menuConfigType } from '../menu/menu.configType.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';

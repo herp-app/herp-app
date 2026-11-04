@@ -1,5 +1,6 @@
 import TestSetup from '../../../test/TestSetup.js';
-import { timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
+import { viewConfigType } from '../views/view.configType.js';
 import { resolutionProbe } from '../../../test/configTypes/probeDescriptors.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 import CounterSchema from '../counters/CounterSchema.js';
@@ -75,7 +76,7 @@ describe('SchemaService with registered config types', () => {
     });
 
     it('a registered type gets its descriptor\'s schema class, one instance in either spelling; a type left out gets none', async () => {
-        registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable: false, schema: ProbeTimelineSchema })]);
+        registry.resetForTests([resolutionProbe(timelineConfigType, { linkable: false, schema: ProbeTimelineSchema })]);
         await registry.loadRuntime();
 
         const timeline = service.getSchema('timeline');
@@ -114,10 +115,10 @@ describe('SchemaService with registered config types', () => {
     });
 
     it('a type registered with another class later gets an instance of that class', async () => {
-        registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable: false, schema: ProbeTimelineSchema })]);
+        registry.resetForTests([resolutionProbe(timelineConfigType, { linkable: false, schema: ProbeTimelineSchema })]);
         await registry.loadRuntime();
         const probe = service.getSchema('timeline');
-        registry.resetForTests([timelineDescriptor]);
+        registry.resetForTests([timelineConfigType]);
         await registry.loadRuntime();
 
         const timeline = service.getSchema('timeline');
@@ -129,7 +130,7 @@ describe('SchemaService with registered config types', () => {
 
     it('a registered type is answered only after loadRuntime', async () => {
         // A copy of the built-in View: a reset hands the built-in itself the class TestSetup loaded.
-        registry.resetForTests([defineConfigType({ ...viewDescriptor })]);
+        registry.resetForTests([defineConfigType({ ...viewConfigType })]);
 
         expect(() => service.getSchema('view')).toThrow('ConfigTypeRegistry: the schema of "view" was asked for before loadRuntime()');
         await registry.loadRuntime();
@@ -137,7 +138,7 @@ describe('SchemaService with registered config types', () => {
     });
 
     it('back to the built-in class once the probe is gone, without a second loadRuntime — and to no schema once emptied', async () => {
-        registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable: false, schema: ProbeTimelineSchema })]);
+        registry.resetForTests([resolutionProbe(timelineConfigType, { linkable: false, schema: ProbeTimelineSchema })]);
         await registry.loadRuntime();
         expect(service.getSchema('timeline')?.constructor).toBe(ProbeTimelineSchema);
 

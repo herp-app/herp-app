@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import TestSetup from '../../../test/TestSetup.js';
-import { legacyDashboardParams } from '../../../test/configTypes/legacyDescriptors.js';
+import { legacyDashboardParams } from '../../../test/configTypes/legacyDesignerParams.js';
 import type { LayoutField } from '../layout/Layout.js';
 import MigrationService from '../migrations/MigrationService.js';
 import type { IDashboard } from './Dashboard.js';

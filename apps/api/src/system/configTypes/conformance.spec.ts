@@ -2,7 +2,7 @@ import { jest } from '@jest/globals';
 import { hidType, typeFamilyOf } from 'herp-types';
 import TestSetup from '../../../test/TestSetup.js';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { resolutionProbe, rowProbe } from '../../../test/configTypes/probeDescriptors.js';
 import type BaseCollection from '../fields/BaseCollection.js';
 import type { IValues } from '../fields/BaseCollection.js';
@@ -281,7 +281,7 @@ describe('config type conformance — resolution of every registered type', () =
         { linkable: 'server' as const, cache: false },
         { linkable: false as const, cache: true },
     ])('a probe conforms: Timeline as linkable $linkable, cache $cache', async ({ linkable, cache }) => {
-        registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable, cache })]);
+        registry.resetForTests([resolutionProbe(timelineConfigType, { linkable, cache })]);
         await registry.loadRuntime();
 
         for (const descriptor of registry.list()) {
@@ -306,7 +306,7 @@ describe('config type conformance — resolution of every registered type', () =
     });
 
     it('a resolvable type without a fixture document fails the check', async () => {
-        registry.resetForTests([resolutionProbe(timelineDescriptor, { linkable: true })]);
+        registry.resetForTests([resolutionProbe(timelineConfigType, { linkable: true })]);
         await registry.loadRuntime();
         const saved = RESOLVABLE_FIXTURES.timeline;
         delete RESOLVABLE_FIXTURES.timeline;

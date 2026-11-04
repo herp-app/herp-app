@@ -1,40 +1,24 @@
 import type { IValues } from '../../src/system/fields/BaseCollection.js';
-import { timelineConfigType } from '../../src/system/timelines/timeline.configType.js';
 import type { ITimeline } from '../../src/system/timelines/Timeline.js';
-import { viewConfigType } from '../../src/system/views/view.configType.js';
-import { menuConfigType } from '../../src/system/menu/menu.configType.js';
 import type { IMenu } from '../../src/system/menu/Menu.js';
-import { layoutEmbeddedConfigType } from '../../src/system/layout/embedded/layoutEmbedded.configType.js';
-import { dashboardConfigType } from '../../src/system/dashboards/dashboard.configType.js';
 import type { IDashboard } from '../../src/system/dashboards/Dashboard.js';
-import { personaConfigType } from '../../src/system/personas/persona.configType.js';
 import type { IPersona } from '../../src/system/personas/Persona.js';
-import { fieldWidgetConfigType } from '../../src/system/fieldWidgets/fieldWidget.configType.js';
 import type { IFieldWidget } from '../../src/system/fieldWidgets/FieldWidget.js';
-import { displayConfigType } from '../../src/system/displays/display.configType.js';
 import type { IDisplay } from '../../src/system/displays/Display.js';
-import { formConfigType } from '../../src/system/forms/form.configType.js';
 import type { IForm } from '../../src/system/forms/Form.js';
-import { layoutConfigType } from '../../src/system/layout/layout.configType.js';
 import type { ILayout } from '../../src/system/layout/Layout.js';
-import { workflowConfigType } from '../../src/system/workflows/workflow.configType.js';
 import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
 
 /**
- * @file The production descriptors of eleven migration types — timeline, view, menu, workflow,
- * layoutEmbedded, dashboard, persona, fieldWidget, display, form and layout — under the names the
- * specs import them by, and the hand-written designer params builders
- * `ConfigTypeRegistry.toParams` replaced, kept verbatim: legacyTimelineParams, legacyMenuParams,
- * legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams, legacyDisplayParams,
- * legacyFormParams, legacyLayoutParams and legacyWorkflowParams. A timeline sends its four counts
- * besides, and on an update a count or a description cleared since as null (timelineParamsSinceB3c),
- * a menu its prefill (menuParamsWithPrefill) and a persona its description
- * (personaParamsWithDescription). The services' specs and configParams.spec hold
- * `toParams` to them.
+ * @file The hand-written designer params builders the services had before
+ * `ConfigTypeRegistry.toParams` replaced them, kept verbatim. These are legacyTimelineParams,
+ * legacyMenuParams, legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams,
+ * legacyDisplayParams, legacyFormParams, legacyLayoutParams and legacyWorkflowParams. A few types
+ * send more today. A timeline also sends its four counts (timelineParamsWithCounts). On an update, a
+ * count or a description that was cleared travels as null. A menu also sends its prefill
+ * (menuParamsWithPrefill), and a persona its description (personaParamsWithDescription). The
+ * services' specs and configParams.spec check `toParams` against them.
  */
-
-/** Timeline's production descriptor. */
-export const timelineDescriptor = timelineConfigType;
 
 /**
  * TimelineConfigService's hand-written designer params builder, kept verbatim.
@@ -62,19 +46,13 @@ export const TIMELINE_COUNT_KEYS = ['pageSize', 'collapseThreshold', 'collapseVi
  * counts after `description`. On an update, a count or the description that `previous` held and
  * `values` no longer hold travels as null, so the writer deletes it.
  */
-export function timelineParamsSinceB3c(values: ITimeline, bundleName: string, previous?: IValues) {
+export function timelineParamsWithCounts(values: ITimeline, bundleName: string, previous?: IValues) {
     const { _hid, name, bundle, bundleHid, label, description, ...rest } = legacyTimelineParams(values, bundleName);
     const source: Record<string, unknown> = { ...values };
     const clearedSince = (key: string, value: unknown): unknown => (value === undefined && previous?.[key] !== undefined ? null : value);
     const counts = Object.fromEntries(TIMELINE_COUNT_KEYS.map((key) => [key, clearedSince(key, source[key])]));
     return { _hid, name, bundle, bundleHid, label, description: clearedSince('description', description), ...counts, ...rest };
 }
-
-/** View's production descriptor. */
-export const viewDescriptor = viewConfigType;
-
-/** Menu's production descriptor. */
-export const menuDescriptor = menuConfigType;
 
 /**
  * MenuService's hand-written designer params builder of a create and an update (the same object for
@@ -102,9 +80,6 @@ export function menuParamsWithPrefill(values: IMenu, bundleName: string) {
     return { ...legacyMenuParams(values, bundleName), prefill: values.prefill };
 }
 
-/** Workflow's production descriptor. */
-export const workflowDescriptor = workflowConfigType;
-
 /**
  * WorkflowConfigService's hand-written designer params builder of a create and an update (the same
  * object for both), verbatim: `ConfigTypeRegistry.toParams('workflow', …)` replaced it and must build
@@ -129,12 +104,6 @@ export function legacyWorkflowParams(values: IWorkflow, bundleName: string) {
     };
 }
 
-/** LayoutEmbedded's production descriptor. */
-export const layoutEmbeddedDescriptor = layoutEmbeddedConfigType;
-
-/** Dashboard's production descriptor. */
-export const dashboardDescriptor = dashboardConfigType;
-
 /**
  * DashboardService's hand-written designer params builder of a create and an update (the same
  * object for both), verbatim: `ConfigTypeRegistry.toParams('dashboard', …)` replaced it and must
@@ -151,9 +120,6 @@ export function legacyDashboardParams(values: IDashboard, bundleName: string) {
         layouts: values.layouts,
     };
 }
-
-/** Persona's production descriptor. */
-export const personaDescriptor = personaConfigType;
 
 /**
  * PersonaService's hand-written designer params builder of a create and an update (the same object
@@ -180,9 +146,6 @@ export function personaParamsWithDescription(values: IPersona, bundleName: strin
     return { _hid, name, bundle, bundleHid, label, description: values.description, ...rest };
 }
 
-/** FieldWidget's production descriptor. */
-export const fieldWidgetDescriptor = fieldWidgetConfigType;
-
 /**
  * FieldWidgetService's hand-written designer params builder of a create and an update (the same
  * object for both), verbatim: `ConfigTypeRegistry.toParams('fieldWidget', …)` replaced it and must
@@ -201,9 +164,6 @@ export function legacyFieldWidgetParams(values: IFieldWidget, bundleName: string
         configuration: values.configuration,
     };
 }
-
-/** Display's production descriptor. */
-export const displayDescriptor = displayConfigType;
 
 /**
  * DisplayService's hand-written designer params builder of a create and an update (the same object
@@ -227,9 +187,6 @@ export function legacyDisplayParams(values: IDisplay, bundleName: string) {
     };
 }
 
-/** Form's production descriptor. */
-export const formDescriptor = formConfigType;
-
 /**
  * FormService's hand-written designer params builder of a create and an update (the same object
  * for both), verbatim: `ConfigTypeRegistry.toParams('form', …)` replaced it and must build the same
@@ -252,9 +209,6 @@ export function legacyFormParams(values: IForm, bundleName: string) {
         contextSchema: values.contextSchema,
     };
 }
-
-/** Layout's production descriptor. */
-export const layoutDescriptor = layoutConfigType;
 
 /**
  * LayoutService's hand-written designer params builder of a create and an update (the same object
