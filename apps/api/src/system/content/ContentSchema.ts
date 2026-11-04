@@ -7,11 +7,13 @@ import ValidationError from "../schemas/ValidationError.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldService from "../fields/FieldService.js";
 import EntityService from "../entities/EntityService.js";
+import { contentTypeOf } from "herp-types";
 
 /**
- * @file The schema of an entity's records: the entity's fields plus the system fields (audit,
- * deleted, tenant). A default belongs to creating a record, so reading one fills none: what a
- * read shows is what is stored. A `null` in a create or an update empties a field (nullEmpties).
+ * @file The schema of the records of one entity. Its name is the content type of the entity. It
+ * adds the system fields, such as createdBy, deleted and tenant, and builds and checks content
+ * records. A default belongs to creating a record, so a read fills none and shows what is stored.
+ * A `null` in a create or an update empties a field (nullEmpties).
  */
 
 
@@ -31,7 +33,7 @@ export default class ContentSchema extends Schema {
     public entity: string;
 
     constructor(structure: ISchema, bundle: string, entity: string, ) {
-        super("Content__" + bundle + "__" + entity);
+        super(contentTypeOf(bundle, entity));
         this.bundle = bundle;
         this.entity = entity;
 

@@ -14,11 +14,17 @@ import ContentService from "../system/content/ContentService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import { isPrivileged, ruleFor, viewerOf } from "../system/permissions/guardedEntities.js";
 import { hidOf } from "../system/utils/helper.js";
-import { hidType } from "herp-types";
+import { contentTypeOf, hidType } from "herp-types";
 import type { IGuardRule, IGuardViewer } from "../system/permissions/guardedEntities.js";
 import EventLogResolver from "./EventLogResolver.js";
 import type { IEventLog } from "../system/eventLogs/EventLog.js";
 import type { IListResponse } from "../system/utils/query/IQuery.js";
+
+/**
+ * @file The form collaboration resolver. It checks who may join, read and change a shared form
+ * room, and it lists the rooms of an entity. A room id names the form and, for a record, the
+ * record it edits.
+ */
 
 /**
  * A HOSTED collaboration room: rooms whose id does not belong to a
@@ -189,7 +195,7 @@ class FormCollaborationResolver {
             const contentReadPermission  = PermissionService.getInstance().createPermission({
                 label: "Content Permission",
                 type: "allow",
-                schema: `Content__${roomBundle.name}__${roomEntity.name}`,
+                schema: contentTypeOf(roomBundle.name, roomEntity.name),
                 actions: ["read"]
             });
 
@@ -200,7 +206,7 @@ class FormCollaborationResolver {
             const contentUpdatePermission  = PermissionService.getInstance().createPermission({
                 label: "Content Permission",
                 type: "allow",
-                schema: `Content__${roomBundle.name}__${roomEntity.name}`,
+                schema: contentTypeOf(roomBundle.name, roomEntity.name),
                 actions: ["update"]
             });
             collaboration.setPermissionContentChange(contentUpdatePermission);
@@ -350,7 +356,7 @@ class FormCollaborationResolver {
         const entity = await EntityService.getInstance().getEntities().data.find(e => e.name === entityName);
 
         const result = await FormCollaborationService.getInstance().getCollaborations();
-        const expectedPrefix = `__Content__${bundleName}__${entityName}.`;
+        const expectedPrefix = `__${contentTypeOf(bundleName, entityName)}.`;
 
         const candidates = result.filter(c => {
             if (c.entity.toString() === entity._hid.toString() && c.bundle.toString() === bundle._hid.toString()) {

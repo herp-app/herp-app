@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { pipeline } from "node:stream/promises";
 import type { Readable } from "node:stream";
 import type { IAssetBlob } from "herp-types";
+import { contentTypeOf, hidHex, isHidOfType } from "herp-types";
 import type AssetType from "../assetTypes/AssetType.js";
 import type { ISweepResult } from "../blobs/BlobService.js";
 import type { IValues } from "../fields/BaseCollection.js";
@@ -77,7 +78,7 @@ class AssetService {
         // else (undefined) the entity setting / system default applies. An
         // asset whose type is unknown falls back the same way.
         VersionService.getInstance().registerSquashWindowResolver(async (parentHid) => {
-            if (!parentHid.startsWith(`Content__${ASSET_BUNDLE}__${ASSET_ENTITY}.`)) return undefined;
+            if (!isHidOfType(parentHid, contentTypeOf(ASSET_BUNDLE, ASSET_ENTITY))) return undefined;
             const assetType = await this._assetTypeOf(parentHid);
             if (!assetType) return undefined;
             return assetType.versioningPolicy().squashWindowMinutes * 60 * 1000;
@@ -188,7 +189,7 @@ class AssetService {
         // Version history of assets (light records carry the field diffs;
         // snapshots carry full states — mine both for hash-shaped keys).
         const parents = new Set<string>();
-        const versionFilter = { parent: { $regex: `^Content__${ASSET_BUNDLE}__${ASSET_ENTITY}\\.` } };
+        const versionFilter = { parent: { $regex: `^${contentTypeOf(ASSET_BUNDLE, ASSET_ENTITY)}\\.` } };
         for await (const version of this._iterateContent(VERSION_BUNDLE, VERSION_ENTITY, versionFilter)) {
             if (typeof version.parent === "string") parents.add(version.parent);
             this._collectKeysFromText(JSON.stringify(version), referenced);
@@ -288,7 +289,7 @@ class AssetService {
         if (used.has(candidate)) {
             const extension = path.extname(filename);
             const base = path.basename(filename, extension);
-            const suffix = hid.split(".").pop()?.slice(-6) ?? "dup";
+            const suffix = hidHex(hid).slice(-6);
             candidate = path.join(dir, `${base}-${suffix}${extension}`);
         }
         used.add(candidate);

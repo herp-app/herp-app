@@ -1,4 +1,5 @@
 import { jest } from "@jest/globals";
+import { contentTypeOf, isHidOfType } from "herp-types";
 import type { IValues } from "../system/fields/BaseCollection.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
 import TestSetup from "../../test/TestSetup.js";
@@ -8,6 +9,11 @@ import vocabularySystemConfiguration from "../system/vocabularies/VocabularySyst
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import ValidationError from "../system/schemas/ValidationError.js";
+
+/**
+ * @file Tests of VocabularyResolver and toTermKey. They cover the permission gates, adding,
+ * renaming and retiring terms, the order of writes, how a vocabulary is found and creating one.
+ */
 
 // Touch the generator so the module graph primes (see jestPrime).
 void ConfigurationGenerator;
@@ -378,7 +384,7 @@ describe("VocabularyResolver", () => {
             const created = await VocabularyResolver.getInstance().createVocabulary({ user, name: "finishes", label: "Finishes" });
 
             expect(created).toMatchObject({ name: "finishes", label: "Finishes", terms: {} });
-            expect(created.hid.startsWith("Content__system__vocabularies.")).toBe(true);
+            expect(isHidOfType(created.hid, contentTypeOf("system", "vocabularies"))).toBe(true);
 
             expect(emitMock).toHaveBeenCalledTimes(1);
             expect(emitMock.mock.calls[0][0]).toMatchObject({

@@ -1,4 +1,5 @@
 import type { ITimelineEntry, ITimelinePage, ITimelineSources, IValues as IValuesEntry } from "herp-types";
+import { joinType } from "herp-types";
 import type { ITimeline } from "../system/timelines/Timeline.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IFilter } from "../system/filters/Filter.js";
@@ -235,8 +236,8 @@ class TimelineResolver {
         }
 
         return {
-            versions: Boolean(sources?.versions === true && can(`Version__${bundleName}__${entityName}`, "read")),
-            comments: Boolean(sources?.comments === true && can(`Comment__${bundleName}__${entityName}`, "read")),
+            versions: Boolean(sources?.versions === true && can(joinType("Version", bundleName, entityName), "read")),
+            comments: Boolean(sources?.comments === true && can(joinType("Comment", bundleName, entityName), "read")),
             plugins: allowedPlugins,
             pluginAccess,
             projectVersion: (version) => history.projectVersion(version),

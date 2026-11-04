@@ -1,7 +1,13 @@
 import _ from "lodash";
+import { isHidOfType } from "herp-types";
 import FormCollaborationDataSchema from "./FormCollaborationDataSchema.js";
 import { ValidationMode } from "../schemas/ISchema.js";
 import { deepOmit } from "../utils/helper.js";
+
+/**
+ * @file Tests of FormCollaborationDataSchema. They cover its default values and how it checks the
+ * rendered fields of a shared form room.
+ */
 
 describe("FormCollaborationDataSchema", () => {
 
@@ -14,7 +20,7 @@ describe("FormCollaborationDataSchema", () => {
             initialContent: {},
             renderedFields: {},
         });
-        expect(values.cloneValues()._hid.toString().startsWith("FormCollaborationData.")).toBeTruthy();
+        expect(isHidOfType(values.cloneValues()._hid.toString(), "FormCollaborationData")).toBeTruthy();
     });
 
     it("should validate renderedFields", () => {
@@ -51,7 +57,7 @@ describe("FormCollaborationDataSchema", () => {
             initialContent: {},
             renderedFields,
         });
-        expect(values.cloneValues()._hid.toString().startsWith("FormCollaborationData.")).toBeTruthy();
+        expect(isHidOfType(values.cloneValues()._hid.toString(), "FormCollaborationData")).toBeTruthy();
     });
 
     it("should validate renderedFields without field property", () => {

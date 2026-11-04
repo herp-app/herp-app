@@ -4,6 +4,7 @@ import type { ISchemaValidationOptions, PreparedFieldValues } from "../schemas/I
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { Populate } from "../schemas/Population.js";
 import type { Hid } from "herp-types";
+import { isHidOfType } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
 import { ValidationMode } from "../schemas/ISchema.js";
 import MongoAdapter, { type IStorageSchemaOptions } from "../../adapters/MongoAdapter.js";
@@ -193,7 +194,7 @@ class ContentService {
             : String(bundleId);
         const bundle = isOfType<IBundle>(bundleId, "_hid")
             ? BundleService.getInstance().getBundleById(bundleStr)
-            : bundleStr.startsWith("Bundle.")
+            : isHidOfType(bundleStr, "Bundle")
                 ? BundleService.getInstance().getBundleById(bundleStr)
                 : BundleService.getInstance().getBundleByName(bundleStr);
 
@@ -212,7 +213,7 @@ class ContentService {
 
     private _getCollectionName(bundleId: string | Hid<"Bundle">, entity: string): string {
         const bundleStr = String(bundleId);
-        const bundle = bundleStr.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundleStr) : BundleService.getInstance().getBundleByName(bundleStr);
+        const bundle = isHidOfType(bundleStr, "Bundle") ? BundleService.getInstance().getBundleById(bundleStr) : BundleService.getInstance().getBundleByName(bundleStr);
         return `${bundle.name}__${entity}`;
     }
     

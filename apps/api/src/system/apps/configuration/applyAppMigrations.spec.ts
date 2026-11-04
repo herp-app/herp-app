@@ -6,6 +6,7 @@ import Mongoose from 'mongoose';
 import nconf from 'nconf';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { IAppMigration } from 'herp-types';
+import { fieldTypeOf, hidPattern } from 'herp-types';
 import MigrationService from '../../migrations/MigrationService.js';
 import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import { applyAppMigrations, selectMigrations, appMigrationKey, validateAppMigrations } from './applyAppMigrations.js';
@@ -105,7 +106,7 @@ describe('applyAppMigrations', () => {
         // MERGE: the admin-added field survives and the ensured field is added
         const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
         expect(entity.fields.adminNote).toBe(ADMIN_FIELD_HID);
-        expect(entity.fields.parcelWidth).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+        expect(entity.fields.parcelWidth).toMatch(hidPattern(fieldTypeOf('number')));
 
         // Config-only: the ymls already hold it, so no file — only the identity the retry skips by
         expect(Fs.existsSync(Path.join(tmpDir, 'shipping', 'migrations'))).toBe(false);

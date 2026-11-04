@@ -1,4 +1,5 @@
 import type { CloudMethod } from 'herp-types/cloud';
+import { contentTypeOf } from 'herp-types';
 import { isGuardedType } from '../../permissions/guardedTypes.js';
 
 /**
@@ -160,5 +161,5 @@ export function isCloudTunnelContentAccess(method: string, bundleName: string | 
     if (method === 'GET' || bundleName === undefined || entityName === undefined) {
         return true;
     }
-    return !isGuardedType(`Content__${bundleName}__${entityName}`);
+    return !isGuardedType(contentTypeOf(bundleName, entityName));
 }

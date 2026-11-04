@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { contentTypeOf, hidHex, toHid } from "herp-types";
 import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
@@ -13,6 +14,11 @@ import type { IEventLog } from "../system/eventLogs/EventLog.js";
 import type Content from "../system/content/Content.js";
 import ContentService from "../system/content/ContentService.js";
 import EventLogResolver from "./EventLogResolver.js";
+
+/**
+ * @file Tests of FormCollaborationResolver. They cover joining, reading and changing shared form
+ * rooms, rooms of their own for viewers of guarded records, and the room lists of an entity.
+ */
 
 /** The room ids the resolver lists: the `data` of its list response, whose `length` must agree. */
 async function listRoomIds(params: Parameters<FormCollaborationResolver["getCollaborationsIdsByBundleAndEntityNames"]>[0]): Promise<string[]> {
@@ -454,7 +460,7 @@ describe("FormCollaborationResolver", () => {
 
         it("gives a viewer who is not privileged for users a room of their own on a user record", async () => {
             const user = test.createUser(joinOnly());
-            const collaborationId = `${form._hid}__Content__system__users.${user._hid.toString().split(".")[1]}`;
+            const collaborationId = `${form._hid}__${toHid(contentTypeOf("system", "users"), hidHex(user._hid.toString()))}`;
 
             // Not even their own record is shared: the first opener's document and every
             // participant's changes end up in what an administrator editing that user saves.

@@ -1,4 +1,5 @@
 import type { IWorkflow } from "../Workflow.js";
+import { contentTypeOf, isHidOfType } from "herp-types";
 import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../../test/ContentGenerator.js";
 import TestSetup from "../../../../test/TestSetup.js";
@@ -433,6 +434,6 @@ describe("Data nodes e2e (stock booking via manual trigger)", () => {
         expect(done?.status).toBe("done");
         const notifications = done?.context.nodes.notify.notifications as string[];
         expect(notifications).toHaveLength(1);
-        expect(notifications[0]).toMatch(/^Content__system__notifications\./);
+        expect(isHidOfType(notifications[0], contentTypeOf("system", "notifications"))).toBe(true);
     });
 });

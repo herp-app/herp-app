@@ -3,6 +3,7 @@ import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
 import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
+import { fieldTypeOf } from "herp-types";
 
 /** @file The shared schema factory for the slot element of layouts, used by layouts and the document widget types. */
 
@@ -57,7 +58,7 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
         bundle: B,
         name: "fieldReference",
         label: "Field",
-        references: FIELD_TYPES.map(t => ({ type: "Field__" + t })),
+        references: FIELD_TYPES.map(t => ({ type: fieldTypeOf(t) })),
     };
     return {
         _hid: opts.hid,

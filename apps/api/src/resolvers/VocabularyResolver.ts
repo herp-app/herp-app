@@ -1,5 +1,6 @@
 import type User from "../system/user/User.js";
 import type { IListResponse } from "herp-types";
+import { contentTypeOf } from "herp-types";
 import PermissionService from "../system/permissions/PermissionService.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
 import ContentService from "../system/content/ContentService.js";
@@ -9,6 +10,11 @@ import HerpId from "../system/utils/idProvider/IdProvider.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import { ValidationMode } from "../system/schemas/ISchema.js";
 import { isVocabularyHid } from "../system/fields/fields/FieldVocabulary.js";
+
+/**
+ * @file The vocabulary resolver. It lists and creates vocabularies, reads their terms, adds terms
+ * while data is entered and renames or retires terms. Each step checks its own permission.
+ */
 
 const VOCABULARY_BUNDLE = "system";
 const VOCABULARY_ENTITY = "vocabularies";
@@ -33,7 +39,7 @@ const permissionExtend = PermissionService.getInstance().createPermission({
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read vocabularies",
     type: "allow",
-    schema: `Content__${VOCABULARY_BUNDLE}__${VOCABULARY_ENTITY}`,
+    schema: contentTypeOf(VOCABULARY_BUNDLE, VOCABULARY_ENTITY),
     actions: ["read"],
 });
 

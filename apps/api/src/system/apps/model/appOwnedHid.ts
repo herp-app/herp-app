@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { toHid } from 'herp-types';
 
 /**
  * @file The hid of a document an app owns one of per installation: its AppInstance — and, with
@@ -17,5 +18,5 @@ export type AppOwnedType = 'AppSettings' | 'AppInstance';
  * document's hid never equals a setting field's.
  */
 export function appOwnedHid(type: AppOwnedType, appHid: string): string {
-    return `${type}.${createHash('sha256').update(`herp:${type}\u0000${appHid}`).digest('hex').slice(0, 24)}`;
+    return toHid(type, createHash('sha256').update(`herp:${type}\u0000${appHid}`).digest('hex').slice(0, 24));
 }

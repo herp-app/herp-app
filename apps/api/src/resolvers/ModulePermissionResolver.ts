@@ -2,6 +2,12 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import ContentService from "../system/content/ContentService.js";
 import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
+import { CONTENT_TYPE_ROOT, joinType, typeFamilyOf, typeMemberOf, typeOfHidOrType } from "herp-types";
+
+/**
+ * @file The base class of the modules whose permissions follow the content types, such as comments
+ * and versions. It registers the permission schemas and checks them for a content hid.
+ */
 
 /**
  * Base for modules whose permissions mirror the Content hierarchy:
@@ -42,9 +48,14 @@ abstract class ModulePermissionResolver<Action extends string> {
         }
     }
 
-    /** The permission schema for a content hid, e.g. `Version__his__order`. */
+    /**
+     * The permission schema for a content hid, e.g. `Version__his__order`. A content type loses its
+     * `Content` family. Any other type is kept whole.
+     */
     protected schemaFor(contentHid: string): string {
-        return `${this.root}__${contentHid.split(".")[0].replace(/^Content__/, "")}`;
+        const type = typeOfHidOrType(contentHid);
+        const member = typeFamilyOf(type) === CONTENT_TYPE_ROOT ? typeMemberOf(type) : undefined;
+        return joinType(this.root, member ?? type);
     }
 
     /** Non-throwing check: may these roles perform `action` on the content's

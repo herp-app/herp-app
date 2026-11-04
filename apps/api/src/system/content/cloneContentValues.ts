@@ -3,7 +3,7 @@ import type Field from "../fields/Field.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
 import type { IFieldWithSubFields } from "../schemas/ISchema.js";
 import _ from "lodash";
-import { hidType, isHid } from "herp-types";
+import { CONTENT_TYPE_ROOT, hidHex, hidType, isHid, typeFamilyOf } from "herp-types";
 import { StorageTypes } from "../../adapters/MongoAdapter.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { isOfType } from "../utils/helper.js";
@@ -24,9 +24,6 @@ import { isOfType } from "../utils/helper.js";
  * tenant, and the Create node honours an explicit tenant.
  */
 export const CLONE_DROPPED_SYSTEM_FIELDS: readonly string[] = ["createdBy", "createdAt", "updatedBy", "updatedAt", "deleted"];
-
-/** The type prefix of a stored content record's hid (`Content__<bundle>__<entity>`). */
-const CONTENT_HID_PREFIX = "Content__";
 
 /** `.<24 hex>` — the id part of a hid; the type in front of it is checked per match. */
 const HID_ID_PART = /\.([0-9a-f]{24})/g;
@@ -79,7 +76,7 @@ export function cloneableFieldNames(schema: SchemaBase): Set<string> {
  *  is that record's identity, not the sub-record's — it stays, and so does every reference to that
  *  record elsewhere in the clone. */
 function isSubRecordHid(value: unknown): value is string {
-    return isHid(value) && !hidType(value).startsWith(CONTENT_HID_PREFIX);
+    return isHid(value) && typeFamilyOf(hidType(value)) !== CONTENT_TYPE_ROOT;
 }
 
 /**
@@ -176,7 +173,7 @@ export function cloneContentValues(schema: SchemaBase, record: IValues): IValues
     const remapped = new Map<string, { type: string; next: string }>();
     for (const hid of nestedHids) {
         const type = hidType(hid);
-        remapped.set(hid.slice(type.length + 1), { type, next: new HerpId(type).toString().slice(type.length + 1) });
+        remapped.set(hidHex(hid), { type, next: new HerpId(type).toHexString() });
     }
     const replace = (text: string): string => text.includes(".")
         ? text.replace(HID_ID_PART, (match: string, id: string, offset: number) => {

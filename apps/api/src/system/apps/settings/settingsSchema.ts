@@ -1,4 +1,5 @@
 import type { IAppSettingsSchema } from 'herp-types';
+import { toHid } from 'herp-types';
 import type AppService from '../AppService.js';
 import type App from '../model/App.js';
 import type { IFields } from '../../fields/fields/index.js';
@@ -35,7 +36,7 @@ const refused = (path: string, reason: string): AppError => new AppError('badDat
  * in every installation and on every read, and different for every app.
  */
 export function settingsFieldHid(appHid: string, path: string): string {
-    return `Field.${createHash('sha256').update(`${appHid}\u0000${path}`).digest('hex').slice(0, 24)}`;
+    return toHid('Field', createHash('sha256').update(`${appHid}\u0000${path}`).digest('hex').slice(0, 24));
 }
 
 /** One definition as a complete field definition, its items and sub-settings included — or the refusal. */

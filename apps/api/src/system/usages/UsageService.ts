@@ -6,6 +6,12 @@ import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
 import FilterService from "../filters/FilterService.js";
 import { consoleError } from "../utils/helper.js";
+import { CONTENT_TYPE_ROOT, typeFamilyOf, typeOfHidOrType } from "herp-types";
+
+/**
+ * @file The usage service. It finds the fields that can reference a content type and counts the
+ * records that reference a content record, in all tenants and without read permissions.
+ */
 
 /** One place where content of a target type can be referenced: a field path
  *  on an entity. */
@@ -159,8 +165,8 @@ class UsageService {
      * record referencing the hid at two sites counts twice.
      */
     public async countUsages(hid: string): Promise<number> {
-        const targetType = String(hid).split(".")[0] ?? "";
-        if (!targetType.startsWith("Content__")) return 0;
+        const targetType = typeOfHidOrType(String(hid));
+        if (typeFamilyOf(targetType) !== CONTENT_TYPE_ROOT) return 0;
 
         let total = 0;
         for (const site of this.collectReferenceSites(targetType, { includeDynamic: true })) {
