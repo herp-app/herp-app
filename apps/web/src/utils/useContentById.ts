@@ -5,7 +5,7 @@ import { CONTENT_TYPE_SEPARATOR, parseContentType, typeOfHidOrType } from "herp-
 import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useDataContextHid } from "../app/dataContext/DataContext";
-import getFetchPathById from "./getFetchPathById";
+import getRestPath from "./getRestPath";
 
 /**
  * @file `useContentById`: fetches one record (or configuration) by its hid through the endpoint its
@@ -47,7 +47,7 @@ export default function useContentById<R extends IValues = IValues>(contentId?: 
     }
 
     if (type && !type.includes(CONTENT_TYPE_SEPARATOR)) {
-        const fetchPath = getFetchPathById(type);
+        const fetchPath = getRestPath(type);
         if (fetchPath) queryString.push(`${fetchPath}/${contentId}`);
     }
 

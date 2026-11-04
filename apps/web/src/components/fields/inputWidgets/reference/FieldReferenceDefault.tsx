@@ -14,7 +14,7 @@ import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormActions } from '../../../forms/formContext/FormContext';
 import T, { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
-import getFetchPathById from '../../../../utils/getFetchPathById';
+import getRestPath from '../../../../utils/getRestPath';
 import { Query } from "mingo";
 import { has } from 'lodash';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
@@ -72,7 +72,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const referenceMissing = isNotFoundError(contentError);
 
     // Where to load all options
-    let contentUrl = field.reference?.type ? getFetchPathById(field.reference.type) : undefined;
+    let contentUrl = field.reference?.type ? getRestPath(field.reference.type) : undefined;
 
     // try auto populate based on strings from labelField
     const populate: string[] = [];

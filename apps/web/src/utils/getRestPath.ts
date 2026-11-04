@@ -1,9 +1,10 @@
 import { CONFIG_TYPES, parseContentType, typeFamilyOf, typeOfHidOrType } from "herp-types";
 
 /**
- * @file `getFetchPathById`: the REST list path of a reference type or hid: the `restPath` of its
- * CONFIG_TYPES row (`Entity` → `/entities`, `Field__string` → `/fields`), or the content path
- * (`Content__<bundle>__<entity>` → `/content/<bundle>/<entity>`).
+ * @file `getRestPath` maps a type, or the type of a hid, to its REST list path. For a config type
+ * this is the `restPath` of its CONFIG_TYPES row (`Entity` → `/entities`, `Field__string` →
+ * `/fields`). For a content type it is the content path (`Content__<bundle>__<entity>` →
+ * `/content/<bundle>/<entity>`).
  */
 
 type RestPathRow = Extract<(typeof CONFIG_TYPES)[number], { restPath: string }>;
@@ -19,7 +20,7 @@ const REST_PATH_BY_PREFIX = new Map<string, string>(
  * endpoint serves that way: one without a row, a row without a `restPath`, a content type without
  * an entity. A family member (`Field__string`) reads the row of its family.
  */
-export default function getFetchPathById(id: string): string | undefined {
+export default function getRestPath(id: string): string | undefined {
     const type = typeOfHidOrType(id);
     const contentRef = parseContentType(type);
     if (contentRef) {

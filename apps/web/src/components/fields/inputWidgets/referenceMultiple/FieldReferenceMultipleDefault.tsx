@@ -11,7 +11,7 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { getOverrides, isFieldInputDisabled } from '../../FieldUtils';
-import getFetchPathById from '../../../../utils/getFetchPathById';
+import getRestPath from '../../../../utils/getRestPath';
 import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
 
 /**
@@ -31,7 +31,7 @@ interface ReferenceOption {
 
 // TODO: this should use entityAggregation feature in future
 function useReferenceTypeContent(type: string | undefined, filter?: IFilter) {
-    const contentUrl = type ? getFetchPathById(type) : undefined;
+    const contentUrl = type ? getRestPath(type) : undefined;
     return useContent(contentUrl, filter ? { filter } : undefined);
 }
 

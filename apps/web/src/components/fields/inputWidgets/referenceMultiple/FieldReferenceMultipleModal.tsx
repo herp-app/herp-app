@@ -17,7 +17,7 @@ import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
 import useDebouncedValue from '../../../../utils/useDebouncedValue';
 import { useT } from '../../../translation/Translation';
-import getFetchPathById from '../../../../utils/getFetchPathById';
+import getRestPath from '../../../../utils/getRestPath';
 import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
 import { isFieldInputDisabled } from '../../FieldUtils';
 
@@ -74,7 +74,7 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
         setSearch('');
     }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const listPath = activeType ? getFetchPathById(activeType) : undefined;
+    const listPath = activeType ? getRestPath(activeType) : undefined;
 
     // Server-side search: each type's list is fetched capped (default limit),
     // so items beyond the cap are unreachable by the client-side filter below.
