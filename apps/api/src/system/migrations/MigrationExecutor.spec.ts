@@ -14,7 +14,7 @@ import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigTyp
 import type { ConfigChangeKind, IMigration, IMigrationOperationEvent, MigrationAction } from 'herp-types';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { counterConfigType } from '../counters/counter.configType.js';
-import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
+import { tempBase, writeTree } from '../../../test/configTypes/tempConfigTree.js';
 
 /**
  * @file Tests of MigrationExecutor against an in-memory Mongo: every operation runs through each

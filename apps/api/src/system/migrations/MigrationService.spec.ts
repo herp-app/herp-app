@@ -14,7 +14,7 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import type { ConfigChangeKind, IMigration, MigrationAction } from 'herp-types';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
-import { readTree, renderTree, tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
+import { readTree, renderTree, tempBase, writeTree } from '../../../test/configTypes/tempConfigTree.js';
 
 /**
  * @file Tests of MigrationService against an in-memory Mongo: boot runs (on-demand migrations

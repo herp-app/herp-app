@@ -10,7 +10,7 @@ import ConfigurationGenerator from '../../../test/ConfigurationGenerator.js';
 import ContentGenerator from '../../../test/ContentGenerator.js';
 import TestSetup from '../../../test/TestSetup.js';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
+import { tempBase, writeTree } from '../../../test/configTypes/tempConfigTree.js';
 import AssetTypeResolver from '../../resolvers/AssetTypeResolver.js';
 import BundleResolver from '../../resolvers/BundleResolver.js';
 import DashboardResolver from '../../resolvers/DashboardResolver.js';

@@ -7,7 +7,7 @@ import type { IValues } from '../fields/BaseCollection.js';
 import type { ConfigOperationContext } from '../migrations/configOperations/types.js';
 import TimelineSchema from '../timelines/TimelineSchema.js';
 import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
+import { tempBase, writeTree } from '../../../test/configTypes/tempConfigTree.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { workflowConfigType } from '../workflows/workflow.configType.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
