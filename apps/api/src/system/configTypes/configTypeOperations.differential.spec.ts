@@ -33,8 +33,9 @@ import type { IConfigKeyRule } from './keyRules.js';
  * soft-deleted documents, an unknown bundle. Also: the designer params of a timeline equal
  * TimelineConfigService's hand-written builder (legacyTimelineParams, replaced by the registry in
  * B3a) with the counts B3c added, and those of a menu MenuService's (legacyMenuParams, replaced by
- * the registry as well), key order included. Timeline, View and Menu run with their production
- * descriptors (timeline/view/menu.configType.ts), the four others with their test-local drafts.
+ * the registry as well), key order included. Timeline, View, Menu and LayoutEmbedded run with their
+ * production descriptors (timeline/view/menu/layoutEmbedded.configType.ts), the three others with
+ * their test-local drafts.
  * B3c's counts are held to their contract over the whole value matrix besides: 0 (and every other
  * value) written on create and update, a cleared value (null or "") never written on create and
  * deleting the key on update, a value not sent leaving the key alone. Counter (BQ3) has no legacy

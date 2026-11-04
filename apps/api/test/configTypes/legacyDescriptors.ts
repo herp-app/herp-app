@@ -16,6 +16,7 @@ import type { ITimeline } from '../../src/system/timelines/Timeline.js';
 import { viewConfigType } from '../../src/system/views/view.configType.js';
 import { menuConfigType } from '../../src/system/menu/menu.configType.js';
 import type { IMenu } from '../../src/system/menu/Menu.js';
+import { layoutEmbeddedConfigType } from '../../src/system/layout/embedded/layoutEmbedded.configType.js';
 
 /**
  * @file Descriptors of seven migration types — timeline, view, assetType, menu, workflow,
@@ -26,12 +27,13 @@ import type { IMenu } from '../../src/system/menu/Menu.js';
  * calls it (B2d). Timeline's is its production descriptor, registered as a built-in type since B3a,
  * and its legacy functions write the four counts B3c added as it does; Timeline as it stood before
  * B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves a tree's timelines as they
- * are. View's and Menu's are their production descriptors too, built-in types like Timeline; Menu's
- * designer params builder, which the registry replaced, is kept verbatim (legacyMenuParams). The
- * other four are test-local drafts, registered nowhere: a type's production descriptor arrives with
- * its own package and replaces its draft here. Counter (BQ3) never had a legacy writer:
- * `counterReferencePair` holds its production descriptor against a reference writer written by hand
- * in the legacy writers' shape, so the differential and the replay can hold it to its contract.
+ * are. View's, Menu's and LayoutEmbedded's are their production descriptors too, built-in types
+ * like Timeline; Menu's designer params builder, which the registry replaced, is kept verbatim
+ * (legacyMenuParams). The other three are test-local drafts, registered nowhere: a type's production
+ * descriptor arrives with its own package and replaces its draft here. Counter (BQ3) never had a
+ * legacy writer: `counterReferencePair` holds its production descriptor against a reference writer
+ * written by hand in the legacy writers' shape, so the differential and the replay can hold it to
+ * its contract.
  */
 
 type Operation = (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<void>;
@@ -205,21 +207,8 @@ export const fieldWidgetTypeDescriptor = defineConfigType({
     },
 });
 
-export const layoutEmbeddedDescriptor = defineConfigType({
-    info: configTypeInfo('layoutEmbedded'),
-    noun: 'layoutEmbedded', nounCapitalized: 'LayoutEmbedded',
-    schema: async () => (await import('../../src/system/layout/embedded/LayoutEmbeddedSchema.js')).default,
-    runtime: async () => {
-        const { default: LayoutService } = await import('../../src/system/layout/LayoutService.js');
-        return { getById: (hid: string) => LayoutService.getInstance().getLayoutEmbeddedById(hid) };
-    },
-    lifecycle: { owner: 'layout' },
-    persistence: {
-        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
-        keys: [{ key: 'description', onCreate: 'defined' }, { key: 'embeddedType', onCreate: 'defined' }],
-        remove: 'unlink', changeKind: 'keys',
-    },
-});
+/** LayoutEmbedded's production descriptor: the differential and replay specs prove it, not a copy. */
+export const layoutEmbeddedDescriptor = layoutEmbeddedConfigType;
 
 export const LEGACY_PAIRS: ReadonlyArray<ILegacyPair> = [
     { descriptor: timelineDescriptor, legacy: { ensure: ops.ensureTimeline, remove: ops.removeTimeline, changeKind: ops.timelineChangeKind } },
