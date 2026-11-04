@@ -58,7 +58,7 @@ describe('the descriptor model states Timeline, Counter, AppInstance and AppSett
     let ctx: ConfigOperationContext;
 
     beforeEach(async () => {
-        root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-config-model-'));
+        root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-descriptor-kinds-'));
         await writeTree(root, BUNDLE);
         ctx = { configurationsPath: root, fileAdapter: FileAdapter.getInstance() };
     });
