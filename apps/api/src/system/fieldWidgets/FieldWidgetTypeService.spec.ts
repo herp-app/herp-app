@@ -8,6 +8,15 @@ import { withSharedOptions } from "./widgetTypes/sharedOptions.js";
 import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
 import ValidationError from '../schemas/ValidationError.js';
 import Widgets from "./widgetTypes/index.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file The widget type registry: its code types and the configured types apps ship, their shared
+ * instance options, the refusal of a document reusing a code hid, pending types and reload — and
+ * that the built-in config type reaches all of it: a hid of either half resolves through
+ * ConfigTypeRegistry, pending types with it for as long as they are pending, and its runtime's
+ * reload rebuilds the configured half only.
+ */
 
 const APP_HID = "App.aa0000000000000000000001";
 const PRICE_TYPE_HID = "FieldWidgetType.aa0000000000000000000010";
@@ -187,6 +196,49 @@ describe("FieldWidgetType App Tests", () => {
                 expect(() => schema.build(appWidgetType({ source: { app: APP_HID, entry } }))).toThrow(ValidationError);
             }
             expect(schema.build(appWidgetType({ source: { app: APP_HID, entry: "widgets/nested/price.js" } })).source.entry).toBe("widgets/nested/price.js");
+        });
+    });
+
+    describe("through the config type registry", () => {
+        const registry = ConfigTypeRegistry.getInstance();
+
+        it("resolves a code type and a configured type, the code type over a document reusing its hid, and misses any other hid", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+
+            const code = await registry.resolve(MULTILINE_TYPE_HID);
+            expect(code).toBe(service.getFieldWidgetTypeById(MULTILINE_TYPE_HID));
+            expect(code).toMatchObject({ name: "multiLine", isConfigured: false });
+
+            const configured = await registry.resolve(PRICE_TYPE_HID);
+            expect(configured).toBe(service.getFieldWidgetTypeById(PRICE_TYPE_HID));
+            expect(configured).toMatchObject({ name: "priceInput", isConfigured: true });
+
+            expect(await registry.resolve("FieldWidgetType.5e464570b8bb5fe826741c97")).toBeUndefined();
+        });
+
+        it("resolves a pending type only for the duration of the callback", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            const pendingHid = "FieldWidgetType.aa0000000000000000000013";
+            const pending = appWidgetType({ _hid: pendingHid, name: "priceBadge", widgetType: "display" });
+
+            const seenInside = await service.withPendingTypes([pending], () => registry.resolve(pendingHid));
+
+            expect(seenInside).toMatchObject({ name: "priceBadge" });
+            expect(await registry.resolve(pendingHid)).toBeUndefined();
+        });
+
+        it("rebuilds the configured half through its runtime's reload and leaves the code types alone", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            const code = service.getFieldWidgetTypeById(MULTILINE_TYPE_HID);
+            const configured = service.getFieldWidgetTypeById(PRICE_TYPE_HID);
+
+            await (await registry.runtimeOf("fieldWidgetType")).reload?.();
+
+            expect(service.getFieldWidgetTypes().length).toBe(numberOfTypes);
+            expect(await registry.resolve(MULTILINE_TYPE_HID)).toBe(code);
+            const rebuilt = await registry.resolve(PRICE_TYPE_HID);
+            expect(rebuilt).toBeInstanceOf(FieldWidgetType);
+            expect(rebuilt).not.toBe(configured);
         });
     });
 

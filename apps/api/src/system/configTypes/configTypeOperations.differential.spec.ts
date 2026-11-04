@@ -46,9 +46,9 @@ import type { IConfigKeyRule } from './keyRules.js';
  * of a form FormService's (legacyFormParams, its actions likewise, its action layout as it is) and
  * those of a layout LayoutService's (legacyLayoutParams, its region tree as it is), all replaced by
  * the registry as well, key order included. Timeline, View, Menu, LayoutEmbedded, Dashboard, Persona,
- * FieldWidget, Display, Form, Layout and AssetType run with their production descriptors
- * (timeline/view/menu/layoutEmbedded/dashboard/persona/fieldWidget/display/form/layout/assetType.configType.ts),
- * the two others with their test-local drafts.
+ * FieldWidget, Display, Form, Layout, AssetType and FieldWidgetType run with their production descriptors
+ * (timeline/view/menu/layoutEmbedded/dashboard/persona/fieldWidget/display/form/layout/assetType/fieldWidgetType.configType.ts),
+ * the other one, workflow, with its test-local draft.
  * B3c's counts are held to their contract over the whole value matrix besides: 0 (and every other
  * value) written on create and update, a cleared value (null or "") never written on create and
  * deleting the key on update, a value not sent leaving the key alone. Counter (BQ3) has no legacy

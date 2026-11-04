@@ -30,6 +30,7 @@ import type { IForm } from '../../src/system/forms/Form.js';
 import { layoutConfigType } from '../../src/system/layout/layout.configType.js';
 import type { ILayout } from '../../src/system/layout/Layout.js';
 import { assetTypeConfigType } from '../../src/system/assetTypes/assetType.configType.js';
+import { fieldWidgetTypeConfigType } from '../../src/system/fieldWidgets/fieldWidgetType.configType.js';
 
 /**
  * @file Descriptors of thirteen migration types — timeline, view, assetType, menu, workflow,
@@ -42,12 +43,12 @@ import { assetTypeConfigType } from '../../src/system/assetTypes/assetType.confi
  * the four counts B3c added as it does;
  * Timeline as it stood before B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves
  * a tree's timelines as they are. View's, Menu's, LayoutEmbedded's, Dashboard's, Persona's,
- * FieldWidget's, Display's, Form's, Layout's and AssetType's are their production descriptors too,
- * built-in types like Timeline; the designer params builders of Menu, Dashboard, Persona,
- * FieldWidget, Display, Form and Layout, which the registry replaced, are kept verbatim (legacyMenuParams,
+ * FieldWidget's, Display's, Form's, Layout's, AssetType's and FieldWidgetType's are their production
+ * descriptors too, built-in types like Timeline; the designer params builders of Menu, Dashboard,
+ * Persona, FieldWidget, Display, Form and Layout, which the registry replaced, are kept verbatim (legacyMenuParams,
  * legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams, legacyDisplayParams,
- * legacyFormParams, legacyLayoutParams). The other two are test-local drafts, registered nowhere:
- * a type's production descriptor arrives with its own package and replaces its draft here.
+ * legacyFormParams, legacyLayoutParams). The other one, workflow's, is a test-local draft, registered
+ * nowhere: a type's production descriptor arrives with its own package and replaces its draft here.
  * Counter (BQ3) never had a legacy writer: `counterReferencePair` holds its production descriptor
  * against a reference writer written by hand in the legacy writers' shape, so the differential and
  * the replay can hold it to its contract.
@@ -175,26 +176,8 @@ export const workflowDescriptor = defineConfigType({
     },
 });
 
-export const fieldWidgetTypeDescriptor = defineConfigType({
-    info: configTypeInfo('fieldWidgetType'),
-    noun: 'fieldWidgetType', nounCapitalized: 'FieldWidgetType',
-    schema: async () => (await import('../../src/system/fieldWidgets/FieldWidgetTypeSchema.js')).default,
-    runtime: async () => {
-        const { default: FieldWidgetTypeService } = await import('../../src/system/fieldWidgets/FieldWidgetTypeService.js');
-        return {
-            getById: (hid: string) => FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(hid),
-            reload: () => FieldWidgetTypeService.getInstance().reload(),
-        };
-    },
-    lifecycle: { slot: 'fieldWidgetType' },
-    persistence: {
-        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
-        keys: [
-            'description', 'widgetType', 'forFieldsOf', 'configurationSchema', 'exampleConfiguration', 'multiple', 'systemOnly', 'source', 'frame',
-        ].map((key) => ({ key, keepEmpty: 'nullOrEmptyString', onCreate: 'nullOrEmptyString' } as const)),
-        remove: 'unlink', changeKind: 'keys',
-    },
-});
+/** FieldWidgetType's production descriptor: the differential and replay specs prove it, not a copy. */
+export const fieldWidgetTypeDescriptor = fieldWidgetTypeConfigType;
 
 /** LayoutEmbedded's production descriptor: the differential and replay specs prove it, not a copy. */
 export const layoutEmbeddedDescriptor = layoutEmbeddedConfigType;

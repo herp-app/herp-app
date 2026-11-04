@@ -19,8 +19,8 @@ import { LIFECYCLE_OWNERS, LIFECYCLE_SLOTS, reloadSlots, type IReloadStep, type 
  * every configuration type has a slot or an owner, and the registered types' schema classes are
  * loaded before the first slot boots. ConfigTypeRegistry's reloadPlan takes the legacy steps by
  * name in the table's order, and a registered type's slot through its runtime; in production the
- * built-in FieldWidget, Menu, Persona, Timeline (B3a), Form, Display, Dashboard, AssetType, Layout
- * and View reload through their runtimes, each at its own slot, so the plan is today's.
+ * built-in FieldWidgetType, FieldWidget, Menu, Persona, Timeline (B3a), Form, Display, Dashboard,
+ * AssetType, Layout and View reload through their runtimes, each at its own slot, so the plan is today's.
  * Probe descriptors are registered only inside a test and removed with `resetForTests`.
  */
 
@@ -163,7 +163,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
 
     // ── reload ────────────────────────────────────────────────────────
 
-    it('a reload runs the table\'s reload order, which is today\'s, each slot by the legacy step of its name', async () => {
+    it('a reload plan holds the table\'s reload order, which is today\'s, each step named after its slot', async () => {
         const original = registry.reloadPlan.bind(registry);
         const handed: Array<Array<string>> = [];
         const planned: Array<Array<string>> = [];
