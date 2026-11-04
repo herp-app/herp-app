@@ -10,7 +10,7 @@ import SystemConfigurationService from "../../configurations/SystemConfiguration
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /**
- * System configurations for the workflow user-task module (Phase 4).
+ * System configurations for the workflow user-task module.
  *
  * `system__workflowTasks` is a regular content entity holding one record per
  * Ask-user-input node that suspended a job. Assignment is **per Role** (like

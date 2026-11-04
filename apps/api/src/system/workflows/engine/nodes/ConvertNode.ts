@@ -4,6 +4,8 @@ import { field } from "./nodeFields.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 import { getListServiceInstance } from "../../../lists/listServiceAccessor.js";
 
+/** @file The Convert workflow node: converts a measure value into another unit of the same dimension. */
+
 interface IUnitItem {
     key: string;
     label: string;
@@ -15,8 +17,8 @@ interface IUnitItem {
 /**
  * Converts a measure value into another unit of the SAME dimension, using the
  * factors of the `units` list — the single place conversion knowledge lives.
- * No dimensional algebra and no currency conversion (rates are time-dependent;
- * see notes/FIELD_TYPES_PLAN.md): a unit without a factor cannot be converted.
+ * No dimensional algebra. No currency conversion either, because exchange rates
+ * change over time. A unit without a factor cannot be converted.
  */
 export class ConvertNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {

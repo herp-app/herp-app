@@ -1,6 +1,11 @@
 import type { IFilter } from "herp-types";
 
 /**
+ * @file The search engine contract that every search backend implements, with its index schema,
+ * query, result and document shapes.
+ */
+
+/**
  * Index definition the engine needs to set up an index: which attributes are
  * full-text searchable, filterable and sortable. Attribute names may be nested
  * paths (dot notation, e.g. `customer.name`) when reference subdocs are inlined.
@@ -68,7 +73,7 @@ export interface SearchResult {
  * time — `ContentResolver.search` merges the user's current permission
  * read-filter (an IFilter over field values) into the query, and hydration runs
  * through the Provider, which applies field-level masking. `_tenant` is kept as
- * a normalized filterable attribute (Decision 6).
+ * a normalized filterable attribute.
  */
 export interface SearchDocument {
     _hid: string;

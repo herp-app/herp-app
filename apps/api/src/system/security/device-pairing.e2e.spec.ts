@@ -55,7 +55,7 @@ interface ISession {
 }
 
 /**
- * Pairing a phone (mobile app step 1).
+ * Pairing a phone.
  *
  * A signed-in browser re-enters the password and mints a one-time pairing token for the QR code;
  * the phone exchanges it at the public POST /api/users/pair for a device session of its own, then

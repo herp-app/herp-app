@@ -28,7 +28,7 @@ function toJsonValues(value: Record<string, unknown>): IValues {
     return parsed as IValues;
 }
 
-/** Milestone level (plan decision #14): without the workflow debug flag a
+/** Milestone level: without the workflow debug flag a
  *  trace entry keeps status/timing/branch/error/logs but never the
  *  input/output data snapshots. The compensation snapshot is engine-internal
  *  undo data and never published. */

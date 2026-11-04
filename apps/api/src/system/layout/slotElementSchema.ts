@@ -4,6 +4,8 @@ import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
 
+/** @file The shared schema factory for the slot element of layouts, used by layouts and the document widget types. */
+
 /**
  * The set of `Field__*` polymorphic targets accepted by the `field` variant's
  * `fieldReference`. Mirrors the field implementations exported from
@@ -26,8 +28,7 @@ const FIELD_TYPES = [
 
 /**
  * Shared schema factory for `ILayoutSlotElement` — the Block-shape discriminated
- * union (`field` / `embeddedLayout` / `text` / `display` / `view` / `timeline`)
- * introduced by notes/STANDALONE_LAYOUT_ELEMENTS.md.
+ * union (`field` / `embeddedLayout` / `text` / `display` / `view` / `timeline`).
  *
  * Three call sites need the same shape:
  *   1. LayoutSystemConfigurations — the top-level `layouts[].slots[].element`

@@ -12,12 +12,18 @@ import RunnerHost from "./RunnerHost.js";
 import UserService from "../../user/UserService.js";
 import type User from "../../user/User.js";
 
+/**
+ * @file End-to-end tests of the workflow data nodes through the Provider layer: stock booking by a
+ * manual trigger, fetch and fetch list, delete, a missing create permission, the cross-tenant guard
+ * and the notify node.
+ */
+
 // Content events go out via the events socket namespace — irrelevant here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
 SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
 
 /**
- * Phase-2 milestone (plan example 4): stock booking end to end. A button
+ * Stock booking end to end. A button
  * (manual trigger) starts the job with the article and an amount; the flow
  * fetches the article, creates a stock booking and updates the article's
  * stock — all through the Provider layer with the triggering user's
@@ -115,8 +121,8 @@ describe("Data nodes e2e (stock booking via manual trigger)", () => {
                 },
                 {
                     id: "calc", nodeType: "workflow/utility/variables",
-                    // Phase 6 brings a math node; until then the new stock
-                    // level arrives via the trigger payload.
+                    // There is no math node, so the new stock level comes in
+                    // the trigger payload.
                     inputs: { newStock: "{{context(trigger:data/newStock)}}" },
                 },
             ],

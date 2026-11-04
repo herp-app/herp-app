@@ -11,6 +11,8 @@ import Field from "../Field.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 import { getListServiceInstance } from "../../lists/listServiceAccessor.js";
 
+/** @file The measure field type: an amount with its unit, plus a derived base amount for filters and sorts. */
+
 export interface IFieldMeasure extends OverrideKeys<IFieldMeasureBase, {
     bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
@@ -32,7 +34,7 @@ interface IUnitMeta {
  * (amount × the unit's factor to the dimension's base unit; amount when the
  * unit has no factor) — filters, sorts and aggregations target it so values
  * in different units compare correctly. No dimensional algebra, no currency
- * conversion (see notes/FIELD_TYPES_PLAN.md).
+ * conversion.
  */
 export default class FieldMeasure extends FieldComposite {
 

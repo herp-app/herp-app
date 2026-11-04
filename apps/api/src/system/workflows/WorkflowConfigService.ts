@@ -170,8 +170,8 @@ class WorkflowConfigService {
     }
 
     /**
-     * Container-graph gate (loop subgraphs, plan decision: containers, no
-     * cycles). Rejects BEFORE persisting:
+     * Container-graph gate. Loops are container nodes with a subgraph, never
+     * cycles in the graph. Rejects BEFORE persisting:
      *   - a `parent` referencing a node that does not exist,
      *   - nested containers (a child that itself has children),
      *   - trigger nodes inside a container (triggers never execute — a child

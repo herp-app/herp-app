@@ -11,6 +11,8 @@ import ContentResolver from "../../../resolvers/ContentResolver.js";
 import { WorkflowNodeType } from "./NodeType.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "./NodeType.js";
 
+/** @file Unit tests of the workflow Engine: headless graph execution with branches, conditions, timeouts, suspend and resume, and cancellation. */
+
 const USER_HID = "Content__system__users.60225da27a5b7d4bff0bf776";
 const BUNDLE_HID = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -424,8 +426,8 @@ describe("Engine (headless graph execution)", () => {
         expect(stored?.waitState).toMatchObject({ nodeId: "wait1", reason: "userTask" });
         expect(stored?.nodeRuns.filter(r => r.nodeId === "value1")).toHaveLength(1);
 
-        // Wake up (Phase 4 does this via user task/resume endpoint), re-claim
-        // and execute again.
+        // Wake up (in production a user task or the resume endpoint does
+        // this), re-claim and execute again.
         await JobStore.getInstance().wake(job._id);
         const reclaimed = await JobStore.getInstance().claimNext("spec-runner");
         expect(reclaimed?._id).toBe(job._id);

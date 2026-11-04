@@ -307,7 +307,7 @@ class WorkflowTriggerService {
                         entity,
                         scheduledAt,
                     };
-                    // Refire guard (plan decision #7), claimed atomically by
+                    // Refire guard, claimed atomically by
                     // _createJob right before the insert (after the
                     // concurrency-policy decision, so a dropped trigger does
                     // not consume the record state): at-most-once per record
@@ -602,9 +602,8 @@ class WorkflowTriggerService {
         const store = JobStore.getInstance();
         const concurrencyKey = this._resolveConcurrencyKey(workflow, occurrence);
 
-        // Concurrency policy (plan decision #6): parallel is the default and
-        // needs no check; the others are decided against the active siblings
-        // on the same key.
+        // Concurrency policy: parallel is the default and needs no check.
+        // The others are decided against the active siblings on the same key.
         const policy = workflow.concurrency?.policy ?? "parallel";
         if (policy !== "parallel") {
             const active = await store.findActive(String(workflow._hid), concurrencyKey);

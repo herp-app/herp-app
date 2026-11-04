@@ -4,6 +4,8 @@ import type SchemaBase from "../schemas/SchemaBase.js";
 import type { ResolverOutputs } from "../resolver/Resolver.js";
 import HerpId  from "../utils/idProvider/IdProvider.js";
 
+/** @file BaseCollection: the main document instance. It holds a schema with its valid values and resolves its reference fields. */
+
 interface IValues extends MakeHidOptional<IValuesBase> {}
 
 export type { IValues };
@@ -106,11 +108,9 @@ export default class BaseCollection {
      * derives the referenced type from `FieldReference.referenceTo`, and
      * dispatches through the central `Resolver`.
      *
-     * Replaces the `view.entity.getPopulatedData()` pattern from the
-     * old ReferenceValue API. For complex paths into sub-schemas (e.g.
-     * `entity.fields.someField.defaultInputWidget`) callers should use
-     * `Resolver.resolve(type, hid)` directly or wait for the
-     * schema-driven traversal helpers in Phase 5.
+     * It only follows a top-level field. For a path into a sub-schema
+     * (e.g. `entity.fields.someField.defaultInputWidget`) callers use
+     * `Resolver.resolve(type, hid)` directly.
      *
      * Throws when the path is not a reference field on this schema, or
      * when the value at the path is not a string hid.

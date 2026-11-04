@@ -15,6 +15,8 @@ import AppResolver from "../../resolvers/AppResolver.js";
 import PermissionService from "../permissions/PermissionService.js";
 import UserService from "../user/UserService.js";
 
+/** @file End-to-end tests over REST: a special permission other than the admin grant opens no System, App or unrelated content gate. */
+
 // Content writes announce themselves on the websocket bus; no socket server runs here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
 SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
@@ -171,7 +173,7 @@ describe("Special permissions other than the admin grant are not a wildcard", ()
         expect(await outcomesOf(deniedOverrideUser.key, systemAndAppProbes)).toEqual(allForbidden(systemAndAppProbes));
     });
 
-    it("the override does not satisfy System__* permissions nobody granted (cloud plan: System__cloud, System__tenants)", async () => {
+    it("the override does not satisfy System__* permissions nobody granted (System__cloud, System__tenants)", async () => {
         const roles = await (await UserService.getInstance().getUserById(overrideUser.hid)).getRoles();
         const granted = (schema: string, action: string): boolean => PermissionService.getInstance().permission(
             PermissionService.getInstance().createPermission({ label: `${schema} ${action}`, type: "allow", schema, actions: [action] }),

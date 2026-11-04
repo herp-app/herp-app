@@ -42,7 +42,7 @@ const BLOB_KEY_PATTERN = /\b[a-f0-9]{64}\b/g;
  *
  * Asset *records* are deliberately not written here — record CRUD goes
  * through ContentResolver (the Provider layer) so permissions, workflows and
- * versions fire like for any content. See notes/FILE_MANAGEMENT_PLAN.md.
+ * versions fire like for any content.
  */
 class AssetService {
     private static instance: AssetService;
@@ -171,8 +171,8 @@ class AssetService {
      * Collect every blob key the system still references: live Asset records
      * (blob + preview), the keys of the registered reference collectors
      * (BlobService) AND the version history of assets — a blob may only
-     * be swept when no version points at it anymore, otherwise file history
-     * would break (see FILE_MANAGEMENT_PLAN, GC/Versions coupling).
+     * be swept when no version points at it anymore. Otherwise the file
+     * history would break.
      */
     public async collectReferencedBlobKeys(): Promise<Set<string>> {
         const referenced = new Set<string>();

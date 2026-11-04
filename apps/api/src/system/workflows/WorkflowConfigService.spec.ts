@@ -10,9 +10,9 @@ import { legacyWorkflowParams } from "../../../test/configTypes/legacyDescriptor
  * @file WorkflowConfigService: creates, updates and deletes workflows through MigrationService, its
  * save gates (the container graph, readable conditions, manual trigger keys, entity bindings, the
  * create-mode rebuild), and the `ensureWorkflow` params of a create and an update, built through the
- * registered Workflow descriptor (ConfigTypeRegistry.toParams) — the object its former hand-written
- * builder built (legacyWorkflowParams), key order included; a setting cleared to null other than the
- * description is not sent.
+ * registered Workflow descriptor (ConfigTypeRegistry.toParams). The params must equal
+ * legacyWorkflowParams, key order included. A setting cleared to null, other than the description,
+ * is not sent.
  */
 
 type MigrationCall = [string, string, string, IMigrationOperation[]];
@@ -101,7 +101,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         expect(app.getWorkflowById(hid)).toBeUndefined();
     });
 
-    it("a create and an update hand the migration the params the former builder built, key order included", async () => {
+    it("a create and an update send the migration the expected params, in the expected key order", async () => {
         const app = WorkflowConfigService.getInstance();
         const migrate = test.mocks.MigrationService.createAndApplyMigration;
         // The params of the one operation the last save handed MigrationService.
@@ -143,7 +143,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         expect(updateParams).toMatchObject({ label: "Params kept", debug: false, edges: [], runAs, nodes });
 
         // A null icon or runAs takes the key out of the document and travels as null, so the yml loses
-        // it too (since 2026-11-04; before, only the description did and the yml kept the others).
+        // it too.
         const cleared = await app.updateWorkflow(created._hid.toString(), {
             ...updated.cloneValues(), icon: null, runAs: null,
         } as unknown as IWorkflow, "test");
