@@ -8,12 +8,13 @@ import {
     SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid, type FixtureHexName,
 } from '../../../test/configSafetyNet/configTree.js';
 import {
-    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, fieldWidgetDescriptor, legacyDashboardParams, legacyFieldWidgetParams,
-    legacyMenuParams, legacyPersonaParams, legacyTimelineParams, menuDescriptor, personaDescriptor, timelineDescriptor, timelineParamsSinceB3c,
-    type ILegacyPair,
+    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, displayDescriptor, fieldWidgetDescriptor, legacyDashboardParams,
+    legacyDisplayParams, legacyFieldWidgetParams, legacyMenuParams, legacyPersonaParams, legacyTimelineParams, menuDescriptor, personaDescriptor,
+    timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
 } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
 import type { IDashboard } from '../dashboards/Dashboard.js';
+import type { IDisplay } from '../displays/Display.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import type { IFieldWidget } from '../fieldWidgets/FieldWidget.js';
 import type { IMenu } from '../menu/Menu.js';
@@ -25,8 +26,8 @@ import type { IConfigKeyRule } from './keyRules.js';
 
 /**
  * @file Differential proof of the generic configuration operations (D5): for timeline, view,
- * assetType, menu, workflow, fieldWidgetType, layoutEmbedded, dashboard, persona and fieldWidget, the
- * generic ensure / remove / change detection driven by the type's descriptor in LEGACY_PAIRS (test/configTypes/legacyDescriptors.ts) must
+ * assetType, menu, workflow, fieldWidgetType, layoutEmbedded, dashboard, persona, fieldWidget and
+ * display, the generic ensure / remove / change detection driven by the type's descriptor in LEGACY_PAIRS (test/configTypes/legacyDescriptors.ts) must
  * do exactly what the type's legacy functions do — the same yml bytes in the same files, the same
  * results and errors, the same log lines, the same change kinds before and after. The matrix: every
  * key (label, each rule key, keys no writer knows) × absent / undefined / null / "" / 0 / false /
@@ -38,11 +39,12 @@ import type { IConfigKeyRule } from './keyRules.js';
  * TimelineConfigService's hand-written builder (legacyTimelineParams, replaced by the registry in
  * B3a) with the counts B3c added, those of a menu MenuService's (legacyMenuParams), those of a
  * dashboard DashboardService's (legacyDashboardParams), those of a persona PersonaService's
- * (legacyPersonaParams) and those of a field widget FieldWidgetService's (legacyFieldWidgetParams),
- * all replaced by the registry as well, key order included. Timeline, View, Menu, LayoutEmbedded,
- * Dashboard, Persona and FieldWidget run with their production descriptors
- * (timeline/view/menu/layoutEmbedded/dashboard/persona/fieldWidget.configType.ts), the three others
- * with their test-local drafts.
+ * (legacyPersonaParams), those of a field widget FieldWidgetService's (legacyFieldWidgetParams) and
+ * those of a display DisplayService's (legacyDisplayParams, its actions mapped item by item), all
+ * replaced by the registry as well, key order included. Timeline, View, Menu, LayoutEmbedded,
+ * Dashboard, Persona, FieldWidget and Display run with their production descriptors
+ * (timeline/view/menu/layoutEmbedded/dashboard/persona/fieldWidget/display.configType.ts), the three
+ * others with their test-local drafts.
  * B3c's counts are held to their contract over the whole value matrix besides: 0 (and every other
  * value) written on create and update, a cleared value (null or "") never written on create and
  * deleting the key on update, a value not sent leaving the key alone. Counter (BQ3) has no legacy
@@ -66,6 +68,8 @@ const LAYOUT = fixtureHid('Layout', 'layout');
 const OTHER_BUNDLE = fixtureHid('Bundle', 'secondBundle');
 /** The layouts of a dashboard: a layout with a view placed into one of its slots. */
 const DASHBOARD_LAYOUTS = [{ layout: LAYOUT, slots: [{ slotId: 'main', element: { view: { viewReference: VIEW } } }] }];
+/** The layouts of a display: a layout with a field placed into one of its slots. */
+const DISPLAY_LAYOUTS = [{ layout: LAYOUT, slots: [{ slotId: 'main', element: { field: { fieldReference: FIELD } } }] }];
 
 interface ITypeCase {
     pair: ILegacyPair;
@@ -150,6 +154,14 @@ const CASES: Array<ITypeCase> = [
     {
         pair: pairOf('fieldWidget'), doc: 'fieldWidget', sibling: 'fieldWidgetSibling',
         full: { description: 'Notes of a parcel', widgetType: WIDGET_TYPE, forField: FIELD, configuration: { minRows: 3 } },
+        ignored: { 'x-operator': 'kept' },
+    },
+    {
+        pair: pairOf('display'), doc: 'displayDoc', sibling: 'displaySibling',
+        full: {
+            description: 'A parcel at a glance', headerTitle: '{{values.name}}', defaultFieldDesign: 'boxWhenLabeled', entity: ENTITY,
+            layouts: DISPLAY_LAYOUTS, actions: [MENU], contextSchema: { customer: { fieldType: 'reference' } },
+        },
         ignored: { 'x-operator': 'kept' },
     },
     {
@@ -389,6 +401,12 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
             ['fieldWidget empty configuration deleted on update (keepEmpty "noKeys")', mutate('fieldWidget', (p) => ({ keys: withRule(p, 'configuration', { keepEmpty: 'noKeys' }) })),
                 stale('fieldWidget', { configuration: { minRows: 3 } }), ensureSteps({ ...IDENTITY, configuration: {} })],
             ['fieldWidget missing under another noun', mutate('fieldWidget', () => ({}), { nounCapitalized: 'Field widget' }), bundle, [{ kind: 'remove', params: IDENTITY }]],
+            ['display null defaultFieldDesign left out of a create (onCreate "truthy")', mutate('display', (p) => ({ keys: withRule(p, 'defaultFieldDesign', {}) })),
+                bundle, ensureSteps({ ...IDENTITY, defaultFieldDesign: null })],
+            ['display empty contextSchema written on create (onCreate "truthy")', mutate('display', (p) => ({ keys: withRule(p, 'contextSchema', { keepEmpty: 'noKeys' }) })),
+                bundle, ensureSteps({ ...IDENTITY, contextSchema: {} })],
+            ['display cleared contextSchema kept on update (keepEmpty true)', mutate('display', (p) => ({ keys: withRule(p, 'contextSchema', { onCreate: 'noKeys' }) })),
+                stale('display', { contextSchema: { customer: { fieldType: 'reference' } } }), ensureSteps({ ...IDENTITY, contextSchema: {} })],
             ['timeline found by another write identifier', mutate('timeline', () => ({ writeIdentifiers: ['_hid', 'type'] })),
                 { ...bundle, [SHARED_FILE]: [namesake(caseOf('timeline')), yaml.dump(stored(caseOf('timeline'), {}))].join('---\n') }, ensureSteps({ ...IDENTITY, label: 'x' })],
             // B3c: the rules of the counts, each one misstated.
@@ -542,6 +560,38 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
             expect(Object.entries(actual)).toEqual(Object.entries(expected));
             expect(actual).toStrictEqual(expected);
         }
+    });
+
+    it('the designer params of a display equal DisplayService\'s former builder, its actions item by item, key order included', () => {
+        const hid = { toString: () => fixtureHid('Display', 'displayDoc') };
+        const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
+        const entity = { toString: () => ENTITY };
+        const menu = { toString: () => MENU };
+        const variants: Array<Values> = [
+            {
+                _hid: hid, bundle: bundleHid, name: 'parcel', label: 'Parcel', description: 'A parcel at a glance', headerTitle: '{{values.name}}',
+                defaultFieldDesign: 'box', entity, layouts: DISPLAY_LAYOUTS, actions: [menu, PARENT_MENU], contextSchema: { customer: { fieldType: 'reference' } },
+                deleted: true,
+            },
+            { _hid: hid, bundle: bundleHid, name: 'parcel', label: 'Parcel' },
+            { _hid: fixtureHid('Display', 'displayDoc'), bundle: SAFETY_BUNDLE_HID, name: 'parcel', label: 'Parcel', entity: ENTITY, layouts: [], actions: [], contextSchema: {} },
+            {
+                _hid: hid, bundle: bundleHid, name: 'parcel', label: undefined, description: null, headerTitle: '', defaultFieldDesign: null, entity: null,
+                layouts: null, actions: null, contextSchema: null,
+            },
+            { _hid: hid, bundle: bundleHid, name: 'parcel', label: '', defaultFieldDesign: undefined, entity: undefined, actions: [menu, null, undefined], contextSchema: undefined },
+        ];
+        for (const values of variants) {
+            const expected = legacyDisplayParams(values as unknown as IDisplay, SAFETY_BUNDLE);
+            const actual = configParams(displayDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
+            expect(Object.entries(actual)).toEqual(Object.entries(expected));
+            expect(actual).toStrictEqual(expected);
+        }
+        // A new list of strings, the document's own list left as it is.
+        const actions = [menu, null];
+        const params = configParams(displayDescriptor, { _hid: hid, bundle: bundleHid, name: 'parcel', label: 'Parcel', actions } as unknown as IValues, SAFETY_BUNDLE);
+        expect(params.actions).toStrictEqual([MENU, undefined]);
+        expect(actions).toStrictEqual([menu, null]);
     });
 
 

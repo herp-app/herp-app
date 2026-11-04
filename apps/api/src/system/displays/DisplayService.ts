@@ -9,13 +9,16 @@ import { rebuildRegistry, setConfiguration } from "../configurations/Configurati
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
 import { hidOf } from "../utils/helper.js";
 
 /**
  * @file Registry of Displays: loads system and configured displays, creates/updates them through
- * MigrationService, and answers lookups (by id, filtered lists, an entity's default display).
+ * MigrationService, and answers lookups (by id, filtered lists, an entity's default display). The
+ * `ensureDisplay` params of a create and an update are built from Display's registered descriptor
+ * (display.configType.ts).
  */
 
 class DisplayService {
@@ -92,20 +95,7 @@ class DisplayService {
                 bundleName,
                 source,
                 `Create display ${values.name}`,
-                [{ action: 'ensureDisplay', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    headerTitle: values.headerTitle,
-                    defaultFieldDesign: values.defaultFieldDesign,
-                    entity: values.entity?.toString(),
-                    layouts: values.layouts,
-                    actions: values.actions?.map(a => a?.toString()),
-                    contextSchema: values.contextSchema,
-                }}],
+                [{ action: 'ensureDisplay', params: ConfigTypeRegistry.getInstance().toParams('display', values, bundleName) }],
             );
             return newDisplay;
         } else {
@@ -133,20 +123,7 @@ class DisplayService {
                 bundleName,
                 source,
                 `Update display ${values.name}`,
-                [{ action: 'ensureDisplay', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    headerTitle: values.headerTitle,
-                    defaultFieldDesign: values.defaultFieldDesign,
-                    entity: values.entity?.toString(),
-                    layouts: values.layouts,
-                    actions: values.actions?.map(a => a?.toString()),
-                    contextSchema: values.contextSchema,
-                }}],
+                [{ action: 'ensureDisplay', params: ConfigTypeRegistry.getInstance().toParams('display', values, bundleName) }],
             );
             return this._displays[existingDisplayArrayIndex];
         } else {
