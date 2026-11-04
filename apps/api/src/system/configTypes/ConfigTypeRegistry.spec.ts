@@ -6,6 +6,7 @@ import type BaseCollection from '../fields/BaseCollection.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import TimelineSchema from '../timelines/TimelineSchema.js';
 import TranslationSchema from '../translations/TranslationSchema.js';
+import ListSchema from '../lists/ListSchema.js';
 import { layoutEmbeddedDescriptor, timelineDescriptor, viewDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
@@ -24,6 +25,7 @@ import { assetTypeConfigType } from '../assetTypes/assetType.configType.js';
 import { fieldWidgetTypeConfigType } from '../fieldWidgets/fieldWidgetType.configType.js';
 import { workflowConfigType } from '../workflows/workflow.configType.js';
 import { translationConfigType } from '../translations/translation.configType.js';
+import { listConfigType } from '../lists/list.configType.js';
 import AppService from '../apps/AppService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
 import CounterService from '../counters/CounterService.js';
@@ -49,7 +51,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow and Translation; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation and List; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c; a list of hid references item by item, as the form and
@@ -113,12 +115,12 @@ describe('ConfigTypeRegistry', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
-            workflowConfigType, translationConfigType,
+            workflowConfigType, translationConfigType, listConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
-            workflowConfigType, translationConfigType,
+            workflowConfigType, translationConfigType, listConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
@@ -753,6 +755,35 @@ describe('ConfigTypeRegistry', () => {
         } finally {
             reload.mockRestore();
         }
+    });
+
+    it('holds the built-in types: List, without a writer: no migration action, no capture, not resolvable, its slot never reloaded', async () => {
+        expect(registry.get('list')).toBe(listConfigType);
+        expect(registry.byPrefix(`List.${HEX}`)).toBe(listConfigType);
+        expect(registry.byPrefixIgnoringCase(`list.${HEX}`)).toBe(listConfigType);
+        expect(listConfigType).toMatchObject({
+            type: 'list', prefix: 'List', linkable: false, cache: true, capture: 'unmapped', resolverNoun: 'list',
+            lifecycle: { slot: 'list' }, persistence: { kind: 'none' },
+        });
+        expect(await listConfigType.schema()).toBe(ListSchema);
+        // No writer: it claims no action, names no document, and is no DAO type either.
+        expect(registry.operationFor('ensureList')).toBeUndefined();
+        expect(registry.operationFor('removeList')).toBeUndefined();
+        expect(registry.nameParamOf('list')).toBeUndefined();
+        expect(registry.isNamedGlobally('list')).toBe(false);
+        expect(() => registry.store('list')).toThrow('ConfigTypeRegistry: config type "list" is not persisted through the DAO');
+        // Neither emitted nor skipped: a capture of a bundle holding a list throws.
+        expect(registry.captureEntries().map(({ type }) => type)).not.toContain('list');
+        expect(registry.notCapturedTypes().has('list')).toBe(false);
+        // Not resolvable: a hid is never asked for.
+        expect(registry.linkableOf(`List.${HEX}`)).toBe(false);
+        expect(registry.cacheOf(`List.${HEX}`)).toBe(true);
+        expect(await registry.resolve(`List.${HEX}`)).toBeUndefined();
+        // Booted by its explicit line and never reloaded: the runtime offers the lookup alone, and the plan has no list step.
+        const runtime = await registry.runtimeOf('list');
+        expect(Object.keys(runtime)).toEqual(['getById']);
+        expect(await runtime.getById(`List.${HEX}`)).toBeUndefined();
+        expect(reloadSlots().map((slot) => slot.slot)).not.toContain('list');
     });
 
     it('emptied: every central place keeps its legacy path', () => {

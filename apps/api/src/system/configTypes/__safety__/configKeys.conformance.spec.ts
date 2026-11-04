@@ -20,6 +20,7 @@ import type SchemaBase from '../../schemas/SchemaBase.js';
  * appSettings, untranslated) are pinned too; counter got its writer and its schema with Q3 (BQ3,
  * gap G6) and moved from them to the writer cases, appInstance got its schema with B8a, and
  * appSettings has one too (still no writer: AppService and AppSettingsService persist them through the DAO).
+ * List is a built-in type with no persistence at all: nothing but an admin writes its documents.
  */
 
 type Values = Record<string, unknown>;
@@ -269,7 +270,7 @@ const NON_MIGRATION_TYPES: Array<{ type: string; prefix: string; schema: boolean
     { type: 'app', prefix: 'App', schema: true, persistence: 'ConfigurationDAO.set through persistApp (system/apps/<name>.app.yml), past MigrationService' },
     { type: 'appInstance', prefix: 'AppInstance', schema: true, persistence: 'ConfigurationDAO.set through persistApp and the appInstance store (gitignored <name>.appInstance.yml); hid derived from the app (B8a, G10 closed)' },
     { type: 'appSettings', prefix: 'AppSettings', schema: true, persistence: 'ConfigurationDAO.set through AppSettingsService.save / removeApp and the appSettings store (<name>.appSettings.yml); hid derived from the app' },
-    { type: 'list', prefix: 'List', schema: true, persistence: 'hand-edited only; seeds without _hid get a new hid every boot (G5)' },
+    { type: 'list', prefix: 'List', schema: true, persistence: 'registered without persistence: hand-edited only; seeds without _hid get a new hid every boot (G5)' },
     {
         type: 'untranslated', prefix: 'Untranslated', schema: false,
         persistence: 'runtime catalog: TranslationService.flushUntranslated writes <config root>/untranslated.<language>.yml through FileAdapter; Translation.<hex> hids, no bundle',

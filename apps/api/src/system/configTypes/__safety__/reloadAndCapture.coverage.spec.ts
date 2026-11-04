@@ -70,7 +70,9 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * the capture of a bundle that owns an app no longer throws over its instance document; a reload
  * leaves it to AppService as before. The built-in AppSettings is the same kind: loaded with the app
  * records (no boot call, no reload step) and `capture: 'never'`, so a capture skips the admin's
- * settings documents like the instance's, and with the registry emptied both fail loud.
+ * settings documents like the instance's, and with the registry emptied both fail loud. The built-in
+ * List changes nothing, and has no writer: its slot is never reloaded, and a list still makes the
+ * capture throw.
  */
 
 const SPEC_DIR = Path.dirname(fileURLToPath(import.meta.url));
@@ -364,12 +366,13 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     // its descriptor at their own place, and the capture ships them at the same position. The
     // built-in Counter (BQ3) changes neither: its slot is never reloaded, and the fixture holds no counter.
     // Nor do AppInstance and AppSettings: the app records load them, and the fixture holds neither.
+    // Nor does List: its slot is never reloaded, and the fixture holds no list.
     // The built-in View, Menu, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow and Translation reload through their runtimes at their own places too, and are shipped at their positions.
     // The built-in LayoutEmbedded has no slot of its own: the layouts' slot reloads it, and it is shipped at its position.
     it('the built-in types: the same reloads in the same order, the widget types, the field widgets, the menus, the personas, the timelines, the workflows, the translations, the forms, the displays, the dashboards, the asset types, the layouts and the views through their runtimes, and the same capture (B3a, BQ3, B8a)', async () => {
         const registry = ConfigTypeRegistry.getInstance();
         expect(registry.list().map((descriptor) => descriptor.type)).toEqual([
-            'timeline', 'counter', 'appInstance', 'appSettings', 'view', 'menu', 'layoutEmbedded', 'dashboard', 'persona', 'fieldWidget', 'display', 'form', 'layout', 'assetType', 'fieldWidgetType', 'workflow', 'translation',
+            'timeline', 'counter', 'appInstance', 'appSettings', 'view', 'menu', 'layoutEmbedded', 'dashboard', 'persona', 'fieldWidget', 'display', 'form', 'layout', 'assetType', 'fieldWidgetType', 'workflow', 'translation', 'list',
         ]);
         const runtimeOf = jest.spyOn(registry, 'runtimeOf');
         spies.push(runtimeOf);
