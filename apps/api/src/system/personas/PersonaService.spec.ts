@@ -8,13 +8,16 @@ import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { legacyPersonaParams } from "../../../test/configTypes/legacyDescriptors.js";
+import { personaParamsWithDescription } from "../../../test/configTypes/legacyDescriptors.js";
 
 /**
  * @file Unit tests of PersonaService: loading, creating and updating personas (each pointing at a
  * primary menu), and the `ensurePersona` params of a create and an update, built through the
  * registered Persona descriptor (ConfigTypeRegistry.toParams) — the object its former hand-written
- * builder built (legacyPersonaParams), key order included.
+ * builder built, key order included, and the description right after the label
+ * (personaParamsWithDescription): as set, as changed, as stored when an update does not send it, as
+ * an empty text when one is sent, and not at all when a designer clears it to null: the writer then
+ * leaves the yml's text alone.
  */
 
 // @ts-ignore
@@ -224,14 +227,15 @@ describe("Persona App Tests", () => {
         expect(personaService.getPersonas().data[1].label).toEqual("BarBar");
     });
 
-    it("a create and an update hand the migration the params the former builder built, key order included", async () => {
+    // The params of the one operation the last save handed MigrationService.
+    const lastParams = () => {
+        const calls = createAndApplyMigration.mock.calls;
+        return calls[calls.length - 1][3][0].params;
+    };
+
+    it("a create and an update hand the migration the params the former builder built with the description, key order included", async () => {
         const personaService = PersonaService.getInstance();
         await personaService.init();
-        // The params of the one operation the last save handed MigrationService.
-        const lastParams = () => {
-            const calls = createAndApplyMigration.mock.calls;
-            return calls[calls.length - 1][3][0].params;
-        };
 
         const created = await personaService.createPersona({
             _hid: "Persona.5e46457051e6aab371ec6699",
@@ -245,8 +249,8 @@ describe("Persona App Tests", () => {
             weight: 3,
         });
         const createParams = lastParams();
-        expect(Object.entries(createParams)).toEqual(Object.entries(legacyPersonaParams(created.values, "myBundle")));
-        expect(createParams).toStrictEqual(legacyPersonaParams(created.values, "myBundle"));
+        expect(Object.entries(createParams)).toEqual(Object.entries(personaParamsWithDescription(created.values, "myBundle")));
+        expect(createParams).toStrictEqual(personaParamsWithDescription(created.values, "myBundle"));
         expect(createParams).toMatchObject({
             _hid: "Persona.5e46457051e6aab371ec6699", bundle: "myBundle", bundleHid: "Bundle.60225c7f7b6d3248e45a5f00",
             primaryMenu: "Menu.5e464570b8bb5fe826741c97", weight: 3,
@@ -262,9 +266,40 @@ describe("Persona App Tests", () => {
             primaryMenu: undefined,
         });
         const updateParams = lastParams();
-        expect(Object.entries(updateParams)).toEqual(Object.entries(legacyPersonaParams(updated.values, "myBundle")));
-        expect(updateParams).toStrictEqual(legacyPersonaParams(updated.values, "myBundle"));
+        expect(Object.entries(updateParams)).toEqual(Object.entries(personaParamsWithDescription(updated.values, "myBundle")));
+        expect(updateParams).toStrictEqual(personaParamsWithDescription(updated.values, "myBundle"));
         expect(updateParams).toMatchObject({ _hid: "Persona.5e46457051e6aab371ec6699", label: "Shipping" });
+    });
+
+    it("a designer's description reaches the params: set on a create, changed on an update, as stored when an update does not send it, not at all when it clears it to null", async () => {
+        const personaService = PersonaService.getInstance();
+        await personaService.init();
+        const persona: IPersona = {
+            label: "Shipper",
+            name: "shipper",
+            type: "persona",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            icon: "local_shipping",
+            color: "primary",
+            primaryMenu: "Menu.5e464570b8bb5fe826741c97",
+        };
+
+        const created = await personaService.createPersona({ ...persona, description: "Ships parcels" });
+        expect(lastParams().description).toEqual("Ships parcels");
+
+        await personaService.updatePersona(created._hid.toString(), { ...persona, description: "Ships and tracks parcels" });
+        expect(lastParams().description).toEqual("Ships and tracks parcels");
+
+        await personaService.updatePersona(created._hid.toString(), persona);
+        expect(lastParams().description).toEqual("Ships and tracks parcels");
+
+        await personaService.updatePersona(created._hid.toString(), { ...persona, description: "" });
+        expect(lastParams().description).toEqual("");
+
+        // What a designer's clear sends: the build drops the null, so no description travels and the yml keeps its text.
+        await personaService.updatePersona(created._hid.toString(), { ...persona, description: "Ships and tracks parcels" });
+        await personaService.updatePersona(created._hid.toString(), { ...persona, description: null });
+        expect(lastParams().description).toBeUndefined();
     });
 
     it("should not update a not existing persona", async () => {

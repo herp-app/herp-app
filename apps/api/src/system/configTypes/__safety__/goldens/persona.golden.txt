@@ -15,6 +15,7 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: probe
 label: Probe
 weight: 2
+description: Ships parcels
 icon: person
 color: '#3366ff'
 primaryMenu: Menu.6ae0c028465dee3eac7e78e8
@@ -78,7 +79,7 @@ weight: 5
 primaryMenu: Menu.6ae0c028465dee3eac7e78e8
 color: ''
 icon: person
-description: Ships parcels
+description: Ships and tracks parcels
 x-operator-note: a key no schema knows
 ~~~
 
@@ -123,7 +124,7 @@ weight: 5
 primaryMenu: Menu.6ae0c028465dee3eac7e78e8
 color: ''
 icon: person
-description: Ships parcels
+description: Ships and tracks parcels
 x-operator-note: a key no schema knows
 
 ---
@@ -148,7 +149,7 @@ weight: 5
 primaryMenu: Menu.6ae0c028465dee3eac7e78e8
 color: ''
 icon: person
-description: Ships parcels
+description: Ships and tracks parcels
 deleted: true
 x-operator-note: a key no schema knows
 ~~~
@@ -287,7 +288,7 @@ weight: 5
 primaryMenu: Menu.6ae0c028465dee3eac7e78e8
 color: ''
 icon: person
-description: Ships parcels
+description: Ships and tracks parcels
 x-operator-note: a key no schema knows
 
 ---
@@ -347,7 +348,7 @@ x-operator-note: a key no schema knows
 
 ## update: one key sent, no label — the label and every key not sent stay as they are
 ensurePersona {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","description":"Ships and tracks parcels"}
-changeKind before: unchanged · result: ok · changeKind after: unchanged
+changeKind before: update · result: ok · changeKind after: unchanged
 ~ safety/personas/probe.persona.yml
 ~~~
 type: persona
@@ -359,7 +360,7 @@ weight: 2
 primaryMenu: Menu.6ae0c028465dee3eac7e78e8
 color: '#3366ff'
 icon: person
-description: Ships parcels
+description: Ships and tracks parcels
 x-operator-note: a key no schema knows
 ~~~
 
@@ -390,7 +391,7 @@ changeKind: u update · = unchanged · c create
 ### create: a new document whose params carry only this key
 key          null      ""        0         false     []  {}  "v"
 label        ="probe"  ="probe"  ="probe"  ="probe"  W   W   W
-description  -         -         -         -         -   -   -
+description  -         -         -         -         W   W   W
 icon         -         -         -         -         W   W   W
 color        -         -         -         -         W   W   W
 primaryMenu  -         -         -         -         W   W   W
@@ -400,7 +401,7 @@ deleted      -         -         -         -         -   -   -
 ### update: a stored document holding "old" under this key
 key          null  ""  0  false  []  {}  "v"
 label        W     W   W  W      W   W   W
-description  K     K   K  K      K   K   K
+description  W     W   W  W      W   W   W
 icon         W     W   W  W      W   W   W
 color        W     W   W  W      W   W   W
 primaryMenu  W     W   W  W      W   W   W
@@ -410,7 +411,7 @@ deleted      W     W   W  W      W   W   W
 ### changeKind: stored document without the key
 key          null  ""  0  false  []  {}  "v"
 label        =     =   u  u      =   =   u
-description  =     =   =  =      =   =   =
+description  =     =   u  u      =   =   u
 icon         =     =   u  u      =   =   u
 color        =     =   u  u      =   =   u
 primaryMenu  =     =   u  u      =   =   u
@@ -420,7 +421,7 @@ deleted      =     =   u  u      =   =   u
 ### changeKind: stored document holding "old" under the key
 key          null  ""  0  false  []  {}  "v"
 label        u     u   u  u      u   u   u
-description  =     =   =  =      =   =   =
+description  u     u   u  u      u   u   u
 icon         u     u   u  u      u   u   u
 color        u     u   u  u      u   u   u
 primaryMenu  u     u   u  u      u   u   u

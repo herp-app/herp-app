@@ -50,8 +50,9 @@ import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
  * Dashboard, Persona, FieldWidget, Display, Form, Layout and Workflow, which the registry replaced,
  * are kept verbatim (legacyMenuParams, legacyDashboardParams, legacyPersonaParams,
  * legacyFieldWidgetParams, legacyDisplayParams, legacyFormParams, legacyLayoutParams,
- * legacyWorkflowParams); a menu sends its prefill besides (menuParamsWithPrefill), and its legacy
- * functions write it as its descriptor does.
+ * legacyWorkflowParams); a menu sends its prefill besides (menuParamsWithPrefill) and a persona its
+ * description (personaParamsWithDescription), and their legacy functions write them as their
+ * descriptors do.
  * Counter (BQ3) never had a legacy writer: `counterReferencePair` holds its production descriptor
  * against a reference writer written by hand in the legacy writers' shape, so the differential and
  * the replay can hold it to its contract.
@@ -232,6 +233,12 @@ export function legacyPersonaParams(values: IPersona, bundleName: string) {
         primaryMenu: values.primaryMenu?.toString(),
         weight: values.weight,
     };
+}
+
+/** The designer params of a persona since its descriptor holds the description: the former builder's (legacyPersonaParams), the description right after the label. */
+export function personaParamsWithDescription(values: IPersona, bundleName: string) {
+    const { _hid, name, bundle, bundleHid, label, ...rest } = legacyPersonaParams(values, bundleName);
+    return { _hid, name, bundle, bundleHid, label, description: values.description, ...rest };
 }
 
 /** FieldWidget's production descriptor: the differential and replay specs prove it, not a copy. */

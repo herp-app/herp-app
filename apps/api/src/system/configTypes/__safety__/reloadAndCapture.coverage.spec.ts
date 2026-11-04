@@ -53,7 +53,7 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * ships a document's `_sourcePath` (B0s). A capture of a
  * bundle holding every captured type is locked as a golden, and so is the tree that capture
  * produces when it is applied to an empty configuration folder (the create path of every writer);
- * a menu's prefill list reaches the yml that way.
+ * a menu's prefill list and a persona's description reach the yml that way.
  * With the types registered in ConfigTypeRegistry as their CONFIG_TYPES rows state them — all of
  * them, each alone, and the thirteen descriptors of LEGACY_PAIRS writing through the generic
  * operations — the capture, its config events and that tree stay the same (B2c). With those thirteen
@@ -443,6 +443,21 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
         try {
             expect(await tree.apply(operation.action, operation.params)).toBe('ok');
             expect(yaml.load(await tree.read(`${SAFETY_BUNDLE}/menus/parcels.menu.yml`) as string)).toMatchObject({ prefill: PREFILL });
+            expect(await tree.classify(operation.action, operation.params)).toBe('unchanged');
+        } finally {
+            await tree.dispose();
+        }
+    });
+
+
+    it('a persona\'s description travels with the capture and reaches the yml when the capture is applied', async () => {
+        const operation = captureBundle(bundleConfigs(), SAFETY_BUNDLE, B).find(({ params }) => params._hid === fixtureHid('Persona', 'persona')) as IMigrationOperation;
+        expect(operation.params.description).toBe('Ships');
+
+        const tree = await ConfigTree.create({}, false);
+        try {
+            expect(await tree.apply(operation.action, operation.params)).toBe('ok');
+            expect(yaml.load(await tree.read(`${SAFETY_BUNDLE}/personas/shipper.persona.yml`) as string)).toMatchObject({ description: 'Ships' });
             expect(await tree.classify(operation.action, operation.params)).toBe('unchanged');
         } finally {
             await tree.dispose();

@@ -177,6 +177,7 @@ bundle: Bundle.6ae0c02263af6111bc32e306
 name: shipper
 label: Shipper
 weight: 0
+description: Ships
 primaryMenu: Menu.6ae0c0360d9019a408145560
 ~~~
 + safety/safety.bundle.yml

@@ -6,8 +6,7 @@ import { configTypeInfo, defineConfigType } from "../configTypes/defineConfigTyp
  * herp-types CONFIG_TYPES row: linkable true — `Resolver.resolve` reads a persona hid from
  * PersonaService and caches it, so outputs carry populated personas as before. PersonaService
  * builds the params of a designer save from these keys (`ConfigTypeRegistry.toParams`), so they are
- * the one list of what a persona save sends. A persona's description is in PersonaSchema but not
- * among them: no writer persists it yet. Pure: the schema class and PersonaService are reached
+ * the one list of what a persona save sends. Pure: the schema class and PersonaService are reached
  * lazily.
  */
 
@@ -26,7 +25,7 @@ export const personaConfigType = defineConfigType({
     persistence: {
         kind: "migration", identity: ["name"], writeIdentifiers: ["name", "type"],
         keys: [
-            { key: "icon" }, { key: "color" }, { key: "primaryMenu", reference: true },
+            { key: "description" }, { key: "icon" }, { key: "color" }, { key: "primaryMenu", reference: true },
             // A create writes it right after the label, a missing or null value as 0.
             { key: "weight", createDefault: () => 0 },
             // An update writes it when a migration sends it; a create never does, a designer save never sends it.

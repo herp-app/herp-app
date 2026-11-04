@@ -8,9 +8,17 @@ import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext } from './types.js';
 import { findBundleHid, configChangeKind } from './helpers.js';
 
+/**
+ * @file The persona migration operations by name — ensurePersona, removePersona and their change
+ * detection. Persona is a registered config type (persona.configType.ts), so a migration reaches the
+ * generic operations instead; these stay as the reference the differential and replay specs hold the
+ * generic ones to, and run only while Persona is not registered (a spec empties the registry). They
+ * write what its descriptor writes, the description included.
+ */
+
 
 export async function personaChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
-    return configChangeKind(ctx, 'persona', params, ['label', 'icon', 'color', 'primaryMenu', 'weight', 'deleted']);
+    return configChangeKind(ctx, 'persona', params, ['label', 'description', 'icon', 'color', 'primaryMenu', 'weight', 'deleted']);
 }
 
 
@@ -26,6 +34,7 @@ export async function ensurePersona(ctx: ConfigOperationContext, params: IMigrat
     if (existing) {
         const data = existing.data as Record<string, unknown>;
         if (label !== undefined) data.label = label;
+        if (params.description !== undefined) data.description = params.description;
         if (params.icon !== undefined) data.icon = params.icon;
         if (params.color !== undefined) data.color = params.color;
         if (params.primaryMenu !== undefined) data.primaryMenu = params.primaryMenu;
@@ -51,6 +60,7 @@ export async function ensurePersona(ctx: ConfigOperationContext, params: IMigrat
         label: (label || name) as string,
         weight: params.weight ?? 0,
     };
+    if (params.description) personaData.description = params.description;
     if (params.icon) personaData.icon = params.icon;
     if (params.color) personaData.color = params.color;
     if (params.primaryMenu) personaData.primaryMenu = params.primaryMenu;

@@ -82,7 +82,7 @@ const FIXTURE = {
         description: '', layouts: [{ layout: fixtureHid('Layout', 'layoutDoc'), slots: [{ slotId: 'main', element: { view: { viewReference: fixtureHid('View', 'viewDoc') } } }] }],
     }),
     // No weight stored: a create writes 0 right after the label, an update onto the tree leaves it out;
-    // the description is captured, and neither side writes it.
+    // the description is captured, and both sides write it.
     [`${SAFETY_BUNDLE}/personas/shipper.persona.yml`]: doc('persona', 'Persona', 'persona', 'shipper', {
         description: 'Ships parcels', icon: 'person', primaryMenu: fixtureHid('Menu', 'menuDoc'),
     }),

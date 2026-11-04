@@ -10,8 +10,8 @@ import {
 import {
     LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, displayDescriptor, fieldWidgetDescriptor, formDescriptor,
     layoutDescriptor, legacyDashboardParams, legacyDisplayParams, legacyFieldWidgetParams, legacyFormParams, legacyLayoutParams, legacyMenuParams,
-    legacyPersonaParams, legacyTimelineParams, legacyWorkflowParams, menuDescriptor, menuParamsWithPrefill, personaDescriptor, timelineDescriptor,
-    timelineParamsSinceB3c, workflowDescriptor, type ILegacyPair,
+    legacyPersonaParams, legacyTimelineParams, legacyWorkflowParams, menuDescriptor, menuParamsWithPrefill, personaDescriptor, personaParamsWithDescription,
+    timelineDescriptor, timelineParamsSinceB3c, workflowDescriptor, type ILegacyPair,
 } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
 import type { IDashboard } from '../dashboards/Dashboard.js';
@@ -43,7 +43,7 @@ import type { IConfigKeyRule } from './keyRules.js';
  * TimelineConfigService's hand-written builder (legacyTimelineParams, replaced by the registry in
  * B3a) with the counts B3c added, those of a menu MenuService's (legacyMenuParams) with its prefill,
  * those of a dashboard DashboardService's (legacyDashboardParams), those of a persona PersonaService's
- * (legacyPersonaParams), those of a field widget FieldWidgetService's (legacyFieldWidgetParams),
+ * (legacyPersonaParams) with its description, those of a field widget FieldWidgetService's (legacyFieldWidgetParams),
  * those of a display DisplayService's (legacyDisplayParams, its actions mapped item by item), those
  * of a form FormService's (legacyFormParams, its actions likewise, its action layout as it is),
  * those of a layout LayoutService's (legacyLayoutParams, its region tree as it is) and those of a
@@ -166,8 +166,8 @@ const CASES: Array<ITypeCase> = [
     },
     {
         pair: pairOf('persona'), doc: 'persona', sibling: 'personaSibling',
-        full: { icon: 'person', color: '#3366ff', primaryMenu: MENU, weight: 2 },
-        ignored: { description: 'Ships parcels', 'x-operator': 'kept' },
+        full: { description: 'Ships parcels', icon: 'person', color: '#3366ff', primaryMenu: MENU, weight: 2 },
+        ignored: { 'x-operator': 'kept' },
     },
     {
         pair: pairOf('fieldWidget'), doc: 'fieldWidget', sibling: 'fieldWidgetSibling',
@@ -443,6 +443,15 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
             ['dashboard empty description written on create (onCreate "defined")', mutate('dashboard', (p) => ({ keys: withRule(p, 'description', { onCreate: 'defined' }) })),
                 bundle, ensureSteps({ ...IDENTITY, description: '' })],
             ['persona without the weight default', mutate('persona', (p) => ({ keys: withRule(p, 'weight', {}) })), bundle, ensureSteps(IDENTITY)],
+            // The rule of a persona's description, each part misstated.
+            ['persona empty description written on create (onCreate "defined")', mutate('persona', (p) => ({ keys: withRule(p, 'description', { onCreate: 'defined' }) })),
+                bundle, ensureSteps({ ...IDENTITY, description: '' })],
+            ['persona emptied description deleted on update (keepEmpty "falsy")', mutate('persona', (p) => ({ keys: withRule(p, 'description', { keepEmpty: 'falsy' }) })),
+                stale('persona', { description: 'Ships parcels' }), ensureSteps({ ...IDENTITY, description: '' })],
+            ['persona description created after the icon', mutate('persona', (p) => ({ keys: [...p.keys.filter((rule) => rule.key !== 'description'), ...p.keys.filter((rule) => rule.key === 'description')] })),
+                bundle, ensureSteps({ ...IDENTITY, description: 'd', icon: 'person' })],
+            ['persona description not compared by changeKind', mutate('persona', () => ({ changeKindKeys: ['label', 'icon', 'color', 'primaryMenu', 'weight', 'deleted'] })),
+                stale('persona', { description: 'Ships parcels' }), ensureSteps({ ...IDENTITY, description: 'Ships and tracks parcels' })],
             ['fieldWidget empty configuration deleted on update (keepEmpty "noKeys")', mutate('fieldWidget', (p) => ({ keys: withRule(p, 'configuration', { keepEmpty: 'noKeys' }) })),
                 stale('fieldWidget', { configuration: { minRows: 3 } }), ensureSteps({ ...IDENTITY, configuration: {} })],
             ['fieldWidget missing under another noun', mutate('fieldWidget', () => ({}), { nounCapitalized: 'Field widget' }), bundle, [{ kind: 'remove', params: IDENTITY }]],
@@ -591,7 +600,7 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         }
     });
 
-    it('the designer params of a persona equal PersonaService\'s former builder, key order included', () => {
+    it('the designer params of a persona equal PersonaService\'s former builder with the description, key order included', () => {
         const hid = { toString: () => fixtureHid('Persona', 'persona') };
         const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
         const primaryMenu = { toString: () => MENU };
@@ -602,13 +611,16 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
             },
             { _hid: hid, bundle: bundleHid, name: 'shipper', label: 'Shipper' },
             { _hid: fixtureHid('Persona', 'persona'), bundle: SAFETY_BUNDLE_HID, name: 'shipper', label: 'Shipper', primaryMenu: MENU, weight: 0 },
-            { _hid: hid, bundle: bundleHid, name: 'shipper', label: undefined, icon: null, color: '', primaryMenu: null, weight: undefined },
+            { _hid: hid, bundle: bundleHid, name: 'shipper', label: undefined, description: null, icon: null, color: '', primaryMenu: null, weight: undefined },
+            { _hid: hid, bundle: bundleHid, name: 'shipper', label: '', description: '' },
         ];
         for (const values of variants) {
-            const expected = legacyPersonaParams(values as unknown as IPersona, SAFETY_BUNDLE);
+            const expected = personaParamsWithDescription(values as unknown as IPersona, SAFETY_BUNDLE);
             const actual = configParams(personaDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
             expect(Object.entries(actual)).toEqual(Object.entries(expected));
             expect(actual).toStrictEqual(expected);
+            // Besides the description, the former builder's object.
+            expect(Object.entries(_.omit(actual, 'description'))).toEqual(Object.entries(legacyPersonaParams(values as unknown as IPersona, SAFETY_BUNDLE)));
         }
     });
 

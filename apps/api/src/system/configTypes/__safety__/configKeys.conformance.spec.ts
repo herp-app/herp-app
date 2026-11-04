@@ -16,8 +16,8 @@ import type SchemaBase from '../../schemas/SchemaBase.js';
  * changeKind really detects — found by probing the writers through the migration executor, not
  * by reading lists. Every difference is an explicit, commented exception below, so the test is
  * green today; fixing a gap fails it until the exception is removed — the lists only shrink (B3c
- * removed Timeline's S5/G1 lines; a menu's prefill left them when its descriptor took the key). The
- * types without a migration writer (app, list, appInstance, appSettings, untranslated) are pinned
+ * removed Timeline's S5/G1 lines; a menu's prefill and a persona's description left them when their
+ * descriptors took the keys). The types without a migration writer (app, list, appInstance, appSettings, untranslated) are pinned
  * too; counter got its writer and its schema with Q3 (BQ3, gap G6) and moved from them to the writer
  * cases, appInstance got its schema with B8a, and appSettings has one too (still no writer: AppService and AppSettingsService persist them through the DAO).
  * List is a built-in type with no persistence at all: nothing but an admin writes its documents.
@@ -133,8 +133,8 @@ const CASES: Array<ConformanceCase> = [
         notOnCreate: { deleted: DELETED_NOT_ON_CREATE },
     }),
     docCase('persona', 'Persona', 'persona', 'personas', {
-        notPersisted: { description: 'S5/G3 — the designer value never reaches the yml' },
-        notDetected: { description: 'S5/G3' },
+        notPersisted: {},
+        notDetected: {},
         writerOnly: { deleted: DELETED_IS_NO_FIELD },
         detectedOnly: { deleted: DELETED_IS_NO_FIELD },
         notOnCreate: { deleted: DELETED_NOT_ON_CREATE },
