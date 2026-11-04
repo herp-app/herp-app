@@ -21,7 +21,7 @@
     "dev": "tsx watch src/index.ts",
     "reindex": "tsx src/cli/reindex.ts",
     "export-assets": "tsx src/cli/exportAssets.ts",
-    "capture-bundle": "tsx src/cli/captureBundle.ts",
+    "export-bundle-migration": "tsx src/cli/exportBundleMigration.ts",
     "export-counters": "tsx src/cli/exportCounters.ts",
     "dump-schemas": "tsx src/scripts/dumpSchemas.ts",
     "build:lint": "tslint -c tslint.json 'src/**/*.ts'",

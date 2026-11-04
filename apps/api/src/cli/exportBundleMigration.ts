@@ -6,21 +6,23 @@ import { bundleToEnsureOperations } from '../system/migrations/bundleToEnsureOpe
 import { consoleLog, consoleError } from '../system/utils/helper.js';
 
 /**
- * In-process "capture" command: read a bundle's config from the configurations folder and emit a
- * merged, app-shippable ensure migration (the inverse of the ensure writers). Boots the full
- * system layer via {@link bootstrapSystem} (no HTTP / cron), so it needs a running Mongo and a real
- * configurations tree. This is the dev→live promotion / export-as-app generator.
+ * @file The export-bundle-migration command. It reads a bundle's config from the configurations
+ * folder and writes one merged ensure migration that an app can ship. This is the inverse of the
+ * ensure writers. It boots the full system layer via {@link bootstrapSystem} without HTTP or cron.
+ * So it needs a running Mongo and a real configurations tree. Use it to move config from dev to
+ * live, or to export a bundle as an app.
  *
- *   pnpm --filter api capture-bundle -- --bundle=<name> [--label=<label>] [--out=<path>]
+ *   pnpm --filter api export-bundle-migration -- --bundle=<name> [--label=<label>] [--out=<path>]
  */
-interface CaptureArgs {
+
+interface ExportBundleMigrationArgs {
     bundle?: string;
     out?: string;
     label?: string;
 }
 
-function parseArgs(argv: Array<string>): CaptureArgs {
-    const args: CaptureArgs = {};
+function parseArgs(argv: Array<string>): ExportBundleMigrationArgs {
+    const args: ExportBundleMigrationArgs = {};
     for (const arg of argv) {
         if (arg.startsWith('--bundle=')) {
             args.bundle = arg.slice('--bundle='.length);
@@ -36,7 +38,7 @@ function parseArgs(argv: Array<string>): CaptureArgs {
 async function main(): Promise<void> {
     const args = parseArgs(process.argv.slice(2));
     if (!args.bundle) {
-        consoleError('Usage: capture-bundle --bundle=<name> [--label=<label>] [--out=<path>]');
+        consoleError('Usage: export-bundle-migration --bundle=<name> [--label=<label>] [--out=<path>]');
         process.exit(2);
     }
     const bundleName = args.bundle;

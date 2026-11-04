@@ -9,8 +9,9 @@ import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
  * purpose (the app registration and the documents filed beside it); any other type fails loud.
  *
  * Consumers:
- * - cli/captureBundle.ts (`pnpm --filter api capture-bundle`): dev→live promotion and
- *   export-as-app, writing one app-shippable ensure migration for a bundle.
+ * - cli/exportBundleMigration.ts (`pnpm --filter api export-bundle-migration`). It writes one
+ *   ensure migration for a bundle that an app can ship. Use it to move config from dev to live,
+ *   or to export a bundle as an app.
  * - apps/configuration/appConfigurationGroups.ts: the configurations an app ships, as operations
  *   per bundle. Installing, updating and re-applying an app run them (applyAppConfigurations); the
  *   install/update review lists what they would change (appConfigurationChanges).

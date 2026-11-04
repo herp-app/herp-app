@@ -514,7 +514,7 @@ export function parseConfigurations(files: Array<IAppFile>): NonNullable<IAppIns
 /**
  * The migrations an app ships, in filename order.
  *
- * Keeping these as plain yml files — the exact output of `capture-bundle` — means an app author
+ * These stay plain yml files, the exact output of `export-bundle-migration`. So an app author
  * can copy, move and diff them like any other configuration file instead of maintaining a generated
  * blob inside the source. Filename order is preserved so several migrations of one version keep
  * their sequence; ordering *between* versions is the core's job, which compares them as semver.
