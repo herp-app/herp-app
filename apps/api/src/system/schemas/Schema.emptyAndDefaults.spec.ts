@@ -1,4 +1,5 @@
 import type { IValues } from "../fields/BaseCollection.js";
+import { hidPattern } from "herp-types";
 import { ValidationMode } from "./ISchema.js";
 import Schema from "./Schema.js";
 import FieldString from "../fields/fields/FieldString.js";
@@ -82,7 +83,7 @@ describe("a null empties a field of a record", () => {
         expect(update.values.plain).toBe("old");
     });
 
-    it("empties on an update without nullEmpties too, while a create keeps the null as before", () => {
+    it("empties on an update without nullEmpties too, while a create without it keeps the null", () => {
         const update = recordSchema().build({ map: null, tags: null }, STORED);
         const created = recordSchema().build({ required: "r", plain: null });
 
@@ -99,7 +100,7 @@ describe("a build without defaults", () => {
 
         expect(read.values).not.toHaveProperty("withDefault");
         expect(read.values).not.toHaveProperty("flag");
-        expect(read.values._hid).toMatch(/^BaseCollection\./);
+        expect(read.values._hid).toMatch(hidPattern("BaseCollection"));
     });
 
     it("leaves nested defaults out as well", () => {
@@ -112,7 +113,7 @@ describe("a build without defaults", () => {
         expect(() => recordSchema().build({ plain: "p" }, undefined, { applyDefaults: false })).toThrow(ValidationError);
     });
 
-    it("fills defaults as before when it is not asked to leave them out", () => {
+    it("fills defaults when it is not asked to leave them out", () => {
         const created = recordSchema().build({ required: "r" });
 
         expect(created.values).toMatchObject({ withDefault: "DEF", flag: true });

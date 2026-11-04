@@ -82,8 +82,8 @@ describe('the designer params of the registry equal the services\' former builde
             expect(Object.entries(_.omit(actual, TIMELINE_COUNT_KEYS))).toEqual(Object.entries(legacyTimelineParams(values as unknown as ITimeline, FIXTURE_BUNDLE)));
         }
 
-        // An update: every key the document held and lost was cleared and travels as null (the counts
-        // and the description since B3c, every key since 2026-11-04); one it never held stays undefined.
+        // On an update, every key the document held and lost was cleared and travels as null. A key
+        // it never held stays undefined.
         const previous = { ...variants[0] } as unknown as IValues;
         const values = { _hid: hid, bundle: bundleHid, name: 'probe', label: 'Probe', collapseVisibleBefore: 0 } as unknown as ITimeline;
         const update = configParams(timelineConfigType, values, FIXTURE_BUNDLE, previous);
