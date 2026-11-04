@@ -15,8 +15,9 @@ import { configEvents } from './configEventSource.js';
  * counter (Q3, BQ3), which no legacy table knows, by its name; the built-in translation by its
  * language, as the legacy table names it with the registry emptied; the built-in bundle by its own
  * branch, whichever way it is registered; the built-in entity by its name, also through the instructions
- * that stay by name, and as the entity a field inside it changes. Probes are registered inside a test
- * and removed again with `resetForTests`.
+ * that stay by name, and as the entity a field inside it changes; the built-in field as a field and the
+ * entity that lists it, also through the instructions that stay by name. Probes are registered inside a
+ * test and removed again with `resetForTests`.
  */
 
 const operation = (action: string, params: Record<string, unknown>): IMigrationOperation => ({ action, params } as IMigrationOperation);
@@ -125,5 +126,22 @@ describe('configEvents asks ConfigTypeRegistry first (B2c)', () => {
         expect(registry.operationFor('ensureEntity')?.descriptor.type).toBe('entity');
         expect(operations.map((op) => configEvents(op))).toEqual(unregistered);
         expect(unregistered[0]).toEqual([{ source: ['entity', 'his', 'parcels', hid], action: 'update', hid }]);
+    });
+
+    it('the built-in field is announced as with the registry emptied, on its own and inside an entity, through its own actions and the instructions by name', () => {
+        const hid = fixtureHid('Field__string', 'field');
+        const standalone = { name: 'note', bundle: 'his', _hid: hid };
+        const docked = { ...standalone, entity: 'parcel', entityHid: fixtureHid('Entity', 'entity'), from: 'old', to: 'new' };
+        const operations = [
+            operation('ensureField', standalone), operation('ensureField', docked), operation('removeField', docked), operation('ensureFieldInEntity', docked),
+            operation('addField', docked), operation('renameField', docked), operation('changeFieldType', docked), operation('setDefault', docked),
+        ];
+        registry.resetForTests([]);
+        const unregistered = operations.map((op) => configEvents(op));
+
+        registry.resetForTests();
+        expect(registry.operationFor('ensureField')?.descriptor.type).toBe('field');
+        expect(operations.map((op) => configEvents(op))).toEqual(unregistered);
+        expect(unregistered[0]).toEqual([{ source: ['field', 'his', 'note', hid], action: 'update', hid }]);
     });
 });

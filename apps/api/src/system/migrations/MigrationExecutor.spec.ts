@@ -25,7 +25,8 @@ import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
  * built-in counter, a type only the registry knows (Q3, BQ3), runs end to end through a real
  * ConfigMigrationAdapter. The built-in entity's remove runs through both real adapters: `run` on the
  * config adapter, the method named like it on the Mongo adapter, which has no `run`; each once, config
- * first, and a retry finds its end state reached.
+ * first, and a retry finds its end state reached. So do the built-in field's ensure and remove, and the
+ * field instructions stay by name on both.
  */
 
 
@@ -766,6 +767,208 @@ describe('MigrationExecutor', () => {
                 expect(created).toHaveBeenCalledTimes(1);
                 expect(renamedConfig).toHaveBeenCalledTimes(1);
                 expect(renamedMongo).toHaveBeenCalledTimes(1);
+            });
+        });
+
+
+        describe('the built-in field through the real adapters', () => {
+            const NOTE = fixtureHid('Field__string', 'noteField');
+            const WIDTH = fixtureHid('Field__number', 'widthField');
+            const NOTE_FILE = Path.join(SAFETY_BUNDLE, 'fields', 'note.field.yml');
+            const WIDTH_FILE = Path.join(SAFETY_BUNDLE, 'fields', 'width.field.yml');
+            const WIDTH_DOCUMENT = [
+                `_hid: ${WIDTH}`, 'type: field', 'fieldType: number', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: width', 'label: Width', 'defaultValue: 5', '',
+            ].join('\n');
+            const COLLECTION = `${SAFETY_BUNDLE}__parcel`;
+            const ON_PARCEL = { entity: 'parcel', bundle: SAFETY_BUNDLE };
+            const ENSURE: IMigration['operations'] = [{ action: 'ensureField', params: { _hid: WIDTH, ...ON_PARCEL, name: 'width', fieldType: 'number', label: 'Width', default: 5 } }];
+            const REMOVE: IMigration['operations'] = [{ action: 'removeField', params: { ...ON_PARCEL, name: 'note' } }];
+
+            let root: string;
+            let config: ConfigMigrationAdapter;
+            let mongo: MongoMigrationAdapter;
+
+            const fileExists = (file: string): Promise<boolean> => Fs.promises.access(Path.join(root, file)).then(() => true, () => false);
+
+            const readFile = (file: string): Promise<string> => Fs.promises.readFile(Path.join(root, file), 'utf-8');
+
+            const parcel = async () => Mongoose.connection.db?.collection(COLLECTION).findOne({});
+
+            beforeEach(async () => {
+                root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-executor-field-'));
+                await writeTree(root, {
+                    [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE,
+                    [Path.join(SAFETY_BUNDLE, 'entities', 'parcel.entity.yml')]: [
+                        `_hid: ${fixtureHid('Entity', 'entity')}`, 'type: entity', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: parcel', 'label: Parcel', 'fields:', `  note: ${NOTE}`, '',
+                    ].join('\n'),
+                    [NOTE_FILE]: [`_hid: ${NOTE}`, 'type: field', 'fieldType: string', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: note', 'label: Note', ''].join('\n'),
+                });
+                await Mongoose.connection.db?.collection(COLLECTION).insertOne({ note: 'Fragile' });
+                config = new ConfigMigrationAdapter(root);
+                mongo = new MongoMigrationAdapter();
+                executor.registerAdapter(config);
+                executor.registerAdapter(mongo);
+            });
+
+            afterEach(async () => {
+                await Mongoose.connection.db?.dropCollection(COLLECTION).catch(() => undefined);
+                await Fs.promises.rm(root, { recursive: true, force: true });
+            });
+
+
+            it('ensureField runs config.run and the Mongo method exactly once each, in registration order', async () => {
+                const calls: Array<string> = [];
+                const configRun = config.run.bind(config);
+                const configMethod = jest.spyOn(config, 'ensureField');
+                const run = jest.spyOn(config, 'run').mockImplementation(async (action, params) => {
+                    calls.push(`config.run ${action}`);
+                    expect(await fileExists(WIDTH_FILE)).toBe(false);
+                    await configRun(action, params);
+                });
+                const mongoEnsure = mongo.ensureField.bind(mongo);
+                const mongoMethod = jest.spyOn(mongo, 'ensureField').mockImplementation(async (params) => {
+                    calls.push('mongodb.ensureField');
+                    // The config half is done by now, the data half still to come.
+                    expect(await fileExists(WIDTH_FILE)).toBe(true);
+                    expect((await parcel())?.width).toBeUndefined();
+                    await mongoEnsure(params);
+                });
+
+                await executor.applyOperations(ENSURE);
+
+                expect(calls).toEqual(['config.run ensureField', 'mongodb.ensureField']);
+                expect(run).toHaveBeenCalledTimes(1);
+                expect(mongoMethod).toHaveBeenCalledTimes(1);
+                expect(configMethod).not.toHaveBeenCalled();
+                expect(await readFile(WIDTH_FILE)).toBe(WIDTH_DOCUMENT);
+                expect((await parcel())?.width).toBe(5);
+            });
+
+
+            it('removeField runs config.run and the Mongo method exactly once each, in registration order', async () => {
+                const calls: Array<string> = [];
+                const configRun = config.run.bind(config);
+                const configMethod = jest.spyOn(config, 'removeField');
+                const run = jest.spyOn(config, 'run').mockImplementation(async (action, params) => {
+                    calls.push(`config.run ${action}`);
+                    expect(await fileExists(NOTE_FILE)).toBe(true);
+                    await configRun(action, params);
+                });
+                const mongoRemove = mongo.removeField.bind(mongo);
+                const mongoMethod = jest.spyOn(mongo, 'removeField').mockImplementation(async (params) => {
+                    calls.push('mongodb.removeField');
+                    // The config half is done by now, the data half still to come.
+                    expect(await fileExists(NOTE_FILE)).toBe(false);
+                    expect((await parcel())?.note).toBe('Fragile');
+                    await mongoRemove(params);
+                });
+
+                await executor.applyOperations(REMOVE);
+
+                expect(calls).toEqual(['config.run removeField', 'mongodb.removeField']);
+                expect(run).toHaveBeenCalledTimes(1);
+                expect(mongoMethod).toHaveBeenCalledTimes(1);
+                expect(configMethod).not.toHaveBeenCalled();
+                expect((await parcel())?.note).toBeUndefined();
+            });
+
+
+            it('with the registry emptied, both adapters run them by name, in the same order and to the same end', async () => {
+                registry.resetForTests([]);
+                const calls: Array<string> = [];
+                const run = jest.spyOn(config, 'run');
+                const configEnsure = config.ensureField.bind(config);
+                jest.spyOn(config, 'ensureField').mockImplementation(async (params) => {
+                    calls.push('config.ensureField');
+                    await configEnsure(params);
+                });
+                const mongoEnsure = mongo.ensureField.bind(mongo);
+                jest.spyOn(mongo, 'ensureField').mockImplementation(async (params) => {
+                    calls.push('mongodb.ensureField');
+                    await mongoEnsure(params);
+                });
+                const configRemove = config.removeField.bind(config);
+                jest.spyOn(config, 'removeField').mockImplementation(async (params) => {
+                    calls.push('config.removeField');
+                    await configRemove(params);
+                });
+                const mongoRemove = mongo.removeField.bind(mongo);
+                jest.spyOn(mongo, 'removeField').mockImplementation(async (params) => {
+                    calls.push('mongodb.removeField');
+                    await mongoRemove(params);
+                });
+
+                await executor.applyOperations([...ENSURE, ...REMOVE]);
+
+                expect(calls).toEqual(['config.ensureField', 'mongodb.ensureField', 'config.removeField', 'mongodb.removeField']);
+                expect(run).not.toHaveBeenCalled();
+                expect(await readFile(WIDTH_FILE)).toBe(WIDTH_DOCUMENT);
+                expect(await fileExists(NOTE_FILE)).toBe(false);
+                expect(await parcel()).toMatchObject({ width: 5 });
+                expect((await parcel())?.note).toBeUndefined();
+            });
+
+
+            it('both adapters say what is left of ensureField and removeField through their detectors, and a retry finds its end state reached', async () => {
+                expect(await executor.classifyOperations([...ENSURE, ...REMOVE])).toEqual(['create', 'update']);
+
+                await executor.applyOperations([...ENSURE, ...REMOVE]);
+                expect(await executor.classifyOperations([...ENSURE, ...REMOVE])).toEqual(['unchanged', 'unchanged']);
+
+                // The yml matching says nothing about the data work the second adapter would still do.
+                await Mongoose.connection.db?.collection(COLLECTION).insertOne({ note: 'Heavy' });
+                expect(await executor.classifyOperations(ENSURE)).toEqual(['update']);
+                expect(await executor.classifyOperations(REMOVE)).toEqual(['update']);
+
+                await expect(executor.applyOperations([...ENSURE, ...REMOVE])).resolves.toBeUndefined();
+                expect(await executor.classifyOperations([...ENSURE, ...REMOVE])).toEqual(['unchanged', 'unchanged']);
+            });
+
+
+            it('a standalone ensureField is found by its hid, the Mongo method has no default to fill, and a name another hid holds is refused before it', async () => {
+                const mongoMethod = jest.spyOn(mongo, 'ensureField');
+                const standalone: IMigration['operations'] = [{ action: 'ensureField', params: { _hid: WIDTH, bundle: SAFETY_BUNDLE, name: 'width', fieldType: 'number', label: 'Width', options: { min: 0 } } }];
+
+                expect(await executor.classifyOperations(standalone)).toEqual(['create']);
+                await executor.applyOperations(standalone);
+
+                expect(mongoMethod).toHaveBeenCalledTimes(1);
+                expect(await readFile(WIDTH_FILE)).toBe([
+                    `_hid: ${WIDTH}`, 'type: field', 'fieldType: number', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: width', 'label: Width', 'options:', '  min: 0', '',
+                ].join('\n'));
+                expect(await executor.classifyOperations(standalone)).toEqual(['unchanged']);
+
+                mongoMethod.mockClear();
+                const taken: IMigration['operations'] = [{ action: 'ensureField', params: { _hid: fixtureHid('Field__string', 'field'), bundle: SAFETY_BUNDLE, name: 'note', fieldType: 'string' } }];
+                await expect(executor.applyOperations(taken)).rejects.toThrow('Adapter "config" failed on action "ensureField": Field "note" already exists in bundle');
+                expect(mongoMethod).not.toHaveBeenCalled();
+            });
+
+
+            it('the field instructions stay by name on the adapters that claim them', async () => {
+                const run = jest.spyOn(config, 'run');
+                const configMethods = [
+                    jest.spyOn(config, 'ensureFieldInEntity'), jest.spyOn(config, 'addField'), jest.spyOn(config, 'renameField'),
+                    jest.spyOn(config, 'changeFieldType'), jest.spyOn(config, 'setDefault'),
+                ];
+                const mongoMethods = [
+                    jest.spyOn(mongo, 'addField'), jest.spyOn(mongo, 'renameField'), jest.spyOn(mongo, 'changeFieldType'), jest.spyOn(mongo, 'setDefault'),
+                ];
+
+                expect(mongo.supports('ensureFieldInEntity')).toBe(false);
+                await executor.applyOperations([
+                    { action: 'ensureFieldInEntity', params: { ...ON_PARCEL, bundleHid: SAFETY_BUNDLE_HID, key: 'remark', field: NOTE } },
+                    { action: 'addField', params: { _hid: WIDTH, ...ON_PARCEL, name: 'width', fieldType: 'number', label: 'Width' } },
+                    { action: 'renameField', params: { ...ON_PARCEL, from: 'width', to: 'breadth', label: 'Breadth' } },
+                    { action: 'changeFieldType', params: { ...ON_PARCEL, name: 'breadth', from: 'number', to: 'string' } },
+                    { action: 'setDefault', params: { ...ON_PARCEL, name: 'breadth', default: 'wide' } },
+                ]);
+
+                expect(run).not.toHaveBeenCalled();
+                for (const method of [...configMethods, ...mongoMethods]) {
+                    expect(method).toHaveBeenCalledTimes(1);
+                }
+                expect((await parcel())?.breadth).toBe('wide');
             });
         });
     });

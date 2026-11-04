@@ -68,8 +68,9 @@ import { namesGuardedType } from "../permissions/guardedTypes.js";
  * the type, and caches the result per hid until a write invalidates it. A config type registered
  * in ConfigTypeRegistry is resolved through its descriptor first (its runtime, its cache flag, its
  * "could not be resolved" noun); a `"server"` type only through `resolveServer` — `resolve` refuses
- * it like an unknown prefix, so a populate or a menu link keeps its hid. Every other prefix keeps
- * the per-type switch.
+ * it like an unknown prefix, so a populate or a menu link keeps its hid. A `Content__` or `Field__`
+ * hid is answered by its service ahead of the registry, and an unregistered prefix keeps the
+ * per-type switch.
  */
 
 /**

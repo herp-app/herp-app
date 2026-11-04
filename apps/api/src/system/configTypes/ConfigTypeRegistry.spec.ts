@@ -32,6 +32,7 @@ import { listConfigType } from '../lists/list.configType.js';
 import { appConfigType } from '../apps/model/app.configType.js';
 import { bundleConfigType } from '../bundles/bundle.configType.js';
 import { entityConfigType } from '../entities/entity.configType.js';
+import { fieldConfigType } from '../fields/field.configType.js';
 import { ENTITY_KEYS } from '../migrations/configOperations/entityOperations.js';
 import AppService from '../apps/AppService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
@@ -40,6 +41,7 @@ import CounterService from '../counters/CounterService.js';
 import DashboardService from '../dashboards/DashboardService.js';
 import DisplayService from '../displays/DisplayService.js';
 import EntityService from '../entities/EntityService.js';
+import FieldService from '../fields/FieldService.js';
 import FieldWidgetService from '../fieldWidgets/FieldWidgetService.js';
 import FieldWidgetTypeService from '../fieldWidgets/FieldWidgetTypeService.js';
 import FormService from '../forms/FormService.js';
@@ -61,7 +63,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle and Entity; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle, Entity and Field: every row of CONFIG_TYPES), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families through their members only, plain prefixes for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c; a list of hid references item by item, as the form and
@@ -128,12 +130,12 @@ describe('ConfigTypeRegistry', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
-            workflowConfigType, translationConfigType, listConfigType, appConfigType, bundleConfigType, entityConfigType,
+            workflowConfigType, translationConfigType, listConfigType, appConfigType, bundleConfigType, entityConfigType, fieldConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
-            workflowConfigType, translationConfigType, listConfigType, appConfigType, bundleConfigType, entityConfigType,
+            workflowConfigType, translationConfigType, listConfigType, appConfigType, bundleConfigType, entityConfigType, fieldConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
@@ -142,7 +144,7 @@ describe('ConfigTypeRegistry', () => {
             'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard', 'ensurePersona', 'removePersona',
             'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay', 'ensureForm', 'removeForm', 'ensureLayout', 'removeLayout',
             'ensureAssetType', 'removeAssetType', 'ensureFieldWidgetType', 'removeFieldWidgetType', 'ensureWorkflow', 'removeWorkflow',
-            'ensureTranslation', 'removeTranslation', 'ensureBundle', 'removeBundle', 'ensureEntity', 'removeEntity',
+            'ensureTranslation', 'removeTranslation', 'ensureBundle', 'removeBundle', 'ensureEntity', 'removeEntity', 'ensureField', 'removeField',
         ]);
         expect(registry.captureEntries()).toEqual([
             { type: 'fieldWidgetType', action: 'ensureFieldWidgetType', order: 10 },
@@ -926,6 +928,66 @@ describe('ConfigTypeRegistry', () => {
             lookup.mockRestore();
             reload.mockRestore();
         }
+    });
+
+    it('holds the built-in types: Field, a prefix family without a schema of its own, written through hooks, resolvable and cached by its members, emitted by capture steps of its own, reloaded in its own slot', async () => {
+        const HID = `Field__string.${HEX}`;
+        const MISSING = `Field__string.${HEX.replace('6', '7')}`;
+        expect(registry.get('field')).toBe(fieldConfigType);
+        // Found by a member as written; the bare prefix names no document, in any letter case.
+        expect(registry.byPrefix(HID)).toBe(fieldConfigType);
+        expect(registry.byPrefix(`Field__number.${HEX}`)).toBe(fieldConfigType);
+        expect(registry.byPrefixIgnoringCase(HID)).toBe(fieldConfigType);
+        expect(registry.byPrefix(`Field.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefixIgnoringCase(`field.${HEX}`)).toBeUndefined();
+        expect(registry.byPrefixIgnoringCase(`field__string.${HEX}`)).toBeUndefined();
+        expect(registry.operationFor('ensureField')).toEqual({ descriptor: fieldConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeField')).toEqual({ descriptor: fieldConfigType, verb: 'remove' });
+        // The instructions stay the adapter's methods, by name.
+        for (const action of ['ensureFieldInEntity', 'addField', 'renameField', 'changeFieldType', 'setDefault']) {
+            expect(registry.operationFor(action)).toBeUndefined();
+        }
+        expect(fieldConfigType).toMatchObject({
+            type: 'field', prefix: 'Field', prefixFamily: true, linkable: true, cache: true, capture: 'special', resolverNoun: 'field',
+            lifecycle: { slot: 'field' },
+            persistence: { kind: 'migration', identity: ['name'], writeIdentifiers: ['_hid', 'type'], keys: [], remove: 'unlink', changeKind: 'keys' },
+        });
+        // No schema of its own, so nothing to have been asked for too early, and SchemaService keeps answering nothing.
+        expect(fieldConfigType.schema).toBeUndefined();
+        expect(registry.schemaClassOf('field')).toBeUndefined();
+        expect(SchemaService.getInstance().getSchemaGeneric('field')).toBeUndefined();
+        expect(registry.nameParamOf('field')).toBe('name');
+        expect(registry.isNamedGlobally('field')).toBe(false);
+        // Neither placed among the document types nor skipped: the capture's own steps emit it.
+        expect(registry.captureEntries().map(({ type }) => type)).not.toContain('field');
+        expect(registry.notCapturedTypes().has('field')).toBe(false);
+        // Resolvable and cached, as the Resolver's Field__ branch has it: its owner answers.
+        expect(registry.linkableOf(HID)).toBe(true);
+        expect(registry.cacheOf(HID)).toBe(true);
+        expect(registry.linkableOf(`Field.${HEX}`)).toBeUndefined();
+        const field = { _hid: HID } as unknown as ReturnType<FieldService['getFieldById']>;
+        const lookup = jest.spyOn(FieldService.getInstance(), 'getFieldById').mockImplementation((hid) => (hid === HID ? field : undefined));
+        const reload = jest.spyOn(FieldService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(HID)).toBe(field);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([HID, MISSING]);
+            // Its slot reloads through the service, not the legacy step.
+            const legacyFields = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'fields' ? legacyFields : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'fields')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyFields).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
+        }
+    });
+
+    it('holds a descriptor for every row of CONFIG_TYPES', () => {
+        expect(registry.list().map(({ type }) => type).sort()).toEqual(CONFIG_TYPES.map(({ type }) => type).sort());
     });
 
     it('emptied: every central place keeps its legacy path', () => {

@@ -25,10 +25,11 @@ import { defineConfigType, type IConfigTypeDescriptor, type IConfigTypeRuntime }
  * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
  * built-in Timeline ("server" since B3b), AppInstance ("server" since B8a), AppSettings ("server";
  * both with a hid derived from their app's), View, Menu, LayoutEmbedded, Dashboard, Persona,
- * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App, Bundle and Entity (all linkable true, handed out by `resolve`) resolve their fixtures;
+ * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App, Bundle, Entity and Field (all linkable true, handed out by `resolve`) resolve their fixtures;
  * the built-in Counter, Translation and List (linkable false) need none. A prefix family conforms
- * through its members, proven with a probe: its fixture hid carries a member's prefix, the schema is
- * the member's, the Resolver and the runtime read the same owner, and the bare prefix stays unknown.
+ * through its members, the built-in Field and a probe alike: its fixture hid carries a member's prefix,
+ * the schema is the member's, the Resolver and the runtime read the same owner, and the bare prefix
+ * stays unknown.
  */
 
 /** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
@@ -258,13 +259,13 @@ describe('config type conformance — resolution of every registered type (desig
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
         // Timeline is resolvable since B3b, AppInstance since B8a, and AppSettings (all "server", uncached), View,
-        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App, Bundle and Entity (linkable and cached, as their former switch cases): checked against their fixture documents.
+        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, App, Bundle and Entity (linkable and cached, as their former switch cases), and Field (linkable and cached, as the Resolver's Field__ branch): checked against their fixture documents.
         expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
             .toEqual([
                 ['timeline', 'server', false], ['appInstance', 'server', false], ['appSettings', 'server', false], ['view', true, true], ['menu', true, true],
                 ['layoutEmbedded', true, true], ['dashboard', true, true], ['persona', true, true], ['fieldWidget', true, true],
                 ['display', true, true], ['form', true, true], ['layout', true, true], ['assetType', true, true], ['fieldWidgetType', true, true], ['workflow', true, true],
-                ['app', true, true], ['bundle', true, true], ['entity', true, true],
+                ['app', true, true], ['bundle', true, true], ['entity', true, true], ['field', true, true],
             ]);
         expect(registry.list().filter((descriptor) => descriptor.linkable === false).map((descriptor) => descriptor.type)).toEqual(['counter', 'translation', 'list']);
         for (const descriptor of registry.list()) {

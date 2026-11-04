@@ -29,8 +29,8 @@ import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
  * and matrices run through ConfigMigrationAdapter.run and the generic operations and must render
  * the same goldens (B2a). Counter (BQ3) has no legacy writer: `counter.golden.txt` locks what its
  * built-in descriptor writes through the generic operations since it became a migration type.
- * Translation, Bundle and Entity are built in through hooks into their legacy functions: their goldens
- * render the same through them and, with the registry emptied, through the adapter's methods.
+ * Translation, Bundle, Entity and Field are built in through hooks into their legacy functions: their
+ * goldens render the same through them and, with the registry emptied, through the adapter's methods.
  * Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
  */
 
@@ -929,6 +929,17 @@ async function renderEntityGolden(): Promise<string> {
 }
 
 
+/** What `field.golden.txt` holds: every field scenario, then its matrix, through the production dispatch. */
+async function renderFieldGolden(): Promise<string> {
+    const sections = [
+        header('field migration writers (ensureField, ensureFieldInEntity, addField, removeField, renameField, changeFieldType, setDefault, changeKind)'),
+        ...await renderScenarios(fieldScenarios()),
+        await renderMatrix(fieldMatrix()),
+    ];
+    return sections.join('\n\n');
+}
+
+
 /** What `translation.golden.txt` holds: every translation scenario through the production dispatch. */
 async function renderTranslationGolden(): Promise<string> {
     const sections = [
@@ -1080,12 +1091,47 @@ describe('config migration writers — golden characterization (BC registry step
 
 
     it('field: ensureField / ensureFieldInEntity / addField / removeField / renameField / changeFieldType / setDefault', async () => {
-        const sections = [
-            header('field migration writers (ensureField, ensureFieldInEntity, addField, removeField, renameField, changeFieldType, setDefault, changeKind)'),
-            ...await renderScenarios(fieldScenarios()),
-            await renderMatrix(fieldMatrix()),
+        expectGolden(import.meta.url, 'field.golden.txt', await renderFieldGolden());
+    });
+
+
+    // The built-in descriptor hooks the legacy functions: the dispatch reaches them through
+    // ConfigMigrationAdapter.run, never through the methods named like the actions, which render the
+    // same golden when the registry is emptied. The instructions stay by name either way.
+    it('field: through the descriptor\'s hooks and, with the registry emptied, through the adapter\'s methods, the same golden', async () => {
+        const registry = ConfigTypeRegistry.getInstance();
+        const methods: MigrationActionMethods = ConfigMigrationAdapter.prototype;
+        const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
+        const ensureByName = jest.spyOn(methods, 'ensureField');
+        const removeByName = jest.spyOn(methods, 'removeField');
+        const instructions = [
+            jest.spyOn(methods, 'ensureFieldInEntity'), jest.spyOn(methods, 'addField'), jest.spyOn(methods, 'renameField'),
+            jest.spyOn(methods, 'changeFieldType'), jest.spyOn(methods, 'setDefault'),
         ];
-        expectGolden(import.meta.url, 'field.golden.txt', sections.join('\n\n'));
+        try {
+            expectSameAsGolden(import.meta.url, 'field.golden.txt', await renderFieldGolden());
+            expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual(['ensureField', 'removeField']);
+            expect(ensureByName).not.toHaveBeenCalled();
+            expect(removeByName).not.toHaveBeenCalled();
+            for (const instruction of instructions) {
+                expect(instruction).toHaveBeenCalled();
+            }
+
+            run.mockClear();
+            registry.resetForTests([]);
+            expectSameAsGolden(import.meta.url, 'field.golden.txt', await renderFieldGolden());
+            expect(run).not.toHaveBeenCalled();
+            expect(ensureByName).toHaveBeenCalled();
+            expect(removeByName).toHaveBeenCalled();
+        } finally {
+            registry.resetForTests();
+            run.mockRestore();
+            ensureByName.mockRestore();
+            removeByName.mockRestore();
+            for (const instruction of instructions) {
+                instruction.mockRestore();
+            }
+        }
     });
 
 
