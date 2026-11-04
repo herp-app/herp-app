@@ -31,8 +31,9 @@ import { declaredSettingsSchema } from '../settings/settingsSchema.js';
 
 /**
  * @file Spec of the registration: what an app may say about itself without credentials — never
- * the name of another app, whatever bundle it names, and never a settings schema — and that a first
- * registration can still be installed.
+ * the name of another app, whatever bundle it names, and never a settings schema — that an
+ * installed app registers again only signed with its own key, and that a first registration can
+ * still be installed.
  */
 
 /**
@@ -145,12 +146,34 @@ describe('registering an app', () => {
             version: '1.1.0',
             installed: false,
             installationChecksum: 'forged',
-        } as IApp);
+        } as IApp, `${app1.name}@herp.app`);
 
         // Assert
         expect(refreshed.values.installed).toBe(true);
         expect(refreshed.values.installationChecksum).toBe('checksum-of-the-approved-manifest');
         expect(refreshed.values.version).toBe('1.1.0');
+    });
+
+    // Installed, the app holds its own api key. Anyone else reaching the endpoint could otherwise
+    // move it to another host, where the core would send node calls and its users' requests.
+    it('refuses to refresh an installed app unless its own api key signed the registration', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const installed = appService.getApps().data.find((entry) => entry.name === app1.name)!;
+        installed.values.installed = true;
+        const before = { host: installed.values.host, port: installed.values.port };
+        const moved: IApp = { ...app1, host: 'attacker.example.com', port: 6666, endpoints: [{ node: { path: '/install' } }] };
+
+        for (const signedBy of [undefined, 'admin@herp.local', `${app2.name}@herp.app`]) {
+            await expect(appService.registerApp(moved, signedBy)).rejects.toMatchObject({ status: 'unauthorized' });
+        }
+        const kept = appService.getApps().data.find((entry) => entry.name === app1.name)!.values;
+        expect(kept).toMatchObject(before);
+        expect(kept.endpoints ?? []).toEqual([]);
+
+        const refreshed = await appService.registerApp(moved, `${app1.name}@herp.app`);
+        expect(refreshed.values).toMatchObject({ host: 'attacker.example.com', port: 6666 });
     });
 
     // The register endpoint takes no authentication, so a *first* registration gets to claim even
@@ -241,7 +264,7 @@ describe('registering an app', () => {
         const refreshed = await appService.registerApp({
             ...app1,
             version: '1.1.0',
-        });
+        }, `${app1.name}@herp.app`);
 
         expect(refreshed.values.installedVersion).toBe('1.0.0');
         expect(refreshed.values.version).toBe('1.1.0');

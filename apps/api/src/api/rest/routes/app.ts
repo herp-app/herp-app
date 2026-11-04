@@ -1,4 +1,5 @@
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type User from '../../../system/user/User.js';
 import type { IApp } from '../../../system/apps/model/App.js';
 import type { IAppPublishedPort, IAppSettingsUpdate } from 'herp-types';
 import AppResolver from '../../../resolvers/AppResolver.js';
@@ -22,6 +23,9 @@ import { appSafeName } from 'herp-types/utils';
  *
  * An app's refusal (AppError) — a registration under a taken name, an install the review never
  * armed — is answered with its reason through {@link replyServiceError}, not as a 500.
+ *
+ * The register route takes no authentication, but it reads an api-key signature when one comes
+ * along: an installed app may only register again with its own key (see registerApp).
  */
 
 /**
@@ -33,7 +37,27 @@ import { appSafeName } from 'herp-types/utils';
  */
 export function replyServiceError(reply: FastifyReply, error: AppError): void {
     const unreachable = ['noConnection', 'runtimeUnavailable', 'runtimeError'].includes(error.status);
-    reply.status(unreachable ? 503 : 400).send({ message: error.message, readableOnUi: false });
+    const status = error.status === 'unauthorized' ? 401 : unreachable ? 503 : 400;
+    reply.status(status).send({ message: error.message, readableOnUi: false });
+}
+
+/**
+ * The user whose api key signed a request, or undefined. For the public register route: an app
+ * that was never installed has no key and sends no valid signature, which is no reason to refuse
+ * it there. A failed check leaves no user on the request (the key lookup sets it before the
+ * signature is checked).
+ */
+async function signedBy(request: FastifyRequest): Promise<User | undefined> {
+    if (!/^Signature\s/i.test(request.headers.authorization ?? '')) {
+        return undefined;
+    }
+    try {
+        await request.apiKeyVerify();
+        return request.User;
+    } catch {
+        Reflect.deleteProperty(request, 'User');
+        return undefined;
+    }
 }
 
 export function routeApps(fastify: FastifyInstance) {
@@ -223,7 +247,7 @@ export function routeApps(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             try {
-                const apps = await AppResolver.getInstance().registerApp({...request.body as IApp, type: "app"}, request.User);
+                const apps = await AppResolver.getInstance().registerApp({...request.body as IApp, type: "app"}, await signedBy(request));
                 reply.status(200).send(apps);
             } catch (e) {
                 // A refused registration (a name another app holds, say) is the author's to fix:
