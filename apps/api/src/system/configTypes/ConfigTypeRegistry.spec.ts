@@ -14,11 +14,13 @@ import { viewConfigType } from '../views/view.configType.js';
 import { menuConfigType } from '../menu/menu.configType.js';
 import { layoutEmbeddedConfigType } from '../layout/embedded/layoutEmbedded.configType.js';
 import { dashboardConfigType } from '../dashboards/dashboard.configType.js';
+import { personaConfigType } from '../personas/persona.configType.js';
 import AppService from '../apps/AppService.js';
 import CounterService from '../counters/CounterService.js';
 import DashboardService from '../dashboards/DashboardService.js';
 import LayoutService from '../layout/LayoutService.js';
 import MenuService from '../menu/MenuService.js';
+import PersonaService from '../personas/PersonaService.js';
 import ViewService from '../views/ViewService.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
@@ -29,7 +31,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded and Dashboard; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard and Persona; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c), lazy schema and runtime loading, linkable and cache per hid, resolution only of resolvable types, the
@@ -81,22 +83,22 @@ describe('ConfigTypeRegistry', () => {
     it('holds the built-in types: Timeline, resolvable by server code only and never cached, captured and reloaded in its own slot', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
-            dashboardConfigType,
+            dashboardConfigType, personaConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
-            dashboardConfigType,
+            dashboardConfigType, personaConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
         expect([...registry.migrationActions()]).toEqual([
             'ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter', 'ensureView', 'removeView', 'ensureMenu', 'removeMenu',
-            'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard',
+            'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard', 'ensurePersona', 'removePersona',
         ]);
         expect(registry.captureEntries()).toEqual([
             { type: 'layoutEmbedded', action: 'ensureLayoutEmbedded', order: 30 },
             { type: 'view', action: 'ensureView', order: 40 }, { type: 'dashboard', action: 'ensureDashboard', order: 70 },
-            { type: 'menu', action: 'ensureMenu', order: 80 },
+            { type: 'menu', action: 'ensureMenu', order: 80 }, { type: 'persona', action: 'ensurePersona', order: 90 },
             { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'counter', action: 'ensureCounter', order: 135 },
         ]);
         expect([...registry.notCapturedTypes()]).toEqual(['appInstance', 'appSettings']);
@@ -350,6 +352,42 @@ describe('ConfigTypeRegistry', () => {
             await plan.find((step) => step.name === 'dashboards')?.reload();
             expect(reload).toHaveBeenCalledTimes(1);
             expect(legacyDashboards).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: Persona, resolvable and cached, written by ensurePersona / removePersona, captured after the menus, reloaded in its own slot', async () => {
+        const MISSING = `Persona.${HEX.replace('6', '7')}`;
+        expect(registry.get('persona')).toBe(personaConfigType);
+        expect(registry.byPrefix(`Persona.${HEX}`)).toBe(personaConfigType);
+        expect(registry.byPrefixIgnoringCase(`persona.${HEX}`)).toBe(personaConfigType);
+        expect(registry.operationFor('ensurePersona')).toEqual({ descriptor: personaConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removePersona')).toEqual({ descriptor: personaConfigType, verb: 'remove' });
+        expect(personaConfigType).toMatchObject({
+            type: 'persona', prefix: 'Persona', linkable: true, cache: true, capture: { order: 90 }, resolverNoun: 'persona',
+            lifecycle: { slot: 'persona' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'keys' },
+        });
+        expect(registry.linkableOf(`Persona.${HEX}`)).toBe(true);
+        expect(registry.cacheOf(`Persona.${HEX}`)).toBe(true);
+        expect(registry.nameParamOf('persona')).toBe('name');
+        expect(registry.isNamedGlobally('persona')).toBe(false);
+        // Looked up in PersonaService's loaded personas; its slot reloads through PersonaService, not a legacy step.
+        const persona = { _hid: `Persona.${HEX}` } as unknown as ReturnType<PersonaService['getPersonaById']>;
+        const lookup = jest.spyOn(PersonaService.getInstance(), 'getPersonaById').mockImplementation((hid) => (hid === `Persona.${HEX}` ? persona : undefined));
+        const reload = jest.spyOn(PersonaService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(`Persona.${HEX}`)).toBe(persona);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Persona.${HEX}`, MISSING]);
+            const legacyPersonas = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'personas' ? legacyPersonas : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'personas')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyPersonas).not.toHaveBeenCalled();
         } finally {
             lookup.mockRestore();
             reload.mockRestore();

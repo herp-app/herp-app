@@ -9,7 +9,15 @@ import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { Query } from "mingo";
+
+/**
+ * @file The persona registry (`*.persona.yml`): boots and reloads the documents, answers them by hid
+ * and filter, and writes the designer's changes as `ensurePersona` / `removePersona` migrations; the
+ * params of a create and an update are built from Persona's registered descriptor
+ * (persona.configType.ts).
+ */
 
 
 /**
@@ -99,17 +107,7 @@ class PersonaService {
                 bundleName,
                 'menu-designer',
                 `Create persona ${values.name}`,
-                [{ action: 'ensurePersona', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    icon: values.icon,
-                    color: values.color,
-                    primaryMenu: values.primaryMenu?.toString(),
-                    weight: values.weight,
-                }}],
+                [{ action: 'ensurePersona', params: ConfigTypeRegistry.getInstance().toParams('persona', values, bundleName) }],
             );
             return newPersona;
         } else {
@@ -137,17 +135,7 @@ class PersonaService {
                 bundleName,
                 'menu-designer',
                 `Update persona ${values.name}`,
-                [{ action: 'ensurePersona', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    icon: values.icon,
-                    color: values.color,
-                    primaryMenu: values.primaryMenu?.toString(),
-                    weight: values.weight,
-                }}],
+                [{ action: 'ensurePersona', params: ConfigTypeRegistry.getInstance().toParams('persona', values, bundleName) }],
             );
             return this.personas[existingPersonaArrayIndex];
         } else {

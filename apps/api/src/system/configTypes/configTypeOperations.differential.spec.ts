@@ -8,13 +8,14 @@ import {
     SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid, type FixtureHexName,
 } from '../../../test/configSafetyNet/configTree.js';
 import {
-    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, legacyDashboardParams, legacyMenuParams, legacyTimelineParams,
-    menuDescriptor, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
+    LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, legacyDashboardParams, legacyMenuParams, legacyPersonaParams,
+    legacyTimelineParams, menuDescriptor, personaDescriptor, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
 } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
 import type { IDashboard } from '../dashboards/Dashboard.js';
 import type { IValues } from '../fields/BaseCollection.js';
 import type { IMenu } from '../menu/Menu.js';
+import type { IPersona } from '../personas/Persona.js';
 import type { ITimeline } from '../timelines/Timeline.js';
 import { configParams } from './configParams.js';
 import { defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from './defineConfigType.js';
@@ -22,8 +23,8 @@ import type { IConfigKeyRule } from './keyRules.js';
 
 /**
  * @file Differential proof of the generic configuration operations (D5): for timeline, view,
- * assetType, menu, workflow, fieldWidgetType, layoutEmbedded and dashboard, the generic ensure /
- * remove / change detection driven by a test-local descriptor (test/configTypes/legacyDescriptors.ts) must
+ * assetType, menu, workflow, fieldWidgetType, layoutEmbedded, dashboard and persona, the generic
+ * ensure / remove / change detection driven by a test-local descriptor (test/configTypes/legacyDescriptors.ts) must
  * do exactly what the type's legacy functions do — the same yml bytes in the same files, the same
  * results and errors, the same log lines, the same change kinds before and after. The matrix: every
  * key (label, each rule key, keys no writer knows) × absent / undefined / null / "" / 0 / false /
@@ -33,11 +34,12 @@ import type { IConfigKeyRule } from './keyRules.js';
  * empty bundle hid taken as delivered and a null one falling back to the name, removes of present, missing and
  * soft-deleted documents, an unknown bundle. Also: the designer params of a timeline equal
  * TimelineConfigService's hand-written builder (legacyTimelineParams, replaced by the registry in
- * B3a) with the counts B3c added, those of a menu MenuService's (legacyMenuParams) and those of a
- * dashboard DashboardService's (legacyDashboardParams), both replaced by the registry as well, key
- * order included. Timeline, View, Menu, LayoutEmbedded and Dashboard run with their production
- * descriptors (timeline/view/menu/layoutEmbedded/dashboard.configType.ts), the three others with
- * their test-local drafts.
+ * B3a) with the counts B3c added, those of a menu MenuService's (legacyMenuParams), those of a
+ * dashboard DashboardService's (legacyDashboardParams) and those of a persona PersonaService's
+ * (legacyPersonaParams), all replaced by the registry as well, key order included. Timeline, View,
+ * Menu, LayoutEmbedded, Dashboard and Persona run with their production descriptors
+ * (timeline/view/menu/layoutEmbedded/dashboard/persona.configType.ts), the three others with their
+ * test-local drafts.
  * B3c's counts are held to their contract over the whole value matrix besides: 0 (and every other
  * value) written on create and update, a cleared value (null or "") never written on create and
  * deleting the key on update, a value not sent leaving the key alone. Counter (BQ3) has no legacy
@@ -135,6 +137,11 @@ const CASES: Array<ITypeCase> = [
         pair: pairOf('dashboard'), doc: 'dashboard', sibling: 'dashboardSibling',
         full: { description: 'The parcels of the day', layouts: DASHBOARD_LAYOUTS },
         ignored: { 'x-operator': 'kept' },
+    },
+    {
+        pair: pairOf('persona'), doc: 'persona', sibling: 'personaSibling',
+        full: { icon: 'person', color: '#3366ff', primaryMenu: MENU, weight: 2 },
+        ignored: { description: 'Ships parcels', 'x-operator': 'kept' },
     },
     {
         pair: pairOf('counter'), doc: 'counter', sibling: 'counterSibling',
@@ -369,6 +376,7 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
             ['layoutEmbedded with another noun', mutate('layoutEmbedded', () => ({}), { noun: 'embedded layout' }), bundle, ensureSteps(IDENTITY)],
             ['dashboard empty description written on create (onCreate "defined")', mutate('dashboard', (p) => ({ keys: withRule(p, 'description', { onCreate: 'defined' }) })),
                 bundle, ensureSteps({ ...IDENTITY, description: '' })],
+            ['persona without the weight default', mutate('persona', (p) => ({ keys: withRule(p, 'weight', {}) })), bundle, ensureSteps(IDENTITY)],
             ['timeline found by another write identifier', mutate('timeline', () => ({ writeIdentifiers: ['_hid', 'type'] })),
                 { ...bundle, [SHARED_FILE]: [namesake(caseOf('timeline')), yaml.dump(stored(caseOf('timeline'), {}))].join('---\n') }, ensureSteps({ ...IDENTITY, label: 'x' })],
             // B3c: the rules of the counts, each one misstated.
@@ -475,6 +483,27 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         for (const values of variants) {
             const expected = legacyDashboardParams(values as unknown as IDashboard, SAFETY_BUNDLE);
             const actual = configParams(dashboardDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
+            expect(Object.entries(actual)).toEqual(Object.entries(expected));
+            expect(actual).toStrictEqual(expected);
+        }
+    });
+
+    it('the designer params of a persona equal PersonaService\'s former builder, key order included', () => {
+        const hid = { toString: () => fixtureHid('Persona', 'persona') };
+        const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
+        const primaryMenu = { toString: () => MENU };
+        const variants: Array<Values> = [
+            {
+                _hid: hid, bundle: bundleHid, name: 'shipper', label: 'Shipper', description: 'Ships parcels', icon: 'person', color: '#3366ff',
+                primaryMenu, weight: 2, deleted: true,
+            },
+            { _hid: hid, bundle: bundleHid, name: 'shipper', label: 'Shipper' },
+            { _hid: fixtureHid('Persona', 'persona'), bundle: SAFETY_BUNDLE_HID, name: 'shipper', label: 'Shipper', primaryMenu: MENU, weight: 0 },
+            { _hid: hid, bundle: bundleHid, name: 'shipper', label: undefined, icon: null, color: '', primaryMenu: null, weight: undefined },
+        ];
+        for (const values of variants) {
+            const expected = legacyPersonaParams(values as unknown as IPersona, SAFETY_BUNDLE);
+            const actual = configParams(personaDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
             expect(Object.entries(actual)).toEqual(Object.entries(expected));
             expect(actual).toStrictEqual(expected);
         }

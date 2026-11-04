@@ -19,8 +19,8 @@ import { defineConfigType, type IMigrationPersistence } from './defineConfigType
 /**
  * @file Replay proof of the generic configuration operations (D5): every bundle of a configuration
  * tree is captured and its timeline, view, assetType, menu, workflow, fieldWidgetType,
- * layoutEmbedded and dashboard operations are applied through the legacy writers and through the
- * generic operations (its counters, BQ3, through their reference writer and the built-in descriptor),
+ * layoutEmbedded, dashboard and persona operations are applied through the legacy writers and
+ * through the generic operations (its counters, BQ3, through their reference writer and the built-in descriptor),
  * onto an empty tree and onto a copy of the tree itself; app deliveries likewise, grouped
  * per bundle as an installation groups them. Both sides must leave identical trees, results, change
  * kinds and log lines; the capture itself must stay the same with every migration type registered in
@@ -80,6 +80,11 @@ const FIXTURE = {
     // An empty description: a create leaves it out, an update onto the tree writes it as it is.
     [`${SAFETY_BUNDLE}/dashboards/overview.dashboard.yml`]: doc('dashboard', 'Dashboard', 'dashboard', 'overview', {
         description: '', layouts: [{ layout: fixtureHid('Layout', 'layoutDoc'), slots: [{ slotId: 'main', element: { view: { viewReference: fixtureHid('View', 'viewDoc') } } }] }],
+    }),
+    // No weight stored: a create writes 0 right after the label, an update onto the tree leaves it out;
+    // the description is captured, and neither side writes it.
+    [`${SAFETY_BUNDLE}/personas/shipper.persona.yml`]: doc('persona', 'Persona', 'persona', 'shipper', {
+        description: 'Ships parcels', icon: 'person', primaryMenu: fixtureHid('Menu', 'menuDoc'),
     }),
     // As the counters of his are written: `type` before `_hid`, a comment above a setting.
     [`${SAFETY_BUNDLE}/counters/parcelNumber.counter.yml`]: [
