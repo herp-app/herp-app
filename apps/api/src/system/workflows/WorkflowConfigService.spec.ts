@@ -4,6 +4,15 @@ import TestSetup from "../../../test/TestSetup.js";
 import type { IWorkflow } from "./Workflow.js";
 import WorkflowConfigService from "./WorkflowConfigService.js";
 import NodeTypeService from "./engine/NodeTypeService.js";
+import { legacyWorkflowParams } from "../../../test/configTypes/legacyDescriptors.js";
+
+/**
+ * @file WorkflowConfigService: creates, updates and deletes workflows through MigrationService, its
+ * save gates (the container graph, readable conditions, manual trigger keys, entity bindings, the
+ * create-mode rebuild), and the `ensureWorkflow` params of a create and an update, built through the
+ * registered Workflow descriptor (ConfigTypeRegistry.toParams) — the object its former hand-written
+ * builder built (legacyWorkflowParams), key order included.
+ */
 
 type MigrationCall = [string, string, string, IMigrationOperation[]];
 
@@ -89,6 +98,60 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         expect(deleteCall[3][0].action).toBe("removeWorkflow");
         expect(deleteCall[3][0].params.name).toBe("inquiryconvert");
         expect(app.getWorkflowById(hid)).toBeUndefined();
+    });
+
+    it("a create and an update hand the migration the params the former builder built, key order included", async () => {
+        const app = WorkflowConfigService.getInstance();
+        const migrate = test.mocks.MigrationService.createAndApplyMigration;
+        // The params of the one operation the last save handed MigrationService.
+        const lastParams = () => (migrate.mock.calls.at(-1) as MigrationCall)[3][0].params;
+        const runAs = "Content__system__users.6ae0c03022deadc225d9a689";
+        const nodes: IWorkflowNode[] = [
+            { id: "n1", nodeType: "NodeTypeMeta.60bd8989fbb09614608860b6" },
+            { id: "n2", nodeType: "NodeTypeMeta.60bebe3cbe2e9d6da93ce844" },
+        ];
+        const edges = [{ from: "n1", to: "n2" }];
+
+        const created = await app.createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: "paramsorder",
+            label: "Params order",
+            description: "Keeps its params",
+            icon: "bolt",
+            debug: true,
+            concurrency: { policy: "drop" },
+            timeout: 60,
+            runAs,
+            nodes,
+            edges,
+        } as IWorkflow, "test");
+        const createParams = lastParams();
+        expect(Object.entries(createParams)).toEqual(Object.entries(legacyWorkflowParams(created.values, "wf")));
+        expect(createParams).toStrictEqual(legacyWorkflowParams(created.values, "wf"));
+        expect(createParams).toMatchObject({ bundle: "wf", label: "Params order", debug: true, timeout: 60, runAs, nodes, edges });
+
+        // `false` and `[]` stay in the document and travel as they are: the writer takes them as clears.
+        const updated = await app.updateWorkflow(created._hid.toString(), {
+            ...created.cloneValues(), label: "Params kept", debug: false, edges: [],
+        }, "test");
+        const updateParams = lastParams();
+        expect(Object.entries(updateParams)).toEqual(Object.entries(legacyWorkflowParams(updated.values, "wf")));
+        expect(updateParams).toStrictEqual(legacyWorkflowParams(updated.values, "wf"));
+        expect(updateParams).toMatchObject({ label: "Params kept", debug: false, edges: [], runAs, nodes });
+
+        // The values before stay out of it: a null takes the key out of the document, and it is not
+        // sent, as the former builder did not send it, so the yml keeps the key.
+        const cleared = await app.updateWorkflow(created._hid.toString(), {
+            ...updated.cloneValues(), icon: null, runAs: null,
+        } as unknown as IWorkflow, "test");
+        const clearedParams = lastParams();
+        expect(cleared.values.icon).toBeUndefined();
+        expect(Object.entries(clearedParams)).toEqual(Object.entries(legacyWorkflowParams(cleared.values, "wf")));
+        expect(clearedParams).toStrictEqual(legacyWorkflowParams(cleared.values, "wf"));
+        expect(clearedParams.icon).toBeUndefined();
+        expect(clearedParams.runAs).toBeUndefined();
     });
 
     it("rejects nested containers (a child that itself has children)", async () => {

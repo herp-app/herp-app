@@ -15,7 +15,16 @@ import BundleService from "../bundles/BundleService.js";
 import WorkflowTriggerService from "./engine/WorkflowTriggerService.js";
 import TriggerStateStore from "./engine/TriggerStateStore.js";
 import NodeTypeService from "./engine/NodeTypeService.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { consoleError } from "../utils/helper.js";
+
+/**
+ * @file The workflow registry (`*.workflow.yml`): boots and reloads the documents, answers them by
+ * hid, name and filter, gates a save (cron schedules, the container graph, each node's configuration)
+ * and writes the designer's changes as `ensureWorkflow` / `removeWorkflow` migrations, arming and
+ * disarming the triggers around them; the params of a create and an update are built from Workflow's
+ * registered descriptor (workflow.configType.ts).
+ */
 
 /**
  * Manages workflow configuration documents (`*.workflow.yml`). Reads at boot
@@ -74,25 +83,6 @@ class WorkflowConfigService {
         return bundle.name;
     }
 
-    private _migrationParams(values: IWorkflow, bundleName: string) {
-        return {
-            _hid: values._hid.toString(),
-            name: values.name,
-            bundle: bundleName,
-            bundleHid: values.bundle.toString(),
-            label: values.label,
-            description: values.description,
-            icon: values.icon,
-            debug: values.debug,
-            disabled: values.disabled,
-            concurrency: values.concurrency,
-            timeout: values.timeout,
-            runAs: values.runAs?.toString(),
-            nodes: values.nodes,
-            edges: values.edges,
-        };
-    }
-
     public async createWorkflow(configuration: IWorkflow, source: string = "system"): Promise<Workflow> {
         const schema = SchemaService.getInstance().getSchema("workflow");
         const newWorkflow = schema.build(configuration);
@@ -113,7 +103,7 @@ class WorkflowConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Create workflow ${values.name}`,
-            [{ action: "ensureWorkflow", params: this._migrationParams(values, bundleName) }],
+            [{ action: "ensureWorkflow", params: ConfigTypeRegistry.getInstance().toParams("workflow", values, bundleName) }],
         );
         // Arm cron/scheduled-query triggers of the new workflow right away
         // (re-registration replaces; removed triggers stay as dead cron jobs
@@ -143,7 +133,7 @@ class WorkflowConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Update workflow ${values.name}`,
-            [{ action: "ensureWorkflow", params: this._migrationParams(values, bundleName) }],
+            [{ action: "ensureWorkflow", params: ConfigTypeRegistry.getInstance().toParams("workflow", values, bundleName) }],
         );
         // Schedules may have changed — re-register (replaces armed crons).
         WorkflowTriggerService.getInstance().syncScheduledTriggers();

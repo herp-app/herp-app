@@ -21,6 +21,7 @@ import { formConfigType } from '../forms/form.configType.js';
 import { layoutConfigType } from '../layout/layout.configType.js';
 import { assetTypeConfigType } from '../assetTypes/assetType.configType.js';
 import { fieldWidgetTypeConfigType } from '../fieldWidgets/fieldWidgetType.configType.js';
+import { workflowConfigType } from '../workflows/workflow.configType.js';
 import AppService from '../apps/AppService.js';
 import AssetTypeService from '../assetTypes/AssetTypeService.js';
 import CounterService from '../counters/CounterService.js';
@@ -33,6 +34,7 @@ import LayoutService from '../layout/LayoutService.js';
 import MenuService from '../menu/MenuService.js';
 import PersonaService from '../personas/PersonaService.js';
 import ViewService from '../views/ViewService.js';
+import WorkflowConfigService from '../workflows/WorkflowConfigService.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from './builtInConfigTypes.js';
@@ -43,7 +45,7 @@ import { reloadSlots } from './lifecycle.js';
 
 /**
  * @file The config type registry: holding the built-in types (Timeline since B3a, Counter since BQ3,
- * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType and FieldWidgetType; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
+ * AppInstance since B8a, AppSettings, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType and Workflow; every other type keeps its legacy path), emptied, and with probe descriptors registered — lookup by type and by hid prefix (prefix
  * families included, and for the Resolver in any letter case), the migration actions it claims,
  * designer params (a count cleared since the values before travels as null, and the clears of a
  * designer's input named as null, B3c; a list of hid references item by item, as the form and
@@ -107,10 +109,12 @@ describe('ConfigTypeRegistry', () => {
         expect(BUILT_IN_CONFIG_TYPES).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
+            workflowConfigType,
         ]);
         expect(registry.list()).toEqual([
             timelineConfigType, counterConfigType, appInstanceConfigType, appSettingsConfigType, viewConfigType, menuConfigType, layoutEmbeddedConfigType,
             dashboardConfigType, personaConfigType, fieldWidgetConfigType, displayConfigType, formConfigType, layoutConfigType, assetTypeConfigType, fieldWidgetTypeConfigType,
+            workflowConfigType,
         ]);
         expect(registry.byPrefix(`Timeline.${HEX}`)).toBe(timelineConfigType);
         expect(registry.operationFor('ensureTimeline')).toEqual({ descriptor: timelineConfigType, verb: 'ensure' });
@@ -118,7 +122,7 @@ describe('ConfigTypeRegistry', () => {
             'ensureTimeline', 'removeTimeline', 'ensureCounter', 'removeCounter', 'ensureView', 'removeView', 'ensureMenu', 'removeMenu',
             'ensureLayoutEmbedded', 'removeLayoutEmbedded', 'ensureDashboard', 'removeDashboard', 'ensurePersona', 'removePersona',
             'ensureFieldWidget', 'removeFieldWidget', 'ensureDisplay', 'removeDisplay', 'ensureForm', 'removeForm', 'ensureLayout', 'removeLayout',
-            'ensureAssetType', 'removeAssetType', 'ensureFieldWidgetType', 'removeFieldWidgetType',
+            'ensureAssetType', 'removeAssetType', 'ensureFieldWidgetType', 'removeFieldWidgetType', 'ensureWorkflow', 'removeWorkflow',
         ]);
         expect(registry.captureEntries()).toEqual([
             { type: 'fieldWidgetType', action: 'ensureFieldWidgetType', order: 10 },
@@ -127,7 +131,8 @@ describe('ConfigTypeRegistry', () => {
             { type: 'display', action: 'ensureDisplay', order: 60 }, { type: 'dashboard', action: 'ensureDashboard', order: 70 },
             { type: 'menu', action: 'ensureMenu', order: 80 }, { type: 'persona', action: 'ensurePersona', order: 90 },
             { type: 'fieldWidget', action: 'ensureFieldWidget', order: 100 }, { type: 'assetType', action: 'ensureAssetType', order: 110 },
-            { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'counter', action: 'ensureCounter', order: 135 },
+            { type: 'timeline', action: 'ensureTimeline', order: 120 }, { type: 'workflow', action: 'ensureWorkflow', order: 130 },
+            { type: 'counter', action: 'ensureCounter', order: 135 },
         ]);
         expect([...registry.notCapturedTypes()]).toEqual(['appInstance', 'appSettings']);
         expect(registry.linkableOf(`Timeline.${HEX}`)).toBe('server');
@@ -663,6 +668,50 @@ describe('ConfigTypeRegistry', () => {
             expect(legacyWidgetTypes).not.toHaveBeenCalled();
         } finally {
             getInstance.mockRestore();
+        }
+    });
+
+    it('holds the built-in types: Workflow, resolvable and cached, written by ensureWorkflow / removeWorkflow with clear-aware change detection, captured before the counters, reloaded in its own slot', async () => {
+        const MISSING = `Workflow.${HEX.replace('6', '7')}`;
+        expect(registry.get('workflow')).toBe(workflowConfigType);
+        expect(registry.byPrefix(`Workflow.${HEX}`)).toBe(workflowConfigType);
+        expect(registry.byPrefixIgnoringCase(`workflow.${HEX}`)).toBe(workflowConfigType);
+        expect(registry.operationFor('ensureWorkflow')).toEqual({ descriptor: workflowConfigType, verb: 'ensure' });
+        expect(registry.operationFor('removeWorkflow')).toEqual({ descriptor: workflowConfigType, verb: 'remove' });
+        expect(workflowConfigType).toMatchObject({
+            type: 'workflow', prefix: 'Workflow', linkable: true, cache: true, capture: { order: 130 }, resolverNoun: 'workflow',
+            lifecycle: { slot: 'workflow' }, persistence: { kind: 'migration', identity: ['name'], remove: 'soft', changeKind: 'clearAware' },
+        });
+        expect(registry.linkableOf(`Workflow.${HEX}`)).toBe(true);
+        expect(registry.cacheOf(`Workflow.${HEX}`)).toBe(true);
+        expect(registry.nameParamOf('workflow')).toBe('name');
+        expect(registry.isNamedGlobally('workflow')).toBe(false);
+        // A designer save sends the run-as user as a string and the graph as it is, and never `deleted`.
+        const nodes = [{ id: 'start', nodeType: 'NodeTypeMeta.60bd8989fbb09614608860b6' }];
+        const runAs = { toString: () => `Content__system__users.${HEX}` };
+        const values = { _hid: `Workflow.${HEX}`, bundle: 'Bundle.6ae0c02263af6111bc32e306', name: 'notify', label: 'Notify', runAs, nodes, deleted: true } as unknown as IValues;
+        const params = registry.toParams('workflow', values, 'safety');
+        expect(params.runAs).toBe(`Content__system__users.${HEX}`);
+        expect(params.nodes).toBe(nodes);
+        expect(Object.keys(params)).toEqual(['_hid', 'name', 'bundle', 'bundleHid', 'label', 'description', 'icon', 'debug', 'disabled', 'concurrency', 'timeout', 'runAs', 'nodes', 'edges']);
+        // Looked up in WorkflowConfigService's loaded workflows; its slot reloads through the service, not a legacy step.
+        const workflow = { _hid: `Workflow.${HEX}` } as unknown as ReturnType<WorkflowConfigService['getWorkflowById']>;
+        const lookup = jest.spyOn(WorkflowConfigService.getInstance(), 'getWorkflowById').mockImplementation((hid) => (hid === `Workflow.${HEX}` ? workflow : undefined));
+        const reload = jest.spyOn(WorkflowConfigService.getInstance(), 'reload').mockResolvedValue(undefined);
+        try {
+            expect(await registry.resolve(`Workflow.${HEX}`)).toBe(workflow);
+            expect(await registry.resolve(MISSING)).toBeUndefined();
+            expect(lookup.mock.calls.map(([hid]) => hid)).toEqual([`Workflow.${HEX}`, MISSING]);
+            const legacyWorkflows = jest.fn(async () => undefined);
+            const plan = registry.reloadPlan(reloadSlots().map((slot) => ({
+                name: slot.reloadName, reload: slot.reloadName === 'workflows' ? legacyWorkflows : async () => undefined,
+            })));
+            await plan.find((step) => step.name === 'workflows')?.reload();
+            expect(reload).toHaveBeenCalledTimes(1);
+            expect(legacyWorkflows).not.toHaveBeenCalled();
+        } finally {
+            lookup.mockRestore();
+            reload.mockRestore();
         }
     });
 

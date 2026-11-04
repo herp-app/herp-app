@@ -10,7 +10,8 @@ import {
 import {
     LEGACY_PAIRS, TIMELINE_COUNT_KEYS, counterReferencePair, dashboardDescriptor, displayDescriptor, fieldWidgetDescriptor, formDescriptor,
     layoutDescriptor, legacyDashboardParams, legacyDisplayParams, legacyFieldWidgetParams, legacyFormParams, legacyLayoutParams, legacyMenuParams,
-    legacyPersonaParams, legacyTimelineParams, menuDescriptor, personaDescriptor, timelineDescriptor, timelineParamsSinceB3c, type ILegacyPair,
+    legacyPersonaParams, legacyTimelineParams, legacyWorkflowParams, menuDescriptor, personaDescriptor, timelineDescriptor, timelineParamsSinceB3c,
+    workflowDescriptor, type ILegacyPair,
 } from '../../../test/configTypes/legacyDescriptors.js';
 import { TwinTrees, runStep, withLogs, writeTree, type IStep, type Side, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
 import type { IDashboard } from '../dashboards/Dashboard.js';
@@ -22,6 +23,7 @@ import type { ILayout } from '../layout/Layout.js';
 import type { IMenu } from '../menu/Menu.js';
 import type { IPersona } from '../personas/Persona.js';
 import type { ITimeline } from '../timelines/Timeline.js';
+import type { IWorkflow } from '../workflows/Workflow.js';
 import { configParams } from './configParams.js';
 import { defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from './defineConfigType.js';
 import type { IConfigKeyRule } from './keyRules.js';
@@ -43,12 +45,11 @@ import type { IConfigKeyRule } from './keyRules.js';
  * dashboard DashboardService's (legacyDashboardParams), those of a persona PersonaService's
  * (legacyPersonaParams), those of a field widget FieldWidgetService's (legacyFieldWidgetParams),
  * those of a display DisplayService's (legacyDisplayParams, its actions mapped item by item), those
- * of a form FormService's (legacyFormParams, its actions likewise, its action layout as it is) and
- * those of a layout LayoutService's (legacyLayoutParams, its region tree as it is), all replaced by
- * the registry as well, key order included. Timeline, View, Menu, LayoutEmbedded, Dashboard, Persona,
- * FieldWidget, Display, Form, Layout, AssetType and FieldWidgetType run with their production descriptors
- * (timeline/view/menu/layoutEmbedded/dashboard/persona/fieldWidget/display/form/layout/assetType/fieldWidgetType.configType.ts),
- * the other one, workflow, with its test-local draft.
+ * of a form FormService's (legacyFormParams, its actions likewise, its action layout as it is),
+ * those of a layout LayoutService's (legacyLayoutParams, its region tree as it is) and those of a
+ * workflow WorkflowConfigService's (legacyWorkflowParams, its runAs as a string, its graph as it is),
+ * all replaced by the registry as well, key order included. Every type runs with its production
+ * descriptor (timeline/view/menu/layoutEmbedded/dashboard/persona/fieldWidget/display/form/layout/assetType/fieldWidgetType/workflow.configType.ts).
  * B3c's counts are held to their contract over the whole value matrix besides: 0 (and every other
  * value) written on create and update, a cleared value (null or "") never written on create and
  * deleting the key on update, a value not sent leaving the key alone. Counter (BQ3) has no legacy
@@ -686,6 +687,33 @@ describe('generic config operations = legacy writers, byte for byte (D5 differen
         }
         const params = configParams(layoutDescriptor, { _hid: hid, bundle: bundleHid, name: 'parcel', label: 'Parcel', root: LAYOUT_ROOT } as unknown as IValues, SAFETY_BUNDLE);
         expect(params.root).toBe(LAYOUT_ROOT);
+    });
+
+    it('the designer params of a workflow equal WorkflowConfigService\'s former builder, its runAs as a string, its graph as it is, key order included', () => {
+        const hid = { toString: () => fixtureHid('Workflow', 'workflow') };
+        const bundleHid = { toString: () => SAFETY_BUNDLE_HID };
+        const nodes = [{ id: 'start', nodeType: 'contentEvent' }];
+        const edges = [{ from: 'start', to: 'end' }];
+        const full = {
+            description: 'Notify on shipment', icon: 'bolt', debug: true, disabled: true, concurrency: { policy: 'drop' }, timeout: 60, runAs: { toString: () => USER }, nodes, edges,
+        };
+        const variants: Array<Values> = [
+            { _hid: hid, bundle: bundleHid, name: 'notify', label: 'Notify', ...full, deleted: true, 'x-operator': 'kept' },
+            { _hid: hid, bundle: bundleHid, name: 'notify', label: 'Notify' },
+            { _hid: fixtureHid('Workflow', 'workflow'), bundle: SAFETY_BUNDLE_HID, name: 'notify', label: 'Notify', runAs: USER, nodes: [], edges: [] },
+            { _hid: hid, bundle: bundleHid, name: 'notify', label: undefined, description: '', icon: null, debug: false, disabled: false, timeout: 0, runAs: null, nodes: null, edges: undefined },
+            { _hid: hid, bundle: bundleHid, name: 'notify', label: '', concurrency: {}, runAs: '', nodes, edges: [] },
+        ];
+        for (const values of variants) {
+            const expected = legacyWorkflowParams(values as unknown as IWorkflow, SAFETY_BUNDLE);
+            const actual = configParams(workflowDescriptor, values as unknown as IValues, SAFETY_BUNDLE);
+            expect(Object.entries(actual)).toEqual(Object.entries(expected));
+            expect(actual).toStrictEqual(expected);
+        }
+        const params = configParams(workflowDescriptor, { _hid: hid, bundle: bundleHid, name: 'notify', label: 'Notify', ...full } as unknown as IValues, SAFETY_BUNDLE);
+        expect(params.runAs).toBe(USER);
+        expect(params.nodes).toBe(nodes);
+        expect(params.edges).toBe(edges);
     });
 
 

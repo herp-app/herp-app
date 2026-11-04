@@ -22,7 +22,7 @@ import type { IConfigTypeDescriptor } from './defineConfigType.js';
  * registered resolvable type fails here until RESOLVABLE_FIXTURES holds a document of it — the
  * built-in Timeline ("server" since B3b), AppInstance ("server" since B8a), AppSettings ("server";
  * both with a hid derived from their app's), View, Menu, LayoutEmbedded, Dashboard, Persona,
- * FieldWidget, Display, Form, Layout, AssetType and FieldWidgetType (all linkable true, handed out by `resolve`) resolve their fixtures.
+ * FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType and Workflow (all linkable true, handed out by `resolve`) resolve their fixtures.
  */
 
 /** A stored document per resolvable type, built through its schema: what a fixture hid resolves to. */
@@ -89,6 +89,12 @@ const RESOLVABLE_FIXTURES: Record<string, IValues> = {
     fieldWidgetType: {
         _hid: fixtureHid('FieldWidgetType', 'fieldWidgetType'), type: 'fieldWidgetType', bundle: SAFETY_BUNDLE_HID, name: 'priceInput', label: 'Price',
         description: 'The price of a parcel', widgetType: 'input', forFieldsOf: 'Field__document', multiple: false,
+    },
+    workflow: {
+        _hid: fixtureHid('Workflow', 'workflow'), type: 'workflow', bundle: SAFETY_BUNDLE_HID, name: 'notify', label: 'Notify',
+        description: 'Notify on shipment', icon: 'bolt', concurrency: { policy: 'drop' }, timeout: 60, runAs: fixtureHid('Content__system__users', 'user'),
+        nodes: [{ id: 'start', nodeType: 'NodeTypeMeta.60bd8989fbb09614608860b6' }, { id: 'end', nodeType: 'NodeTypeMeta.60bebe3cbe2e9d6da93ce844' }],
+        edges: [{ from: 'start', to: 'end' }],
     },
 };
 
@@ -171,12 +177,12 @@ describe('config type conformance — resolution of every registered type (desig
     it('every built-in type conforms', async () => {
         expect(registry.list()).toEqual(BUILT_IN_CONFIG_TYPES);
         // Timeline is resolvable since B3b, AppInstance since B8a, and AppSettings (all "server", uncached), View,
-        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType and FieldWidgetType (linkable and cached, as their former switch cases): checked against their fixture documents.
+        // Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType and Workflow (linkable and cached, as their former switch cases): checked against their fixture documents.
         expect(registry.list().filter((descriptor) => descriptor.linkable !== false).map((descriptor) => [descriptor.type, descriptor.linkable, descriptor.cache]))
             .toEqual([
                 ['timeline', 'server', false], ['appInstance', 'server', false], ['appSettings', 'server', false], ['view', true, true], ['menu', true, true],
                 ['layoutEmbedded', true, true], ['dashboard', true, true], ['persona', true, true], ['fieldWidget', true, true],
-                ['display', true, true], ['form', true, true], ['layout', true, true], ['assetType', true, true], ['fieldWidgetType', true, true],
+                ['display', true, true], ['form', true, true], ['layout', true, true], ['assetType', true, true], ['fieldWidgetType', true, true], ['workflow', true, true],
             ]);
         for (const descriptor of registry.list()) {
             await expectConforms(descriptor);

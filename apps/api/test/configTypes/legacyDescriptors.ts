@@ -8,7 +8,7 @@ import { configChangeKind, findBundleHid } from '../../src/system/migrations/con
 import { generateNewId } from '../../src/system/utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../src/system/utils/helper.js';
 import { counterConfigType } from '../../src/system/counters/counter.configType.js';
-import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from '../../src/system/configTypes/defineConfigType.js';
+import { defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from '../../src/system/configTypes/defineConfigType.js';
 import { changeKindOf, ensureConfig, removeConfig } from '../../src/system/configTypes/configTypeOperations.js';
 import type { IValues } from '../../src/system/fields/BaseCollection.js';
 import { timelineConfigType } from '../../src/system/timelines/timeline.configType.js';
@@ -31,6 +31,8 @@ import { layoutConfigType } from '../../src/system/layout/layout.configType.js';
 import type { ILayout } from '../../src/system/layout/Layout.js';
 import { assetTypeConfigType } from '../../src/system/assetTypes/assetType.configType.js';
 import { fieldWidgetTypeConfigType } from '../../src/system/fieldWidgets/fieldWidgetType.configType.js';
+import { workflowConfigType } from '../../src/system/workflows/workflow.configType.js';
+import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
 
 /**
  * @file Descriptors of thirteen migration types — timeline, view, assetType, menu, workflow,
@@ -43,12 +45,12 @@ import { fieldWidgetTypeConfigType } from '../../src/system/fieldWidgets/fieldWi
  * the four counts B3c added as it does;
  * Timeline as it stood before B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves
  * a tree's timelines as they are. View's, Menu's, LayoutEmbedded's, Dashboard's, Persona's,
- * FieldWidget's, Display's, Form's, Layout's, AssetType's and FieldWidgetType's are their production
- * descriptors too, built-in types like Timeline; the designer params builders of Menu, Dashboard,
- * Persona, FieldWidget, Display, Form and Layout, which the registry replaced, are kept verbatim (legacyMenuParams,
- * legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams, legacyDisplayParams,
- * legacyFormParams, legacyLayoutParams). The other one, workflow's, is a test-local draft, registered
- * nowhere: a type's production descriptor arrives with its own package and replaces its draft here.
+ * FieldWidget's, Display's, Form's, Layout's, AssetType's, FieldWidgetType's and Workflow's are their
+ * production descriptors too, built-in types like Timeline; the designer params builders of Menu,
+ * Dashboard, Persona, FieldWidget, Display, Form, Layout and Workflow, which the registry replaced,
+ * are kept verbatim (legacyMenuParams, legacyDashboardParams, legacyPersonaParams,
+ * legacyFieldWidgetParams, legacyDisplayParams, legacyFormParams, legacyLayoutParams,
+ * legacyWorkflowParams).
  * Counter (BQ3) never had a legacy writer: `counterReferencePair` holds its production descriptor
  * against a reference writer written by hand in the legacy writers' shape, so the differential and
  * the replay can hold it to its contract.
@@ -151,30 +153,32 @@ export function legacyMenuParams(values: IMenu, bundleName: string) {
     };
 }
 
-export const workflowDescriptor = defineConfigType({
-    info: configTypeInfo('workflow'),
-    noun: 'workflow', nounCapitalized: 'Workflow',
-    schema: async () => (await import('../../src/system/workflows/WorkflowSchema.js')).default,
-    runtime: async () => {
-        const { default: WorkflowConfigService } = await import('../../src/system/workflows/WorkflowConfigService.js');
-        return {
-            getById: (hid: string) => WorkflowConfigService.getInstance().getWorkflowById(hid),
-            reload: () => WorkflowConfigService.getInstance().reload(),
-        };
-    },
-    lifecycle: { slot: 'workflow' },
-    persistence: {
-        kind: 'migration', identity: ['name'], writeIdentifiers: ['name', 'type'],
-        keys: [
-            ...['description', 'icon', 'debug', 'disabled', 'concurrency', 'timeout'].map((key) => ({ key, keepEmpty: 'workflowEmpty', onCreate: 'workflowEmpty' } as const)),
-            { key: 'runAs', keepEmpty: 'workflowEmpty', onCreate: 'workflowEmpty', reference: true },
-            { key: 'nodes', keepEmpty: 'workflowEmpty', onCreate: 'workflowEmpty' },
-            { key: 'edges', keepEmpty: 'workflowEmpty', onCreate: 'workflowEmpty' },
-            { key: 'deleted', onCreate: 'omit', param: false },
-        ],
-        remove: 'soft', changeKind: 'clearAware',
-    },
-});
+/** Workflow's production descriptor: the differential and replay specs prove it, not a copy. */
+export const workflowDescriptor = workflowConfigType;
+
+/**
+ * WorkflowConfigService's hand-written designer params builder of a create and an update (the same
+ * object for both), verbatim: `ConfigTypeRegistry.toParams('workflow', …)` replaced it and must build
+ * the same object.
+ */
+export function legacyWorkflowParams(values: IWorkflow, bundleName: string) {
+    return {
+        _hid: values._hid.toString(),
+        name: values.name,
+        bundle: bundleName,
+        bundleHid: values.bundle.toString(),
+        label: values.label,
+        description: values.description,
+        icon: values.icon,
+        debug: values.debug,
+        disabled: values.disabled,
+        concurrency: values.concurrency,
+        timeout: values.timeout,
+        runAs: values.runAs?.toString(),
+        nodes: values.nodes,
+        edges: values.edges,
+    };
+}
 
 /** FieldWidgetType's production descriptor: the differential and replay specs prove it, not a copy. */
 export const fieldWidgetTypeDescriptor = fieldWidgetTypeConfigType;
