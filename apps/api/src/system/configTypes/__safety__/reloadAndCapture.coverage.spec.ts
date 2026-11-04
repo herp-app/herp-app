@@ -9,7 +9,6 @@ import type { IMigrationOperation, MigrationAction } from 'herp-types';
 import TestSetup from '../../../../test/TestSetup.js';
 import { ConfigTree, SAFETY_BUNDLE, SAFETY_BUNDLE_HID, fixtureHid, renderChanges } from '../../../../test/configSafetyNet/configTree.js';
 import { expectGolden, expectSameAsGolden } from '../../../../test/configSafetyNet/golden.js';
-import { LEGACY_PAIRS } from '../../../../test/configTypes/legacyDescriptors.js';
 import { everyRowProbe, rowProbe } from '../../../../test/configTypes/probeDescriptors.js';
 import { appInstanceConfigType } from '../../apps/model/appInstance.configType.js';
 import { appSettingsConfigType } from '../../apps/settings/appSettings.configType.js';
@@ -22,7 +21,6 @@ import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 import { captureBundle } from '../../migrations/captureBundle.js';
 import { configEvents, type IConfigEvent } from '../../migrations/configEventSource.js';
-import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import FieldService from '../../fields/FieldService.js';
 import FieldWidgetTypeService from '../../fieldWidgets/FieldWidgetTypeService.js';
 import FieldWidgetService from '../../fieldWidgets/FieldWidgetService.js';
@@ -57,10 +55,8 @@ import type { IValues } from '../../fields/BaseCollection.js';
  * produces when it is applied to an empty configuration folder (the create path of every writer);
  * a menu's prefill list and a persona's description reach the yml that way.
  * With the types registered in ConfigTypeRegistry as their CONFIG_TYPES rows state them — all of
- * them, each alone, and the thirteen descriptors of LEGACY_PAIRS writing through the generic
- * operations — the capture and that tree stay the same, and its config events are the ones pinned
- * here (B2c). With those thirteen registered, a reload rebuilds the same registries in the same
- * order, the twelve with a lifecycle slot of their own through their descriptor's runtime (B2d).
+ * them, and each alone — the capture stays the same, and its config events are the ones pinned
+ * here (B2c).
  * With the built-in types registered (every row of CONFIG_TYPES), the reload is today's and the
  * capture its golden, the fields, the widget types, the field widgets, the bundles, the entities, the
  * menus, the personas, the timelines, the workflows, the translations, the forms, the displays, the
@@ -380,29 +376,6 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
     });
 
 
-    // B2d: the reload plan comes from LIFECYCLE_SLOTS, and a registered type's slot reloads through
-    // its descriptor's runtime. The thirteen descriptors of LEGACY_PAIRS reload their own service, so the
-    // reload must stay what it is — twelve of them through the runtime, layoutEmbedded with the layouts.
-    it('the thirteen descriptors of LEGACY_PAIRS registered: the same reloads in the same order, through their runtimes (B2d)', async () => {
-        const registry = ConfigTypeRegistry.getInstance();
-        registry.resetForTests(LEGACY_PAIRS.map((pair) => pair.descriptor));
-        const runtimeOf = jest.spyOn(registry, 'runtimeOf');
-        spies.push(runtimeOf);
-        try {
-            const calls: Array<string> = [];
-            spyReloads(calls);
-
-            await ConfigurationReloadService.getInstance().reload();
-
-            expect(calls).toEqual(expectedReloads());
-            expect(runtimeOf.mock.calls.map(([type]) => type).sort())
-                .toEqual(['assetType', 'dashboard', 'display', 'fieldWidget', 'fieldWidgetType', 'form', 'layout', 'menu', 'persona', 'timeline', 'view', 'workflow']);
-        } finally {
-            registry.resetForTests();
-        }
-    });
-
-
     // B3a: Timeline is a built-in type. The reload is today's and the capture its golden: the
     // timelines reload through the runtime of its descriptor at their own place, and the capture
     // ships them at their position. The built-in Counter (BQ3) changes neither: its slot is never
@@ -655,21 +628,6 @@ describe('reload and capture coverage per config type (BC registry step 0)', () 
             // The built-in AppInstance and AppSettings stay registered beside them: they are what skips their documents.
             registry.resetForTests([...everyRowProbe(), appInstanceConfigType, appSettingsConfigType]);
             expect(cases.map(outcome)).toEqual(unregistered);
-        });
-
-
-        // The thirteen descriptors of LEGACY_PAIRS write through the generic operations (B2a); captured and
-        // applied with them registered, the fixture bundle must leave the very tree it leaves today.
-        it('the thirteen descriptors of LEGACY_PAIRS registered: the capture applied to an empty folder writes the same tree (golden)', async () => {
-            registry.resetForTests(LEGACY_PAIRS.map((pair) => pair.descriptor));
-            const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
-            try {
-                expectSameAsGolden(import.meta.url, 'capture-replay.golden.txt', await renderCaptureReplay());
-                const ensures = LEGACY_PAIRS.map((pair) => ensureOf(pair.descriptor.type));
-                expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual(ensures.sort());
-            } finally {
-                run.mockRestore();
-            }
         });
     });
 });

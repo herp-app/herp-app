@@ -24,9 +24,9 @@ import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
  * while everything else keeps the by-name dispatch and its "no implementation" error — and the
  * built-in counter, a type only the registry knows (Q3, BQ3), runs end to end through a real
  * ConfigMigrationAdapter. The built-in entity's remove runs through both real adapters: `run` on the
- * config adapter, the method named like it on the Mongo adapter, which has no `run`; each once, config
- * first, and a retry finds its end state reached. So do the built-in field's ensure and remove, and the
- * field instructions stay by name on both.
+ * config adapter, which has no method named like it, the method named like it on the Mongo adapter,
+ * which has no `run`; each once, config first, and a retry finds its end state reached. So do the
+ * built-in field's ensure and remove, and the entity and field instructions stay by name on both.
  */
 
 
@@ -671,7 +671,6 @@ describe('MigrationExecutor', () => {
             it('removeEntity runs config.run and the Mongo method exactly once each, in registration order', async () => {
                 const calls: Array<string> = [];
                 const configRun = config.run.bind(config);
-                const configMethod = jest.spyOn(config, 'removeEntity');
                 const run = jest.spyOn(config, 'run').mockImplementation(async (action, params) => {
                     calls.push(`config.run ${action}`);
                     expect(await fileExists()).toBe(true);
@@ -692,31 +691,7 @@ describe('MigrationExecutor', () => {
                 expect(calls).toEqual(['config.run removeEntity', 'mongodb.removeEntity']);
                 expect(run).toHaveBeenCalledTimes(1);
                 expect(mongoMethod).toHaveBeenCalledTimes(1);
-                expect(configMethod).not.toHaveBeenCalled();
-                expect(await collectionExists()).toBe(false);
-            });
-
-
-            it('with the registry emptied, both adapters run it by name, in the same order and to the same end', async () => {
-                registry.resetForTests([]);
-                const calls: Array<string> = [];
-                const run = jest.spyOn(config, 'run');
-                const configRemove = config.removeEntity.bind(config);
-                jest.spyOn(config, 'removeEntity').mockImplementation(async (params) => {
-                    calls.push('config.removeEntity');
-                    await configRemove(params);
-                });
-                const mongoRemove = mongo.removeEntity.bind(mongo);
-                jest.spyOn(mongo, 'removeEntity').mockImplementation(async (params) => {
-                    calls.push('mongodb.removeEntity');
-                    await mongoRemove(params);
-                });
-
-                await executor.applyOperations(REMOVE);
-
-                expect(calls).toEqual(['config.removeEntity', 'mongodb.removeEntity']);
-                expect(run).not.toHaveBeenCalled();
-                expect(await fileExists()).toBe(false);
+                expect((config as MigrationAdapter).removeEntity).toBeUndefined();
                 expect(await collectionExists()).toBe(false);
             });
 
@@ -819,7 +794,6 @@ describe('MigrationExecutor', () => {
             it('ensureField runs config.run and the Mongo method exactly once each, in registration order', async () => {
                 const calls: Array<string> = [];
                 const configRun = config.run.bind(config);
-                const configMethod = jest.spyOn(config, 'ensureField');
                 const run = jest.spyOn(config, 'run').mockImplementation(async (action, params) => {
                     calls.push(`config.run ${action}`);
                     expect(await fileExists(WIDTH_FILE)).toBe(false);
@@ -839,7 +813,7 @@ describe('MigrationExecutor', () => {
                 expect(calls).toEqual(['config.run ensureField', 'mongodb.ensureField']);
                 expect(run).toHaveBeenCalledTimes(1);
                 expect(mongoMethod).toHaveBeenCalledTimes(1);
-                expect(configMethod).not.toHaveBeenCalled();
+                expect((config as MigrationAdapter).ensureField).toBeUndefined();
                 expect(await readFile(WIDTH_FILE)).toBe(WIDTH_DOCUMENT);
                 expect((await parcel())?.width).toBe(5);
             });
@@ -848,7 +822,6 @@ describe('MigrationExecutor', () => {
             it('removeField runs config.run and the Mongo method exactly once each, in registration order', async () => {
                 const calls: Array<string> = [];
                 const configRun = config.run.bind(config);
-                const configMethod = jest.spyOn(config, 'removeField');
                 const run = jest.spyOn(config, 'run').mockImplementation(async (action, params) => {
                     calls.push(`config.run ${action}`);
                     expect(await fileExists(NOTE_FILE)).toBe(true);
@@ -868,43 +841,7 @@ describe('MigrationExecutor', () => {
                 expect(calls).toEqual(['config.run removeField', 'mongodb.removeField']);
                 expect(run).toHaveBeenCalledTimes(1);
                 expect(mongoMethod).toHaveBeenCalledTimes(1);
-                expect(configMethod).not.toHaveBeenCalled();
-                expect((await parcel())?.note).toBeUndefined();
-            });
-
-
-            it('with the registry emptied, both adapters run them by name, in the same order and to the same end', async () => {
-                registry.resetForTests([]);
-                const calls: Array<string> = [];
-                const run = jest.spyOn(config, 'run');
-                const configEnsure = config.ensureField.bind(config);
-                jest.spyOn(config, 'ensureField').mockImplementation(async (params) => {
-                    calls.push('config.ensureField');
-                    await configEnsure(params);
-                });
-                const mongoEnsure = mongo.ensureField.bind(mongo);
-                jest.spyOn(mongo, 'ensureField').mockImplementation(async (params) => {
-                    calls.push('mongodb.ensureField');
-                    await mongoEnsure(params);
-                });
-                const configRemove = config.removeField.bind(config);
-                jest.spyOn(config, 'removeField').mockImplementation(async (params) => {
-                    calls.push('config.removeField');
-                    await configRemove(params);
-                });
-                const mongoRemove = mongo.removeField.bind(mongo);
-                jest.spyOn(mongo, 'removeField').mockImplementation(async (params) => {
-                    calls.push('mongodb.removeField');
-                    await mongoRemove(params);
-                });
-
-                await executor.applyOperations([...ENSURE, ...REMOVE]);
-
-                expect(calls).toEqual(['config.ensureField', 'mongodb.ensureField', 'config.removeField', 'mongodb.removeField']);
-                expect(run).not.toHaveBeenCalled();
-                expect(await readFile(WIDTH_FILE)).toBe(WIDTH_DOCUMENT);
-                expect(await fileExists(NOTE_FILE)).toBe(false);
-                expect(await parcel()).toMatchObject({ width: 5 });
+                expect((config as MigrationAdapter).removeField).toBeUndefined();
                 expect((await parcel())?.note).toBeUndefined();
             });
 

@@ -1,15 +1,3 @@
-import * as Fs from 'fs';
-import * as Path from 'path';
-import * as yaml from 'js-yaml';
-import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
-import type { ConfigOperationContext } from '../../src/system/migrations/configOperations/types.js';
-import * as ops from '../../src/system/migrations/configOperations/index.js';
-import { configChangeKind, findBundleHid } from '../../src/system/migrations/configOperations/helpers.js';
-import { generateNewId } from '../../src/system/utils/idProvider/IdProvider.js';
-import { consoleLog } from '../../src/system/utils/helper.js';
-import { counterConfigType } from '../../src/system/counters/counter.configType.js';
-import { defineConfigType, type IConfigTypeDescriptor, type IMigrationPersistence } from '../../src/system/configTypes/defineConfigType.js';
-import { changeKindOf, ensureConfig, removeConfig } from '../../src/system/configTypes/configTypeOperations.js';
 import type { IValues } from '../../src/system/fields/BaseCollection.js';
 import { timelineConfigType } from '../../src/system/timelines/timeline.configType.js';
 import type { ITimeline } from '../../src/system/timelines/Timeline.js';
@@ -35,39 +23,18 @@ import { workflowConfigType } from '../../src/system/workflows/workflow.configTy
 import type { IWorkflow } from '../../src/system/workflows/Workflow.js';
 
 /**
- * @file Descriptors of thirteen migration types — timeline, view, assetType, menu, workflow,
- * fieldWidgetType, layoutEmbedded, dashboard, persona, fieldWidget, display, form and layout —
- * stating today's `ensure<Type>` writers as key rules, each paired with its legacy functions in
- * `migrations/configOperations/`. The differential and replay specs run the generic operations
- * with these descriptors against the legacy functions (D5); a type with a lifecycle slot reloads
- * through its service's reload, as ConfigurationReloadService calls it (B2d). Timeline's is its
- * production descriptor, registered as a built-in type since B3a, and its legacy functions write
- * the four counts B3c added as it does;
- * Timeline as it stood before B3c (HEAD's writer, G1) is kept for the replay that shows B3c leaves
- * a tree's timelines as they are. View's, Menu's, LayoutEmbedded's, Dashboard's, Persona's,
- * FieldWidget's, Display's, Form's, Layout's, AssetType's, FieldWidgetType's and Workflow's are their
- * production descriptors too, built-in types like Timeline; the designer params builders of Menu,
- * Dashboard, Persona, FieldWidget, Display, Form, Layout and Workflow, which the registry replaced,
- * are kept verbatim (legacyMenuParams, legacyDashboardParams, legacyPersonaParams,
- * legacyFieldWidgetParams, legacyDisplayParams, legacyFormParams, legacyLayoutParams,
- * legacyWorkflowParams); a menu sends its prefill besides (menuParamsWithPrefill) and a persona its
- * description (personaParamsWithDescription), and their legacy functions write them as their
- * descriptors do.
- * Counter (BQ3) never had a legacy writer: `counterReferencePair` holds its production descriptor
- * against a reference writer written by hand in the legacy writers' shape, so the differential and
- * the replay can hold it to its contract.
+ * @file The production descriptors of thirteen migration types — timeline, view, assetType, menu,
+ * workflow, fieldWidgetType, layoutEmbedded, dashboard, persona, fieldWidget, display, form and
+ * layout — under the names the specs import them by, and the hand-written designer params builders
+ * `ConfigTypeRegistry.toParams` replaced, kept verbatim: legacyTimelineParams, legacyMenuParams,
+ * legacyDashboardParams, legacyPersonaParams, legacyFieldWidgetParams, legacyDisplayParams,
+ * legacyFormParams, legacyLayoutParams and legacyWorkflowParams. A timeline sends its four counts
+ * besides (timelineParamsSinceB3c), a menu its prefill (menuParamsWithPrefill) and a persona its
+ * description (personaParamsWithDescription). The services' specs and configParams.spec hold
+ * `toParams` to them.
  */
 
-type Operation = (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<void>;
-type ChangeKind = (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<ConfigChangeKind>;
-
-/** A descriptor and the legacy writer it must reproduce. */
-export interface ILegacyPair {
-    descriptor: IConfigTypeDescriptor;
-    legacy: { ensure: Operation; remove: Operation; changeKind: ChangeKind };
-}
-
-/** Timeline's production descriptor (B3a): the differential and replay specs prove it, not a copy. */
+/** Timeline's production descriptor. */
 export const timelineDescriptor = timelineConfigType;
 
 /**
@@ -105,33 +72,13 @@ export function timelineParamsSinceB3c(values: ITimeline, bundleName: string, pr
     return { _hid, name, bundle, bundleHid, label, description, ...counts, ...rest };
 }
 
-/** Timeline as B3a and B3b registered it: without the counts, the very writer of HEAD (G1). */
-const timelinePersistence = timelineConfigType.persistence as IMigrationPersistence;
-export const timelineBeforeB3c = defineConfigType({
-    ...timelineConfigType,
-    persistence: { ...timelinePersistence, keys: timelinePersistence.keys.filter((rule) => !(TIMELINE_COUNT_KEYS as ReadonlyArray<string>).includes(rule.key)) },
-});
-
-/**
- * Timeline today (generic side) against Timeline before B3c (legacy side): a replay of a tree whose
- * timelines hold their counts, as every timeline H1 saved back does, leaves no difference.
- */
-export const timelineSinceB3cPair: ILegacyPair = {
-    descriptor: timelineConfigType,
-    legacy: {
-        ensure: (ctx, params) => ensureConfig(ctx, timelineBeforeB3c, params),
-        remove: (ctx, params) => removeConfig(ctx, timelineBeforeB3c, params),
-        changeKind: (ctx, params) => changeKindOf(ctx, timelineBeforeB3c, params),
-    },
-};
-
-/** View's production descriptor: the differential and replay specs prove it, not a copy. */
+/** View's production descriptor. */
 export const viewDescriptor = viewConfigType;
 
-/** AssetType's production descriptor: the differential and replay specs prove it, not a copy. */
+/** AssetType's production descriptor. */
 export const assetTypeDescriptor = assetTypeConfigType;
 
-/** Menu's production descriptor: the differential and replay specs prove it, not a copy. */
+/** Menu's production descriptor. */
 export const menuDescriptor = menuConfigType;
 
 /**
@@ -160,7 +107,7 @@ export function menuParamsWithPrefill(values: IMenu, bundleName: string) {
     return { ...legacyMenuParams(values, bundleName), prefill: values.prefill };
 }
 
-/** Workflow's production descriptor: the differential and replay specs prove it, not a copy. */
+/** Workflow's production descriptor. */
 export const workflowDescriptor = workflowConfigType;
 
 /**
@@ -187,13 +134,13 @@ export function legacyWorkflowParams(values: IWorkflow, bundleName: string) {
     };
 }
 
-/** FieldWidgetType's production descriptor: the differential and replay specs prove it, not a copy. */
+/** FieldWidgetType's production descriptor. */
 export const fieldWidgetTypeDescriptor = fieldWidgetTypeConfigType;
 
-/** LayoutEmbedded's production descriptor: the differential and replay specs prove it, not a copy. */
+/** LayoutEmbedded's production descriptor. */
 export const layoutEmbeddedDescriptor = layoutEmbeddedConfigType;
 
-/** Dashboard's production descriptor: the differential and replay specs prove it, not a copy. */
+/** Dashboard's production descriptor. */
 export const dashboardDescriptor = dashboardConfigType;
 
 /**
@@ -213,7 +160,7 @@ export function legacyDashboardParams(values: IDashboard, bundleName: string) {
     };
 }
 
-/** Persona's production descriptor: the differential and replay specs prove it, not a copy. */
+/** Persona's production descriptor. */
 export const personaDescriptor = personaConfigType;
 
 /**
@@ -241,7 +188,7 @@ export function personaParamsWithDescription(values: IPersona, bundleName: strin
     return { _hid, name, bundle, bundleHid, label, description: values.description, ...rest };
 }
 
-/** FieldWidget's production descriptor: the differential and replay specs prove it, not a copy. */
+/** FieldWidget's production descriptor. */
 export const fieldWidgetDescriptor = fieldWidgetConfigType;
 
 /**
@@ -263,7 +210,7 @@ export function legacyFieldWidgetParams(values: IFieldWidget, bundleName: string
     };
 }
 
-/** Display's production descriptor: the differential and replay specs prove it, not a copy. */
+/** Display's production descriptor. */
 export const displayDescriptor = displayConfigType;
 
 /**
@@ -288,7 +235,7 @@ export function legacyDisplayParams(values: IDisplay, bundleName: string) {
     };
 }
 
-/** Form's production descriptor: the differential and replay specs prove it, not a copy. */
+/** Form's production descriptor. */
 export const formDescriptor = formConfigType;
 
 /**
@@ -314,7 +261,7 @@ export function legacyFormParams(values: IForm, bundleName: string) {
     };
 }
 
-/** Layout's production descriptor: the differential and replay specs prove it, not a copy. */
+/** Layout's production descriptor. */
 export const layoutDescriptor = layoutConfigType;
 
 /**
@@ -332,97 +279,3 @@ export function legacyLayoutParams(values: ILayout, bundleName: string) {
         root: values.root,
     };
 }
-
-export const LEGACY_PAIRS: ReadonlyArray<ILegacyPair> = [
-    { descriptor: timelineDescriptor, legacy: { ensure: ops.ensureTimeline, remove: ops.removeTimeline, changeKind: ops.timelineChangeKind } },
-    { descriptor: viewDescriptor, legacy: { ensure: ops.ensureView, remove: ops.removeView, changeKind: ops.viewChangeKind } },
-    { descriptor: assetTypeDescriptor, legacy: { ensure: ops.ensureAssetType, remove: ops.removeAssetType, changeKind: ops.assetTypeChangeKind } },
-    { descriptor: menuDescriptor, legacy: { ensure: ops.ensureMenu, remove: ops.removeMenu, changeKind: ops.menuChangeKind } },
-    { descriptor: workflowDescriptor, legacy: { ensure: ops.ensureWorkflow, remove: ops.removeWorkflow, changeKind: ops.workflowChangeKind } },
-    { descriptor: fieldWidgetTypeDescriptor, legacy: { ensure: ops.ensureFieldWidgetType, remove: ops.removeFieldWidgetType, changeKind: ops.fieldWidgetTypeChangeKind } },
-    { descriptor: layoutEmbeddedDescriptor, legacy: { ensure: ops.ensureLayoutEmbedded, remove: ops.removeLayoutEmbedded, changeKind: ops.layoutEmbeddedChangeKind } },
-    { descriptor: dashboardDescriptor, legacy: { ensure: ops.ensureDashboard, remove: ops.removeDashboard, changeKind: ops.dashboardChangeKind } },
-    { descriptor: personaDescriptor, legacy: { ensure: ops.ensurePersona, remove: ops.removePersona, changeKind: ops.personaChangeKind } },
-    { descriptor: fieldWidgetDescriptor, legacy: { ensure: ops.ensureFieldWidget, remove: ops.removeFieldWidget, changeKind: ops.fieldWidgetChangeKind } },
-    { descriptor: displayDescriptor, legacy: { ensure: ops.ensureDisplay, remove: ops.removeDisplay, changeKind: ops.displayChangeKind } },
-    { descriptor: formDescriptor, legacy: { ensure: ops.ensureForm, remove: ops.removeForm, changeKind: ops.formChangeKind } },
-    { descriptor: layoutDescriptor, legacy: { ensure: ops.ensureLayout, remove: ops.removeLayout, changeKind: ops.layoutChangeKind } },
-];
-
-
-/** The settings of a counter (BQ3): written unless cleared (null or ""), deleted from the yml when cleared on an update. */
-const COUNTER_SETTINGS = ['period', 'start', 'kind'];
-
-function isClearedSetting(value: unknown): boolean {
-    return value === null || value === '';
-}
-
-/**
- * The counter contract written by hand in ensureTimeline's shape: the reference the built-in
- * descriptor's generic writer is held to, since no legacy ensureCounter ever existed.
- */
-async function ensureCounterReference(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
-    const { name, bundle, label } = params;
-    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
-
-    const existing = await ctx.fileAdapter.findFile(ctx.configurationsPath, { type: 'counter', name, bundle: bundleHid });
-    if (existing) {
-        const data = existing.data as Record<string, unknown>;
-        if (label !== undefined) {
-            data.label = label;
-        }
-        for (const key of COUNTER_SETTINGS) {
-            if (params[key] !== undefined && isClearedSetting(params[key])) {
-                delete data[key];
-            } else if (params[key] !== undefined) {
-                data[key] = params[key];
-            }
-        }
-        if (params.deleted !== undefined) {
-            data.deleted = params.deleted;
-        }
-        await ctx.fileAdapter.writeFile(data, existing.path, existing.filename, existing.fileFormat, ['name', 'type']);
-        consoleLog(`Updated counter "${name}"`);
-        return;
-    }
-
-    const counterData: Record<string, unknown> = {
-        _hid: (params._hid as string) || generateNewId('Counter').toString(),
-        type: 'counter',
-        bundle: bundleHid,
-        name: name as string,
-        label: (label || name) as string,
-    };
-    for (const key of COUNTER_SETTINGS) {
-        if (params[key] !== undefined && !isClearedSetting(params[key])) {
-            counterData[key] = params[key];
-        }
-    }
-    const dirPath = Path.join(ctx.configurationsPath, bundle as string, 'counters');
-    await Fs.promises.mkdir(dirPath, { recursive: true });
-    await Fs.promises.writeFile(Path.join(dirPath, `${name}.counter.yml`), yaml.dump(counterData));
-    consoleLog(`Created counter "${name}" in bundle "${bundle}"`);
-}
-
-async function removeCounterReference(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
-    const { name, bundle } = params;
-    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
-    const counterFile = await ctx.fileAdapter.findFile(ctx.configurationsPath, { type: 'counter', name, bundle: bundleHid });
-    if (!counterFile) {
-        throw new Error(`Counter "${name}" not found`);
-    }
-    const data = counterFile.data as Record<string, unknown>;
-    data.deleted = true;
-    await ctx.fileAdapter.writeFile(data, counterFile.path, counterFile.filename, counterFile.fileFormat, ['name', 'type']);
-    consoleLog(`Deleted counter "${name}"`);
-}
-
-/** The built-in counter descriptor against the hand-written reference of its contract (BQ3). */
-export const counterReferencePair: ILegacyPair = {
-    descriptor: counterConfigType,
-    legacy: {
-        ensure: ensureCounterReference,
-        remove: removeCounterReference,
-        changeKind: (ctx, params) => configChangeKind(ctx, 'counter', params, ['label', ...COUNTER_SETTINGS, 'deleted']),
-    },
-};

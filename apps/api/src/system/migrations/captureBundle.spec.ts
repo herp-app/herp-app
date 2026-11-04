@@ -2,14 +2,20 @@ import * as Fs from 'fs';
 import * as Path from 'path';
 import * as os from 'os';
 import * as yaml from 'js-yaml';
-import type { IValues } from 'herp-types';
+import type { IMigrationOperation, IValues } from 'herp-types';
 import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
+import MigrationExecutor from './MigrationExecutor.js';
+import MigrationTracker from './MigrationTracker.js';
 import { captureBundle } from './captureBundle.js';
 
 /**
- * @file Spec of captureBundle: round-trips, emit order, docks that never delete foreign fields,
- * the fail-loud rule for unmapped types and the types a capture skips.
+ * @file Spec of captureBundle: round-trips (the captured operations applied through MigrationExecutor
+ * and a ConfigMigrationAdapter, as an installation applies them), emit order, docks that never delete
+ * foreign fields, the fail-loud rule for unmapped types and the types a capture skips.
  */
+
+/** A config yml as read back. */
+type ConfigYaml = Record<string, unknown>;
 
 const BUNDLE_HID = 'Bundle.b00000000000000000000001';
 const PARCEL_HID = 'Entity.e00000000000000000000001';
@@ -51,10 +57,10 @@ function findYaml(dir: string, filename: string): string | null {
     return null;
 }
 
-function readConfig<T>(dir: string, filename: string): T {
+function readConfig(dir: string, filename: string): ConfigYaml {
     const path = findYaml(dir, filename);
     if (!path) throw new Error(`config file not found: ${filename}`);
-    return yaml.load(Fs.readFileSync(path, 'utf-8')) as T;
+    return yaml.load(Fs.readFileSync(path, 'utf-8')) as ConfigYaml;
 }
 
 async function writeYaml(filePath: string, data: unknown) {
@@ -62,11 +68,10 @@ async function writeYaml(filePath: string, data: unknown) {
     await Fs.promises.writeFile(filePath, yaml.dump(data));
 }
 
-async function applyOps(tmpDir: string, ops: Array<{ action: string; params: unknown }>) {
-    const adapter = new ConfigMigrationAdapter(tmpDir) as unknown as Record<string, (p: unknown) => Promise<void>>;
-    for (const op of ops) {
-        await adapter[op.action](op.params);
-    }
+async function applyOps(tmpDir: string, ops: Array<IMigrationOperation>) {
+    const executor = new MigrationExecutor(new MigrationTracker());
+    executor.registerAdapter(new ConfigMigrationAdapter(tmpDir));
+    await executor.applyOperations(ops);
 }
 
 
@@ -87,16 +92,16 @@ describe('captureBundle', () => {
         await applyOps(tmpDir, ops);
 
         // entity + its fields map, rebuilt via ensureFieldInEntity (order-independent contents)
-        const parcel = readConfig<any>(tmpDir, 'parcel.entity.yml');
+        const parcel = readConfig(tmpDir, 'parcel.entity.yml');
         expect(parcel._hid).toBe(PARCEL_HID);
         expect(parcel.fields).toEqual({ width: WIDTH_HID, note: NOTE_HID });
 
         // MULTI-ENTITY: the same field docked into the second entity too
-        const carrier = readConfig<any>(tmpDir, 'carrier.entity.yml');
+        const carrier = readConfig(tmpDir, 'carrier.entity.yml');
         expect(carrier.fields).toEqual({ note: NOTE_HID });
 
         // field file: stable hid + value keys + passthrough survive
-        const width = readConfig<any>(tmpDir, 'width.field.yml');
+        const width = readConfig(tmpDir, 'width.field.yml');
         expect(width._hid).toBe(WIDTH_HID);
         expect(width.fieldType).toBe('number');
         expect(width.defaultValue).toBe(0);
@@ -106,9 +111,9 @@ describe('captureBundle', () => {
         expect(findYaml(tmpDir, 'solo.field.yml')).not.toBeNull();
 
         // document types reproduced with stable hids + refs
-        expect(readConfig<any>(tmpDir, 'parcelForm.form.yml')._hid).toBe(FORM_HID);
-        expect(readConfig<any>(tmpDir, 'parcelView.view.yml').entity).toBe(PARCEL_HID);
-        expect(readConfig<any>(tmpDir, 'parcelMenu.menu.yml').action).toEqual({ link: VIEW_HID });
+        expect(readConfig(tmpDir, 'parcelForm.form.yml')._hid).toBe(FORM_HID);
+        expect(readConfig(tmpDir, 'parcelView.view.yml').entity).toBe(PARCEL_HID);
+        expect(readConfig(tmpDir, 'parcelMenu.menu.yml').action).toEqual({ link: VIEW_HID });
     });
 
 
@@ -133,7 +138,7 @@ describe('captureBundle', () => {
         expect(file).not.toBeNull();
         expect(file).toMatch(/[/\\]layouts[/\\]/); // his-consistent folder, next to layouts
 
-        const embedded = readConfig<any>(tmpDir, 'parcelActions.layoutEmbedded.yml');
+        const embedded = readConfig(tmpDir, 'parcelActions.layoutEmbedded.yml');
         expect(embedded._hid).toBe(EMBEDDED_HID);
         expect(embedded.type).toBe('layoutEmbedded');
         expect(embedded.description).toBe('Trigger actions');
@@ -166,11 +171,11 @@ describe('captureBundle', () => {
 
         const file = findYaml(tmpDir, 'priceInput.fieldWidgetType.yml');
         expect(file).toMatch(/[/\\]fieldWidgetTypes[/\\]/);
-        const written = readConfig<any>(tmpDir, 'priceInput.fieldWidgetType.yml');
+        const written = readConfig(tmpDir, 'priceInput.fieldWidgetType.yml');
         expect(written._hid).toBe(TYPE_HID);
         expect(written.widgetType).toBe('input');
         expect(written.source).toEqual({ app: APP_HID, entry: 'widgets/price.js', export: 'priceInput' });
-        expect(readConfig<any>(tmpDir, 'notePrice.fieldWidget.yml').widgetType).toBe(TYPE_HID);
+        expect(readConfig(tmpDir, 'notePrice.fieldWidget.yml').widgetType).toBe(TYPE_HID);
     });
 
 
@@ -225,7 +230,7 @@ describe('captureBundle', () => {
         await applyOps(tmpDir, captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID));
 
         // Admin field survives AND the app's fields were added alongside it.
-        const parcel = readConfig<any>(tmpDir, 'parcel.entity.yml');
+        const parcel = readConfig(tmpDir, 'parcel.entity.yml');
         expect(parcel.fields).toEqual({ adminNote: ADMIN_HID, width: WIDTH_HID, note: NOTE_HID });
     });
 });

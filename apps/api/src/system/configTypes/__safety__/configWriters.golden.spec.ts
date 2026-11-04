@@ -7,10 +7,8 @@ import {
     type FixtureHexName, type TreeFiles,
 } from '../../../../test/configSafetyNet/configTree.js';
 import { expectGolden, expectSameAsGolden } from '../../../../test/configSafetyNet/golden.js';
-import { LEGACY_PAIRS } from '../../../../test/configTypes/legacyDescriptors.js';
 import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import type { MigrationActionMethods } from '../../migrations/MigrationAdapter.js';
-import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
 
 /**
  * @file Safety net of the config type registry (BC plan, step 0): characterization ("golden") tests
@@ -24,13 +22,13 @@ import ConfigTypeRegistry from '../ConfigTypeRegistry.js';
  * bytes and paths, plus what changeKind answers before and after, with `goldens/<type>.golden.txt`.
  * An empty-value matrix per key locks the create/update/changeKind rules (D5: the generic writers
  * must reproduce all of it byte for byte). A sweep runs every scenario from a migration file and
- * proves that no writer copies the executor's `_sourcePath` into a yml (the B0s leak). With the
- * descriptors of legacyDescriptors' LEGACY_PAIRS registered in ConfigTypeRegistry, the same scenarios
- * and matrices run through ConfigMigrationAdapter.run and the generic operations and must render
- * the same goldens (B2a). Counter (BQ3) has no legacy writer: `counter.golden.txt` locks what its
- * built-in descriptor writes through the generic operations since it became a migration type.
- * Translation, Bundle, Entity and Field are built in through hooks into their legacy functions: their
- * goldens render the same through them and, with the registry emptied, through the adapter's methods.
+ * proves that no writer copies the executor's `_sourcePath` into a yml (the B0s leak). Every type is
+ * a built-in config type, so its scenarios and matrix run through ConfigMigrationAdapter.run and the
+ * generic operations, which render the goldens the per-type writers they replaced rendered. Counter
+ * never had such a writer: `counter.golden.txt` locks what its built-in descriptor writes
+ * through the generic operations since it became a migration type. Translation, Bundle, Entity and
+ * Field are built in through hooks into their writers, which `run` reaches; the adapter has no method
+ * named like their ensure and remove.
  * Goldens are (re)written with HERP_UPDATE_GOLDENS=1.
  */
 
@@ -1019,32 +1017,17 @@ describe('config migration writers — golden characterization (BC registry step
     });
 
 
-    // The built-in descriptor hooks the legacy functions: the dispatch reaches them through
-    // ConfigMigrationAdapter.run, never through the methods named like the actions, which render the
-    // same golden when the registry is emptied.
-    it('bundle: through the descriptor\'s hooks and, with the registry emptied, through the adapter\'s methods, the same golden', async () => {
-        const registry = ConfigTypeRegistry.getInstance();
+    // The built-in descriptor hooks the bundle writers: the dispatch reaches them through
+    // ConfigMigrationAdapter.run, which has no method named like the actions.
+    it('bundle: through the descriptor\'s hooks, the same golden', async () => {
         const methods: MigrationActionMethods = ConfigMigrationAdapter.prototype;
         const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
-        const ensureByName = jest.spyOn(methods, 'ensureBundle');
-        const removeByName = jest.spyOn(methods, 'removeBundle');
         try {
             expectSameAsGolden(import.meta.url, 'bundle.golden.txt', await renderBundleGolden());
             expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual(['ensureBundle', 'removeBundle']);
-            expect(ensureByName).not.toHaveBeenCalled();
-            expect(removeByName).not.toHaveBeenCalled();
-
-            run.mockClear();
-            registry.resetForTests([]);
-            expectSameAsGolden(import.meta.url, 'bundle.golden.txt', await renderBundleGolden());
-            expect(run).not.toHaveBeenCalled();
-            expect(ensureByName).toHaveBeenCalled();
-            expect(removeByName).toHaveBeenCalled();
+            expect([methods.ensureBundle, methods.removeBundle]).toEqual([undefined, undefined]);
         } finally {
-            registry.resetForTests();
             run.mockRestore();
-            ensureByName.mockRestore();
-            removeByName.mockRestore();
         }
     });
 
@@ -1054,36 +1037,22 @@ describe('config migration writers — golden characterization (BC registry step
     });
 
 
-    // The built-in descriptor hooks the legacy functions: the dispatch reaches them through
-    // ConfigMigrationAdapter.run, never through the methods named like the actions, which render the
-    // same golden when the registry is emptied. createEntity and renameEntity stay by name either way.
-    it('entity: through the descriptor\'s hooks and, with the registry emptied, through the adapter\'s methods, the same golden', async () => {
-        const registry = ConfigTypeRegistry.getInstance();
+    // The built-in descriptor hooks the entity writers: the dispatch reaches them through
+    // ConfigMigrationAdapter.run, which has no method named like the actions. createEntity and
+    // renameEntity stay by name.
+    it('entity: through the descriptor\'s hooks, the same golden', async () => {
         const methods: MigrationActionMethods = ConfigMigrationAdapter.prototype;
         const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
-        const ensureByName = jest.spyOn(methods, 'ensureEntity');
-        const removeByName = jest.spyOn(methods, 'removeEntity');
-        const createByName = jest.spyOn(methods, 'createEntity');
-        const renameByName = jest.spyOn(methods, 'renameEntity');
+        const createByName = jest.spyOn(ConfigMigrationAdapter.prototype, 'createEntity');
+        const renameByName = jest.spyOn(ConfigMigrationAdapter.prototype, 'renameEntity');
         try {
             expectSameAsGolden(import.meta.url, 'entity.golden.txt', await renderEntityGolden());
             expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual(['ensureEntity', 'removeEntity']);
-            expect(ensureByName).not.toHaveBeenCalled();
-            expect(removeByName).not.toHaveBeenCalled();
+            expect([methods.ensureEntity, methods.removeEntity]).toEqual([undefined, undefined]);
             expect(createByName).toHaveBeenCalled();
             expect(renameByName).toHaveBeenCalled();
-
-            run.mockClear();
-            registry.resetForTests([]);
-            expectSameAsGolden(import.meta.url, 'entity.golden.txt', await renderEntityGolden());
-            expect(run).not.toHaveBeenCalled();
-            expect(ensureByName).toHaveBeenCalled();
-            expect(removeByName).toHaveBeenCalled();
         } finally {
-            registry.resetForTests();
             run.mockRestore();
-            ensureByName.mockRestore();
-            removeByName.mockRestore();
             createByName.mockRestore();
             renameByName.mockRestore();
         }
@@ -1095,39 +1064,26 @@ describe('config migration writers — golden characterization (BC registry step
     });
 
 
-    // The built-in descriptor hooks the legacy functions: the dispatch reaches them through
-    // ConfigMigrationAdapter.run, never through the methods named like the actions, which render the
-    // same golden when the registry is emptied. The instructions stay by name either way.
-    it('field: through the descriptor\'s hooks and, with the registry emptied, through the adapter\'s methods, the same golden', async () => {
-        const registry = ConfigTypeRegistry.getInstance();
+    // The built-in descriptor hooks the field writers: the dispatch reaches them through
+    // ConfigMigrationAdapter.run, which has no method named like the actions. The instructions stay by
+    // name.
+    it('field: through the descriptor\'s hooks, the same golden', async () => {
         const methods: MigrationActionMethods = ConfigMigrationAdapter.prototype;
         const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
-        const ensureByName = jest.spyOn(methods, 'ensureField');
-        const removeByName = jest.spyOn(methods, 'removeField');
         const instructions = [
-            jest.spyOn(methods, 'ensureFieldInEntity'), jest.spyOn(methods, 'addField'), jest.spyOn(methods, 'renameField'),
-            jest.spyOn(methods, 'changeFieldType'), jest.spyOn(methods, 'setDefault'),
+            jest.spyOn(ConfigMigrationAdapter.prototype, 'ensureFieldInEntity'), jest.spyOn(ConfigMigrationAdapter.prototype, 'addField'),
+            jest.spyOn(ConfigMigrationAdapter.prototype, 'renameField'), jest.spyOn(ConfigMigrationAdapter.prototype, 'changeFieldType'),
+            jest.spyOn(ConfigMigrationAdapter.prototype, 'setDefault'),
         ];
         try {
             expectSameAsGolden(import.meta.url, 'field.golden.txt', await renderFieldGolden());
             expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual(['ensureField', 'removeField']);
-            expect(ensureByName).not.toHaveBeenCalled();
-            expect(removeByName).not.toHaveBeenCalled();
+            expect([methods.ensureField, methods.removeField]).toEqual([undefined, undefined]);
             for (const instruction of instructions) {
                 expect(instruction).toHaveBeenCalled();
             }
-
-            run.mockClear();
-            registry.resetForTests([]);
-            expectSameAsGolden(import.meta.url, 'field.golden.txt', await renderFieldGolden());
-            expect(run).not.toHaveBeenCalled();
-            expect(ensureByName).toHaveBeenCalled();
-            expect(removeByName).toHaveBeenCalled();
         } finally {
-            registry.resetForTests();
             run.mockRestore();
-            ensureByName.mockRestore();
-            removeByName.mockRestore();
             for (const instruction of instructions) {
                 instruction.mockRestore();
             }
@@ -1140,32 +1096,17 @@ describe('config migration writers — golden characterization (BC registry step
     });
 
 
-    // The built-in descriptor hooks the legacy functions: the dispatch reaches them through
-    // ConfigMigrationAdapter.run, never through the methods named like the actions, which render the
-    // same golden when the registry is emptied.
-    it('translation: through the descriptor\'s hooks and, with the registry emptied, through the adapter\'s methods, the same golden', async () => {
-        const registry = ConfigTypeRegistry.getInstance();
+    // The built-in descriptor hooks the translation writers: the dispatch reaches them through
+    // ConfigMigrationAdapter.run, which has no method named like the actions.
+    it('translation: through the descriptor\'s hooks, the same golden', async () => {
         const methods: MigrationActionMethods = ConfigMigrationAdapter.prototype;
         const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
-        const ensureByName = jest.spyOn(methods, 'ensureTranslation');
-        const removeByName = jest.spyOn(methods, 'removeTranslation');
         try {
             expectSameAsGolden(import.meta.url, 'translation.golden.txt', await renderTranslationGolden());
             expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual(['ensureTranslation', 'removeTranslation']);
-            expect(ensureByName).not.toHaveBeenCalled();
-            expect(removeByName).not.toHaveBeenCalled();
-
-            run.mockClear();
-            registry.resetForTests([]);
-            expectSameAsGolden(import.meta.url, 'translation.golden.txt', await renderTranslationGolden());
-            expect(run).not.toHaveBeenCalled();
-            expect(ensureByName).toHaveBeenCalled();
-            expect(removeByName).toHaveBeenCalled();
+            expect([methods.ensureTranslation, methods.removeTranslation]).toEqual([undefined, undefined]);
         } finally {
-            registry.resetForTests();
             run.mockRestore();
-            ensureByName.mockRestore();
-            removeByName.mockRestore();
         }
     });
 
@@ -1175,51 +1116,5 @@ describe('config migration writers — golden characterization (BC registry step
     // no part of a configuration — no writer may copy it into a yml, however it treats its params.
     it('no writer copies the executor\'s _sourcePath into a yml, whatever the operation (B0s)', async () => {
         expect(await sourcePathLeaks(everyScenario())).toEqual([]);
-    });
-
-
-    // B2a: ConfigMigrationAdapter asks ConfigTypeRegistry first. With the thirteen descriptors
-    // of LEGACY_PAIRS registered, a type's scenarios and matrix take MigrationExecutor →
-    // ConfigMigrationAdapter.run → the generic operations, and must render its golden unchanged:
-    // the same bytes, change kinds and errors, the adapter's methods for the type never called.
-    describe('registered in ConfigTypeRegistry, the generic writers render the same goldens (B2a)', () => {
-        const registry = ConfigTypeRegistry.getInstance();
-        const registered = DOC_TYPES.filter((c) => LEGACY_PAIRS.some((pair) => pair.descriptor.type === c.type));
-
-        beforeEach(() => {
-            registry.resetForTests(LEGACY_PAIRS.map((pair) => pair.descriptor));
-        });
-
-        afterEach(() => {
-            registry.resetForTests();
-        });
-
-
-        it('covers every descriptor of LEGACY_PAIRS', () => {
-            expect(registered.map((c) => c.type).sort()).toEqual(LEGACY_PAIRS.map((pair) => pair.descriptor.type).sort());
-        });
-
-        for (const c of registered) {
-            it(`${c.type}: ${c.ensure} / ${c.remove} / changeKind through the registry render ${c.type}.golden.txt`, async () => {
-                const methods: MigrationActionMethods = ConfigMigrationAdapter.prototype;
-                const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
-                const ensureByName = jest.spyOn(methods, c.ensure);
-                const removeByName = jest.spyOn(methods, c.remove);
-                try {
-                    expectSameAsGolden(import.meta.url, `${c.type}.golden.txt`, await renderDocGolden(c));
-                    expect([...new Set(run.mock.calls.map(([action]) => action))].sort()).toEqual([c.ensure, c.remove].sort());
-                    expect(ensureByName).not.toHaveBeenCalled();
-                    expect(removeByName).not.toHaveBeenCalled();
-                } finally {
-                    run.mockRestore();
-                    ensureByName.mockRestore();
-                    removeByName.mockRestore();
-                }
-            });
-        }
-
-        it('no generic writer copies the executor\'s _sourcePath into a yml (B0s)', async () => {
-            expect(await sourcePathLeaks(registered.flatMap((c) => docScenarios(c)))).toEqual([]);
-        });
     });
 });

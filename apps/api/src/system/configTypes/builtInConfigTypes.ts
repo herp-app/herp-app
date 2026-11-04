@@ -31,11 +31,12 @@ import { fieldConfigType } from '../fields/field.configType.js';
  * Workflow, Translation (written through hooks), List (hand-edited, no writer), App (persisted by
  * persistApp through the DAO, cached by the Resolver), Bundle and Entity (both written through hooks),
  * and Field (written through hooks, a prefix family without a schema of its own). SchemaService
- * and the Resolver answer config types from the registry alone; in the other central places the
- * legacy branches of Timeline, View, Menu, LayoutEmbedded, Dashboard, Persona, FieldWidget,
- * Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation, List, App, Bundle,
- * Entity and Field stay as fallbacks. Not all of them are unused: the change kinds of removeEntity
- * and removeField and the capture steps of bundle, entity and field still run.
+ * and the Resolver answer config types from the registry alone, and so does ConfigMigrationAdapter
+ * but for the retry detectors of removeEntity and removeField, which no descriptor states; in the
+ * other central places the legacy branches of Timeline, View, Menu, LayoutEmbedded, Dashboard,
+ * Persona, FieldWidget, Display, Form, Layout, AssetType, FieldWidgetType, Workflow, Translation,
+ * List, App, Bundle, Entity and Field stay as fallbacks. Not all of them are unused: the capture
+ * steps of bundle, entity and field still run.
  * Pure: imports only the descriptor files, which reach schemas and services lazily.
  */
 

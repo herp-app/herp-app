@@ -1,18 +1,12 @@
 export { ensureBundle, removeBundle, bundleChangeKind } from './bundleOperations.js';
 export { ensureEntity, createEntity, removeEntity, renameEntity, entityChangeKind, removeEntityChangeKind, renameEntityChangeKind } from './entityOperations.js';
 export { ensureField, ensureFieldInEntity, addField, removeField, renameField, changeFieldType, setDefault, fieldChangeKind, fieldInEntityChangeKind, removeFieldChangeKind, renameFieldChangeKind } from './fieldOperations.js';
-export { ensureMenu, removeMenu, menuChangeKind } from './menuOperations.js';
-export { ensurePersona, removePersona, personaChangeKind } from './personaOperations.js';
-export { ensureLayout, removeLayout, layoutChangeKind } from './layoutOperations.js';
-export { ensureLayoutEmbedded, removeLayoutEmbedded, layoutEmbeddedChangeKind } from './layoutEmbeddedOperations.js';
-export { ensureFieldWidgetType, removeFieldWidgetType, fieldWidgetTypeChangeKind } from './fieldWidgetTypeOperations.js';
-export { ensureFieldWidget, removeFieldWidget, fieldWidgetChangeKind } from './fieldWidgetOperations.js';
-export { ensureDisplay, removeDisplay, displayChangeKind } from './displayOperations.js';
-export { ensureDashboard, removeDashboard, dashboardChangeKind } from './dashboardOperations.js';
-export { ensureAssetType, removeAssetType, assetTypeChangeKind } from './assetTypeOperations.js';
-export { ensureView, removeView, viewChangeKind } from './viewOperations.js';
-export { ensureForm, removeForm, formChangeKind } from './formOperations.js';
-export { ensureTimeline, removeTimeline, timelineChangeKind } from './timelineOperations.js';
-export { ensureWorkflow, removeWorkflow, workflowChangeKind } from './workflowOperations.js';
 export { ensureTranslation, removeTranslation, translationChangeKind } from './translationOperations.js';
 export type { ConfigOperationContext } from './types.js';
+
+/**
+ * @file The config writers that no descriptor's key rules can state: those of bundle, entity, field
+ * and translation, which their descriptors reach as hooks, and the entity and field instructions
+ * ConfigMigrationAdapter runs by name. Every other config type is written by the generic operations
+ * of configTypes/configTypeOperations.
+ */

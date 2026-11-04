@@ -11,8 +11,8 @@ import { FileConfigStore, type ConfigDocument } from './ConfigStore.js';
 
 /**
  * @file The generic `ensure<Type>` / `remove<Type>` / change detection of every registered migration
- * type, driven by its descriptor's key rules. They reproduce the legacy writers in
- * `migrations/configOperations/` byte for byte (D5, design 2.4): the bundle hid delivered or looked
+ * type, driven by its descriptor's key rules. They write what the per-type writers they replaced
+ * wrote, byte for byte, as the goldens of `__safety__` pin: the bundle hid delivered or looked
  * up by name, the document found by a recursive scan that also matches soft-deleted ones, an update
  * mutating the stored document in place (its key order kept, a new key appended in rule order) and
  * written back by the write identifiers, a create written as a fresh file in the order `_hid, type,

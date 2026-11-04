@@ -12,12 +12,14 @@ import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.
 import { counterConfigType } from '../counters/counter.configType.js';
 
 /**
- * @file Tests of ConfigMigrationAdapter on a temp configuration tree: the bundle, entity, field and
- * workflow writers, setDefault and the change detection per action; and, with probe descriptors in
- * ConfigTypeRegistry, the registry-first `supports`, `run` and `changeKind` — the built-in timeline
+ * @file Tests of ConfigMigrationAdapter on a temp configuration tree: the entity, field and workflow
+ * writers, which the built-in types' ensure and remove reach through `run`, the entity and field
+ * instructions, setDefault and the change detection per action; and, with probe descriptors in
+ * ConfigTypeRegistry, the registry-driven `supports`, `run` and `changeKind` — the built-in timeline
  * (B3a) written through `run` to the bytes and change kinds pinned here, the built-in counter, a
  * type only the registry knows (Q3, BQ3), a registered type's remove keeping the switch's detector,
- * and the "no implementation" error for the rest.
+ * a config type's actions unsupported without its descriptor, and the "no implementation" error for
+ * the rest.
  */
 
 
@@ -130,7 +132,7 @@ describe('ConfigMigrationAdapter', () => {
     describe('ensureEntity', () => {
 
         it('should create bundle and entity when neither exists', async () => {
-            await adapter.ensureEntity({ name: 'article', bundle: 'shop', label: 'Article' });
+            await adapter.run('ensureEntity', { name: 'article', bundle: 'shop', label: 'Article' });
 
             // Bundle should be created
             const bundlePath = Path.join(tmpDir, 'shop', 'shop.bundle.yml');
@@ -156,7 +158,7 @@ describe('ConfigMigrationAdapter', () => {
         it('should create entity when bundle already exists', async () => {
             await createBundle(tmpDir, 'masterdata');
 
-            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', label: 'Product' });
+            await adapter.run('ensureEntity', { name: 'product', bundle: 'masterdata', label: 'Product' });
 
             const entity = readYaml<IConfigYaml>(Path.join(tmpDir, 'masterdata', 'entities', 'product.entity.yml'));
             expect(entity.name).toBe('product');
@@ -168,7 +170,7 @@ describe('ConfigMigrationAdapter', () => {
             await createBundle(tmpDir, 'masterdata');
             await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, { title: TEST_FIELD_HID });
 
-            await adapter.ensureEntity({
+            await adapter.run('ensureEntity', {
                 name: 'product',
                 bundle: 'masterdata',
                 label: 'Changed Label',
@@ -190,9 +192,9 @@ describe('ConfigMigrationAdapter', () => {
         it('should delete a cleared optional key rather than storing it empty', async () => {
             await createBundle(tmpDir, 'masterdata');
             await createEntity(tmpDir, 'masterdata', 'product');
-            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', description: 'Temporary' });
+            await adapter.run('ensureEntity', { name: 'product', bundle: 'masterdata', description: 'Temporary' });
 
-            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', description: '' });
+            await adapter.run('ensureEntity', { name: 'product', bundle: 'masterdata', description: '' });
 
             const entity = readYaml<Record<string, unknown>>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
             expect(entity).not.toHaveProperty('description');
@@ -202,7 +204,7 @@ describe('ConfigMigrationAdapter', () => {
         it('should include description when provided', async () => {
             await createBundle(tmpDir, 'masterdata');
 
-            await adapter.ensureEntity({
+            await adapter.run('ensureEntity', {
                 name: 'article',
                 bundle: 'masterdata',
                 label: 'Article',
@@ -256,7 +258,7 @@ describe('ConfigMigrationAdapter', () => {
             const entityPath = Path.join(tmpDir, 'masterdata', 'product.entity.yml');
             expect(Fs.existsSync(entityPath)).toBe(true);
 
-            await adapter.removeEntity({ name: 'product', bundle: 'masterdata' });
+            await adapter.run('removeEntity', { name: 'product', bundle: 'masterdata' });
 
             expect(Fs.existsSync(entityPath)).toBe(false);
         });
@@ -268,7 +270,7 @@ describe('ConfigMigrationAdapter', () => {
             await createBundle(tmpDir, 'masterdata');
 
             await expect(
-                adapter.removeEntity({ name: 'nonexistent', bundle: 'masterdata' }),
+                adapter.run('removeEntity', { name: 'nonexistent', bundle: 'masterdata' }),
             ).resolves.toBeUndefined();
         });
     });
@@ -319,7 +321,7 @@ describe('ConfigMigrationAdapter', () => {
             await createBundle(tmpDir, 'masterdata');
             await createEntity(tmpDir, 'masterdata', 'product');
 
-            await adapter.ensureField({
+            await adapter.run('ensureField', {
                 entity: 'product',
                 name: 'title',
                 bundle: 'masterdata',
@@ -347,7 +349,7 @@ describe('ConfigMigrationAdapter', () => {
             await createBundle(tmpDir, 'masterdata');
             await createField(tmpDir, 'masterdata', 'status', 'string');
 
-            await expect(adapter.ensureField({
+            await expect(adapter.run('ensureField', {
                 name: 'status',
                 bundle: 'masterdata',
                 fieldType: 'string',
@@ -398,7 +400,7 @@ describe('ConfigMigrationAdapter', () => {
             });
 
             // Should not throw
-            await adapter.ensureField({
+            await adapter.run('ensureField', {
                 entity: 'product',
                 name: 'title',
                 bundle: 'masterdata',
@@ -517,7 +519,7 @@ describe('ConfigMigrationAdapter', () => {
                 title: TEST_FIELD_HID,
             });
 
-            await adapter.removeField({
+            await adapter.run('removeField', {
                 entity: 'product',
                 name: 'title',
                 bundle: 'masterdata',
@@ -538,7 +540,7 @@ describe('ConfigMigrationAdapter', () => {
             await createEntity(tmpDir, 'masterdata', 'product');
 
             await expect(
-                adapter.removeField({
+                adapter.run('removeField', {
                     entity: 'product',
                     name: 'nonexistent',
                     bundle: 'masterdata',
@@ -1046,7 +1048,7 @@ describe('ConfigMigrationAdapter', () => {
         it('ensureWorkflow creates the yml with only populated keys', async () => {
             await createBundle(tmpDir, 'masterdata');
 
-            await adapter.ensureWorkflow({
+            await adapter.run('ensureWorkflow', {
                 name: 'stockbooking',
                 bundle: 'masterdata',
                 bundleHid: TEST_BUNDLE_HID,
@@ -1080,7 +1082,7 @@ describe('ConfigMigrationAdapter', () => {
                 nodes: NODES,
             });
 
-            await adapter.ensureWorkflow({
+            await adapter.run('ensureWorkflow', {
                 name: 'stockbooking',
                 bundle: 'masterdata',
                 bundleHid: TEST_BUNDLE_HID,
@@ -1137,7 +1139,7 @@ describe('ConfigMigrationAdapter', () => {
             await createBundle(tmpDir, 'masterdata');
             await createWorkflow(tmpDir, 'masterdata', 'stockbooking');
 
-            await adapter.removeWorkflow({ name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID });
+            await adapter.run('removeWorkflow', { name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID });
 
             const wf = readYaml<Record<string, unknown>>(Path.join(tmpDir, 'masterdata', 'workflows', 'stockbooking.workflow.yml'));
             expect(wf.deleted).toBe(true);
@@ -1146,7 +1148,7 @@ describe('ConfigMigrationAdapter', () => {
         it('removeWorkflow throws when the config does not exist', async () => {
             await createBundle(tmpDir, 'masterdata');
             await expect(
-                adapter.removeWorkflow({ name: 'ghost', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID }),
+                adapter.run('removeWorkflow', { name: 'ghost', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID }),
             ).rejects.toThrow(/not found/);
         });
     });
@@ -1211,10 +1213,13 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
-        it('keeps today\'s support and has no run implementation while the registry is empty', async () => {
+        it('supports a config type\'s ensure and remove only through its descriptor, the instructions without one', async () => {
             registry.resetForTests([]);
-            expect(adapter.supports('ensureTimeline')).toBe(true);
+            expect(adapter.supports('ensureTimeline')).toBe(false);
+            expect(adapter.supports('removeEntity')).toBe(false);
             expect(adapter.supports('ensureCounter')).toBe(false);
+            expect(adapter.supports('renameEntity')).toBe(true);
+            expect(adapter.supports('ensureFieldInEntity')).toBe(true);
 
             await expect(adapter.run('ensureTimeline', TIMELINE)).rejects.toThrow(
                 'Adapter "config" claims to support "ensureTimeline" but has no implementation',

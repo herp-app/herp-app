@@ -20,8 +20,8 @@ import { readTree, renderTree, tempBase, writeTree } from '../../../test/configT
  * @file Tests of MigrationService against an in-memory Mongo: boot runs (on-demand migrations
  * excepted), applying and creating migrations (config-only ones written only on request), version
  * bookkeeping and status. End to end with a real ConfigMigrationAdapter, the built-in timeline is
- * written through the registry's `run`, never the methods named like its actions, by a designer
- * save, a migration file, its replay at boot and an app delivery, to the bytes pinned here.
+ * written through the registry's `run` (the adapter has no method named like its actions) by a
+ * designer save, a migration file, its replay at boot and an app delivery, to the bytes pinned here.
  */
 
 
@@ -836,31 +836,25 @@ describe('MigrationService', () => {
         /**
          * Runs `work` on a fresh tree holding the safety bundle and an empty tracker, the timeline
          * actions taken through the registry. Renders what `work` reports and every file afterwards,
-         * and lists how each timeline operation reached the adapter (`run <action>`, or `<action>` by
-         * the method named like it).
+         * and lists how each timeline operation reached the adapter (`run <action>`: the adapter has no
+         * method named like it).
          */
         async function render(work: Work): Promise<{ text: string; dispatched: Array<string> }> {
             const root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-migration-svc-registry-'));
             const run = jest.spyOn(ConfigMigrationAdapter.prototype, 'run');
-            const ensureByName = jest.spyOn(ConfigMigrationAdapter.prototype, 'ensureTimeline');
-            const removeByName = jest.spyOn(ConfigMigrationAdapter.prototype, 'removeTimeline');
             try {
                 expect(registry.get('timeline')).toBe(timelineConfigType);
+                const methods: MigrationAdapter = ConfigMigrationAdapter.prototype;
+                expect([methods.ensureTimeline, methods.removeTimeline]).toEqual([undefined, undefined]);
                 await writeTree(root, { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE });
                 await clearCollections();
                 const report = await work(await boot(root), root);
                 return {
                     text: [...report, ...renderTree(await readTree(root), (text) => text.split(root).join('<tree>'))].join('\n'),
-                    dispatched: [
-                        ...run.mock.calls.map(([action]) => `run ${action}`),
-                        ...ensureByName.mock.calls.map(() => 'ensureTimeline'),
-                        ...removeByName.mock.calls.map(() => 'removeTimeline'),
-                    ],
+                    dispatched: run.mock.calls.map(([action]) => `run ${action}`),
                 };
             } finally {
                 run.mockRestore();
-                ensureByName.mockRestore();
-                removeByName.mockRestore();
                 await Fs.promises.rm(root, { recursive: true, force: true });
             }
         }

@@ -10,8 +10,8 @@ import type { ConfigOperationContext, BundleConfig, EntityConfig, FieldConfig } 
 import type { ConfigChangeKind, IMigrationOperationParams } from 'herp-types';
 
 /**
- * @file Shared helpers of the config migration writers: yml writes, bundle and entity lookup, the
- * entity and field file writers and the change detection the generic `ensure*` operations share.
+ * @file Shared helpers of the config migration writers: bundle and entity lookup, the entity and
+ * field file writers and the change detection the generic `ensure*` operations share.
  */
 
 
@@ -25,12 +25,6 @@ export const FIELD_EXCLUDE_KEYS: ReadonlySet<string> = new Set([
     'entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label',
     'optional', 'default', '_hid', 'type', '_sourcePath',
 ]);
-
-
-export async function writeYaml(filePath: string, data: unknown): Promise<void> {
-    await Fs.promises.mkdir(Path.dirname(filePath), { recursive: true });
-    await Fs.promises.writeFile(filePath, yaml.dump(data));
-}
 
 
 export async function findBundleHid(ctx: ConfigOperationContext, bundleName: string): Promise<string> {
