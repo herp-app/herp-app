@@ -1,6 +1,5 @@
 import type { IDisplay } from "./Display.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
-import _ from "lodash";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import Display from "./Display.js";
@@ -126,9 +125,8 @@ class DisplayService {
                 bundleName,
                 source,
                 `Update display ${values.name}`,
-                // A description the build dropped as cleared travels as null, so the yml loses it. Only the
-                // description's: a context schema cleared to null keeps its yml key, as before.
-                [{ action: 'ensureDisplay', params: ConfigTypeRegistry.getInstance().toParams('display', values, bundleName, _.pick(previous, 'description')) }],
+                // A key the build dropped as cleared travels as null, so the yml loses it.
+                [{ action: 'ensureDisplay', params: ConfigTypeRegistry.getInstance().toParams('display', values, bundleName, previous) }],
             );
             return this._displays[existingDisplayArrayIndex];
         } else {

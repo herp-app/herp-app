@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IView } from "./View.js";
 import _ from 'lodash';
@@ -15,6 +16,11 @@ import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import { kanbanSchema } from "./types/ViewKanban.js";
 import { cardListSchema } from "./types/ViewCardList.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+
+/**
+ * @file The schema of a view configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles Views
@@ -190,8 +196,8 @@ export default class ViewSchema extends Schema {
      * @return {*}  {View}
      * @memberof ViewSchema
      */
-    build(data: IView, dataBeforeUpdate?: IValues): View {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IView, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): View {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new View(fieldsValues.values as IView, this);
     }
 }

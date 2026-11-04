@@ -471,14 +471,14 @@ deleted                -         -         -         -         -   -   -
 key                    null  ""  0  false  []  {}  "v"
 label                  W     W   W  W      W   W   W
 description            -     -   W  W      W   W   W
-target                 W     W   W  W      W   W   W
-sources                W     W   W  W      W   W   W
-actions                W     W   W  W      W   W   W
+target                 -     W   W  W      W   W   W
+sources                -     W   W  W      W   W   W
+actions                -     W   W  W      W   W   W
 pageSize               -     -   W  W      W   W   W
 collapseThreshold      -     -   W  W      W   W   W
 collapseVisibleBefore  -     -   W  W      W   W   W
 collapseVisibleAfter   -     -   W  W      W   W   W
-deleted                W     W   W  W      W   W   W
+deleted                -     W   W  W      W   W   W
 
 ### changeKind: stored document without the key
 key                    null  ""  0  false  []  {}  "v"

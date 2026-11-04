@@ -307,7 +307,7 @@ deleted   -         -         -         -         -   -   -
 ### update: a stored document holding "old" under this key
 key       null  ""  0  false  []  {}  "v"
 label     W     W   W  W      W   W   W
-root      W     W   W  W      W   W   W
+root      -     W   W  W      W   W   W
 template  K     K   K  K      K   K   K
 deleted   K     K   K  K      K   K   K
 

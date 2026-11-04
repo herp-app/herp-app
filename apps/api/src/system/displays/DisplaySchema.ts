@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IDisplay } from "./Display.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
@@ -11,6 +12,11 @@ import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import FieldSchema from "../fields/fields/FieldSchema.js";
 import FieldService from "../fields/FieldService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+
+/**
+ * @file The schema of a display configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles Displays
@@ -115,8 +121,8 @@ export default class DisplaySchema extends Schema {
      * @return {*}  {Display}
      * @memberof DisplaySchema
      */
-    build(data: IDisplay, dataBeforeUpdate?: IValues): Display {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IDisplay, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Display {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Display(fieldsValues.values as IDisplay, this);
     }
 }

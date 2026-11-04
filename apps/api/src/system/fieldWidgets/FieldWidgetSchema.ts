@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IFieldWidget } from './FieldWidget.js';
 import type { IFieldReferenceMultiple } from '../fields/fields/FieldReferenceMultiple.js';
 import Schema from '../schemas/Schema.js';
@@ -10,6 +11,11 @@ import ValidationError, { ValidationErrorType } from '../schemas/ValidationError
 import FieldWidgetTypeService from './FieldWidgetTypeService.js';
 import FieldMultiple from '../fields/fields/FieldMultiple.js';
 import FieldReferenceMultiple from '../fields/fields/FieldReferenceMultiple.js';
+
+/**
+ * @file The schema of a field widget instance. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles App
@@ -66,8 +72,8 @@ export default class FieldWidgetSchema extends Schema {
      * @return {*}  {FieldWidget}
      * @memberof FieldWidgetSchema
      */
-    build(data: IFieldWidget, dataBeforeUpdate?: IFieldWidget): FieldWidget {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IFieldWidget, dataBeforeUpdate?: IFieldWidget, options?: ISchemaValidationOptions): FieldWidget {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
 
         // Validate configuration based on widgetTypes configurationSchema
         const widgetTypeHid = fieldsValues.values.widgetType.toString();

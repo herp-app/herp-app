@@ -1,4 +1,4 @@
-import type { ISchema } from "../schemas/ISchema.js";
+import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IField } from "../fields/Field.js";
 import type { IFilter } from "./Filter.js";
 import Schema from "../schemas/Schema.js";
@@ -293,7 +293,7 @@ class FilterSchema extends Schema {
         return added;
     }
 
-    build(data: IFilter, dataBeforeUpdate?: IFilter): Filter {
+    build(data: IFilter, dataBeforeUpdate?: IFilter, options?: ISchemaValidationOptions): Filter {
         // Grow the schema to whatever `$or`/`$and` nesting the payload needs.
         // Cached per content type by FilterService, so this is additive across
         // requests and only re-loads when a deeper filter is first seen.
@@ -314,7 +314,7 @@ class FilterSchema extends Schema {
         const emptySets = data?.fields
             ? readEmptySets(data.fields as Record<string, unknown>, (key) => this._fieldFilters[key] !== undefined)
             : undefined;
-        const filterValues = super.build(emptySets && "fields" in emptySets ? { ...data, fields: emptySets.fields as IFilter["fields"] } : data, dataBeforeUpdate);
+        const filterValues = super.build(emptySets && "fields" in emptySets ? { ...data, fields: emptySets.fields as IFilter["fields"] } : data, dataBeforeUpdate, options);
 
         // Fulltext search: `$text` is a schema pseudo-field whose optional
         // boolean sub-fields build to `null` when unset, which Mongo rejects

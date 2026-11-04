@@ -6,6 +6,12 @@ import ConfigurationDAO from "./ConfigurationDAO.js";
 import { consoleLog } from "../utils/helper.js";
 
 /**
+ * @file Helpers the config services share: rebuilding a registry from the files, and taking one
+ * loaded configuration into a registry (setConfiguration), which writes the file back only for
+ * what the schema generated, never for a default.
+ */
+
+/**
  * Rebuild an app's registry from the configuration files, as if the process had just booted.
  *
  * Every config service fills its array once, in `init()`, and nothing re-reads the yml tree
@@ -52,18 +58,18 @@ function withProtectedValues<T extends IValues>(configuration: T, existing: Base
 }
 
 export async function setConfiguration<T extends IValues, S extends Schema,  O extends BaseCollection>(configuration: T, schema: S, list: Array<O>, matcher: (item: O) => boolean): Promise<O> {
-    let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
     let outputConfiguration = configuration;
 
     // validate data with the layout schema
     try {
-        const output = schema.build(configuration) as O;
-
-        // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-        if (!_.isEqual(configuration, output.values)) {
-            outputConfiguration = output.values as T;
-            saveBack = true;
-        }
+        // When the schema generated something the file lacks (a missing _hid, say), the file is
+        // written back. Defaults are not: they stay the schema's, so a key the file does not set
+        // (or a designer cleared) keeps falling back to the current default instead of being
+        // pinned to it. Built first, so the running configuration carries the same generated hid.
+        const persistable = schema.build(configuration, undefined, { applyDefaults: false }).values as T;
+        const saveBack = !_.isEqual(configuration, persistable);
+        const output = schema.build(persistable) as O;
+        outputConfiguration = output.values as T;
 
 
         const existingArrayIndex = list.findIndex(matcher);
@@ -78,13 +84,13 @@ export async function setConfiguration<T extends IValues, S extends Schema,  O e
             const existing = list[existingArrayIndex];
             list[existingArrayIndex] = existing.schema.build(withProtectedValues(outputConfiguration, existing)) as O;
             if (saveBack) {
-                await ConfigurationDAO.getInstance().set(list[existingArrayIndex].values);
+                await ConfigurationDAO.getInstance().set(existing.schema.build(withProtectedValues(persistable, existing), undefined, { applyDefaults: false }).values);
             }
             return list[existingArrayIndex];
         } else {
                 list.push(output);
                 if (saveBack) {
-                    await ConfigurationDAO.getInstance().set(output.values);
+                    await ConfigurationDAO.getInstance().set(persistable);
                 }
                 return output;
         }

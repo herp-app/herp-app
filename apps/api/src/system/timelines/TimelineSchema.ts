@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { ITimeline } from "./Timeline.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
@@ -8,6 +9,11 @@ import FieldReference from "../fields/fields/FieldReference.js";
 import FieldDocument from "../fields/fields/FieldDocument.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+
+/**
+ * @file The schema of a timeline configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -131,8 +137,8 @@ export default class TimelineSchema extends Schema {
         }));
     }
 
-    build(data: ITimeline, dataBeforeUpdate?: IValues): Timeline {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: ITimeline, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Timeline {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Timeline(fieldsValues.values as ITimeline, this);
     }
 }

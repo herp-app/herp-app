@@ -32,12 +32,12 @@ describe('config key rules', () => {
         expect(empty).toEqual(EXPECTED[emptiness]);
     });
 
-    it('an update skips undefined, writes by default and deletes a cleared shape', () => {
+    it('an update skips undefined, writes by default and deletes a null or a cleared shape', () => {
         const plain: IConfigKeyRule = { key: 'k' };
         const cleared: IConfigKeyRule = { key: 'k', keepEmpty: 'nullOrEmptyString' };
         expect(keyUpdateOf(plain, {})).toBe('skip');
         expect(keyUpdateOf(plain, { k: undefined })).toBe('skip');
-        expect(keyUpdateOf(plain, { k: null })).toBe('write');
+        expect(keyUpdateOf(plain, { k: null })).toBe('delete');
         expect(keyUpdateOf({ key: 'k', keepEmpty: true }, { k: '' })).toBe('write');
         expect(keyUpdateOf(cleared, { k: '' })).toBe('delete');
         expect(keyUpdateOf(cleared, { k: 0 })).toBe('write');

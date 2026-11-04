@@ -539,13 +539,13 @@ deleted         W         W         W         W         W   W   W
 key             null  ""  0  false  []  {}  "v"
 label           W     W   W  W      W   W   W
 description     -     -   -  -      -   -   W
-allowed         W     W   W  W      W   W   W
+allowed         -     W   W  W      W   W   W
 fields          -     -   -  -      -   -   W
 viewer          -     -   -  -      -   -   W
 previewService  -     -   -  -      -   -   W
 constraints     -     -   -  -      -   -   W
 versioning      -     -   -  -      -   -   W
-deleted         W     W   W  W      W   W   W
+deleted         -     W   W  W      W   W   W
 
 ### changeKind: stored document without the key
 key             null  ""  0  false  []  {}  "v"

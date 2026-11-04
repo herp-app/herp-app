@@ -1,8 +1,13 @@
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IList } from "herp-types";
-import type { ISchema } from "../schemas/ISchema.js";
+import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
 import Schema from "../schemas/Schema.js";
 import List from "./List.js";
+
+/**
+ * @file The schema of a list configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -31,8 +36,8 @@ export default class ListSchema extends Schema {
         } as unknown as ISchema);
     }
 
-    build(data: IValues, dataBeforeUpdate?: IValues): List {
-        const built = super.build(data, dataBeforeUpdate);
+    build(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): List {
+        const built = super.build(data, dataBeforeUpdate, options);
         return new List(built.values as unknown as IList, this);
     }
 }

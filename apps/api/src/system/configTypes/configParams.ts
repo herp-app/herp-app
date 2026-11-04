@@ -10,8 +10,8 @@ import { EMPTINESS, clearedShapeOf, designerParamOf } from './keyRules.js';
  * (Timeline, Menu, Dashboard, Persona, FieldWidget, Display, Form, Layout, Workflow; design C7: the
  * other services' builders differ per verb or in key order and keep theirs until proven identical).
  * On an update, a key the document held before and no longer holds was cleared in the designer: it
- * travels as `null` when its rule deletes a cleared key (B3c), so the yml loses it as the document
- * did; every other key keeps what the hand-written builders sent. `clearedValues` names those clears
+ * travels as `null`, so the yml loses it as the document did (B3c, for every key since the
+ * clearing round of 2026-11-04). `clearedValues` names those clears
  * in a designer's input, for a caller whose build drops them before the save. Pure.
  */
 
@@ -29,8 +29,8 @@ export function configParams(descriptor: IConfigTypeDescriptor, values: IValues,
     for (const rule of descriptor.persistence.keys) {
         if (rule.param === false) continue;
         const value = values[rule.key];
-        // Every Emptiness holds null, so an update deletes the key for it.
-        if (value === undefined && previous?.[rule.key] !== undefined && clearedShapeOf(rule)) {
+        // Held before and not now: cleared in the designer. The null deletes the key (keyUpdateOf).
+        if (value === undefined && previous?.[rule.key] !== undefined) {
             params[rule.key] = null;
             continue;
         }

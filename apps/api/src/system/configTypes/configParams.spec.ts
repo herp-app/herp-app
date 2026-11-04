@@ -73,15 +73,15 @@ describe('the designer params of the registry equal the services\' former builde
             expect(Object.entries(_.omit(actual, TIMELINE_COUNT_KEYS))).toEqual(Object.entries(legacyTimelineParams(values as unknown as ITimeline, SAFETY_BUNDLE)));
         }
 
-        // An update: a count or the description the document held and lost was cleared, and travels as
-        // null; one it never held, and every key whose writer keeps a null (target, …), stays as before.
+        // An update: every key the document held and lost was cleared and travels as null (the counts
+        // and the description since B3c, every key since 2026-11-04); one it never held stays undefined.
         const previous = { ...variants[0] } as unknown as IValues;
         const values = { _hid: hid, bundle: bundleHid, name: 'probe', label: 'Probe', collapseVisibleBefore: 0 } as unknown as ITimeline;
         const update = configParams(timelineDescriptor, values, SAFETY_BUNDLE, previous);
-        expect(Object.entries(update)).toEqual(Object.entries(timelineParamsSinceB3c(values, SAFETY_BUNDLE, previous)));
+        expect(Object.entries(update)).toEqual(Object.entries({ ...timelineParamsSinceB3c(values, SAFETY_BUNDLE, previous), target: null, sources: null, actions: null }));
         expect(update).toMatchObject({ pageSize: null, collapseThreshold: null, collapseVisibleBefore: 0, collapseVisibleAfter: null });
         expect(update.description).toBeNull();
-        expect([update.target, update.sources, update.actions]).toEqual([undefined, undefined, undefined]);
+        expect([update.target, update.sources, update.actions]).toEqual([null, null, null]);
         const neverHeld = configParams(timelineDescriptor, values, SAFETY_BUNDLE, { ...previous, pageSize: undefined } as IValues);
         expect(Object.entries(neverHeld).filter(([key]) => key === 'pageSize')).toEqual([['pageSize', undefined]]);
     });

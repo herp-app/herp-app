@@ -467,13 +467,13 @@ deleted        -         -         -         -         -   -   -
 key            null  ""  0  false  []  {}  "v"
 label          W     W   W  W      W   W   W
 description    -     -   W  W      W   W   W
-headerTitle    W     W   W  W      W   W   W
-entity         W     W   W  W      W   W   W
-layouts        W     W   W  W      W   W   W
-actions        W     W   W  W      W   W   W
-actionLayout   W     W   W  W      W   W   W
+headerTitle    -     W   W  W      W   W   W
+entity         -     W   W  W      W   W   W
+layouts        -     W   W  W      W   W   W
+actions        -     W   W  W      W   W   W
+actionLayout   -     W   W  W      W   W   W
 contextSchema  -     -   -  -      -   -   W
-deleted        W     W   W  W      W   W   W
+deleted        -     W   W  W      W   W   W
 
 ### changeKind: stored document without the key
 key            null  ""  0  false  []  {}  "v"

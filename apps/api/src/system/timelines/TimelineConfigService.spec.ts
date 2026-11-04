@@ -284,8 +284,10 @@ describe("TimelineConfigService (CRUD via migration)", () => {
             test.mocks.ConfigurationDAO.set.mockClear();
             await service.reload();
             expect(service.getTimelineById(hid)?.values.pageSize).toBe(50);
-            // H1: the load hands the default to the DAO, which writes it back into the yml.
-            expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledWith(expect.objectContaining({ _hid: hid, pageSize: 50 }));
+            // The load writes no default back (it was H1 before): the cleared key stays out of the
+            // yml and keeps falling back to the schema's default.
+            expect(test.mocks.ConfigurationDAO.set).not.toHaveBeenCalledWith(expect.objectContaining({ _hid: hid }));
+            expect("pageSize" in await readYml(file)).toBe(false);
         });
 
         it("a create never writes a cleared count, and writes 0", async () => {

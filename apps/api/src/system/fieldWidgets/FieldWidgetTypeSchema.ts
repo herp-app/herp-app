@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from '../fields/BaseCollection.js';
 import Schema from '../schemas/Schema.js';
 import FieldService from '../fields/FieldService.js';
@@ -11,6 +12,11 @@ import fields from "../fields/fields/index.js";
 import FieldBoolean from '../fields/fields/FieldBoolean.js';
 import FieldDocument from '../fields/fields/FieldDocument.js';
 import ValidationError, { ValidationErrorType } from '../schemas/ValidationError.js';
+
+/**
+ * @file The schema of a field widget type. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -161,8 +167,8 @@ export default class FieldWidgetTypeSchema extends Schema {
      * @return {*}  {Menu}
      * @memberof MenuSchema
      */
-    build(data: IFieldWidgetType, dataBeforeUpdate?: IValues): FieldWidgetType {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IFieldWidgetType, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): FieldWidgetType {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         const values = fieldsValues.values as IFieldWidgetType;
 
         const entry = values.source?.entry;

@@ -313,8 +313,8 @@ deleted       -         -         -         -         -   -   -
 ### update: a stored document holding "old" under this key
 key           null  ""  0  false  []  {}  "v"
 label         W     W   W  W      W   W   W
-description   W     W   W  W      W   W   W
-embeddedType  W     W   W  W      W   W   W
+description   -     W   W  W      W   W   W
+embeddedType  -     W   W  W      W   W   W
 deleted       K     K   K  K      K   K   K
 
 ### changeKind: stored document without the key

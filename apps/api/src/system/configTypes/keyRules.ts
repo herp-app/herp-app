@@ -36,8 +36,9 @@ export const EMPTINESS: Readonly<Record<Emptiness, (value: unknown) => boolean>>
 export interface IConfigKeyRule {
     key: string;
     /**
-     * Update path. `true` (default): a defined param is written as given, whatever it holds. An
-     * Emptiness: a param of that shape deletes the key instead (a value cleared in a designer).
+     * Update path. `true` (default): a defined param is written as given, and a null deletes the
+     * key. An Emptiness: a param of that shape deletes the key as well (a value cleared in a
+     * designer).
      */
     keepEmpty?: true | Emptiness;
     /**
@@ -69,6 +70,10 @@ export function keyUpdateOf(rule: IConfigKeyRule, params: IMigrationOperationPar
     const value = params[rule.key];
     if (value === undefined) {
         return 'skip';
+    }
+    // A null is a cleared key, whatever the rule: no yml keeps `key: null`.
+    if (value === null) {
+        return 'delete';
     }
     if (rule.keepEmpty !== undefined && rule.keepEmpty !== true && EMPTINESS[rule.keepEmpty](value)) {
         return 'delete';

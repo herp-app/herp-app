@@ -142,17 +142,16 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         expect(updateParams).toStrictEqual(legacyWorkflowParams(updated.values, "wf"));
         expect(updateParams).toMatchObject({ label: "Params kept", debug: false, edges: [], runAs, nodes });
 
-        // The values before stay out of it but for the description: a null icon or runAs takes the key
-        // out of the document, and it is not sent, as the former builder did not send it, so the yml keeps the key.
+        // A null icon or runAs takes the key out of the document and travels as null, so the yml loses
+        // it too (since 2026-11-04; before, only the description did and the yml kept the others).
         const cleared = await app.updateWorkflow(created._hid.toString(), {
             ...updated.cloneValues(), icon: null, runAs: null,
         } as unknown as IWorkflow, "test");
         const clearedParams = lastParams();
         expect(cleared.values.icon).toBeUndefined();
-        expect(Object.entries(clearedParams)).toEqual(Object.entries(legacyWorkflowParams(cleared.values, "wf")));
-        expect(clearedParams).toStrictEqual(legacyWorkflowParams(cleared.values, "wf"));
-        expect(clearedParams.icon).toBeUndefined();
-        expect(clearedParams.runAs).toBeUndefined();
+        expect(Object.entries(clearedParams)).toEqual(Object.entries({ ...legacyWorkflowParams(cleared.values, "wf"), icon: null, runAs: null }));
+        expect(clearedParams.icon).toBeNull();
+        expect(clearedParams.runAs).toBeNull();
     });
 
     it("rejects nested containers (a child that itself has children)", async () => {

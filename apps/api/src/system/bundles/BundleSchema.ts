@@ -1,9 +1,15 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IBundle } from "./Bundle.js";
 import Schema from "../schemas/Schema.js";
 import Bundle from "./Bundle.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+
+/**
+ * @file The schema of a bundle configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 
 /**
@@ -33,8 +39,8 @@ export default class BundleSchema extends Schema {
      * @return {*}  {Bundle}
      * @memberof BundleSchema
      */
-    build(data: IBundle, dataBeforeUpdate?: IValues): Bundle {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IBundle, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Bundle {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Bundle(fieldsValues.values as IBundle, this);
     }
 }
