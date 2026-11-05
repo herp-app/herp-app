@@ -9,6 +9,11 @@ import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
 import ValidationError from '../schemas/ValidationError.js';
 import Widgets from "./widgetTypes/index.js";
 
+/**
+ * @file Specs of FieldWidgetTypeService: code and configured widget types, reload, and the
+ * temporary registration of a delivery's types during validation.
+ */
+
 const APP_HID = "App.aa0000000000000000000001";
 const PRICE_TYPE_HID = "FieldWidgetType.aa0000000000000000000010";
 const MULTILINE_TYPE_HID = "FieldWidgetType.61b9e2a62bc24cb4aa9440e7"; // a built-in (code) widget type
@@ -170,6 +175,26 @@ describe("FieldWidgetType App Tests", () => {
 
             expect(seenInside).toBe(true);
             expect(service.getFieldWidgetTypeById(pendingHid)).toBeUndefined();
+        });
+
+        it("keeps an already registered type after the callback, and the delivered version is seen inside", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            await service.reload();
+            const delivered = appWidgetType({ label: "Price (new version)" });
+
+            const labelInside = await service.withPendingTypes([delivered], async () => service.getFieldWidgetTypeById(PRICE_TYPE_HID)?.label);
+
+            expect(labelInside).toBe("Price (new version)");
+            expect(service.getFieldWidgetTypeById(PRICE_TYPE_HID)?.label).toBe("Price");
+            expect(service.getFieldWidgetTypes().length).toBe(numberOfTypes);
+        });
+
+        it("keeps an already registered type when the callback throws", async () => {
+            const service = FieldWidgetTypeService.getInstance();
+            await service.reload();
+
+            await expect(service.withPendingTypes([appWidgetType({ label: "Price (new version)" })], async () => { throw new Error("invalid delivery"); })).rejects.toThrow("invalid delivery");
+            expect(service.getFieldWidgetTypeById(PRICE_TYPE_HID)?.label).toBe("Price");
         });
 
         it("removes pending types even when the callback throws", async () => {

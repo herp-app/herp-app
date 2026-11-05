@@ -11,6 +11,11 @@ import { rebuildRegistry, setConfiguration } from "../configurations/Configurati
 import { consoleError } from "../utils/helper.js";
 
 /**
+ * @file The widget type registry: built-in code types plus the configured `fieldWidgetType`
+ * documents apps ship, and the temporary registration of a delivery's types during validation.
+ */
+
+/**
  * The widget type registry: what a `fieldWidget` may point at with its `widgetType`.
  *
  * Two sources, kept apart because they live differently:
@@ -67,25 +72,38 @@ class FieldWidgetTypeService {
     }
 
     /**
-     * Run `fn` with the given documents registered as configured types, and take them out again
+     * Run `fn` with the given documents registered as configured types, and restore the registry
      * afterwards, whatever happened. The app installation validates a delivery before writing it,
      * and a `fieldWidget` shipped next to its `fieldWidgetType` must resolve its type during that
      * validation; the real registration follows with the reload after the write.
+     *
+     * A delivered type that is already registered (an app update, a reapply) replaces the
+     * registered one inside `fn` — the delivery is validated against its own version — and the
+     * registered one is put back afterwards. Taking it out instead left the app without its widget
+     * types until the next reload, and a validation that failed never reloaded.
      */
     public async withPendingTypes<T>(documents: Array<IFieldWidgetType>, fn: () => Promise<T>): Promise<T> {
-        const added: Array<FieldWidgetType> = [];
+        const added: Array<{ type: FieldWidgetType; previous?: FieldWidgetType }> = [];
         for (const document of documents) {
+            const hid = String(document._hid ?? "");
+            const previous = this._configured.find((type) => type._hid.toString() === hid);
             const type = await this._addConfigured(document);
             if (type) {
-                added.push(type);
+                added.push({ type, previous });
             }
         }
         try {
             return await fn();
         } finally {
-            for (const type of added) {
+            // Backwards, so a hid delivered twice ends on the instance registered before.
+            for (const { type, previous } of added.reverse()) {
                 const index = this._configured.indexOf(type);
-                if (index >= 0) {
+                if (index < 0) {
+                    continue;
+                }
+                if (previous) {
+                    this._configured[index] = previous;
+                } else {
                     this._configured.splice(index, 1);
                 }
             }

@@ -2,9 +2,15 @@ import { Alert } from "@mui/material";
 import T from "../../translation/Translation";
 import type { AppWidgetLoadErrorKind } from "./loadAppWidgetModule";
 
-export type AppWidgetNoticeKind = AppWidgetLoadErrorKind | "unavailable" | "crashed";
+/**
+ * @file `AppWidgetNotice`: the line above a default widget saying why the app widget it stands in
+ * for is not showing.
+ */
+
+export type AppWidgetNoticeKind = AppWidgetLoadErrorKind | "unknown" | "unavailable" | "crashed";
 
 const MESSAGES: Record<AppWidgetNoticeKind, string> = {
+    unknown: "The widget type of this field is not registered; the app providing it may be missing.",
     unavailable: "The app providing this widget is not installed or not running.",
     network: "The widget could not be loaded from its app.",
     missingExport: "The widget bundle does not export the configured component.",
