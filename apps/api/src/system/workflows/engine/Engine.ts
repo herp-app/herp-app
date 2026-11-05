@@ -16,6 +16,7 @@ import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import UserService from "../../user/UserService.js";
 import SystemLogMessageService from "../../systemLogMessages/SystemLogMessageService.js";
 import { consoleError } from "../../utils/helper.js";
+import { stripSensitive } from "../../utils/sensitiveValues.js";
 
 /**
  * @file The workflow engine: executes one claimed job over its workflow snapshot — scheduling,
@@ -94,8 +95,7 @@ class Engine {
         // `currentUser.…`) — same values the scheduled-query trigger exposes.
         // Credentials never enter the context: an inspected condition key
         // would persist its value into the job record.
-        const { password: _password, ...safeUserValues } = user.cloneValues() as Record<string, unknown>;
-        context.attachExecutionUser(safeUserValues);
+        context.attachExecutionUser(stripSensitive(user.schema, user.cloneValues()) as Record<string, unknown>);
 
         // Rebuild the workflow from the snapshot (never from the live config).
         const workflow = new WorkflowSchema().build(job.workflowSnapshot);
