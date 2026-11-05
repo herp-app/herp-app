@@ -16,10 +16,11 @@ import { configurationPathOf } from "herp-types/app";
 import { userConnectorOf, type UserTokenSource } from "./userConnector.js";
 
 /**
- * @file Entry of the herp-app SDK: HerpApp starts an app from its manifest — the connector to the
- * core with the credentials handed over at install, the core-facing and public servers, tasks,
- * workflow nodes, parked files and addons — and gives a route or a node a connector acting as the
- * user the core forwarded a token for (`userConnector`, for an app granted actAsUser).
+ * @file The app SDK's entry: HerpApp starts an app from its manifest, with its configuration, the
+ * connector to the core with the credentials handed over at install, the listeners for the core
+ * (routes, tasks, workflow nodes, widget bundles) and for the outside (publicRoutes), parked files
+ * and addons. It gives a route or a node a connector acting as the user the core forwarded a token
+ * for (`userConnector`, for an app granted actAsUser).
  */
 
 export { HerpAppConfiguration, HerpAppInstance, HerpAppUiAddon, HerpAppAddon, HerpAppNode };
@@ -353,8 +354,9 @@ export default class HerpApp<AppConfiguration = {}> {
      * Serve a folder of built files under the app's UI root — the widget bundles a
      * `fieldWidgetType` document points at with `source.entry`.
      *
-     * The core proxies `/apps/<safeName>/ui/<path>` to `http://<host>:<port>/<path>` without
-     * authentication, so a bundle built to `<root>/price.js` and served with the default prefix is
+     * The core proxies `/apps/<safeName>/ui/<path>` to `http://<host>:<port>/<path>` for a logged-in
+     * user, for GET and HEAD only, and never to the SDK's own routes or the app's tasks and nodes.
+     * So a bundle built to `<root>/price.js` and served with the default prefix is
      * loaded by the web app as `/apps/<safeName>/ui/widgets/price.js`, matching
      * `source.entry: widgets/price.js`. Files are served with an ETag and no max-age, so a rebuild
      * shows up on the next reload.

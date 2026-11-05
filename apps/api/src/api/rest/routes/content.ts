@@ -1,20 +1,21 @@
 import type { FastifyInstance } from "fastify";
 import type { IBulkOperationRequest } from "herp-types";
+import { contentTypeOf } from "herp-types";
 import type { IContent } from "../../../system/content/Content.js";
 import { MAX_POPULATE_PATHS } from "herp-types";
 import Joi from "joi";
 import ContentResolver, { MAX_POPULATE_LEVEL } from "../../../resolvers/ContentResolver.js";
 
 /**
- * @file REST routes of content: list, read, effective schema, create, update, delete, filter
- * schema, matching hids and bulk operations of the records of a bundle and entity. A read's
- * populateLevel above MAX_POPULATE_LEVEL is refused with 400 by the query schema, and so are more
- * than MAX_POPULATE_PATHS populate paths (from herp-types, which the mcp app checks too). A path
- * itself may have any number of parts: documents, blocks and lists are parts too
- * (`deep.a.b.c.d.list` names one reference). The web asks every prefix of an output path, the mcp
- * app the prefixes its field-type filter keeps. populateByPath bounds what the paths place by the
- * depth (MAX_VALUE_DEPTH), by MAX_POPULATE_PATHS (a hid is expanded for free once per asked path
- * below it) and, for any other expansion again, by its budgets.
+ * @file The REST routes of content records. They list, read, create, update and delete records,
+ * and serve the filter schema, the effective schema, the hids of a filter and the bulk operations
+ * of an entity. A read's populateLevel above MAX_POPULATE_LEVEL is refused with 400 by the query
+ * schema, and so are more than MAX_POPULATE_PATHS populate paths (from herp-types, which the mcp
+ * app checks too). A path itself may have any number of parts: documents, blocks and lists are
+ * parts too (`deep.a.b.c.d.list` names one reference). The web asks every prefix of an output path,
+ * the mcp app the prefixes its field-type filter keeps. populateByPath bounds what the paths place
+ * by the depth (MAX_VALUE_DEPTH), by MAX_POPULATE_PATHS (a hid is expanded for free once per asked
+ * path below it) and, for any other expansion again, by its budgets.
  */
 
 /** One populate path (`positions.article.group`); an empty value asks for nothing. */
@@ -131,7 +132,7 @@ export function routeContent(fastify: FastifyInstance) {
             // The id carries its own type — a URL whose segments do not match it
             // would otherwise silently serve whatever record the hid names.
             const { bundleName, entityName, id } = request.params;
-            if (!id.startsWith(`Content__${bundleName}__${entityName}.`)) {
+            if (!id.startsWith(`${contentTypeOf(bundleName, entityName)}.`)) {
                 reply.status(404).send({ message: `The id does not belong to "${bundleName}/${entityName}".` });
                 return;
             }

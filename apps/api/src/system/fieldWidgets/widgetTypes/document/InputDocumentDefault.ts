@@ -2,6 +2,8 @@ import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 import widgetPreset from "../widgetPresets.js";
 import { buildSlotElementField } from "../../../layout/slotElementSchema.js";
 
+/** @file The default input widget type for document fields: it edits the subfields, placed in the slots of a layout. */
+
 const InputDocumentDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6274fde3a131b5453395861c",
     type: "fieldWidgetType",
@@ -64,7 +66,7 @@ const InputDocumentDefault: IFieldWidgetType = {
                                 label: "Slot ID",
                             },
                             // Block-shape element (`field`/`embeddedLayout`/…).
-                            // Same schema as top-level layouts; see notes/STANDALONE_LAYOUT_ELEMENTS.md.
+                            // Same schema as the slot element of top-level layouts.
                             element: buildSlotElementField({ hid: "Field__block.6274fde3a131b545339586a6" }),
                             widget: {
                                 _hid: "Field__reference.6274fde3a131b545339586a7",

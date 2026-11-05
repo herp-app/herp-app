@@ -1,17 +1,18 @@
 import type HerpConnect from "herp-connect";
-import type { IValues } from "herp-types";
+import { contentTypeOf, MAX_POPULATE_PATHS, REFERENCE_FIELD_TYPES, type IValues } from "herp-types";
 import type { IAiTask, IAiTaskList, IAiTaskSearch, IAiTaskSort } from "./taskRegistry.js";
-import { MAX_POPULATE_PATHS, REFERENCE_FIELD_TYPES } from "herp-types";
 
 /**
- * @file What a task's tool does: search, list or get on the task's target entity through the
- * connector it is given, with the settings of the task's kind, reduced to the task's output fields.
- * An output path walks into documents and blocks, into a list item by item, and into a reference,
- * whose prefix the runner populates itself, filtered by the field types of the target entity (a
- * keyValue's key is left out by its position, also one that looks like a number). A task that needs
- * more populate paths than the content api takes in one read (MAX_POPULATE_PATHS) is refused when
- * it runs. The cap and the reference field types come from herp-types, as the core reads them.
- * The model chooses the arguments, so they stay inside the task's scope; a list's order is the task's.
+ * @file Runs the search, list and get AI tasks behind the MCP tools. Each task reads one entity
+ * through the connector it is given, with the settings of the kind of the task. It gives back the
+ * fields the task names and the `_hid`, or the whole document when it names none.
+ * An output path walks into documents and blocks, into a list item by item, and into a reference.
+ * The runner populates the prefix of such a path itself, filtered by the field types of the target
+ * entity (the key of a keyValue is left out by its position, also one that looks like a number).
+ * A task that needs more populate paths than the content api takes in one read (MAX_POPULATE_PATHS)
+ * is refused when it runs. The cap and the reference field types come from herp-types, as the core
+ * reads them. The model chooses the arguments, so they stay inside the scope of the task, and the
+ * order of a list is the order of the task.
  */
 
 const DEFAULT_RESULT_LIMIT = 3;
@@ -84,7 +85,7 @@ function exactMatch(value: unknown) {
 export async function runGetTask(connector: HerpConnect, task: IAiTask, hid: string) {
     // A task is scoped to one entity; refuse hids pointing anywhere else. The hid goes into a URL
     // path as it is, so a suffix like "x/schema/f" or "x?populateByLevel=5" would escape that scope.
-    const expectedPrefix = `Content__${task.targetBundle}__${task.targetEntity}.`;
+    const expectedPrefix = `${contentTypeOf(task.targetBundle, task.targetEntity)}.`;
     if (!hid.startsWith(expectedPrefix) || !/^[\w-]+$/.test(hid.slice(expectedPrefix.length))) {
         throw new Error(`This tool only reads ${task.targetBundle}/${task.targetEntity} documents (hid must start with "${expectedPrefix}").`);
     }

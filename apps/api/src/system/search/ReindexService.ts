@@ -1,4 +1,5 @@
 import type { ISchemaSearchConfig } from "herp-types";
+import { isHidOfType } from "herp-types";
 import type { SearchEngine } from "./SearchEngine.js";
 import EntityService from "../entities/EntityService.js";
 import BundleService from "../bundles/BundleService.js";
@@ -7,6 +8,11 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 import { consoleLog } from "../utils/helper.js";
 import { getSearchEngine } from "./SearchEngineFactory.js";
 import { buildIndexSchema, buildSearchDocument, dateFieldPaths, indexNameFor, parseContentHid, searchTypeFor } from "./searchDocument.js";
+
+/**
+ * @file Rebuilds the search index from the stored records. It indexes all search enabled types,
+ * repairs drift between the index and the records and keeps single records up to date.
+ */
 
 const BATCH = 500;
 
@@ -208,7 +214,7 @@ export default class ReindexService {
 
     private _bundleName(bundleId: string): string | undefined {
         try {
-            return bundleId.startsWith("Bundle.")
+            return isHidOfType(bundleId, "Bundle")
                 ? BundleService.getInstance().getBundleById(bundleId)?.name
                 : bundleId;
         } catch {

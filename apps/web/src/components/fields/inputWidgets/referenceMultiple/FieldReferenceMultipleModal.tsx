@@ -17,9 +17,13 @@ import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
 import useDebouncedValue from '../../../../utils/useDebouncedValue';
 import { useT } from '../../../translation/Translation';
-import getFetchPathById from '../../../../utils/getFetchPathById';
+import getRestPath from '../../../../utils/getRestPath';
 import { buildReferenceSearchFilter, deriveTypeSearchLabelFields } from '../reference/referenceWidgetHelpers';
 import { isFieldInputDisabled } from '../../FieldUtils';
+
+/**
+ * @file Modal picker widget for referenceMultiple fields: pick the type on the left, search and pick an item on the right.
+ */
 
 interface IFieldReferenceMultipleModalConfiguration extends IValues {
     labelField?: string;
@@ -33,9 +37,9 @@ interface IFieldReferenceMultipleModalConfiguration extends IValues {
  *     Items for a type are loaded lazily on first selection.
  *   - Right column: search field + scrollable list of items for the
  *     currently picked type. Click an item to select it; the selection is
- *     held inside the modal until "Übernehmen" is clicked.
- *   - "Übernehmen" applies the staged selection and closes the modal.
- *   - "Abbrechen" / close icon discards the staged change.
+ *     held inside the modal until "Apply" is clicked.
+ *   - "Apply" takes the staged selection and closes the modal.
+ *   - The close icon throws the staged change away.
  *
  * The current value is normalised to a hid string the same way
  * `FieldReferenceMultipleDefault` does — values can arrive as populated
@@ -61,7 +65,7 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
     const [stagedSelection, setStagedSelection] = useState<string | undefined>(valueHid);
 
     // Reset state whenever the modal opens — start from the currently saved
-    // value and the first reference type. Closing without "Übernehmen"
+    // value and the first reference type. Closing without "Apply"
     // discards any staged change.
     useEffect(() => {
         if (!open) return;
@@ -70,7 +74,7 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
         setSearch('');
     }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const listPath = activeType ? getFetchPathById(activeType) : undefined;
+    const listPath = activeType ? getRestPath(activeType) : undefined;
 
     // Server-side search: each type's list is fetched capped (default limit),
     // so items beyond the cap are unreachable by the client-side filter below.

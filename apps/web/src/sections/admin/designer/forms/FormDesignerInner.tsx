@@ -35,6 +35,12 @@ import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
 import { HostContextPublisher } from '../../../../app/dataContext/HostContextPublisher';
 
+/**
+ * @file The editing surface of the form designer. It shows the layout canvas, the field palette and
+ * the settings sidebar of one form. It also saves the metadata edits, and an emptied description is
+ * saved as null.
+ */
+
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
  *  collide with their internal edit entries in the shared past/future stack. */
@@ -64,7 +70,7 @@ export function FormDesignerInner({
     // passed to `FormSync`, which owns the single push channel for the
     // form hid — pushing metadata from a second site would clobber the
     // sync's `form:update` (latest-update-wins).
-    const [metadataEdits, setMetadataEdits] = useState<Partial<IForm>>({});
+    const [metadataEdits, setMetadataEdits] = useState<Omit<Partial<IForm>, 'description'> & { description?: string | null }>({});
     // Header-title / header-action edits. `undefined` = untouched (fall back
     // to the loaded form); a value = explicit edit. Header-action menu refs
     // are always carried as bare hids so `FormSync` pushes clean references
@@ -89,7 +95,8 @@ export function FormDesignerInner({
             label: typeof next.label === 'string' ? next.label : undefined,
             name: typeof next.name === 'string' ? next.name : undefined,
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
-            description: typeof next.description === 'string' ? next.description : undefined,
+            // An emptied description goes out as null, so the save takes it out of the yml.
+            description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
         });
     }, []);
     const handleHeaderTitleChange = useCallback((next: string) => setHeaderTitleEdit(next), []);
@@ -274,8 +281,8 @@ export function FormDesignerInner({
 
         // Standalone layout element (text / display / view). The palette drag
         // carries `layoutElementKind`; we drop a placement with an empty
-        // initial element block and select it so the right-sidebar settings
-        // (Phase 4) opens for first-config. No field-create / entity-update —
+        // initial element block and select it, so the right-sidebar settings
+        // open for the first configuration. No field-create / entity-update —
         // these variants don't live in `entity.fields`.
         const layoutKind = activeData.layoutElementKind;
         if (isStandaloneKind(layoutKind)) {
@@ -394,8 +401,7 @@ export function FormDesignerInner({
             const field = fieldHid ? fieldsByHid[fieldHid] : undefined;
             const embedded = embeddedHid ? embeddedByHid[embeddedHid] : undefined;
 
-            // Carry the saved `slot.widget` (per-placement override — see
-            // notes/WIDGET_OVERRIDES_MIGRATION.md).
+            // Carry the saved `slot.widget` (the per-placement widget override).
             const widgetRef = (slot as { widget?: unknown }).widget;
             const widgetHid = typeof widgetRef === 'string'
                 ? widgetRef

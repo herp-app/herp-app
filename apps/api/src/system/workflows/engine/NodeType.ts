@@ -84,7 +84,8 @@ export interface ICompensateArgs {
 
 /** What a node execution yields: outputs are published immutably under
  *  `nodes.<id>`; `branch` picks which outgoing edges become satisfied
- *  (default "default"); `suspend` parks the job (Phase 4 wakes it). */
+ *  (default "default"); `suspend` parks the job until a user task, a
+ *  delay or a resume call wakes it. */
 export interface INodeOutcome {
     outputs?: Record<string, unknown>;
     branch?: string;
@@ -108,12 +109,12 @@ export const DEFAULT_BRANCH = WORKFLOW_DEFAULT_BRANCH;
 /**
  * A node type: the executable unit a workflow node references by id.
  * Core node types are registered in code (NodeTypeService.init); apps
- * deliver descriptors at install time (Phase 5).
+ * deliver descriptors at install time.
  */
 export abstract class WorkflowNodeType {
     public abstract readonly meta: INodeTypeMeta;
 
-    /** Named output branches. Edges attach to a branch (plan decision #1). */
+    /** Named output branches. Edges attach to a branch. */
     public readonly branches: string[] = [DEFAULT_BRANCH];
 
     /** Design-time settings schema (drives the designer's config form). */
@@ -132,7 +133,7 @@ export abstract class WorkflowNodeType {
 
     /** True when the node type can undo its effect after a job failure
      *  (best-effort compensation, no ACID: a failed job whose done nodes
-     *  compensated successfully finishes as `compensated`). v1: only the
+     *  compensated successfully finishes as `compensated`). For now only the
      *  Create-content node is compensable. */
     public readonly compensable: boolean = false;
 

@@ -37,7 +37,7 @@ import FieldEdit from '../field/FieldEdit';
 import { asSlotElementBlock } from '../../../../../components/layout/elementUtils';
 
 /**
- * Layout-aware preview for layout-capable widgets (FieldDocumentDefault and
+ * @file Layout-aware preview for layout-capable widgets (FieldDocumentDefault and
  * peers). Mirrors the FormDesigner composition — the same `LayoutDesigner +
  * ElementPlacer` stack, the same FieldsPalette / FieldChip / sidebar tabs —
  * just wired against a widget's `configuration.layout` instead of a form's
@@ -377,11 +377,11 @@ function DocumentLayoutPreviewInner({
                 type: 'field',
                 op: { kind: 'create', tempHid, data: data as unknown as IValues },
             });
-            // Parent's embedded `fields` map — spread `liveParent`, not the
-            // (possibly stale) prop — so unrelated parent edits (label, etc.)
-            // from the FieldEdit above survive the merge. P4 keeps the
-            // embedded shape and provides live updates via the change-set
-            // overlay in `useResolvedField`.
+            // Parent's embedded `fields` map: spread `liveParent`, not the
+            // (possibly stale) prop, so unrelated parent edits (label, etc.)
+            // from the FieldEdit above survive the merge. The embedded shape
+            // stays, and `useResolvedField` gives live updates through the
+            // change-set overlay.
             pushChange({
                 type: 'field',
                 op: {
@@ -426,11 +426,10 @@ function DocumentLayoutPreviewInner({
                 onPlacedDelete={(element) => {
                     // Cancel a *new* sub-field's create + any nested sub-resource
                     // creates when its placement gets dropped on the delete-zone.
-                    // Existing (real-hid) fields aren't touched. The
-                    // EmbeddedSubFieldsSync below picks up the cancellation on
-                    // its next pass and removes the orphan entry from
-                    // `parent.fields[key]`. Only `field` variants can carry a
-                    // tempHid create here.
+                    // Existing (real-hid) fields aren't touched. The delete
+                    // reaches the DesignerStore, which also removes the entry
+                    // from `parent.fields[key]`, so no orphan stays. Only
+                    // `field` variants can carry a tempHid create here.
                     const fHid = placedFieldHid(element);
                     if (!fHid) return;
                     const toCancel = collectTempCreatesToCancel('field', fHid, getChanges());

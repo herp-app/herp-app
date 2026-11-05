@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { contentTypeOf, hidHex, toHid } from "herp-types";
 import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
@@ -16,9 +17,10 @@ import EventLogResolver from "./EventLogResolver.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 
 /**
- * @file Specs of the form collaboration resolver: joining and creating rooms, their permissions and
- * events, the room list, private rooms for guarded and unreadable records, and an app acting as the
- * user, which never takes over the user's own seat.
+ * @file Tests of FormCollaborationResolver. They cover joining, creating, reading and changing shared
+ * form rooms, their permissions and events, the room lists of an entity, rooms of their own for
+ * viewers of guarded or unreadable records, and an app acting as the user, which never takes over
+ * the user's own seat.
  */
 
 /** The room ids the resolver lists: the `data` of its list response, whose `length` must agree. */
@@ -461,7 +463,7 @@ describe("FormCollaborationResolver", () => {
 
         it("gives a viewer who is not privileged for users a room of their own on a user record", async () => {
             const user = test.createUser(joinOnly());
-            const collaborationId = `${form._hid}__Content__system__users.${user._hid.toString().split(".")[1]}`;
+            const collaborationId = `${form._hid}__${toHid(contentTypeOf("system", "users"), hidHex(user._hid.toString()))}`;
 
             // Not even their own record is shared: the first opener's document and every
             // participant's changes end up in what an administrator editing that user saves.
@@ -624,7 +626,7 @@ describe("FormCollaborationResolver", () => {
 
     describe("rooms of records read through own grants", () => {
 
-        const type = () => `Content__system__${entity.name}`;
+        const type = () => contentTypeOf("system", entity.name);
         const ownGrants = () => ContentGenerator.users.user([
             ContentGenerator.users.permission("FormCollaboration", ["join", "read", "change"]),
             ContentGenerator.users.permission(type(), ["readOwn", "updateOwn"]),

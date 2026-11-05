@@ -10,12 +10,14 @@ import SchemaCache from "./SchemaCache.js";
 /**
  * @file Schema and validation contracts of the api core: validation modes, the options a schema
  * build hands to every field (among them whether the build may stage the populated records it
- * holds in the shared Resolver cache, `primeResolver`), field paths and the asynchronous field
- * preparation pass, which follows only what the record stores (the fields of its level say which
- * values are references) and reads a serial's record path as the writer reads it (`RecordReader`);
- * a dynamic document's schema source is read with system context, so a stored record keeps its
- * schema and values. A pass for a record that is already stored says so (`existingRecord`): there
- * a serial the writer's read cannot fill stays missing instead of being refused or given a stand-in.
+ * holds in the shared Resolver cache, `primeResolver`, whether defaults fill missing keys,
+ * `applyDefaults`, and whether a null in a create empties a field, `nullEmpties`), field paths
+ * and the asynchronous field preparation pass, which follows only what the record stores (the
+ * fields of its level say which values are references) and reads a serial's record path as the
+ * writer reads it (`RecordReader`); a dynamic document's schema source is read with system
+ * context, so a stored record keeps its schema and values. A pass for a record that is already
+ * stored says so (`existingRecord`): there a serial the writer's read cannot fill stays missing
+ * instead of being refused or given a stand-in.
  */
 
 export enum ValidationMode {
@@ -57,6 +59,21 @@ export interface ISchemaValidationOptions {
      * stored one for every later reader.
      */
     primeResolver?: boolean;
+    /**
+     * `false`: a key the data does not hold stays absent, no default fills it. What a field
+     * generates for itself (a missing hid, a serial, a counter default) is still generated (see
+     * Field.generatesValue). Used where defaults must not reach the stored value: content reads
+     * and the revalidation of an update (a default belongs to creating a record), and the
+     * comparison of a configuration's save-back. Default `true`.
+     */
+    applyDefaults?: boolean;
+    /**
+     * A `null` in the data of a create means "empty" as it does in an update: the key is left
+     * out, no default fills it, and a required field refuses it. The contract of records
+     * (content, workflow task forms, app settings); a configuration file loads in create mode and
+     * keeps its nulls as written. Carried into nested builds.
+     */
+    nullEmpties?: boolean;
 }
 
 export interface IValidationOptions extends ISchemaValidationOptions {

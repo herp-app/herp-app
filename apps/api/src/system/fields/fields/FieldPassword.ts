@@ -1,5 +1,6 @@
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldPassword as IFieldPasswordBase, Hid } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import Field from '../Field.js';
@@ -8,6 +9,11 @@ import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Bcrypt from 'bcryptjs';
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+
+/**
+ * @file The password field type. It hashes the value when it is validated.
+ */
 
 
 export interface IFieldPassword extends OverrideKeys<IFieldPasswordBase, {
@@ -15,7 +21,6 @@ export interface IFieldPassword extends OverrideKeys<IFieldPasswordBase, {
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
-import HerpId from '../../utils/idProvider/IdProvider.js';
 
 
 /**
@@ -38,7 +43,7 @@ export default class FieldPassword extends Field {
         })
         .id('FieldPassword');
 
-    static schema = new SchemaStarter("Field__" + FieldPassword.fieldType, FieldPassword.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldPassword.fieldType), FieldPassword.schemaRaw);
 
     /**
      * Creates an instance of FieldPassword.

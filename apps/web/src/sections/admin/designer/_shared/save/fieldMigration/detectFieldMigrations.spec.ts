@@ -1,6 +1,11 @@
 import type { IField } from 'herp-types';
 import { detectFieldMigrations } from './detectFieldMigrations';
 
+/**
+ * @file Spec of the data migrations a designer's field change asks for, a default for the records
+ * of a fresh field included.
+ */
+
 const field = (over: Record<string, unknown>): IField =>
     ({ _hid: 'Field__string.aaaaaaaaaaaaaaaaaaaaaaaa', type: 'field', bundle: 'B', name: 'f', fieldType: 'string', ...over } as unknown as IField);
 
@@ -12,6 +17,13 @@ describe('detectFieldMigrations', () => {
     // A new optional field leaves every record valid — there is nothing to fill.
     it('returns nothing for a fresh optional field', () => {
         expect(detectFieldMigrations(undefined, field({ optional: true }), ctx)).toEqual([]);
+    });
+
+
+    // Only a create fills a default, so the records that exist get it only through the migration.
+    it('asks about a fresh optional field with a default, offering the default', () => {
+        expect(detectFieldMigrations(undefined, field({ name: 'enabled', fieldType: 'boolean', optional: true, defaultValue: true }), ctx))
+            .toEqual([{ ...base, kind: 'setDefault', field: 'enabled', value: true, fieldType: 'boolean', isNewField: true, optionalField: true }]);
     });
 
 

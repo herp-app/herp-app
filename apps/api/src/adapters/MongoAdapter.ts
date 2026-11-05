@@ -26,7 +26,8 @@ import type { IWriteExpectation, StorageAdapter } from './StorageAdapter.js';
 import { timed } from '../system/utils/requestTiming.js';
 import { setInShapeOf } from '../system/utils/valuePaths.js';
 import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
-import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
+import { HERP_INDEX_PREFIX, IndexChangeLog, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
+import { CONTENT_TYPE_ROOT, typeFamilyOf, typeMemberOf } from 'herp-types';
 
 /**
  * @file The MongoDB storage adapter (mongoose): turns herp schemas into models and indexes,
@@ -152,6 +153,14 @@ function bsonTypeOf(type: unknown): IStorageIndexSpec["bsonType"] {
     return undefined;
 }
 
+/**
+ * The Mongo collection of a content type. It is the part after "Content__", so
+ * "Content__crm__customers" gives "crm__customers". Any other type gives undefined.
+ */
+function contentCollectionOf(type: string): string | undefined {
+    return typeFamilyOf(type) === CONTENT_TYPE_ROOT ? typeMemberOf(type) : undefined;
+}
+
 export enum StorageTypes {
     Boolean = 'boolean',
     String = 'string',
@@ -192,6 +201,8 @@ class MongoAdapter implements StorageAdapter {
     private _indexBuilds = new Map<string, Promise<void>>();
     /** The wanted indexes each collection was last reconciled to — an unchanged set skips the round trips. */
     private _reconciledIndexes = new Map<string, string>();
+    /** The index changes of all collections, written as one console line per action. */
+    private readonly _indexChanges = new IndexChangeLog();
 
     /** The mongoose connection backing a given store target. */
     private _connectionFor(store: StorageTarget): Mongoose.Mongoose | Mongoose.Connection {
@@ -340,8 +351,9 @@ class MongoAdapter implements StorageAdapter {
                 case StorageTypes.Reference:
                     if (field instanceof FieldReference) {
                         fieldDefinition.type = Mongoose.Schema.Types.ObjectId;
-                        if (field.referenceTo.startsWith("Content__")) {
-                            fieldDefinition.ref = field.referenceTo.substring("Content__".length);
+                        const collection = contentCollectionOf(field.referenceTo);
+                        if (collection !== undefined) {
+                            fieldDefinition.ref = collection;
                         } 
                     }
 
@@ -562,8 +574,8 @@ class MongoAdapter implements StorageAdapter {
                 const id = new HerpId(value);
                 setInShapeOf(data, path, {
                     _objectId: this._convertToMongoId(id.toHexString()),
-                    _document: id.getType().startsWith("Content__") ? this._convertToMongoId(id.toHexString()) : undefined,
-                    _model: id.getType().startsWith("Content__") ? id.getType().replace("Content__", "") : undefined,   
+                    _document: contentCollectionOf(id.getType()) !== undefined ? this._convertToMongoId(id.toHexString()) : undefined,
+                    _model: contentCollectionOf(id.getType()),   
                     _type: id.getType(),
                 }, source);
                 return;
@@ -632,11 +644,11 @@ class MongoAdapter implements StorageAdapter {
                     ? field.getSubSchema().fields.items as FieldReferenceBackwards
                     : field as FieldReferenceBackwards;
 
-                const schemaName = backwardsField.referenceBackTo;
-                if (schemaName.startsWith("Content__")) {
+                const collection = contentCollectionOf(backwardsField.referenceBackTo);
+                if (collection !== undefined) {
                     lookups.push({
                         $lookup: {
-                            from: schemaName.replace("Content__", ""),
+                            from: collection,
                             let: {
                                 id: "$_id"
                             },
@@ -822,14 +834,15 @@ class MongoAdapter implements StorageAdapter {
     /**
      * Reconciles the collection's herp indexes in the background (mongoIndexReconcile): missing ones
      * are built, changed ones rebuilt, ones nobody asks for dropped, failures go to the system log.
-     * A designer save that leaves the wanted set unchanged skips the round trips.
+     * A designer save that leaves the wanted set unchanged skips the round trips. The changes go to
+     * the console through `_indexChanges`, one line per action for all collections.
      */
     private async _buildIndexes(model: Mongoose.Model<Mongoose.Document<IValues>>, collectionName: string, wanted: Array<IWantedIndex>, store: StorageTarget): Promise<void> {
         const key = `${store}:${collectionName}`;
         const signature = JSON.stringify(wanted);
         if (this._reconciledIndexes.get(key) === signature) return;
         try {
-            await reconcileIndexes(model.collection as unknown as Mongoose.mongo.Collection, collectionName, wanted);
+            this._indexChanges.add(collectionName, await reconcileIndexes(model.collection as unknown as Mongoose.mongo.Collection, collectionName, wanted));
             this._reconciledIndexes.set(key, signature);
         } catch (error) {
             consoleError(`MongoAdapter: index reconcile failed on "${collectionName}": ${(error as Error).message}`);

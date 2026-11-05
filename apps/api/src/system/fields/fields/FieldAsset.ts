@@ -1,8 +1,8 @@
 import type { IValues } from '../BaseCollection.js';
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldAsset as IFieldAssetBase, Hid } from 'herp-types';
+import { fieldTypeOf, hidType } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
-import { hidType } from 'herp-types';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import { isOfType } from '../../utils/helper.js';
@@ -14,8 +14,8 @@ import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
 
 /**
- * @file The asset field type: a file slot holding one Asset hid, typed by the AssetType it accepts.
- * A populated asset is staged in the Resolver cache only for a build that asks for it
+ * @file The asset field type. Its value is the hid of one asset of the configured asset type.
+ * A populated asset is put into the Resolver cache only for a build that asks for it
  * (`primeResolver`: server code building a record it loaded itself), and only when it is an asset.
  */
 
@@ -63,7 +63,7 @@ export default class FieldAsset extends Field {
         })
         .id('FieldAsset');
 
-    static schema = new SchemaStarter("Field__" + FieldAsset.fieldType, FieldAsset.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldAsset.fieldType), FieldAsset.schemaRaw);
 
     constructor(field: IFieldAsset) {
         super(field, FieldAsset.schema);

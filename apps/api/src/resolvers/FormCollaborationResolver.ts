@@ -14,7 +14,7 @@ import ContentService from "../system/content/ContentService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import { isPrivileged, ruleFor, viewerOf } from "../system/permissions/guardedEntities.js";
 import { hidOf } from "../system/utils/helper.js";
-import { hidType } from "herp-types";
+import { contentTypeOf, hidType } from "herp-types";
 import type { IGuardRule, IGuardViewer } from "../system/permissions/guardedEntities.js";
 import EventLogResolver from "./EventLogResolver.js";
 import type { IEventLog } from "../system/eventLogs/EventLog.js";
@@ -22,10 +22,11 @@ import type { IListResponse } from "../system/utils/query/IQuery.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 
 /**
- * @file Form collaboration rooms behind the permission checks: which room a viewer joins (shared,
- * private for guarded or unreadable records, hosted for blob-based forms), the room's document and
- * content permissions, the room list and its events. An app acting as a user never takes over the
- * seat the user's own socket holds.
+ * @file The form collaboration resolver. It checks who may join, read and change a shared form
+ * room, and it lists the rooms of an entity and sends their events. A viewer of a guarded or
+ * unreadable record gets a private room. A room id names the form and, for a record, the record it
+ * edits. A hosted room, such as the room of a blob-based workflow task form, uses an id that its host
+ * owns. An app acting as a user never takes over the seat the user's own socket holds.
  */
 
 /**
@@ -197,7 +198,7 @@ class FormCollaborationResolver {
             const contentReadPermission  = PermissionService.getInstance().createPermission({
                 label: "Content Permission",
                 type: "allow",
-                schema: `Content__${roomBundle.name}__${roomEntity.name}`,
+                schema: contentTypeOf(roomBundle.name, roomEntity.name),
                 actions: ["read"]
             });
 
@@ -208,7 +209,7 @@ class FormCollaborationResolver {
             const contentUpdatePermission  = PermissionService.getInstance().createPermission({
                 label: "Content Permission",
                 type: "allow",
-                schema: `Content__${roomBundle.name}__${roomEntity.name}`,
+                schema: contentTypeOf(roomBundle.name, roomEntity.name),
                 actions: ["update"]
             });
             collaboration.setPermissionContentChange(contentUpdatePermission);
@@ -370,7 +371,7 @@ class FormCollaborationResolver {
         const entity = await EntityService.getInstance().getEntities().data.find(e => e.name === entityName);
 
         const result = await FormCollaborationService.getInstance().getCollaborations();
-        const expectedPrefix = `__Content__${bundleName}__${entityName}.`;
+        const expectedPrefix = `__${contentTypeOf(bundleName, entityName)}.`;
 
         const candidates = result.filter(c => {
             if (c.entity.toString() === entity._hid.toString() && c.bundle.toString() === bundle._hid.toString()) {

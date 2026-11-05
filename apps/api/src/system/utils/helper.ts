@@ -8,9 +8,9 @@ import {createHash} from "crypto";
 import { getHid } from "herp-types";
 
 /**
- * @file Shared api helpers: console logging, hid extraction (`getHid` from the herp-types hid
- * module, `hidOf` for the api's `HerpId` class), query composition, type checks, deep omit and
- * hashing.
+ * @file Shared api helpers. It holds console logging and hid extraction (`getHid` from the
+ * herp-types hid module, `hidOf` and `hidIdPart` for the api's `HerpId` class). It also holds query
+ * composition, type checks, deep omit and hashing.
  */
 
 // Console logging
@@ -65,6 +65,21 @@ export function hidOf(value: unknown): string {
         return hidOf(nested);
     }
     return getHid(value);
+}
+
+/**
+ * The id part of a reference in any of its shapes. It is the part after the last dot, or the whole
+ * value when there is no dot. An object with a `_hid` key, such as a populated record, is read by
+ * that `_hid`, one level deep. Any other value is read as `String(value)`, so a HerpId gives its
+ * hex and a bare ObjectId gives itself. Null and undefined give `""`.
+ */
+export function hidIdPart(value: unknown): string {
+    if (value === null || value === undefined) return "";
+    const raw = typeof value === "object" && "_hid" in value
+        ? String((value as { _hid: unknown })._hid)
+        : String(value);
+    const lastDot = raw.lastIndexOf(".");
+    return lastDot >= 0 ? raw.slice(lastDot + 1) : raw;
 }
 
 /**

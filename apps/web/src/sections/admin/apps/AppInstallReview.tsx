@@ -3,14 +3,14 @@ import { useState } from "react";
 import { Alert, Box, Chip, Collapse, List, ListItem, ListItemButton, ListItemText, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useT } from "../../../components/translation/Translation";
-import { getLabel, isValidHid } from "../../../utils/helper";
+import { getLabel, isHidOrTempId } from "../../../utils/helper";
 import useConfiguration from "../../../utils/useConfiguration";
 import AppReleaseNotes from "./AppReleaseNotes";
 
 /**
- * @file The review of what installing or updating an app applies — notes, permissions, the ask to
- * act as the user, ports, workflow nodes, configuration and migrations — shown by both wizards
- * before the operator consents.
+ * @file Review of what an app install or update applies, shown by both wizards before the operator
+ * consents. It shows the versions, notes, permissions, the ask to act as the user, ports, workflow
+ * nodes, configuration and migrations of the app.
  */
 
 /** Compact identifier for a migration operation — the entity/field/key it touches. */
@@ -172,7 +172,7 @@ function ConfigurationBundleNode({ bundle, changes }: { bundle: IConfigurationBu
     // A bundle the app only extends comes without its config, so its name has to be looked up.
     // Skipped when the app ships the bundle itself — the hook stays disabled without a path.
     const { data: existingBundle } = useConfiguration<IBundle>(
-        !bundle.name && isValidHid(bundle.hid) ? `/bundles/${bundle.hid}` : undefined,
+        !bundle.name && isHidOrTempId(bundle.hid) ? `/bundles/${bundle.hid}` : undefined,
     );
     const name = bundle.name ?? existingBundle?.name ?? bundle.hid;
 

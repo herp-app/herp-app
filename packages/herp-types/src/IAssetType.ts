@@ -1,6 +1,11 @@
-import type { Hid } from "./Hid.js";
+import type { Hid } from "./hid/index.js";
 import type { HerpId, IValues } from "./general.js";
 import type { ISchema } from "./ISchema.js";
+
+/**
+ * @file The asset type contract: the purpose of a file. It sets which files an upload accepts, which
+ * metadata fields an asset carries, how it is viewed and how many versions are kept.
+ */
 
 /**
  * Upload gate of an AssetType — enforced on `POST /assets` and later on

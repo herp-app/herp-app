@@ -12,6 +12,7 @@ import ContentService from "../src/system/content/ContentService.js";
 import UserService from "../src/system/user/UserService.js";
 import HerpId from "../src/system/utils/idProvider/IdProvider.js";
 import { getHid } from "../src/system/utils/helper.js";
+import { contentTypeOf, hidType, toHid } from "herp-types";
 
 /**
  * @file The real REST stack for e2e specs, and the accounts that call it.
@@ -156,14 +157,14 @@ export async function createApiKey(ownerHid: string, label: string, secret: stri
         updatedAt: now,
     }));
     return {
-        keyId: key._hid.toString().replace("Content__system__userApiKeys.", ""),
+        keyId: key._hid.toHexString(),
         secret: String(key.values.secret),
     };
 }
 
 /** The hid of the userApiKeys record behind a key: the key id is its hex part. */
 export function apiKeyHid(key: IApiKeyPair): string {
-    return `Content__system__userApiKeys.${key.keyId}`;
+    return toHid(contentTypeOf("system", "userApiKeys"), key.keyId);
 }
 
 /** A user added through UserService, as an administrator adds one, plus an api key of its own. */
@@ -229,8 +230,8 @@ export async function installViaRest(app: FastifyInstance): Promise<IInstallatio
         adminRoleHid: installedRole("Admin"),
         userRoleHid: installedRole("User"),
     };
-    expect(installation.adminRoleHid).toMatch(/^Content__system__roles\./);
-    expect(installation.userRoleHid).toMatch(/^Content__system__roles\./);
+    expect(hidType(installation.adminRoleHid)).toBe(contentTypeOf("system", "roles"));
+    expect(hidType(installation.userRoleHid)).toBe(contentTypeOf("system", "roles"));
     expect(installation.admin.roles).toEqual(expect.arrayContaining([installation.adminRoleHid, installation.userRoleHid]));
     return installation;
 }

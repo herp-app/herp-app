@@ -7,7 +7,7 @@ import { cloudJwkThumbprint } from './cloudKeys.js';
 /**
  * @file The trust anchor: where herp Cloud is, and the keys its entitlements are signed with.
  *
- * Compiled in and deliberately not configurable (plan §8.1). Whoever could point a core at another
+ * Compiled in and deliberately not configurable. Whoever could point a core at another
  * cloud could forge its entitlements, and, worse, collect its fresh handshake tokens and replay them
  * at the real relay, which would then forward every consumer's Bearer secret to them. So the only
  * way past the compiled anchor is a development anchor file, read only while the core runs from its

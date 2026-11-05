@@ -1,3 +1,8 @@
+/**
+ * @file Who an instance is: its id, its public key and thumbprint, its fingerprint, the claim that
+ * pairs it with an account, and its slug.
+ */
+
 /** An instance id: a herp hid of type `Instance`, minted by the core with `new HerpId('Instance')`. */
 export type CloudInstanceId = `Instance.${string}`;
 
@@ -75,7 +80,7 @@ export const CLOUD_JWK_THUMBPRINT_VECTOR = {
 } as const satisfies { jwk: CloudPublicJwk; thumbprint: string };
 
 /**
- * What tells one installation from a copy of it (plan §8.1): two lowercase hex SHA-256 digests the
+ * What tells one installation from a copy of it: two lowercase hex SHA-256 digests the
  * cloud compares and never interprets. It flags a clone (one instance id, two fingerprints at once)
  * in its audit log; the core blocks nothing.
  */
@@ -137,11 +142,11 @@ export interface ICloudClaimResponse {
 export const CLOUD_SLUG_PATTERN = '^[a-z0-9](?:[a-z0-9]|-(?!-)){1,30}[a-z0-9]$';
 
 /**
- * Slugs no instance gets: the hosts the cloud itself serves under `cloud.herp.app` (plan §9.2), names
+ * Slugs no instance gets: the hosts the cloud itself serves under `cloud.herp.app`, names
  * a consumer would trust as ours, and hostnames clients probe by convention.
  */
 export const CLOUD_RESERVED_SLUGS = [
-    // plan §9.2
+    // hosts the cloud itself serves
     'admin', 'api', 'app', 'console', 'docs', 'mail', 'relay', 'status', 'www',
     // names a consumer would take for ours
     'account', 'auth', 'billing', 'cdn', 'cloud', 'help', 'herp', 'login', 'registry', 'static', 'support',

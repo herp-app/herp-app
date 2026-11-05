@@ -1,5 +1,5 @@
 import type { IField } from "./Field.js";
-import { REFERENCE_FIELD_TYPES as SHARED_REFERENCE_FIELD_TYPES } from "herp-types";
+import { hidHex, hidType, REFERENCE_FIELD_TYPES as SHARED_REFERENCE_FIELD_TYPES } from "herp-types";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import { isWalkable } from "../utils/valuePaths.js";
 
@@ -53,8 +53,8 @@ function idOf(value: unknown): { type: string; hex: string } | undefined {
     }
     if (typeof value === "string" || value instanceof String) {
         const text = String(value);
-        const dot = text.indexOf(".");
-        const parts = dot < 0 ? { type: "", hex: text } : { type: text.slice(0, dot), hex: text.slice(dot + 1) };
+        // A bare hex (no type) is taken as well.
+        const parts = text.includes(".") ? { type: hidType(text), hex: hidHex(text) } : { type: "", hex: text };
         return OBJECT_ID_HEX.test(parts.hex) ? { type: parts.type, hex: parts.hex.toLowerCase() } : undefined;
     }
     if (!isWalkable(value) || Array.isArray(value)) {

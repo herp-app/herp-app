@@ -1,4 +1,5 @@
 import type { IWorkflow } from "../Workflow.js";
+import { contentTypeOf, hidPattern } from "herp-types";
 import type User from "../../user/User.js";
 import type { IFieldSerial } from "../../fields/fields/FieldSerial.js";
 import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
@@ -136,7 +137,7 @@ describe("Clone node e2e (clone → create)", () => {
         expect(done?.nodeRuns.map(r => r.nodeId)).toEqual(["start", "copy", "save"]);
 
         const created = done!.context.nodes.save.content as IOfferValues;
-        expect(created._hid).toMatch(/^Content__sales__offers\.[0-9a-f]{24}$/);
+        expect(created._hid).toMatch(hidPattern(contentTypeOf("sales", "offers")));
         expect(created._hid).not.toBe(String(original._hid));
         expect(created.title).toBe("Copy of Offer A");
         expect(String(created.tenant)).toBe(TENANT);
@@ -146,7 +147,7 @@ describe("Clone node e2e (clone → create)", () => {
         expect(created.lines?.map(l => l.label)).toEqual(["Design", "Print"]);
         const originalLineIds = (original.lines ?? []).map(l => l._hid);
         for (const line of created.lines ?? []) {
-            expect(line._hid).toMatch(/^Item\.[0-9a-f]{24}$/);
+            expect(line._hid).toMatch(hidPattern("Item"));
             expect(originalLineIds).not.toContain(line._hid);
         }
 

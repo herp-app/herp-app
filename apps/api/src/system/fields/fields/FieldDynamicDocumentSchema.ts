@@ -2,7 +2,7 @@ import type { IValues } from "../BaseCollection.js";
 import type { IField } from "../Field.js";
 import type { FieldPosition, IFieldPreparation, IFieldWithPreparation, IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldDynamicDocumentSchema as IFieldDynamicDocumentSchemaBase, ISchema as ISchemaBase } from "herp-types";
-import { composeEffectiveSchema } from "herp-types";
+import { composeEffectiveSchema, fieldTypeOf } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import type { Hid } from "herp-types";
 import Joi from "joi";
@@ -19,10 +19,11 @@ import { followedReference } from "../storedReferences.js";
 import { loadPreparationRecord } from "../../schemas/preparationRecords.js";
 
 /**
- * @file The definition half of the dynamic-document field pair: a schema authored on a record,
- * each entry checked against its field type's definition schema. The schema it inherits is read
- * from the record the sibling reference stores (its declared type), with system context, so a stored
- * schema never contradicts what it inherits.
+ * @file The dynamicDocumentSchema field type, the definition half of the dynamic-document field
+ * pair. Its value is a schema written on a record, such as the attribute list of a product. It
+ * checks that the schema is flat and well formed, each entry against its field type's definition
+ * schema. The schema it inherits is read from the record the sibling reference stores (its declared
+ * type), with system context, so a stored schema never contradicts what it inherits.
  */
 
 export interface IFieldDynamicDocumentSchema extends OverrideKeys<IFieldDynamicDocumentSchemaBase, {
@@ -86,7 +87,7 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
         }),
     }).id("FieldDynamicDocumentSchema");
 
-    static schema = new SchemaStarter("Field__" + FieldDynamicDocumentSchema.fieldType, FieldDynamicDocumentSchema.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldDynamicDocumentSchema.fieldType), FieldDynamicDocumentSchema.schemaRaw);
 
     constructor(field: IFieldDynamicDocumentSchema) {
         super(field, FieldDynamicDocumentSchema.schema);

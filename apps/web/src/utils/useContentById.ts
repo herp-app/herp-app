@@ -1,15 +1,16 @@
 import type { QueryKey, QueryObserverResult, RefetchOptions, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
 import type { ErrorResponse } from "./queryErrorNotification";
 import type { IQuery, IValues } from "herp-types";
-import { CONTENT_TYPE_SEPARATOR, parseContentType, typeOfHidOrType } from "herp-types";
+import { parseContentType, typeFamilyOf, typeOfHidOrType } from "herp-types";
 import { useQuery } from "@tanstack/react-query";
 import { useCallback } from "react";
 import { useDataContextHid } from "../app/dataContext/DataContext";
-import getFetchPathById from "./getFetchPathById";
+import getRestPath from "./getRestPath";
 
 /**
  * @file `useContentById`: fetches one record (or configuration) by its hid through the endpoint its
- * type names.
+ * type names. A hid whose type names none, or of a family member (`Field__string`), sends no request:
+ * its query fails at once with the default query function's "No path is given".
  */
 
 /**
@@ -45,16 +46,20 @@ export default function useContentById<R extends IValues = IValues>(contentId?: 
         } 
     }
 
-    if (type && !type.includes(CONTENT_TYPE_SEPARATOR)) {
-        queryString.push(`${getFetchPathById(type)}/${contentId}`);
+    // Only a type without a family gets its config path here. A content type got its path above.
+    // Another family member, such as `Field__string`, gets no path.
+    if (type && typeFamilyOf(type) === undefined) {
+        const fetchPath = getRestPath(type);
+        if (fetchPath) queryString.push(`${fetchPath}/${contentId}`);
     }
 
     const queryState= useQuery<R, ErrorResponse>(queryString, {
         enabled: !!contentId,
         cacheTime: 1000 * 60 * 60,
         staleTime: 500,
-        // A missing record stays missing — retrying a 404 only multiplies the requests.
-        retry: (failureCount, error) => !isNotFoundError(error) && failureCount < 3,
+        // A missing record stays missing — retrying a 404 only multiplies the requests. Without a
+        // path no request went out, and a retry would only keep the caller loading for seconds.
+        retry: (failureCount, error) => queryString.length > 0 && !isNotFoundError(error) && failureCount < 3,
         meta: {
             headers: {
                 "HerpContextId": contextId,

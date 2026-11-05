@@ -1,4 +1,5 @@
 import type { FieldPosition } from "../general.js";
+import { typeFamilyOf } from "../hid/index.js";
 
 /**
  * @file Shared rules for the `schema` of role permissions, used alike by the core's permission
@@ -186,9 +187,14 @@ function actingAppActionsOf(root: string): ReadonlyArray<string> | undefined {
     return Object.prototype.hasOwnProperty.call(ACTING_APP_ACTIONS, root) ? ACTING_APP_ACTIONS[root] : undefined;
 }
 
+/** The root of a schema: its type family (`Content` of `Content__crm__notes`), or the whole schema when it has none (`Form`). */
+function rootOf(schema: string): string {
+    return typeFamilyOf(schema) ?? schema;
+}
+
 /** Whether an app acting as a user may pass a check of `actions` on `schema` (see ACTING_APP_ACTIONS). A check naming no action, and every `Special` flag, is refused. */
 export function isActingAppCheck(schema: string, actions: ReadonlyArray<string>): boolean {
-    const allowed = actingAppActionsOf(schema.split("__")[0]);
+    const allowed = actingAppActionsOf(rootOf(schema));
     return allowed !== undefined && actions.length > 0
         && actions.every((action) => allowed.includes(isOwnAction(action) ? OWN_ACTIONS[action] : action));
 }
@@ -198,5 +204,5 @@ export function isActingAppEntry(entry: { schema?: unknown }): boolean {
     if (typeof entry.schema !== "string") {
         return false;
     }
-    return !PLAIN_GRANT_SCHEMA.test(entry.schema) || actingAppActionsOf(entry.schema.split("__")[0]) !== undefined;
+    return !PLAIN_GRANT_SCHEMA.test(entry.schema) || actingAppActionsOf(rootOf(entry.schema)) !== undefined;
 }

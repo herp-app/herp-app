@@ -16,6 +16,13 @@ import { useAtomValue } from "jotai";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { useT } from "../../components/translation/Translation";
 
+/**
+ * @file One tab panel: its tab bar and the content of every open tab. Each tab
+ * gets its own DataContext with the current action and contentId, and a label
+ * resolved from its menu. Inactive tabs stay mounted but hidden, so their form
+ * state survives.
+ */
+
 type Props = {
     panelId: string;
     isActive: boolean;
@@ -169,8 +176,7 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
     // source against a `reference` target when `idType === reference.type`,
     // so this leaf inserts cleanly into a contentId reference field. For
     // typed reference targets (e.g. `Content__bundle__entity`) the strict
-    // comparator still rejects — relaxing that is part of the broader
-    // reference-type-guard work (step #4).
+    // comparator still rejects it. Relaxing that is still open.
     const contentIdSchema: ISchema = {
         contentId: {
             _hid: generateTemporaryHid('Field__hid'),

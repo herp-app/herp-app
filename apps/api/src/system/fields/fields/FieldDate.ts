@@ -1,5 +1,6 @@
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldDate as IFieldDateBase, Hid } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
@@ -8,6 +9,10 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+
+/**
+ * @file The date field type. Its value is a date and a time.
+ */
 
 
 export interface IFieldDate extends OverrideKeys<MakeHidOptional<IFieldDateBase>, {
@@ -40,7 +45,7 @@ export default class FieldDate extends Field {
         })
         .id('FieldDate');
 
-    static schema = new SchemaStarter("Field__" + FieldDate.fieldType, FieldDate.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldDate.fieldType), FieldDate.schemaRaw);
 
     /**
      * Creates an instance of FieldDate.

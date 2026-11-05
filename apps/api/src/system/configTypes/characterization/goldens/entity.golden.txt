@@ -1,0 +1,324 @@
+# Golden of the entity migration writers (ensureEntity, createEntity, removeEntity, renameEntity, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
+
+## ensureEntity create: every key — a fields param is ignored, the map starts empty
+ensureEntity {"_hid":"Entity.6ae0c024052152df0f269552","name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","description":"A parcel on its way","disableTenantScope":false,"disableVersionSnapshot":true,"disableVersion":false,"versionSquashWindowMinutes":10,"defaultMenu":"Menu.6ae0c028465dee3eac7e78e8","defaultDisplay":"Display.6ae0c02f18f34cead7d53bb2","defaultReferenceLabel":"{{values.name}}","search":{"fields":["name"]},"fields":{"width":"Field__number.6ae0c04b7a4eed4133b9a0d2"}}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/entities/parcel.entity.yml
+~~~
+_hid: Entity.6ae0c024052152df0f269552
+type: entity
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: Parcel
+fields: {}
+description: A parcel on its way
+disableTenantScope: false
+disableVersionSnapshot: true
+disableVersion: false
+versionSquashWindowMinutes: 10
+defaultMenu: Menu.6ae0c028465dee3eac7e78e8
+defaultDisplay: Display.6ae0c02f18f34cead7d53bb2
+defaultReferenceLabel: '{{values.name}}'
+search:
+  fields:
+    - name
+~~~
+
+## ensureEntity create: the bundle does not exist yet and is created on the fly
+ensureEntity {"name":"parcel","bundle":"fresh"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ fresh/entities/parcel.entity.yml
+~~~
+_hid: Entity.<generated>
+type: entity
+bundle: Bundle.<generated>
+name: parcel
+label: parcel
+fields: {}
+~~~
++ fresh/fresh.bundle.yml
+~~~
+_hid: Bundle.<generated>
+type: bundle
+name: fresh
+label: fresh
+~~~
+
+## ensureEntity update: hand-written entity with changed and cleared keys (fields map untouched)
+ensureEntity {"name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcels","description":"","disableVersion":true,"search":null,"defaultMenu":"Menu.6ae0c029cf834fad55e01d40"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/entities/parcel.entity.yml
+~~~
+type: entity
+_hid: Entity.6ae0c024052152df0f269552
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: Parcels
+defaultReferenceLabel: '{{values.name}}'
+defaultDisplay: Display.6ae0c02f18f34cead7d53bb2
+defaultMenu: Menu.6ae0c029cf834fad55e01d40
+versionSquashWindowMinutes: 10
+disableVersion: true
+disableVersionSnapshot: true
+disableTenantScope: false
+fields:
+  width: Field__number.6ae0c04b7a4eed4133b9a0d2
+x-operator-note: a key no schema knows
+~~~
+
+## ensureEntity update: a cleared label is kept
+ensureEntity {"name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":""}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/entities/parcel.entity.yml
+~~~
+type: entity
+_hid: Entity.6ae0c024052152df0f269552
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: Parcel
+search:
+  fields:
+    - name
+defaultReferenceLabel: '{{values.name}}'
+defaultDisplay: Display.6ae0c02f18f34cead7d53bb2
+defaultMenu: Menu.6ae0c028465dee3eac7e78e8
+versionSquashWindowMinutes: 10
+disableVersion: false
+disableVersionSnapshot: true
+disableTenantScope: false
+description: A parcel on its way
+fields:
+  width: Field__number.6ae0c04b7a4eed4133b9a0d2
+x-operator-note: a key no schema knows
+~~~
+
+## ensureEntity update: every key as on disk ("unchanged") — the file is rewritten all the same
+ensureEntity {"name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel","description":"A parcel on its way","disableTenantScope":false,"disableVersionSnapshot":true,"disableVersion":false,"versionSquashWindowMinutes":10,"defaultMenu":"Menu.6ae0c028465dee3eac7e78e8","defaultDisplay":"Display.6ae0c02f18f34cead7d53bb2","defaultReferenceLabel":"{{values.name}}","search":{"fields":["name"]}}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/entities/parcel.entity.yml
+~~~
+type: entity
+_hid: Entity.6ae0c024052152df0f269552
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: Parcel
+search:
+  fields:
+    - name
+defaultReferenceLabel: '{{values.name}}'
+defaultDisplay: Display.6ae0c02f18f34cead7d53bb2
+defaultMenu: Menu.6ae0c028465dee3eac7e78e8
+versionSquashWindowMinutes: 10
+disableVersion: false
+disableVersionSnapshot: true
+disableTenantScope: false
+description: A parcel on its way
+fields:
+  width: Field__number.6ae0c04b7a4eed4133b9a0d2
+x-operator-note: a key no schema knows
+~~~
+
+## createEntity: already there
+createEntity {"name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel"}
+changeKind before: update · result: error: Adapter "config" failed on action "createEntity": Entity "parcel" already exists in bundle "safety" · changeKind after: update
+(no file changed)
+
+## createEntity: new entity
+createEntity {"_hid":"Entity.6ae0c04a12190f704c5f9743","name":"carrier","bundle":"safety","label":"Carrier","description":"Who ships","defaultMenu":"Menu.6ae0c028465dee3eac7e78e8"}
+changeKind before: update · result: ok · changeKind after: update
++ safety/entities/carrier.entity.yml
+~~~
+_hid: Entity.6ae0c04a12190f704c5f9743
+type: entity
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: carrier
+label: Carrier
+fields: {}
+description: Who ships
+defaultMenu: Menu.6ae0c028465dee3eac7e78e8
+~~~
+
+## removeEntity
+removeEntity {"name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: ok · changeKind after: unchanged
+- safety/entities/parcel.entity.yml
+
+## removeEntity: already absent
+removeEntity {"name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+(no file changed)
+
+## renameEntity
+renameEntity {"bundle":"safety","from":"parcel","to":"consignment","label":"Consignment"}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/entities/parcel.entity.yml
+~~~
+type: entity
+_hid: Entity.6ae0c024052152df0f269552
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: consignment
+label: Consignment
+search:
+  fields:
+    - name
+defaultReferenceLabel: '{{values.name}}'
+defaultDisplay: Display.6ae0c02f18f34cead7d53bb2
+defaultMenu: Menu.6ae0c028465dee3eac7e78e8
+versionSquashWindowMinutes: 10
+disableVersion: false
+disableVersionSnapshot: true
+disableTenantScope: false
+description: A parcel on its way
+fields:
+  width: Field__number.6ae0c04b7a4eed4133b9a0d2
+x-operator-note: a key no schema knows
+~~~
+
+## renameEntity: already renamed
+renameEntity {"bundle":"safety","from":"parcel","to":"consignment"}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+(no file changed)
+
+## renameEntity: neither name exists
+renameEntity {"bundle":"safety","from":"parcel","to":"consignment"}
+changeKind before: update · result: error: Adapter "config" failed on action "renameEntity": Entity "parcel" not found in bundle "safety" · changeKind after: update
+(no file changed)
+
+## ensureEntity create: a long label — the dump folds a line over 80 characters
+ensureEntity {"_hid":"Entity.6ae0c024052152df0f269552","name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"A label long enough that js-yaml folds it: a yml line is cut at eighty characters, at a space, unless the writer says otherwise"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/entities/parcel.entity.yml
+~~~
+_hid: Entity.6ae0c024052152df0f269552
+type: entity
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: >-
+  A label long enough that js-yaml folds it: a yml line is cut at eighty
+  characters, at a space, unless the writer says otherwise
+fields: {}
+~~~
+
+## ensureEntity update: a multi-line description — the dump picks the block style
+ensureEntity {"name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","description":"A note kept over several lines,\nwhose second line runs past the eighty characters js-yaml allows on one line before it folds the value\nand a third."}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/entities/parcel.entity.yml
+~~~
+type: entity
+_hid: Entity.6ae0c024052152df0f269552
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: Parcel
+search:
+  fields:
+    - name
+defaultReferenceLabel: '{{values.name}}'
+defaultDisplay: Display.6ae0c02f18f34cead7d53bb2
+defaultMenu: Menu.6ae0c028465dee3eac7e78e8
+versionSquashWindowMinutes: 10
+disableVersion: false
+disableVersionSnapshot: true
+disableTenantScope: false
+description: >-
+  A note kept over several lines,
+
+  whose second line runs past the eighty characters js-yaml allows on one line
+  before it folds the value
+
+  and a third.
+fields:
+  width: Field__number.6ae0c04b7a4eed4133b9a0d2
+x-operator-note: a key no schema knows
+~~~
+
+## ensureEntity update: a delivered hid that differs from the stored one — found by name, the stored hid stays
+ensureEntity {"_hid":"Entity.6ae1210999ca51c0897ef461","name":"parcel","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Parcel"}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/entities/parcel.entity.yml
+~~~
+type: entity
+_hid: Entity.6ae0c024052152df0f269552
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: parcel
+label: Parcel
+search:
+  fields:
+    - name
+defaultReferenceLabel: '{{values.name}}'
+defaultDisplay: Display.6ae0c02f18f34cead7d53bb2
+defaultMenu: Menu.6ae0c028465dee3eac7e78e8
+versionSquashWindowMinutes: 10
+disableVersion: false
+disableVersionSnapshot: true
+disableTenantScope: false
+description: A parcel on its way
+fields:
+  width: Field__number.6ae0c04b7a4eed4133b9a0d2
+x-operator-note: a key no schema knows
+~~~
+
+## empty-value matrix
+
+W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error
+
+changeKind: u update · = unchanged · c create
+
+### create: a new document whose params carry only this key
+key                         null       ""         0          false      []   {}  "v"
+label                       ="parcel"  ="parcel"  ="parcel"  ="parcel"  W    W   W
+description                 -          -          -          -          W    W   W
+disableTenantScope          -          W          W          W          W    W   W
+disableVersionSnapshot      -          W          W          W          W    W   W
+disableVersion              -          W          W          W          W    W   W
+versionSquashWindowMinutes  -          -          W          W          -    -   W
+defaultMenu                 -          -          W          W          -    -   W
+defaultDisplay              -          -          W          W          -    -   W
+defaultReferenceLabel       -          -          W          W          -    -   W
+search                      -          -          W          W          -    -   W
+fields                      ={}        ={}        ={}        ={}        ={}  W   ={}
+
+### update: a stored document holding "old" under this key
+key                         null  ""  0  false  []  {}  "v"
+label                       K     K   W  W      K   K   W
+description                 -     -   W  W      -   -   W
+disableTenantScope          -     W   W  W      W   W   W
+disableVersionSnapshot      -     W   W  W      W   W   W
+disableVersion              -     W   W  W      W   W   W
+versionSquashWindowMinutes  -     -   W  W      -   -   W
+defaultMenu                 -     -   W  W      -   -   W
+defaultDisplay              -     -   W  W      -   -   W
+defaultReferenceLabel       -     -   W  W      -   -   W
+search                      -     -   W  W      -   -   W
+fields                      K     K   K  K      K   K   K
+
+### changeKind: stored document without the key
+key                         null  ""  0  false  []  {}  "v"
+label                       =     =   u  u      =   =   u
+description                 =     =   u  u      =   =   u
+disableTenantScope          =     =   u  u      =   =   u
+disableVersionSnapshot      =     =   u  u      =   =   u
+disableVersion              =     =   u  u      =   =   u
+versionSquashWindowMinutes  =     =   u  u      =   =   u
+defaultMenu                 =     =   u  u      =   =   u
+defaultDisplay              =     =   u  u      =   =   u
+defaultReferenceLabel       =     =   u  u      =   =   u
+search                      =     =   u  u      =   =   u
+fields                      =     =   =  =      =   =   =
+
+### changeKind: stored document holding "old" under the key
+key                         null  ""  0  false  []  {}  "v"
+label                       u     u   u  u      u   u   u
+description                 u     u   u  u      u   u   u
+disableTenantScope          u     u   u  u      u   u   u
+disableVersionSnapshot      u     u   u  u      u   u   u
+disableVersion              u     u   u  u      u   u   u
+versionSquashWindowMinutes  u     u   u  u      u   u   u
+defaultMenu                 u     u   u  u      u   u   u
+defaultDisplay              u     u   u  u      u   u   u
+defaultReferenceLabel       u     u   u  u      u   u   u
+search                      u     u   u  u      u   u   u
+fields                      =     =   =  =      =   =   =

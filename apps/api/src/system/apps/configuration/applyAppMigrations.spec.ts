@@ -6,6 +6,7 @@ import Mongoose from 'mongoose';
 import nconf from 'nconf';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import type { IAppMigration } from 'herp-types';
+import { fieldTypeOf, hidPattern } from 'herp-types';
 import MigrationService from '../../migrations/MigrationService.js';
 import ConfigMigrationAdapter from '../../migrations/ConfigMigrationAdapter.js';
 import { applyAppMigrations, selectMigrations, appMigrationKey, validateAppMigrations } from './applyAppMigrations.js';
@@ -14,9 +15,11 @@ import AppError from '../AppError.js';
 
 /**
  * @file Tests of applying an app's shipped migrations against an in-memory Mongo and a temp
- * configuration tree: merge into existing config, version-range selection, retry identity, that
- * config-only ones are written only when writeEnsureMigrations is on, and the validation gate's
- * refusals.
+ * configuration tree: merge into existing config, version-range selection, retry identity, and that
+ * config-only ones are written only when writeEnsureMigrations is on; and the validation of a shipped
+ * set, which refuses an action outside the app contract or of no adapter, the system bundle, a
+ * workflow runAs, a migration bundle or operation param that is no config name, and targets nothing
+ * knows.
  */
 
 const BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -104,7 +107,7 @@ describe('applyAppMigrations', () => {
         // MERGE: the admin-added field survives and the ensured field is added
         const entity = readYaml<EntityYaml>(Path.join(tmpDir, 'shipping', 'parcel.entity.yml'));
         expect(entity.fields.adminNote).toBe(ADMIN_FIELD_HID);
-        expect(entity.fields.parcelWidth).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+        expect(entity.fields.parcelWidth).toMatch(hidPattern(fieldTypeOf('number')));
 
         // Config-only: the ymls already hold it, so no file — only the identity the retry skips by
         expect(Fs.existsSync(Path.join(tmpDir, 'shipping', 'migrations'))).toBe(false);
@@ -405,6 +408,29 @@ describe('applyAppMigrations', () => {
             };
 
             await expect(validateAppMigrations([migration])).rejects.toThrow(/"ensureWorkflow" carries runAs/);
+        });
+
+
+        // What would name a config file — the migration's bundle, a document's name, a rename target,
+        // a docked key — is checked before the installation's first write, not by the write itself.
+        it('refuses a migration bundle or an operation param that is no config name, and only those', async () => {
+            const view = (name: string, bundle = 'shipping'): IAppMigration => ({
+                bundle, version: '1.1.0', label: 'Ships a view',
+                operations: [{ action: 'ensureView', params: { bundle, name, label: 'Parcels' } }],
+            });
+            const rename: IAppMigration = {
+                bundle: 'shipping', version: '1.1.0', label: 'Renames weight',
+                operations: [{ action: 'renameField', params: { bundle: 'shipping', entity: 'parcel', from: 'weight', to: '../../x' } }],
+            };
+
+            await expect(validateAppMigrations([view('parcels_list'), withOperation('renameField')])).resolves.toBeUndefined();
+            await expect(validateAppMigrations([view('../../x')])).rejects.toThrow(
+                'The shipped migrations cannot be applied: Ships a view (1.1.0): "ensureView" name "../../x" is no config name',
+            );
+            await expect(validateAppMigrations([rename])).rejects.toThrow(/"renameField" to "\.\.\/\.\.\/x" is no config name/);
+            await expect(validateAppMigrations([view('parcels', 'a/b')])).rejects.toThrow(
+                /Ships a view \(1\.1\.0\): bundle "a\/b" is no config name.*\| Ships a view \(1\.1\.0\): "ensureView" bundle "a\/b" is no config name/s,
+            );
         });
 
 

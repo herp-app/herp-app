@@ -2,8 +2,13 @@ import type { ICloudFeatures } from './entitlement.js';
 import type { CloudInstanceId, ICloudFingerprint } from './identity.js';
 
 /**
+ * @file The tokens of the herp Cloud protocol: the signature algorithm, the token types and their
+ * lifetimes, and the claims of instance, instance-user, entitlement and instance-context tokens.
+ */
+
+/**
  * The protocol's one signature algorithm. ES256 is what the core's `jsonwebtoken` and every JOSE
- * library share (`jsonwebtoken` has no EdDSA, plan §6). Verifiers pass it as the only entry of
+ * library share (`jsonwebtoken` has no EdDSA). Verifiers pass it as the only entry of
  * `algorithms`; without that list `jsonwebtoken` derives the algorithms from the key type.
  */
 export const CLOUD_JWT_ALGORITHM = 'ES256';
@@ -16,11 +21,11 @@ export const CLOUD_TOKEN_TYPES = {
     instanceUser: 'herp-instance-user+jwt',
     /** Signed by cloud-api with a key from the core's anchor. */
     entitlement: 'herp-entitlement+jwt',
-    /** Signed by the relay for a central app (plan §10.2, hop 4). */
+    /** Signed by the relay for each request it forwards to a central app. */
     instanceContext: 'herp-instance-context+jwt',
 } as const;
 
-/** An instance token lives five minutes (plan §8.1). */
+/** An instance token lives five minutes. */
 export const CLOUD_INSTANCE_TOKEN_TTL_SECONDS = 300;
 
 /** Clock drift every verifier tolerates (`clockTolerance`). */
@@ -41,7 +46,7 @@ export type CloudInstanceTokenAudience = 'relay' | 'api';
 /**
  * Claims of an instance token: `typ` `herp-instance+jwt`, signed with the instance key. It is the core
  * speaking for itself (tunnel handshake, claim proof, disconnect, entitlement refresh), so only the
- * core mints it (plan §8.1), and it never carries `act`.
+ * core mints it, and it never carries `act`.
  *
  * Its header must carry `kid`, the RFC 7638 thumbprint of the instance key
  * (`cloudJwkThumbprintInput`); verifiers refuse a token without it. Verifiers check `typ` and `aud`
@@ -74,8 +79,8 @@ export interface ICloudInstanceTokenClaims {
  * Claims of an instance-user token: `typ` `herp-instance-user+jwt`, signed with the instance key on
  * behalf of a herp user. A type of its own, so every verifier that checks `typ` refuses it wherever
  * only the core itself may speak: the relay's handshake, and cloud-api's claim, disconnect and
- * entitlement routes, accept `herp-instance+jwt` only. Reserved: Release 1 has no route that mints
- * one, and no route that accepts one.
+ * entitlement routes, accept `herp-instance+jwt` only. It is reserved. No route mints one yet, and
+ * no route accepts one.
  */
 export interface ICloudInstanceUserTokenClaims extends Omit<ICloudInstanceTokenClaims, 'aud' | 'cth'> {
     /** A user token is for cloud-api only, never for the relay. */
@@ -88,9 +93,9 @@ export interface ICloudInstanceUserTokenClaims extends Omit<ICloudInstanceTokenC
  * Claims of an entitlement token: `typ` `herp-entitlement+jwt`, signed by cloud-api, `kid` naming the
  * key in the core's anchor. The core verifies it offline with `subject` set to its own instance id
  * and refreshes it hourly. While cloud-api is unreachable it keeps the last token until `exp`, which
- * is the grace period (seven days, plan §9.3). After that cloud functions stop; the local installation
- * runs on. The plan's names map to registered claims, which JWT libraries check unasked:
- * instanceId to `sub`, issuedAt to `iat`, validUntil to `exp`.
+ * is the grace period (seven days). After that the cloud functions stop, and the local installation
+ * runs on. The claims use the registered JWT names, which JWT libraries check on their own. The
+ * instance id is `sub`, the issue time is `iat` and the end of validity is `exp`.
  */
 export interface ICloudEntitlementClaims {
     sub: CloudInstanceId;
@@ -108,7 +113,7 @@ export const CLOUD_INSTANCE_CONTEXT_HEADER = 'x-herp-instance-context';
 /**
  * Claims of an instance context: `typ` `herp-instance-context+jwt`, signed by the relay for each
  * request it forwards to a central app. It is the app's only source of which instance it serves,
- * never the request itself (plan §9.1), and the app keys every cache entry with `sub`. Cloud-internal:
+ * never the request itself, and the app keys every cache entry with `sub`. Cloud-internal:
  * the core neither mints nor reads it.
  */
 export interface ICloudInstanceContextClaims {

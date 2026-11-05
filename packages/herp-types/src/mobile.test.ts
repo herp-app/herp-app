@@ -80,6 +80,7 @@ describe("herp-types/mobile", () => {
             "WORKFLOW_TASK_SCANNER_RENDERER",
             "buildScanTriggerCode",
             "classifyScannedCode",
+            "isHid",
             "isScanTriggerKey",
             "isWorkflowCodeFormat",
             "parseMobileConnection",

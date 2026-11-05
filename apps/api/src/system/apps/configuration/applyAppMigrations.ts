@@ -5,12 +5,15 @@ import MigrationService from '../../migrations/MigrationService.js';
 import type { MigrationProgress } from '../../migrations/MigrationExecutor.js';
 import AdministrationError from '../../systemLogMessages/AdministrationError.js';
 import AppError from '../AppError.js';
+import { configNameParamsOf, configNameProblems } from '../../configTypes/configNames.js';
 import { consoleError, consoleLog, consoleWarn } from '../../utils/helper.js';
 
 /**
- * @file Applying the migrations an app ships: selecting the version range an update covers,
- * refusing what an app may not ship (escape hatches, the system bundle, a workflow runAs, unknown
- * targets), and running the selection in order under a stable identity per migration.
+ * @file The migrations an app ships: which of them an install or update runs (selectMigrations),
+ * the identity each is tracked under (appMigrationKey), the validation that refuses a set before the
+ * first write of the installation (validateAppMigrations: actions outside the app contract or of no
+ * adapter, the system bundle, a workflow runAs, a value that is no config name, targets nothing
+ * knows), and applying them (applyAppMigrations).
  */
 
 /**
@@ -121,11 +124,13 @@ interface IDeliveredConfiguration {
  * Refuse a shipped migration set the core would not, or must not, run.
  *
  * Called from the install/update validation step — before the first write, where the operator sees
- * the reason — and again defensively by {@link applyAppMigrations}. Four classes of refusal:
+ * the reason — and again defensively by {@link applyAppMigrations}. Five classes of refusal:
  * an action outside the app contract (see {@link isAllowedServiceAction}); an action no
  * registered adapter supports at all — a typo that would otherwise be reported "done" without
  * anything having happened; an operation carrying a workflow's `runAs`, which only the operator
- * picks; and, when the delivered configurations are handed in, an operation whose target entity
+ * picks; a migration bundle or an operation param that names a config file by something that is no
+ * config name (configNames), which the write would refuse only after the installation's earlier
+ * writes; and, when the delivered configurations are handed in, an operation whose target entity
  * or field exists neither today nor in the delivery. That last check is what
  * keeps the migrations-before-configuration order honest: a migration referencing state that
  * nothing ships would wedge the update at apply time, in a retry loop far harder to read than a
@@ -146,10 +151,13 @@ export async function validateAppMigrations(
 
     for (const migration of migrations) {
         // The system bundle is the core's own configuration and data (users, api keys, meta). No
-        // app delivery has business there — shared bundles like masterdata stay open, a full
-        // ownership model per bundle is a later step, but this line is unambiguous today.
+        // app delivery has business there. Shared bundles like masterdata stay open. There is no
+        // full ownership model per bundle yet, but the rule for the system bundle is already clear.
         if (String(migration.bundle) === 'system') {
             problems.push(`${migration.label} (${migration.version}): an app migration may not target the system bundle`);
+        }
+        for (const problem of configNameProblems({ bundle: migration.bundle }, ['bundle'])) {
+            problems.push(`${migration.label} (${migration.version}): ${problem}`);
         }
 
         for (const operation of migration.operations) {
@@ -171,6 +179,11 @@ export async function validateAppMigrations(
             // road to the same yml key (ensureWorkflow writes it, setting and clearing alike).
             if (params?.runAs !== undefined) {
                 problems.push(`${migration.label} (${migration.version}): "${operation.action}" carries runAs, which no app may ship — the operator alone picks the user a workflow runs as`);
+                continue;
+            }
+            const nameProblems = configNameProblems(params ?? {}, configNameParamsOf(operation.action));
+            if (nameProblems.length) {
+                problems.push(...nameProblems.map((problem) => `${migration.label} (${migration.version}): "${operation.action}" ${problem}`));
                 continue;
             }
 

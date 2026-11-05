@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IContext } from './Context.js';
 import _ from 'lodash';
 import Schema from '../schemas/Schema.js';
@@ -7,6 +8,11 @@ import FieldService from '../fields/FieldService.js';
 import FieldKeyValue from '../fields/fields/FieldKeyValue.js';
 import Context from './Context.js';
 import FieldBoolean from '../fields/fields/FieldBoolean.js';
+
+/**
+ * @file The schema of a context configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles Jobs
@@ -112,8 +118,8 @@ export default class ContextSchema extends Schema {
      * @return {*}  {Job}
      * @memberof ContextSchema
      */
-    build(data: IContext, dataBeforeUpdate?: IContext): Context {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IContext, dataBeforeUpdate?: IContext, options?: ISchemaValidationOptions): Context {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Context(fieldsValues.values as IContext, this);
     }
 }

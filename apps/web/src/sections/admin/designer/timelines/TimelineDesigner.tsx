@@ -23,7 +23,7 @@ import SectionHeader from "../../../../ui/section/SectionHeader";
 import { Button } from "@mui/material";
 import useConfiguration from "../../../../utils/useConfiguration";
 import useContent from "../../../../utils/useContent";
-import { getHid, isValidHid, getBundleName, getLabel } from "../../../../utils/helper";
+import { getHid, isHidOrTempId, getBundleName, getLabel } from "../../../../utils/helper";
 import generateTemporaryHid from "../../../../utils/generateTemporaryHid";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
 import { useSystemLogMessage } from "../../../../components/systemLogMessages/SystemLogMessagesContext";
@@ -50,7 +50,7 @@ const PREVIEW_FORM_HID = generateTemporaryHid("Form");
  */
 export default function TimelineDesigner() {
     const hid = useDataContextById<{ _hid: string; contentId: string }>("contentId")?.contentId;
-    const { data: timeline } = useConfiguration<ITimeline>(isValidHid(hid) ? `/timelines/${hid}` : undefined);
+    const { data: timeline } = useConfiguration<ITimeline>(isHidOrTempId(hid) ? `/timelines/${hid}` : undefined);
     const { data: schemaLoaded } = useConfiguration<{ schema: ISchema }>("/timelines/schema");
 
     if (!hid || !timeline || !schemaLoaded) return <LoadingConfiguration />;
@@ -132,7 +132,7 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
     // valid (yup from the timeline schema) so an in-progress source doesn't trigger
     // a useless request; render only on success (2xx), keeping the last good feed.
     useEffect(() => {
-        if (!isValidHid(contentId)) { setPreviewFeed(undefined); return; }
+        if (!isHidOrTempId(contentId)) { setPreviewFeed(undefined); return; }
         const previewConfig = { ...liveConfig, actions, type: "timeline", target: timeline.target, bundle: timeline.bundle };
         try {
             getSchemaValidation(schema).validateSync(previewConfig);
@@ -259,9 +259,9 @@ function TimelinePreview({ hid, timeline, contentId, onContentIdChange, configOv
     const user = useAtomValue(userAtom);
 
     const targetHid = getHid(timeline.target);
-    const { data: entity } = useConfiguration<IEntity>(isValidHid(targetHid) ? `/entities/${targetHid}` : undefined);
+    const { data: entity } = useConfiguration<IEntity>(isHidOrTempId(targetHid) ? `/entities/${targetHid}` : undefined);
     const bundleHid = entity ? getHid(entity.bundle) : "";
-    const { data: bundle } = useConfiguration<IBundle>(isValidHid(bundleHid) ? `/bundles/${bundleHid}` : undefined);
+    const { data: bundle } = useConfiguration<IBundle>(isHidOrTempId(bundleHid) ? `/bundles/${bundleHid}` : undefined);
 
     const bundleName = bundle ? getBundleName(bundle) : "";
     const listPath = bundleName && entity?.name ? `/content/${bundleName}/${entity.name}` : undefined;
@@ -297,7 +297,7 @@ function TimelinePreview({ hid, timeline, contentId, onContentIdChange, configOv
             )}
         </Box>
 
-        {isValidHid(contentId)
+        {isHidOrTempId(contentId)
             ? <FormProvider
                 // FormProvider seeds its context once; remount on record change so
                 // the preview's parent _hid actually updates.

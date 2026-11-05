@@ -6,13 +6,13 @@ import ConfigurationDAO from "./ConfigurationDAO.js";
 import { consoleLog } from "../utils/helper.js";
 
 /**
- * @file Loading configuration records into their registries: a rebuild of a registry from the
- * configuration files that keeps the old contents when it fails, and the build of one configuration
- * (`setConfiguration`) that replaces a system-seeded record it overrides and writes back what the
- * schema completed. A configuration is the server's own record, loaded from its files, so the
- * records it embeds may be staged in the Resolver cache (`primeResolver`) where its schema hands the
- * build options on: today the entity schema, whose content schema resolves a field defined inline
- * in the entity through that stage.
+ * @file Helpers the config services share: rebuilding a registry from the files (it keeps the old
+ * contents when it fails), and taking one loaded configuration into a registry (setConfiguration).
+ * setConfiguration replaces a system-seeded record it overrides and writes the file back only for
+ * what the schema generated, never for a default. A configuration is the server's own record,
+ * loaded from its files, so the records it embeds may be staged in the Resolver cache
+ * (`primeResolver`; every config schema hands the build options on). The entity schema needs this:
+ * its content schema resolves a field defined inline in the entity through that stage.
  */
 
 /**
@@ -62,19 +62,20 @@ function withProtectedValues<T extends IValues>(configuration: T, existing: Base
 }
 
 export async function setConfiguration<T extends IValues, S extends Schema,  O extends BaseCollection>(configuration: T, schema: S, list: Array<O>, matcher: (item: O) => boolean): Promise<O> {
-    let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
     let outputConfiguration = configuration;
 
     // validate data with the configuration's schema; the records a configuration embeds may be staged
     // (see primeResolver): an entity's inline field is resolved through it when its content schema is built
     try {
-        const output = schema.build(configuration, undefined, { primeResolver: true }) as O;
-
-        // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-        if (!_.isEqual(configuration, output.values)) {
-            outputConfiguration = output.values as T;
-            saveBack = true;
-        }
+        // When the schema generated something the file lacks (a missing _hid, say), the file is
+        // written back. Defaults are not: they stay the schema's, so a key the file does not set
+        // (or a designer cleared) keeps falling back to the current default instead of being
+        // pinned to it. Built first, so the running configuration carries the same generated hid.
+        // This first build sees the records the file embeds, so it is the one that stages them.
+        const persistable = schema.build(configuration, undefined, { applyDefaults: false, primeResolver: true }).values as T;
+        const saveBack = !_.isEqual(configuration, persistable);
+        const output = schema.build(persistable, undefined, { primeResolver: true }) as O;
+        outputConfiguration = output.values as T;
 
 
         const existingArrayIndex = list.findIndex(matcher);
@@ -89,13 +90,13 @@ export async function setConfiguration<T extends IValues, S extends Schema,  O e
             const existing = list[existingArrayIndex];
             list[existingArrayIndex] = existing.schema.build(withProtectedValues(outputConfiguration, existing), undefined, { primeResolver: true }) as O;
             if (saveBack) {
-                await ConfigurationDAO.getInstance().set(list[existingArrayIndex].values);
+                await ConfigurationDAO.getInstance().set(existing.schema.build(withProtectedValues(persistable, existing), undefined, { applyDefaults: false }).values);
             }
             return list[existingArrayIndex];
         } else {
                 list.push(output);
                 if (saveBack) {
-                    await ConfigurationDAO.getInstance().set(output.values);
+                    await ConfigurationDAO.getInstance().set(persistable);
                 }
                 return output;
         }

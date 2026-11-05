@@ -16,12 +16,15 @@ import { SystemMenusHid } from "../system/personas/PersonaSystemConfigurations.j
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
 /**
  * @file Resolver of personas: lists, reads, creates, updates and deletes personas and serves their
- * schema, behind the persona permissions, hiding the admin's personas from everyone else; what a
- * user reads, its `_label` included, goes through the user's read mask. A populated menu keeps
- * its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS).
+ * schema, behind the Persona permissions. The admin-only personas are hidden from everyone else.
+ * What a user reads, its `_label` included, goes through the user's read mask. The primary menu is
+ * populated, and a populated menu keeps its workflow arm's target as a bare hid
+ * (MENU_POPULATE_EXCLUSIONS). An update hands a description the designer cleared on to
+ * PersonaService as null, so the yml loses it.
  */
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -210,9 +213,12 @@ class PersonaResolver {
         const loadedPersona = await PersonaService.getInstance().getPersonaById(id);
         const schemaUpdate = SchemaService.getInstance().getSchema("persona");
         const personaUpdateData = schemaUpdate.build(toUpdateWithPermission as IPersona, loadedPersona.values);
+        // The build drops a description the designer cleared, and the service's build would take the
+        // stored one back: it travels on as null, so the yml loses it.
+        const cleared = ConfigTypeRegistry.getInstance().clearedValues("persona", toUpdateWithPermission);
 
         // // perform the update and getting the complete data without handling permission back
-        const personaUpdated = await PersonaService.getInstance().updatePersona(id, personaUpdateData.values);
+        const personaUpdated = await PersonaService.getInstance().updatePersona(id, { ...personaUpdateData.values, ...cleared } as IPersona);
 
         const output = await this._populatePrimaryMenu({data: personaUpdated});
 

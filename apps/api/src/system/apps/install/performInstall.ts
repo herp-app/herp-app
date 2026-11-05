@@ -1,7 +1,8 @@
 import type App from '../model/App.js';
 import type AppService from '../AppService.js';
 import type { IApp } from '../model/App.js';
-import type { IAppIcon, IAppReleaseImage } from 'herp-types';
+import type { IAppIcon, IAppReleaseImage, IAppSettingsSchema } from 'herp-types';
+import { hidHex } from 'herp-types';
 import AppError from '../AppError.js';
 import AppInstallDocumentService from '../model/AppInstallDocument.js';
 import UserService from '../../user/UserService.js';
@@ -21,6 +22,8 @@ import { storeAppIcon, discardIconAsset, syncAppUserAvatar } from '../package/ap
 import { internalApiAddress, writeAppCredentials } from '../package/appCredentials.js';
 import { appAlias, runContainer } from '../container/runContainer.js';
 import { consoleWarn } from '../../utils/helper.js';
+import { declaredSettingsSchema } from '../settings/settingsSchema.js';
+import { sealApiKeySecret } from '../../secrets/apiKeySecrets.js';
 
 /**
  * @file Installing an app: the one moment the operator's consent turns into everything the app is
@@ -32,11 +35,15 @@ import { consoleWarn } from '../../utils/helper.js';
  * to a system that is already prepared for it; an app whose install fails halfway has therefore
  * never executed. Every step reports into the shared install document, which is what the operator
  * watches while this runs.
+ *
+ * The settings schema the package declares is checked with the delivery, so a block this core
+ * cannot use refuses the install before anything is written, and goes on the record together with
+ * `installed`.
  */
 
 export async function performInstall(service: AppService, id: string, reconcile?: boolean) {
     const app = service.requireAppById(id);
-    const { data: response, icon } = await service.readInstallation(app);
+    const { data: response, icon, manifest } = await service.readInstallation(app);
 
     if (!app.installationChecksum) {
         throw new AppError('noPreinstallCheck', 'The installation was not checked before. Please get install information first.');
@@ -73,7 +80,9 @@ export async function performInstall(service: AppService, id: string, reconcile?
     // and check that everything it points at exists — both before the first write, so an app
     // that would only configure half a bundle never gets to start.
     installRun.setStep(appHid, 'validation', 'running');
+    let declaredSettings: IAppSettingsSchema | undefined;
     try {
+        declaredSettings = declaredSettingsSchema(manifest?.settings, app);
         await validateAppConfigurations(response.configurations);
         // Even though a fresh install selects no migrations: the files travel with the package,
         // and an author must learn about a broken one at their own first install — not when a
@@ -213,8 +222,10 @@ export async function performInstall(service: AppService, id: string, reconcile?
             updatedAt: new Date(),
         });
         const apiKey = await ContentService.getInstance().create(contentToCreate);
-        apiKeyHid = apiKey._hid.toString().replace("Content__system__userApiKeys.", "");
+        apiKeyHid = hidHex(apiKey._hid.toString());
         apiKeySecret = String(apiKey.values.secret);
+        // The app receives the secret below; the core keeps it in the secret store when it can.
+        await sealApiKeySecret(apiKey._hid.toString(), apiKeySecret);
 
         installRun.setStep(appHid, 'user', 'done');
     } catch (error) {
@@ -325,6 +336,7 @@ export async function performInstall(service: AppService, id: string, reconcile?
     // The grant to act as the user is the consented package's: `response` passed the checksum,
     // so the operator saw this ask in the review they approved.
     newApp.actAsUser = response.actAsUser === true ? true : undefined;
+    newApp.settingsSchema = declaredSettings;
     if (iconAssetHid) {
         newApp.icon = iconAssetHid;
     } else if (!icon && String(newApp.icon ?? '')) {

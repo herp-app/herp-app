@@ -1,6 +1,6 @@
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IField } from "../fields/Field.js";
-import type { FieldPosition, IPrepareOptions, ISchema, ISchemaValidationOptions, IFieldWithPreparation, IFieldWithSubFields, PreparedFieldValues } from "./ISchema.js";
+import type { FieldPosition, IPrepareOptions, ISchema, ISchemaValidationOptions, IValidationOptions, IFieldWithPreparation, IFieldWithSubFields, PreparedFieldValues } from "./ISchema.js";
 import { ValidationMode } from "./ISchema.js";
 import Field from "../fields/Field.js";
 import BaseCollection from "../fields/BaseCollection.js";
@@ -19,7 +19,13 @@ import { releaseCounterDraws } from "../counters/counterDraws.js";
  * of fields in resolve mode. Its own `_hid` field identifies its records when it mints them (see
  * FieldHid's `recordIdentity`). The preparation pass hands each field the fields of its level, so a
  * field that loads a record by a value follows only a reference, the writer's reader, so it reads
- * only what the writer may read, and whether the write is to a record that is already stored.
+ * only what the writer may read, and whether the write is to a record that is already stored. A
+ * validation error of a sensitive field never carries its value.
+ *
+ * A `null` in the data of an update means "empty": the key is left out, for every field type. For
+ * records (`nullEmpties`) a create reads it the same way, and no default fills it. An absent key
+ * means "not given". With `applyDefaults: false` an absent key also stays absent (see
+ * ISchemaValidationOptions).
  */
 
 /**
@@ -309,14 +315,47 @@ export default class Schema extends SchemaBase {
 
             let output: IValues = {};
 
+            const authoring = validationMode === ValidationMode.create || validationMode === ValidationMode.update;
+
             for (const [fieldName, field] of Object.entries(this._fields)) {
                 const hasIncomingValue = !!data && Object.prototype.hasOwnProperty.call(data, fieldName);
+                const valueBefore = dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined;
 
-                let val =  field.validate(
-                    {...options, validationMode},
+                // A null empties the field. A protected or forbidden field keeps its stored value
+                // on an update, which its own validate decides. A create refuses it for a required
+                // field; an update leaves that to the strict re-validation of the whole record
+                // (a null entry of a list wrapper there just removes the entry).
+                if (
+                    authoring
+                    && (options?.nullEmpties === true || validationMode === ValidationMode.update)
+                    && hasIncomingValue
+                    && data![fieldName] === null
+                    && !options?.keepEmptyValues
+                    && !(validationMode === ValidationMode.update && (field.protected || field.forbidden) && valueBefore !== undefined)
+                ) {
+                    if (validationMode === ValidationMode.create && field.optional !== true && !field.forbidden) {
+                        throw new ValidationError({ path: field.path, message: "This field is required" });
+                    }
+                    continue;
+                }
+
+                // Without defaults an absent key is validated as an update with nothing before:
+                // that fills no default, but a field still generates its own value.
+                const withoutDefault = options?.applyDefaults === false
+                    && !hasIncomingValue
+                    && validationMode !== ValidationMode.update
+                    && !field.generatesValue;
+
+                let val = this._validateField(
+                    field,
+                    {...options, validationMode: withoutDefault ? ValidationMode.update : validationMode},
                     hasIncomingValue ? data![fieldName] : undefined,
-                    dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined,
+                    valueBefore,
                 );
+
+                if (withoutDefault && val === undefined && validationMode === ValidationMode.create && field.optional !== true && !field.forbidden) {
+                    throw new ValidationError({ path: field.path, message: "This field is required" });
+                }
 
                 // Resolve expressions for fields with mode 'resolve'
                 if (
@@ -360,6 +399,27 @@ export default class Schema extends SchemaBase {
                 e.schemaName = this.name;
             }
             throw e;
+        }
+    }
+
+
+    /**
+     * Validates one field. A validation error of a sensitive field is thrown again without the
+     * value, because the error message goes to the system log and back to the client. Field
+     * messages can quote the value, so the text is kept only when no value was sent.
+     */
+    private _validateField(field: Field, options: IValidationOptions, value: unknown, valueBeforeUpdate: unknown): unknown {
+        try {
+            return field.validate(options, value, valueBeforeUpdate);
+        } catch (e) {
+            if (!field.sensitive || !(e instanceof ValidationError)) throw e;
+            const noValue = value === undefined || value === null;
+            throw new ValidationError({
+                path: e.path,
+                type: e.type,
+                message: noValue ? e.errorText : "This value is not valid",
+                readableOnUi: e.readableOnUi,
+            });
         }
     }
 

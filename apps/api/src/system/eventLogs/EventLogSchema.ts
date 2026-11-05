@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldService from "../fields/FieldService.js";
@@ -7,6 +8,11 @@ import FieldMultiple from "../fields/fields/FieldMultiple.js";
 import FieldDocument from "../fields/fields/FieldDocument.js";
 import type { IEventLog } from "./EventLog.js";
 import EventLog from "./EventLog.js";
+
+/**
+ * @file The schema of an event log entry. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles EventLog data structure
@@ -85,8 +91,8 @@ export default class EventLogSchema extends Schema {
      * @return {*}  {EventLog}
      * @memberof EventLogSchema
      */
-    build(data: IEventLog, dataBeforeUpdate?: IValues): EventLog {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IEventLog, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): EventLog {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new EventLog(fieldsValues.values as IEventLog, this);
     }
 

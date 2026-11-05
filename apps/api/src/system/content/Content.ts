@@ -1,10 +1,16 @@
 import type { IBundle } from "../bundles/Bundle.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { Hid } from "herp-types";
+import { isHidOfType } from "herp-types";
 import BundleService from "../bundles/BundleService.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import { isOfType } from "../utils/helper.js";
 import ContentSchema from "./ContentSchema.js";
+
+/**
+ * @file A content record. It holds the values of one record together with its schema, its entity
+ * name and the hid of its bundle.
+ */
 
 export interface IContent extends IValues {}
 
@@ -34,7 +40,7 @@ export default class Content extends BaseCollection {
             // Legacy String-wrapper instances (old ReferenceValue) also
             // fall here and collapse via `String(value)`.
             const raw = String(values.bundle);
-            const loadedBundle = raw.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(raw) : BundleService.getInstance().getBundleByName(raw);
+            const loadedBundle = isHidOfType(raw, "Bundle") ? BundleService.getInstance().getBundleById(raw) : BundleService.getInstance().getBundleByName(raw);
             if (!loadedBundle) {
                 throw new Error(`Error: Wrong data! Bundle ${raw} does not exist.`);
             }

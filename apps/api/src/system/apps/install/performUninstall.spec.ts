@@ -25,11 +25,14 @@ import MigrationService from '../../migrations/MigrationService.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import type { IValues } from '../../fields/BaseCollection.js';
+import { appOwnedHid } from '../model/appOwnedHid.js';
 
 /**
  * @file The installation backwards: the access goes — the grant to act as the user with it —
  * everything describing or holding data stays. And removing, which is the separate second decision
- * that the app is not wanted at all.
+ * that the app is not wanted at all. Through all of an app's life its instance document is looked
+ * up as the last step left it.
  */
 describe('uninstalling an app', () => {
 
@@ -150,5 +153,47 @@ describe('uninstalling an app', () => {
         await app.uninstallService(id);
         await app.removeService(id);
         expect(app.getAppById(id)).toBeUndefined();
+    });
+
+    // The instance document is looked up by its hid, derived from the app's, over the apps as they
+    // are now. There is no map that a step could leave behind. After every step it is what that
+    // step wrote, and a removed app has none.
+    it('answers the app\'s instance as each step left it: add, install, update, uninstall, remove', async () => {
+        const instanceHid = appOwnedHid('AppInstance', APP_HID);
+        const lastWritten = (): IValues | undefined => test.mocks.ConfigurationDAO.set.mock.calls
+            .map(([data]) => data as IValues)
+            .filter((data) => data.type === 'appInstance')
+            .at(-1);
+
+        const { app, id } = await addApp(runtime, { package: false });
+        const instanceOf = () => app.getAppInstanceByHid(instanceHid)?.values;
+        expect(id).toBe(APP_HID);
+        expect(instanceOf()).toMatchObject({ _hid: instanceHid, type: 'appInstance', name: 'shipping-svc', app: APP_HID, managed: true, alias: 'shipping-svc', image: IMAGE });
+        expect(instanceOf()).toStrictEqual(lastWritten());
+
+        await app.getInstallInfo(id);
+        await app.installApp(id);
+        const installedContainer = String(app.getAppById(id).values.containerId);
+        expect(instanceOf()?.containerId).toBe(installedContainer);
+        expect(instanceOf()).toStrictEqual(lastWritten());
+
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        registerOnCandidate(runtime, app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+        const updatedContainer = String(app.getAppById(id).values.containerId);
+        expect(updatedContainer).not.toBe(installedContainer);
+        expect(instanceOf()?.containerId).toBe(updatedContainer);
+        expect(instanceOf()).toStrictEqual(lastWritten());
+
+        test.spy(UserService.getInstance(), 'revokeAppUserAccess').mockImplementation(async () => 1);
+        await app.uninstallService(id);
+        expect(instanceOf()).toBeDefined();
+        expect(instanceOf()?.containerId).toBeUndefined();
+        expect(instanceOf()).toStrictEqual(lastWritten());
+
+        await app.removeService(id);
+        expect(lastWritten()).toMatchObject({ _hid: instanceHid, deleted: true });
+        expect(app.getAppInstanceByHid(instanceHid)).toBeUndefined();
     });
 });

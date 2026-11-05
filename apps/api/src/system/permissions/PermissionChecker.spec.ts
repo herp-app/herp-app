@@ -18,8 +18,9 @@ import { actingAppRole } from "./actingApp.js";
 
 /**
  * @file Specs of the permission checker: loose and strict access, filters and fields, populated
- * references, `Special` grants, own actions, grant schemas that cover their schema and its
- * descendants by whole `__` segment only, and the roles an app acting as the user holds.
+ * references, `Special` grants, own actions, a disallow beating an allow of the same schema in one
+ * role whatever their order, grant schemas that cover their schema and its descendants by whole
+ * `__` segment only, and the roles an app acting as the user holds.
  */
 
 describe("PermissionChecker tests", () => {
@@ -76,6 +77,18 @@ describe("PermissionChecker tests", () => {
             expect(checker.hasAccess()).toBeFalsy();
         });
 
+        // The last entry setting access decides, but an allow and a disallow of the same schema in
+        // one role are no matter of order: the disallow wins either way.
+        it("a disallow beats an allow of the same schema in one role, in either order", async () => {
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__system__users", ["create"]));
+            const allow = ContentGenerator.users.permission("Content__system__users", ["create"]);
+            const disallow = ContentGenerator.users.permission("Content__system__users", ["create"], {type: "disallow"});
+
+            for (const entries of [[allow, disallow], [disallow, allow]]) {
+                const checker = new PermissionChecker(permission, [test.createRole(ContentGenerator.users.role(entries))]);
+                expect([checker.hasAccess() === true, checker.hasAccessStrict({_hid: "x"})]).toEqual([false, false]);
+            }
+        });
         it("no permission", async () => {
             const role = test.createRole(
                 ContentGenerator.users.role([]),
@@ -898,6 +911,16 @@ describe("PermissionChecker tests", () => {
             expect(new PermissionChecker(flagCheck(["create"]), [role]).hasAccess()).toBeTruthy();
             expect(new PermissionChecker(specialShapeCheck, [role]).hasAccess()).toBeTruthy();
             expect(new PermissionChecker(ps.schema.build(ContentGenerator.users.permission("Special__content", ["create"])), [role]).hasAccess()).toBeFalsy();
+        });
+
+        it("a disallowed flag stays denied when the role allows it as well, in either order", async () => {
+            const allow = ContentGenerator.users.permission("Special", ["create"], {fields: ["content", "createdFields"]});
+            const disallow = ContentGenerator.users.permission("Special", ["create"], {type: "disallow", fields: ["content", "createdFields"]});
+
+            for (const entries of [[allow, disallow], [disallow, allow]]) {
+                const checker = new PermissionChecker(flagCheck(["create"]), [test.createRole(ContentGenerator.users.role(entries))]);
+                expect([checker.hasAccess() === true, checker.hasAccessStrict({_hid: "x"})]).toEqual([false, false]);
+            }
         });
 
         it("a denied flag denies the flag and opens nothing else", async () => {

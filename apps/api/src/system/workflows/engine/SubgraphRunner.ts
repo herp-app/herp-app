@@ -47,7 +47,7 @@ interface ISubgraph {
  * loop uses, restricted to the children and their sibling edges. One
  * runIteration call = one loop pass against the given child context scope.
  *
- * Contracts (loop containers, plan decision 3):
+ * Contracts:
  *   - Child runs are appended to the job trace via recordRun with their REAL
  *     node id plus structured `containerId`/`iteration` fields — the main
  *     scheduler ignores runs carrying a containerId, so child runs never

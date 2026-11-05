@@ -9,6 +9,10 @@ import { getBundleName, getHid } from '../../../../utils/helper';
 import { ScopedSectionActions } from '../../../../ui/section/ScopedSectionActions';
 
 /**
+ * @file Live preview of the edited view in the view designer.
+ */
+
+/**
  * Live-preview wrapper around the runtime `<View>`. Mounts a scoped
  * `ViewProvider` so it fetches its own data without leaking into the
  * outer page-navigation scope.
@@ -23,8 +27,8 @@ import { ScopedSectionActions } from '../../../../ui/section/ScopedSectionAction
  * the **designer's** `SectionHeader` — so the preview's action buttons
  * would land next to the Save button instead of above the preview
  * table. We override the context with a locally-managed element so the
- * actions stay inside the preview area. Same architectural fix the
- * BUG_BACKLOG calls out for embedded views in Dashboards / Displays.
+ * actions stay inside the preview area. Embedded views in dashboards and
+ * displays use the same fix (`ScopedSectionActions`).
  */
 export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewLimit?: number }) {
     // The designer keeps `actions` / `rowActions` / `itemActions` as

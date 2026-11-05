@@ -1,4 +1,5 @@
 import type { IMenu, IValues } from "herp-types";
+import { parseContentHid } from "herp-types";
 import { useContext } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { tabAtom, useActiveTab, useTabById, useTabId, runWillNavigateHooks } from "./TabContext";
@@ -9,7 +10,7 @@ import { personaAtom } from "../AppContext";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { queryClient } from "../../Initializer";
 import { getHid } from "../../utils/helper";
-import { contentEntityRef, fetchContentEntity, resolveDefaultDisplayHid } from "../../utils/resolveDefaultDisplayHid";
+import { fetchContentEntity, resolveDefaultDisplayHid } from "../../utils/resolveDefaultDisplayHid";
 import type { ContentNavigationOptions } from "../navigation/ContentNavigationContext";
 import { ContentNavigationContext } from "../navigation/ContentNavigationContext";
 
@@ -204,9 +205,10 @@ export default function useTabNavigate() {
             await contentNavigationOverride(contentId, opts);
             return;
         }
-        const ref = contentEntityRef(contentId);
+        // String() makes an id that is no string give no ref instead of an error.
+        const ref = parseContentHid(String(contentId));
         if (!ref) return;
-        const { bundle, entityName } = ref;
+        const { bundle, entity: entityName } = ref;
 
         // A failed entity load falls through to the display-less no-op.
         const entity = await fetchContentEntity(contentId, queryClient);

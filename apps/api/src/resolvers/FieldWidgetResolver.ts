@@ -16,11 +16,15 @@ import AppService from "../system/apps/AppService.js";
 import { appSafeName } from "herp-types/utils";
 import type { IFieldWidgetTypeRecord, IFieldWidgetTypeResolvedSource } from "herp-types";
 import type FieldWidgetType from "../system/fieldWidgets/FieldWidgetType.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
 /**
  * @file Resolver of field widgets and their types: lists, reads, creates, updates and deletes
- * widgets and serves the widget types (app-provided sources resolved), behind the field widget
- * permissions; what a user reads, its `_label` included, goes through the user's read mask.
+ * widgets behind the FieldWidget permissions (a system-only widget type is refused outside system
+ * code), and serves the widget types with their effective configuration schema and, for app-provided
+ * ones, their source. What a user reads, its `_label` included, goes through the user's read mask.
+ * An update hands a description the designer cleared on to FieldWidgetService as null, so the yml
+ * loses it.
  */
 
 /**
@@ -216,9 +220,12 @@ class FieldWidgetResolver {
         
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fieldWidgets)
         const fieldWidgetUpdateData = schemaUpdate.build(toUpdateWithPermission as IFieldWidget, loadedFieldWidget.values);
+        // The build drops a description the designer cleared, and the service's build would take the
+        // stored one back: it travels on as null, so the yml loses it.
+        const cleared = ConfigTypeRegistry.getInstance().clearedValues("fieldWidget", toUpdateWithPermission);
 
         // perform the update and getting the complete data without handling permission back
-        const fieldWidgetToReturn = await FieldWidgetService.getInstance().updateFieldWidget(id, fieldWidgetUpdateData.values as IFieldWidget, source);
+        const fieldWidgetToReturn = await FieldWidgetService.getInstance().updateFieldWidget(id, { ...fieldWidgetUpdateData.values, ...cleared } as IFieldWidget, source);
 
         const populatedFieldWidget = await populateByLevel({data: fieldWidgetToReturn, maxLevel: 1, exclude: [["bundle"]]});
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldWidget); 

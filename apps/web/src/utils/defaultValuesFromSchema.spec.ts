@@ -1,4 +1,5 @@
 import type { IField, ISchema } from "herp-types";
+import { fieldTypeOf, toHid } from "herp-types";
 import defaultValuesFromSchema from "./defaultValuesFromSchema";
 
 /**
@@ -9,7 +10,7 @@ import defaultValuesFromSchema from "./defaultValuesFromSchema";
  */
 
 const makeField = (fieldType: string, extra: Partial<IField> = {}): IField => ({
-    _hid: `Field__${fieldType}.000000000000000000000000`,
+    _hid: toHid(fieldTypeOf(fieldType), "000000000000000000000000"),
     type: "field",
     bundle: "Bundle.000000000000000000000000",
     name: "stub",

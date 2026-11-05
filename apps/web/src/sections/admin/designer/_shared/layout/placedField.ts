@@ -4,6 +4,11 @@ import type { IPlacedElement } from './ElementPlacer';
 import { getHid } from '../../../../../utils/helper';
 
 /**
+ * @file The designer's placement record (`PlacedField`) and helpers that read
+ * its target hid, build placement elements and rotate their references.
+ */
+
+/**
  * Designer-side placement record. Mirrors `ILayoutSlotMapping` on the wire:
  * `element` carries the Block-shape variant, `widget` the per-placement
  * override. `fieldName` is a designer-only convenience (used by
@@ -23,15 +28,14 @@ export interface PlacedField extends IPlacedElement {
      *  cross-entity reuse (advanced-mode drag of a field that belongs to a
      *  different entity). Undefined for non-field variants. */
     fieldName?: string;
-    /** Per-placement widget override (the surviving `slot.widget` mechanism
-     *  after the `for` removal — see `notes/WIDGET_OVERRIDES_MIGRATION.md`).
+    /** Per-placement widget override (`slot.widget` on the wire).
      *  Only meaningful when `element.field` is set. */
     widget?: string;
     /** Per-placement field-design (box) override. Identical to
      *  `slot.fieldDesign` on the wire; only meaningful for field placements. */
     fieldDesign?: FieldDesignMode;
     /** Per-placement inline visibility condition. Identical to
-     *  `slot.condition` on the wire (see notes/LAYOUT_CONDITIONS_PLAN.md). */
+     *  `slot.condition` on the wire. */
     condition?: ILayoutCondition;
 }
 
@@ -40,15 +44,6 @@ export interface EmbeddedLayout {
     name: string;
     label: string;
     bundle: string;
-}
-
-/** Embedded-layout hid prefix from the backend (`LayoutEmbedded.<id>`). Used
- *  by palette consumers and a handful of legacy sites; the placer state itself
- *  no longer relies on it for variant dispatch. */
-export const EMBEDDED_HID_PREFIX = 'LayoutEmbedded.';
-
-export function isEmbeddedHid(hid: string | undefined): boolean {
-    return !!hid && hid.startsWith(EMBEDDED_HID_PREFIX);
 }
 
 // ── Variant accessors ────────────────────────────────────────────────────

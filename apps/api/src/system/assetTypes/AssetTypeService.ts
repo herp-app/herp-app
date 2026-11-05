@@ -14,6 +14,15 @@ import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
 
 /**
+ * @file The asset type registry (`*.assetType.yml`, beside the system Image and Document types):
+ * boots and reloads the documents, answers them by hid and filter, and writes a create, an update or
+ * a remove as an `ensureAssetType` / `removeAssetType` migration through its own params builder
+ * (assetType.configType.ts says why it stays hand-written). An update sends the description as null
+ * when the build dropped one the asset type held, so a description cleared in the designer leaves
+ * the yml.
+ */
+
+/**
  * Registry of AssetType configurations (see AssetType.ts). Same lifecycle as
  * the other config services: loaded from yml at bootstrap, written back only
  * through MigrationService (`ensureAssetType` / `removeAssetType`).
@@ -80,14 +89,15 @@ class AssetTypeService {
         return bundle.name;
     }
 
-    private _migrationParams(values: IAssetType, bundleName: string): IMigrationOperationParams {
+    /** @param previous the values before, on an update: a description the build dropped as cleared travels as null, so the yml loses it. */
+    private _migrationParams(values: IAssetType, bundleName: string, previous?: IAssetType): IMigrationOperationParams {
         return {
             _hid: values._hid.toString(),
             name: values.name,
             bundle: bundleName,
             bundleHid: values.bundle.toString(),
             label: values.label,
-            description: values.description,
+            description: values.description === undefined && previous?.description !== undefined ? null : values.description,
             allowed: values.allowed,
             fields: values.fields,
             viewer: values.viewer,
@@ -130,9 +140,10 @@ class AssetTypeService {
             throw new Error(`The AssetType ${assetTypeConfiguration.name} with the id ${id} does not exist.`);
         }
 
+        const previous = this._assetTypes[existingIndex].values;
         this._assetTypes[existingIndex] = this._assetTypes[existingIndex].schema.build(
             assetTypeConfiguration,
-            this._assetTypes[existingIndex].values,
+            previous,
         );
         const values = this._assetTypes[existingIndex].values;
         const bundleName = this._getBundleName(values.bundle.toString());
@@ -140,7 +151,7 @@ class AssetTypeService {
             bundleName,
             source,
             `Update asset type ${values.name}`,
-            [{ action: 'ensureAssetType', params: this._migrationParams(values, bundleName) }],
+            [{ action: 'ensureAssetType', params: this._migrationParams(values, bundleName, previous) }],
         );
         return this._assetTypes[existingIndex];
     }

@@ -2,11 +2,14 @@ import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
 import type { IAppMigration } from "./IMigration.js";
 import type { IParsedAppRelease, IAppRelease } from "./IAppRelease.js";
 import type { IAppManifest } from "./IAppManifest.js";
+import type { IAppSettingsSchema } from "./IAppSettings.js";
 import type { IConfigChange } from "./IConfigChange.js";
 
 /**
- * @file The app contracts shared by the core and the app SDK: workflow node endpoints and their
- * request/response wire shape, the app record, installation and review data, tasks and health.
+ * @file The app contracts shared by the core and the app SDK. It holds the app record and what
+ * travels with an app: its registration, endpoints (tasks and workflow nodes with their
+ * request/response wire shape), published ports, icon, installation data, the review the core
+ * answers with, and health.
  */
 
 /** The `node` declaration of an app endpoint (AppSchema):
@@ -178,6 +181,12 @@ export interface IApp extends IValues {
     containerId?: string;
     /** Last observed container lifecycle state (managed only). */
     containerStatus?: string;
+    /**
+     * The settings this app declares: the schema only, the values are kept in the app's settings
+     * document. Written by the core from the package's manifest at install, update and redeploy,
+     * and replaced as a whole.
+     */
+    settingsSchema?: IAppSettingsSchema;
     endpoints?: {
         task?: IAppTask;
         node?: IAppNodeEndpoint;

@@ -1,5 +1,6 @@
 import type { IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldHid as IFieldHidBase, Hid } from "herp-types";
+import { fieldTypeOf } from "herp-types";
 import type { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import Joi from "joi";
 import { hidType, parseContentType } from "herp-types";
@@ -10,18 +11,17 @@ import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
 
-
 /**
- * @file The `hid` field: a record's identity (`_hid`, `<type>.<24 hex>`), generated on a create that
- * brings none and protected on an update. The `_hid` a content schema mints its records' ids with
- * (`recordIdentity`) names the record's own type on every write: a content record is stored in the
- * collection of its type under the hex of its hid, so a hid of another type would make it claim a
- * type it is not stored as — and a populated record is judged by the type its hid names
- * (PermissionChecker). A create, an update without a stored hid and a build without a mode refuse
- * one with a ValidationError; an update writes the record at its address (its type, its stored
- * hex), also one stored under another type before; a read takes what is stored. Every other hid is
- * taken as it comes: a filter's condition on `_hid`, a nested document's or a list item's own id,
- * and a configuration's, which is found by its hid in its registry (its hid is its address).
+ * @file The hid field type. Its value is the identifier of a record (`_hid`, `<type>.<24 hex>`). It
+ * is made on creation when none is given, and an update keeps it. The `_hid` a content schema mints
+ * its records' ids with (`recordIdentity`) names the record's own type on every write: a content
+ * record is stored in the collection of its type under the hex of its hid, so a hid of another type
+ * would make it claim a type it is not stored as — and a populated record is judged by the type its
+ * hid names (PermissionChecker). A create, an update without a stored hid and a build without a mode
+ * refuse one with a ValidationError; an update writes the record at its address (its type, its
+ * stored hex), also one stored under another type before; a read takes what is stored. Every other
+ * hid is taken as it comes: a filter's condition on `_hid`, a nested document's or a list item's own
+ * id, and a configuration's, which is found by its hid in its registry (its hid is its address).
  */
 
 export interface IFieldHid extends OverrideKeys<MakeHidOptional<IFieldHidBase>, {
@@ -70,7 +70,7 @@ export default class FieldHid extends Field {
         idType: Joi.string().required(),
     }).id('FieldHid');
 
-    static schema = new SchemaStarter("Field__" + FieldHid.fieldType, FieldHid.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldHid.fieldType), FieldHid.schemaRaw);
 
 
     /**
@@ -88,6 +88,11 @@ export default class FieldHid extends Field {
         this._identifiesContent = options.recordIdentity === true && parseContentType(field.idType) !== undefined;
     }
 
+
+    /** A required hid is generated when missing, never filled from a default. */
+    public get generatesValue(): boolean {
+        return true;
+    }
 
     /**
      * Validates and returns the new hid. This field is auto protected and generate a new hid on creation without values.

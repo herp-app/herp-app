@@ -2,7 +2,7 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { IField } from "../fields/Field.js";
 import type { FieldPath } from "../schemas/ISchema.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
-import { hidType } from "herp-types";
+import { CONTENT_TYPE_ROOT, hidType, typeFamilyOf } from "herp-types";
 import SchemaService from "../schemas/SchemaService.js";
 import { expandPath, holdsRecord, isWalkable, MAX_VALUE_DEPTH, withoutPaths } from "./valuePaths.js";
 import _ from "lodash";
@@ -240,7 +240,7 @@ function beyondDepthDropped(value: Record<string, unknown> | unknown[], walk: IW
 function walkFor(onlyGenerated: boolean, schema: SchemaBase | undefined, values: unknown): IWalk {
     const own = isWalkable(values) && !Array.isArray(values) && values._hid !== undefined && values._hid !== null ? String(values._hid) : "";
     const type = schema?.name ?? (hidType(own) || own);
-    return { out: [], onlyGenerated, schemas: new Map(), path: [], failClosed: type.startsWith("Content__") };
+    return { out: [], onlyGenerated, schemas: new Map(), path: [], failClosed: typeFamilyOf(type) === CONTENT_TYPE_ROOT };
 }
 
 /**

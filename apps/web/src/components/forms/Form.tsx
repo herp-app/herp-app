@@ -1,6 +1,7 @@
 import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
 import type { FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LayoutField } from "herp-types"
+import { isHidOfType } from "herp-types"
 import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
 import React, { useEffect, useMemo } from "react"
 import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext"
@@ -87,7 +88,7 @@ export default function Form(props: Props) {
     // (publishContext + a `Form.` hid); synthetic settings sub-forms are skipped.
     // The config is already in the react-query cache from the caller → no fetch.
     const formHid = getHid(hid);
-    const isContentForm = publishContext !== false && formHid.startsWith('Form.');
+    const isContentForm = publishContext !== false && isHidOfType(formHid, 'Form');
     const { data: formConfig } = useConfiguration<IForm>(isContentForm ? '/forms/' + formHid : undefined);
 
     // Schema-derived defaults may carry expressions — e.g. an assortment field

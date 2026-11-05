@@ -4,19 +4,20 @@ import TestSetup from '../../../../test/TestSetup.js';
 import Content from '../../content/Content.js';
 import ContentSchema from '../../content/ContentSchema.js';
 import ContentService from '../../content/ContentService.js';
-import HerpId, { generateNewId } from '../../utils/idProvider/IdProvider.js';
+import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import type { IValues } from '../BaseCollection.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldReferenceMultiple, { type IFieldReferenceMultiple } from './FieldReferenceMultiple.js';
 import Resolver from '../../resolver/Resolver.js';
+import { hidHex, hidType } from 'herp-types';
 
 /**
- * @file Unit tests of FieldReferenceMultiple: hids, HerpIds, populated records and the legacy
- * `{_type, _objectId, _document}` shape, the allowed reference types, defaults, protection and
- * forbidden fields, and the Resolver priming of a populated value: only a build that asks for it
- * (`primeResolver`, server code building a record it loaded itself) stages a populated record or a
- * `_document`, and only once the type is allowed and the record is the one the value names; what a
- * request carries is never staged.
+ * @file Unit tests of FieldReferenceMultiple. They cover hid strings, hid objects, populated records
+ * and the legacy `{_type, _objectId, _document}` shape as values, the allowed reference types,
+ * optional, default, protected and forbidden values, and the population of the referenced records.
+ * A populated record or a `_document` goes into the Resolver cache only for a build that asks for it
+ * (`primeResolver`: server code building a record it loaded itself), only when the type is allowed
+ * and only when the record is the one the value names. What a request carries never goes there.
  */
 
 describe('FieldReferenceMultiple Tests', () => {
@@ -257,8 +258,8 @@ describe('FieldReferenceMultiple Tests', () => {
         it("should take object format unpopulated", async () => {
             const field = new FieldReferenceMultiple(fieldConfigurationContent);
             const value = field.validate({validationMode: ValidationMode.create}, {
-                _objectId: new HerpId(task._hid as string).toHexString(),
-                _type: new HerpId(task._hid as string).getType(),
+                _objectId: hidHex(task._hid as string),
+                _type: hidType(task._hid as string),
             });
 
             expect(typeof value).toBe("string");
@@ -271,8 +272,8 @@ describe('FieldReferenceMultiple Tests', () => {
             const field = new FieldReferenceMultiple(fieldConfigurationContent);
             // The shape the database returns a populated value in, built by server code that loaded it.
             const value = field.validate({validationMode: ValidationMode.saveLoad, primeResolver: true}, {
-                _objectId: new HerpId(task._hid as string).toHexString(),
-                _type: new HerpId(task._hid as string).getType(),
+                _objectId: hidHex(task._hid as string),
+                _type: hidType(task._hid as string),
                 _document: task,
             });
 
@@ -290,7 +291,7 @@ describe('FieldReferenceMultiple Tests', () => {
             const forged = {...task, title: "Forged"};
             const shapes: Array<unknown> = [
                 forged,
-                { _type: new HerpId(task._hid as string).getType(), _objectId: new HerpId(task._hid as string).toHexString(), _document: forged },
+                { _type: hidType(task._hid as string), _objectId: hidHex(task._hid as string), _document: forged },
             ];
             for (const shape of shapes) {
                 Resolver.clearCache();

@@ -23,7 +23,12 @@ import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
 import LayoutBadge from '../../../../../components/layout/LayoutBadge';
 import LayoutMessage from '../../../../../components/layout/LayoutMessage';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getHid, isValidHid } from '../../../../../utils/helper';
+import { getHid, isHidOrTempId } from '../../../../../utils/helper';
+
+/**
+ * @file The standalone slot elements of the designers (text, display, view, timeline and more). It
+ * holds their palette, their canvas previews, their empty blocks and their settings panels.
+ */
 
 /**
  * Single source of truth for the "standalone" slot-element variants — the ones a
@@ -177,7 +182,7 @@ function ElementCanvasCard({ Icon, label, kind }: { Icon: SvgIconComponent; labe
  *  the designer has no parent record). Resolves the timeline's label for clarity. */
 function TimelineCanvasPreview({ reference }: { reference: ITimeline['_hid'] }) {
     const hid = getHid(reference);
-    const { data: timeline } = useConfiguration<ITimeline>(isValidHid(hid) ? `/timelines/${hid}` : undefined);
+    const { data: timeline } = useConfiguration<ITimeline>(isHidOrTempId(hid) ? `/timelines/${hid}` : undefined);
     return (
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.5 }}>
             <TimelineIcon sx={{ fontSize: 18, color: 'info.main' }} />

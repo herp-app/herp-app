@@ -1,10 +1,15 @@
 import TestSetup from "../../../../test/TestSetup.js";
 import App, { type IApp } from "./App.js";
 import AppSchema from "./AppSchema.js";
+import AppInstanceSchema, { AppInstance } from "./AppInstanceSchema.js";
+import { APP_INSTANCE_FIELDS, splitAppRecord } from "./appInstance.js";
 
 /**
- * @file The app record's schema: what a record may hold and how it builds — the container ledger,
- * the icon asset, and the operator's optional grant to act as the user.
+ * @file Specs for AppSchema — what an app record builds to, the installation-local fields optional,
+ * the container ledger, the icon asset and the operator's optional grant to act as the user — and
+ * for AppInstanceSchema: the instance document's fields are the record's installation fields as
+ * AppSchema defines them, under the record's identifiers, its app and its derived hid, which the
+ * schema never generates.
  */
 
 describe("AppSchema Tests", () => {
@@ -145,4 +150,78 @@ describe("AppSchema Tests", () => {
         }).toThrow();
     });
 
+});
+
+
+describe("AppInstanceSchema", () => {
+
+    /** A field definition without the hids an inline field (and each of its sub-fields) gets anew per schema instance. */
+    function withoutHids(definition: unknown): unknown {
+        if (Array.isArray(definition)) {
+            return definition.map(withoutHids);
+        }
+        if (definition && typeof definition === "object") {
+            return Object.fromEntries(Object.entries(definition).filter(([key]) => key !== "_hid").map(([key, value]) => [key, withoutHids(value)]));
+        }
+        return definition;
+    }
+
+    const test = new TestSetup();
+    const record: IApp = {
+        _hid: "App.6ae0c02db369e2a6951eec0b",
+        label: "Managed",
+        name: "managed.herp.app",
+        type: "app",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        host: "managed-herp-app",
+        port: 6100,
+        version: "1.0",
+        managed: true,
+        alias: "managed-herp-app",
+        image: "registry.his/managed:1.0",
+        containerId: "c1",
+        containerStatus: "running",
+        publishedPorts: [{ container: 8080, host: 18080 }],
+    };
+
+    beforeAll(async () => {
+        await test.beforeAll();
+    });
+
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+
+    it("takes the installation fields over from AppSchema, under the identifiers, the app and the hid", () => {
+        const schema = new AppInstanceSchema();
+        const appSchema = new AppSchema();
+
+        expect(schema.name).toBe("AppInstance");
+        expect(Object.keys(schema.fields)).toEqual(["_hid", "type", "bundle", "name", "app", ...APP_INSTANCE_FIELDS, "deleted"]);
+        for (const key of APP_INSTANCE_FIELDS) {
+            expect([key, withoutHids(schema.fields[key].getDefinition())]).toEqual([key, withoutHids(appSchema.fields[key].getDefinition())]);
+        }
+        expect(schema.fields.app.getDefinition()).toMatchObject({ fieldType: "reference", reference: { type: "App" } });
+        expect(schema.fields._hid.optional).toBe(true);
+    });
+
+    it("builds the instance a split writes, exactly", () => {
+        const { instance } = splitAppRecord(record);
+        const built = new AppInstanceSchema().build(instance);
+
+        expect(built).toBeInstanceOf(AppInstance);
+        expect(built.values).toStrictEqual(instance);
+        expect(built.values._hid).toBe("AppInstance.676f6129a621895a03d3ae33");
+    });
+
+    it("never generates a hid, and needs its app", () => {
+        const { _hid, ...withoutHid } = splitAppRecord(record).instance;
+        expect(_hid).toBeDefined();
+        expect(new AppInstanceSchema().build(withoutHid).values._hid).toBeUndefined();
+
+        const { app, ...withoutApp } = withoutHid;
+        expect(app).toBe(record._hid);
+        expect(() => new AppInstanceSchema().build(withoutApp)).toThrow();
+    });
 });

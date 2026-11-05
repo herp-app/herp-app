@@ -87,7 +87,7 @@ class ReclaimThenFailNode extends WorkflowNodeType {
 }
 
 /**
- * Phase-6 milestone: loop containers (ForEach/While subgraphs), best-effort
+ * End to end: loop containers (ForEach/While subgraphs), best-effort
  * compensation (failed → compensated) and job/trigger-state retention.
  */
 describe("Loop containers, compensation and retention e2e", () => {

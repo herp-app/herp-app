@@ -2,7 +2,7 @@ import type { IValues } from "../BaseCollection.js";
 import type { ISchema as ISchemaInternal, IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldMeasure as IFieldMeasureBase, IMeasureValue, Hid } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
-import { MEASURE_DIMENSIONS } from "herp-types";
+import { MEASURE_DIMENSIONS, fieldTypeOf } from "herp-types";
 import Joi from "joi";
 import FieldComposite from "../FieldComposite.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
@@ -10,6 +10,8 @@ import ValidationError from "../../schemas/ValidationError.js";
 import Field from "../Field.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 import { getListServiceInstance } from "../../lists/listServiceAccessor.js";
+
+/** @file The measure field type: an amount with its unit, plus a derived base amount for filters and sorts. */
 
 export interface IFieldMeasure extends OverrideKeys<IFieldMeasureBase, {
     bundle: string | Hid<"Bundle">;
@@ -32,7 +34,7 @@ interface IUnitMeta {
  * (amount × the unit's factor to the dimension's base unit; amount when the
  * unit has no factor) — filters, sorts and aggregations target it so values
  * in different units compare correctly. No dimensional algebra, no currency
- * conversion (see notes/FIELD_TYPES_PLAN.md).
+ * conversion.
  */
 export default class FieldMeasure extends FieldComposite {
 
@@ -62,7 +64,7 @@ export default class FieldMeasure extends FieldComposite {
         }).required(),
     }).id("FieldMeasure");
 
-    static schema = new SchemaStarter("Field__" + FieldMeasure.fieldType, FieldMeasure.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldMeasure.fieldType), FieldMeasure.schemaRaw);
 
     constructor(field: IFieldMeasure) {
         super(field, FieldMeasure.schema);

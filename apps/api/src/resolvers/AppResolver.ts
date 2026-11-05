@@ -1,6 +1,9 @@
 import type { IApp } from '../system/apps/model/App.js';
+import type App from '../system/apps/model/App.js';
 import LabelService from "../system/labels/LabelService.js";
-import type { IAppPublishedPort } from 'herp-types';
+import type { IAppOwnSettings, IAppPublishedPort, IAppSettingsUpdate } from 'herp-types';
+import type { IAppSettingsViewData } from '../system/apps/settings/AppSettingsService.js';
+import type { RequestCredential } from '../system/user/UserService.js';
 import type { ISchema } from '../system/schemas/ISchema.js';
 import type { IListResponse, IListSort } from '../system/utils/query/IQuery.js';
 import type { IFilter } from '../system/filters/Filter.js';
@@ -15,11 +18,16 @@ import SchemaService from '../system/schemas/SchemaService.js';
 import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser.js';
 import type { AppInstallDocument } from '../system/apps/model/AppInstallDocument.js';
 import AppInstallDocumentService from '../system/apps/model/AppInstallDocument.js';
+import PermissionError from '../system/permissions/PermissionError.js';
+import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
+import UserService from '../system/user/UserService.js';
 
 /**
- * @file Resolver of apps: lists and reads installed apps, and registers, installs, updates,
- * starts, stops, redeploys and removes them, behind the app permissions; what a user reads, its
- * `_label` included, goes through the user's read mask.
+ * @file Resolver of apps: lists and reads installed apps, registers, installs, updates and removes
+ * them, and steers their managed containers, ports and tasks, behind the app permissions. What a
+ * user reads, its `_label` included, goes through the user's read mask. Administrators read and
+ * save the app settings (`getSettings`/`setSettings`, a hard administrator check), and an app reads
+ * its own settings (`getOwnSettings`, an identity check on its own api key). Routes only call these.
  */
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -42,6 +50,28 @@ const permissionTasks = PermissionService.getInstance().createPermission({
     schema: `App`,
     actions: ['task'],
 });
+
+/**
+ * What a refusal to touch app settings names. Deliberately never registered: settings are for
+ * administrators only — a hard check of the administrator grant, not a permission a role editor
+ * could hand out.
+ */
+const permissionSettings = PermissionService.getInstance().createPermission({
+    label: 'Manage the settings of an app (administrators only)',
+    type: "allow",
+    schema: `App`,
+    actions: ['settings'],
+});
+
+/** Why a request was refused as not coming from an installed app itself — the route maps each to a status. */
+export type OwnSettingsRefusal =
+    /** Not an api key — a person's session, however privileged, is not the app. */
+    | 'credential'
+    /** The key does not belong to an app's own user. */
+    | 'identity'
+    /** The app is not installed — its key should not even exist any more. */
+    | 'notInstalled';
+
 
 /**
  * Service singleton to work with apps
@@ -130,12 +160,24 @@ class AppResolver {
      * register a new app in the system with permission check
      *
      * @param {IApp} appConfiguration
-     * @param {User} user
+     * @param {User} signedBy the user whose api key signed the registration, if a valid one did
      * @memberof AppResolver
      */
-    public async registerApp(appConfiguration: IApp, user: User) {
-        const registeredApp = await AppService.getInstance().registerApp(appConfiguration);
-        return registeredApp.cloneValues();
+    public async registerApp(appConfiguration: IApp, signedBy?: User): Promise<Pick<IApp, '_hid' | 'type' | 'name' | 'bundle' | 'label' | 'version' | 'installed'>> {
+        const registeredApp = await AppService.getInstance().registerApp(appConfiguration, signedBy?.email);
+        // The answer goes to whoever called — the route takes no credentials. So it says which
+        // record the registration landed on, and nothing of what the core or the operator keep
+        // there: no host, image or consent. (The SDK reads none of the answer.)
+        const values = registeredApp.values;
+        return {
+            _hid: values._hid,
+            type: values.type,
+            name: values.name,
+            bundle: values.bundle,
+            label: values.label,
+            version: values.version,
+            installed: Boolean(values.installed),
+        };
     }
 
     /**
@@ -493,6 +535,87 @@ class AppResolver {
         return await AppService.getInstance().startTask(id, taskName);
     }
     
+
+    /**
+     * An app's settings as the admin form reads them: the schema to render (widgets populated) and
+     * the values to start from — the stored ones as stored, with the path and rule they break, when
+     * they do not fit the schema. Administrators only.
+     */
+    public async getSettings(id: string, user: User): Promise<IAppSettingsViewData> {
+        await this._assertAdministrator(user);
+        this._requireApp(id);
+        return AppService.getInstance().getSettings(id);
+    }
+
+    /** Save an app's settings — the whole document; the last write wins. Administrators only. */
+    public async setSettings(id: string, update: IAppSettingsUpdate, user: User): Promise<IAppSettingsViewData> {
+        await this._assertAdministrator(user);
+        this._requireApp(id);
+        return AppService.getInstance().setSettings(id, update);
+    }
+
+    /**
+     * What an app reads about its own settings — and only its own. The caller is checked by
+     * {@link appOfCaller}.
+     */
+    public async getOwnSettings(user: User | undefined, credential: RequestCredential | undefined): Promise<IAppOwnSettings | { refused: OwnSettingsRefusal }> {
+        const caller = await this.appOfCaller(user, credential);
+        if ('refused' in caller) {
+            return caller;
+        }
+        return AppService.getInstance().getOwnSettings(caller.app);
+    }
+
+    /**
+     * The installed app a request comes from, for what only the app itself may read (its settings,
+     * the secrets of its records).
+     *
+     * No role permission is involved: this is an identity check. The caller has to be an app's
+     * own user — the one user under `<name>@herp.app`, user type `app`, exactly as the installation
+     * created and looks it up — authenticated by that user's api key, and the app has to be
+     * installed. Anyone allowed to create users could create another app-typed user under that
+     * address (or the same one in other letters) and mint it a key; that user is not the app. A
+     * person's session never qualifies, an administrator's neither. Refusals come back as a reason
+     * for the route to map, never as an exception.
+     */
+    public async appOfCaller(user: User | undefined, credential: RequestCredential | undefined): Promise<{ app: App } | { refused: OwnSettingsRefusal }> {
+        if (credential?.kind !== 'apiKey') {
+            return { refused: 'credential' };
+        }
+        const userTypes = user?.values.userType;
+        if (!user || !Array.isArray(userTypes) || !userTypes.includes('app')) {
+            return { refused: 'identity' };
+        }
+        const app = AppService.getInstance().findAppOfUserEmail(String(user.email ?? ''));
+        if (!app) {
+            return { refused: 'identity' };
+        }
+        // The app's user is the one the installation's exact lookup finds — none when the address
+        // is held twice, which the installation refuses too.
+        const appUser = await UserService.getInstance().getUserByEmail(`${app.name}@herp.app`).catch(() => undefined);
+        if (!appUser || appUser._hid.toString() !== user._hid.toString()) {
+            return { refused: 'identity' };
+        }
+        if (!app.values.installed) {
+            return { refused: 'notInstalled' };
+        }
+        return { app };
+    }
+
+    /** Administrators only — the administrator grant itself, not a permission any role could carry. */
+    private async _assertAdministrator(user: User): Promise<void> {
+        const roles = await user.getRoles();
+        if (!PermissionService.getInstance().isAdministrator(roles)) {
+            throw new PermissionError(permissionSettings);
+        }
+    }
+
+    /** An unknown app is a 404, not a failed operation. */
+    private _requireApp(id: string): void {
+        if (!AppService.getInstance().getAppById(id)) {
+            throw new NotFoundError({ message: `There is no app ${id}.` });
+        }
+    }
 
     /**
      * Returns the schema of an app

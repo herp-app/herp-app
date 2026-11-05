@@ -9,6 +9,7 @@ import type Content from '../content/Content.js';
 import type ContentSchema from '../content/ContentSchema.js';
 import type { IRole } from '../user/Role.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
+import { contentTypeOf } from 'herp-types';
 import Resolver from './Resolver.js';
 
 /**
@@ -53,7 +54,7 @@ describe('Resolver: reads in flight', () => {
 
     const roleSchema = (): ContentSchema => ContentService.getInstance().getContentSchemaByName('system', 'roles');
     const recordSchema = (): ContentSchema => ContentService.getInstance().getContentSchemaByName(bundle.name, entity.name);
-    const recordHid = (): string => new HerpId(`Content__${bundle.name}__${entity.name}`).toString();
+    const recordHid = (): string => new HerpId(contentTypeOf(bundle.name, entity.name)).toString();
     const author = new HerpId('Content__system__users').toString();
     /** A complete record: staged and primed values only count when they would pass a read. */
     const record = (hid: string, title: string): IValues => ({

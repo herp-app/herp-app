@@ -5,9 +5,14 @@ import EditOutlined from "@mui/icons-material/EditOutlined";
 import AddCircleOutline from "@mui/icons-material/AddCircleOutline";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
 import useConfiguration from "../../utils/useConfiguration";
-import { isValidHid } from "../../utils/helper";
+import { isHidOrTempId } from "../../utils/helper";
 import ToggleableDate from "../dates/ToggleableDate";
 import UserAvatar from "../user/UserAvatar";
+
+/**
+ * @file Small parts that the timeline rows share. These are the relative time, the action icon and
+ * verb, the rail marker and the avatar and name of a user.
+ */
 
 /** Relative timestamp ("5 minutes ago") with the exact date/time on hover — the
  *  same ToggleableDate the date display widget renders, so phrasing and hover
@@ -54,7 +59,7 @@ export function RailMarker({ children }: { children: ReactNode }) {
 
 /** User avatar by hid (react-query caches; entries by the same author share the fetch). */
 export function UserAvatarById({ hid, size }: { hid: string; size: number }) {
-    const { data: user } = useConfiguration<IValues>(isValidHid(hid) ? `/content/system/users/${hid}` : undefined);
+    const { data: user } = useConfiguration<IValues>(isHidOrTempId(hid) ? `/content/system/users/${hid}` : undefined);
     const initial = ((user?.realName as string) || (user?.username as string) || hid || "?").charAt(0).toUpperCase();
     return user?.realName
         ? <UserAvatar user={user as unknown as IUser} sx={{ width: size, height: size, fontSize: size / 2 }} />
@@ -63,7 +68,7 @@ export function UserAvatarById({ hid, size }: { hid: string; size: number }) {
 
 /** User display name by hid. */
 export function UserNameById({ hid }: { hid: string }) {
-    const { data: user } = useConfiguration<IValues>(isValidHid(hid) ? `/content/system/users/${hid}` : undefined);
+    const { data: user } = useConfiguration<IValues>(isHidOrTempId(hid) ? `/content/system/users/${hid}` : undefined);
     const name = (user?.realName as string) || (user?.username as string) || hid;
     return <Typography variant="body2" sx={{ fontWeight: 500 }}>{name}</Typography>;
 }

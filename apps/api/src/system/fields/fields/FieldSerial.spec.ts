@@ -12,7 +12,8 @@ import type { ICounterDraw } from '../../counters/CounterService.js';
  * given id), never a hid-shaped value of another field or a backwards value, and reads every record
  * it reaches as the writer reads it (`readRecord`). On a record that already exists
  * (`existingRecord`), a serial whose path reaches what that read withholds stays missing: no number
- * is drawn, no fallback stands in, and the write is not refused for it.
+ * is drawn, no fallback stands in, and the write is not refused for it. A path never reads a
+ * credential (a sensitive field or a secret).
  */
 
 // Counter draws go through CounterService (lazily imported by counterDraws) — mocked so every
@@ -238,6 +239,8 @@ describe('FieldSerial Tests', () => {
             version: definition('version', 'string'),
             text: definition('text', 'string'),
             back: definition('back', 'referenceBackwards', { reference: { type: 'Content__masterdata__product', field: 'Field__reference.6aea5f6ab774621a45ad33aa', fieldKey: 'holder' } }),
+            pin: definition('pin', 'string', { sensitive: true }),
+            credentials: definition('credentials', 'document', { fields: { token: definition('token', 'secret') } }),
         };
         const recordFieldOf = (name: string): IField | undefined => RECORD_FIELDS[name];
         /** A product as ContentService loads it: its values and its schema, whose productType is a reference. */
@@ -316,6 +319,18 @@ describe('FieldSerial Tests', () => {
             const value = await generate(field, {});
 
             expect(value).toBe('XX-13');
+        });
+
+
+        it('never copies a credential: a sensitive field or a secret inside a document resolves to nothing', async () => {
+            await expect(generate(makeField('{{context(record:/pin)}}-{{index(productSku)}}'), { pin: '4711' }))
+                .rejects.toThrow(/record:\/pin/);
+            const nested = generate(makeField('{{context(record:/credentials.token.value)}}-{{index(productSku)}}'),
+                { credentials: { token: { $secret: 'set', value: 'PLAIN-XYZ' } } });
+            await expect(nested).rejects.toThrow(/record:\/credentials\.token\.value/);
+            await expect(nested).rejects.not.toThrow(/PLAIN-XYZ/);
+            // An authored fallback stands in, as for any value the record lacks.
+            expect(await generate(makeField('{{context(record:/pin;defaultValue:NONE)}}-{{index(productSku)}}'), { pin: '4711' })).toBe('NONE-13');
         });
 
 

@@ -17,7 +17,8 @@ import { useHistory, useHistoryFlags } from '../history/HistoryProvider';
 import { usePlacerRegistryRef } from './useDesignerDnd';
 
 /**
- * New-architecture ElementPlacer.
+ * @file The ElementPlacer. It places elements (fields, layout elements) into
+ * the slots of a layout.
  *
  * Mounts inside an outer `<LayoutDesignerProvider>` (e.g. via `<LayoutDesigner>`'s
  * `children` prop) and reads the layout root from there. Maintains its own
@@ -44,7 +45,7 @@ export interface IElementPlacerState<T extends IPlacedElement = IPlacedElement> 
     elements: T[];
     slotAssignments: Record<string, string[]>;
     editElementId?: string;
-    /** Consumer-side structural visibility (see notes/LAYOUT_CONDITIONS_PLAN.md).
+    /** Consumer-side structural visibility.
      *  Each group gates the node ids / slotIds it lists; serialized onto the
      *  layout config's `visibilityGroups`, never into the reusable layout tree. */
     visibilityGroups?: IVisibilityGroup[];

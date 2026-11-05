@@ -1,13 +1,18 @@
 import type { HerpId, IValues } from "./general.js";
 import type { FieldDesignMode } from "./IFields.js";
 
+/**
+ * @file The layout contracts. A reusable layout is a tree of regions and element blocks. The place
+ * that uses a layout maps its slots to fields or standalone elements, and adds visibility rules.
+ */
+
 // ── Conditional visibility ────────────────────────────────────────────
 //
 // A condition is an IFilter (JSON-serialized) evaluated against the current
 // data context: `true` → show, `false` → hide. Visibility is ALWAYS
 // consumer-side (ILayoutConfiguration), never baked into the reusable `ILayout`
 // structure — a filter references a specific entity's fields, so it must not
-// travel with a shared/template layout. See notes/LAYOUT_CONDITIONS_PLAN.md.
+// travel with a shared/template layout.
 
 /** What a condition filter runs against. Default: the placement's own resolved
  *  values (form/content values for the parent doc). */
@@ -177,10 +182,9 @@ export interface ILayout extends IValues {
 /**
  * A slot placement, encoded as a FieldBlock-style discriminated union:
  * exactly one variant key is set and carries that placement's typed
- * payload. Every placement — including ordinary entity-field placements
- * — goes through this shape so the renderer / save / palette / sidebar
- * paths can drop the legacy hid-prefix dispatch and switch on a single
- * variant key. See notes/STANDALONE_LAYOUT_ELEMENTS.md for the design.
+ * payload. Every placement goes through this shape, ordinary entity-field
+ * placements too. So the renderer, save, palette and sidebar paths switch
+ * on one variant key and not on a hid prefix.
  *
  * Per-variant sub-types are intentionally permissive (optional `wrapper`
  * etc.) so new per-placement decoration fields land as plain additions.
@@ -313,9 +317,8 @@ export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
 /**
  * Slot mapping. `element` is the Block-shape discriminated union — exactly
  * one variant key set (`field` / `embeddedLayout` / `text` / `display` /
- * `view`). The legacy hid-string / `{ _hid }` shape was supported during the
- * cut-over but dropped once all ymls finished migration (see
- * notes/STANDALONE_LAYOUT_ELEMENTS.md § Migration plan).
+ * `view`). The old hid-string and `{ _hid }` shapes are no longer supported.
+ * All ymls use the Block shape now.
  *
  * Note: each variant's `*Reference` field can still arrive as a populated
  * object (`{ _hid, label, ... }`) when the API populates references to

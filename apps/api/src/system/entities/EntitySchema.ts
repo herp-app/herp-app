@@ -1,6 +1,6 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IEntity } from "./Entity.js";
-import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldService from "../fields/FieldService.js";
 import Schema from "../schemas/Schema.js";
@@ -12,9 +12,10 @@ import { getFieldInstance } from "../fields/fields/index.js";
 
 /**
  * @file The schema of an entity configuration (type, bundle, name, label, its fields, default menu
- * and display, reference label, search settings). Its build hands the validation options on, so a
- * configuration loaded from the files stages the records it embeds (an inline field definition) in
- * the Resolver cache (`primeResolver`, see setConfiguration).
+ * and display, reference label, search settings). Its build passes the validation options on: a
+ * build without defaults for a configuration's save-back, and a configuration loaded from the files
+ * stages the records it embeds (an inline field definition) in the Resolver cache (`primeResolver`,
+ * see setConfiguration).
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";

@@ -29,7 +29,7 @@ export interface IJobLogEntry {
 
 /** One execution record per executed node — the trace and (via the job
  *  context) the resume source. Data snapshots only with the workflow's debug
- *  flag (plan decision #8), trimmed to the trace budget (jobStateSize.ts);
+ *  flag, trimmed to the trace budget (jobStateSize.ts);
  *  milestone fields are always recorded. */
 export interface INodeRun {
     nodeId: string;
@@ -76,8 +76,7 @@ export interface IJobContext {
 }
 
 /** Why a suspended job sleeps and what wakes it up (user task, delay,
- *  external callback…). Fully used from Phase 4; the engine persists it now
- *  so the job model never needs remodeling. */
+ *  external callback, correlation). */
 export interface IWaitState {
     nodeId: string;
     reason: "userTask" | "delay" | "callback" | "correlation";

@@ -7,6 +7,7 @@ import nconf from 'nconf';
 import Axios from 'axios';
 import * as yaml from 'js-yaml';
 import type { IAppFile } from 'herp-types/app';
+import { contentTypeOf, isHidOfType } from 'herp-types';
 import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
 import ContentGenerator from '../../../../test/ContentGenerator.js';
 import {
@@ -31,9 +32,11 @@ import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 
 /**
- * @file Installing an app: the operator's consent turning into everything the app is given — and
- * the order that makes it safe. The container is the last step, so an install that fails halfway
- * has never let the app's own code run. The grant to act as the user is recorded only from the
+ * @file Installing an app: the operator's consent turning into everything the app is given — the
+ * settings schema its package declares among it — and the order that makes it safe. The container
+ * is the last step, so an install that fails halfway has never let the app's own code run; a
+ * delivery the validation refuses, such as one naming a bundle or a document by something that is
+ * no config name, writes nothing at all. The grant to act as the user is recorded only from the
  * package the operator reviewed.
  */
 describe('installing an app', () => {
@@ -143,6 +146,22 @@ describe('installing an app', () => {
         await expect(app.installApp(id)).rejects.toMatchObject({ status: 'invalidChecksum' });
         expect(app.getAppById(id).values.installed).not.toBe(true);
         expect(app.getAppById(id).values.actAsUser).toBeUndefined();
+    });
+
+    // The settings schema is the package's word: the added app has none yet, the installation
+    // puts the one its manifest declares on the record.
+    it('puts the package\'s settings schema on the record with the installation', async () => {
+        packaged({ settings: { fields: { url: { fieldType: 'string', label: 'Gotenberg URL' } } } });
+        const { app, id } = await addApp(runtime, { package: false });
+        expect(app.getAppById(id).values.settingsSchema).toBeUndefined();
+
+        await app.getInstallInfo(id);
+        await app.installApp(id);
+
+        expect(app.getAppById(id).values).toMatchObject({
+            installed: true,
+            settingsSchema: { fields: { url: { name: 'url', label: 'Gotenberg URL', fieldType: 'string' } } },
+        });
     });
 
     // The app reads its credentials from the folder its container mounts. It is not
@@ -280,7 +299,7 @@ describe('installing an app', () => {
 
         expect(storeBlob).toHaveBeenCalledTimes(1);
         const iconHid = String(app.getAppById(id).values.icon);
-        expect(iconHid).toMatch(/^Content__system__assets\./);
+        expect(isHidOfType(iconHid, contentTypeOf('system', 'assets'))).toBe(true);
 
         const createdUser = test.mocks.UserService.createUser.mock.calls[0][0] as { avatar?: string };
         expect(createdUser.avatar).toBe(iconHid);
@@ -606,6 +625,37 @@ describe('installing an app', () => {
 
             await expect(appService.installApp(app1._hid.toString()))
                 .rejects.toThrow(/delivered twice/);
+        });
+
+        // A name becomes part of the path its document is filed under, a bundle's its folder: a
+        // delivery naming them to walk out of their folders is refused by the validation, before the
+        // app user, the installation's first write, and before any configuration is applied.
+        it('refuses a delivery naming a bundle or a document by something that is no config name, before the first write', async () => {
+            const steered = async () => ({
+                data: {
+                    configurations: [
+                        { type: 'bundle', _hid: 'Bundle.60225c7f7b6d3248e45a5f00', name: '../../escaped', label: 'Escaped' },
+                        {
+                            type: 'menu', _hid: 'Menu.dddddddddddddddddddddddd', bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+                            name: 'sub/probe', label: 'Probe', action: { custom: 'probe' },
+                        },
+                    ],
+                    permissions: [],
+                },
+            });
+            // Once per read: the review arms the checksum, the install re-reads to verify it.
+            axiosGetMock.mockImplementationOnce(steered).mockImplementationOnce(steered);
+            test.spy(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async () => []);
+            const applied = test.spy(MigrationService.getInstance(), 'applyConfigurationOperations');
+            const appService = AppService.getInstance();
+            await appService.init();
+            await appService.getInstallInfo(app1._hid.toString());
+
+            const refused = appService.installApp(app1._hid.toString());
+            await expect(refused).rejects.toThrow('bundle "../../escaped": name "../../escaped" is no config name');
+            await expect(refused).rejects.toThrow('menu "sub/probe": name "sub/probe" is no config name');
+            expect(test.mocks.UserService.createUser).not.toHaveBeenCalled();
+            expect(applied).not.toHaveBeenCalled();
         });
 
         // One writer per app: a double-click or a second administrator racing the first run

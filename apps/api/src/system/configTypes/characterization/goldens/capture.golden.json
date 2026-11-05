@@ -1,0 +1,287 @@
+[
+  {
+    "action": "ensureBundle",
+    "params": {
+      "_hid": "Bundle.6ae0c02263af6111bc32e306",
+      "name": "safety",
+      "label": "Safety net",
+      "icon": "shield",
+      "color": "#3366ff",
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureEntity",
+    "params": {
+      "_hid": "Entity.6ae0c024052152df0f269552",
+      "name": "parcel",
+      "label": "Parcel",
+      "description": "A parcel",
+      "disableVersion": false,
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureField",
+    "params": {
+      "_hid": "Field__number.6ae0c04b7a4eed4133b9a0d2",
+      "name": "width",
+      "fieldType": "number",
+      "label": "Width",
+      "defaultValue": 0,
+      "options": {
+        "min": 0
+      },
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureField",
+    "params": {
+      "_hid": "Field__string.6ae0c04b6e550a1eddb970cf",
+      "name": "note",
+      "fieldType": "string",
+      "label": "Note",
+      "optional": true,
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureFieldInEntity",
+    "params": {
+      "entity": "parcel",
+      "key": "width",
+      "field": "Field__number.6ae0c04b7a4eed4133b9a0d2",
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureFieldInEntity",
+    "params": {
+      "entity": "parcel",
+      "key": "note",
+      "field": "Field__string.6ae0c04b6e550a1eddb970cf",
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureFieldWidgetType",
+    "params": {
+      "_hid": "FieldWidgetType.6ae0c03ceaa49404b4412e88",
+      "name": "priceInput",
+      "label": "Price",
+      "widgetType": "input",
+      "forFieldsOf": "Field__document",
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureLayout",
+    "params": {
+      "_hid": "Layout.6ae0c038786c29234a21aa59",
+      "name": "parcelLayout",
+      "label": "Parcel layout",
+      "root": {
+        "direction": "row",
+        "elements": []
+      },
+      "template": true,
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureLayoutEmbedded",
+    "params": {
+      "_hid": "LayoutEmbedded.6ae0c03978bb5a22e9531eab",
+      "name": "actions",
+      "label": "Actions",
+      "embeddedType": {
+        "app": {
+          "app": "App.6ae0c02db369e2a6951eec0b",
+          "endpoint": "ui/actions"
+        }
+      },
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureView",
+    "params": {
+      "_hid": "View.6ae0c03379c220ab3db40c85",
+      "name": "parcels",
+      "label": "Parcels",
+      "entity": "Entity.6ae0c024052152df0f269552",
+      "viewType": {
+        "table": {}
+      },
+      "defaultLimit": 25,
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureForm",
+    "params": {
+      "_hid": "Form.6ae0c031a757d32f52d93fe5",
+      "name": "parcelForm",
+      "label": "Parcel",
+      "entity": "Entity.6ae0c024052152df0f269552",
+      "layouts": [
+        "Layout.6ae0c038786c29234a21aa59"
+      ],
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureDisplay",
+    "params": {
+      "_hid": "Display.6ae0c03417eae03775f0dbd6",
+      "name": "parcelDisplay",
+      "label": "Parcel",
+      "entity": "Entity.6ae0c024052152df0f269552",
+      "layouts": [
+        "Layout.6ae0c038786c29234a21aa59"
+      ],
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureDashboard",
+    "params": {
+      "_hid": "Dashboard.6ae0c035c8b552eb22ddd884",
+      "name": "overview",
+      "label": "Overview",
+      "layouts": [
+        "Layout.6ae0c038786c29234a21aa59"
+      ],
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureMenu",
+    "params": {
+      "_hid": "Menu.6ae0c0360d9019a408145560",
+      "name": "parcels",
+      "label": "Parcels",
+      "action": {
+        "link": "View.6ae0c03379c220ab3db40c85"
+      },
+      "weight": 1,
+      "prefill": [
+        {
+          "field": "customer",
+          "source": "{{contentId}}"
+        }
+      ],
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureMenu",
+    "params": {
+      "_hid": "Menu.6ae0c03f4a1d32354cd3aca7",
+      "name": "retired",
+      "label": "Retired",
+      "action": {},
+      "deleted": true,
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensurePersona",
+    "params": {
+      "_hid": "Persona.6ae0c0378415b399fcff41a9",
+      "name": "shipper",
+      "label": "Shipper",
+      "primaryMenu": "Menu.6ae0c0360d9019a408145560",
+      "description": "Ships",
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureFieldWidget",
+    "params": {
+      "_hid": "FieldWidget.6ae0c03a199e4a6496ff2db7",
+      "name": "weight",
+      "label": "Weight",
+      "widgetType": "input",
+      "forField": "Field__number.6ae0c04b7a4eed4133b9a0d2",
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureAssetType",
+    "params": {
+      "_hid": "AssetType.6ae0c03d2c26c8037b49494f",
+      "name": "notes",
+      "label": "Notes",
+      "allowed": {
+        "extensions": [
+          "pdf"
+        ]
+      },
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureTimeline",
+    "params": {
+      "_hid": "Timeline.6ae0c03022deadc225d9a689",
+      "name": "feed",
+      "label": "Feed",
+      "target": "Entity.6ae0c024052152df0f269552",
+      "sources": {
+        "versions": true
+      },
+      "pageSize": 20,
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureWorkflow",
+    "params": {
+      "_hid": "Workflow.6ae0c03ddca2ba210ac7b077",
+      "name": "notify",
+      "label": "Notify",
+      "nodes": [
+        {
+          "id": "start",
+          "type": "contentEvent"
+        }
+      ],
+      "edges": [],
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  },
+  {
+    "action": "ensureTranslation",
+    "params": {
+      "_hid": "Translation.6ae0c04cdbca815eef47a516",
+      "language": "de",
+      "strings": {
+        "Parcel": "Paket"
+      },
+      "bundle": "safety",
+      "bundleHid": "Bundle.6ae0c02263af6111bc32e306"
+    }
+  }
+]

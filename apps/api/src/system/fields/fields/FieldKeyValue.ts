@@ -1,6 +1,7 @@
 import type { IField } from "../Field.js";
 import type { FieldPosition, IFieldWithSubFields, IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldKeyValue as IFieldKeyValueBase, Hid } from "herp-types";
+import { fieldTypeOf, joinType } from "herp-types";
 import type { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import Joi from "joi";
 import Field from "../Field.js";
@@ -70,7 +71,7 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
         unique: Joi.forbidden(),
     }).id('FieldKeyValue');
     
-    static schema = new SchemaStarter("Field__" + FieldKeyValue.fieldType, FieldKeyValue.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldKeyValue.fieldType), FieldKeyValue.schemaRaw);
 
     /**
      * Creates an instance of FieldString.
@@ -86,9 +87,9 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
         this._itemsByReference = field.items !== undefined && typeof field.items === 'string';
         try {
             if (field.items !== undefined && typeof field.items  === 'string') {
-                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items", { generateHid: false }).setField("items", getFieldServiceInstance().getFieldById(field.items));
+                this._itemsSchema = new Schema(joinType(fieldTypeOf(FieldKeyValue.fieldType), "items"), { generateHid: false }).setField("items", getFieldServiceInstance().getFieldById(field.items));
             } else {
-                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items", { generateHid: false }).load({'items': field.items as IField});
+                this._itemsSchema = new Schema(joinType(fieldTypeOf(FieldKeyValue.fieldType), "items"), { generateHid: false }).load({'items': field.items as IField});
             }
         } catch (e) {
             throw e;

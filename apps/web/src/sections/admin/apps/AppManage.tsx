@@ -14,13 +14,14 @@ import AppUpdateWizard from "./AppUpdateWizard";
 import AppManageTaskRunner from "./AppManageTaskRunner";
 import AppHealthIndicator from "./AppHealthIndicator";
 import AppManageLifecycle from "./AppManageLifecycle";
+import AppManageSettings from "./AppManageSettings";
 
 /**
- * @file An app's manage page: its general facts (whether it acts as the user included), health,
- * lifecycle, tasks, and the install or update wizard.
+ * @file The page of one app: general facts (whether it acts as the user included), health, the
+ * install or update wizard, its lifecycle (container, drift repair, uninstall), its tasks, and its
+ * settings when the app declares any. The settings card is mounted anew whenever the record brings
+ * another settings schema, so it reads the settings again with it.
  */
-
-
 
 const AppManage = () => {
     const appId = useDataContextById<{_hid: string; contentId: string}>("contentId")?.contentId;
@@ -104,6 +105,10 @@ const AppManage = () => {
                 { /* Tasks UI */}
                 {app.installed && <Grid item xs={12} sm={6} md={4}>
                     <AppManageTaskRunner app={app} />
+                </Grid>}
+
+                {app.settingsSchema && <Grid item xs={12} sm={6} md={4}>
+                    <AppManageSettings key={JSON.stringify(app.settingsSchema)} app={app} />
                 </Grid>}
             </Grid>
 

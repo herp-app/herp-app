@@ -7,14 +7,14 @@ import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { Populate } from "../system/schemas/Population.js";
 import ContentService from "../system/content/ContentService.js";
-import { composeEffectiveSchema, parseContentHid } from "herp-types";
+import { CONTENT_TYPE_ROOT, composeEffectiveSchema, contentTypeOf, isHidOfType, joinType, parseContentHid } from "herp-types";
 import type { IDynamicSchemaSource, IRecordCapabilities, ISchema as ISchemaBase } from "herp-types";
 import { toRuntimeSchemaDefinition } from "../system/fields/fields/runtimeSchemaDefinition.js";
 import SchemaCache from "../system/schemas/SchemaCache.js";
 import DynamicFilterSchemaService from "../system/filters/DynamicFilterSchemaService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
-import { allOf, getHid } from "../system/utils/helper.js";
+import { allOf, getHid, hidIdPart } from "../system/utils/helper.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import type PermissionChecker from "../system/permissions/PermissionChecker.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
@@ -55,6 +55,8 @@ import SystemLogMessageError from "../system/systemLogMessages/SystemLogMessageE
 import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { omitGeneratedSensitive } from "../system/utils/sensitiveValues.js";
+import { applySecretOperations, assertRequiredSecrets, assertSecretsWritable, attachSecretStatuses, collectSecretOperations } from "../system/secrets/contentSecrets.js";
+import { sealApiKeySecret } from "../system/secrets/apiKeySecrets.js";
 import { writeWithCounters } from "../system/counters/writeWithCounters.js";
 import {
     assertOwnCreate,
@@ -165,18 +167,12 @@ function attributedActor(written: Record<string, unknown>, user: User): string {
 function pickReplayedAuditFields(payload: Record<string, unknown>, stored: Record<string, unknown>): Record<string, unknown> {
     // A reference arrives in many shapes (hid string, HerpId, ReferenceValue,
     // bare ObjectId, populated record) — compare the ID part only.
-    const idOf = (value: unknown): string => {
-        const raw = value !== null && typeof value === "object" && "_hid" in (value as Record<string, unknown>)
-            ? String((value as Record<string, unknown>)._hid)
-            : String(value);
-        return raw.includes(".") ? raw.slice(raw.lastIndexOf(".") + 1) : raw;
-    };
     const replayed: Record<string, unknown> = {};
     for (const key of ["createdBy", "updatedBy"]) {
         const value = payload[key];
         if (value === undefined || value === null) continue;
         const current = stored[key];
-        const same = current !== undefined && current !== null && idOf(value) === idOf(current);
+        const same = current !== undefined && current !== null && hidIdPart(value) === hidIdPart(current);
         if (!same) replayed[key] = value;
     }
     for (const key of ["createdAt", "updatedAt"]) {
@@ -306,7 +302,7 @@ class ContentResolver {
             // @todo resolve entity and bundle to put label into the string instead of machine name.
             label: `Permissions for {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`,
             type: "allow",
-            schema: `Content__${bundle.name}__${schema.entity}`,
+            schema: contentTypeOf(bundle.name, schema.entity),
             // `bulkOperations` gates editing MANY entries at once (on top of `update`).
             actions: CONTENT_ACTIONS,
         });
@@ -318,7 +314,7 @@ class ContentResolver {
         permissionService.register(PermissionService.getInstance().createPermission({
             label: `Permissions for all content of bundle {{t(${bundle.name}}}`,
             type: "allow",
-            schema: `Content__${bundle.name}`,
+            schema: joinType(CONTENT_TYPE_ROOT, bundle.name),
             actions: CONTENT_ACTIONS,
         }));
 
@@ -327,7 +323,7 @@ class ContentResolver {
                 // @todo resolve entity and bundle to put label into the string instead of machine name.
                 label: `Permissions for the Field {{t(${field.label})}} {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`,
                 type: "allow",
-                schema: `Content__${bundle.name}__${schema.entity}`,
+                schema: contentTypeOf(bundle.name, schema.entity),
                 fields: path,
                 actions: ["all", "read", "update", "create", "delete"]
             });
@@ -337,7 +333,7 @@ class ContentResolver {
     }
 
     private _getBundleName(bundle: string) {
-        return  bundle.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundle).name : bundle;
+        return  isHidOfType(bundle, "Bundle") ? BundleService.getInstance().getBundleById(bundle).name : bundle;
     }
 
     /**
@@ -422,6 +418,8 @@ class ContentResolver {
 
         // Apply permission on content
         outputs = timedSync("permission", () => outputs.map((output) => reader.project(output, { populate })));
+        // The status of the secret fields: a read never holds more of a secret.
+        await attachSecretStatuses(ContentService.getInstance().getContentSchemaByName(bundle, entity), outputs);
 
         // The document's label (`_label`), resolved from the entity's reference
         // label template — one label for every client, no template resolution
@@ -462,7 +460,7 @@ class ContentResolver {
         // Before anything runs the filter (the search engine included): which rows match a
         // condition, or how they are ordered, would reveal the values the caller cannot read.
         const unqueryable = unqueryablePaths(reader.rule, reader.viewer, schemaWithUser);
-        assertQueryableFilter(args.filter?.fields, unqueryable, `Content__${bundleName}__${entity}`);
+        assertQueryableFilter(args.filter?.fields, unqueryable, contentTypeOf(bundleName, entity));
 
         // Inject tenant filter for tenant-scoped entities. The tenants entity itself
         // has no `tenant` field (avoids self-cycles) and must be queryable across all tenants.
@@ -652,7 +650,7 @@ class ContentResolver {
         return PermissionService.getInstance().createPermission({
             label: `Read Content {{t(${entity}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["read"],
         });
     }
@@ -663,7 +661,7 @@ class ContentResolver {
         return PermissionService.getInstance().createPermission({
             label: `Bulk ${action} on {{t(${entity}}} of bundle {{t(${bundleName}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: [action === "delete" ? "delete" : "update", "bulkOperations"],
         });
     }
@@ -690,7 +688,7 @@ class ContentResolver {
         const permissionUpdate = PermissionService.getInstance().createPermission({
             label: `Update Content {{t(${entity}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["update"]
         });
         const updateChecker = PermissionService.getInstance().permission(permissionUpdate, roles, subject);
@@ -737,7 +735,7 @@ class ContentResolver {
         service.assertRequest(request);
 
         // Only entries of THIS type — a foreign hid would address the wrong collection.
-        const expectedPrefix = `Content__${bundleName}__${entity}.`;
+        const expectedPrefix = `${contentTypeOf(bundleName, entity)}.`;
         for (const hid of request.hids) {
             if (typeof hid !== "string" || !hid.startsWith(expectedPrefix)) {
                 throw new SystemLogMessageError({ message: `The entry ${String(hid)} does not belong to ${bundleName}/${entity}`, category: "validation" });
@@ -754,7 +752,7 @@ class ContentResolver {
             const writePermission = PermissionService.getInstance().createPermission({
                 label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
                 type: "allow",
-                schema: `Content__${bundleName}__${entity}`,
+                schema: contentTypeOf(bundleName, entity),
                 actions: [action === "delete" ? "delete" : "update"],
             });
             return service.dryRun({
@@ -873,7 +871,7 @@ class ContentResolver {
             const tenantAddition = (args.tenant && tenantScoped) ? { tenant: { $eq: args.tenant } } : {};
             // Same as a list read: no condition on a value the viewer cannot read of this type.
             const unqueryable = this._unqueryablePaths(bundle, bundle, entity, viewer);
-            assertQueryableFilter(args.filter?.fields, unqueryable, `Content__${bundle}__${entity}`);
+            assertQueryableFilter(args.filter?.fields, unqueryable, contentTypeOf(bundle, entity));
             blocked.push(...unqueryable);
             const filter = {
                 // The role's read filter and, on owner-scoped guarded entities, only the viewer's
@@ -941,7 +939,7 @@ class ContentResolver {
                 continue;
             }
             const bundleId = String(entity.bundle);
-            const bundle = bundleId.startsWith("Bundle.")
+            const bundle = isHidOfType(bundleId, "Bundle")
                 ? BundleService.getInstance().getBundleById(bundleId)?.name
                 : bundleId;
             if (bundle) {
@@ -977,7 +975,7 @@ class ContentResolver {
         const permissionRead = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["read"]
         });
 
@@ -1028,6 +1026,7 @@ class ContentResolver {
             // Apply permission on content: the role's field mask, then what the viewer may not read
             // of guarded entities (other users' roles, role permissions) at any depth.
             const result = timedSync("permission", () => reader.project(output, { populate }));
+            await attachSecretStatuses(fetchedContent.schema, [result]);
             result._can = this._capabilities({ record: fetchedContent, roles, bundleName, entity, reader });
 
             // The document's label (`_label`), see getContents.
@@ -1057,7 +1056,7 @@ class ContentResolver {
             PermissionService.getInstance().createPermission({
                 label: `Content ${action}`,
                 type: "allow",
-                schema: `Content__${bundleName}__${entity}`,
+                schema: contentTypeOf(bundleName, entity),
                 actions: [action],
             }),
             roles,
@@ -1103,7 +1102,7 @@ class ContentResolver {
         const permissionCreate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["create"]
         });
 
@@ -1157,6 +1156,12 @@ class ContentResolver {
         if (!isTenantsEntity) {
             permittedContent.tenant = tenant;
         }
+
+        // Secret fields hold no value in the record: their operations run after the write. A set
+        // is refused up front when the store cannot take it, so no record is left without it.
+        const secretOperations = collectSecretOperations(schema, permittedContent);
+        assertRequiredSecrets(schema, permittedContent, secretOperations);
+        await assertSecretsWritable(secretOperations);
 
         // The audit fields (createdBy/createdAt and their updated* siblings)
         // are forced to the acting user and now — EXCEPT when the user holds
@@ -1233,7 +1238,13 @@ class ContentResolver {
         // An api key issued for another user is recorded; the creator receives the generated
         // secret this one time (`_revealOnce`), every later read masks it.
         logIssuedForAnother(rule, viewer, contentCreated.values);
+        await applySecretOperations(contentToReturn._hid.toString(), secretOperations, user._hid.toString());
+        // An api key's generated secret moves into the secret store; this response still reveals it once.
+        if (bundleName === "system" && entity === "userApiKeys") {
+            await sealApiKeySecret(contentToReturn._hid.toString(), contentCreated.values.secret);
+        }
         const output = this.readerFor({ roles, viewer, bundleName, entity }).project(contentToReturn);
+        await attachSecretStatuses(schema, [output]);
         return revealOnce(rule, output, contentCreated.values);
     }
 
@@ -1256,7 +1267,7 @@ class ContentResolver {
         const permissionUpdate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["update"]
         });
 
@@ -1339,6 +1350,9 @@ class ContentResolver {
         // are shared with ContentService.update below, so the whole REST update
         // resolves each runtime schema source once and builds each sub-schema once.
         const schemaCache = new SchemaCache();
+        // Taken from what the caller may write, without the audit stamps (see createContent).
+        const secretOperations = collectSecretOperations(schema, contentToUpdateWithPermission as IValues);
+        await assertSecretsWritable(secretOperations);
         // The pass draws counter numbers for generated values still missing (a new entry of a
         // multiple, a record stored before its serial field existed); a failed update gives them
         // back (writeWithCounters). It follows what the record will store, a serial's record path as
@@ -1355,7 +1369,9 @@ class ContentResolver {
                 return await ContentService.getInstance().update(id, contentUpdateData, { prepared, schemaCache });
             },
         );
+        await applySecretOperations(updatedContent._hid.toString(), secretOperations, user._hid.toString());
         const contentToReturnWithPermission = this.readerFor({ roles, viewer, bundleName, entity }).project(updatedContent);
+        await attachSecretStatuses(schema, [contentToReturnWithPermission]);
 
         // Trigger events over Socket. `payload.data` carries before/after so
         // the Versions module can compute the field-level diff.
@@ -1380,7 +1396,7 @@ class ContentResolver {
         const permissionDelete = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["delete"]
         });
 
@@ -1438,7 +1454,7 @@ class ContentResolver {
         const permissionRead = PermissionService.getInstance().createPermission({
             label: `Permission to read content filter schema`,
             type: "allow",
-            schema: `Content__${bundle}__${entity}`,
+            schema: contentTypeOf(bundle, entity),
             actions: ["read"]
         });
         PermissionService.getInstance().checkPermission(permissionRead, roles, viewer);

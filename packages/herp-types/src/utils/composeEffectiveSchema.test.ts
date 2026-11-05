@@ -3,9 +3,16 @@ import assert from "node:assert/strict";
 import { composeEffectiveSchema, mergeSchemaEntry, narrowingViolations } from "./composeEffectiveSchema.js";
 import type { IField } from "../IFields.js";
 import type { ISchema } from "../ISchema.js";
+import { fieldTypeOf, toHid } from "../hid/index.js";
+
+/**
+ * @file Covers `composeEffectiveSchema`, `mergeSchemaEntry` and `narrowingViolations`. It checks how
+ * own entries join inherited ones, how the order is stamped, and which overrides narrow or widen an
+ * inherited entry.
+ */
 
 const makeField = (overrides: Partial<IField> & { fieldType: string }): IField => ({
-    _hid: `Field__${overrides.fieldType}.000000000000000000000000`,
+    _hid: toHid(fieldTypeOf(overrides.fieldType), "000000000000000000000000"),
     type: "field",
     bundle: "TestBundle",
     name: "entry",

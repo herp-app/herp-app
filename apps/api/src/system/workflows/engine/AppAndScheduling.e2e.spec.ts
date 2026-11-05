@@ -23,6 +23,12 @@ import JobStore from "./JobStore.js";
 import TriggerStateStore from "./TriggerStateStore.js";
 import RunnerHost from "./RunnerHost.js";
 
+/**
+ * @file End-to-end tests for app node types and scheduling: sync and async app nodes, the user
+ * token an app granted actAsUser gets, cron triggers and scheduled query triggers, including the
+ * credential-free runAs user in conditions.
+ */
+
 // Content events go out via the events socket namespace — irrelevant here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
 SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
@@ -32,12 +38,11 @@ const ACTING_NODE_ID = "workflow/app/acting.app/act";
 const COLLIDING_NODE_ID = "workflow/app/acting-app/act";
 
 /**
- * @file Phase-5 milestone: app-provided node types (sync + async execution via
- * the callback resume channel, the job's user and tenant as headers, one
- * idempotency key per loop pass, the user token an app granted actAsUser gets —
- * minted for exactly its record, never for an app's service user, fresh on a
- * re-issued call) and scheduling (cron trigger, scheduled query trigger with the
- * per-record refire guard).
+ * End to end: app-provided node types (sync + async execution via the callback resume channel,
+ * the job's user and tenant as headers, one idempotency key per loop pass, the user token an app
+ * granted actAsUser gets — minted for exactly its record, never for an app's service user, fresh
+ * on a re-issued call) and scheduling (cron trigger, scheduled query trigger with the per-record
+ * refire guard).
  */
 describe("App nodes + scheduling e2e", () => {
 
@@ -940,6 +945,47 @@ describe("App nodes + scheduling e2e", () => {
         expect(jobs).toHaveLength(1);
         expect(String(jobs[0].context.trigger.contentHid)).toBe(String(offerOld._hid));
         expect(String(jobs[0].context.trigger.contentHid)).not.toBe(String(offerNew._hid));
+    });
+
+    it("scheduled query conditions see the runAs user without its credentials", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const values = user.cloneValues() as { email: string, password: string };
+
+        const byEmail = await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: values.email },
+        });
+        await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: values.password },
+        });
+
+        const jobsFor = async (pill: string): Promise<IWorkflowJobRecord[]> => {
+            const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+                _hid: undefined,
+                type: "workflow",
+                bundle: bundle._hid.toString(),
+                name: `credentials${counter++}`,
+                label: "Credentials",
+                runAs: user._hid.toString(),
+                nodes: [
+                    {
+                        id: "sq", nodeType: "workflow/trigger/scheduledQuery",
+                        config: { schedule: "0 7 * * *", bundle: "sched", entity: "offers", conditions: { label: { $in: [pill] } } },
+                    },
+                    { id: "v1", nodeType: "workflow/utility/value", inputs: { hid: "{{context(trigger:contentHid)}}" } },
+                ],
+                edges: [{ from: "sq", to: "v1" }],
+            } as unknown as IWorkflow, "test");
+            const workflowHid = workflow._hid.toString();
+            await WorkflowTriggerService.getInstance().fireScheduledQueryTrigger(workflowHid, "sq");
+            return JobStore.getInstance().list({ workflowHid });
+        };
+
+        const byEmailJobs = await jobsFor("{{context(currentUser:/email)}}");
+        expect(byEmailJobs).toHaveLength(1);
+        expect(String(byEmailJobs[0].context.trigger.contentHid)).toBe(String(byEmail._hid));
+        // The password hash never reaches the condition, so it matches nothing.
+        expect(await jobsFor("{{context(currentUser:/password)}}")).toHaveLength(0);
     });
 
     it("scheduled query fires NOTHING on unreadable conditions (hand-edited yml) instead of match-all", async () => {

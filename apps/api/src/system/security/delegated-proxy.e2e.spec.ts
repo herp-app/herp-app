@@ -37,7 +37,8 @@ import { getHid } from "../utils/helper.js";
  * minted for exactly its record and reads the core back with it, and that read answers as the user:
  * the read a tool list probes with passes for a reader and for a readOwn role, and refuses a user
  * without rights with a plain 403. A calling app's token is minted on, never past its own expiry.
- * An app's own key, a target without the grant and the unauthenticated ui proxy forward no token.
+ * An app's own key, a target without the grant and the ui proxy forward no token. The ui proxy
+ * needs a login, only reads and refuses a token a client sends along.
  * Refusal reasons, header stripping and node tokens have their own specs.
  */
 
@@ -46,6 +47,8 @@ const NOTES = "/api/content/crm/notes";
 const PROBE = `${NOTES}/hids?limit=1`;
 const TARGET_API = "/apps/target-app/api/mcp";
 const TARGET_UI = "/apps/target-app/ui/api/mcp";
+/** A page of the target's ui: what the ui proxy still passes, to a logged-in reader. */
+const TARGET_PAGE = "/apps/target-app/ui/index.html";
 const UNGRANTED_API = "/apps/plain-app/api/mcp";
 const MESSAGE = { jsonrpc: "2.0", id: 1, method: "tools/list" };
 
@@ -330,16 +333,27 @@ describe("An app acting as a user, through the core's proxy and back", () => {
             expect(call.headers[APP_CALLER_HEADER]).toBe(reader.hid);
         });
 
-        it("through the unauthenticated ui proxy, whatever token a client sends along", async () => {
+        it("through the ui proxy, whatever token a client sends along", async () => {
             const forged = jwt.sign({ id: reader.hid, sid: target.record, act: true }, "not-the-core-secret", { expiresIn: 60 });
 
-            const response = await app.inject({ method: "POST", url: TARGET_UI, payload: MESSAGE, headers: { [APP_USER_TOKEN_HEADER]: forged } });
+            // The ui proxy only reads, so a write to the app's api through it never gets there.
+            const write = await app.inject({ method: "POST", url: TARGET_UI, payload: MESSAGE, headers: { [APP_USER_TOKEN_HEADER]: forged } });
+            expect(write.statusCode).toBe(405);
+            expect(upstream.calls).toHaveLength(0);
 
-            expect(response.statusCode).toBe(200);
+            // A token sent along never counts on its own, also not on the ui.
+            const withToken = await signedInjectAsUser(app, reader.key, "GET", TARGET_PAGE, forged);
+            expect(withToken.statusCode).toBe(401);
+            expect(withToken.json()).toMatchObject({ reason: "delegated-invalid" });
+            expect(upstream.calls).toHaveLength(0);
+
+            // A logged-in reader gets the page, and the granted app gets no token for it.
+            const page = await signedInject(app, reader.key, "GET", TARGET_PAGE);
+            expect(page.statusCode).toBe(200);
             const call = onlyCall();
-            expect(call.url).toBe("/api/mcp");
+            expect(call.url).toBe("/index.html");
             expect(call.headers[APP_USER_TOKEN_HEADER]).toBeUndefined();
-            expect(call.headers[APP_CALLER_HEADER]).toBeUndefined();
+            expect(call.headers[APP_CALLER_HEADER]).toBe(reader.hid);
         });
     });
 });

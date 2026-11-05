@@ -6,10 +6,10 @@ import BaseCollection from "./sdk/BaseCollection.js";
 import { CONTENT_HID_IN_TEXT, referenceLabel } from "./label/referenceLabel.js";
 
 /**
- * @file The content client of herp-connect: raw reads, writes and bulk calls
- * on content records, plus labels for messages. Each call goes to a tenant as
- * HerpRestApi decides it — the one named in `options`, else the tenant of the
- * work in progress (a workflow node's job), else the installation's default.
+ * @file The content client of herp-connect. It reads, lists, writes and bulk changes content
+ * records, gives their labels for messages, and reveals the secrets of the app's own records. Each
+ * call goes to a tenant as HerpRestApi decides it: the one named in `options`, else the tenant of
+ * the work in progress (the job of a workflow node), else the default tenant of the installation.
  */
 
 export default class HerpContent {
@@ -41,6 +41,16 @@ export default class HerpContent {
             }
         }
         return out;
+    }
+
+    /**
+     * The value of a secret field of one of the app's own records, or undefined when none is
+     * stored. Only the app that owns the record's entity gets it; keep it in memory only, never in
+     * a config file or a log.
+     */
+    public async revealSecret(hid: string, path: Array<string>): Promise<string | undefined> {
+        const result = await this._connector.rest.post<{ value: string | null }>("/secrets/reveal", { owner: hid, path });
+        return result.data.value ?? undefined;
     }
 
        /**

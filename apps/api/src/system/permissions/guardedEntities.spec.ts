@@ -1,4 +1,5 @@
 import type { IValues } from "../fields/BaseCollection.js";
+import { parseContentType } from "herp-types";
 import type { IGuardViewer } from "./guardedEntities.js";
 import type { IPermission } from "./Permission.js";
 import type Role from "../user/Role.js";
@@ -27,13 +28,13 @@ import { GUARDED_OWNER_FIELDS, GUARDED_TYPES, ownerFieldOf } from "./guardedType
 import { sensitiveValuePaths, stripSensitive } from "../utils/sensitiveValues.js";
 
 /**
- * @file Specs of the guarded system entities (guardedEntities.ts): the outbound shapes of their
- * rows, read-only fields and identity grants, owners, and a viewer an app acting as the user is,
- * for whom every guarded write is refused. A populated record nested deeper than the projection
- * walks is left out, never passed on unprojected. A value nested deeper with no record in it is
- * kept whole and unwalked, also a list of 130,000 items down there, which the check for a record
- * used to spread onto the stack. For an administrator that list is checked through the credential
- * walk, since projectOutbound leaves an administrator's read as it is.
+ * @file Tests of the guarded system entities (guardedEntities.ts). They cover what a viewer receives
+ * of a guarded row, the read-only fields, identity grants and the owners of guarded records, and a
+ * viewer an app acting as the user is, for whom every guarded write is refused. A populated record
+ * nested deeper than the projection walks is left out, never passed on unprojected. A value nested
+ * deeper with no record in it is kept whole and unwalked, also a list of 130,000 items down there,
+ * which the check for a record used to spread onto the stack. For an administrator that list is
+ * checked through the credential walk, since projectOutbound leaves an administrator's read as it is.
  */
 
 const ALICE = "Content__system__users.6ace02129dfd2ab0d4abfe30";
@@ -234,8 +235,8 @@ describe("guardedEntities: owners", () => {
 
     it("takes each rule's owner field from the table the permission checker reads for own grants", () => {
         for (const type of GUARDED_TYPES) {
-            const [, bundleName, entity] = type.split("__");
-            expect([type, ruleFor(bundleName, entity)?.ownerField]).toEqual([type, GUARDED_OWNER_FIELDS[type]]);
+            const ref = parseContentType(type);
+            expect([type, ref && ruleFor(ref.bundle, ref.entity)?.ownerField]).toEqual([type, GUARDED_OWNER_FIELDS[type]]);
         }
     });
 

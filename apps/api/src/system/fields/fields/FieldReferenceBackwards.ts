@@ -2,7 +2,7 @@ import type { IValues } from '../BaseCollection.js';
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import type { IFieldReferenceBackwards as IFieldReferenceBackwardsBase, Hid } from 'herp-types';
-import { hidType } from 'herp-types';
+import { fieldTypeOf, hidType } from 'herp-types';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import { consoleError, isOfType } from '../../utils/helper.js';
@@ -14,11 +14,12 @@ import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
 
 /**
- * @file The backwards reference: a virtual field listing the records of `reference.type` whose
- * `reference.field` names the holder, materialized by the storage's lookup on a read. A populated
- * record is staged in the Resolver cache only for a build that asks for it (`primeResolver`: server
- * code building what the lookup returned), and only when it is of the type the field reads back;
- * what a request carries (a filter, a write) never is.
+ * @file The referenceBackwards field type. It is a virtual field and stores nothing. It lists the
+ * records of another type (`reference.type`) whose reference (`reference.field`) points to this
+ * record. The lookup of the storage fills it on a read. A populated record goes into the Resolver
+ * cache only for a build that asks for it (`primeResolver`: server code building what the lookup
+ * returned), and only when it has the type the field reads back. What a request carries (a filter,
+ * a write) never goes there.
  */
 
 export interface IFieldReferenceBackwards extends OverrideKeys<IFieldReferenceBackwardsBase, {
@@ -63,7 +64,7 @@ export default class FieldReferenceBackwards extends Field {
         })
         .id('FieldReferenceBackwards');
 
-    static schema = new SchemaStarter("Field__" + FieldReferenceBackwards.fieldType, FieldReferenceBackwards.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldReferenceBackwards.fieldType), FieldReferenceBackwards.schemaRaw);
 
     /**
      * Creates an instance of FieldReference.

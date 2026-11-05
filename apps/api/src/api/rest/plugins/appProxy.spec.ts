@@ -10,7 +10,7 @@ import type User from '../../../system/user/User.js';
  * installed or moved after boot), the core credentials it never forwards (login cookies, bearer
  * tokens, an app's signature, client-sent caller and user-token headers), the caller header, and the
  * user token minted for exactly the routed record — on the api kind only, capped by the token a
- * delegated request came with.
+ * delegated request came with — and the ui kind refusing writes and the app's core routes.
  */
 
 // The proxy's error path logs through the system log service, which needs the whole
@@ -33,6 +33,7 @@ const ORDERS_HID = 'App.aaaaaaaaaaaaaaaaaaaaaaaa';
 const WEBDAV_HID = 'App.bbbbbbbbbbbbbbbbbbbbbbbb';
 const BACKUP_HID = 'App.cccccccccccccccccccccccc';
 const MAIL_HID = 'App.dddddddddddddddddddddddd';
+const PDF_HID = 'App.6aec6d2a2593b058f84476b5';
 /** The app a delegated request in these specs comes from. */
 const CALLING_APP_HID = 'App.eeeeeeeeeeeeeeeeeeeeeeee';
 const ALICE = 'Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -152,6 +153,52 @@ describe('app proxy', () => {
         apps.set('backup-herp-app', { hid: BACKUP_HID, name: 'backup.herp.app' });
         const response = await fastify.inject({ method: 'GET', url: '/apps/backup-herp-app/api/status' });
         expect(response.statusCode).toBe(503);
+    });
+
+    it('lets the ui only read: any other method answers 405', async () => {
+        apps.set('pdf-herp-app', { hid: PDF_HID, name: 'pdf.herp.app', host: '127.0.0.1', port: app.port });
+        for (const method of ['POST', 'PUT', 'PATCH', 'DELETE'] as const) {
+            const response = await fastify.inject({ method, url: '/apps/pdf-herp-app/ui/widgets/widgets.js', payload: {} });
+            expect(response.statusCode).toBe(405);
+        }
+        const head = await fastify.inject({ method: 'HEAD', url: '/apps/pdf-herp-app/ui/widgets/widgets.js' });
+        expect(head.statusCode).toBe(200);
+    });
+
+    it('never reaches the routes an app serves the core through the ui', async () => {
+        apps.set('pdf-herp-app', { hid: PDF_HID, name: 'pdf.herp.app', host: '127.0.0.1', port: app.port, corePaths: ['/sync/all', '/render/createPdf'] });
+        const blocked = [
+            '/install',
+            '/api/preview',
+            '/api',
+            '/nodes/createPdf',
+            '/files/abc',
+            '/sync/all',
+            '/render/createPdf',
+            // The same paths spelled so a plain prefix check would miss them.
+            '/INSTALL',
+            '//install',
+            '/widgets/../install',
+            '/widgets/%2e%2e/install',
+            '/%69nstall',
+            '/widgets%2F..%2Finstall',
+            '/widgets\\..\\install',
+            '/install?x=1',
+        ];
+        for (const path of blocked) {
+            const response = await fastify.inject({ method: 'GET', url: `/apps/pdf-herp-app/ui${path}` });
+            expect({ path, status: response.statusCode }).toEqual({ path, status: 404 });
+        }
+        const page = await fastify.inject({ method: 'GET', url: '/apps/pdf-herp-app/ui/installer.html' });
+        expect(page.statusCode).toBe(200);
+    });
+
+    it('keeps the api kind under the app\'s /api', async () => {
+        apps.set('pdf-herp-app', { hid: PDF_HID, name: 'pdf.herp.app', host: '127.0.0.1', port: app.port });
+        for (const path of ['/../install', '/%2e%2e/install', '/x/../../nodes/createPdf']) {
+            const response = await fastify.inject({ method: 'POST', url: `/apps/pdf-herp-app/api${path}`, payload: {} });
+            expect({ path, status: response.statusCode }).toEqual({ path, status: 404 });
+        }
     });
 
     it('follows an app that moved to another address', async () => {

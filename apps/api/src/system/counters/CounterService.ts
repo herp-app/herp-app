@@ -83,6 +83,16 @@ class CounterService {
         return [...this._names].sort();
     }
 
+    /**
+     * The name of every counter with state — drawn, set or imported, with or without a definition.
+     * One query over the whole collection: its documents carry no tenant (counters are global), so
+     * these are the names of every tenant. A definition that never drew a number holds none.
+     */
+    public async namesInUse(): Promise<Set<string>> {
+        const stored = await this._collection().find({}, { projection: { _id: 1 } }).toArray();
+        return new Set(stored.map((counter) => counter._id));
+    }
+
     /** All valid counter definitions by name. Invalid or duplicate ones are logged and skipped. */
     public async getDefinitions(): Promise<Map<string, ICounterDefinition>> {
         const configurations = await ConfigurationService.getInstance().getConfigurationsByType("counter");

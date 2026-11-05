@@ -10,6 +10,7 @@ import { useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import { getHid } from '../../../../../utils/helper';
 import { type FieldTypes } from '../../../fields/fieldsEmptyData';
 import { createNewSubField } from '../save/subFieldFactory';
 import type { DesignerChange, TempHid } from '../save/references';
@@ -21,7 +22,7 @@ import { FieldEditContext } from '../widget/WidgetChooser';
 import { useDesignerMode } from '../state/designerMode.atom';
 
 /**
- * Generic 3-pane editor for an `ISchema` (Record<key, IField>):
+ * @file Generic 3-pane editor for an `ISchema` (Record<key, IField>):
  *   left   — list of entries with editable key, getLabel-derived label,
  *            delete button, and an "Add field" footer
  *   middle — `<FieldPreview>` of the selected field
@@ -34,9 +35,9 @@ import { useDesignerMode } from '../state/designerMode.atom';
  * later Entity) holds a `fields` map of key → fieldHid string. Reference
  * rewriting via `references.ts` swaps tempHids for realHids on save.
  *
- * Props are intentionally shape-agnostic: `parentHid` + `getFieldsFromParent`
- * + `pushParentFieldsUpdate` lets the same component drive a FieldDocument's
- * embedded fields today and an Entity's top-level fields tomorrow.
+ * Props are intentionally shape-agnostic: `fields` + `onFieldsChange` let the
+ * same component drive a FieldDocument's embedded fields and, later, an
+ * Entity's top-level fields.
  */
 
 export interface FieldStructurePreviewApi {
@@ -78,9 +79,8 @@ export interface FieldStructureEditorProps {
      * field-state plumbing. Used e.g. to plug in a layout-aware preview that
      * places sub-fields on a `LayoutDesigner` canvas.
      *
-     * Per DESIGNER_STRUCTURE.md: components stand free; extending them with a
-     * custom preview is generic and consumer-driven, not via fieldType
-     * branching inside the editor.
+     * Components stand free. A consumer extends the editor with a custom
+     * preview. The editor itself never branches on fieldType for this.
      */
     renderPreview?: (api: FieldStructurePreviewApi) => React.ReactNode;
 }
@@ -98,11 +98,13 @@ export default function FieldStructureEditor({
     // field in the right pane — binding selection to the key would unmount
     // the FieldEdit form mid-edit (and steal focus from the name input).
     // The hid is stable for the lifetime of the field.
+    // An entry is an embedded field or its hid string (after a rewrite, or a new temp id).
+    // getHid reads the hid of both.
     const entries = useMemo(() => Object.entries(fields), [fields]);
     const hidsBySchemaOrder = useMemo<string[]>(() => {
         const out: string[] = [];
         for (const [, sub] of entries) {
-            const hid = subEntryHid(sub);
+            const hid = getHid(sub);
             if (hid) out.push(hid);
         }
         return out;
@@ -127,7 +129,7 @@ export default function FieldStructureEditor({
     const selectedKey = useMemo<string | undefined>(() => {
         if (!selectedHid) return undefined;
         for (const [k, sub] of entries) {
-            if (subEntryHid(sub) === selectedHid) return k;
+            if (getHid(sub) === selectedHid) return k;
         }
         return undefined;
     }, [selectedHid, entries]);
@@ -160,7 +162,7 @@ export default function FieldStructureEditor({
                                     ? (
                                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, maxWidth: 560, mx: 'auto' }}>
                                             {entries.map(([key, sub]) => {
-                                                const hid = subEntryHid(sub);
+                                                const hid = getHid(sub);
                                                 if (!hid) return null;
                                                 return (
                                                     <FieldPreviewSlot
@@ -238,15 +240,6 @@ export default function FieldStructureEditor({
             />
         </Box>
     );
-}
-
-/** Resolve a schema entry to its hid, regardless of whether the entry is an
- *  embedded IField object (loaded shape) or a hid string (post-rewrite or
- *  freshly-allocated tempHid). */
-function subEntryHid(sub: IField | string): string | undefined {
-    if (typeof sub === 'string') return sub;
-    if (sub && typeof sub === 'object' && '_hid' in sub) return String((sub as IField)._hid);
-    return undefined;
 }
 
 // ── FieldType picker (re-used add flow) ──────────────────────────────
@@ -421,11 +414,11 @@ function appendField(
 ): { next: ISchema; key: string; tempHid: TempHid; data: IField; extraChanges: DesignerChange[] } | undefined {
     const made = createNewSubField(fieldType, bundle, new Set(Object.keys(fields)));
     if (!made) return undefined;
-    // P4 (Live-Overlay variant): parent.fields[key] stays as an embedded
-    // IField — that's the "seed" shape the runtime/render layer iterates.
-    // Live edits flow through DesignerSave's change-set; renderers consult
-    // `useResolvedField(sub._hid, embeddedSub)` so change-set overlays the
-    // embedded seed without an explicit sync step (EmbeddedSubFieldsSync).
+    // parent.fields[key] stays an embedded IField. That is the seed shape
+    // the runtime and render layer iterate. Live edits flow through
+    // DesignerSave's change-set. Renderers call
+    // `useResolvedField(sub._hid, embeddedSub)`, so the change-set overlays
+    // the embedded seed without a separate sync step.
     const next: ISchema = { ...fields, [made.key]: made.data };
     return { next, key: made.key, tempHid: made.tempHid, data: made.data, extraChanges: made.extraChanges };
 }

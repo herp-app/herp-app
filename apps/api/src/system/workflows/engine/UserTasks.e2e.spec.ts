@@ -34,7 +34,7 @@ const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} 
 SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
 
 /**
- * Phase-4 milestone (plan example 1, simplified): an inquiry becomes an order
+ * End to end: an inquiry becomes an order
  * once a user completes the "Ask user input" task. The flow fetches the
  * inquiry, suspends on a user task whose title carries a resolved expression,
  * and — woken by the inbox submission — creates the order with the submitted
@@ -634,7 +634,7 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         expect(refused.resumed).toBe(false);
         expect((await JobStore.getInstance().getById(jobId))?.status).toBe("suspended");
 
-        // Correct token (callback channel, Phase 5): the job completes with
+        // Correct token (callback channel): the job completes with
         // the payload values. The done-finish sweeps the now-orphaned open
         // inbox task to cancelled — nothing will ever consume it.
         const token = (await JobStore.getInstance().getById(jobId))?.waitState?.token;

@@ -33,10 +33,11 @@ import {
 import type { CloudSocketNoticeCode } from './index.js';
 
 /**
- * @file Specs of the herp Cloud wire contract: request targets, slugs, ids and keys, error statuses,
- * the header allowlists (which never carry cookies, the app caller or the delegated user token), the
- * tunnel limits and timing, token types, bearer parsing, socket notices and events, and the
- * protocol folder.
+ * @file Tests of the herp Cloud wire protocol: its readers and guards (request targets, slugs, ids
+ * and keys, bearer parsing, token types), its limits and constants (error statuses, tunnel limits
+ * and timing, socket notices and events), the header allowlists, which never carry cookies, the app
+ * caller or the delegated user token, and the rules of the protocol folder (no tenant names, no
+ * imports from outside, no Node globals).
  */
 
 describe('cloudRequestTarget', () => {
@@ -366,7 +367,7 @@ describe('CLOUD_SOCKET_EVENTS', () => {
     });
 });
 
-describe('the protocol folder (plan §16)', () => {
+describe('the protocol folder', () => {
     const folder = new URL('.', import.meta.url);
     const sources = readdirSync(folder).filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
     const code = (file: string): string => readFileSync(new URL(file, folder), 'utf8')

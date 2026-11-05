@@ -6,11 +6,20 @@ import ConfigurationGenerator from '../../test/ConfigurationGenerator.js';
 import PermissionError from '../system/permissions/PermissionError.js';
 import MongoAdapter from '../adapters/MongoAdapter.js';
 import AppService from '../system/apps/AppService.js';
+import type App from '../system/apps/model/App.js';
+import type { IValues } from '../system/fields/BaseCollection.js';
+import AppSchema from '../system/apps/model/AppSchema.js';
+import ConfigurationDAO from '../system/configurations/ConfigurationDAO.js';
+import UserService from '../system/user/UserService.js';
+import type User from '../system/user/User.js';
+import { declaredSettingsSchema } from '../system/apps/settings/settingsSchema.js';
 
 /**
- * @file Specs of the app resolver: the app list, registration, install info, install, managed
- * containers and their lifecycle, each behind its App permission — refused to an administrator's
- * acting app (a delegated request), which never administers apps.
+ * @file Spec of the app provider's gates: the app list, registration with its slim answer, install
+ * info, install, managed containers and their lifecycle, each behind its App permission, and
+ * administrator-only settings with the identity check of an app reading its own settings — the
+ * very user its installation created, not any app-typed user under a look-alike address. All of it
+ * is refused to an administrator's acting app (a delegated request), which never administers apps.
  */
 
 describe('Test AppResolver', () => {
@@ -70,17 +79,19 @@ describe('Test AppResolver', () => {
     });
 
     describe('register apps', () => {
-        it('should register a new apps', async () => {
+        it('registers an app and answers only which record it landed on', async () => {
             // Arrange
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("App", ["read"], {type: "disallow"}),
             ]));
             const registerAppMock = jest.spyOn(AppService.getInstance(), 'registerApp');
-            //@ts-ignore
-            registerAppMock.mockReturnValue(Promise.resolve({cloneValues: jest.fn()}));
+            registerAppMock.mockResolvedValue(new AppSchema().build({
+                ...ConfigurationGenerator.apps.app(),
+                installationChecksum: 'the-consent-on-record',
+            }));
 
             // Act
-            await AppResolver.getInstance().registerApp(
+            const answer = await AppResolver.getInstance().registerApp(
                 {
                     type: 'app',
                     bundle: 'test',
@@ -99,6 +110,9 @@ describe('Test AppResolver', () => {
 
             // Assert
             expect(registerAppMock).toHaveBeenCalledTimes(1);
+            // The route takes no credentials: the answer names the record and nothing kept on it.
+            expect(Object.keys(answer).sort()).toEqual(['_hid', 'bundle', 'installed', 'label', 'name', 'type', 'version']);
+            registerAppMock.mockRestore();
         });
     });
 
@@ -251,6 +265,8 @@ describe('Test AppResolver', () => {
                 jest.spyOn(service, 'addManagedApp'),
                 jest.spyOn(service, 'startService'),
                 jest.spyOn(service, 'getApps'),
+                jest.spyOn(service, 'getSettings'),
+                jest.spyOn(service, 'setSettings'),
             ];
             const resolver = AppResolver.getInstance();
 
@@ -261,6 +277,9 @@ describe('Test AppResolver', () => {
             await expect(resolver.addManagedApp({ image: 'img', name: 'svc' }, acting)).rejects.toBeInstanceOf(PermissionError);
             await expect(resolver.startService('id.1', acting)).rejects.toBeInstanceOf(PermissionError);
             await expect(resolver.getApps({ user: acting })).rejects.toBeInstanceOf(PermissionError);
+            // The settings are the administrator's alone, and an acting app holds no administrator grant.
+            await expect(resolver.getSettings('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.setSettings('id.12345', { values: {} }, acting)).rejects.toBeInstanceOf(PermissionError);
 
             for (const spy of spies) {
                 expect(spy).not.toHaveBeenCalled();
@@ -268,6 +287,132 @@ describe('Test AppResolver', () => {
             // The administrator themself still reads the app list.
             const own = await resolver.getApps({ user: admin });
             expect(own.length).toBeGreaterThan(0);
+        });
+    });
+
+    /**
+     * App settings: administrators only — the administrator grant itself — and an app reads its
+     * own, proven by its own api key, and nothing else.
+     */
+    describe('settings', () => {
+        const ADMIN_ONLY = /administrators only/;
+        /** Every App permission there is — and still no administrator. */
+        const appManager = () => test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("App", ["all"]),
+        ]));
+        const admin = () => test.createUser(ContentGenerator.users.user());
+
+        let added: Array<App> = [];
+        let stored: Array<IValues> = [];
+        /** The user store, by exact address — as the installation's own lookups see it. */
+        let usersByEmail: Map<string, Array<User>>;
+
+        /** An app in the registry with settings, its stored values, and its app user. */
+        function appWithSettings(values: Record<string, unknown>, installed = true) {
+            const record = ConfigurationGenerator.apps.app();
+            const settingsSchema = declaredSettingsSchema({ fields: { url: { fieldType: 'string', optional: true } } }, new AppSchema().build(record));
+            const app = new AppSchema().build({ ...record, installed, settingsSchema });
+            AppService.getInstance().allApps.push(app);
+            added.push(app);
+            stored.push({ type: 'appSettings', bundle: app.bundle.toString(), name: app.name, app: app._hid.toString(), values });
+            const user = addUser(`${app.name}@herp.app`);
+            return { app, user };
+        }
+
+        /** An app-typed user under an address, as an identity manager could create one. */
+        function addUser(email: string): User {
+            const user = test.createUser({ ...ContentGenerator.users.user([]), email, userType: ['app'] });
+            usersByEmail.set(email, [...(usersByEmail.get(email) ?? []), user]);
+            return user;
+        }
+
+        beforeEach(() => {
+            stored = [];
+            usersByEmail = new Map();
+            jest.spyOn(ConfigurationDAO.getInstance(), 'getAll').mockImplementation(async (type?: string) =>
+                stored.filter((document) => type === undefined || document.type === type));
+            jest.spyOn(UserService.getInstance(), 'getUserByEmail').mockImplementation(async (email: string) => {
+                const users = usersByEmail.get(email) ?? [];
+                if (users.length !== 1) {
+                    throw new Error('No user available');
+                }
+                return users[0];
+            });
+        });
+
+        afterEach(() => {
+            for (const app of added) {
+                const index = AppService.getInstance().allApps.indexOf(app);
+                if (index >= 0) {
+                    AppService.getInstance().allApps.splice(index, 1);
+                }
+            }
+            added = [];
+        });
+
+        it('refuses everyone but administrators, whatever App permissions they hold', async () => {
+            const { app } = appWithSettings({});
+            const id = app._hid.toString();
+            const resolver = AppResolver.getInstance();
+
+            await expect(resolver.getSettings(id, appManager())).rejects.toThrow(ADMIN_ONLY);
+            await expect(resolver.setSettings(id, { values: {} }, appManager())).rejects.toThrow(ADMIN_ONLY);
+        });
+
+        it('serves an administrator the settings form', async () => {
+            const { app } = appWithSettings({ url: 'http://pdf:3000' });
+
+            const view = await AppResolver.getInstance().getSettings(app._hid.toString(), admin());
+
+            expect(view.values).toEqual({ url: 'http://pdf:3000' });
+            expect(Object.keys(view.schema)).toEqual(['url']);
+        });
+
+        it('lets an app read its own settings with its api key — and only its own', async () => {
+            const a = appWithSettings({ url: 'http://a:3000' });
+            const b = appWithSettings({ url: 'http://b:3000' });
+
+            const ownA = await AppResolver.getInstance().getOwnSettings(a.user, { kind: 'apiKey' });
+            const ownB = await AppResolver.getInstance().getOwnSettings(b.user, { kind: 'apiKey' });
+
+            expect(ownA).toMatchObject({ values: { url: 'http://a:3000' } });
+            expect(ownB).toMatchObject({ values: { url: 'http://b:3000' } });
+        });
+
+        it('refuses a person on the self route, even an administrator, and even with an api key', async () => {
+            appWithSettings({ url: 'http://a:3000' });
+            const resolver = AppResolver.getInstance();
+
+            expect(await resolver.getOwnSettings(admin(), { kind: 'accessToken', paired: false })).toEqual({ refused: 'credential' });
+            expect(await resolver.getOwnSettings(admin(), { kind: 'apiKey' })).toEqual({ refused: 'identity' });
+        });
+
+        it('refuses an app user whose session is no api key, and an app user of no known app', async () => {
+            const { user } = appWithSettings({ url: 'http://a:3000' });
+            const stranger = test.createUser({ ...ContentGenerator.users.user([]), email: 'unknown@herp.app', userType: ['app'] });
+            const resolver = AppResolver.getInstance();
+
+            expect(await resolver.getOwnSettings(user, { kind: 'accessToken', paired: false })).toEqual({ refused: 'credential' });
+            expect(await resolver.getOwnSettings(stranger, { kind: 'apiKey' })).toEqual({ refused: 'identity' });
+        });
+
+        // Anyone allowed to create users can create an app-typed one under the app's address in
+        // other letters, or a second one under the very address — and mint it a key.
+        it('refuses an app-typed user that is not the one the installation created', async () => {
+            const { app } = appWithSettings({ url: 'http://a:3000' });
+            const lookalike = addUser(`${app.name.toUpperCase()}@herp.app`);
+            const resolver = AppResolver.getInstance();
+
+            expect(await resolver.getOwnSettings(lookalike, { kind: 'apiKey' })).toEqual({ refused: 'identity' });
+
+            const twin = addUser(`${app.name}@herp.app`);
+            expect(await resolver.getOwnSettings(twin, { kind: 'apiKey' })).toEqual({ refused: 'identity' });
+        });
+
+        it('refuses an app that is not installed', async () => {
+            const { user } = appWithSettings({ url: 'http://a:3000' }, false);
+
+            expect(await AppResolver.getInstance().getOwnSettings(user, { kind: 'apiKey' })).toEqual({ refused: 'notInstalled' });
         });
     });
 });

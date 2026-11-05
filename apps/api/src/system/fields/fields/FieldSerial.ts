@@ -11,6 +11,7 @@ import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 
 import { parse, resolveExpressions, resolveExpressionDetailed, type ContextExpression, type Expression } from 'herp-expressions';
 import { normalizeContextPath } from 'herp-context';
+import { fieldTypeOf } from 'herp-types';
 import ContextService from '../../contexts/ContextService.js';
 import { counterNamesOf, drawCounters } from '../../counters/counterDraws.js';
 import type { ICounterDraw } from '../../counters/CounterService.js';
@@ -151,7 +152,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         })
         .id('FieldSerial');
 
-    static schema = new SchemaStarter("Field__" + FieldSerial.fieldType, FieldSerial.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldSerial.fieldType), FieldSerial.schemaRaw);
 
     /**
      * Creates an instance of FieldSerial.
@@ -263,7 +264,9 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
      * path never leaves the record through it, whatever it looks like. A path
      * that ends at a reference reads the hid the record stores. `WITHHELD` when
      * the path steps onto a record the writer may not read, or onto a value of a
-     * loaded record their read lacks while the record stores one.
+     * loaded record their read lacks while the record stores one. A path that
+     * steps onto a credential (a sensitive field or a secret) resolves to
+     * nothing, so a create fails as for a missing value.
      */
     private async _resolveRecordPath(
         record: IWalkLevel,
@@ -303,6 +306,10 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
                 loaded: level.loaded,
                 inLoaded,
             };
+            // A credential never goes into a serial: the payload of a secret holds its plain value.
+            // A secret inside a document comes as its raw definition without the sensitive flag,
+            // so its field type is checked too.
+            if (level.field?.sensitive === true || level.field?.fieldType === 'secret') return undefined;
         }
         if (level.value === undefined && level.loaded && level.inLoaded && level.loaded.withholds(level.inLoaded)) {
             return WITHHELD; // a read that keeps the key but not its value
@@ -402,6 +409,11 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         };
 
         return String(resolveExpressions(expressions, resolverContext));
+    }
+
+    /** A serial with a format generates its number; it is no default. */
+    public get generatesValue(): boolean {
+        return this._format !== undefined && this.optional !== true;
     }
 
     /**

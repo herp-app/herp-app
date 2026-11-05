@@ -11,6 +11,14 @@ import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { Query } from "mingo";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file Registry of Forms: loads system and configured forms, creates/updates them through
+ * MigrationService, and answers lookups (by id, filtered lists). The `ensureForm` params of a
+ * create and an update are built from Form's registered descriptor (form.configType.ts); an update
+ * hands it the description before, so a description cleared in the designer leaves the yml.
+ */
 
 class FormService {
     private static instance: FormService;
@@ -92,20 +100,7 @@ class FormService {
                 bundleName,
                 source,
                 `Create form ${values.name}`,
-                [{ action: 'ensureForm', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    headerTitle: values.headerTitle,
-                    entity: values.entity?.toString(),
-                    layouts: values.layouts,
-                    actions: values.actions?.map(a => a?.toString()),
-                    actionLayout: values.actionLayout,
-                    contextSchema: values.contextSchema,
-                }}],
+                [{ action: 'ensureForm', params: ConfigTypeRegistry.getInstance().toParams('form', values, bundleName) }],
             );
             return newForm;
         } else {
@@ -126,27 +121,16 @@ class FormService {
         const existingFormArrayIndex = this.forms.findIndex(form => form._hid.toString() === id); // name property has to be unique
 
         if (existingFormArrayIndex >= 0) {
-            this.forms[existingFormArrayIndex] = this.forms[existingFormArrayIndex].schema.build(formConfiguration, this.forms[existingFormArrayIndex].values);
+            const previous = this.forms[existingFormArrayIndex].values;
+            this.forms[existingFormArrayIndex] = this.forms[existingFormArrayIndex].schema.build(formConfiguration, previous);
             const values = this.forms[existingFormArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
                 source,
                 `Update form ${values.name}`,
-                [{ action: 'ensureForm', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    headerTitle: values.headerTitle,
-                    entity: values.entity?.toString(),
-                    layouts: values.layouts,
-                    actions: values.actions?.map(a => a?.toString()),
-                    actionLayout: values.actionLayout,
-                    contextSchema: values.contextSchema,
-                }}],
+                // A key the build dropped as cleared travels as null, so the yml loses it.
+                [{ action: 'ensureForm', params: ConfigTypeRegistry.getInstance().toParams('form', values, bundleName, previous) }],
             );
             return this.forms[existingFormArrayIndex];
         } else {

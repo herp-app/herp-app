@@ -1,11 +1,15 @@
 import type { IMenu } from 'herp-types';
 import { atom } from 'jotai';
+import { getHid } from '../../utils/helper';
+
+/**
+ * @file Jotai atoms of the menus. They hold the loaded menus, register the static admin menus,
+ * sync the menus from the backend and keep the hooks that run before a navigation.
+ */
 
 /** All loaded menus */
 export const menusAtom = atom<IMenu[]>([]);
 menusAtom.debugLabel = 'Menus';
-
-const hidOf = (m: IMenu): string => (m && m._hid != null ? String(m._hid) : '');
 
 /** Hids of statically-registered menus (the hardcoded admin menus) that have
  *  no backend record. A backend sync must preserve them, otherwise replacing
@@ -19,7 +23,7 @@ export const registerStaticMenusAtom = atom(null, (get, set, menus: IMenu[]) => 
     const hids = new Set(get(staticMenuHidsAtom));
     let hidsChanged = false;
     for (const m of menus) {
-        const hid = hidOf(m);
+        const hid = getHid(m);
         if (hid && !hids.has(hid)) { hids.add(hid); hidsChanged = true; }
     }
     if (hidsChanged) set(staticMenuHidsAtom, hids);
@@ -27,11 +31,11 @@ export const registerStaticMenusAtom = atom(null, (get, set, menus: IMenu[]) => 
     const current = get(menusAtom);
     const incomingByHid = new Map<string, IMenu>();
     for (const m of menus) {
-        const hid = hidOf(m);
+        const hid = getHid(m);
         if (hid) incomingByHid.set(hid, m);
     }
     const replaced = current.map(item => {
-        const hid = hidOf(item);
+        const hid = getHid(item);
         const next = hid ? incomingByHid.get(hid) : undefined;
         if (next) incomingByHid.delete(hid);
         return next ?? item;
@@ -48,7 +52,7 @@ registerStaticMenusAtom.debugLabel = 'Menus:registerStatic';
 export const syncBackendMenusAtom = atom(null, (get, set, backend: IMenu[]) => {
     const staticHids = get(staticMenuHidsAtom);
     const current = get(menusAtom);
-    const preserved = current.filter(m => staticHids.has(hidOf(m)));
+    const preserved = current.filter(m => staticHids.has(getHid(m)));
     const next = [...backend, ...preserved];
     if (next.length === current.length && next.every((m, i) => m === current[i])) return;
     set(menusAtom, next);

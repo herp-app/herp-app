@@ -9,7 +9,7 @@ import SchemaBase from "./SchemaBase.js";
 import _ from 'lodash';
 import { resolveLabelTemplate } from "../labels/referenceLabelTemplate.js";
 import { defaultLabelOf } from "herp-types/utils";
-import { hidType, isHid } from "herp-types";
+import { FIELD_TYPE_ROOT, hidType, isHid, typeFamilyOf } from "herp-types";
 import Schema from "./Schema.js";
 import ValidationError from "./ValidationError.js";
 import { isWalkable, MAX_VALUE_DEPTH, withValueAt } from "../utils/valuePaths.js";
@@ -896,7 +896,7 @@ export type PopulateExclusionsByType = Readonly<Record<string, ReadonlyArray<Fie
 
 /** Whether a record is a field: its own shape (`items`, `fields`) and its widgets are walked as well. */
 function isFieldRecord(schema: SchemaBase | undefined): boolean {
-    return Boolean(schema?.name?.startsWith("Field__"));
+    return typeFamilyOf(schema?.name ?? "") === FIELD_TYPE_ROOT;
 }
 
 /** A reference in a record's values: where it sits, relative to the record, and the hid it names. */

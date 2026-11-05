@@ -8,7 +8,7 @@ import {
 } from "herp-types/mobile";
 
 /**
- * @file Shell side of the WebView bridge (plan §6, contract in herp-types `IMobileBridge`). One bridge
+ * @file Shell side of the WebView bridge. The contract is `IMobileBridge` in herp-types. One bridge
  * per WebView; `WebScreen.tsx` is a thin host that feeds WebView events in and carries out the
  * returned effects. Pure module: no React Native import, the random source is injected, and timers
  * are effects (`armTimer` / `clearTimer`) that the host turns into real timeouts and reports back

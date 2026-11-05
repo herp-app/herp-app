@@ -1,7 +1,7 @@
 import type { ChangeAddressOutcome, PairOutcome } from "../session/sessionClient";
 
 /**
- * @file Pure texts of the settings page (follow-ups plan §6 "Settings"): what an address change or a
+ * @file Pure texts of the settings page. They say what an address change or a
  * re-pairing with a new code ended in. The old session is kept in every case these describe.
  */
 

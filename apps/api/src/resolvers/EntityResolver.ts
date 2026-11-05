@@ -1,4 +1,5 @@
 import type { IFieldMigrationDecision } from "herp-types";
+import { isHidOfType } from "herp-types";
 import LabelService from "../system/labels/LabelService.js";
 import type { IEntity, IEntityPopulated } from "../system/entities/Entity.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
@@ -18,12 +19,14 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { ENTITY_STRUCTURE_ACTIONS, userHasEntityContentAccess } from "../system/permissions/entityConfigAccess.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
 /**
  * @file Entity resolver: listing, reading, creating and updating entity configs, gated on the Entity
  * permission and, for reads, on a content right (read, create or update) on the entity itself.
  * What a user reads, its `_label` included, goes through the user's read mask. The default menu
- * keeps its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS).
+ * keeps its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS). An update hands a
+ * description the designer cleared on to EntityService as null, so the yml loses it.
  */
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -132,7 +135,7 @@ class EntityResolver {
 
     public async getEntityByBundleByName(bundle: string, name: string, user: User): Promise<Partial<IEntityPopulated>> {
         const entityFilterSchema = FilterService.getInstance().getFilterSchema(new EntitySchema());
-        const bundleHid = bundle.startsWith("Bundle.") ? bundle.toString() : BundleService.getInstance().getBundleByName(bundle)._hid.toString();
+        const bundleHid = isHidOfType(bundle, "Bundle") ? bundle.toString() : BundleService.getInstance().getBundleByName(bundle)._hid.toString();
         const filter = entityFilterSchema.build({fields: { name: {$eq: name}, bundle: {$eq: bundleHid}}});
         const data = EntityService.getInstance().getEntities({filter});
 
@@ -216,9 +219,12 @@ class EntityResolver {
         
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
         const entityUpdateData = schemaUpdate.build(toUpdateWithPermission as IEntity, loadedEntity.values);
+        // The build drops a description the designer cleared, and the service's build would take the
+        // stored one back: it travels on as null, so the yml loses it.
+        const cleared = ConfigTypeRegistry.getInstance().clearedValues("entity", toUpdateWithPermission);
 
         // `decisions` is side-band data-migration context, not entity schema data.
-        const entityToReturn = await EntityService.getInstance().updateEntity(id, entityUpdateData.values, 'form-designer', decisions);
+        const entityToReturn = await EntityService.getInstance().updateEntity(id, { ...entityUpdateData.values, ...cleared }, 'form-designer', decisions);
         
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);

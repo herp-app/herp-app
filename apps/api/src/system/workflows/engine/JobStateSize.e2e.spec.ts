@@ -1,5 +1,6 @@
 import * as Mongoose from "mongoose";
 import { jest } from "@jest/globals";
+import { contentTypeOf, hidPattern } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
 import type User from "../../user/User.js";
 import type { INodeRun, IWorkflowJobRecord } from "./types.js";
@@ -245,7 +246,7 @@ describe("Job document size e2e", () => {
         const saveRuns = done.nodeRuns.filter(r => r.nodeId === "save");
         expect(saveRuns).toHaveLength(5);
         for (const run of saveRuns) {
-            expect(run.compensation).toEqual({ content: { _hid: expect.stringMatching(/^Content__sizing__results\.[0-9a-f]{24}$/) } });
+            expect(run.compensation).toEqual({ content: { _hid: expect.stringMatching(hidPattern(contentTypeOf("sizing", "results"))) } });
         }
 
         // Every copy carries the whole payload and names the order.
@@ -491,7 +492,7 @@ describe("Job document size e2e", () => {
         expect(make.status).toBe("done");
         expect(make.inputs).toEqual({ [OMITTED_KEY]: "trace copy failed: snapshot exploded" });
         expect(make.outputs).toEqual({ [OMITTED_KEY]: "trace copy failed: snapshot exploded" });
-        expect(make.compensation).toEqual({ content: { _hid: expect.stringMatching(/^Content__sizing__orders\.[0-9a-f]{24}$/) } });
+        expect(make.compensation).toEqual({ content: { _hid: expect.stringMatching(hidPattern(contentTypeOf("sizing", "orders"))) } });
         // The later failure undoes the order through that snapshot.
         expect(job.status).toBe("compensated");
         expect(make.logs.map(l => l.message)).toContain("compensated");
@@ -540,7 +541,7 @@ describe("Job document size e2e", () => {
         const make = job.nodeRuns.find(r => r.nodeId === "make")!;
         expect(make.status).toBe("failed");
         expect(make.error).toBe("context refused the outputs");
-        expect(make.compensation).toEqual({ content: { _hid: expect.stringMatching(/^Content__sizing__orders\.[0-9a-f]{24}$/) } });
+        expect(make.compensation).toEqual({ content: { _hid: expect.stringMatching(hidPattern(contentTypeOf("sizing", "orders"))) } });
         expect(make.logs.map(l => l.message)).toContain("compensated");
         expect(job.status).toBe("compensated");
         expect(job.compensationIncomplete).toBeUndefined();

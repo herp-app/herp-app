@@ -6,6 +6,11 @@ import generateTemporaryHid from "../../../../../../utils/generateTemporaryHid";
 import type { DraftFieldMigration } from "./types";
 import { hydrateField, useStoreSnapshot } from "../../field/DesignerStore";
 
+/**
+ * @file One row of the save dialog's data-migration questions: a small Form per decision. The
+ * choices follow the field, e.g. "make it optional" only for a required one.
+ */
+
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /** Cast a value → the transform that converts EXISTING values to the new field type. */
@@ -173,7 +178,7 @@ function buildForm(draft: DraftFieldMigration, realField?: IField): { schema: IS
                     strategy: enumField("strategy", "Records without a value", {
                         none: "Leave them as they are",
                         fill: "Fill them with a value",
-                        optional: "Make the field optional instead",
+                        ...(draft.optionalField ? {} : { optional: "Make the field optional instead" }),
                     }, "none"),
                     ...fillWith,
                 } as unknown as ISchema,

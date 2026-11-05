@@ -16,12 +16,12 @@ import type { DraftFieldMigration } from '../save/fieldMigration/types';
 import useConfiguration from '../../../../../utils/useConfiguration';
 
 /**
- * P4 — Designer Store (per-designer scope).
+ * @file Designer Store (per-designer scope).
  *
  * Single source of truth for the designer's working field & widget data.
- * Replaces the embedded-shape-in-parent + parallel change-set model with a
- * normalized, flat hid-keyed map. The change-set is DERIVED from the diff
- * between the current store and a baseline snapshot taken at load time.
+ * It keeps a normalized, flat hid-keyed map, not an embedded shape inside
+ * the parent plus a parallel change-set. The change-set is DERIVED from the
+ * diff between the current store and a baseline snapshot taken at load time.
  *
  * Semantics:
  *

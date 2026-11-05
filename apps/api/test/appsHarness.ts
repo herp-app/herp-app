@@ -223,7 +223,8 @@ export function registerOnCandidate(runtime: FakeContainerRuntime, app: AppServi
     runtime.run = async (spec) => {
         const info = await originalRun(spec);
         if (spec.name.endsWith('-next')) {
-            setTimeout(() => { void app.registerApp({ ...registration('ignored'), version }); }, 50);
+            // Signed with the app's own key, as an installed app's SDK does.
+            setTimeout(() => { void app.registerApp({ ...registration('ignored'), version }, 'shipping-svc@herp.app'); }, 50);
         }
         return info;
     };

@@ -21,7 +21,7 @@ export interface ITriggerCardProps {
     onPress: (trigger: IMobileTrigger) => void;
 }
 
-/** One home card (plan §4): icon, colour, label and description of a mobile trigger. */
+/** One home card with the icon, colour, label and description of a mobile trigger. */
 export const TriggerCard = memo(function TriggerCard({ trigger, width, starting, blocked, onPress }: ITriggerCardProps) {
     const { background, text } = cardColors(trigger.color);
     const icon = resolveMaterialIcon(trigger.icon, MaterialIcons.glyphMap);

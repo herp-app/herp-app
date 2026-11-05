@@ -10,14 +10,15 @@ import Field from '../Field.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
+import { fieldTypeOf } from 'herp-types';
 
 /**
- * @file The reference field of several types (`references`): stores the hid of a record of one of
- * them. It takes a hid, a HerpId, a populated record or the storage's `{_type, _objectId,
- * _document}` shape, and refuses a type it does not list. A populated record (or `_document`) is
- * staged in the Resolver cache only for a build that asks for it (`primeResolver`: server code
- * building a record it loaded itself), only once its type is allowed, and only when it is the
- * record the value names; what a request carries never is.
+ * @file The referenceMultiple field type (`references`). Its value is the hid of one record, and that
+ * record may be of any of the allowed types. It takes a hid, a HerpId, a populated record or the
+ * storage's `{_type, _objectId, _document}` shape, and refuses a type it does not list. A populated
+ * record (or `_document`) is staged in the Resolver cache only for a build that asks for it
+ * (`primeResolver`: server code building a record it loaded itself), only once its type is allowed,
+ * and only when it is the record the value names; what a request carries never is.
  */
 
 export interface IFieldReferenceMultiple extends IField {
@@ -55,7 +56,7 @@ export default class FieldReferenceMultiple extends Field {
         })
         .id('FieldReferenceMultiple');
 
-    static schema = new SchemaStarter("Field__" + FieldReferenceMultiple.fieldType, FieldReferenceMultiple.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldReferenceMultiple.fieldType), FieldReferenceMultiple.schemaRaw);
 
     /**
      * Creates an instance of FieldReference.

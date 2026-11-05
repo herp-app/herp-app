@@ -1,4 +1,4 @@
-import { parseContentHid as parseHid } from "herp-types";
+import { parseContentHid } from "herp-types";
 
 /**
  * @file Pure helpers of the workflow menu-action button — the entity-gate check
@@ -10,11 +10,6 @@ export interface IWorkflowTriggerGate {
     entity?: string;
 }
 
-/** Bundle/entity names encoded in a content hid ("Content__<b>__<e>.<id>"). */
-export function parseContentHid(contentId: string | undefined): { bundle: string; entity: string } | undefined {
-    return contentId ? parseHid(contentId) : undefined;
-}
-
 /**
  * Whether the button's context satisfies the trigger's gate: no gate passes
  * always (with or without a record); a gate requires a record of the
@@ -24,7 +19,7 @@ export function gateSatisfied(gate: IWorkflowTriggerGate | undefined, contentId:
     const bundle = (gate?.bundle ?? "").trim();
     const entity = (gate?.entity ?? "").trim();
     if (!bundle && !entity) return true;
-    const parsed = parseContentHid(contentId);
+    const parsed = contentId ? parseContentHid(contentId) : undefined;
     if (!parsed) return false;
     if (bundle && parsed.bundle !== bundle) return false;
     if (entity && parsed.entity !== entity) return false;
