@@ -24,11 +24,16 @@ import ValidationError from "../schemas/ValidationError.js";
 import PermissionError from "./PermissionError.js";
 import { redactHistoryChanges } from "./guardedHistory.js";
 import { GUARDED_OWNER_FIELDS, GUARDED_TYPES, ownerFieldOf } from "./guardedTypes.js";
+import { sensitiveValuePaths, stripSensitive } from "../utils/sensitiveValues.js";
 
 /**
  * @file Specs of the guarded system entities (guardedEntities.ts): the outbound shapes of their
  * rows, read-only fields and identity grants, owners, and a viewer an app acting as the user is,
- * for whom every guarded write is refused.
+ * for whom every guarded write is refused. A populated record nested deeper than the projection
+ * walks is left out, never passed on unprojected. A value nested deeper with no record in it is
+ * kept whole and unwalked, also a list of 130,000 items down there, which the check for a record
+ * used to spread onto the stack. For an administrator that list is checked through the credential
+ * walk, since projectOutbound leaves an administrator's read as it is.
  */
 
 const ALICE = "Content__system__users.6ace02129dfd2ab0d4abfe30";
@@ -75,6 +80,58 @@ describe("guardedEntities: outbound shapes", () => {
         expect(shaped.author.roles).toEqual([ROLE]);
         expect(order.manager).toEqual({ _hid: BOB, realName: "bob", roles: [ROLE] });
         expect(projectOutbound(order, admin)).toBe(order);
+    });
+
+    it("leaves out a populated record nested deeper than the projection walks, in a document and in a list", () => {
+        /** `leaf` placed `depth` steps below the top, each step a document's `parent`. */
+        const nested = (depth: number, leaf: IValues): IValues => {
+            let value = leaf;
+            for (let index = 0; index < depth; index++) {
+                value = { _hid: ORDER, title: `o${index}`, parent: value } as unknown as IValues;
+            }
+            return value;
+        };
+        const bob = { _hid: BOB, realName: "bob", roles: [ROLE] } as unknown as IValues;
+
+        for (const depth of [33, 40]) {
+            const shaped = JSON.stringify(projectOutbound(nested(depth, bob), alice));
+            expect([depth, shaped.includes(ROLE), shaped.includes(BOB)]).toEqual([depth, false, false]);
+        }
+        // A list whose items sit below the depth goes as a whole: an item alone cannot leave a hole.
+        const inList = projectOutbound(nested(31, { _hid: ORDER, title: "list", items: [bob] } as unknown as IValues), alice);
+        expect(JSON.stringify(inList)).not.toContain(ROLE);
+        expect(JSON.stringify(inList)).toContain("\"title\":\"list\"");
+        // Within the depth, the record stays and loses only what the viewer may not read.
+        const within = JSON.stringify(projectOutbound(nested(32, bob), alice));
+        expect([within.includes(BOB), within.includes(ROLE)]).toEqual([true, false]);
+    });
+
+    it("keeps a value nested deeper than the projection walks, whole and unwalked, when no record is in it", () => {
+        /** A JSON value nesting `levels` documents, the leaf `leaf`. */
+        const nested = (levels: number, leaf: unknown = "leaf"): unknown => levels === 0 ? leaf : { next: nested(levels - 1, leaf) };
+        const order = { _hid: ORDER, title: "order", data: { payload: nested(40), rows: [nested(38), "plain"] } } as unknown as IValues;
+
+        expect(projectOutbound(order, alice)).toBe(order);
+
+        // A populated user below the depth in the same value still goes, and only that part.
+        const bob = { _hid: BOB, realName: "bob", roles: [ROLE] };
+        const withBob = { ...order, deep: nested(35, bob) } as unknown as IValues;
+        const shaped = projectOutbound(withBob, alice);
+        expect(JSON.stringify(shaped)).not.toContain(BOB);
+        expect(shaped.data).toBe(order.data);
+    });
+
+    it("keeps a list of 130,000 numbers nested 34 deep, without a stack overflow", () => {
+        /** A JSON value nesting `levels` documents, the leaf `leaf`. */
+        const nested = (levels: number, leaf: unknown): unknown => levels === 0 ? leaf : { next: nested(levels - 1, leaf) };
+        const list = Array.from({ length: 130_000 }, (_, index) => index % 10);
+        const order = { _hid: ORDER, title: "order", data: { blob: nested(34, list) } } as unknown as IValues;
+
+        expect(projectOutbound(order, alice)).toBe(order);
+        // An administrator's read is not projected at all (projectOutbound returns at once). The walk an
+        // administrator's read does go through is the credential walk of the read mask.
+        expect(sensitiveValuePaths(undefined, order)).toEqual([]);
+        expect(stripSensitive(undefined, order)).toBe(order);
     });
 
     it("hides the history of a hidden field: path kept, values gone", () => {

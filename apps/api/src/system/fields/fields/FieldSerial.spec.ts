@@ -1,12 +1,18 @@
 import { jest } from '@jest/globals';
-import type { PreparedFieldValues } from '../../schemas/ISchema.js';
+import type { PreparedFieldValues, RecordReader } from '../../schemas/ISchema.js';
 import type { IValues } from '../BaseCollection.js';
+import type { IField } from '../Field.js';
 import type { IFieldSerial, IPreparedSerialContext } from './FieldSerial.js';
 import type { ICounterDraw } from '../../counters/CounterService.js';
 
 /**
  * @file Tests of the serial field: generation only for a write (the preparation pass draws the
- * counter numbers), context expressions over the record, and serials inside containers.
+ * counter numbers), context expressions over the record, and serials inside containers. A record
+ * context path follows only references, at the hid the field stores (its declared type with the
+ * given id), never a hid-shaped value of another field or a backwards value, and reads every record
+ * it reaches as the writer reads it (`readRecord`). On a record that already exists
+ * (`existingRecord`), a serial whose path reaches what that read withholds stays missing: no number
+ * is drawn, no fallback stands in, and the write is not refused for it.
  */
 
 // Counter draws go through CounterService (lazily imported by counterDraws) — mocked so every
@@ -219,10 +225,34 @@ describe('FieldSerial Tests', () => {
     describe('context expressions in the format', () => {
         const PRODUCT_HID = 'Content__masterdata__product.6124a5058788c5b5028d3391';
         const PRODUCT_TYPE_HID = 'Content__masterdata__productType.6124a5058788c5b5028d3392';
+        /** A record of another type carrying the product's id. */
+        const SECRET_HID = 'Content__masterdata__secret.6124a5058788c5b5028d3391';
+        const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
+
+        const definition = (name: string, fieldType: string, extra: Record<string, unknown> = {}): IField =>
+            ({ type: 'field', bundle: BUNDLE, name, label: name, fieldType, optional: true, ...extra });
+        /** The fields of the record being written. */
+        const RECORD_FIELDS: Record<string, IField> = {
+            product: definition('product', 'reference', { reference: { type: 'Content__masterdata__product' } }),
+            code: definition('code', 'string'),
+            version: definition('version', 'string'),
+            text: definition('text', 'string'),
+            back: definition('back', 'referenceBackwards', { reference: { type: 'Content__masterdata__product', field: 'Field__reference.6aea5f6ab774621a45ad33aa', fieldKey: 'holder' } }),
+        };
+        const recordFieldOf = (name: string): IField | undefined => RECORD_FIELDS[name];
+        /** A product as ContentService loads it: its values and its schema, whose productType is a reference. */
+        const loadedProduct = (values: IValues) => ({
+            values,
+            schema: new Schema('Content__masterdata__product', { generateHid: false }).load({
+                productType: { ...definition('productType', 'reference', { reference: { type: 'Content__masterdata__productType' } }) },
+                code: { ...definition('code', 'string') },
+                name: { ...definition('name', 'string') },
+            } as unknown as Parameters<InstanceType<typeof Schema>['load']>[0]),
+        });
 
         /** Runs the field like a write path does: `prepare` first, then `validate`. */
-        async function generate(field: InstanceType<typeof FieldSerial>, values: IValues) {
-            const result = await field.prepare({ values, allocateCounters: true }) as IPreparedSerialContext | undefined;
+        async function generate(field: InstanceType<typeof FieldSerial>, values: IValues, readRecord?: RecordReader) {
+            const result = await field.prepare({ values, allocateCounters: true, fieldOf: recordFieldOf, readRecord }) as IPreparedSerialContext | undefined;
             const prepared: PreparedFieldValues = new Map();
             if (result !== undefined) prepared.set(field.path.join('/'), result);
             return field.validate({ validationMode: ValidationMode.create, prepared });
@@ -248,7 +278,7 @@ describe('FieldSerial Tests', () => {
         it('resolves context through references by loading the referenced records', async () => {
             getByHerpId.mockImplementation(async (id: unknown) => {
                 const hid = String(id);
-                if (hid === PRODUCT_HID) return { values: { productType: PRODUCT_TYPE_HID } };
+                if (hid === PRODUCT_HID) return loadedProduct({ productType: PRODUCT_TYPE_HID });
                 if (hid === PRODUCT_TYPE_HID) return { values: { code: 'TSH' } };
                 return undefined;
             });
@@ -325,7 +355,7 @@ describe('FieldSerial Tests', () => {
             getByHerpId.mockRejectedValue(new Error('database unreachable'));
             const field = makeField('{{context(record:/product.code)}}-{{index(productSku)}}');
 
-            await expect(field.prepare({ values: { product: PRODUCT_HID }, allocateCounters: true })).rejects.toThrow('database unreachable');
+            await expect(field.prepare({ values: { product: PRODUCT_HID }, allocateCounters: true, fieldOf: recordFieldOf })).rejects.toThrow('database unreachable');
         });
 
 
@@ -381,6 +411,174 @@ describe('FieldSerial Tests', () => {
         });
 
 
+        it('follows a reference at the hid it stores: a hid of another type reads the declared type', async () => {
+            getByHerpId.mockImplementation(async (id: unknown) => {
+                const hid = String(id);
+                if (hid === PRODUCT_HID) return { values: { code: 'TSH' } };
+                if (hid === SECRET_HID) return { values: { code: 'SECRET' } };
+                return undefined;
+            });
+            const field = makeField('{{context(record:/product.code)}}-{{index(productSku)}}');
+
+            expect(await generate(field, { product: SECRET_HID })).toBe('TSH-13');
+            expect(getByHerpId.mock.calls.map(([id]) => String(id))).toEqual([PRODUCT_HID]);
+        });
+
+
+        it('follows only references: a hid in a field that is no reference is data', async () => {
+            getByHerpId.mockResolvedValue({ values: { code: 'TSH' } });
+            const field = makeField('{{context(record:/text.code;defaultValue:NONE)}}-{{index(productSku)}}');
+
+            expect(await generate(field, { text: PRODUCT_HID })).toBe('NONE-13');
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+
+        it('does not follow a backwards value: the record stores none', async () => {
+            getByHerpId.mockResolvedValue({ values: { code: 'TSH' } });
+            const field = makeField('{{context(record:/back.code;defaultValue:NONE)}}-{{index(productSku)}}');
+
+            expect(await generate(field, { back: PRODUCT_HID })).toBe('NONE-13');
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+
+        it('follows no reference without the fields of its level (a direct call outside Schema.prepare)', async () => {
+            getByHerpId.mockResolvedValue({ values: { code: 'TSH' } });
+            const field = makeField('{{context(record:/product.code;defaultValue:NONE)}}-{{context(record:/code)}}-{{index(productSku)}}');
+
+            const result = await field.prepare({ values: { product: PRODUCT_HID, code: 'OWN' }, allocateCounters: true }) as IPreparedSerialContext;
+
+            expect(result.values).toEqual({ 'record:/code': 'OWN' });
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+
+        it('reads a referenced record as the writer reads it: one they may not read is not read', async () => {
+            getByHerpId.mockResolvedValue({ values: { code: 'TSH' } });
+            const readRecord = jest.fn<RecordReader>().mockReturnValue(undefined);
+            const field = makeField('{{context(record:/product.code)}}-{{index(productSku)}}');
+
+            await expect(generate(field, { product: PRODUCT_HID }, readRecord)).rejects.toThrow(/record:\/product\.code/);
+            expect(readRecord).toHaveBeenCalledWith(PRODUCT_HID, { code: 'TSH' });
+            expect(next).not.toHaveBeenCalled();
+
+            const fallback = makeField('{{context(record:/product.code;defaultValue:ART)}}-{{index(productSku)}}');
+            expect(await generate(fallback, { product: PRODUCT_HID }, readRecord)).toBe('ART-13');
+        });
+
+
+        it('reads only the fields the writer may read', async () => {
+            getByHerpId.mockResolvedValue({ values: { code: 'TSH', name: 'Shirt' } });
+            const readRecord: RecordReader = (_hid, values) => ({ name: values.name });
+            const field = makeField('{{context(record:/product.code;defaultValue:X)}}-{{context(record:/product.name)}}-{{index(productSku)}}');
+
+            expect(await generate(field, { product: PRODUCT_HID }, readRecord)).toBe('X-Shirt-13');
+        });
+
+
+        it('judges every hop: a readable product does not open a type the writer may not read', async () => {
+            getByHerpId.mockImplementation(async (id: unknown) => {
+                const hid = String(id);
+                if (hid === PRODUCT_HID) return loadedProduct({ productType: PRODUCT_TYPE_HID, name: 'Shirt' });
+                if (hid === PRODUCT_TYPE_HID) return { values: { code: 'HIDDEN' } };
+                return undefined;
+            });
+            const readRecord: RecordReader = (hid, values) => hid === PRODUCT_TYPE_HID ? undefined : values;
+            const field = makeField('{{context(record:/product.productType.code;defaultValue:)}}{{context(record:/product.name)}}-{{index(productSku)}}');
+
+            expect(await generate(field, { product: PRODUCT_HID }, readRecord)).toBe('Shirt-13');
+            expect(await generate(field, { product: PRODUCT_HID })).toBe('HIDDENShirt-13');
+        });
+
+
+        describe('on a record that already exists (an update, a delete, a kanban move)', () => {
+            /** The pass of a write to a stored record, then the create-mode rebuild ContentService.update runs. */
+            async function writeExisting(field: InstanceType<typeof FieldSerial>, values: IValues, readRecord?: RecordReader) {
+                const result = await field.prepare({ values, allocateCounters: true, fieldOf: recordFieldOf, readRecord, existingRecord: true }) as IPreparedSerialContext | undefined;
+                const prepared: PreparedFieldValues = new Map();
+                if (result !== undefined) prepared.set(field.path.join('/'), result);
+                return { result, value: field.validate({ validationMode: ValidationMode.create, prepared }) };
+            }
+            const formats = [
+                '{{context(record:/product.code)}}-{{index(productSku)}}',
+                '{{context(record:/product.code;defaultValue:ART)}}-{{index(productSku)}}',
+            ];
+
+            it('leaves the serial missing when the writer may not read the record its path reaches, with or without a fallback', async () => {
+                getByHerpId.mockResolvedValue({ values: { code: 'TSH' } });
+                const nobody = jest.fn<RecordReader>().mockReturnValue(undefined);
+
+                for (const format of formats) {
+                    expect(await writeExisting(makeField(format), { product: PRODUCT_HID }, nobody)).toEqual({ result: undefined, value: undefined });
+                }
+                expect(nobody).toHaveBeenCalledWith(PRODUCT_HID, { code: 'TSH' });
+                expect(next).not.toHaveBeenCalled();
+
+                // Control: a writer who reads it generates the full serial.
+                expect((await writeExisting(makeField(formats[0]), { product: PRODUCT_HID }, (_hid, values) => values)).value).toBe('TSH-13');
+            });
+
+            it('leaves the serial missing when the writer\'s roles hide the value its path reads, also below the record\'s root', async () => {
+                getByHerpId.mockResolvedValue({ values: { code: 'TSH', name: 'Shirt', address: { city: 'Ulm', zip: '89073' } } });
+                const masked: RecordReader = (_hid, values) => ({ name: values.name, address: { city: (values.address as IValues).city } });
+
+                for (const format of [...formats, '{{context(record:/product.address.zip;defaultValue:0)}}-{{context(record:/product.name)}}-{{index(productSku)}}']) {
+                    expect(await writeExisting(makeField(format), { product: PRODUCT_HID }, masked)).toEqual({ result: undefined, value: undefined });
+                }
+                expect(next).not.toHaveBeenCalled();
+
+                // What the writer reads still generates.
+                expect((await writeExisting(makeField('{{context(record:/product.address.city)}}-{{context(record:/product.name)}}-{{index(productSku)}}'), { product: PRODUCT_HID }, masked)).value).toBe('Ulm-Shirt-13');
+            });
+
+            it('judges every hop: a readable product whose type the writer may not read leaves the serial missing', async () => {
+                getByHerpId.mockImplementation(async (id: unknown) => {
+                    const hid = String(id);
+                    if (hid === PRODUCT_HID) return loadedProduct({ productType: PRODUCT_TYPE_HID, name: 'Shirt' });
+                    if (hid === PRODUCT_TYPE_HID) return { values: { code: 'HIDDEN' } };
+                    return undefined;
+                });
+                const readRecord: RecordReader = (hid, values) => hid === PRODUCT_TYPE_HID ? undefined : values;
+                const field = makeField('{{context(record:/product.productType.code;defaultValue:)}}{{context(record:/product.name)}}-{{index(productSku)}}');
+
+                expect(await writeExisting(field, { product: PRODUCT_HID }, readRecord)).toEqual({ result: undefined, value: undefined });
+                expect(next).not.toHaveBeenCalled();
+                expect((await writeExisting(field, { product: PRODUCT_HID })).value).toBe('HIDDENShirt-13');
+            });
+
+            it('keeps the create rule when nothing is withheld: an empty reference, a missing record, a value the record lacks', async () => {
+                const everyone: RecordReader = (_hid, values) => values;
+                const strict = makeField(formats[0]);
+
+                await expect(writeExisting(strict, {}, everyone)).rejects.toThrow(/record:\/product\.code/);
+                getByHerpId.mockRejectedValue(new NotFoundError({ message: 'no content found' }));
+                await expect(writeExisting(strict, { product: PRODUCT_HID }, everyone)).rejects.toThrow(/record:\/product\.code/);
+                getByHerpId.mockReset();
+                getByHerpId.mockResolvedValue({ values: { name: 'no code here' } });
+                await expect(writeExisting(strict, { product: PRODUCT_HID }, (_hid, values) => ({ name: values.name }))).rejects.toThrow(/record:\/product\.code/);
+                expect(next).not.toHaveBeenCalled();
+
+                expect((await writeExisting(makeField(formats[1]), { product: PRODUCT_HID }, everyone)).value).toBe('ART-13');
+            });
+        });
+
+
+        it('follows a loaded record\'s reference at the hid its own field stores', async () => {
+            getByHerpId.mockImplementation(async (id: unknown) => {
+                const hid = String(id);
+                // The product names its type by a hid of another type (stored before any check).
+                if (hid === PRODUCT_HID) return loadedProduct({ productType: SECRET_HID });
+                if (hid === 'Content__masterdata__productType.6124a5058788c5b5028d3391') return { values: { code: 'TYPE' } };
+                if (hid === SECRET_HID) return { values: { code: 'SECRET' } };
+                return undefined;
+            });
+            const field = makeField('{{context(record:/product.productType.code)}}-{{index(productSku)}}');
+
+            expect(await generate(field, { product: PRODUCT_HID })).toBe('TYPE-13');
+        });
+
+
         it('resolves each context path exactly once per generation', async () => {
             const resolvePath = jest.fn<(contextKey: string, path: string) => unknown>().mockReturnValue('WF');
             const field = makeField('{{context(flow:/step)}}-{{context(flow:/step)}}-{{index(productSku)}}');
@@ -396,38 +594,82 @@ describe('FieldSerial Tests', () => {
     describe('serial fields inside containers', () => {
         const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
         const PRODUCT_HID = 'Content__masterdata__product.6124a5058788c5b5028d3391';
-        const PRODUCT_TYPE_HID = 'Content__masterdata__productType.6124a5058788c5b5028d3392';
+        const SECOND_PRODUCT_HID = 'Content__masterdata__product.6124a5058788c5b5028d3392';
+
+
+        /** A list of positions, each a document with a reference `ref`, a string `note` and a serial over both. */
+        function positionsSchema(format: string) {
+            return new Schema('SerialContainerTest', { generateHid: false }).load({
+                positions: {
+                    type: 'field', name: 'positions', bundle: BUNDLE, fieldType: 'multiple', label: 'Positions',
+                    items: {
+                        type: 'field', name: 'position', bundle: BUNDLE, fieldType: 'document', label: 'Position',
+                        fields: {
+                            ref: { type: 'field', name: 'ref', bundle: BUNDLE, fieldType: 'reference', label: 'Ref', optional: true, reference: { type: 'Content__masterdata__product' } },
+                            note: { type: 'field', name: 'note', bundle: BUNDLE, fieldType: 'string', label: 'Note', optional: true },
+                            sku: { ...fieldConfiguration, name: 'sku', format },
+                        },
+                    },
+                },
+            } as unknown as Parameters<InstanceType<typeof Schema>['load']>[0]);
+        }
 
 
         it('resolves a record: context path per entry inside a multiple of documents', async () => {
             getByHerpId.mockImplementation(async (id: unknown) => {
                 const hid = String(id);
                 if (hid === PRODUCT_HID) return { values: { code: 'TSH' } };
-                if (hid === PRODUCT_TYPE_HID) return { values: { code: 'MUG' } };
+                if (hid === SECOND_PRODUCT_HID) return { values: { code: 'MUG' } };
                 throw new Error(`unexpected load: ${hid}`);
             });
 
-            const schema = new Schema('SerialContainerTest', { generateHid: false }).load({
-                positions: {
-                    type: 'field', name: 'positions', bundle: BUNDLE, fieldType: 'multiple', label: 'Positions',
-                    items: {
-                        type: 'field', name: 'position', bundle: BUNDLE, fieldType: 'document', label: 'Position',
-                        fields: {
-                            ref: { type: 'field', name: 'ref', bundle: BUNDLE, fieldType: 'string', label: 'Ref' },
-                            sku: { ...fieldConfiguration, name: 'sku', format: '{{context(record:/ref.code)}}-{{index(productSku)}}' },
-                        },
-                    },
-                },
-            } as unknown as Parameters<InstanceType<typeof Schema>['load']>[0]);
-
-            const values: IValues = { positions: [{ ref: PRODUCT_HID }, { ref: PRODUCT_TYPE_HID }] };
+            const schema = positionsSchema('{{context(record:/ref.code)}}-{{index(productSku)}}');
+            const values: IValues = { positions: [{ ref: PRODUCT_HID }, { ref: SECOND_PRODUCT_HID }] };
             const prepared = await schema.prepare(values, undefined, { allocateCounters: true });
             const built = schema.build(values, undefined, { validationMode: ValidationMode.create, prepared });
 
             expect(built.values.positions).toEqual([
                 { ref: PRODUCT_HID, sku: 'TSH-13' },
-                { ref: PRODUCT_TYPE_HID, sku: 'MUG-13' },
+                { ref: SECOND_PRODUCT_HID, sku: 'MUG-13' },
             ]);
+        });
+
+
+        it('hands every entry the fields of its level and the writer\'s reader', async () => {
+            getByHerpId.mockImplementation(async (id: unknown) => String(id) === PRODUCT_HID
+                ? { values: { code: 'TSH' } }
+                : { values: { code: 'SECRET' } });
+            const readRecord = jest.fn<RecordReader>().mockImplementation((_hid, values) => values);
+
+            const schema = positionsSchema('{{context(record:/ref.code;defaultValue:R)}}{{context(record:/note.code;defaultValue:N)}}-{{index(productSku)}}');
+            // `ref` is a reference: a hid of another type is read as the product it stores; `note`
+            // is a string: its hid is data.
+            const values: IValues = { positions: [{ ref: 'Content__masterdata__secret.6124a5058788c5b5028d3391', note: PRODUCT_HID }] };
+            const prepared = await schema.prepare(values, undefined, { allocateCounters: true, readRecord });
+            const built = schema.build(values, undefined, { validationMode: ValidationMode.create, prepared });
+
+            expect((built.values.positions as Array<IValues>)[0].sku).toBe('TSHN-13');
+            expect(readRecord).toHaveBeenCalledTimes(1);
+            expect(readRecord).toHaveBeenCalledWith(PRODUCT_HID, { code: 'TSH' });
+        });
+
+
+        it('leaves an entry\'s serial missing on a record that already exists when the writer may not read its reference', async () => {
+            getByHerpId.mockImplementation(async (id: unknown) => String(id) === PRODUCT_HID
+                ? { values: { code: 'TSH' } }
+                : { values: { code: 'MUG' } });
+            const readRecord: RecordReader = (hid, values) => hid === PRODUCT_HID ? values : undefined;
+
+            const schema = positionsSchema('{{context(record:/ref.code;defaultValue:R)}}-{{index(productSku)}}');
+            const values: IValues = { positions: [{ ref: PRODUCT_HID }, { ref: SECOND_PRODUCT_HID }] };
+            const prepared = await schema.prepare(values, undefined, { allocateCounters: true, readRecord, existingRecord: true });
+            const built = schema.build(values, undefined, { validationMode: ValidationMode.create, prepared });
+
+            expect(built.values.positions).toEqual([
+                { ref: PRODUCT_HID, sku: 'TSH-13' },
+                { ref: SECOND_PRODUCT_HID },
+            ]);
+            expect(next).toHaveBeenCalledTimes(1);
         });
 
 

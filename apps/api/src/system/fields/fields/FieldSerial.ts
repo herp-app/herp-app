@@ -1,22 +1,22 @@
-import type { IFieldPreparation, IFieldWithPreparation, IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldPreparation, IFieldWithPreparation, IValidationOptions, RecordReader } from '../../schemas/ISchema.js';
 import type { IFieldSerial as IFieldSerialBase, Hid } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
-import type { IValues } from '../BaseCollection.js';
+import type { IField } from '../Field.js';
 import Joi from "joi";
 import Field from '../Field.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
-import NotFoundError from '../../systemLogMessages/NotFoundError.js';
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 
 import { parse, resolveExpressions, resolveExpressionDetailed, type ContextExpression, type Expression } from 'herp-expressions';
 import { normalizeContextPath } from 'herp-context';
-import { isHid } from 'herp-types';
 import ContextService from '../../contexts/ContextService.js';
-import { getHid } from '../../utils/helper.js';
 import { counterNamesOf, drawCounters } from '../../counters/counterDraws.js';
 import type { ICounterDraw } from '../../counters/CounterService.js';
+import { followedReference, isFieldDefinition, isReferenceFieldType } from '../storedReferences.js';
+import { isWithheld, loadPreparationRecord, type IPreparationRecord, type IWithheldRecord } from '../../schemas/preparationRecords.js';
+import { isWalkable } from '../../utils/valuePaths.js';
 
 export interface IFieldSerial extends OverrideKeys<IFieldSerialBase, {
     bundle: string | Hid<"Bundle">;
@@ -27,11 +27,45 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
 
 /**
  * @file The serial field: a human-readable identifier generated once, when the record is written,
- * from a format of counters (`{{index(…)}}`), dates and the record's own data.
+ * from a format of counters (`{{index(…)}}`), dates and the record's own data. A record context path
+ * follows only references, at the hid the record stores, and reads what it reaches as the writer
+ * reads it. On a record that is already stored, a serial whose path reaches what that read withholds
+ * stays missing: the write goes through, and a later write by someone who reads it generates it.
  */
 
 /** The context key a serial format uses to read the record being created. */
 const RECORD_CONTEXT_KEY = 'record';
+
+/** What a record context path answers when the writer's read withholds what it needs. */
+const WITHHELD = Symbol('withheld');
+
+/** A record the pass loaded: as the writer reads it, or the note that they may not read it. */
+type LoadedRecord = IPreparationRecord | IWithheldRecord | undefined;
+
+/**
+ * A step of a record context path: a value and the field it is a value of. On a record (the one
+ * being written, or one a reference led to) `fieldOf` names the field of each of its values. Inside
+ * a record a reference led to, `loaded` is that record and `inLoaded` the path from its root, so a
+ * missing value can be told apart from one the writer's read withholds.
+ */
+interface IWalkLevel {
+    readonly value: unknown;
+    readonly field?: IField;
+    readonly fieldOf?: (name: string) => IField | undefined;
+    readonly loaded?: IPreparationRecord;
+    readonly inLoaded?: ReadonlyArray<string>;
+}
+
+/** The field of a value inside `field`'s value: a list's or keyValue's `items`, a document's or block's sub-field. */
+function childField(field: IField | undefined, segment: string): IField | undefined {
+    if (!field) return undefined;
+    if (isFieldDefinition(field.items)) return field.items;
+    if (isWalkable(field.fields) && !Array.isArray(field.fields)) {
+        const child = field.fields[segment];
+        return isFieldDefinition(child) ? child : undefined;
+    }
+    return undefined;
+}
 
 /** What the preparation pass hands to `validate` — see `prepare`. */
 export interface IPreparedSerialContext {
@@ -57,15 +91,27 @@ export interface IPreparedSerialContext {
  *
  * Formats may read the record being created via `{{context(record:/path)}}`
  * (e.g. `{{context(record:/product.productType.code)}}-{{index(productSku;5)}}`).
- * The path walks the record's own values and follows reference fields by
- * loading the referenced record with system context — at most
- * `MAX_REFERENCE_LOADS` records per path, which covers the record's own
- * values, fields of directly referenced records, and one level beyond
- * (record → reference → reference → field). `build` is synchronous, so those
+ * The path walks the record's own values with their fields and follows a
+ * reference field into the record it names — at the hid the field stores (its
+ * declared type with the given id, see storedReferences), never through a
+ * hid-shaped value of any other field — and reads that record as the writer
+ * reads it (`readRecord`): a record they may not read resolves to nothing, a
+ * field they may not read is absent. At most `MAX_REFERENCE_LOADS` records per
+ * path, which covers the record's own values, fields of directly referenced
+ * records, and one level beyond (record → reference → reference → field).
+ * `build` is synchronous, so those
  * loads run in the asynchronous preparation pass (`IFieldWithPreparation`,
  * awaited by every write path via `Schema.prepare`); `validate` reads the
  * resolved values back and fails the CREATE when a context path stayed
  * unresolved — a serial number must be complete.
+ *
+ * A write to a record that is already stored (`existingRecord`: an update, a
+ * delete, a kanban move, a bulk edit) generates a serial the record still
+ * misses only from what the writer reads. When their read withholds what a
+ * path needs — a record they may not read, a value their roles hide — the
+ * serial stays missing: no number is drawn, no fallback stands in, and the
+ * write is not refused for it. Someone who reads it generates the full serial
+ * with a later write. A create keeps its rule (fallback, or refusal).
  *
  * A serial is generated only for a write: the pass runs with `allocateCounters`
  * and draws the numbers of the format's counters there (CounterService, one
@@ -139,7 +185,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
      * cannot happen anyway (value supplied, optional field, no context
      * expressions), so legacy formats pay nothing.
      */
-    public async prepare({ values, valuesBefore, path, allocateCounters }: IFieldPreparation): Promise<IPreparedSerialContext | undefined> {
+    public async prepare({ values, valuesBefore, path, allocateCounters, fieldOf, readRecord, existingRecord }: IFieldPreparation): Promise<IPreparedSerialContext | undefined> {
         if (this._format === undefined || this.optional === true) return undefined;
         // Only a write that stores the record generates its serial.
         if (allocateCounters !== true) return undefined;
@@ -170,12 +216,24 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         // Paths are independent of each other — resolve them concurrently. The
         // per-pass cache holds the load PROMISES, so paths sharing a referenced
         // record share one load even while it is still in flight.
-        const loaded = new Map<string, Promise<IValues | undefined>>();
+        const loaded = new Map<string, Promise<LoadedRecord>>();
         const resolved: Record<string, unknown> = {};
+        let withheld = false;
+        // The record being written, with the fields of its level; a direct call without them
+        // (outside Schema.prepare) reads its own values and follows no reference.
+        const record: IWalkLevel = { value: values, fieldOf: fieldOf ?? (() => undefined) };
         await Promise.all([...recordPaths].map(async ([key, expressionPath]) => {
-            const value = await this._resolveRecordPath(values, expressionPath, loaded);
-            if (value !== undefined) resolved[key] = value;
+            const value = await this._resolveRecordPath(record, expressionPath, loaded, readRecord);
+            if (value === WITHHELD) withheld = true;
+            else if (value !== undefined) resolved[key] = value;
         }));
+
+        // A record that is already stored keeps its serial missing when the writer's read withholds
+        // what it needs: no number is drawn, `validate` leaves it empty (no prepared result, as for a
+        // read), so the write is neither refused nor given a stand-in that would stay for good. A
+        // create goes on below: what the writer may not read counts as missing there (the format's
+        // fallback, or a refused create).
+        if (withheld && existingRecord === true) return undefined;
 
         // A record expression that resolves to nothing fails the create in validate — draw nothing
         // for it. Judged by the same grammar validate uses, so an authored fallback or a `count`
@@ -197,70 +255,81 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
 
     /**
      * Walks a context path over the record's values (same slash/dot notation
-     * as herp-context's `resolveContextValue`). A segment that is not present
-     * on the current level but sits behind a reference value (hid string or
-     * populated record) continues INSIDE the referenced record, loaded with
-     * system context — capped at `MAX_REFERENCE_LOADS` per path.
+     * as herp-context's `resolveContextValue`), each value with the field it is
+     * a value of. Where the path goes on past a reference field, it continues
+     * inside the record the reference names, loaded at the hid the field stores
+     * (see storedReferences.followedReference) as the writer reads it — capped
+     * at `MAX_REFERENCE_LOADS` per path. A value of any other field is data: the
+     * path never leaves the record through it, whatever it looks like. A path
+     * that ends at a reference reads the hid the record stores. `WITHHELD` when
+     * the path steps onto a record the writer may not read, or onto a value of a
+     * loaded record their read lacks while the record stores one.
      */
     private async _resolveRecordPath(
-        values: IValues | undefined,
+        record: IWalkLevel,
         path: string,
-        loaded: Map<string, Promise<IValues | undefined>>,
+        loaded: Map<string, Promise<LoadedRecord>>,
+        readRecord: RecordReader | undefined,
     ): Promise<unknown> {
         // The ONE context-path normalization (herp-context) — record paths use
         // the same slash/dot grammar as every other context expression.
         const normalized = normalizeContextPath(path);
         if (!normalized) return undefined; // the whole record is no serial segment
 
-        let current: unknown = values;
+        let level: IWalkLevel = record;
         let loads = 0;
 
         for (const segment of normalized.split('.')) {
-            if (current === null || current === undefined) return undefined;
-
-            // The level already carries the segment (own values, populated
-            // references, loaded records alike) — step straight in.
-            if (typeof current === 'object' && Object.prototype.hasOwnProperty.call(current, segment)) {
-                current = (current as Record<string, unknown>)[segment];
-                continue;
+            if (level.field && isReferenceFieldType(level.field.fieldType)) {
+                // A reference: the path goes on inside the record it names, as the record stores it.
+                const hid = followedReference(level.field, level.value);
+                if (!hid || loads >= FieldSerial.MAX_REFERENCE_LOADS) return undefined;
+                loads += 1;
+                const target = await this._loadRecord(hid, loaded, readRecord);
+                if (isWithheld(target)) return WITHHELD;
+                if (!target) return undefined;
+                level = { value: target.values, fieldOf: (name) => target.fieldOf(name), loaded: target, inLoaded: [] };
             }
 
-            // Otherwise the level must be a reference — continue inside the
-            // record behind it. getHid covers plain hids and populated records;
-            // anything else that still stringifies to a hid (e.g. a HerpId
-            // instance) is taken as-is. `isHid` checks the real hid shape, so a
-            // dotted plain value ("1.2.3") is unresolvable, not a reference.
-            const hid = getHid(current) || String(current);
-            if (!isHid(hid) || loads >= FieldSerial.MAX_REFERENCE_LOADS) return undefined;
-            loads += 1;
-            current = (await this._loadRecordValues(hid, loaded))?.[segment];
+            const current = level.value;
+            const inLoaded = level.loaded ? [...(level.inLoaded ?? []), segment] : undefined;
+            if (current === null || typeof current !== 'object' || !Object.prototype.hasOwnProperty.call(current, segment)) {
+                // Missing, or withheld by the writer's read: only a loaded record can tell.
+                return level.loaded && inLoaded && level.loaded.withholds(inLoaded) ? WITHHELD : undefined;
+            }
+            level = {
+                value: (current as Record<string, unknown>)[segment],
+                field: level.fieldOf ? level.fieldOf(segment) : childField(level.field, segment),
+                loaded: level.loaded,
+                inLoaded,
+            };
         }
-        return current;
+        if (level.value === undefined && level.loaded && level.inLoaded && level.loaded.withholds(level.inLoaded)) {
+            return WITHHELD; // a read that keeps the key but not its value
+        }
+        return level.field && isReferenceFieldType(level.field.fieldType)
+            ? followedReference(level.field, level.value)
+            : level.value;
     }
 
     /**
-     * Loads a referenced record's values with system context, cached per pass.
-     * The cache holds the load promise, so concurrent paths share one load. A
-     * record that does not exist resolves to `undefined` (the create then fails
-     * in validate, naming the path); any other failure is an infrastructure
-     * fault — it surfaces to the caller and is never cached.
+     * Loads a referenced record as the writer reads it (see
+     * preparationRecords), cached per pass. The cache holds the load promise,
+     * so concurrent paths share one load. A record that does not exist resolves
+     * to `undefined` (the create then fails in validate, naming the path, or
+     * takes the format's fallback), one the writer may not read to a withheld
+     * record (so does a create; a write to a stored record leaves the serial
+     * missing); any other failure is an infrastructure fault — it surfaces to
+     * the caller and is never cached.
      */
-    private _loadRecordValues(hid: string, loaded: Map<string, Promise<IValues | undefined>>): Promise<IValues | undefined> {
+    private _loadRecord(hid: string, loaded: Map<string, Promise<LoadedRecord>>, readRecord: RecordReader | undefined): Promise<LoadedRecord> {
         const inFlight = loaded.get(hid);
         if (inFlight) return inFlight;
 
-        const load = (async (): Promise<IValues | undefined> => {
-            // Imported lazily: ContentService pulls in the schema/field stack, so
-            // a static import would close a cycle back onto this module.
-            const { default: ContentService } = await import('../../content/ContentService.js');
-            try {
-                return (await ContentService.getInstance().getByHerpId(new HerpId(hid)))?.values;
-            } catch (error) {
-                if (error instanceof NotFoundError) return undefined; // dangling reference — genuinely unresolvable
-                loaded.delete(hid); // transient fault: never memoise the failure
-                throw error;
-            }
-        })();
+        const load = loadPreparationRecord(hid, readRecord).catch((error: unknown) => {
+            loaded.delete(hid); // transient fault: never memoise the failure
+            throw error;
+        });
         loaded.set(hid, load);
         return load;
     }

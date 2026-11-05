@@ -12,6 +12,13 @@ import PermissionService from "../../system/permissions/PermissionService.js";
 import FieldDynamicDocumentValues from "../../system/fields/fields/FieldDynamicDocumentValues.js";
 import ContentService from "../../system/content/ContentService.js";
 
+/**
+ * @file Battle-proof tests of a shared document: callbacks, concurrent patches, version tracking
+ * and resyncs, document integrity, join/leave and presence, patch history, permissions, and the
+ * patch queue, including a schema whose field needs the preparation pass (a dynamic document whose
+ * schema source is a sibling reference).
+ */
+
 const documentSchema = new Schema("Test").load({
     name: ConfigurationGenerator.fields.fieldString(),
     description: ConfigurationGenerator.fields.fieldString(),
@@ -2081,8 +2088,10 @@ describe("SharedDocument Battle Proof Tests", () => {
             test.spy(ContentService.getInstance(), "getByHerpId");
             test.mocks.ContentService.getByHerpId.mockImplementation(async () => productContent);
 
+            // The schema source is a reference: the preparation pass follows only a reference, at
+            // the hid it stores (a hid held by a string field is data).
             const preparableSchema = new Schema("Test").load({
-                product: ConfigurationGenerator.fields.fieldString(),
+                product: ConfigurationGenerator.fields.fieldReference({ type: "Content__masterdata__product" }),
             });
             preparableSchema.setField("attributeValues", new FieldDynamicDocumentValues({
                 _hid: "Field__dynamicDocumentValues.60225da27a5b7d4bff0bf776",

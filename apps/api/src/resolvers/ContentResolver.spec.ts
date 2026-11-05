@@ -22,7 +22,8 @@ import type EventLog from "../system/eventLogs/EventLog.js";
  * @file Specs of the content resolver: registering the entities' permissions, reading, creating,
  * updating and deleting content with field and record permissions, the audit fields (and their
  * override), search and the content events — and that an administrator acting through an app
- * writes in their own name, never replaying another author.
+ * writes in their own name, never replaying another author. A stored record's `_hid` names its own
+ * type, as every write stores it (see FieldHid).
  */
 
 // @ts-ignore
@@ -458,7 +459,7 @@ describe("Test ContentResolver", () => {
 
         beforeEach(() => {
             const exampleContent = {
-                _hid: "Content.5e46457051e6aab371ec6667",
+                _hid: "Content__foo__bar.5e46457051e6aab371ec6667",
                 label: "TV",
                 bills: [
                     {item:"repair", price: 100},
@@ -655,7 +656,7 @@ describe("Test ContentResolver", () => {
             // The payload-based check would have wrongly denied this.
             test.mocks.ContentService.getByNameAndId.mockReturnValue(Promise.resolve(
                 ContentService.getInstance().getContentSchemaByName("foo", "bar").build({
-                    _hid: "Content.5e46457051e6aab371ec6667", label: "TV",
+                    _hid: "Content__foo__bar.5e46457051e6aab371ec6667", label: "TV",
                     bills: [{item: "repair", price: 100}], calculation: 999, ...systemFieldsValues,
                 }),
             ));
@@ -678,7 +679,7 @@ describe("Test ContentResolver", () => {
 
         beforeEach(() => {
             const exampleContent = {
-                _hid: "Content.5e46457051e6aab371ec6667",
+                _hid: "Content__foo__bar.5e46457051e6aab371ec6667",
                 label: "TV",
                 bills: [
                     {item:"repair", price: 100},

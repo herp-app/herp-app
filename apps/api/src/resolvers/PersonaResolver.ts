@@ -11,10 +11,18 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
 import { SystemMenusHid } from "../system/personas/PersonaSystemConfigurations.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
+
+/**
+ * @file Resolver of personas: lists, reads, creates, updates and deletes personas and serves their
+ * schema, behind the persona permissions, hiding the admin's personas from everyone else; what a
+ * user reads, its `_label` included, goes through the user's read mask. A populated menu keeps
+ * its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS).
+ */
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Persona",
@@ -79,7 +87,7 @@ class PersonaResolver {
     private async _populatePrimaryMenu (props: {data: Persona}): Promise<IPersona> {
         const {data} = props;
 
-        let output: IPersona = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"]]}) as IPersona;
+        let output: IPersona = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS}) as IPersona;
 
         return output;
     }
@@ -130,7 +138,7 @@ class PersonaResolver {
         }
         
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), personas.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), personas.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: data.length,
         };
     }
@@ -155,7 +163,7 @@ class PersonaResolver {
             return undefined;
         }
 
-        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(persona), persona);
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(persona), persona, (values) => permissionReadChecker.applyPermissionOnContent(values));
     }
 
 

@@ -1,8 +1,27 @@
 import type { FastifyInstance } from "fastify";
 import type { IBulkOperationRequest } from "herp-types";
 import type { IContent } from "../../../system/content/Content.js";
+import { MAX_POPULATE_PATHS } from "herp-types";
 import Joi from "joi";
-import ContentResolver from "../../../resolvers/ContentResolver.js";
+import ContentResolver, { MAX_POPULATE_LEVEL } from "../../../resolvers/ContentResolver.js";
+
+/**
+ * @file REST routes of content: list, read, effective schema, create, update, delete, filter
+ * schema, matching hids and bulk operations of the records of a bundle and entity. A read's
+ * populateLevel above MAX_POPULATE_LEVEL is refused with 400 by the query schema, and so are more
+ * than MAX_POPULATE_PATHS populate paths (from herp-types, which the mcp app checks too). A path
+ * itself may have any number of parts: documents, blocks and lists are parts too
+ * (`deep.a.b.c.d.list` names one reference). The web asks every prefix of an output path, the mcp
+ * app the prefixes its field-type filter keeps. populateByPath bounds what the paths place by the
+ * depth (MAX_VALUE_DEPTH), by MAX_POPULATE_PATHS (a hid is expanded for free once per asked path
+ * below it) and, for any other expansion again, by its budgets.
+ */
+
+/** One populate path (`positions.article.group`); an empty value asks for nothing. */
+const POPULATE_PATH = { type: "string" };
+
+/** The populate query of a content read: one path, or a list of at most MAX_POPULATE_PATHS paths. */
+const POPULATE_QUERY = { anyOf: [POPULATE_PATH, { type: "array", items: POPULATE_PATH, maxItems: MAX_POPULATE_PATHS }] };
 
 /** Upper bound of one content page over the API (the UI offers up to 500). */
 const MAX_LIST_LIMIT = 500;
@@ -32,8 +51,8 @@ export function routeContent(fastify: FastifyInstance) {
             querystring: {
                 type: 'object',
                 properties: {
-                    populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
-                    populateLevel: { type: "number" },
+                    populate: POPULATE_QUERY,
+                    populateLevel: { type: "number", maximum: MAX_POPULATE_LEVEL },
                     limit: { type: "number" },
                     skip: { type: "number" },
                     sort: { type: "string" },
@@ -150,8 +169,8 @@ export function routeContent(fastify: FastifyInstance) {
             querystring: {
                 type: 'object',
                 properties: {
-                    populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
-                    populateLevel: { type: "number" },
+                    populate: POPULATE_QUERY,
+                    populateLevel: { type: "number", maximum: MAX_POPULATE_LEVEL },
                 },
                 additionalProperties: false
             },

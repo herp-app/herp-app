@@ -13,6 +13,20 @@ import BulkOperationFormSchema, { BULK_PATH_DELIMITER } from "./BulkOperationFor
 import BulkOperationDocumentService from "./BulkOperationDocument.js";
 import { computeBulkPatch } from "./bulkOperationAppliers.js";
 import { sensitivePaths, stripSensitive } from "../utils/sensitiveValues.js";
+import { referencesAsHids, referencesAsStored } from "../schemas/SchemaUtils.js";
+import type { RecordReader } from "../schemas/ISchema.js";
+
+/**
+ * @file Bulk operations: the offer of a content type (which operations each field takes), the dry
+ * run that previews the operations on a sample without writing, and the run loop that hands each
+ * record to the resolver's own update or delete path. A preview builds its patch as an update
+ * would, with a record the operands carry populated reduced to its hid first (see referencesAsHids),
+ * so the preview shows what the run's update would store; its preparation pass follows what the
+ * record would store, a serial's record path as the caller reads it (see referencesAsStored and the
+ * resolver's `readRecord`), as a pass for a stored record, as the run's update does. The change of
+ * a field that holds a credential, also a list or a keyValue with one in its items, shows that the
+ * field changes, never its values.
+ */
 
 /** Upper bound of records one run may touch. */
 export const BULK_MAX_HIDS = 5000;
@@ -137,8 +151,14 @@ class BulkOperationService {
      * to the records and to the changes alike: a change on a field the caller cannot
      * read shows that the field changes, never its values. A record the resolver's
      * `admit` gate refuses is listed as an error, as the real run would list it.
+     * The preparation pass reads the records a serial's record path follows
+     * through `readRecord`, the caller's read, when the resolver hands it in (a
+     * dynamic document's schema source with system context, as on the run), and
+     * gets the patch with every reference as its stored hid: a
+     * reference of a type its field does not take lists the record as an error.
+     * Like the run's update it is a pass for a stored record (`existingRecord`).
      */
-    public async dryRun(args: { bundle: string; entity: string; hids: string[]; action: BulkOperationAction; operations?: IBulkFieldOperation[]; sample?: number; project?: BulkPreviewProjection; admit?: BulkPreviewGate }): Promise<IBulkDryRunResult> {
+    public async dryRun(args: { bundle: string; entity: string; hids: string[]; action: BulkOperationAction; operations?: IBulkFieldOperation[]; sample?: number; project?: BulkPreviewProjection; admit?: BulkPreviewGate; readRecord?: RecordReader }): Promise<IBulkDryRunResult> {
         const { bundle, entity, hids, action } = args;
         const operations = args.operations ?? [];
         const sample = Math.min(Math.max(1, args.sample ?? BULK_DEFAULT_SAMPLE), BULK_MAX_SAMPLE);
@@ -149,9 +169,12 @@ class BulkOperationService {
             const stripped = stripSensitive(schema, values);
             return (args.project ? args.project(stripped, stored) : stripped) as IValuesBase;
         };
-        // Operation fields are delimiter-joined schema paths; a change on a credential shows that
+        // Operation fields are delimiter-joined schema paths. A change on a credential, on a field
+        // that holds one (a list of documents with one, a keyValue) or on a part of one shows that
         // the field changes, never its values.
-        const sensitiveFields = new Set(sensitivePaths(schema).map((path) => path.join(BULK_PATH_DELIMITER)));
+        const sensitiveFields = sensitivePaths(schema).map((path) => path.join(BULK_PATH_DELIMITER));
+        const touchesSensitive = (field: string): boolean => sensitiveFields.some((sensitive) =>
+            sensitive === field || sensitive.startsWith(field + BULK_PATH_DELIMITER) || field.startsWith(sensitive + BULK_PATH_DELIMITER));
 
         const result: IBulkDryRunResult = { data: [], length: hids.length, changes: {}, errors: [] };
 
@@ -164,8 +187,11 @@ class BulkOperationService {
                     result.data.push(preview(current, current));
                     continue;
                 }
-                const { patch, changes } = computeBulkPatch(definition, current, operations);
-                const prepared = await schema.prepare(patch, current);
+                const { patch: payload, changes } = computeBulkPatch(definition, current, operations);
+                // A record an operand carries populated is previewed as its hid, as the real run's
+                // update (the resolver's update path) writes it.
+                const patch = referencesAsHids(schema, payload);
+                const prepared = await schema.prepare(referencesAsStored(schema, patch), current, { readRecord: args.readRecord, existingRecord: true });
                 const built = schema.build(patch, current, { prepared, schemaCache });
                 const shownAfter = preview(built.cloneValues(), current);
                 // The caller's view of the record before the change: a field it shows neither
@@ -174,7 +200,7 @@ class BulkOperationService {
                 result.data.push(shownAfter);
                 result.changes[hid] = _.mapValues(changes, (change, field) => {
                     const path = field.split(BULK_PATH_DELIMITER).filter(Boolean);
-                    const hidden = sensitiveFields.has(path.join(BULK_PATH_DELIMITER))
+                    const hidden = touchesSensitive(path.join(BULK_PATH_DELIMITER))
                         || (shownBefore !== undefined && !_.has(shownBefore, path) && !_.has(shownAfter, path));
                     return hidden ? { before: null, after: null } : change;
                 });

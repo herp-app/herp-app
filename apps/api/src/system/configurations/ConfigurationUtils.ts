@@ -6,6 +6,16 @@ import ConfigurationDAO from "./ConfigurationDAO.js";
 import { consoleLog } from "../utils/helper.js";
 
 /**
+ * @file Loading configuration records into their registries: a rebuild of a registry from the
+ * configuration files that keeps the old contents when it fails, and the build of one configuration
+ * (`setConfiguration`) that replaces a system-seeded record it overrides and writes back what the
+ * schema completed. A configuration is the server's own record, loaded from its files, so the
+ * records it embeds may be staged in the Resolver cache (`primeResolver`) where its schema hands the
+ * build options on: today the entity schema, whose content schema resolves a field defined inline
+ * in the entity through that stage.
+ */
+
+/**
  * Rebuild an app's registry from the configuration files, as if the process had just booted.
  *
  * Every config service fills its array once, in `init()`, and nothing re-reads the yml tree
@@ -55,9 +65,10 @@ export async function setConfiguration<T extends IValues, S extends Schema,  O e
     let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
     let outputConfiguration = configuration;
 
-    // validate data with the layout schema
+    // validate data with the configuration's schema; the records a configuration embeds may be staged
+    // (see primeResolver): an entity's inline field is resolved through it when its content schema is built
     try {
-        const output = schema.build(configuration) as O;
+        const output = schema.build(configuration, undefined, { primeResolver: true }) as O;
 
         // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
         if (!_.isEqual(configuration, output.values)) {
@@ -76,7 +87,7 @@ export async function setConfiguration<T extends IValues, S extends Schema,  O e
             // on the first slot of an installation's own layout). Built fresh instead; only the
             // seed's protected fields (type, bundle, name, …) survive.
             const existing = list[existingArrayIndex];
-            list[existingArrayIndex] = existing.schema.build(withProtectedValues(outputConfiguration, existing)) as O;
+            list[existingArrayIndex] = existing.schema.build(withProtectedValues(outputConfiguration, existing), undefined, { primeResolver: true }) as O;
             if (saveBack) {
                 await ConfigurationDAO.getInstance().set(list[existingArrayIndex].values);
             }

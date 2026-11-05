@@ -18,11 +18,20 @@ import User from "../system/user/User.js";
 import { getHid } from "../system/utils/helper.js";
 import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID } from "herp-types";
 import { mapWithConcurrency } from "../system/utils/concurrency.js";
+
+/**
+ * @file Resolver of menus: lists, reads, creates, updates and deletes menus and serves their
+ * schema, behind the menu permissions, hiding a menu whose target the user may not reach; what a
+ * user reads, its `_label` included, goes through the user's read mask. The menu's workflow arm
+ * keeps its target as a bare hid (MENU_POPULATE_EXCLUSIONS, shared with every resolver that
+ * populates menus), so a role with Workflow execute but no read keeps its trigger button.
+ */
 
 /**
  * The dashboards that are the core's own administration surface. Their menus
@@ -91,11 +100,9 @@ class MenuResolver {
     private async _populateAction (props: {data: Menu}): Promise<IMenu> {
         const {data} = props;
 
-        // The workflow of a trigger arm stays a bare hid: the button only needs the hid and the
-        // trigger key (it asks `trigger-info` for the rest, gated by `execute`), and a populated
-        // workflow is a read of its configuration — the permission filter would strip it from
-        // every role holding `Workflow: execute` without `read`, and the button went dead.
-        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parent"], ["action", "workflow", "workflow"]]}) as IMenu;
+        // The workflow of a trigger arm stays a bare hid (see MENU_POPULATE_EXCLUSIONS, which every
+        // resolver populating menus passes, so a menu placed in a view keeps it too).
+        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parent"]], excludeByType: MENU_POPULATE_EXCLUSIONS}) as IMenu;
 
         // Populate action references manually. FieldBlock stores them as
         // primitive hid strings in _values; the Resolver dispatches per-hid.
@@ -212,7 +219,7 @@ class MenuResolver {
         // after another.
         const data: IMenu[] = await mapWithConcurrency(menus.data, 5, (item) => this._populateAction({data: item}));
         
-        const menusWithPermission = await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), menus.data);
+        const menusWithPermission = await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(data), menus.data, (values) => permissionReadChecker.applyPermissionOnContent(values));
 
         // A menu that opens a create/edit FORM is unusable without the matching
         // content permission — reading the form config is not the same as being
@@ -261,7 +268,7 @@ class MenuResolver {
             return undefined;
         }
         const populated = await this._populateAction({data: menu});
-        const result = await LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populated), menu);
+        const result = await LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populated), menu, (values) => permissionReadChecker.applyPermissionOnContent(values));
 
         // Return undefined if the linked entity was stripped by permissions
         if (populated.action?.link && !result.action?.link) return undefined;

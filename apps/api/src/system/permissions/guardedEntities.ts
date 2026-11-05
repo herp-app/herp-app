@@ -13,7 +13,7 @@ import { hidType, REVEAL_ONCE_KEY } from "herp-types";
 import { IDENTITY_PERMISSION_SCHEMA, isIdentityEntry, isIdentityGrant } from "herp-types/utils";
 import { hidOf } from "../utils/helper.js";
 import { sensitivePaths } from "../utils/sensitiveValues.js";
-import { MAX_VALUE_DEPTH } from "../utils/valuePaths.js";
+import { holdsRecord, isWalkable, MAX_VALUE_DEPTH } from "../utils/valuePaths.js";
 import ValidationError from "../schemas/ValidationError.js";
 import SystemLogMessageService from "../systemLogMessages/SystemLogMessageService.js";
 import PermissionError from "./PermissionError.js";
@@ -38,6 +38,13 @@ import { GUARDED_OWNER_FIELDS, isGuardedType } from "./guardedTypes.js";
  * for someone is acting as them.
  *
  * Under delegation (an app acting as the user) every guarded write is refused, owner writes included.
+ *
+ * The outbound projection walks a read down to MAX_VALUE_DEPTH; a part nested deeper that holds a
+ * populated record is left out of the answer, never passed on unprojected, and a part with no
+ * record in it is kept as it is (see projectOutbound).
+ *
+ * A filter, a sort or a search path may not reach a value the viewer cannot read, also through a
+ * list index (`rows.0.secret`) or a keyValue key (see unqueryablePaths and touchesBlocked).
  */
 
 /** The content-API writes the registry rules on. */
@@ -379,17 +386,36 @@ function restrictedFieldsFor(rule: IGuardRule, viewer: IGuardViewer, record: Rec
     return rule.readRestrictedFields;
 }
 
+/**
+ * What projectNode answers for a value that must not leave: a document or list below the depth the
+ * projection walks (MAX_VALUE_DEPTH) that holds a populated record, or a list holding one.
+ * Unwalked, it could carry fields the viewer may not read, so it fails closed: its parent drops it.
+ */
+const OMITTED: unique symbol = Symbol("omitted");
+
+/**
+ * What projectNode answers for a value below the depth the projection walks, unwalked: left out
+ * (OMITTED) when it holds a populated record (a document with a `_hid`, see holdsRecord); else the
+ * value as it is. A part with no record in it is the record's own value: it is kept, since populate
+ * places no record below the depth (see populateByLevel).
+ */
+function belowDepth(value: unknown): unknown {
+    return isWalkable(value) && holdsRecord(value) ? OMITTED : value;
+}
+
 function projectNode(node: unknown, viewer: IGuardViewer, depth: number, root: boolean): unknown {
-    if (depth > MAX_VALUE_DEPTH) {
-        return node;
-    }
     if (Array.isArray(node)) {
         let changed = false;
-        const next = node.map((item) => {
-            const projected = projectNode(item, viewer, depth + 1, false);
+        const next: unknown[] = [];
+        for (const item of node) {
+            // An item alone cannot go (that would leave a hole and move the rows after it): the list goes.
+            const projected = depth + 1 > MAX_VALUE_DEPTH ? belowDepth(item) : projectNode(item, viewer, depth + 1, false);
+            if (projected === OMITTED) {
+                return OMITTED;
+            }
             changed = changed || projected !== item;
-            return projected;
-        });
+            next.push(projected);
+        }
         return changed ? next : node;
     }
     if (!_.isPlainObject(node)) {
@@ -411,7 +437,12 @@ function projectNode(node: unknown, viewer: IGuardViewer, depth: number, root: b
             delete out[key];
             continue;
         }
-        const projected = projectNode(value, viewer, depth + 1, false);
+        const projected = depth + 1 > MAX_VALUE_DEPTH ? belowDepth(value) : projectNode(value, viewer, depth + 1, false);
+        if (projected === OMITTED) {
+            out = out ?? { ...record };
+            delete out[key];
+            continue;
+        }
         if (projected !== value) {
             out = out ?? { ...record };
             out[key] = projected;
@@ -425,15 +456,21 @@ function projectNode(node: unknown, viewer: IGuardViewer, depth: number, root: b
  * `_hid` names a guarded type loses the fields the viewer may not read (other users' roles, the
  * permissions of roles), and a populated row the viewer may not see collapses to its bare hid.
  * The root document itself is never collapsed — callers scope rows before (`rowScope`,
- * `canSeeRow`). Copy-on-write: the input is never mutated, and comes back as is when nothing
- * applies. A content read applies it through `readView`, together with the role field mask.
+ * `canSeeRow`). A document or list below the depth the projection walks (MAX_VALUE_DEPTH) that
+ * holds a populated record is left out, and so is a list with such an item down there: unwalked,
+ * it could carry what the viewer may not read (a populateLevel of 33 placed other users' roles
+ * there before populate stopped at the depth). A part down there with no record in it is kept as
+ * it is. Copy-on-write: the input is never mutated, and comes back as is when nothing applies. A
+ * content read applies it through `readView`, together with the role field mask.
  */
 export function projectOutbound<T extends IValues>(values: T, viewer: IGuardViewer): T {
     // An administrator is privileged for every rule: nothing to project.
     if (viewer.isAdmin || !values) {
         return values;
     }
-    return projectNode(values, viewer, 0, true) as T;
+    const projected = projectNode(values, viewer, 0, true);
+    // The top is at depth 0 and its items at 1, far above the depth: it is never left out itself.
+    return (projected === OMITTED ? {} : projected) as T;
 }
 
 /**
@@ -456,8 +493,10 @@ export function readView(reader: PermissionChecker, viewer: IGuardViewer, conten
  * sort key: a value the viewer cannot read must not be learnable from which rows match or how they
  * are ordered. These are the rule's read-restricted fields for a viewer who is not privileged — on
  * every row, their own included, since a query spans all rows — and the fields the schema flags
- * `sensitive`, for everyone (administrators read those neither). Judged by the queried type only:
- * a field of the same name on another type (a variant's `roles`) stays queryable.
+ * `sensitive`, for everyone (administrators read those neither); a sensitive field below a
+ * keyValue's items blocks the keyValue as a whole, since its keys come first (see sensitivePaths).
+ * Judged by the queried type only: a field of the same name on another type (a variant's `roles`)
+ * stays queryable.
  */
 export function unqueryablePaths(rule: IGuardRule | undefined, viewer: IGuardViewer, schema: SchemaBase | undefined): ReadonlyArray<string> {
     const restricted = rule && !isPrivileged(rule, viewer) ? rule.readRestrictedFields : [];
@@ -465,9 +504,16 @@ export function unqueryablePaths(rule: IGuardRule | undefined, viewer: IGuardVie
     return [...restricted, ...sensitive];
 }
 
-/** Whether a query key reaches a blocked path: the path itself, a path below it, or a document above it. */
+/**
+ * Whether a query key reaches a blocked path: the path itself, a path below it, or a document above
+ * it. A blocked path names no list index, so the key is also taken without its number parts: a
+ * key through a list index (`rows.0.secret`) reaches the path of the field in every item
+ * (`rows.secret`).
+ */
 function touchesBlocked(key: string, blocked: ReadonlyArray<string>): boolean {
-    return blocked.some((path) => key === path || key.startsWith(`${path}.`) || path.startsWith(`${key}.`));
+    const withoutIndexes = key.split(".").filter((part) => !/^\d+$/.test(part)).join(".");
+    return [key, withoutIndexes].some((candidate) =>
+        blocked.some((path) => candidate === path || candidate.startsWith(`${path}.`) || path.startsWith(`${candidate}.`)));
 }
 
 /** Whether a dotted path may be filtered or sorted by, given the viewer's `unqueryablePaths`. */

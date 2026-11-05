@@ -13,6 +13,12 @@ import FilterService from "../system/filters/FilterService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 
+/**
+ * @file Resolver of bundles: lists, reads, creates, updates and deletes bundles and serves their
+ * schema, behind the bundle permissions; what a user reads, its `_label` included, goes through
+ * the user's read mask.
+ */
+
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -107,7 +113,7 @@ class BundleResolver {
         const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter});
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(bundles.data), bundles.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(bundles.data), bundles.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: bundles.length,
         };
     }
@@ -128,7 +134,7 @@ class BundleResolver {
 
         const bundle = BundleService.getInstance().getBundleById(id);
         if (bundle) {
-            return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(bundle), bundle);
+            return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(bundle), bundle, (values) => permissionReadChecker.applyPermissionOnContent(values));
         }
 
         return {};

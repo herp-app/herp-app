@@ -1,14 +1,16 @@
+import { jest } from "@jest/globals";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import type { IBundle } from "../bundles/Bundle.js";
 import type { IValues } from "../fields/BaseCollection.js";
-import type { ISchema } from "../schemas/ISchema.js";
+import type { ISchema, PreparedFieldValues, RecordReader } from "../schemas/ISchema.js";
 import ContentSchema from "./ContentSchema.js";
 import ContentService from "./ContentService.js";
 
 /**
  * @file Unit tests of ContentService: creating, loading, listing, updating and deleting content of
- * a generated entity (authored by a system user).
+ * a generated entity (authored by a system user), and how an update's own preparation pass reads:
+ * with the caller's reader, as a write to a record that already exists.
  */
 
 
@@ -98,6 +100,27 @@ describe("Content App Tests", () => {
 
         expect(output.values.text).toEqual(newDocument.text);
         expect(output.values).toHaveProperty("_hid");
+    });
+
+
+    it("hands the caller's reader to its own preparation pass as a write to a stored record, and runs none when the caller prepared", async () => {
+        const schema = ContentService.getInstance().getContentSchemaByName(bundle.name, "foo");
+        const prepare = jest.spyOn(schema, "prepare");
+        const readRecord: RecordReader = (_hid, values) => values;
+        const document = schema.build({ text: "written for a user", ...systemFieldsValues });
+
+        try {
+            await ContentService.getInstance().update("myIdd", document, { readRecord });
+            expect(prepare).toHaveBeenCalledTimes(1);
+            expect(prepare).toHaveBeenCalledWith(document.values, undefined, { allocateCounters: true, readRecord, existingRecord: true });
+
+            prepare.mockClear();
+            const prepared: PreparedFieldValues = new Map();
+            await ContentService.getInstance().update("myIdd", document, { prepared, readRecord });
+            expect(prepare).not.toHaveBeenCalled();
+        } finally {
+            prepare.mockRestore();
+        }
     });
 
 

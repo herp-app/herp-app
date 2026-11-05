@@ -24,6 +24,7 @@ import FieldReferenceBackwards from '../system/fields/fields/FieldReferenceBackw
 import type { Populate } from '../system/schemas/Population.js';
 import type { IWriteExpectation, StorageAdapter } from './StorageAdapter.js';
 import { timed } from '../system/utils/requestTiming.js';
+import { setInShapeOf } from '../system/utils/valuePaths.js';
 import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
 import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
 
@@ -33,6 +34,8 @@ import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, 
  * and writes records on the main or the versions store. Database failures that are the
  * client's leave it typed: a missing record as NotFoundError (404), a taken unique value as
  * UniqueViolationError (409), a conditional replace that lost a race as WriteConflictError (409).
+ * A record is stored in its own shape: a keyValue stays a document whatever its keys look like
+ * (see _addMongoId).
  */
 
 /** One storage index a field asked for (IField.index / IField.unique), collected while converting a schema. */
@@ -490,8 +493,16 @@ class MongoAdapter implements StorageAdapter {
         }
     }
 
+    /**
+     * The values of a record (or a built filter) as Mongo stores them, rebuilt from the leaves of the
+     * value walk: hids as ObjectIds, references in the stored shape of their field. Each container
+     * is made in the shape the record holds there (see setInShapeOf): a keyValue stays a document
+     * whatever its keys look like. `_.set` made a list for a key like "100", so the keyValue was
+     * stored as a list of nulls, its other entries were lost and every read of it failed.
+     */
     private _addMongoId(baseCollection: BaseCollection): IValues {
-        let data = {};
+        const data: IValues = {};
+        const source = baseCollection.values;
         eachFieldValueDeep(baseCollection, (path, fieldName, field) => {
             if (!_.has(baseCollection.values, path)) {
                 return;
@@ -514,19 +525,19 @@ class MongoAdapter implements StorageAdapter {
                 if (operatorIdx > 0) {
                     const renamedPath = [...path];
                     renamedPath[operatorIdx - 1] = "_id";
-                    _.set(data, renamedPath, mongoDb);
+                    setInShapeOf(data, renamedPath, mongoDb, source, path);
                     return;
                 }
 
-                _.set(data, [..._.initial(path), "_id"], mongoDb);
-                _.set(data, [..._.initial(path), "_hid"], id.toString());
+                setInShapeOf(data, [..._.initial(path), "_id"], mongoDb, source);
+                setInShapeOf(data, [..._.initial(path), "_hid"], id.toString(), source);
                 return;
             }
 
             // Transform references from _hid format to mongo _id
             if (field.fieldType === "reference") {
                 const id = new HerpId(value);
-                _.set(data, path, this._convertToMongoId(id.toHexString()));
+                setInShapeOf(data, path, this._convertToMongoId(id.toHexString()), source);
                 return;
             }
 
@@ -534,11 +545,12 @@ class MongoAdapter implements StorageAdapter {
             // hid → ObjectId conversion as plain references.
             if (field.fieldType === "asset") {
                 const id = new HerpId(value);
-                _.set(data, path, this._convertToMongoId(id.toHexString()));
+                setInShapeOf(data, path, this._convertToMongoId(id.toHexString()), source);
                 return;
             }
 
-            // Transform referenceBackwards from _hid format to mongo _id and append ._id to the path because of $lookup aggregation
+            // Transform referenceBackwards from _hid format to mongo _id and append ._id to the path because of $lookup aggregation.
+            // `_.set` stays here: the renamed part `<index>._id` is no index, so it makes a document there, as it always did.
             if (field.fieldType === "referenceBackwards") {
                 const id = new HerpId(value);
                 _.set(data, [path[0], path[1] + "._id", ...path.slice(2)], this._convertToMongoId(id.toHexString()));
@@ -548,16 +560,16 @@ class MongoAdapter implements StorageAdapter {
             // Transform references from _hid format to mongo specific format
             if (field.fieldType === "referenceMultiple") {
                 const id = new HerpId(value);
-                _.set(data, path, {
+                setInShapeOf(data, path, {
                     _objectId: this._convertToMongoId(id.toHexString()),
                     _document: id.getType().startsWith("Content__") ? this._convertToMongoId(id.toHexString()) : undefined,
                     _model: id.getType().startsWith("Content__") ? id.getType().replace("Content__", "") : undefined,   
                     _type: id.getType(),
-                });
+                }, source);
                 return;
             }
 
-            _.set(data, path, value);
+            setInShapeOf(data, path, value, source);
         });
         return data;
     }
@@ -1010,7 +1022,7 @@ class MongoAdapter implements StorageAdapter {
         const filterValuesChanged: IValues = this._addMongoId(filter);
         // The value walk visits leaves only, and an empty set has none (see emptyInPaths).
         for (const path of emptyInPaths(filter.values.fields, ["fields"])) {
-            _.set(filterValuesChanged, path, []);
+            setInShapeOf(filterValuesChanged, path, [], filter.values);
         }
         const filterValues: IValues = {};
         if (filterValuesChanged.fields) {

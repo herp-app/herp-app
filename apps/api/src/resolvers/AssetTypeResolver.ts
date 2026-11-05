@@ -11,6 +11,12 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import User from "../system/user/User.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 
+/**
+ * @file Resolver of asset type definitions: lists, reads, creates, updates and removes them and
+ * serves their schema, behind the asset type permissions; what a user reads, its `_label`
+ * included, goes through the user's read mask.
+ */
+
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read an AssetType",
@@ -95,7 +101,7 @@ class AssetTypeResolver {
         const raw = assetTypes.data.map((assetType) => assetType.cloneValues());
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(raw), assetTypes.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(raw), assetTypes.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: assetTypes.length,
         };
     }
@@ -106,7 +112,7 @@ class AssetTypeResolver {
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const assetType = AssetTypeService.getInstance().getAssetTypeById(id);
-        return assetType ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(assetType.cloneValues()), assetType) : undefined;
+        return assetType ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(assetType.cloneValues()), assetType, (values) => permissionReadChecker.applyPermissionOnContent(values)) : undefined;
     }
 
 

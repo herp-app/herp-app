@@ -16,7 +16,10 @@ import HerpId from "../../utils/idProvider/IdProvider.js";
 
 /**
  * @file The key-value field: a map whose entries all follow one items field. Each entry is
- * validated through a single-field schema stamped with the entry's key as last path segment.
+ * validated through a single-field schema stamped with the entry's key as last path segment. Every
+ * key is an entry like any other, also one named like an Object.prototype member (toString,
+ * constructor): an entry's stored value is looked up by an own key only, and no entry is dropped
+ * for its name (a `__proto__` key aside).
  */
 
 type KeyValue = {[key: string]: unknown};
@@ -206,6 +209,8 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
         // validate items on update
         if (validationMode === ValidationMode.update && typeof validValues === "object" && typeof valueBeforeUpdate === "object") {
             const updated = _.merge({}, valueBeforeUpdate, validValues);
+            // The stored entry under an own key only: a new key "valueOf" has no stored entry.
+            const entryBefore = (index: string): unknown => valueBeforeUpdate !== null && Object.prototype.hasOwnProperty.call(valueBeforeUpdate, index) ? (valueBeforeUpdate as KeyValue)[index] : undefined;
 
             for (let [index, valueToUpdate] of Object.entries(updated)) {                
                 // both has the index so we have to check for protections by using a schema with a single field.
@@ -218,18 +223,22 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
                 if (this._protectedIndexes.hasOwnProperty(index)) {
                     this._protectedIndexes[index].forEach(protection => {
                         if (protection === undefined) {
-                            valueToUpdate = valueBeforeUpdate[index];
+                            valueToUpdate = entryBefore(index);
                         } else {
                             tmpSchema.protectField("items." + protection);
                         }
                     });
                 }
 
-                validValues[index]  = tmpSchema.build({items: valueToUpdate}, {items: valueBeforeUpdate[index]}, entryOptions).values.items;
+                validValues[index]  = tmpSchema.build({items: valueToUpdate}, {items: entryBefore(index)}, entryOptions).values.items;
             }
         }
 
-        return _.omitBy(validValues, _.isNil); // removes all null, undefined elements of the array
+        // Without the null and undefined entries, and an empty keyValue for no value. Not `_.omitBy`:
+        // it builds its result with `_.set`, which skips a key named "constructor" or "prototype",
+        // so such an entry was lost.
+        const entries = validValues !== null && typeof validValues === "object" ? Object.entries(validValues) : [];
+        return Object.fromEntries(entries.filter(([key, entry]) => key !== "__proto__" && entry !== null && entry !== undefined));
     }
 
 

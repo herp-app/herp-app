@@ -16,6 +16,12 @@ import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser
 import type { AppInstallDocument } from '../system/apps/model/AppInstallDocument.js';
 import AppInstallDocumentService from '../system/apps/model/AppInstallDocument.js';
 
+/**
+ * @file Resolver of apps: lists and reads installed apps, and registers, installs, updates,
+ * starts, stops, redeploys and removes them, behind the app permissions; what a user reads, its
+ * `_label` included, goes through the user's read mask.
+ */
+
 const permissionRead = PermissionService.getInstance().createPermission({
     label: 'List apps',
     type: "allow",
@@ -96,7 +102,7 @@ class AppResolver {
         const apps = AppService.getInstance().getApps({ filter, limit, sort, skip });
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(apps.data), apps.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(apps.data), apps.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: apps.length,
         };
     }
@@ -117,7 +123,7 @@ class AppResolver {
 
         const app = AppService.getInstance().getAppById(id);
 
-        return app ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(app), app) : undefined;
+        return app ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(app), app, (values) => permissionReadChecker.applyPermissionOnContent(values)) : undefined;
     }
 
     /**

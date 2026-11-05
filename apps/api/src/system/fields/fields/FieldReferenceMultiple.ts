@@ -4,12 +4,21 @@ import type { FieldPath, IValidationOptions } from '../../schemas/ISchema.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
-import { consoleError, isOfType } from '../../utils/helper.js';
+import { hidOf, isOfType } from '../../utils/helper.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import Field from '../Field.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
+
+/**
+ * @file The reference field of several types (`references`): stores the hid of a record of one of
+ * them. It takes a hid, a HerpId, a populated record or the storage's `{_type, _objectId,
+ * _document}` shape, and refuses a type it does not list. A populated record (or `_document`) is
+ * staged in the Resolver cache only for a build that asks for it (`primeResolver`: server code
+ * building a record it loaded itself), only once its type is allowed, and only when it is the
+ * record the value names; what a request carries never is.
+ */
 
 export interface IFieldReferenceMultiple extends IField {
     defaultValue?: string;
@@ -136,8 +145,10 @@ export default class FieldReferenceMultiple extends Field {
         });
 
 
-        // validate data — output is a primitive Hid string
+        // validate data — output is a primitive Hid string. The populated record a value carries is
+        // staged below, once the type is known to be allowed.
         let hidString: string;
+        let populated: IValues | undefined;
         if (value && (typeof value === "string" || value instanceof String)) {
             // Accept primitive hid strings and legacy String-wrapper
             // instances (the old ReferenceValue shape).
@@ -145,7 +156,7 @@ export default class FieldReferenceMultiple extends Field {
             hidString = hid.toString();
         } else if (value && isOfType<IValues>(value, "_hid")) {
             hidString = String(value._hid);
-            Resolver.primeRaw(hidString, value);
+            populated = value;
         } else if (value instanceof HerpId) {
             hidString = value.toString();
         } else if (typeof value === "object") {
@@ -153,8 +164,9 @@ export default class FieldReferenceMultiple extends Field {
             if (!validate.error) {
                 hidString = new HerpId(value["_type"], value["_objectId"]).toString();
                 const doc = value["_document"];
-                if (doc && typeof doc === "object" && doc.constructor.name === "Object") {
-                    Resolver.primeRaw(hidString, doc as IValues);
+                // Only a `_document` that is the record `_type` and `_objectId` name.
+                if (doc && typeof doc === "object" && doc.constructor.name === "Object" && hidOf(doc) === hidString) {
+                    populated = doc as IValues;
                 }
             } else {
                 throw new ValidationError({
@@ -176,6 +188,12 @@ export default class FieldReferenceMultiple extends Field {
                 path: this._path,
                 message:`The reference to the type ${hidString} is not allowed.`,
             });
+        }
+
+        // Staged for the next resolve only for server code that loaded the record: a request's copy
+        // would stand in for the stored one for every later reader.
+        if (populated && validationOptions.primeResolver === true) {
+            Resolver.primeRaw(hidString, populated);
         }
 
         return hidString;

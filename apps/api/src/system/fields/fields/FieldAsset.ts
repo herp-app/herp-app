@@ -2,6 +2,7 @@ import type { IValues } from '../BaseCollection.js';
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldAsset as IFieldAssetBase, Hid } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import { hidType } from 'herp-types';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import { isOfType } from '../../utils/helper.js';
@@ -14,6 +15,8 @@ import Resolver from '../../resolver/Resolver.js';
 
 /**
  * @file The asset field type: a file slot holding one Asset hid, typed by the AssetType it accepts.
+ * A populated asset is staged in the Resolver cache only for a build that asks for it
+ * (`primeResolver`: server code building a record it loaded itself), and only when it is an asset.
  */
 
 /** Asset records live in the system assets content collection. */
@@ -119,21 +122,22 @@ export default class FieldAsset extends Field {
             return undefined;
         }
 
-        return this._toHidString(value);
+        return this._toHidString(value, validationOptions);
     }
 
     /**
-     * Normalize one stored item to an Asset hid string. Populated
-     * `{_hid, ...}` objects prime the Resolver cache (same contract as
-     * FieldReference).
+     * Normalize one stored item to an Asset hid string. A populated `{_hid, ...}` asset primes the
+     * Resolver cache for a build that asks for it (same contract as FieldReference).
      */
-    private _toHidString(value: unknown): string {
+    private _toHidString(value: unknown, validationOptions: IValidationOptions): string {
         if (value && (typeof value === "string" || value instanceof String)) {
             return new HerpId(ASSET_CONTENT_TYPE, String(value)).toString();
         }
         if (value && isOfType<IValues>(value, "_hid")) {
             const hidString = String(value._hid);
-            Resolver.primeRaw(hidString, value);
+            if (validationOptions.primeResolver === true && hidType(hidString) === ASSET_CONTENT_TYPE) {
+                Resolver.primeRaw(hidString, value);
+            }
             return hidString;
         }
         if (value && typeof value === "object") {

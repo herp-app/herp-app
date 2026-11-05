@@ -15,11 +15,14 @@ import ValidationError, { ValidationErrorType } from "../../schemas/ValidationEr
 import { extractEmbeddedWidgets, reattachEmbeddedWidgets, validateEmbeddedWidget } from "./dynamicDocumentEmbeddedWidgets.js";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
-import { getHid } from "../../utils/helper.js";
+import { followedReference } from "../storedReferences.js";
+import { loadPreparationRecord } from "../../schemas/preparationRecords.js";
 
 /**
  * @file The definition half of the dynamic-document field pair: a schema authored on a record,
- * each entry checked against its field type's definition schema.
+ * each entry checked against its field type's definition schema. The schema it inherits is read
+ * from the record the sibling reference stores (its declared type), with system context, so a stored
+ * schema never contradicts what it inherits.
  */
 
 export interface IFieldDynamicDocumentSchema extends OverrideKeys<IFieldDynamicDocumentSchemaBase, {
@@ -190,24 +193,28 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
      * Composition itself is a READ concern — consumers merge inherited and own
      * entries where they need the effective schema, so the stored value stays
      * what this record actually defines.
+     *
+     * The source is the record the sibling reference stores (its declared type
+     * with the given id), never one a payload hid of another type names. It is read
+     * with system context, as the values half reads it (see FieldDynamicDocumentValues):
+     * the add-only rule holds for every writer, so a stored schema never contradicts
+     * what it inherits. What this accepts: a writer who may not read the source
+     * learns an inherited entry's name and type from a refused conflict.
      */
-    public async prepare({ values, valuesBefore }: IFieldPreparation): Promise<ISchemaBase | undefined> {
+    public async prepare({ values, valuesBefore, fieldOf }: IFieldPreparation): Promise<ISchemaBase | undefined> {
         if (!this.inheritFrom) return undefined;
 
-        const reference = values?.[this.inheritFrom.referenceField] ?? valuesBefore?.[this.inheritFrom.referenceField];
-        const sourceHid = getHid(reference) || (reference ? String(reference) : "");
-        if (!sourceHid.includes(".")) return undefined;
-
-        // Lazily imported: ContentService pulls in the schema/field stack, so a
-        // static import would close a cycle back onto this module.
-        const { default: ContentService } = await import("../../content/ContentService.js");
+        const referenceField = this.inheritFrom.referenceField;
+        const sourceHid = followedReference(fieldOf?.(referenceField), values?.[referenceField] ?? valuesBefore?.[referenceField]);
+        if (!sourceHid) return undefined;
 
         try {
-            const content = await ContentService.getInstance().getByHerpId(new HerpId(sourceHid));
+            // System context, not the writer's reader (`readRecord`), so the add-only rule holds for every writer.
+            const content = await loadPreparationRecord(sourceHid);
             const inherited = content?.values?.[this.inheritFrom.schemaField];
             return inherited && typeof inherited === "object" ? inherited as ISchemaBase : undefined;
         } catch {
-            return undefined; // unreadable source — validate stays permissive
+            return undefined; // unreachable source — validate stays permissive
         }
     }
 
