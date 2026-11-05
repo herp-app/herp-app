@@ -1,5 +1,5 @@
 import type HerpConnect from "herp-connect";
-import { contentTypeOf, MAX_POPULATE_PATHS, REFERENCE_FIELD_TYPES, type IValues } from "herp-types";
+import { contentTypeOf, hidHex, isHidOfType, MAX_POPULATE_PATHS, REFERENCE_FIELD_TYPES, type IValues } from "herp-types";
 import type { IAiTask, IAiTaskList, IAiTaskSearch, IAiTaskSort } from "./taskRegistry.js";
 
 /**
@@ -85,9 +85,9 @@ function exactMatch(value: unknown) {
 export async function runGetTask(connector: HerpConnect, task: IAiTask, hid: string) {
     // A task is scoped to one entity; refuse hids pointing anywhere else. The hid goes into a URL
     // path as it is, so a suffix like "x/schema/f" or "x?populateByLevel=5" would escape that scope.
-    const expectedPrefix = `${contentTypeOf(task.targetBundle, task.targetEntity)}.`;
-    if (!hid.startsWith(expectedPrefix) || !/^[\w-]+$/.test(hid.slice(expectedPrefix.length))) {
-        throw new Error(`This tool only reads ${task.targetBundle}/${task.targetEntity} documents (hid must start with "${expectedPrefix}").`);
+    const type = contentTypeOf(task.targetBundle, task.targetEntity);
+    if (!isHidOfType(hid, type) || !/^[\w-]+$/.test(hidHex(hid))) {
+        throw new Error(`This tool only reads ${task.targetBundle}/${task.targetEntity} documents (hid must start with "${type}.").`);
     }
     return fetchProjected(connector, task, hid, populateOf(task));
 }

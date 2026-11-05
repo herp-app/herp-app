@@ -1,4 +1,5 @@
 import { currentTenant } from "herp-connect";
+import { FIELD_TYPE_ROOT, hidType, isHidOfType, typeFamilyOf, typeMemberOf } from "herp-types";
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 
 /**
@@ -132,8 +133,11 @@ const POPULATED_TARGETS: RestApiQueryString = { populate: ["targetBundle", "targ
 /** The names of a task's target and the field types of its entity, or why the registry could not read them. */
 type TargetNames = { bundle: string; entity: string; fields?: Record<string, string> } | { refused: string };
 
-/** A field's hid names its type: `Field__reference.<hex>` is a reference. */
-const FIELD_HID = /^Field__(\w+)\./;
+/** A field's hid names its type: `Field__reference.<hex>` is a reference. None for another hid. */
+function fieldTypeOfHid(hid: string): string | undefined {
+    const type = hidType(hid);
+    return typeFamilyOf(type) === FIELD_TYPE_ROOT ? typeMemberOf(type) : undefined;
+}
 
 /**
  * The type of each field of a populated Entity record, by the field's name: from the field's hid,
@@ -145,7 +149,7 @@ function fieldTypesOf(entity: Record<string, unknown>): Record<string, string> |
     const types: Record<string, string> = {};
     for (const [name, field] of Object.entries(fields as Record<string, unknown>)) {
         const definition = field && typeof field === "object" ? (field as Record<string, unknown>).fieldType : undefined;
-        const type = typeof field === "string" ? FIELD_HID.exec(field)?.[1] : typeof definition === "string" ? definition : undefined;
+        const type = typeof field === "string" ? fieldTypeOfHid(field) : typeof definition === "string" ? definition : undefined;
         if (type) types[name] = type;
     }
     return types;
@@ -158,7 +162,7 @@ function fieldTypesOf(entity: Record<string, unknown>): Record<string, string> |
 function nameOf(target: unknown, type: "Bundle" | "Entity"): string | undefined {
     if (!target || typeof target !== "object") return undefined;
     const record = target as Record<string, unknown>;
-    if (typeof record._hid !== "string" || !record._hid.startsWith(`${type}.`) || record.deleted === true) return undefined;
+    if (!isHidOfType(record._hid, type) || record.deleted === true) return undefined;
     return isMachineName(record.name) ? record.name : undefined;
 }
 
