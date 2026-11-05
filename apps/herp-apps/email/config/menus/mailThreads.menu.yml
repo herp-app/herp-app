@@ -1,5 +1,6 @@
-# The sidebar entries of the conversations — the list beside the open conversation, then the table —
-# and the table's row action, which also opens a conversation in the list's pane.
+# The sidebar entry of the conversations — the list beside the open conversation —, the table view
+# switched to from the list's header (as a kanban board switches to its table), and the table's row
+# action, which also opens a conversation in the list's pane.
 ---
 _hid: Menu.6ae2d45b9b2aaed3eeae0873
 type: menu
@@ -19,11 +20,11 @@ _hid: Menu.6adbdc56b269f34cadb23c0d
 type: menu
 bundle: Bundle.6adbdc445f549b792fddbfa1
 name: mailThreads
-label: Conversation table
-tooltip: Mails that answer each other, newest conversation first
-icon: forum
-parent: Menu.6adbdc511080fd044f084bb7
-weight: 3
+label: Table View
+tooltip: All conversations in a table
+icon: table_rows
+parent: Menu.6ae2d45b9b2aaed3eeae0873
+hiddenInLeftSidebar: true
 action:
   _hid: Field_block_619f681c87672b759323153f_link.6adbdc56788165ba99258d4e
   link: View.6adbdc510768aa64963dfcb0

@@ -2,6 +2,7 @@ import type { IAsset, IListResponse, IValues, RestApiQueryString } from "herp-ty
 import type { IMailTemplate } from "../template/types.js";
 import type { IMailAsset } from "../template/images.js";
 import { currentTenant } from "herp-connect";
+import { builtInTemplate } from "../template/builtIn.js";
 
 /**
  * @file The herp side of the mail service: this app's own records (send
@@ -15,7 +16,8 @@ import { currentTenant } from "herp-connect";
  * mailbox's tenant the same way. The preview route names its tenant itself.
  * A template is selected by KEY and falls back to the default tenant's, so
  * one shared template stays possible — its images, uploaded in the default
- * tenant, are read there next; a mailbox never falls back — it belongs to one
+ * tenant, are read there next — and last to the one the app brings along
+ * (template/builtIn.ts); a mailbox never falls back — it belongs to one
  * tenant, and a fallback would send as another tenant's sender.
  */
 
@@ -107,6 +109,12 @@ export interface IMailRecord {
     parent?: string;
     mailbox?: string;
     direction?: "in" | "out";
+    /** The sender's address and the recipients, lower-cased as stored. */
+    from?: string;
+    to: string[];
+    cc: string[];
+    /** Where the sender wants answers to go (Reply-To); empty when the mail named none, answers then go to From. */
+    replyTo: string[];
     date?: string;
     imapKey?: string;
     status?: "sending" | "sent" | "failed";
@@ -133,6 +141,9 @@ const TEMPLATE_DOCUMENT = "templateDocument";
 const TEMPLATE_KEY = "templateKey";
 const TEMPLATE_ACTIVE = "templateActive";
 
+/** The tenants entity; it belongs to no tenant, and its oldest record is the installation's default tenant. */
+const TENANTS = { bundle: "system", entity: "tenants" };
+
 /** Fields of `mailbox`. */
 const MAILBOX_KEY = "mailboxKey";
 const MAILBOX_ACTIVE = "mailboxActive";
@@ -140,6 +151,9 @@ const MAILBOX_RECEIVE = "mailboxReceive";
 
 /** Records a query hands back at most — mailboxes of a tenant, mails of a thread, tenants. */
 const LIST_LIMIT = 1000;
+
+/** Records per page of a listing read to its end; the core caps a page at 500. */
+const PAGE = 500;
 
 /** Message-IDs per lookup: a GET carries its filter in the query string, which servers cap. */
 const IDS_PER_QUERY = 25;
@@ -150,6 +164,11 @@ function text(value: unknown): string | undefined {
 
 function texts(value: unknown): string[] {
     return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string" && entry.length > 0) : [];
+}
+
+/** A stored list of addresses, lower-cased. */
+function addressesOf(value: unknown): string[] {
+    return texts(value).map((address) => address.trim().toLowerCase()).filter((address) => address.length > 0);
 }
 
 function numberOf(value: unknown): number | undefined {
@@ -241,6 +260,10 @@ export function readMailRecord(values: IValues): IMailRecord {
         parent: hidOf(values.mailParent),
         mailbox: hidOf(values.mailMailbox),
         direction: direction === "in" || direction === "out" ? direction : undefined,
+        from: text(values.mailFrom)?.toLowerCase(),
+        to: addressesOf(values.mailTo),
+        cc: addressesOf(values.mailCc),
+        replyTo: addressesOf(values.mailReplyTo),
         date: text(values.mailDate),
         imapKey: text(values.mailImapKey),
         status: status === "sending" || status === "sent" || status === "failed" ? status : undefined,
@@ -263,13 +286,20 @@ export class HerpMailSource {
 
     constructor(private readonly _content: IMailContentClient, private readonly _rest: IMailRestClient) {}
 
-    /** The template of a ref — by key in the tenant (else the default tenant's), or pinned by hid. */
+    /**
+     * The template of a ref — by key in the tenant (else the default tenant's, else the app's
+     * built-in one of that key), or pinned by hid, which never falls back.
+     */
     public async template(ref: ITemplateRef, tenant?: string): Promise<IMailTemplate> {
         const record = ref.hid
             ? await this._content.getRaw(ref.hid, undefined, { tenant })
             : await this._templateByKey(ref.key ?? "", tenant);
         const name = ref.hid ?? `${TEMPLATE_KEY} "${ref.key}"`;
-        if (!record) throw new Error(`No active e-mail template ${name} in this tenant`);
+        if (!record) {
+            const builtIn = ref.hid ? undefined : builtInTemplate(ref.key);
+            if (builtIn) return builtIn;
+            throw new Error(`No active e-mail template ${name} in this tenant`);
+        }
         const template = readTemplate(record[TEMPLATE_DOCUMENT]);
         if (!template) throw new Error(`E-mail template ${name} carries no readable template document`);
         // Told apart on purpose: broken JSON is a different mistake from a document that parses
@@ -300,6 +330,32 @@ export class HerpMailSource {
         }
     }
 
+    /**
+     * The mailbox a mail is answered from, by hid: the checks `mailbox()` makes (active, an address),
+     * a send account it can send with, and the job's tenant. A mailbox of another tenant is not read
+     * there at all; one without a tenant is the default tenant's and readable from every tenant, so
+     * it is compared — a reply must never go out as another tenant's sender. Each refusal names the
+     * mailbox, never anything of its login.
+     */
+    public async sendingMailboxByHid(hid: string, tenant?: string): Promise<IMailbox> {
+        const mailbox = await this.mailboxByHid(hid, tenant);
+        if (!mailbox) throw new Error(`The mailbox ${hid} does not exist in this tenant`);
+        const name = mailbox.key || hid;
+        if (!await this._ofTenant(mailbox, tenant)) throw new Error(`Mailbox "${name}" belongs to another tenant`);
+        if (!mailbox.active) throw new Error(`Mailbox "${name}" is inactive`);
+        if (mailbox.address.length === 0) throw new Error(`Mailbox "${name}" has no address`);
+        if (mailbox.key.length === 0) throw new Error(`Mailbox ${hid} has no key to send from`);
+        // Read to be sure it can send; what it holds stays here.
+        await this.sendAccount(mailbox);
+        return mailbox;
+    }
+
+    /** The addresses of a tenant's active mailboxes, lower-cased — our own side of a conversation. */
+    public async ownAddresses(tenant?: string | null): Promise<string[]> {
+        const found = await this._content.listRaw<IValues>(BUNDLE, "mailbox", where({ [MAILBOX_ACTIVE]: { $ne: false } }, LIST_LIMIT), { tenant });
+        return [...new Set(found.data.map(readMailbox).map((mailbox) => mailbox.address).filter((address) => address.length > 0))];
+    }
+
     /** The mailboxes of a tenant that receive: active, "Receive" on, an IMAP host named. */
     public async receivingMailboxes(tenant: string | null): Promise<IMailbox[]> {
         const found = await this._content.listRaw<IValues>(BUNDLE, "mailbox", where({ [MAILBOX_RECEIVE]: { $eq: true }, [MAILBOX_ACTIVE]: { $ne: false } }, LIST_LIMIT), { tenant });
@@ -308,8 +364,14 @@ export class HerpMailSource {
 
     /** Every tenant of the installation, by hid — mailboxes are read tenant by tenant. */
     public async tenants(): Promise<string[]> {
-        const found = await this._content.listRaw<IValues>("system", "tenants", { limit: LIST_LIMIT }, { tenant: null });
+        const found = await this._content.listRaw<IValues>(TENANTS.bundle, TENANTS.entity, { limit: LIST_LIMIT }, { tenant: null });
         return found.data.map((record) => String(record._hid));
+    }
+
+    /** The installation's default tenant, as the core picks it: the oldest one. */
+    public async defaultTenant(): Promise<string | undefined> {
+        const found = await this._content.listRaw<IValues>(TENANTS.bundle, TENANTS.entity, { sort: JSON.stringify({ createdAt: 1 }), limit: 1 }, { tenant: null });
+        return found.data[0] ? String(found.data[0]._hid) : undefined;
     }
 
     /** Where reading a mailbox stopped, written after a sync — the document as a whole. */
@@ -346,11 +408,17 @@ export class HerpMailSource {
         };
     }
 
-    /** A mail this one answers; it has to be one of this app's mails. */
+    /** A mail this one answers; it has to be one of this app's mails, in the tenant. */
     public async mail(hid: string, tenant?: string | null): Promise<IMailRecord> {
         if (!hid.startsWith(MAIL_PREFIX)) throw new Error(`${hid} is no e-mail`);
-        const values = await this._content.getRaw<IValues>(hid, undefined, { tenant });
-        if (!values?._hid) throw new Error(`The e-mail ${hid} could not be read`);
+        let values: IValues | undefined;
+        try {
+            values = await this._content.getRaw<IValues>(hid, undefined, { tenant });
+        } catch (e) {
+            // Gone, or another tenant's — which the core does not tell apart, and neither does this.
+            if (statusOf(e) !== 404) throw e;
+        }
+        if (!values?._hid) throw new Error(`The e-mail ${hid} could not be read in this tenant`);
         return readMailRecord(values);
     }
 
@@ -370,6 +438,18 @@ export class HerpMailSource {
             found.push(...page.data.map(readMailRecord));
         }
         return found;
+    }
+
+    /** The mails of a tenant stored without a text that have a copy on a mail server, oldest first. */
+    public async mailsWithoutText(tenant: string | null): Promise<IMailRecord[]> {
+        const found: IMailRecord[] = [];
+        const fields = { mailText: { $exists: false }, mailImapFolder: { $exists: true } };
+        for (let skip = 0; ; skip += PAGE) {
+            const page = await this._content.listRaw<IValues>(BUNDLE, "mail", { ...where(fields, PAGE), sort: JSON.stringify({ createdAt: 1 }), skip }, { tenant });
+            found.push(...page.data.map(readMailRecord));
+            // `length` is the total the filter matches; a short page is the last one either way.
+            if (page.data.length < PAGE || skip + page.data.length >= page.length) return found;
+        }
     }
 
     /** The mail stored for one place on the server. */
@@ -459,6 +539,20 @@ export class HerpMailSource {
 
     public async updateMail(hid: string, values: IFieldValues, caller?: string): Promise<void> {
         await this._content.updateRaw<IValues>(hid, { ...values, ...authored(caller, false) });
+    }
+
+
+    /**
+     * Whether a mailbox belongs to the job's tenant. Either may leave the tenant unnamed — a job
+     * without one runs in the default tenant, a mailbox without one belongs to it — and only then
+     * is the default tenant looked up.
+     */
+    private async _ofTenant(mailbox: IMailbox, tenant: string | undefined): Promise<boolean> {
+        const job = tenant ?? currentTenant();
+        if (mailbox.tenant === job) return true;
+        if (mailbox.tenant !== undefined && job !== undefined) return false;
+        const fallback = await this.defaultTenant();
+        return fallback !== undefined && (mailbox.tenant ?? fallback) === (job ?? fallback);
     }
 
 

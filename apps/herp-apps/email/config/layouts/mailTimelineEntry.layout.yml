@@ -1,5 +1,7 @@
 # A mail as a timeline entry: who wrote it and which way it went in one row, its text and attachments
-# below — tight gaps, the entry is one of many.
+# below — tight gaps, the entry is one of many. The sender slot lays its parts side by side (the name,
+# then the address): a slot shows several elements in grid columns, so the address starts at a fixed
+# share of the row, and a sender shown by one part alone takes the first column.
 _hid: Layout.6ae30b94c7cc010aaeaed26e
 type: layout
 bundle: Bundle.6adbdc445f549b792fddbfa1
@@ -21,6 +23,11 @@ root:
         elements:
           - slot:
               id: sender
+              layout: grid
+              columns:
+                - span: 5
+                - span: 7
+              gap: sm
           - slot:
               id: direction
               align: right

@@ -2,11 +2,13 @@ import type { Stream } from "node:stream";
 import type { AddressObject, AttachmentStream, HeaderValue, Headers, MessageText } from "mailparser";
 import { Readable } from "node:stream";
 import { MailParser } from "mailparser";
+import { textOfHtml } from "./htmlText.js";
 
 /**
  * @file Reads a raw message as it comes from the IMAP server — headers, text,
  * html and the list of attachments — without ever holding an attachment in
  * memory: each one streams past and is drained, unless the caller takes it.
+ * A mail that came as html alone gets its text from the html.
  * The order of the attachments is the parser's, so the index a list hands
  * out is the index a later download asks for.
  */
@@ -20,6 +22,8 @@ export interface IAttachmentInfo {
     size: number;
     /** An inline part of the html (a logo, a signature picture), not a file the sender attached. */
     inline: boolean;
+    /** The Content-ID without its angle brackets — what a `cid:` link in the html names. */
+    cid?: string;
 }
 
 /** A received message as the app stores it. */
@@ -30,9 +34,12 @@ export interface IParsedMail {
     subject?: string;
     date?: Date;
     from?: { address: string; name?: string };
+    /** The addresses of the Reply-To header — where the sender wants answers to go; empty without one. */
+    replyTo: string[];
     to: string[];
     cc: string[];
     bcc: string[];
+    /** The text part — or, for a mail that came as html alone, the text of its html. */
     text?: string;
     html?: string;
     attachments: IAttachmentInfo[];
@@ -98,7 +105,7 @@ export function parseMail(source: Readable, onAttachment?: AttachmentHandler): P
         // Inline images stay `cid:` links (no data urls in a stored html), and nothing is turned into
         // links that was not one.
         const parser = new MailParser({ skipImageLinks: true, skipTextToHtml: true, skipTextLinks: true });
-        const mail: IParsedMail = { references: [], to: [], cc: [], bcc: [], attachments: [] };
+        const mail: IParsedMail = { references: [], replyTo: [], to: [], cc: [], bcc: [], attachments: [] };
         let settled = false;
         /** The attachment streaming right now: a failure of the source ends it too, or its reader waits forever. */
         let current: Readable | undefined;
@@ -129,6 +136,7 @@ export function parseMail(source: Readable, onAttachment?: AttachmentHandler): P
             const date = headers.get("date");
             mail.date = date instanceof Date && !Number.isNaN(date.getTime()) ? date : undefined;
             mail.from = addressesOf(headers.get("from"))[0];
+            mail.replyTo = addressesOf(headers.get("reply-to")).map((entry) => entry.address);
             mail.to = addressesOf(headers.get("to")).map((entry) => entry.address);
             mail.cc = addressesOf(headers.get("cc")).map((entry) => entry.address);
             mail.bcc = addressesOf(headers.get("bcc")).map((entry) => entry.address);
@@ -141,8 +149,8 @@ export function parseMail(source: Readable, onAttachment?: AttachmentHandler): P
                 return;
             }
             if (data.type === "text") {
-                mail.text = typeof data.text === "string" ? data.text : undefined;
                 mail.html = typeof data.html === "string" ? data.html : undefined;
+                mail.text = typeof data.text === "string" && data.text.trim().length > 0 ? data.text : textOfHtml(mail.html);
                 return;
             }
             const info: IAttachmentInfo = {
@@ -151,6 +159,7 @@ export function parseMail(source: Readable, onAttachment?: AttachmentHandler): P
                 contentType: data.contentType || "application/octet-stream",
                 size: 0,
                 inline: data.related === true,
+                ...(data.cid ? { cid: data.cid } : {}),
             };
             mail.attachments.push(info);
             let decided: Promise<AttachmentDecision>;

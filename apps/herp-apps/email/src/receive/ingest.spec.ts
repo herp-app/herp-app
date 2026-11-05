@@ -17,7 +17,7 @@ import { FakeHerp } from "../testing/fakeHerp.js";
  * place, a copy in another mailbox is a record of its own, a late parent
  * adopts its replies and folds their conversation into its own, a create the
  * unique key refuses counts as kept, a very long body is cut, and only the
- * mail's own text is kept (no quoted history, no html part). Under one
+ * mail's own text is kept (no quoted history, no html part), its Reply-To too. Under one
  * Message-ID: another mail in the same inbox and a mail to oneself get records
  * of their own while a renumbered or herp-sent mail is only placed, copies read
  * at the same moment or left in two conversations by two processes end in one
@@ -54,6 +54,7 @@ function parsed(overrides: Partial<IParsedMail> = {}): IParsedMail {
         subject: "Angebot A-1",
         date: new Date(OCT_1),
         from: { address: "kunde@example.org", name: "Max Muster" },
+        replyTo: [],
         to: ["verkauf@his-print.de"],
         cc: [],
         bcc: [],
@@ -126,6 +127,7 @@ describe("MailIngest.ingest", () => {
             mailMessageId: "<p1@kunde.example>",
             mailFrom: "kunde@example.org",
             mailFromName: "Max Muster",
+            mailReplyTo: [],
             mailTo: ["verkauf@his-print.de"],
             mailCc: ["chef@example.org"],
             mailSubject: "AW: Angebot A-1",
@@ -146,6 +148,14 @@ describe("MailIngest.ingest", () => {
         // The html part is not kept: herp shows the text, the server keeps the message.
         expect(mails[0]!.mailHtml).toBeUndefined();
         expect(mails[0]!.mailParent).toBeUndefined();
+    });
+
+    it("keeps the Reply-To addresses, where answers to the mail go", async () => {
+        const { herp, sales, ingest } = setup();
+
+        await inTenant(() => ingest.ingest(inbox(sales, 7), parsed({ from: { address: "noreply@shop.example" }, replyTo: ["max@kunde.example", "einkauf@kunde.example"] })));
+
+        expect(herp.all("mail", TENANT)[0]).toMatchObject({ mailFrom: "noreply@shop.example", mailReplyTo: ["max@kunde.example", "einkauf@kunde.example"] });
     });
 
     it("names no attachments for a mail whose only parts are the pictures of its html", async () => {

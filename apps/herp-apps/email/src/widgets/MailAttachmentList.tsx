@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Alert, Chip, CircularProgress, Stack } from "@mui/material";
-import type { IDataContextState } from "herp-types";
 import { useAppApi, useMergedDataContext, useOpenFile, useT, type DisplayWidgetProps } from "herp-widget";
+import { hostMail, type IHostMail } from "./hostMail.js";
 
 /**
  * @file The `mailAttachmentList` display widget: a mail's attachments as chips
@@ -22,21 +22,6 @@ interface IAttachment {
 
 const APP = "email.herp.app";
 
-/** The mail this field belongs to, and its tenant, from the display's data context. */
-function hostMail(state: IDataContextState | undefined): { hid?: string; tenant?: string } {
-    for (const key of ["contentValues", "contentId"]) {
-        const values = state?.data?.[key]?.values as Record<string, unknown> | undefined;
-        const hid = typeof values?._hid === "string" && values._hid.startsWith("Content__email__mail.") ? values._hid
-            : typeof values?.contentId === "string" ? values.contentId : undefined;
-        if (!hid) continue;
-        const tenant = values?.tenant;
-        const tenantHid = typeof tenant === "string" ? tenant
-            : tenant && typeof tenant === "object" && typeof (tenant as { _hid?: unknown })._hid === "string" ? (tenant as { _hid: string })._hid : undefined;
-        return { hid, tenant: tenantHid };
-    }
-    return {};
-}
-
 /** The server's reason in an error answer — a download asks for a blob, so its JSON comes as one too. */
 async function errorOf(e: unknown): Promise<string | undefined> {
     let body = (e as { response?: { data?: unknown } })?.response?.data;
@@ -56,7 +41,7 @@ export default function MailAttachmentList(props: DisplayWidgetProps<string | nu
     return <AttachmentChips key={`${mail.hid ?? ""}|${mail.tenant ?? ""}`} value={props.value} mail={mail} />;
 }
 
-function AttachmentChips({ value, mail }: { value: string | null | undefined; mail: { hid?: string; tenant?: string } }) {
+function AttachmentChips({ value, mail }: { value: string | null | undefined; mail: IHostMail }) {
     const t = useT();
     const api = useAppApi(APP);
     const openFile = useOpenFile();

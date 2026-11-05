@@ -13,6 +13,7 @@ import { messageIdFor, normalizeSubject, parseRecipients, replyHeaders } from ".
 import { transportOptions } from "./smtp.js";
 import { appendToSent } from "../imap/imapClient.js";
 import { imapPlace } from "../imap/imapKey.js";
+import { ownText } from "../receive/ownText.js";
 
 /**
  * @file One e-mail, start to finish: template + data → rendered mail → stored
@@ -26,6 +27,9 @@ import { imapPlace } from "../imap/imapKey.js";
  * from the node's idempotency key — a crash mid-send leaves a trace, and a
  * re-run sends nothing for a mail already marked sent (one left at `sending`
  * goes out again under the same Message-ID: at least once, never lost).
+ * The record keeps the mail's own text, as for a received one — a reply's
+ * quote of the mail it answers is that mail, already in the conversation;
+ * what goes out, and the stored html, stay whole.
  */
 
 /** What the server said about a submitted message — and the message as it went out. */
@@ -282,7 +286,7 @@ export class MailService {
             mailDate: now.toISOString(),
             mailDirection: "out",
             mailMailbox: mailbox.hid,
-            mailText: rendered.text,
+            mailText: ownText(rendered.text),
             mailHtml: rendered.html,
             mailAttachments: request.attachments ?? [],
             mailParent: parent?.hid,

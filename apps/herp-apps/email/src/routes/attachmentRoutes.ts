@@ -4,7 +4,8 @@ import { callerOf } from "herp-types/utils";
 
 /**
  * @file The attachment widget's routes: the list of a mail's attachments and
- * one of them as a download, both loaded from the mail server.
+ * one of them as a download, both loaded from the mail server — and the
+ * guards every route about a mail uses (bodyRoutes too).
  *
  * Only for a logged-in user: the core's `/apps/<app>/api` proxy names the
  * user it authenticated in `x-herp-caller` (and strips one a client sends);
@@ -14,7 +15,7 @@ import { callerOf } from "herp-types/utils";
  * hid gets its attachments (see the plan's open point before a deploy).
  */
 
-interface IMailParams {
+export interface IMailParams {
     mail: string;
 }
 
@@ -22,13 +23,13 @@ interface IAttachmentParams extends IMailParams {
     index: string;
 }
 
-interface ITenantQuery {
+export interface ITenantQuery {
     tenant?: string;
 }
 
-const MAIL_HID = /^Content__email__mail\.[0-9a-f]{24}$/;
+export const MAIL_HID = /^Content__email__mail\.[0-9a-f]{24}$/;
 
-function tenantOf(query: ITenantQuery | undefined): string | undefined {
+export function tenantOf(query: ITenantQuery | undefined): string | undefined {
     return typeof query?.tenant === "string" && query.tenant.trim().length > 0 ? query.tenant.trim() : undefined;
 }
 
@@ -41,7 +42,7 @@ export function contentDisposition(filename: string): string {
 }
 
 /** Refuses a request that did not come through the core's authenticated proxy. */
-function anonymous(request: FastifyRequest): boolean {
+export function anonymous(request: FastifyRequest): boolean {
     return callerOf(request.headers) === undefined;
 }
 

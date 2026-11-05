@@ -25,7 +25,8 @@ import { ownText } from "./ownText.js";
  * and its conversation is folded into the parent's.
  *
  * Body: only the mail's own text — the history it quotes is left out (ownText),
- * the conversation holds those mails. The html part is not kept: herp shows the
+ * the conversation holds those mails; a mail that came as html alone brings
+ * the text of its html (parseMail). The html part is not kept: herp shows the
  * text, and the whole message stays on the mail server.
  */
 
@@ -55,6 +56,11 @@ const MAX_BODY = 2_000_000;
 function cut(value: string | undefined): string | undefined {
     if (value === undefined) return undefined;
     return value.length > MAX_BODY ? `${value.slice(0, MAX_BODY)}\n[…]` : value;
+}
+
+/** The body a mail record keeps of a mail's text: its own part, cut to MAX_BODY. */
+export function storedText(text: string | undefined): string | undefined {
+    return cut(ownText(text));
 }
 
 /**
@@ -144,6 +150,7 @@ export class MailIngest {
             mailReferences: mail.references,
             mailFrom: mail.from?.address,
             mailFromName: mail.from?.name,
+            mailReplyTo: mail.replyTo,
             mailTo: mail.to,
             mailCc: mail.cc,
             mailBcc: mail.bcc,
@@ -151,7 +158,7 @@ export class MailIngest {
             mailDate: date,
             mailDirection: place.direction,
             mailMailbox: mailbox.hid,
-            mailText: cut(ownText(mail.text)),
+            mailText: storedText(mail.text),
             mailAttachmentNames: attachmentNames(mail.attachments),
             mailParent: copy?.parent ?? parent?.hid,
             mailThread: thread,

@@ -1,7 +1,12 @@
-# A mail as an entry of a timeline (a conversation, or a record the mail links): who wrote it, which
-# way it went, its text and its attachments — nothing else. The entry itself already says that it
-# is a mail and when it came; no subject, no headers, no boxes. The sender is one line of text (name
-# and address); the chip says "Received" or "Sent", each shown only for its direction.
+# A mail as an entry of a timeline of a record the mail links: who wrote it, which way it went, its
+# text and its attachments — nothing else. Its conversation shows it as "Mail in its conversation",
+# the same with the html as sent. The entry itself already says that it is a mail and when it came;
+# no subject, no headers, no boxes. The sender is one line: the name in bold, the address after it
+# in small text — without a name the address alone, in bold like the conversation card's. Both are
+# written by whoever sent the mail, so they are fields shown as plain text, never a markdown `text`
+# element (a picture there would load from the sender's server, a link or herp button would show).
+# The chip says "Received" or "Sent", each shown only for its direction. Its one action, Reply, sits
+# on every entry and answers that mail.
 _hid: Display.6ae304fbb9c96d3fc22ebcf1
 type: display
 bundle: Bundle.6adbdc445f549b792fddbfa1
@@ -10,14 +15,32 @@ label: Mail in a timeline
 description: A mail as an entry of a timeline — sender, direction, text and attachments
 defaultFieldDesign: none
 entity: Entity.6adbdc448db31f21662735a5
+actions:
+  - Menu.6ae9e94726c03a80bffac5e9
 layouts:
   - layout: Layout.6ae30b94c7cc010aaeaed26e
     slots:
       - slotId: sender
         element:
-          text:
-            body: '{{context(contentValues:/mailFromName;defaultValue:)}} <{{context(contentValues:/mailFrom;defaultValue:)}}>'
-            wrapper: none
+          field:
+            fieldReference: Field__string.6adbdc48c1826f523a120b76
+        widget: FieldWidget.6aea0747a15b5dafc9c0d8d0
+        condition:
+          filter: '{"_hid":"","fields":{"mailFromName":{"$regex":"\\S"}}}'
+      - slotId: sender
+        element:
+          field:
+            fieldReference: Field__string.6adbdc48524f9e004b899e07
+        widget: FieldWidget.6aea532f81ef454dce4fa81d
+        condition:
+          filter: '{"_hid":"","fields":{"mailFromName":{"$regex":"\\S"}}}'
+      - slotId: sender
+        element:
+          field:
+            fieldReference: Field__string.6adbdc48524f9e004b899e07
+        widget: FieldWidget.6aea0747a15b5dafc9c0d8d0
+        condition:
+          filter: '{"_hid":"","fields":{"mailFromName":{"$not":{"$regex":"\\S"}}}}'
       - slotId: direction
         element:
           badge:

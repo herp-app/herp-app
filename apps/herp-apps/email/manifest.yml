@@ -8,7 +8,7 @@ bundle: Bundle.6adbdc445f549b792fddbfa1
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 0.2.0
+version: 0.3.0
 
 # What the app asks to be allowed to do. Deliberately short: the RECORD a mail is about arrives as a
 # node input from the workflow's fetch node, loaded with the identity of the user who triggered it.
@@ -48,5 +48,12 @@ permissions:
     type: allow
     schema: Special__content__createdFields
     actions: [create, update]
+  # The conversation's summary (last sender, last text, count, mailboxes) is the app's bookkeeping,
+  # rewritten with every mail: saved without a version, or one version per mail would flood the
+  # conversation's history.
+  - label: Update without a version
+    type: allow
+    schema: Special__content__skipVersion
+    actions: [update]
 
 # The default folders are used as they are, so `paths` is left out.

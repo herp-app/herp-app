@@ -3,11 +3,13 @@
 # slots its template marks as editable, and stores what is typed there as the field value (a JSON
 # object of slot → text) for the sendMail node's `overrides` input.
 #
-# Besides the settings below, a workflow puts the RECORD into the widget's configuration as `data`
-# (`data: '{{context(nodes:/<fetch>/content;)}}'`) — the ask-user step resolves it per run, so the
-# preview shows exactly what the mail will get. `currentUser` takes the value the workflow wires into
-# sendMail's `currentUser` input, and a reply's preview gets the mail it answers as
+# Among the settings below, `data` takes the RECORD (`data: '{{context(nodes:/<fetch>/content;)}}'`)
+# — the ask-user step resolves it per run, so the preview shows exactly what the mail will get.
+# `currentUser` takes the value the workflow wires into sendMail's `currentUser` input, and a reply's
+# preview gets the mail it answers as
 # `scopes: { parent: '{{context(nodes:/<fetchParent>/content;)}}' }` — sendMail adds it by itself.
+# `formFields` feeds other fields of the same form into the scopes while they are typed, by scope
+# path (`{ reply.subject: subject, reply.text: text }`); the preview follows once typing pauses.
 _hid: FieldWidgetType.6adbdc5829e5108ff245a061
 type: fieldWidgetType
 bundle: Bundle.6adbdc445f549b792fddbfa1
@@ -60,3 +62,39 @@ configurationSchema:
     description: Name of the rendering app (defaults to email.herp.app).
     optional: true
     defaultValue: email.herp.app
+  data:
+    _hid: Field__unknown.6ae9e98dd81f03fb686f5ab1
+    type: field
+    fieldType: unknown
+    bundle: Bundle.6adbdc445f549b792fddbfa1
+    name: data
+    label: Record
+    description: "The record the mail is about, as the workflow hands it to Send e-mail (e.g. {{context(nodes:/<fetch>/content;)}})."
+    optional: true
+  scopes:
+    _hid: Field__unknown.6ae9e98e2c674030c1caff17
+    type: field
+    fieldType: unknown
+    bundle: Bundle.6adbdc445f549b792fddbfa1
+    name: scopes
+    label: Further sources
+    description: "Named sources for the template, an object of scope name → value — a reply's preview gets the answered mail as parent."
+    optional: true
+  currentUser:
+    _hid: Field__unknown.6ae9e98ee53630544eb4cdf2
+    type: field
+    fieldType: unknown
+    bundle: Bundle.6adbdc445f549b792fddbfa1
+    name: currentUser
+    label: Current user
+    description: The value the workflow wires into the currentUser input of Send e-mail.
+    optional: true
+  formFields:
+    _hid: Field__unknown.6ae9e98ea999f57fa5aed994
+    type: field
+    fieldType: unknown
+    bundle: Bundle.6adbdc445f549b792fddbfa1
+    name: formFields
+    label: Form fields
+    description: "Fields of this form the template reads while they are typed, as an object of scope path → field key, e.g. {\"reply.subject\": \"subject\", \"reply.text\": \"text\"}."
+    optional: true

@@ -4,7 +4,8 @@ Mailboxes, mails and conversations in herp. Workflows send **mail templates** �
 model (herp-blocks) with a subject and a preheader — from a **mailbox** over its **send account**, and
 the app **receives** what arrives in a mailbox's inbox and Sent folder over IMAP. Every mail is kept as
 a `mail` record of its own, grouped into a **conversation** (`mailThread`) whose timeline shows its
-mails. Tags from the mail server (IMAP keywords) come later.
+mails; **Reply** answers a mail or a conversation from herp. Tags from the mail server (IMAP keywords)
+come later.
 
 ## Send accounts and mailboxes
 
@@ -62,6 +63,50 @@ send as another tenant's sender.
 joins its conversation, and the template reads it as scope `parent`
 (`"subject": "Re: {{context(parent:/mailSubject;)}}"`). The preview widget gets it the same way through
 its `scopes` (`parent: '{{context(nodes:/<fetchParent>/content;)}}'`), and `currentUser` like sendMail.
+The widget's `formFields` feeds other fields of the same form into its scopes while they are typed
+(`{ "reply.subject": "subject", "reply.text": "text" }`), so the preview follows the form.
+
+## Reply
+
+**Reply** answers a mail from herp, with the workflow `workflowReplyMail` the app ships:
+
+```
+Reply (conversation) → its latest mail ─┐
+Reply (mail) ───────────────────────────┴→ fetch the mail → Prepare reply → ask user → sendMail → link the reply
+```
+
+- **Where.** On a conversation, in its header before "Link records": it answers the conversation's
+  latest mail that came in or went out (a mail still sending, or failed, is skipped). On a mail: in the
+  mail's display, as a row action of the Mails table and on every mail of a timeline — the
+  conversation's, and the timelines of the records a mail links.
+- **Recipients** (node **Prepare reply**). A received mail is answered to its Reply-To addresses, or
+  to its sender when it has none; everyone else in its To and Cc goes into Cc. A sent mail is answered
+  to its To again, its Cc stays Cc. Our own addresses (the active mailboxes of the tenant) are left
+  out, every address once. The form shows them and they can be changed.
+- **Mailbox.** The reply goes out from the mailbox the answered mail was received in or sent from,
+  under its sender name. Prepare reply fails before the form opens when the mail has no mailbox, or
+  that mailbox is inactive, has no address or no send account, or belongs to another tenant.
+- **Subject** "Re: " and the answered subject without the "Re:", "AW:", "Fwd:" … it already carries.
+- **The form** has To, Cc, Subject, Text and the preview of the mail as it will go out, which follows
+  Subject and Text once typing pauses (with a template that marks editable slots, texts edited in the
+  preview stay; the built-in reply has none). "Send" sends the reply into the conversation and links
+  it to the records the answered mail links; "Cancel" sends nothing.
+- **Linking** is an update of the sent reply, as the user who replied: it needs update on mails. A
+  mail that links nothing writes nothing, so replying itself needs no more than sending.
+- **Stored own text.** The sent reply keeps only what was written: its text without the quoted mail,
+  like a received one — the conversation holds the mail it answers.
+
+**Built-in templates.** The app brings two templates, so this works on a fresh installation:
+
+- `reply` — the text (`{{context(reply:/text;)}}`, line breaks kept), then "On <date>, <sender>
+  wrote:" and the answered mail's own text as a grey quote; subject `{{context(reply:/subject;)}}`.
+  Needs the scopes `reply` (`subject`, `text`) and `parent` (the answered mail).
+- `message` — a subject and a text and nothing else, for a workflow that sends a plain message:
+  scope `message` with `subject` and `text`.
+
+A built-in is the last resort of a lookup by key: an active template of the same key in the tenant, or
+in the default tenant, wins. To word the reply in your own way, create a template with the key `reply`
+(the built-in shows how it reads the scopes); a template pinned by hid never falls back.
 
 ## How mail comes in
 
@@ -80,6 +125,10 @@ its `scopes` (`parent: '{{context(nodes:/<fetchParent>/content;)}}'`), and `curr
   and herp stores less, also for what a workflow or an AI prompt reads on. The html part is not kept;
   the whole message stays on the mail server. A reply written between quotes stays as it is; pictures
   a mail program wrote into the text as data URIs (a signature logo) are left out too.
+- **Html mails get a text too.** A mail that came as html alone has its text read from the html
+  (paragraphs kept, lines unwrapped, pictures left out) — also one with an attachment or an inline
+  picture, where the mail parser writes none. Mails stored before 0.3.0 without a text: run the task
+  **Read missing mail texts** once; it reads them again from their server and writes their own text.
 - **Stored once.** A place on the server (mailbox, folder, UIDVALIDITY, UID) is unique on `mail`, so a
   sync that runs twice — a restart, or the second container of an app update — stores nothing twice.
   Within a mailbox the Message-ID is the mail: a mail herp sent and finds in the Sent folder only gets
@@ -87,10 +136,52 @@ its `scopes` (`parent: '{{context(nodes:/<fetchParent>/content;)}}'`), and `curr
 - **Conversations.** A received mail's parent is the mail of In-Reply-To, else of References from the
   newest; its conversation is the parent's, else a new one. A reply that arrived before its parent is
   linked when the parent comes in, and its conversation is folded into the parent's.
+- **Reply-To.** A mail received from 0.3.0 on keeps the addresses of its Reply-To header ("Reply to",
+  `mailReplyTo`, lower-cased) — a shop that sends in a customer's name, a mailing list. Reply answers
+  them instead of the sender. Mails received before the update have none, and Reply answers their
+  sender.
 - Received mail is `open` for assignment; which customer or order it is about is a workflow's business.
-- **Conversations** lists the conversations newest first, each as a card with its subject and last
-  mail, and opens the picked one beside the list with its timeline (a list + detail view, herp 0.10);
-  the table of all conversations stays as the entry below it.
+- **Conversations** lists the conversations newest first, each as a card like a mail program's (who
+  wrote last and when, the subject with the number of mails, the first words of the last mail, whether
+  it came in or went out, the mailboxes it is in), and opens the picked one beside the list with its
+  timeline (a list + detail view, herp 0.10). "Table View" in the list's header switches to the table
+  of all conversations and back, as a kanban board switches to its table.
+
+## The conversation summary
+
+The card reads fields the app keeps on the conversation (`mailThread`), worked out from its mails:
+`threadLastFrom` and `threadLastFromName` (the sender of the latest mail), `threadLastDirection`,
+`threadSnippet` (the latest mail's own text on one line, at most 200 characters), `threadMailCount`,
+`threadMailboxes` and `threadMailboxNames`. Only mails that went out or came in count — one still
+sending or failed does not — and the same mail in two of our mailboxes (one Message-ID) counts once;
+the latest is the one with the newest date. Subject, first and last date stay as ingest and sending
+write them.
+
+- **Shown as plain text.** Sender and text come from whoever wrote the mail, so the card shows them as
+  fields, never as markdown — no picture loads from a sender's server, no link or herp button appears.
+  A mail's timeline entry shows its sender the same way: the name in bold, the address after it in
+  small text, the address alone when the mail names no sender.
+- **The mailboxes show by name, as text.** The summary writes `threadMailboxNames` — each mailbox's
+  name, else its address, in the order of `threadMailboxes`; a mailbox that is gone is left out — and
+  the card shows those. Not the references (`threadMailboxes`, kept to filter by), neither on the card
+  nor on the conversation: a mailbox record holds its IMAP password until herp has a secret field, and
+  a reference would load the record into the viewer's browser. Of a mailbox record only its name, else
+  its address, is kept and written (the app reads the record itself, as it does for IMAP), each mailbox
+  once per burst of mail events (anew after 10 seconds at the latest) or run of the task; a renamed
+  mailbox shows its new name with the conversation's next mail, or after "Recompute conversations".
+- **Mail permissions do not reach the summary.** It is worked out with the app's rights over every mail
+  of the conversation, from every mailbox, so a conversation carries the latest mail's sender and first
+  words. A role that may read only some mails (a read filter on `mailMailbox`, a private mailbox in
+  copy) must be restricted on `mailThread` the same way, or denied `threadSnippet`, `threadLastFrom`,
+  `threadLastFromName`, `threadMailboxes` and `threadMailboxNames`; the timeline keeps to the mail
+  permissions.
+- The app follows the mail records through herp's content events and recomputes a conversation shortly
+  after its mails change, a removed mail included — no workflow needed; events missed during a restart
+  are caught up.
+- The summary is bookkeeping, not an edit: it is saved without a version (permission "Update without a
+  version"), or every mail would add one to the conversation's history.
+- **After updating to 0.3.0, run the task "Recompute conversations" once:** it fills the summary of every
+  conversation in every tenant (existing ones have none) and repairs anything else that drifted.
 
 ## Attachments
 
@@ -110,6 +201,30 @@ mail created (content event) → [AI prompt: is this a print data delivery?] →
 A mail whose folder the server renumbered is found again by its Message-ID (when that is unique in
 the folder); one that is gone from the server has no attachments to load. A mailbox gives attachment
 reads at most two IMAP sessions at once — servers allow few logins per user.
+
+## The mail as sent
+
+A conversation and **Mails → Show** show a mail as its sender wrote it — its html, with the logo of
+the signature — through the `mailHtmlBody` widget. The html is **not stored in herp**: the app reads
+it from the mail server when the mail is shown (`GET /api/mails/:mail/body`, inline pictures written
+in as data URIs, at most 2 MB each and 8 MB per mail) and keeps it in memory for a while (64 MB at
+most); the browser keeps it for the session. So timelines and the full-text index carry only the
+text, and mails received before have their html too. A mail without a copy on a server (sent by
+herp, not yet found in the Sent folder) shows the html herp sent. While the html loads — and for a
+text mail, or one the server no longer has — the text shows.
+
+- **Sandboxed.** The html is shown in a frame without scripts, forms or navigation of herp; links
+  open a new tab. What runs, loads by itself or navigates is also stripped before (scripts, frames,
+  `<meta>`, `<base>`, `<link>`, event handlers, `ping`, links other than web, mail and phone).
+- **No tracking.** Pictures from the internet are blocked (a CSP in the frame) until **Load images**
+  — per mail, not remembered.
+- **The quoted history is folded** behind **…**: Thunderbird, Gmail, Outlook, Outlook on the web and
+  Apple Mail mark where it begins. A quote with an answer after it, a forward and a mail that is
+  nothing but a quote stay open.
+- The timelines of linked records (a customer, an order) keep the compact text ("Mail in a
+  timeline"); only the conversation uses "Mail in its conversation".
+- As for attachments, the app reads the mail with its own rights: a logged-in user who knows a mail's
+  hid gets its html (see the plan's open point before a deploy).
 
 ## The template document
 
@@ -142,6 +257,9 @@ reads at most two IMAP sessions at once — servers allow few logins per user.
   records. A single mail opens for everyone who may read it.
 - Every mail keeps its `updatedBy` as the app after its status write: the core treats an `updatedBy`
   equal to the stored one as an echo. `createdBy` names the user whose job sent it.
+- The app's permissions are in `manifest.yml`. Since 0.3.0 it also asks for "Update without a version"
+  (`Special__content__skipVersion`, update) for the conversation summary; without it the summary is not
+  written, which the system log says once.
 - Configuration (`configuration/config.json`, under `app`):
   - `caFile`: a PEM file of the CA the mail servers' certificates come from (a company server behind
     its own CA). Certificate checks are never turned off.
@@ -181,9 +299,13 @@ as copies, in the Dovecot Sent folder.
 | `POST /api/preview` | Subject and html of a mail, images inline and slots marked, for the preview widget |
 | `GET /api/mails/:mail/attachments` | A mail's attachments as listed on the mail server |
 | `GET /api/mails/:mail/attachments/:index` | One attachment as a download |
+| `GET /api/mails/:mail/body` | A mail's html from the mail server, inline pictures written in, for the `mailHtmlBody` widget |
 | `POST /nodes/sendMail` | The workflow node "Send e-mail" (called by the engine) |
 | `POST /nodes/mailAttachments` | The workflow node "Mail attachments" |
+| `POST /nodes/prepareReply` | The workflow node "Prepare reply" |
 | `/tasks/fetch-mail` | The task "Fetch new mail" |
+| `/tasks/recompute-threads` | The task "Recompute conversations" |
+| `/tasks/read-missing-texts` | The task "Read missing mail texts" |
 
 The preview takes `{ templateKey | template, tenant?, data?, scopes?, overrides?, currentUser? }`. The
 record travels in the body: the workflow loaded it with the job's permissions. The attachment routes

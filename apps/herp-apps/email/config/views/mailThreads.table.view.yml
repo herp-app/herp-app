@@ -15,4 +15,6 @@ viewType:
     rowActions:
       - Menu.6adbdc564e8d3d9096186e11
 entity: Entity.6adbdc45649cce8592c296ca
+actions:
+  - Menu.6ae2d45b9b2aaed3eeae0873
 defaultSort: '{"threadLastDate":-1}'

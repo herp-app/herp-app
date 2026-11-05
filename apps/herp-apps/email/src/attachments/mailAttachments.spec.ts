@@ -22,7 +22,7 @@ import { MailAttachments } from "./mailAttachments.js";
 /**
  * @file Specs of a mail's attachments loaded from its mail server on demand,
  * against an in-memory herp and a fake IMAP server: the list with the inline
- * pictures flagged, one file streamed while the connection stays open, the
+ * pictures flagged, the whole mail read once more, one file streamed while the connection stays open, the
  * files a workflow node picks, a renumbered folder found again by the
  * Message-ID, a mail without a place on a server, one logout in every path,
  * at most two sessions of a mailbox at once with a failed connect's session
@@ -191,6 +191,22 @@ describe("MailAttachments.list", () => {
 
         await expect(attachments.list(mail)).rejects.toThrow();
         await expect(runInTenant(TENANT, () => attachments.list(mail))).resolves.toHaveLength(3);
+    });
+});
+
+describe("MailAttachments.read", () => {
+
+    it("reads the whole mail once more — text, html and the attachment list — in one session", async () => {
+        const { attachments, mail, server } = await setup();
+
+        const read = await attachments.read(mail, TENANT);
+
+        expect(read.text?.trim()).toBe("Anbei die Druckdaten.");
+        expect(read.html).toContain('<img src="cid:logo@example.org">');
+        expect(read.attachments).toHaveLength(3);
+        await settle();
+        expect(server.sessions).toHaveLength(1);
+        expect(server.sessions[0]).toMatchObject({ sources: [UID], released: 1, logouts: 1 });
     });
 });
 

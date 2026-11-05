@@ -1,7 +1,7 @@
 import type { Readable } from "node:stream";
 import type { HerpMailSource, IMailbox } from "../mails/herpSource.js";
 import type { ImapConnector, IImapSession } from "../imap/imapSession.js";
-import type { IAttachmentInfo } from "../receive/parseMail.js";
+import type { AttachmentHandler, IAttachmentInfo, IParsedMail } from "../receive/parseMail.js";
 import { PassThrough } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { runInTenant } from "herp-connect";
@@ -10,9 +10,10 @@ import { imapPlace } from "../imap/imapKey.js";
 
 /**
  * @file A mail's attachments, loaded from the mail server when somebody asks:
- * the list, one file as a stream, or the files a workflow picks. herp keeps
- * only their names; the mail stays where it is. A mail the server renumbered
- * is found again by its Message-ID.
+ * the list, one file as a stream, or the files a workflow picks — and the
+ * whole mail read once more (its text, its html). herp keeps only the names
+ * and the mail's own text; the mail stays where it is. A mail the server
+ * renumbered is found again by its Message-ID.
  */
 
 /** Where a stored mail lives on the server. */
@@ -46,10 +47,15 @@ export class MailAttachments {
 
     /** The attachments of a mail, inline pictures included (they say so). */
     public async list(mail: string, tenant?: string): Promise<IAttachmentInfo[]> {
+        return (await this.read(mail, tenant)).attachments;
+    }
+
+    /** The mail as it is on the server — text, html, attachment list; `onAttachment` decides on each attachment on the way. */
+    public async read(mail: string, tenant?: string, onAttachment?: AttachmentHandler): Promise<IParsedMail> {
         const opened = await this._open(await this._locate(mail, tenant));
         try {
             const source = await this._sourceOf(opened);
-            return (await parseMail(source)).attachments;
+            return await parseMail(source, onAttachment);
         } finally {
             await opened.close();
         }

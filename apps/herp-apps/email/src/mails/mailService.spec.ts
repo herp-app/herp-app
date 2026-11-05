@@ -11,7 +11,8 @@ import { FakeHerp } from "../testing/fakeHerp.js";
 /**
  * @file Specs of sending one mail end to end against an in-memory herp and a
  * recording transport: sent over the mailbox's send account, stored before it
- * goes out, threaded as a reply, sent once however often the node runs, failed
+ * goes out (with its own text only — a reply's quote goes out, but is not
+ * stored), threaded as a reply, sent once however often the node runs, failed
  * with the server's reason, copied into the Sent folder as the bytes that went
  * out — and the preview with its images inlined.
  */
@@ -147,6 +148,39 @@ describe("MailService.send", () => {
         expect(herp.get(result.mail)).toMatchObject({
             mailParent: parent, mailInReplyTo: "<b@kunde.de>", mailReferences: ["<a@kunde.de>", "<b@kunde.de>"], mailSubject: "Re: Anfrage Flyer",
         });
+    });
+
+    it("sends a reply with the answered mail quoted, and stores only its own text", async () => {
+        const { herp, sent, service } = setup();
+        const thread = herp.add("mailThread", { threadSubject: "Anfrage Flyer" }, TENANT);
+        const parent = herp.add("mail", {
+            mailMessageId: "<b@kunde.de>", mailSubject: "Anfrage Flyer", mailThread: thread, mailDirection: "in", mailDate: "2026-11-02T09:00:00.000Z",
+            mailFrom: "kunde@example.org", mailFromName: "Max Muster", mailText: "Hallo,\nich brauche 500 Flyer.",
+        }, TENANT);
+
+        // No "reply" template in any tenant: the built-in one.
+        const result = await inJob(() => service.send({
+            ...request, template: { key: "reply" }, parent, attachments: [], data: undefined,
+            scopes: { reply: { subject: "Re: Anfrage Flyer", text: "Guten Tag,\ngern machen wir ein Angebot." } },
+        }));
+
+        const wire = String(sent[0]?.message.text);
+        expect(wire).toContain("Guten Tag,\ngern machen wir ein Angebot.\n\nOn 02/11/2026, Max Muster <kunde@example.org> wrote:");
+        expect(wire).toContain("ich brauche 500 Flyer.");
+        const stored = herp.get(result.mail)!;
+        expect(stored.mailText).toBe("Guten Tag,\ngern machen wir ein Angebot.");
+        expect(stored.mailSubject).toBe("Re: Anfrage Flyer");
+        // The html stays whole, as it went out.
+        expect(String(stored.mailHtml)).toContain("ich brauche 500 Flyer.");
+    });
+
+    it("stores the text of a mail without a quote whole", async () => {
+        const { herp, sent, service } = setup();
+
+        const result = await inJob(() => service.send(request));
+
+        expect(herp.get(result.mail)?.mailText).toBe(String(sent[0]?.message.text));
+        expect(herp.get(result.mail)?.mailText).toContain("Guten Tag Max Muster,");
     });
 
     it("sends nothing twice when the node runs again after a reclaim", async () => {

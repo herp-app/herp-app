@@ -1,3 +1,6 @@
+# A conversation: the mails that answer each other. Subject and dates come with ingest and sending;
+# the summary fields (last sender, direction, text, count, mailboxes by reference and by name) are the
+# app's bookkeeping, recomputed from the mails and saved without a version.
 _hid: Entity.6adbdc45649cce8592c296ca
 type: entity
 bundle: Bundle.6adbdc445f549b792fddbfa1
@@ -16,3 +19,10 @@ fields:
   threadSubject: Field__string.6adbdc4da1897e09b0ad5e66
   threadFirstDate: Field__date.6adbdc4dd06091c38f1d64a3
   threadLastDate: Field__date.6adbdc4d98548469b12b5955
+  threadLastFrom: Field__string.6ae9e941072b706bda48bac7
+  threadLastFromName: Field__string.6ae9e9420aa4efb924daab1f
+  threadLastDirection: Field__enumeration.6ae9e9434d3af506ee62e5ea
+  threadSnippet: Field__string.6ae9e94316323a94496f0542
+  threadMailCount: Field__number.6ae9e944473ddfca126f2101
+  threadMailboxes: Field__multiple.6ae9e9440bca6a008913dfdb
+  threadMailboxNames: Field__multiple.6aea532e2bb44c20948fbd95

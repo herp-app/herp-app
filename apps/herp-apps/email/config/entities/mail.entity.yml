@@ -1,3 +1,5 @@
+# One mail, sent or received: its headers (Reply-To among them), its own text, where it lives on the
+# mail server, its status and the records it is about. Written by the app, without versions.
 _hid: Entity.6adbdc448db31f21662735a5
 type: entity
 bundle: Bundle.6adbdc445f549b792fddbfa1
@@ -19,6 +21,7 @@ fields:
   mailReferences: Field__multiple.6adbdc480ab6cbcc923b3b26
   mailFrom: Field__string.6adbdc48524f9e004b899e07
   mailFromName: Field__string.6adbdc48c1826f523a120b76
+  mailReplyTo: Field__multiple.6ae9e940e1b029567866b342
   mailTo: Field__multiple.6adbdc49f6717cd50d83eadf
   mailCc: Field__multiple.6adbdc494cbb33ba04adfb86
   mailBcc: Field__multiple.6adbdc4a37316e9912854a46

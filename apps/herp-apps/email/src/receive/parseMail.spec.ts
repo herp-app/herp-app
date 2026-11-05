@@ -8,10 +8,12 @@ import { attachmentNames, messageIds, parseMail } from "./parseMail.js";
 /**
  * @file Specs of reading a received message: the threading ids out of headers
  * with junk around them, the subject, date and addresses (groups flattened,
- * lower-cased), a text even for an html-only mail and an html that keeps its
- * cid: links, the attachments in the parser's order with their inline flag and
- * a name for a nameless one — and the handler that takes an attachment, lets it
- * pass or stops reading, the names a list shows, and a source that breaks off.
+ * lower-cased, Reply-To among them), a text even for an html-only mail (with an
+ * attachment or an inline picture too: paragraphs kept, lines unwrapped) and an
+ * html that keeps its cid: links, the attachments in the parser's order with
+ * their inline flag, the Content-ID of an inline one and a name for a nameless
+ * one — and the handler that takes an attachment, lets it pass or stops
+ * reading, the names a list shows, and a source that breaks off.
  */
 
 /** A one-pixel PNG, the kind of logo a signature carries. */
@@ -123,6 +125,21 @@ describe("parseMail", () => {
             expect(mail.to).toEqual(["verkauf@his-print.de", "lager@his-print.de"]);
             expect(mail.cc).toEqual(["buchhaltung@his-print.de", "chef@his-print.de"]);
             expect(mail.bcc).toEqual(["archiv@his-print.de"]);
+            expect(mail.replyTo).toEqual([]);
+        });
+
+        it("reads the Reply-To addresses, lower-cased and without their names", async () => {
+            const raw = await compose({
+                from: "noreply@shop.example",
+                replyTo: ["Max Müller <Max.Mueller@Example.org>", "Einkauf@Example.org"],
+                to: "verkauf@his-print.de",
+                text: "x",
+            });
+
+            const mail = await parseMail(sourceOf(raw));
+
+            expect(mail.replyTo).toEqual(["max.mueller@example.org", "einkauf@example.org"]);
+            expect(mail.from).toEqual({ address: "noreply@shop.example" });
         });
 
         it("flattens a group of addresses into the list", async () => {
@@ -149,6 +166,7 @@ describe("parseMail", () => {
             expect(mail.references).toEqual([]);
             expect(mail.subject).toBeUndefined();
             expect(mail.date).toBeUndefined();
+            expect(mail.replyTo).toEqual([]);
             expect(mail.to).toEqual([]);
             expect(mail.cc).toEqual([]);
             expect(mail.bcc).toEqual([]);
@@ -166,6 +184,20 @@ describe("parseMail", () => {
             expect(mail.text).toContain("Guten Tag,");
             expect(mail.text).toContain("bitte um ein Angebot.");
             expect(mail.text).not.toContain("<p>");
+        });
+
+        it("gives an html-only mail with an attachment or an inline picture a text too, its paragraphs kept and its lines unwrapped", async () => {
+            const long = "Wir benötigen 500 Flyer im Format DIN A5, beidseitig farbig bedruckt auf 170 g Bilderdruck matt, bis Ende der Woche.";
+            const html = `<p>Guten Tag,</p><p>${long}</p><p>Daten: <a href="https://example.org/daten">https://example.org/daten</a>, <a href="https://example.org/x?id=7">Druckvorlage</a></p><img src="cid:logo@example.org">`;
+            const withFile = await compose({ from: "kunde@example.org", to: "verkauf@his-print.de", html, attachments: [{ filename: "Daten.pdf", content: PDF, contentType: "application/pdf" }] });
+            const withPicture = await compose({ from: "kunde@example.org", to: "verkauf@his-print.de", html, attachments: [{ filename: "logo.png", content: PIXEL, contentType: "image/png", cid: "logo@example.org" }] });
+
+            for (const raw of [withFile, withPicture]) {
+                const mail = await parseMail(sourceOf(raw));
+
+                expect(mail.html).toContain(long);
+                expect(mail.text).toBe(`Guten Tag,\n\n${long}\n\nDaten: https://example.org/daten, Druckvorlage [https://example.org/x?id=7]`);
+            }
         });
 
         it("makes no html, and no links, out of a plain-text mail", async () => {
@@ -188,11 +220,11 @@ describe("parseMail", () => {
 
     describe("attachments", () => {
 
-        it("lists the attachments in the parser's order, a picture of the html inline and the attached files not", async () => {
+        it("lists the attachments in the parser's order, a picture of the html inline with the Content-ID its cid: link names, the attached files not", async () => {
             const mail = await parseMail(sourceOf(await offerMail()));
 
             expect(mail.attachments).toEqual([
-                { index: 0, filename: "logo.png", contentType: "image/png", size: PIXEL.length, inline: true },
+                { index: 0, filename: "logo.png", contentType: "image/png", size: PIXEL.length, inline: true, cid: "logo@his-print.de" },
                 { index: 1, filename: "Angebot A-1.pdf", contentType: "application/pdf", size: PDF.length, inline: false },
                 { index: 2, filename: "Foto.jpg", contentType: "image/jpeg", size: PHOTO.length, inline: false },
             ]);
