@@ -1,5 +1,5 @@
 import type { ISecretStoreStatus } from "herp-types";
-import { hidType } from "herp-types";
+import { isHid, parseContentHid } from "herp-types";
 import type User from "../system/user/User.js";
 import type { RequestCredential } from "../system/user/UserService.js";
 import type { OwnSettingsRefusal } from "./AppResolver.js";
@@ -90,10 +90,11 @@ class SecretResolver {
         }
         const notFound = new NotFoundError({ message: `There is no secret ${args.path.join("/")} of ${args.owner}.` });
 
-        const [kind, bundleName, entityName] = hidType(String(args.owner ?? "")).split("__");
-        if (kind !== "Content" || !bundleName || !entityName) {
+        const ref = isHid(args.owner) ? parseContentHid(args.owner) : undefined;
+        if (!ref) {
             throw notFound;
         }
+        const { bundle: bundleName, entity: entityName } = ref;
         const entity = EntityService.getInstance().getEntityByName(bundleName, entityName);
         if (!entity) {
             throw notFound;

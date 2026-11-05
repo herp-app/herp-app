@@ -5,6 +5,7 @@ import type { FastifyInstance } from "fastify";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IApiKeyPair } from "../../../test/restHarness.js";
 import nconf from "nconf";
+import { contentTypeOf, hidHex, toHid } from "herp-types";
 import TestSetup from "../../../test/TestSetup.js";
 import { buildRestApp, createApiKey, installViaRest, signedInject, useSameRealmStructuredClone } from "../../../test/restHarness.js";
 import SocketService from "../../api/websocket/SocketService.js";
@@ -36,7 +37,7 @@ describe("Api key secrets in the secret store", () => {
     let keyPath: string;
 
     const keyRecord = (key: IApiKeyPair) => MongoAdapter.getInstance().getNativeDb()
-        .collection("system__userApiKeys").findOne({ _hid: `Content__system__userApiKeys.${key.keyId}` });
+        .collection("system__userApiKeys").findOne({ _hid: toHid(contentTypeOf("system", "userApiKeys"), key.keyId) });
     const signsIn = async (key: IApiKeyPair): Promise<number> => (await signedInject(app, key, "GET", "/api/system/secrets")).statusCode;
 
     useSameRealmStructuredClone();
@@ -84,7 +85,7 @@ describe("Api key secrets in the secret store", () => {
         const created = await signedInject(app, admin.key, "POST", "/api/content/system/userApiKeys", { label: "Fresh" });
         expect(created.statusCode).toBe(200);
         const values = created.json<IValues>();
-        const key: IApiKeyPair = { keyId: String(values._hid).replace("Content__system__userApiKeys.", ""), secret: String(values.secret) };
+        const key: IApiKeyPair = { keyId: hidHex(String(values._hid)), secret: String(values.secret) };
 
         expect(key.secret.length).toBeGreaterThan(20);
         expect((await keyRecord(key))?.secret).toBeUndefined();
