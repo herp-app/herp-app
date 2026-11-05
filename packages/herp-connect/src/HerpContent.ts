@@ -5,6 +5,11 @@ import { getHidData } from "./utils.js";
 import BaseCollection from "./sdk/BaseCollection.js";
 import { CONTENT_HID_IN_TEXT, referenceLabel } from "./label/referenceLabel.js";
 
+/**
+ * @file Content access of the herp SDK: reading, listing, writing and bulk changing records, their
+ * labels, and the secrets of the app's own records.
+ */
+
 export default class HerpContent {
 
     constructor(private _connector: HerpConnect) {
@@ -34,6 +39,16 @@ export default class HerpContent {
             }
         }
         return out;
+    }
+
+    /**
+     * The value of a secret field of one of the app's own records, or undefined when none is
+     * stored. Only the app that owns the record's entity gets it; keep it in memory only, never in
+     * a config file or a log.
+     */
+    public async revealSecret(hid: string, path: Array<string>): Promise<string | undefined> {
+        const result = await this._connector.rest.post<{ value: string | null }>("/secrets/reveal", { owner: hid, path });
+        return result.data.value ?? undefined;
     }
 
        /**

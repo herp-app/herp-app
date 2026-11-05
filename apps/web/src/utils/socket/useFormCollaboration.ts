@@ -1,4 +1,5 @@
 import type { IValues, FormFieldStates, IFormCollaborator, ISyncDocumentPresent } from "herp-types";
+import { isSecretOperation } from "herp-types";
 import { useStore } from "jotai";
 import { useFormActions, useFormOnChange, useFormId } from "../../components/forms/formContext/FormContext";
 import { useFormComputeBarrier } from "../../components/forms/formContext/FormComputeBarrier";
@@ -9,6 +10,50 @@ import { useCallback, useEffect, useRef } from "react";
 import useSocketConnection from "./useSocketConnection";
 import { useSharedDocumentVersionPublisher } from "../sharedDocumentVersionContext";
 
+
+/**
+ * @file Form collaboration over a shared document: ships the local field states to the room and
+ * applies the changes of the others. A typed secret never leaves the browser this way.
+ */
+
+/**
+ * The field states without the value of a secret being set: the shared document goes to the
+ * server and every other editor, the typed value only with the save. A missing value does not
+ * overwrite another editor's local one (setRenderedFields), so they keep the status they read.
+ * Deep, because a document's state holds the values of its fields as well.
+ */
+export function withoutSecretValues(renderedFields: FormFieldStates): FormFieldStates {
+    let changed = false;
+    const result: FormFieldStates = {};
+    for (const [path, state] of Object.entries(renderedFields)) {
+        const value = stripSecretValues(state?.value);
+        if (value !== state?.value) {
+            result[path] = { ...state, value };
+            changed = true;
+        } else {
+            result[path] = state;
+        }
+    }
+    return changed ? result : renderedFields;
+}
+
+/** The value with every secret set operation left out; the same object when there is none. */
+function stripSecretValues(value: unknown): unknown {
+    if (isSecretOperation(value)) {
+        return value.$secret === "set" ? undefined : value;
+    }
+    if (Array.isArray(value)) {
+        const items = value.map(stripSecretValues);
+        return items.some((item, index) => item !== value[index]) ? items : value;
+    }
+    if (typeof value === "object" && value !== null && Object.getPrototypeOf(value) === Object.prototype) {
+        const entries = Object.entries(value).map(([key, child]) => [key, stripSecretValues(child)] as const);
+        return entries.some(([key, child]) => child !== (value as Record<string, unknown>)[key])
+            ? Object.fromEntries(entries.filter(([, child]) => child !== undefined))
+            : value;
+    }
+    return value;
+}
 
 /**
  * Matches the backend IFormCollaborationData shape.
@@ -75,7 +120,7 @@ export default function useFormCollaboration(
         if (!needsFlushRef.current || !formId) return;
         if (!barrier.isEmpty()) return;
         needsFlushRef.current = false;
-        const renderedFields = collectAllFields(store.get, formId);
+        const renderedFields = withoutSecretValues(collectAllFields(store.get, formId));
         const collaborators = store.get(collaboratorsAtom)[formId] ?? [];
         updateDocument((doc) => {
             doc.renderedFields = renderedFields;

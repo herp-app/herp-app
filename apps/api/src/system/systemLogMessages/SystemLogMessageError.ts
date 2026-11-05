@@ -1,6 +1,11 @@
+/**
+ * @file The base error of the system log: it carries category, variant and whether the message may be shown on the UI.
+ */
+
 export type SystemLogVariant = "error" | "warning" | "info" | "success" | "log";
 
-export type SystemLogErrorCategory = "validation" | "data" | "permission" | "administration";
+/** `secret` is the audit trail of the secret store: who set, cleared or revealed a secret, never the value. */
+export type SystemLogErrorCategory = "validation" | "data" | "permission" | "administration" | "secret";
 
 export interface SystemLogMessageErrorOptions {
     message: string;

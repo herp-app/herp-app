@@ -34,6 +34,7 @@ import { routeConfiguration } from "./configuration.js";
 import { routeSystemUpdate } from "./systemUpdate.js";
 import { routeSystemSearch } from "./systemSearch.js";
 import { routeSystemCounters } from "./systemCounters.js";
+import { routeSecrets } from "./secrets.js";
 import { routePermissions } from "./permissions.js";
 import { routeCloud } from "./cloud.js";
 import { getCloudConfig } from "../../../serverconfig/index.js";
@@ -79,6 +80,7 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeConfiguration(fastify);
     routeSystemSearch(fastify);
     routeSystemCounters(fastify);
+    routeSecrets(fastify);
     // Read when the routes are registered, not when this module loads: switched off, Cloud Connect
     // has no route at all.
     if (getCloudConfig().enabled) {

@@ -33,6 +33,12 @@ import FieldPercentageDefault from "./percentage/FieldPercentageDefault";
 import FieldDateOnlyDefault from "./dateOnly/FieldDateOnlyDefault";
 import FieldPhoneDefault from "./phone/FieldPhoneDefault";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
+import FieldSecretDefault from "./secret/FieldSecretDefault";
+
+/**
+ * @file The registry of the display widgets: by component name for the default widget of a field
+ * type, and by field widget type hid.
+ */
 
 // {FieldType}{?SubfieldType}{ViewWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -54,9 +60,13 @@ const Widgets: {[key: string]: any} = {
     FieldDynamicDocumentSchemaDefault: FieldDynamicDocumentSchemaDefault,
     FieldVocabularyDefault: FieldVocabularyDefault,
     FieldKeyValueDefault,
+    FieldSecretDefault,
 }
 
 const WidgetsById: {[key: string]: any} = {
+
+    // Secret
+    "FieldWidgetType.6aeb3b50bbc06c0cc3d3de9d": FieldSecretDefault,
 
     // String
     "FieldWidgetType.6278f377f8755779ff3fbb85": FieldStringDefault,

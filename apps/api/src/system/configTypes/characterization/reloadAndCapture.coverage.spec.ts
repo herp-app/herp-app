@@ -126,7 +126,7 @@ const BOOTSTRAP_ORDER: Array<string> = [
  * show this.
  */
 const BOOT_SEQUENCE: Array<string> = [
-    'MongoAdapter.init', 'CounterService.init', 'SystemConfigurationService.init', 'MigrationService.init', 'CoreIdentityService.init',
+    'MongoAdapter.init', 'CounterService.init', 'SecretService.init', 'SystemConfigurationService.init', 'MigrationService.init', 'CoreIdentityService.init',
     'ConfigurationService.loadConfigurations', 'ListService.init', 'FieldService.init', 'FieldWidgetTypeService.init',
     'FieldWidgetService.init', 'BundleService.init', 'EntityService.init', 'MenuService.init', 'PersonaService.init',
     'ContentService.init', 'VersionSnapshotService.init', 'VersionService.init', 'CronService.init', 'NotificationService.init',

@@ -47,6 +47,17 @@ bundled web SPA. This folder holds everything needed to run it on herp-live with
   installation to herp Cloud. A restored backup must not be able to do that. A lost key costs a new
   pairing, never data: disconnect the instance in herp Cloud, then in the System Manager
   disconnect locally and pair again with a new code; the instance id stays.
+- **Back up `herp-secrets` on its own.** It holds the secret keyring (`secrets.keyPath`,
+  `secrets/keyring.json`), the keys of every password and api key stored in herp. Keep its backup
+  apart from the database backup: a dump of `mongo-data` together with the keyring opens every
+  secret. Without the keyring the secrets are unreadable, so keep the recovery kit from the System
+  Manager as well: an administrator downloads it once and confirms it as kept safe, after that it
+  is not handed out again. To restore, put the kit file back at `secrets.keyPath` (mode 0600) and
+  restart. Without `secrets.keyPath` the core refuses to store any secret. The keyring is made by
+  the first secret stored, never at boot.
+- Api key secrets (apps and users) live in the secret store. Without `secrets.keyPath` they stay
+  as plain text in the database, as before 0.10; once a keyring is configured, the next start moves
+  them into the store. Until then, treat database dumps and backups as credentials.
 - Updating: bump `HERP_TAG` in `.env`, then `docker compose … pull && docker compose … up -d`.
 - **The hourly app update check asks before it pulls.** It sends each managed app's registry one
   manifest HEAD to learn whether the tag moved, and pulls only the images that did; Docker Hub

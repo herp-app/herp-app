@@ -1,6 +1,11 @@
+/**
+ * @file Types of the system log messages that the core and the web show and store: variant, category, source and the message itself.
+ */
+
 export type SystemLogVariant = "error" | "warning" | "info" | "success" | "log";
 
-export type SystemLogErrorCategory = "validation" | "data" | "permission" | "administration";
+/** `secret` is the audit trail of the secret store: who set, cleared or revealed a secret, never the value. */
+export type SystemLogErrorCategory = "validation" | "data" | "permission" | "administration" | "secret";
 
 export type SystemLogSource = "server" | "client";
 

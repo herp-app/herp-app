@@ -1,5 +1,5 @@
 import type { IValues } from "../fields/BaseCollection.js";
-import type { FieldPosition, IPrepareOptions, ISchema, ISchemaValidationOptions, IFieldWithPreparation, IFieldWithSubFields, PreparedFieldValues } from "./ISchema.js";
+import type { FieldPosition, IPrepareOptions, ISchema, ISchemaValidationOptions, IValidationOptions, IFieldWithPreparation, IFieldWithSubFields, PreparedFieldValues } from "./ISchema.js";
 import { ValidationMode } from "./ISchema.js";
 import Field from "../fields/Field.js";
 import BaseCollection from "../fields/BaseCollection.js";
@@ -15,7 +15,7 @@ import { releaseCounterDraws } from "../counters/counterDraws.js";
 /**
  * @file The field-backed schema: builds and validates values field by field (`build`), runs the
  * asynchronous preparation pass write paths need first (`prepare`) and resolves the expressions
- * of fields in resolve mode.
+ * of fields in resolve mode. A validation error of a sensitive field never carries its value.
  *
  * A `null` in the data of an update means "empty": the key is left out, for every field type. For
  * records (`nullEmpties`) a create reads it the same way, and no default fills it. An absent key
@@ -312,7 +312,8 @@ export default class Schema extends SchemaBase {
                     && validationMode !== ValidationMode.update
                     && !field.generatesValue;
 
-                let val =  field.validate(
+                let val = this._validateField(
+                    field,
                     {...options, validationMode: withoutDefault ? ValidationMode.update : validationMode},
                     hasIncomingValue ? data![fieldName] : undefined,
                     valueBefore,
@@ -364,6 +365,27 @@ export default class Schema extends SchemaBase {
                 e.schemaName = this.name;
             }
             throw e;
+        }
+    }
+
+
+    /**
+     * Validates one field. A validation error of a sensitive field is thrown again without the
+     * value, because the error message goes to the system log and back to the client. Field
+     * messages can quote the value, so the text is kept only when no value was sent.
+     */
+    private _validateField(field: Field, options: IValidationOptions, value: unknown, valueBeforeUpdate: unknown): unknown {
+        try {
+            return field.validate(options, value, valueBeforeUpdate);
+        } catch (e) {
+            if (!field.sensitive || !(e instanceof ValidationError)) throw e;
+            const noValue = value === undefined || value === null;
+            throw new ValidationError({
+                path: e.path,
+                type: e.type,
+                message: noValue ? e.errorText : "This value is not valid",
+                readableOnUi: e.readableOnUi,
+            });
         }
     }
 

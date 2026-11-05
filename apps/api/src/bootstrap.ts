@@ -56,6 +56,7 @@ import NotificationResolver from "./resolvers/NotificationResolver.js";
 import NotificationService from "./system/notifications/NotificationService.js";
 import CronService from "./system/cron/CronService.js";
 import CounterService from "./system/counters/CounterService.js";
+import SecretService from "./system/secrets/SecretService.js";
 import { importLegacyIndexes, reportLegacyResets } from "./system/counters/legacyIndexImport.js";
 import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
 import TimelineResolver from "./resolvers/TimelineResolver.js";
@@ -130,6 +131,8 @@ export const bootstrapSystem = async (): Promise<void> => {
     // indexes.yml move into the database first. A candidate boot leaves the file alone — it
     // shares the configuration folder with the core it may be rolled back to.
     await CounterService.getInstance().init();
+    // The index of the secret rows; the keyring itself is made only by the first secret written.
+    await SecretService.getInstance().init();
     const legacyResets = isUpdateCandidateBoot() ? [] : await importLegacyIndexes();
 
     // Load all SystemConfigurations

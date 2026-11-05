@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import type { IFormCollaborationDocument } from "./useFormCollaboration";
-import type { ISyncDocumentPresent } from "herp-types";
+import type { FormFieldStates, ISyncDocumentPresent } from "herp-types";
 
 
 // ─── Mocks ──────────────────────────────────────────────────────────
@@ -37,7 +37,12 @@ vi.mock("../../components/forms/formContext/internalHelpers", () => ({
 
 
 import { getDefaultStore } from "jotai";
-import useFormCollaboration from "./useFormCollaboration";
+import useFormCollaboration, { withoutSecretValues } from "./useFormCollaboration";
+
+/**
+ * @file Tests for the form collaboration hook: flushing local field states, applying remote ones,
+ * presence, and keeping typed secret values out of the shared document.
+ */
 import { useSharedDocument } from "../useSharedDocument";
 import { useFormActions, useFormOnChange } from "../../components/forms/formContext/FormContext";
 import { collectAllFields } from "../../components/forms/formContext/internalHelpers";
@@ -582,4 +587,36 @@ describe("useFormCollaboration", () => {
 
     });
 
+});
+
+
+describe("withoutSecretValues", () => {
+
+    const state = (value: unknown) => ({ value, initialValue: undefined } as unknown as FormFieldStates[string]);
+
+    it("leaves out the value of a secret being set, also inside a document's state", () => {
+        const fields = {
+            password: state({ $secret: "set", value: "hunter2" }),
+            credentials: state({ token: { $secret: "set", value: "tok" }, user: "me" }),
+            label: state("Mailbox"),
+        } as FormFieldStates;
+
+        const shared = withoutSecretValues(fields);
+
+        expect(shared.password.value).toBeUndefined();
+        expect(shared.credentials.value).toEqual({ user: "me" });
+        expect(shared.label).toBe(fields.label);
+        expect(JSON.stringify(shared)).not.toContain("hunter2");
+        expect(JSON.stringify(shared)).not.toContain("tok");
+    });
+
+    it("keeps a clear, a read status and states without secrets as they are", () => {
+        const fields = {
+            password: state({ $secret: "clear" }),
+            token: state({ $secretStatus: "set" }),
+            label: state("Mailbox"),
+        } as FormFieldStates;
+
+        expect(withoutSecretValues(fields)).toBe(fields);
+    });
 });

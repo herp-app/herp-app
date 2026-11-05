@@ -30,6 +30,7 @@ import CronService from "../../cron/CronService.js";
 import UserService from "../../user/UserService.js";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
 import { consoleError } from "../../utils/helper.js";
+import { stripSensitive } from "../../utils/sensitiveValues.js";
 import DataError from "../../systemLogMessages/DataError.js";
 import NotFoundError from "../../systemLogMessages/NotFoundError.js";
 import ValidationError from "../../schemas/ValidationError.js";
@@ -253,7 +254,8 @@ class WorkflowTriggerService {
         // instead of comparing the literal template string.
         let conditions: Record<string, unknown>;
         try {
-            const contextData = { currentUser: { values: user.cloneValues() as Record<string, unknown> } };
+            // Credentials never enter the context, same as the execution user in Engine.
+            const contextData = { currentUser: { values: stripSensitive(user.schema, user.cloneValues()) as Record<string, unknown> } };
             const resolverContext: ResolverContext = {
                 ...ContextService.getInstance().getSystemResolverContext(),
                 resolvePath: (contextKey: string, path: string): unknown =>

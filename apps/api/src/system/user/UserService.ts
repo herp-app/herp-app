@@ -20,6 +20,7 @@ import EventLogService from "../eventLogs/EventLogService.js";
 import NotFoundError from "../systemLogMessages/NotFoundError.js";
 import { hidOf } from "../utils/helper.js";
 import Resolver from "../resolver/Resolver.js";
+import { apiKeySecretOf } from "../secrets/apiKeySecrets.js";
 
 /**
  * @file User and session service: user and role creation, the user cache, api-key lookup (including
@@ -725,8 +726,16 @@ class UserService {
         const user = this._userSchema.build(apiKey.createdBy as IValues, undefined, { validationMode: ValidationMode.saveLoad });
         const userData = user.values as IUser;
 
+        // The secret lives in the secret store; a key written while the store had no keyring
+        // still holds it in its record (apiKeySecrets).
+        const secret = await apiKeySecretOf(apiKey);
+        if (!secret) {
+            throw Error("Unauthenticated");
+        }
+
         return {
-            ...apiKey as {secret: string, name: string, _hid: string},
+            ...apiKey as {name: string, _hid: string},
+            secret,
             user: new User(userData, this._userSchema),
         };
     }

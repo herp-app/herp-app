@@ -1,6 +1,10 @@
 import type { Fields, IField } from "herp-types";
 import generateTemporaryHid from "../../../utils/generateTemporaryHid";
 
+/**
+ * @file The empty definition a new field of each field type starts with in the field designer.
+ */
+
 type MappedFields = {
     [P in Fields["fieldType"]]: Extract<Fields, {fieldType: P}>;
 }
@@ -189,6 +193,7 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string): IFiel
         case "boolean":
         case "serial":
         case "password":
+        case "secret":
             return {
                 _hid:  generateTemporaryHid("Field_" + fieldType),
                 fieldType: fieldType,

@@ -244,6 +244,28 @@ export interface ICloudSettings {
   warnings: Array<string>;
 }
 
+/**
+ * The secret store (notes/SECRETS_PLAN.md). Every key is optional for the same reason as `cloud`.
+ */
+export interface ISecretsConfiguration {
+  /**
+   * The keyring file, a JSON file with mode 0600 (relative to the working directory). There is no
+   * default on purpose: without it no secret can be written, because a keyring that lands in the
+   * container layer is lost with the next update. Back it up apart from the database: a database
+   * dump together with the keyring opens every secret. Not in `data/`, which travels with the
+   * database backup, and not in `keys/`, which is never backed up.
+   */
+  keyPath?: string;
+}
+
+/** The secret store settings with the path resolved against the working directory. */
+export interface ISecretsSettings {
+  /** Undefined when not configured: then no secret can be written. */
+  keyPath: string | undefined;
+  /** As `ICloudSettings.warnings`; the boot reports them once (`reportSecretsConfigWarnings`). */
+  warnings: Array<string>;
+}
+
 export interface IBlobConfiguration {
   /** Root directory of the content-addressed blob store. */
   path: string;
@@ -347,6 +369,34 @@ export function getCloudConfig(): ICloudSettings {
   }
 
   return { enabled, keyPath, dataPath, auditRetentionDays, warnings };
+}
+
+/**
+ * The secret store settings, read anew on every call like `getCloudConfig`. A missing or blank
+ * `keyPath` means not configured; a path in a folder with the wrong backup rule is used, but warned.
+ */
+export function getSecretsConfig(): ISecretsSettings {
+  const raw: unknown = nconf.get("secrets");
+  const configured: ISecretsConfiguration = typeof raw === "object" && raw !== null && !Array.isArray(raw) ? raw : {};
+  const warnings: Array<string> = [];
+
+  const value: unknown = configured.keyPath;
+  if (value === undefined || value === null || value === "") {
+    return { keyPath: undefined, warnings };
+  }
+  if (typeof value !== "string" || !value.trim()) {
+    warnings.push(`secrets.keyPath is ${JSON.stringify(value)}, which is no path; no secret can be written.`);
+    return { keyPath: undefined, warnings };
+  }
+  const keyPath = path.resolve(value.trim());
+
+  const cloudKeys = path.dirname(path.dirname(getCloudConfig().keyPath));
+  if (isPathWithin(path.resolve("data"), keyPath)) {
+    warnings.push(`secrets.keyPath ${keyPath} lies in the data folder, which is backed up with the database; a backup would then open every secret. Move the keyring to its own volume.`);
+  } else if (isPathWithin(path.resolve("keys"), keyPath) || isPathWithin(cloudKeys, keyPath)) {
+    warnings.push(`secrets.keyPath ${keyPath} lies in the keys folder, which is never backed up; a lost keyring makes every secret unreadable. Move it to its own volume.`);
+  }
+  return { keyPath, warnings };
 }
 
 export function getAppConfigs(): IAppConfigurations {

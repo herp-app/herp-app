@@ -88,6 +88,14 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         return Yup.string().optional();
     }
 
+    // A secret sends an operation object; a stored one comes back as its status, which keeps it.
+    if (field.fieldType === "secret") {
+        if (options?.mode && options.mode === FormValidationModes.edit) {
+            return Yup.mixed().optional();
+        }
+        schema = Yup.mixed();
+    }
+
     if (field.fieldType === "password") {
         if (options?.mode && options.mode === FormValidationModes.edit) {
             return Yup.string().optional();
