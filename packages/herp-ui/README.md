@@ -36,7 +36,7 @@ During the transition both live side by side.
 ## Commands
 
 You need Node 22 or newer (the Docker images pin Node 24) and pnpm 10.14 (`corepack enable`).
-Run `pnpm install` once at the repo root.
+Run `pnpm install --frozen-lockfile` once at the repo root (why frozen: HANDOVER.md §5).
 
 | Command | What it does |
 |---|---|
