@@ -59,7 +59,9 @@ function sensitiveFields(schema: SchemaBase): ReadonlyArray<ISensitiveField> {
             return;
         }
         const definition = field as IField & { format?: string; fields?: unknown; items?: unknown };
-        if (definition.sensitive === true) {
+        // A secret is always sensitive. Its own definition says so only at the top level. Inside a
+        // document the raw definition has no flag, so the field type decides there.
+        if (definition.sensitive === true || definition.fieldType === "secret") {
             fields.push({ path, valuePath, generated: definition.fieldType === "serial" && !!definition.format });
         }
         if (isWalkable(definition.fields) && !Array.isArray(definition.fields)) {

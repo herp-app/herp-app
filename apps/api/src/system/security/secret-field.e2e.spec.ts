@@ -5,6 +5,7 @@ import nconf from "nconf";
 import { jest } from "@jest/globals";
 import type { Hid } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IFilter } from "../filters/Filter.js";
 import type App from "../apps/model/App.js";
 import type User from "../user/User.js";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
@@ -28,7 +29,8 @@ SocketService.getInstance = (() => socketStub) as unknown as typeof SocketServic
  * @file End-to-end tests for the `secret` field on content: the value never reaches the record,
  * a read shows only its status (to administrators too), an update keeps, replaces or clears it,
  * a set is refused before the write while no keyring can be used, a serial format cannot copy it,
- * and only the app owning the entity's bundle gets the value back.
+ * a filter on it is refused also inside a document, and only the app owning the entity's bundle
+ * gets the value back.
  */
 describe("Secret fields on content", () => {
 
@@ -166,6 +168,18 @@ describe("Secret fields on content", () => {
             expect("error" in result && (result.error as ValidationError).message).not.toMatch(/PLAIN-/);
             expect(records).toHaveLength(0);
         }
+    });
+
+    it("refuses a filter on a secret, also inside a document", async () => {
+        await create({ label: "Mailbox", password: { $secret: "set", value: "hunter2" }, credentials: { token: { $secret: "set", value: "tok-123" } } });
+        const find = (fields: IFilter["fields"]) => ContentResolver.getInstance().findContent({
+            user: admin, bundle: "vault", entity: "accounts", tenant: TENANT, filter: { _hid: "", fields },
+        });
+        const refused: Array<IFilter["fields"]> = [{ password: { $exists: true } }, { "credentials.token": { $exists: true } }];
+        for (const fields of refused) {
+            await expect(find(fields)).rejects.toBeInstanceOf(ValidationError);
+        }
+        expect((await find({ label: { $eq: "Mailbox" } })).length).toBe(1);
     });
 
     it("refuses a plain value without echoing it", async () => {
