@@ -1,12 +1,14 @@
 import HerpApp from "herp-app";
-import { registerAiPromptNode } from "./nodes/aiPromptNode.js";
+import { connectMcpTools, MCP_APP_NAME } from "./mcp/mcpClient.js";
+import { NODE_BUDGET_MS, registerAiPromptNode } from "./nodes/aiPromptNode.js";
 import { languageModel } from "./providers/languageModel.js";
 import { loadProvider } from "./providers/providerProfile.js";
 import { generateStructured } from "./structured/generateStructured.js";
 
 /**
- * @file Entry of the AI app: wires the AI Prompt node to the provider records in herp and to the
- * model calls, and starts the app.
+ * @file Entry of the AI app: wires the AI Prompt node to the provider records in herp (with the
+ * app's own key), to the model calls and to the MCP Server app's tools (as the job's user), and
+ * starts the app.
  */
 
 // Identity, version, permissions and the folders this app ships are declared in manifest.yml,
@@ -18,11 +20,13 @@ registerAiPromptNode(app, {
     loadProvider: (hid) => loadProvider(app.connector.content, hid),
     languageModel,
     generate: generateStructured,
+    connectTools: (userToken, taskHids) => connectMcpTools(app.connector.asUser(userToken).appApi(MCP_APP_NAME), taskHids),
+    budgetSignal: () => AbortSignal.timeout(NODE_BUDGET_MS),
 });
 
 try {
     await app.app.start();
 } catch (error) {
-    console.error("ai app failed to start", error);
+    console.error("ai app failed to start", error instanceof Error ? error.message : String(error));
     process.exit(1);
 }

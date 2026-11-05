@@ -8,15 +8,19 @@ bundle: Bundle.6ae1ccbaa552fc128ece65c6
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 0.1.0
+version: 0.2.0
 
 # What the app asks to be allowed to do. Deliberately short: whatever a prompt is about arrives as a
-# node input from the workflow — loaded with the identity of the user the job runs as. So this app
-# reads no business data; it keeps only its provider records.
+# node input from the workflow, and the node's tools run as the user the job runs as. So the app's
+# own key reads no business data; it keeps only its provider records.
 permissions:
   - label: AI
     type: allow
     schema: Content__ai
     actions: [read]
+
+# Lets AI Prompt call the MCP Server app's tools as the user the job runs as, with that user's data
+# rights. The operator grants this in the install or update review.
+actAsUser: true
 
 # The default folders are used as they are, so `paths` is left out.
