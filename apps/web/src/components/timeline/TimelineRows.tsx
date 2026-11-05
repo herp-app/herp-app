@@ -12,6 +12,12 @@ import T from "../translation/Translation";
 import { timelineHighlightAtom } from "./timelineHighlight";
 import { parseChanges, changeKind, changeValueToString, compactChangeText, isDocumentValue, type ResolveChangeField } from "./fieldChanges";
 import { RailMarker, RelativeTime, UserAvatarById, UserNameById, actionIcon, actionVerb } from "./timelineShared";
+import TimelineEntryActions from "./TimelineEntryActions";
+
+/**
+ * @file The rows of a timeline: a change line, a comment card and a plug-in entry card (drawn with
+ * its source's display, with that display's actions acting on the entry's own record).
+ */
 
 /**
  * Renders one timeline entry, dispatched by source (version change / comment /
@@ -146,7 +152,9 @@ function CommentRow({ comment, ts, dateKey }: { comment: IComment; ts: string; d
 
 /** A plug-in entry — the source's configured icon on the rail (distinct from
  *  comments, which show the author avatar), the source's Display in a card. Any
- *  user/avatar is the Display's concern, not the rail. */
+ *  user/avatar is the Display's concern, not the rail. The display's actions sit
+ *  at the end of the entry's header and act on the entry's record, as they act
+ *  on the shown record in a display page's section header. */
 function PluginRow({ source, values, ts, dateKey }: { source?: ITimelineSource; values: IValues; ts: string; dateKey?: string }) {
     const displayHid = source ? getHid(source.display) : "";
     const { data: displayDoc } = useConfiguration<IDisplay>(isValidHid(displayHid) ? `/displays/${displayHid}` : undefined);
@@ -156,15 +164,18 @@ function PluginRow({ source, values, ts, dateKey }: { source?: ITimelineSource; 
             <RailMarker><MuiIcon fontSize="small" color="action">{source?.icon || "extension"}</MuiIcon></RailMarker>
             <Card variant="outlined" sx={{ flex: 1, minWidth: 0 }}>
                 <CardContent sx={{ py: 1, "&:last-child": { pb: 1 } }}>
-                    <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" sx={{ mb: 0.5 }}>
-                        {source?.label && <Typography variant="body2" sx={{ fontWeight: 500 }}>{source.label}</Typography>}
-                        {isValidHid(actor) && <>
-                            <Typography variant="body2" color="text.secondary"><T>by</T></Typography>
-                            <UserAvatarById hid={actor} size={20} />
-                            <UserNameById hid={actor} />
-                        </>}
-                        <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} storageKey={dateKey} /></Typography>
-                    </Stack>
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 0.5 }}>
+                        <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" sx={{ flex: 1, minWidth: 0 }}>
+                            {source?.label && <Typography variant="body2" sx={{ fontWeight: 500 }}>{source.label}</Typography>}
+                            {isValidHid(actor) && <>
+                                <Typography variant="body2" color="text.secondary"><T>by</T></Typography>
+                                <UserAvatarById hid={actor} size={20} />
+                                <UserNameById hid={actor} />
+                            </>}
+                            <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} storageKey={dateKey} /></Typography>
+                        </Stack>
+                        {displayDoc && <TimelineEntryActions actions={displayDoc.actions} item={values} schema={displayDoc.entity.fields as unknown as ISchema} />}
+                    </Box>
                     {displayDoc
                         ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} display={{ _hid: "", fieldDesign: displayDoc.defaultFieldDesign }} />
                         : <Skeleton variant="rectangular" height={32} />}

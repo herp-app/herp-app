@@ -13,6 +13,11 @@ import FieldService from "../fields/FieldService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
 /**
+ * @file The schema of a Display config document: its identity, header title, field design, entity,
+ * layouts, actions (section header, and each timeline entry the display renders) and context schema.
+ */
+
+/**
  * A Schema that handles Displays
  *
  * @export
@@ -80,7 +85,7 @@ export default class DisplaySchema extends Schema {
             fieldType: "multiple",
             name: "actions",
             label: "Actions",
-            description: "Add actions to the display. Actions appear in the section header.",
+            description: "Add actions to the display. Actions appear in the section header and act on the shown record; when the display renders timeline entries, they also appear on each entry and act on that entry's record.",
             optional: true,
             items: {
                 type: "field",

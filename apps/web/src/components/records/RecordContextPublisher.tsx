@@ -5,7 +5,8 @@ import { useDataContextClear, useDataContextSet } from "../../app/dataContext/Da
 /**
  * @file Publishes a record's id and values into its DataContext (`contentId`, `contentValues`),
  * so displays rendered outside a tab resolve record-scoped filters and timelines like the display
- * page does. Used by the record modal and the mobile display screen.
+ * page does. Used by the record modal, the mobile display screen and the actions of a timeline
+ * entry (they act on the entry's record, not the timeline's host).
  */
 
 type Props = {
