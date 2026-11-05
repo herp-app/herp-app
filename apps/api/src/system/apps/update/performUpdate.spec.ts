@@ -146,7 +146,7 @@ describe('applying an update', () => {
             const info = await originalRun(spec);
             if (spec.name.endsWith('-next')) {
                 setTimeout(() => {
-                    void app.registerApp({ ...registration('ignored'), version: '1.4.0' });
+                    void app.registerApp({ ...registration('ignored'), version: '1.4.0' }, 'shipping-svc@herp.app');
                 }, 50);
             }
             return info;
@@ -219,7 +219,7 @@ describe('applying an update', () => {
         const external = await app.registerApp({ ...registration('127.0.0.1'), version: '1.0.0' });
         external.values.installed = true;
         external.values.installedVersion = '1.0.0';
-        await app.registerApp({ ...registration('127.0.0.1'), version: '1.4.0' });
+        await app.registerApp({ ...registration('127.0.0.1'), version: '1.4.0' }, 'shipping-svc@herp.app');
         const manifest = {
             name: 'shipping-svc', label: 'Shipping', hid: APP_HID, bundle: 'Bundle.60225c7f7b6d3248e45a5f00', version: '1.4.0',
             settings: { fields: { url: { fieldType: 'string' } } },

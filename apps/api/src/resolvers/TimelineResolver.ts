@@ -1,4 +1,5 @@
 import type { ITimelineEntry, ITimelinePage, ITimelineSources, IValues as IValuesEntry } from "herp-types";
+import { joinType } from "herp-types";
 import type { ITimeline } from "../system/timelines/Timeline.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IFilter } from "../system/filters/Filter.js";
@@ -27,7 +28,7 @@ import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
  * @file Timeline resolver: config CRUD on timeline documents and the permission-filtered feed of a
  * record, gated on the content of the timeline's target entity (config reads on read, create or
  * update, the feed on read). A designer update hands the counts and the description it clears on
- * to the service as null (B3c).
+ * to the service as null.
  */
 
 const TIMELINE_SCHEMA = "Timeline";
@@ -117,7 +118,7 @@ class TimelineResolver {
         const schema = SchemaService.getInstance().getSchema("timeline");
         const toUpdate = schema.build({ ...existing.values, ...timeline } as ITimeline, existing.values);
         // The build drops a value the designer cleared, and the service's build would take the stored
-        // one back: a cleared count or description travels on as null, so the yml loses its key (B3c).
+        // one back. So a cleared count or description travels on as null, and the yml loses its key.
         // A request without a body clears nothing.
         const cleared = ConfigTypeRegistry.getInstance().clearedValues("timeline", timeline ?? {});
         const updated = await TimelineConfigService.getInstance().updateTimeline(id, { ...toUpdate.values, ...cleared } as ITimeline, source);
@@ -235,8 +236,8 @@ class TimelineResolver {
         }
 
         return {
-            versions: Boolean(sources?.versions === true && can(`Version__${bundleName}__${entityName}`, "read")),
-            comments: Boolean(sources?.comments === true && can(`Comment__${bundleName}__${entityName}`, "read")),
+            versions: Boolean(sources?.versions === true && can(joinType("Version", bundleName, entityName), "read")),
+            comments: Boolean(sources?.comments === true && can(joinType("Comment", bundleName, entityName), "read")),
             plugins: allowedPlugins,
             pluginAccess,
             projectVersion: (version) => history.projectVersion(version),

@@ -1,6 +1,7 @@
 import type { FieldPath, IFieldWithSubFields, ISchema, IValidationOptions } from '../../schemas/ISchema.js';
 import type { IValues } from '../BaseCollection.js';
 import type { IFieldBlock as IFieldBlockBase } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import Joi from "joi";
@@ -103,7 +104,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
     private static _schema: SchemaBase | null = null;
     static get schema(): SchemaBase {
         if (!FieldBlock._schema) {
-            FieldBlock._schema = new SchemaStarter("Field__" + FieldBlock.fieldType, FieldBlock.schemaRaw);
+            FieldBlock._schema = new SchemaStarter(fieldTypeOf(FieldBlock.fieldType), FieldBlock.schemaRaw);
         }
         return FieldBlock._schema;
     }

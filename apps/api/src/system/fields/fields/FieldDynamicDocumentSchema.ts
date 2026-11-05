@@ -2,7 +2,7 @@ import type { IValues } from "../BaseCollection.js";
 import type { IField } from "../Field.js";
 import type { FieldPosition, IFieldPreparation, IFieldWithPreparation, IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldDynamicDocumentSchema as IFieldDynamicDocumentSchemaBase, ISchema as ISchemaBase } from "herp-types";
-import { composeEffectiveSchema } from "herp-types";
+import { composeEffectiveSchema, fieldTypeOf } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import type { Hid } from "herp-types";
 import Joi from "joi";
@@ -16,6 +16,11 @@ import { extractEmbeddedWidgets, reattachEmbeddedWidgets, validateEmbeddedWidget
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 import { getHid } from "../../utils/helper.js";
+
+/**
+ * @file The dynamicDocumentSchema field type. Its value is a schema written on a record, such as the
+ * attribute list of a product. It checks that the schema is flat and well formed.
+ */
 
 export interface IFieldDynamicDocumentSchema extends OverrideKeys<IFieldDynamicDocumentSchemaBase, {
     bundle: string | Hid<"Bundle">;
@@ -78,7 +83,7 @@ export default class FieldDynamicDocumentSchema extends Field implements IFieldW
         }),
     }).id("FieldDynamicDocumentSchema");
 
-    static schema = new SchemaStarter("Field__" + FieldDynamicDocumentSchema.fieldType, FieldDynamicDocumentSchema.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldDynamicDocumentSchema.fieldType), FieldDynamicDocumentSchema.schemaRaw);
 
     constructor(field: IFieldDynamicDocumentSchema) {
         super(field, FieldDynamicDocumentSchema.schema);

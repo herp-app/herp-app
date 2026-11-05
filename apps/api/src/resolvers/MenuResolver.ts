@@ -21,8 +21,13 @@ import { populateByLevel, populateSchemaWidgets } from "../system/schemas/Schema
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Resolver from "../system/resolver/Resolver.js";
-import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID } from "herp-types";
+import { ADMIN_DASHBOARD_HID, SYSTEM_DASHBOARD_HID, contentTypeOf, isHidOfType, typeOfHidOrType } from "herp-types";
 import { mapWithConcurrency } from "../system/utils/concurrency.js";
+
+/**
+ * @file The menu resolver. It lists, reads, creates, updates and deletes menus for a user. It hides
+ * the menus the user may not use, such as a form menu without the right on its entity.
+ */
 
 /**
  * The dashboards that are the core's own administration surface. Their menus
@@ -102,7 +107,7 @@ class MenuResolver {
         if (data.action?.link) {
             try {
                 const linkHid = String(data.action.link);
-                const type = linkHid.split(".")[0];
+                const type = typeOfHidOrType(linkHid);
                 const populated = await Resolver.resolve(type as "BaseCollection", linkHid);
                 output.action = { ...output.action as object, link: populated.cloneValues() } as IMenu["action"];
             } catch { /* reference could not be resolved */ }
@@ -144,7 +149,7 @@ class MenuResolver {
 
         // `link` is populated to the Form object by _populateAction; `edit` stays a hid string.
         const targetHid = getHid(target);
-        if (!targetHid.startsWith("Form.")) return true;
+        if (!isHidOfType(targetHid, "Form")) return true;
 
         let form: IValues | undefined = (typeof target === "object" && target !== null && (target as IValues).entity)
             ? target as IValues
@@ -168,7 +173,7 @@ class MenuResolver {
         const permission = PermissionService.getInstance().createPermission({
             label: `Content ${isEdit ? "update" : "create"} via menu form`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity.name}`,
+            schema: contentTypeOf(bundleName, entity.name),
             actions: [isEdit ? "update" : "create"],
         });
         return PermissionService.getInstance().permission(permission, roles, subject).hasAccess();

@@ -496,8 +496,8 @@ class AppService {
      *
      * What a registration may say, and what is never its to claim, is in `registration/registerApp.ts`.
      */
-    public registerApp(appConfiguration: IApp) {
-        return registerApp(this, appConfiguration);
+    public registerApp(appConfiguration: IApp, signedBy?: string) {
+        return registerApp(this, appConfiguration, signedBy);
     }
 
     /** What installing this app would apply, and arming the consent — see `install/installInfo.ts`. */

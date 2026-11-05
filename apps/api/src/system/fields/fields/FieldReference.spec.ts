@@ -13,6 +13,7 @@ import FieldKeyValue from './FieldKeyValue.js';
 import Resolver from '../../resolver/Resolver.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
+import { hidHex } from 'herp-types';
 
 /**
  * @file Unit tests of FieldReference: validation of hid strings, bare ObjectIds and populated
@@ -273,7 +274,7 @@ describe('FieldReference Tests', () => {
             expect(field.validate({validationMode: ValidationMode.create}, record)).toBe(mockId);
             expect(field.validate({validationMode: ValidationMode.create}, new HerpId(mockId))).toBe(mockId);
             expect(field.validate({validationMode: ValidationMode.create}, mockId)).toBe(mockId);
-            expect(field.validate({validationMode: ValidationMode.create}, mockId.split('.')[1])).toBe(mockId);
+            expect(field.validate({validationMode: ValidationMode.create}, hidHex(mockId))).toBe(mockId);
 
             expect(primeRaw).toHaveBeenCalledWith(mockId, record);
             expect(log).not.toHaveBeenCalled();

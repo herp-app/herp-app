@@ -1,7 +1,7 @@
 import { MOBILE_API_PATH, MOBILE_PAGE_PATH } from "herp-types/mobile";
 
 /**
- * @file The phone's persisted device session (plan §3 "Storage"). Only the refresh token and what is
+ * @file The phone's persisted device session. Only the refresh token and what is
  * needed to reach the server again are stored; the access token and the user info stay in memory.
  *
  * Pure module: the key-value backend is injected. On the device it is expo-secure-store

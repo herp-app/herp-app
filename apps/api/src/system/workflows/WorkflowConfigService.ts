@@ -1,6 +1,5 @@
 import type { IWorkflow } from "./Workflow.js";
 import type { IListResponse } from "../utils/query/IQuery.js";
-import _ from "lodash";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
@@ -136,9 +135,8 @@ class WorkflowConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Update workflow ${values.name}`,
-            // A description the build dropped as cleared travels as null, so the yml loses it. Only the
-            // description's: any other setting cleared to null keeps its yml key, as before.
-            [{ action: "ensureWorkflow", params: ConfigTypeRegistry.getInstance().toParams("workflow", values, bundleName, _.pick(previous, "description")) }],
+            // A key the build dropped as cleared travels as null, so the yml loses it.
+            [{ action: "ensureWorkflow", params: ConfigTypeRegistry.getInstance().toParams("workflow", values, bundleName, previous) }],
         );
         // Schedules may have changed — re-register (replaces armed crons).
         WorkflowTriggerService.getInstance().syncScheduledTriggers();
@@ -172,8 +170,8 @@ class WorkflowConfigService {
     }
 
     /**
-     * Container-graph gate (loop subgraphs, plan decision: containers, no
-     * cycles). Rejects BEFORE persisting:
+     * Container-graph gate. Loops are container nodes with a subgraph, never
+     * cycles in the graph. Rejects BEFORE persisting:
      *   - a `parent` referencing a node that does not exist,
      *   - nested containers (a child that itself has children),
      *   - trigger nodes inside a container (triggers never execute — a child

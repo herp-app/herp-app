@@ -1,6 +1,5 @@
 import type { IForm } from "./Form.js";
 import type { IListResponse } from "../utils/query/IQuery.js";
-import _ from "lodash";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
@@ -130,9 +129,8 @@ class FormService {
                 bundleName,
                 source,
                 `Update form ${values.name}`,
-                // A description the build dropped as cleared travels as null, so the yml loses it. Only the
-                // description's: a context schema cleared to null keeps its yml key, as before.
-                [{ action: 'ensureForm', params: ConfigTypeRegistry.getInstance().toParams('form', values, bundleName, _.pick(previous, 'description')) }],
+                // A key the build dropped as cleared travels as null, so the yml loses it.
+                [{ action: 'ensureForm', params: ConfigTypeRegistry.getInstance().toParams('form', values, bundleName, previous) }],
             );
             return this.forms[existingFormArrayIndex];
         } else {

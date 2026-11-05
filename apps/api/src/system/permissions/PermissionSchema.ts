@@ -1,7 +1,13 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IPermission } from "./Permission.js";
 import Schema from "../schemas/Schema.js";
 import Permission from "./Permission.js";
 import PermissionSchemaDefinition from "./PermissionSchemaDefinition.js";
+
+/**
+ * @file The schema of a permission entry. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 
 /**
@@ -28,8 +34,8 @@ export default class PermissionSchema extends Schema {
      * @return {*}  {Bundle}
      * @memberof BundleSchema
      */
-    build(data: IPermission, dataBeforeUpdate?: IPermission): Permission {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IPermission, dataBeforeUpdate?: IPermission, options?: ISchemaValidationOptions): Permission {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Permission(fieldsValues.values as IPermission, this);
     }
 }

@@ -9,13 +9,12 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { legacyLayoutParams } from "../../../test/configTypes/legacyDescriptors.js";
+import { legacyLayoutParams } from "../../../test/configTypes/legacyDesignerParams.js";
 
 /**
  * @file Unit tests of LayoutService: loading, creating and updating layouts, and the `ensureLayout`
  * params of a create and an update, built through the registered Layout descriptor
- * (ConfigTypeRegistry.toParams) — the object its former hand-written builder built
- * (legacyLayoutParams), key order included.
+ * (ConfigTypeRegistry.toParams). The params must equal legacyLayoutParams, key order included.
  */
 
 // @ts-ignore
@@ -181,7 +180,7 @@ describe("Layout App Tests", () => {
         expect(layoutService.getLayouts().data[0].label).toEqual("Super Layout");
     });
 
-    it("a create and an update hand the migration the params the former builder built, key order included", async () => {
+    it("a create and an update send the migration the expected params, in the expected key order", async () => {
         const layoutService = LayoutService.getInstance();
         await layoutService.init();
         // The params of the one operation the last save handed MigrationService.

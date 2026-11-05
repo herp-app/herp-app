@@ -8,8 +8,8 @@ import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
 import type { MigrationActionMethods } from './MigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
-import { fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { timelineDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { fixtureHid } from '../../../test/configTree/configTree.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 
 /**
@@ -17,8 +17,8 @@ import { counterConfigType } from '../counters/counter.configType.js';
  * writers, which the built-in types' ensure and remove reach through `run`, the entity and field
  * instructions, setDefault and the change detection per action; and, with probe descriptors in
  * ConfigTypeRegistry, the registry-driven `supports`, `run` and `changeKind` — the built-in timeline
- * (B3a) written through `run` to the bytes and change kinds pinned here (a cleared description
- * deletes its key), the built-in counter, a type only the registry knows (Q3, BQ3), a registered
+ * written through `run` to the bytes and change kinds pinned here (a cleared description
+ * deletes its key), the built-in counter, a type only the registry knows, a registered
  * type's remove keeping the switch's detector, a config type's actions unsupported without its
  * descriptor, and the "no implementation" error for the rest. And every registered type's ensure and
  * remove and every entity or field instruction refused before it writes anything when its bundle,
@@ -1235,7 +1235,7 @@ describe('ConfigMigrationAdapter', () => {
 
 
         it('writes the built-in timeline through run to its bytes, with its change kinds', async () => {
-            expect(registry.get('timeline')).toBe(timelineDescriptor);
+            expect(registry.get('timeline')).toBe(timelineConfigType);
 
             // Create, the no-op save, the update (a description cleared to '' deletes its key) and both removes.
             expect(await renderTimelineSteps()).toBe([
@@ -1248,7 +1248,7 @@ describe('ConfigMigrationAdapter', () => {
         });
 
 
-        it('supports, runs and classifies the built-in counter, a type only the registry knows (Q3, BQ3)', async () => {
+        it('supports, runs and classifies the built-in counter, a type only the registry knows', async () => {
             const ensureCounter = 'ensureCounter';
             const removeCounter = 'removeCounter';
             const counter = {
@@ -1324,7 +1324,7 @@ describe('ConfigMigrationAdapter', () => {
 
             // The stored entity would make ensureEntity's own detector answer "update" or "unchanged".
             expect(await adapter.changeKind('ensureEntity', product)).toBe('create');
-            // removeEntity keeps its detector (C13): work while the entity is there, none once it is gone.
+            // removeEntity keeps its detector: work while the entity is there, none once it is gone.
             expect(await adapter.changeKind('removeEntity', product)).toBe('update');
             expect(await adapter.changeKind('removeEntity', { ...product, name: 'ghost' })).toBe('unchanged');
 
@@ -1345,7 +1345,7 @@ describe('ConfigMigrationAdapter', () => {
 
         it('refuses in run every action no registered type owns, in the executor\'s wording, and writes nothing', async () => {
             await createBundle(tmpDir, 'masterdata');
-            registry.resetForTests([timelineDescriptor]);
+            registry.resetForTests([timelineConfigType]);
             const actions: Array<MigrationAction> = ['ensureView', 'removeView', 'setDefault', 'ensureTranslation', 'script'];
 
             for (const action of actions) {

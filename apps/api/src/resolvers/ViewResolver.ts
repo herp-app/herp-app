@@ -22,6 +22,7 @@ import Resolver from "../system/resolver/Resolver.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import CounterService from "../system/counters/CounterService.js";
 import { parse } from "herp-expressions";
+import { contentTypeOf } from "herp-types";
 import SchemaService from "../system/schemas/SchemaService.js";
 import { emitContentEvent } from "../system/eventLogs/emitContentEvent.js";
 import ValidationError from "../system/schemas/ValidationError.js";
@@ -310,13 +311,13 @@ class ViewResolver {
         const indexKey = Object.entries(entityOfView.fields).find(([, fieldReference]) => String(fieldReference) === String(kanbanSettings.weight))[0];
         
         const hasColumnPermission = PermissionService.getInstance().permission(
-            PermissionService.getInstance().createPermission({actions: ["update"], fields: [columnKey], schema: `Content__${bundleOfEntity.name}__${entityOfView.name}`, type: "allow", label: "Update Column"}), 
+            PermissionService.getInstance().createPermission({actions: ["update"], fields: [columnKey], schema: contentTypeOf(bundleOfEntity.name, entityOfView.name), type: "allow", label: "Update Column"}), 
             roles,
             subject,
         ).hasAccess();
 
         const hasIndexPermission = PermissionService.getInstance().permission(
-            PermissionService.getInstance().createPermission({actions: ["update"], fields: [indexKey], schema: `Content__${bundleOfEntity.name}__${entityOfView.name}`, type: "allow", label: "Update Index"}), 
+            PermissionService.getInstance().createPermission({actions: ["update"], fields: [indexKey], schema: contentTypeOf(bundleOfEntity.name, entityOfView.name), type: "allow", label: "Update Index"}), 
             roles,
             subject,
         ).hasAccess();
@@ -324,7 +325,7 @@ class ViewResolver {
         // The card must be a record of the view's entity: the move writes it through that
         // entity's schema and answers with it, so a foreign hid (a user, an api key) is refused
         // before anything is loaded or written.
-        const contentSchemaName = `Content__${bundleOfEntity.name}__${entityOfView.name}`;
+        const contentSchemaName = contentTypeOf(bundleOfEntity.name, entityOfView.name);
         const cardHid = String(update?._hid ?? "");
         if (!cardHid.startsWith(`${contentSchemaName}.`)) {
             throw new ValidationError({

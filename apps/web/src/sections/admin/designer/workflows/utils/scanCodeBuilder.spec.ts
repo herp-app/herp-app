@@ -1,6 +1,6 @@
 import type { IField, ISchema } from 'herp-types';
 import { describe, expect, it } from 'vitest';
-import { SCAN_CODE_MAX_BYTES, buildScanTriggerCode, parseScanCode } from 'herp-types';
+import { SCAN_CODE_MAX_BYTES, buildScanTriggerCode, fieldTypeOf, parseScanCode, toHid } from 'herp-types';
 import { scanCodeDraft, scanCodeFileName, scanCodePayload, toScanCodeValue } from './scanCodeBuilder';
 
 /**
@@ -13,7 +13,7 @@ const WORKFLOW = 'Workflow.6720f0c1a2b3c4d5e6f70809';
 const ORDER = 'Content__orders__order.6720f0c1a2b3c4d5e6f7080a';
 
 function field(name: string, fieldType: string, extra: Partial<IField> = {}): IField {
-    return { _hid: `Field__${fieldType}.${name}`, type: 'field', bundle: 'B', fieldType, name, label: name, ...extra } as IField;
+    return { _hid: toHid(fieldTypeOf(fieldType), name), type: 'field', bundle: 'B', fieldType, name, label: name, ...extra } as IField;
 }
 
 const SCHEMA: ISchema = {

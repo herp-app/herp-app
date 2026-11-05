@@ -4,9 +4,9 @@ import * as yaml from 'js-yaml';
 import _ from 'lodash';
 import type { IMigrationOperationParams } from 'herp-types';
 import FileAdapter from '../../adapters/FileAdapter.js';
-import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid, type FixtureHexName } from '../../../test/configSafetyNet/configTree.js';
-import { TIMELINE_COUNT_KEYS } from '../../../test/configTypes/legacyDescriptors.js';
-import { tempBase, writeTree, type TreeFiles } from '../../../test/configTypes/twinTrees.js';
+import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_FILE, FIXTURE_BUNDLE_HID, FIXTURE_BUNDLE_PATH, fixtureHid, type FixtureHexName } from '../../../test/configTree/configTree.js';
+import { TIMELINE_COUNT_KEYS } from '../../../test/configTypes/legacyDesignerParams.js';
+import { tempBase, writeTree, type TreeFiles } from '../../../test/configTree/treeFiles.js';
 import { menuConfigType } from '../menu/menu.configType.js';
 import { timelineConfigType } from '../timelines/timeline.configType.js';
 import { changeKindOf, ensureConfig } from './configTypeOperations.js';
@@ -41,7 +41,7 @@ const SHAPES: Array<[string, unknown]> = [
     ['[]', []], ['{}', {}], ['[1]', [1]], ['{a}', { a: 1 }], ['"v"', 'v'], ['value', 'VALUE'],
 ];
 
-const IDENTITY: IMigrationOperationParams = { name: 'probe', bundle: SAFETY_BUNDLE, bundleHid: SAFETY_BUNDLE_HID };
+const IDENTITY: IMigrationOperationParams = { name: 'probe', bundle: FIXTURE_BUNDLE, bundleHid: FIXTURE_BUNDLE_HID };
 
 function folderOf(c: ITypeCase): string {
     const folder = c.descriptor.info.folder;
@@ -49,7 +49,7 @@ function folderOf(c: ITypeCase): string {
 }
 
 function ownFile(c: ITypeCase): string {
-    return `${SAFETY_BUNDLE}/${folderOf(c)}/probe.${c.descriptor.type}.yml`;
+    return `${FIXTURE_BUNDLE}/${folderOf(c)}/probe.${c.descriptor.type}.yml`;
 }
 
 function hidOf(c: ITypeCase): string {
@@ -58,7 +58,7 @@ function hidOf(c: ITypeCase): string {
 
 /** The stored document under test; `undefined` values drop a key from the dump. */
 function stored(c: ITypeCase, values: Values): Values {
-    return { _hid: hidOf(c), type: c.descriptor.type, bundle: SAFETY_BUNDLE_HID, name: 'probe', label: 'Probe', ...values };
+    return { _hid: hidOf(c), type: c.descriptor.type, bundle: FIXTURE_BUNDLE_HID, name: 'probe', label: 'Probe', ...values };
 }
 
 function withShape(c: ITypeCase, key: string, shape: unknown, realistic: boolean): IMigrationOperationParams {
@@ -119,7 +119,7 @@ describe('generic config operations: the timeline counts and the menu prefill ov
         const CLEARED = new Set(['null', '""']);
         /** Shapes the shared change detection takes for a cleared value: unchanged over an absent key, though the writer writes [] and {}. */
         const DETECTOR_CLEARED = new Set(['null', '""', '[]', '{}']);
-        const bundle = { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE };
+        const bundle = { [FIXTURE_BUNDLE_PATH]: FIXTURE_BUNDLE_FILE };
 
         it.each([...TIMELINE_COUNT_KEYS])('%s', async (key) => {
             const actual: Array<string> = [];
@@ -166,7 +166,7 @@ describe('generic config operations: the timeline counts and the menu prefill ov
         const LISTS = new Set(['[1]', 'value']);
         /** Shapes the shared change detection takes for a cleared value: unchanged over an absent key. Any other non-list stays an update, for nothing writes it. */
         const DETECTOR_CLEARED = new Set(['null', '""', '[]', '{}']);
-        const bundle = { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE };
+        const bundle = { [FIXTURE_BUNDLE_PATH]: FIXTURE_BUNDLE_FILE };
 
         it('a non-empty list is written, anything else is not, and deletes a stored one', async () => {
             const actual: Array<string> = [];

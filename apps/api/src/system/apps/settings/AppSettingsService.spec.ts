@@ -206,6 +206,18 @@ describe('AppSettingsService', () => {
             expect(storedOf(app)?.values).toEqual({ url: 'http://gotenberg:3000' });
         });
 
+        // The settings form sends an emptied field as null (FormAction): it is left out of the
+        // file, so the read falls back to the current default instead of pinning it.
+        it('leaves an emptied setting out of the file, and the read shows its default', async () => {
+            const app = appWith({ fields: { url: { fieldType: 'string', optional: true, defaultValue: 'http://gotenberg:3000' }, mode: { fieldType: 'string', optional: true } } });
+            stored.push(documentOf(app, { url: 'http://pdf:3000', mode: 'fast' }));
+
+            await service.save(app, { values: { url: null, mode: null } });
+
+            expect(storedOf(app)?.values ?? {}).toEqual({});
+            expect((await service.view(app)).values).toEqual({ url: 'http://gotenberg:3000' });
+        });
+
         it('refuses a save for an app without settings', async () => {
             const app = appWith(null);
 

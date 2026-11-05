@@ -6,7 +6,7 @@ import { CONFIG_TYPES } from 'herp-types';
  * keeps them consistent: the order must cover every type REFERENCES names.
  *
  * Reference paths are tentative for non-trivial shapes (layout slot assignments,
- * entity field arrays); they are refined per real save flow in later phases.
+ * entity field arrays) and may still change per save flow.
  * The mechanism — temp-hid allocation + post-save rewriting — is what's stable.
  */
 
@@ -21,11 +21,10 @@ export type ResourceType =
     | 'entity'
     | 'assetType'
     // Leaf resource types that show up as `refType` targets in the
-    // per-variant `slots[].element.<variant>.*Reference` paths introduced
-    // by notes/STANDALONE_LAYOUT_ELEMENTS.md. They're not (yet) created
-    // through the designer — currently loaded from yml — but the path
-    // declarations need a type tag so the rewriter's path-walker has a
-    // homogeneous registry. `validateSaveOrder` treats them as leaves.
+    // per-variant `slots[].element.<variant>.*Reference` paths. The designer
+    // does not create them yet (they are loaded from yml), but the path
+    // declarations need a type tag so the rewriter's path walker has one
+    // uniform registry. `validateSaveOrder` treats them as leaves.
     | 'layoutEmbedded'
     | 'view'
     | 'menu'
@@ -186,16 +185,14 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'layoutHid', refType: 'layout' },
         // Form-level layouts array: each `layout` is the layout doc's hid.
         { path: 'layouts[].layout', refType: 'layout' },
-        // Block-shape slot element — one variant key sets its `*Reference`
-        // hid. See notes/STANDALONE_LAYOUT_ELEMENTS.md.
+        // Block-shape slot element: one variant key sets its `*Reference` hid.
         { path: 'layouts[].slots[].element.field.fieldReference', refType: 'field' },
         { path: 'layouts[].slots[].element.embeddedLayout.embeddedReference', refType: 'layoutEmbedded' },
         { path: 'layouts[].slots[].element.display.displayReference', refType: 'display' },
         { path: 'layouts[].slots[].element.view.viewReference', refType: 'view' },
-        // Per-placement widget override (the surviving `slot.widget` after
-        // the `for` removal). When the user picks a brand-new widget via
-        // the placement chooser, the placement holds the widget's tempHid
-        // until save rewrites it.
+        // Per-placement widget override (`slot.widget`). When the user picks
+        // a brand-new widget via the placement chooser, the placement holds
+        // the widget's tempHid until save rewrites it.
         { path: 'layouts[].slots[].widget', refType: 'inputWidget' },
         // Entity reference (sent as hid string by FormSync).
         { path: 'entity', refType: 'entity' },

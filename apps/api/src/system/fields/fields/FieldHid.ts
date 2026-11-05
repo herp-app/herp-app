@@ -1,5 +1,6 @@
 import type { IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldHid as IFieldHidBase, Hid } from "herp-types";
+import { fieldTypeOf } from "herp-types";
 import type { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import Joi from "joi";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
@@ -8,6 +9,11 @@ import Field from "../Field.js";
 import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
+
+/**
+ * @file The hid field type. Its value is the identifier of a record. It is made on creation when
+ * none is given, and an update keeps it.
+ */
 
 
 export interface IFieldHid extends OverrideKeys<MakeHidOptional<IFieldHidBase>, {
@@ -41,7 +47,7 @@ export default class FieldHid extends Field {
         idType: Joi.string().required(),
     }).id('FieldHid');
 
-    static schema = new SchemaStarter("Field__" + FieldHid.fieldType, FieldHid.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldHid.fieldType), FieldHid.schemaRaw);
 
 
     /**
@@ -58,6 +64,11 @@ export default class FieldHid extends Field {
         this.idType = field.idType;
     }
 
+
+    /** A required hid is generated when missing, never filled from a default. */
+    public get generatesValue(): boolean {
+        return true;
+    }
 
     /**
      * Validates and returns the new hid. This field is auto protected and generate a new hid on creation without values.

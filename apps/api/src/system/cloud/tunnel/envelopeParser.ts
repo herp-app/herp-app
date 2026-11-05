@@ -3,7 +3,7 @@ import type { CloudMethod, CloudRequestHeader, ICloudRequest } from 'herp-types/
 import { CloudTunnelError } from './tunnelErrors.js';
 
 /**
- * @file The envelope parser (plan §21): what arrives on the tunnel's `request` event, checked before
+ * @file The envelope parser: what arrives on the tunnel's `request` event, checked before
  * anything of it reaches the REST stack. The raw value is `unknown` and narrowed field by field.
  *
  * The validators (`utf8ByteLength`, `isWhatwgTarget`, the header-value grammar) read the envelope

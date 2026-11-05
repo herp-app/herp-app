@@ -19,10 +19,10 @@ import { importLegacyIndexes, reportLegacyResets } from "./legacyIndexImport.js"
 /**
  * @file Tests of CounterService against a real (in-memory) Mongo: atomic draws across concurrent
  * callers, period rollover and adoption, start values, compare-and-swap release, the compaction
- * of weight counters and the one-time import of a former indexes.yml — and that a definition
- * written by `ensureCounter` (counter as a migration type, Q3, BQ3) is one CounterService reads,
- * until `removeCounter` soft-deletes it; the names in use are those with state, a bare definition
- * holds none (BQ3b).
+ * of weight counters and the one-time import of a former indexes.yml. It also checks that
+ * CounterService reads a definition written by `ensureCounter` (counter as a migration type) until
+ * `removeCounter` soft-deletes it. The names in use are only the counters with state, not a bare
+ * definition that never drew.
  */
 
 describe("CounterService", () => {
@@ -128,7 +128,7 @@ describe("CounterService", () => {
         ]);
     });
 
-    it("reads a definition ensureCounter wrote, and none once removeCounter soft-deleted it (BQ3)", async () => {
+    it("reads a definition ensureCounter wrote, and none once removeCounter soft-deleted it", async () => {
         const root = await Fs.promises.mkdtemp(Path.join(Os.tmpdir(), "herp-counter-migration-"));
         const ctx = { configurationsPath: root, fileAdapter: FileAdapter.getInstance() };
         const params = { name: "inquiryNumber", bundle: "masterdata", bundleHid: "Bundle.60225c7f7b6d3248e45a5f00", label: "Inquiry number", period: "week", start: 5 };
@@ -152,7 +152,7 @@ describe("CounterService", () => {
         }
     });
 
-    it("names the counters with state — drawn, set or raised — and not a definition that never drew (BQ3b)", async () => {
+    it("names the counters with state — drawn, set or raised — and not a definition that never drew", async () => {
         define({ name: "customerNumber", start: 10000 });
         expect(await counters.namesInUse()).toEqual(new Set());
 

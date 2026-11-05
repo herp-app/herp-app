@@ -1,8 +1,15 @@
 import type { FastifyInstance } from "fastify";
 import type { IBulkOperationRequest } from "herp-types";
+import { contentTypeOf } from "herp-types";
 import type { IContent } from "../../../system/content/Content.js";
 import Joi from "joi";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
+
+/**
+ * @file The REST routes of content records. They list, read, create, update and delete records.
+ * They also serve the filter schema, the effective schema, the hids of a filter and the bulk
+ * operations of an entity.
+ */
 
 /** Upper bound of one content page over the API (the UI offers up to 500). */
 const MAX_LIST_LIMIT = 500;
@@ -112,7 +119,7 @@ export function routeContent(fastify: FastifyInstance) {
             // The id carries its own type — a URL whose segments do not match it
             // would otherwise silently serve whatever record the hid names.
             const { bundleName, entityName, id } = request.params;
-            if (!id.startsWith(`Content__${bundleName}__${entityName}.`)) {
+            if (!id.startsWith(`${contentTypeOf(bundleName, entityName)}.`)) {
                 reply.status(404).send({ message: `The id does not belong to "${bundleName}/${entityName}".` });
                 return;
             }

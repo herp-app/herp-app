@@ -149,6 +149,14 @@ export default abstract class Field extends BaseCollection {
         return this._path;
     }
 
+    /**
+     * Whether the field makes its own value when none is given (a hid, a serial, a counter), as
+     * opposed to filling in a configured default. A build without defaults still lets it.
+     */
+    public get generatesValue(): boolean {
+        return false;
+    }
+
     public get protected() {
         return this._protected;
     }

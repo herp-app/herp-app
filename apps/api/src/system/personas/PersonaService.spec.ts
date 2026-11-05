@@ -8,17 +8,18 @@ import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { personaParamsWithDescription } from "../../../test/configTypes/legacyDescriptors.js";
+import { personaParamsWithDescription } from "../../../test/configTypes/legacyDesignerParams.js";
 
 /**
  * @file Unit tests of PersonaService: loading, creating and updating personas (each pointing at a
  * primary menu), and the `ensurePersona` params of a create and an update, built through the
- * registered Persona descriptor (ConfigTypeRegistry.toParams) — the object its former hand-written
- * builder built, key order included, and the description right after the label
- * (personaParamsWithDescription): as set, as changed, as stored when an update does not send it, as
- * an empty text when one is sent, and as null when a designer clears it to null, the description the
- * persona held before handed on past the build (the writer deletes the key for either); a second
- * clear sends none, for the persona holds none any more.
+ * registered Persona descriptor (ConfigTypeRegistry.toParams). The params must equal
+ * personaParamsWithDescription, key order included, with the description right after the label.
+ * The description is checked as set, as changed, as stored when an update does not send it, as an
+ * empty text when one is sent, and as null when a designer clears it to null. For that clear the
+ * build drops the null, and the description the persona held before travels as null. The writer
+ * deletes the key for an empty text and for null. A second clear sends none, because the persona
+ * holds none any more.
  */
 
 // @ts-ignore
@@ -234,7 +235,7 @@ describe("Persona App Tests", () => {
         return calls[calls.length - 1][3][0].params;
     };
 
-    it("a create and an update hand the migration the params the former builder built with the description, key order included", async () => {
+    it("a create and an update send the migration the expected params with the description, in the expected key order", async () => {
         const personaService = PersonaService.getInstance();
         await personaService.init();
 

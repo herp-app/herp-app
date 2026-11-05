@@ -1,6 +1,8 @@
 import type { HerpId, IValues } from "./types.js";
 import type { LayoutField } from "./ILayout.js";
 
+/** @file The dashboard config contract: a saved layout of standalone elements, bound to no entity. */
+
 /**
  * A Dashboard is a saved layout configuration hosting standalone layout
  * elements (`text`, `display`, `view`, `embeddedLayout`) without binding
@@ -12,8 +14,6 @@ import type { LayoutField } from "./ILayout.js";
  * that carries a `contentId`; dashboards don't need one). Display
  * elements inside the dashboard hardcode their own `displayReference` +
  * `contentId` and each resolves itself at runtime.
- *
- * See notes/DASHBOARD_DESIGNER_PLAN.md.
  */
 export interface IDashboard extends IValues {
     _hid: HerpId;

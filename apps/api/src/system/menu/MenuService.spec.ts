@@ -6,17 +6,17 @@ import Menu, { type IMenu } from "./Menu.js";
 import MenuService from "./MenuService.js";
 import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
-import { menuParamsWithPrefill } from "../../../test/configTypes/legacyDescriptors.js";
+import { menuParamsWithPrefill } from "../../../test/configTypes/legacyDesignerParams.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
 
 /**
  * @file MenuService: loads the menus of the configuration (a later document of the same name and
  * bundle wins), answers them by hid, creates and updates them, and builds the `ensureMenu` params
- * of a create and an update through the registered Menu descriptor (ConfigTypeRegistry.toParams) —
- * the object its former hand-written builder built, key order included, and the prefill besides
- * (menuParamsWithPrefill): as set, as changed, as stored when an update does not send it, and as the
- * empty list a designer empties it to, which deletes the key in the yml.
+ * of a create and an update through the registered Menu descriptor (ConfigTypeRegistry.toParams).
+ * The params must equal menuParamsWithPrefill, key order included. The prefill is checked as set,
+ * as changed, as stored when an update does not send it, and as the empty list a designer empties
+ * it to, which deletes the key in the yml.
  */
 
 type MigrationCall = Parameters<MigrationService["createAndApplyMigration"]>;
@@ -236,7 +236,7 @@ describe("Menu App Tests", () => {
         return calls[calls.length - 1][3][0].params;
     };
 
-    it("a create and an update hand the migration the params the former builder built with the prefill, key order included", async () => {
+    it("a create and an update send the migration the expected params with the prefill, in the expected key order", async () => {
         const menuService = MenuService.getInstance();
         await menuService.init();
 

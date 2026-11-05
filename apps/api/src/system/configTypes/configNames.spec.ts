@@ -9,8 +9,8 @@ import nconf from 'nconf';
 import ConfigurationGenerator from '../../../test/ConfigurationGenerator.js';
 import ContentGenerator from '../../../test/ContentGenerator.js';
 import TestSetup from '../../../test/TestSetup.js';
-import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
-import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
+import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_FILE, FIXTURE_BUNDLE_HID, FIXTURE_BUNDLE_PATH, fixtureHid } from '../../../test/configTree/configTree.js';
+import { tempBase, writeTree } from '../../../test/configTree/treeFiles.js';
 import AssetTypeResolver from '../../resolvers/AssetTypeResolver.js';
 import BundleResolver from '../../resolvers/BundleResolver.js';
 import DashboardResolver from '../../resolvers/DashboardResolver.js';
@@ -37,7 +37,7 @@ import type { IFieldWidget } from '../fieldWidgets/FieldWidget.js';
 import type { IForm } from '../forms/Form.js';
 import type { ILayout } from '../layout/Layout.js';
 import type { IMenu } from '../menu/Menu.js';
-import { captureBundle } from '../migrations/captureBundle.js';
+import { bundleToEnsureOperations } from '../migrations/bundleToEnsureOperations.js';
 import ConfigMigrationAdapter from '../migrations/ConfigMigrationAdapter.js';
 import MigrationExecutor from '../migrations/MigrationExecutor.js';
 import MigrationService from '../migrations/MigrationService.js';
@@ -356,21 +356,21 @@ describe('a captured bundle refuses, when applied, a name that is no config name
     let executor: MigrationExecutor;
     let restoreLog: () => void = () => undefined;
 
-    /** The documents of the safety bundle, each named `name` (a translation by its language). */
+    /** The documents of the fixture bundle, each named `name` (a translation by its language). */
     function documents(name: string): Array<Record<string, unknown>> {
         return [
-            { _hid: SAFETY_BUNDLE_HID, type: 'bundle', name: SAFETY_BUNDLE, label: 'Safety net' },
-            { _hid: ENTITY_HID, type: 'entity', bundle: SAFETY_BUNDLE_HID, name, label: 'Parcel', fields: { weight: FIELD_HID } },
-            { _hid: FIELD_HID, type: 'field', bundle: SAFETY_BUNDLE_HID, name, label: 'Weight', fieldType: 'string' },
-            { _hid: TRANSLATION_HID, type: 'translation', bundle: SAFETY_BUNDLE_HID, language: name, strings: { Parcel: 'Paket' } },
-            { _hid: VIEW_HID, type: 'view', bundle: SAFETY_BUNDLE_HID, name, label: 'Parcels', entity: ENTITY_HID },
+            { _hid: FIXTURE_BUNDLE_HID, type: 'bundle', name: FIXTURE_BUNDLE, label: 'Safety net' },
+            { _hid: ENTITY_HID, type: 'entity', bundle: FIXTURE_BUNDLE_HID, name, label: 'Parcel', fields: { weight: FIELD_HID } },
+            { _hid: FIELD_HID, type: 'field', bundle: FIXTURE_BUNDLE_HID, name, label: 'Weight', fieldType: 'string' },
+            { _hid: TRANSLATION_HID, type: 'translation', bundle: FIXTURE_BUNDLE_HID, language: name, strings: { Parcel: 'Paket' } },
+            { _hid: VIEW_HID, type: 'view', bundle: FIXTURE_BUNDLE_HID, name, label: 'Parcels', entity: ENTITY_HID },
         ];
     }
 
     /** What applying each operation did: `<action> ok`, or `<action>` and the error. */
     async function applied(bundleName: string, name: string): Promise<Array<string>> {
         const outcomes: Array<string> = [];
-        for (const operation of captureBundle(documents(name), bundleName, SAFETY_BUNDLE_HID)) {
+        for (const operation of bundleToEnsureOperations(documents(name), bundleName, FIXTURE_BUNDLE_HID)) {
             try {
                 await executor.applyOperations([operation]);
                 outcomes.push(`${operation.action} ok`);
@@ -392,7 +392,7 @@ describe('a captured bundle refuses, when applied, a name that is no config name
     beforeEach(async () => {
         parent = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-config-names-capture-'));
         root = Path.join(parent, 'tree');
-        await writeTree(root, { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE });
+        await writeTree(root, { [FIXTURE_BUNDLE_PATH]: FIXTURE_BUNDLE_FILE });
         executor = new MigrationExecutor(new MigrationTracker());
         executor.registerAdapter(new ConfigMigrationAdapter(root));
     });
@@ -406,12 +406,12 @@ describe('a captured bundle refuses, when applied, a name that is no config name
         const before = await entriesBelow(parent);
         for (const nonName of NON_NAMES) {
             // The bundle itself stays well named: everything filed under it names itself by `nonName`.
-            expect(await applied(SAFETY_BUNDLE, nonName)).toEqual([
+            expect(await applied(FIXTURE_BUNDLE, nonName)).toEqual([
                 'ensureBundle ok',
                 `ensureEntity Adapter "config" failed on action "ensureEntity": ${refusal('name', nonName)}`,
                 `ensureField Adapter "config" failed on action "ensureField": ${refusal('name', nonName)}`,
                 // The entity it docks into was refused above; its key, `weight`, is a config name.
-                `ensureFieldInEntity Adapter "config" failed on action "ensureFieldInEntity": Entity "${nonName}" not found in bundle "${SAFETY_BUNDLE}"`,
+                `ensureFieldInEntity Adapter "config" failed on action "ensureFieldInEntity": Entity "${nonName}" not found in bundle "${FIXTURE_BUNDLE}"`,
                 `ensureView Adapter "config" failed on action "ensureView": ${refusal('name', nonName)}`,
                 `ensureTranslation Adapter "config" failed on action "ensureTranslation": ${refusal('language', nonName)}`,
             ]);
@@ -425,15 +425,15 @@ describe('a captured bundle refuses, when applied, a name that is no config name
     });
 
     it('writes a capture whose names are within the rule', async () => {
-        expect(await applied(SAFETY_BUNDLE, 'parcel_list-2')).toEqual([
+        expect(await applied(FIXTURE_BUNDLE, 'parcel_list-2')).toEqual([
             'ensureBundle ok', 'ensureEntity ok', 'ensureField ok', 'ensureFieldInEntity ok', 'ensureView ok', 'ensureTranslation ok',
         ]);
         expect((await entriesBelow(root)).filter((entry) => !entry.endsWith('/'))).toEqual([
-            `${SAFETY_BUNDLE}/entities/parcel_list-2.entity.yml`,
-            `${SAFETY_BUNDLE}/fields/parcel_list-2.field.yml`,
-            SAFETY_BUNDLE_PATH,
-            `${SAFETY_BUNDLE}/translation.${SAFETY_BUNDLE}.parcel_list-2.yml`,
-            `${SAFETY_BUNDLE}/views/parcel_list-2.view.yml`,
+            `${FIXTURE_BUNDLE}/entities/parcel_list-2.entity.yml`,
+            `${FIXTURE_BUNDLE}/fields/parcel_list-2.field.yml`,
+            FIXTURE_BUNDLE_PATH,
+            `${FIXTURE_BUNDLE}/translation.${FIXTURE_BUNDLE}.parcel_list-2.yml`,
+            `${FIXTURE_BUNDLE}/views/parcel_list-2.view.yml`,
         ]);
     });
 });

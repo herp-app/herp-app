@@ -151,14 +151,16 @@ class LayoutService {
             throw new Error(`Cannot update system layout "${this._layouts[existingLayoutArrayIndex].name}". System layouts are read-only.`);
         }
 
-        this._layouts[existingLayoutArrayIndex] = this._layouts[existingLayoutArrayIndex].schema.build(layoutConfiguration, this._layouts[existingLayoutArrayIndex].values);
+        const previous = this._layouts[existingLayoutArrayIndex].values;
+        this._layouts[existingLayoutArrayIndex] = this._layouts[existingLayoutArrayIndex].schema.build(layoutConfiguration, previous);
         const values = this._layouts[existingLayoutArrayIndex].values;
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName,
             source,
             `Update layout ${values.name}`,
-            [{ action: 'ensureLayout', params: ConfigTypeRegistry.getInstance().toParams('layout', values, bundleName) }],
+            // A key the build dropped as cleared travels as null, so the yml loses it.
+            [{ action: 'ensureLayout', params: ConfigTypeRegistry.getInstance().toParams('layout', values, bundleName, previous) }],
         );
         return this._layouts[existingLayoutArrayIndex];
     }

@@ -4,10 +4,10 @@ import { HttpError, SessionEndedError, isTransientError, type IMobileUserInfo, t
 import { parseTenantList, tenantLookupAfterFailure, type TenantLookup } from "./homeModel";
 
 /**
- * @file Data of the home screen (plan §4 "Home"): the own user, the mobile-trigger cards, Open tasks and
- * the tenant list for the tenant label; `loadOpenTasks` also hands the fresh task list to the task
- * events. A transient failure of the user info or the cards is the
- * offline home; the session is kept.
+ * @file Data of the home screen. It loads the own user, the mobile-trigger cards, Open tasks and
+ * the tenant list for the tenant label. `loadOpenTasks` also hands the fresh task list to the task
+ * events. A transient failure of the user info or the cards shows the offline home, and the
+ * session is kept.
  */
 
 export type HomeLoadState = "loading" | "ready" | "offline" | "error";

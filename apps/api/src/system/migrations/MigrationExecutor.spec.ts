@@ -12,9 +12,9 @@ import MongoMigrationAdapter from './MongoMigrationAdapter.js';
 import ConfigTypeRegistry from '../configTypes/ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType } from '../configTypes/defineConfigType.js';
 import type { ConfigChangeKind, IMigration, IMigrationOperationEvent, MigrationAction } from 'herp-types';
-import { SAFETY_BUNDLE, SAFETY_BUNDLE_FILE, SAFETY_BUNDLE_HID, SAFETY_BUNDLE_PATH, fixtureHid } from '../../../test/configSafetyNet/configTree.js';
+import { FIXTURE_BUNDLE, FIXTURE_BUNDLE_FILE, FIXTURE_BUNDLE_HID, FIXTURE_BUNDLE_PATH, fixtureHid } from '../../../test/configTree/configTree.js';
 import { counterConfigType } from '../counters/counter.configType.js';
-import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
+import { tempBase, writeTree } from '../../../test/configTree/treeFiles.js';
 
 /**
  * @file Tests of MigrationExecutor against an in-memory Mongo: every operation runs through each
@@ -22,7 +22,7 @@ import { tempBase, writeTree } from '../../../test/configTypes/twinTrees.js';
  * progress is reported per operation; classifyOperations says what operations would change. With a
  * probe descriptor in ConfigTypeRegistry, a registered type's actions go to an adapter's `run`
  * while everything else keeps the by-name dispatch and its "no implementation" error — and the
- * built-in counter, a type only the registry knows (Q3, BQ3), runs end to end through a real
+ * built-in counter, a type only the registry knows, runs end to end through a real
  * ConfigMigrationAdapter. The built-in entity's remove runs through both real adapters: `run` on the
  * config adapter, which has no method named like it, the method named like it on the Mongo adapter,
  * which has no `run`; each once, config first, and a retry finds its end state reached. So do the
@@ -599,16 +599,16 @@ describe('MigrationExecutor', () => {
         });
 
 
-        it('runs the built-in counter, a type only the registry knows, end to end through a real ConfigMigrationAdapter (BQ3)', async () => {
+        it('runs the built-in counter, a type only the registry knows, end to end through a real ConfigMigrationAdapter', async () => {
             const root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-executor-registry-'));
             try {
-                await writeTree(root, { [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE });
+                await writeTree(root, { [FIXTURE_BUNDLE_PATH]: FIXTURE_BUNDLE_FILE });
                 executor.registerAdapter(new ConfigMigrationAdapter(root));
                 const ensureCounter = 'ensureCounter';
                 const operations: IMigration['operations'] = [{ action: ensureCounter, params: {
-                    _hid: fixtureHid('Counter', 'counter'), name: 'orderNumber', bundle: SAFETY_BUNDLE, label: 'Order number', period: 'week',
+                    _hid: fixtureHid('Counter', 'counter'), name: 'orderNumber', bundle: FIXTURE_BUNDLE, label: 'Order number', period: 'week',
                 } }];
-                const migration = createMigration({ _mid: 'Migration.safety.1', bundle: SAFETY_BUNDLE, operations });
+                const migration = createMigration({ _mid: 'Migration.safety.1', bundle: FIXTURE_BUNDLE, operations });
                 // No adapter method: with the registry emptied, nothing supports it.
                 registry.resetForTests([]);
                 expect(executor.supportsAction(ensureCounter)).toBe(false);
@@ -620,8 +620,8 @@ describe('MigrationExecutor', () => {
                 expect(await executor.execute([migration])).toBe(1);
 
                 expect(await tracker.isApplied(migration._mid)).toBe(true);
-                expect(await Fs.promises.readFile(Path.join(root, SAFETY_BUNDLE, 'counters', 'orderNumber.counter.yml'), 'utf-8')).toBe([
-                    `_hid: ${fixtureHid('Counter', 'counter')}`, 'type: counter', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: orderNumber',
+                expect(await Fs.promises.readFile(Path.join(root, FIXTURE_BUNDLE, 'counters', 'orderNumber.counter.yml'), 'utf-8')).toBe([
+                    `_hid: ${fixtureHid('Counter', 'counter')}`, 'type: counter', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: orderNumber',
                     'label: Order number', 'period: week', '',
                 ].join('\n'));
                 expect(await executor.classifyOperations(operations)).toEqual(['unchanged']);
@@ -632,9 +632,9 @@ describe('MigrationExecutor', () => {
 
 
         describe('the built-in entity through the real adapters', () => {
-            const ENTITY_FILE = Path.join(SAFETY_BUNDLE, 'entities', 'parcel.entity.yml');
-            const COLLECTION = `${SAFETY_BUNDLE}__parcel`;
-            const REMOVE: IMigration['operations'] = [{ action: 'removeEntity', params: { name: 'parcel', bundle: SAFETY_BUNDLE } }];
+            const ENTITY_FILE = Path.join(FIXTURE_BUNDLE, 'entities', 'parcel.entity.yml');
+            const COLLECTION = `${FIXTURE_BUNDLE}__parcel`;
+            const REMOVE: IMigration['operations'] = [{ action: 'removeEntity', params: { name: 'parcel', bundle: FIXTURE_BUNDLE } }];
 
             let root: string;
             let config: ConfigMigrationAdapter;
@@ -649,9 +649,9 @@ describe('MigrationExecutor', () => {
             beforeEach(async () => {
                 root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-executor-entity-'));
                 await writeTree(root, {
-                    [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE,
+                    [FIXTURE_BUNDLE_PATH]: FIXTURE_BUNDLE_FILE,
                     [ENTITY_FILE]: [
-                        `_hid: ${fixtureHid('Entity', 'entity')}`, 'type: entity', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: parcel', 'label: Parcel', 'fields: {}', '',
+                        `_hid: ${fixtureHid('Entity', 'entity')}`, 'type: entity', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: parcel', 'label: Parcel', 'fields: {}', '',
                     ].join('\n'),
                 });
                 await Mongoose.connection.db?.collection(COLLECTION).insertOne({ name: 'A parcel' });
@@ -663,7 +663,7 @@ describe('MigrationExecutor', () => {
 
             afterEach(async () => {
                 await Mongoose.connection.db?.dropCollection(COLLECTION).catch(() => undefined);
-                await Mongoose.connection.db?.dropCollection(`${SAFETY_BUNDLE}__consignment`).catch(() => undefined);
+                await Mongoose.connection.db?.dropCollection(`${FIXTURE_BUNDLE}__consignment`).catch(() => undefined);
                 await Fs.promises.rm(root, { recursive: true, force: true });
             });
 
@@ -712,7 +712,7 @@ describe('MigrationExecutor', () => {
                 const mongoSupports = jest.spyOn(mongo, 'supports');
                 const run = jest.spyOn(config, 'run');
                 const ensure: IMigration['operations'] = [{ action: 'ensureEntity', params: {
-                    _hid: fixtureHid('Entity', 'secondEntity'), name: 'carrier', bundle: SAFETY_BUNDLE, label: 'Carrier',
+                    _hid: fixtureHid('Entity', 'secondEntity'), name: 'carrier', bundle: FIXTURE_BUNDLE, label: 'Carrier',
                 } }];
 
                 expect(await executor.classifyOperations(ensure)).toEqual(['create']);
@@ -720,8 +720,8 @@ describe('MigrationExecutor', () => {
 
                 expect(mongoSupports).toHaveBeenCalledWith('ensureEntity');
                 expect(run.mock.calls.map(([action]) => action)).toEqual(['ensureEntity']);
-                expect(await Fs.promises.readFile(Path.join(root, SAFETY_BUNDLE, 'entities', 'carrier.entity.yml'), 'utf-8')).toBe([
-                    `_hid: ${fixtureHid('Entity', 'secondEntity')}`, 'type: entity', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: carrier', 'label: Carrier', 'fields: {}', '',
+                expect(await Fs.promises.readFile(Path.join(root, FIXTURE_BUNDLE, 'entities', 'carrier.entity.yml'), 'utf-8')).toBe([
+                    `_hid: ${fixtureHid('Entity', 'secondEntity')}`, 'type: entity', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: carrier', 'label: Carrier', 'fields: {}', '',
                 ].join('\n'));
                 expect(await executor.classifyOperations(ensure)).toEqual(['unchanged']);
             });
@@ -734,8 +734,8 @@ describe('MigrationExecutor', () => {
                 const renamedMongo = jest.spyOn(mongo, 'renameEntity');
 
                 await executor.applyOperations([
-                    { action: 'createEntity', params: { name: 'carrier', bundle: SAFETY_BUNDLE, label: 'Carrier' } },
-                    { action: 'renameEntity', params: { bundle: SAFETY_BUNDLE, from: 'parcel', to: 'consignment' } },
+                    { action: 'createEntity', params: { name: 'carrier', bundle: FIXTURE_BUNDLE, label: 'Carrier' } },
+                    { action: 'renameEntity', params: { bundle: FIXTURE_BUNDLE, from: 'parcel', to: 'consignment' } },
                 ]);
 
                 expect(run).not.toHaveBeenCalled();
@@ -749,13 +749,13 @@ describe('MigrationExecutor', () => {
         describe('the built-in field through the real adapters', () => {
             const NOTE = fixtureHid('Field__string', 'noteField');
             const WIDTH = fixtureHid('Field__number', 'widthField');
-            const NOTE_FILE = Path.join(SAFETY_BUNDLE, 'fields', 'note.field.yml');
-            const WIDTH_FILE = Path.join(SAFETY_BUNDLE, 'fields', 'width.field.yml');
+            const NOTE_FILE = Path.join(FIXTURE_BUNDLE, 'fields', 'note.field.yml');
+            const WIDTH_FILE = Path.join(FIXTURE_BUNDLE, 'fields', 'width.field.yml');
             const WIDTH_DOCUMENT = [
-                `_hid: ${WIDTH}`, 'type: field', 'fieldType: number', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: width', 'label: Width', 'defaultValue: 5', '',
+                `_hid: ${WIDTH}`, 'type: field', 'fieldType: number', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: width', 'label: Width', 'defaultValue: 5', '',
             ].join('\n');
-            const COLLECTION = `${SAFETY_BUNDLE}__parcel`;
-            const ON_PARCEL = { entity: 'parcel', bundle: SAFETY_BUNDLE };
+            const COLLECTION = `${FIXTURE_BUNDLE}__parcel`;
+            const ON_PARCEL = { entity: 'parcel', bundle: FIXTURE_BUNDLE };
             const ENSURE: IMigration['operations'] = [{ action: 'ensureField', params: { _hid: WIDTH, ...ON_PARCEL, name: 'width', fieldType: 'number', label: 'Width', default: 5 } }];
             const REMOVE: IMigration['operations'] = [{ action: 'removeField', params: { ...ON_PARCEL, name: 'note' } }];
 
@@ -772,11 +772,11 @@ describe('MigrationExecutor', () => {
             beforeEach(async () => {
                 root = await Fs.promises.mkdtemp(Path.join(tempBase(), 'herp-executor-field-'));
                 await writeTree(root, {
-                    [SAFETY_BUNDLE_PATH]: SAFETY_BUNDLE_FILE,
-                    [Path.join(SAFETY_BUNDLE, 'entities', 'parcel.entity.yml')]: [
-                        `_hid: ${fixtureHid('Entity', 'entity')}`, 'type: entity', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: parcel', 'label: Parcel', 'fields:', `  note: ${NOTE}`, '',
+                    [FIXTURE_BUNDLE_PATH]: FIXTURE_BUNDLE_FILE,
+                    [Path.join(FIXTURE_BUNDLE, 'entities', 'parcel.entity.yml')]: [
+                        `_hid: ${fixtureHid('Entity', 'entity')}`, 'type: entity', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: parcel', 'label: Parcel', 'fields:', `  note: ${NOTE}`, '',
                     ].join('\n'),
-                    [NOTE_FILE]: [`_hid: ${NOTE}`, 'type: field', 'fieldType: string', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: note', 'label: Note', ''].join('\n'),
+                    [NOTE_FILE]: [`_hid: ${NOTE}`, 'type: field', 'fieldType: string', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: note', 'label: Note', ''].join('\n'),
                 });
                 await Mongoose.connection.db?.collection(COLLECTION).insertOne({ note: 'Fragile' });
                 config = new ConfigMigrationAdapter(root);
@@ -864,19 +864,19 @@ describe('MigrationExecutor', () => {
 
             it('a standalone ensureField is found by its hid, the Mongo method has no default to fill, and a name another hid holds is refused before it', async () => {
                 const mongoMethod = jest.spyOn(mongo, 'ensureField');
-                const standalone: IMigration['operations'] = [{ action: 'ensureField', params: { _hid: WIDTH, bundle: SAFETY_BUNDLE, name: 'width', fieldType: 'number', label: 'Width', options: { min: 0 } } }];
+                const standalone: IMigration['operations'] = [{ action: 'ensureField', params: { _hid: WIDTH, bundle: FIXTURE_BUNDLE, name: 'width', fieldType: 'number', label: 'Width', options: { min: 0 } } }];
 
                 expect(await executor.classifyOperations(standalone)).toEqual(['create']);
                 await executor.applyOperations(standalone);
 
                 expect(mongoMethod).toHaveBeenCalledTimes(1);
                 expect(await readFile(WIDTH_FILE)).toBe([
-                    `_hid: ${WIDTH}`, 'type: field', 'fieldType: number', `bundle: ${SAFETY_BUNDLE_HID}`, 'name: width', 'label: Width', 'options:', '  min: 0', '',
+                    `_hid: ${WIDTH}`, 'type: field', 'fieldType: number', `bundle: ${FIXTURE_BUNDLE_HID}`, 'name: width', 'label: Width', 'options:', '  min: 0', '',
                 ].join('\n'));
                 expect(await executor.classifyOperations(standalone)).toEqual(['unchanged']);
 
                 mongoMethod.mockClear();
-                const taken: IMigration['operations'] = [{ action: 'ensureField', params: { _hid: fixtureHid('Field__string', 'field'), bundle: SAFETY_BUNDLE, name: 'note', fieldType: 'string' } }];
+                const taken: IMigration['operations'] = [{ action: 'ensureField', params: { _hid: fixtureHid('Field__string', 'field'), bundle: FIXTURE_BUNDLE, name: 'note', fieldType: 'string' } }];
                 await expect(executor.applyOperations(taken)).rejects.toThrow('Adapter "config" failed on action "ensureField": Field "note" already exists in bundle');
                 expect(mongoMethod).not.toHaveBeenCalled();
             });
@@ -894,7 +894,7 @@ describe('MigrationExecutor', () => {
 
                 expect(mongo.supports('ensureFieldInEntity')).toBe(false);
                 await executor.applyOperations([
-                    { action: 'ensureFieldInEntity', params: { ...ON_PARCEL, bundleHid: SAFETY_BUNDLE_HID, key: 'remark', field: NOTE } },
+                    { action: 'ensureFieldInEntity', params: { ...ON_PARCEL, bundleHid: FIXTURE_BUNDLE_HID, key: 'remark', field: NOTE } },
                     { action: 'addField', params: { _hid: WIDTH, ...ON_PARCEL, name: 'width', fieldType: 'number', label: 'Width' } },
                     { action: 'renameField', params: { ...ON_PARCEL, from: 'width', to: 'breadth', label: 'Breadth' } },
                     { action: 'changeFieldType', params: { ...ON_PARCEL, name: 'breadth', from: 'number', to: 'string' } },

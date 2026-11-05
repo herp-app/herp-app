@@ -5,7 +5,8 @@ import { getHid } from "../../utils/helper";
 import { FormValidationModes } from "herp-types";
 
 /**
- * @file Builds the Yup validation of a form from its field schema, one rule set per field type.
+ * @file The yup validation a Form runs before a save, built from the herp schema per field type
+ * and mode. A bound or option set to null counts as not set.
  */
 
 type FieldValidationOptions = {
@@ -104,10 +105,10 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
 
     if (field.fieldType === "number") {
         let number = Yup.number().typeError('This value should be a number!');
-        if (field?.options?.min !== undefined) {
+        if (field?.options?.min != null) {
             number = number.min(Number(field.options.min), "The value must be greater than or equal to $min");
         }
-        if (field?.options?.max !== undefined) {
+        if (field?.options?.max != null) {
             number = number.max(Number(field.options.max), "The value must be lower than or equal to $max");
         }
         schema = number;
@@ -185,8 +186,8 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
     // A percentage is a plain number (the FRACTION, 0.19 = 19%).
     if (field.fieldType === "percentage") {
         let fraction = Yup.number().typeError('This value should be a number!');
-        if (field?.options?.min !== undefined) fraction = fraction.min(Number(field.options.min));
-        if (field?.options?.max !== undefined) fraction = fraction.max(Number(field.options.max));
+        if (field?.options?.min != null) fraction = fraction.min(Number(field.options.min));
+        if (field?.options?.max != null) fraction = fraction.max(Number(field.options.max));
         schema = fraction;
     }
 

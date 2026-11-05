@@ -1,7 +1,7 @@
 import type { IValues } from "../BaseCollection.js";
 import type { IFieldPreparation, IFieldWithPreparation, ISchema as ISchemaInternal, IValidationOptions, PreparedFieldValues } from "../../schemas/ISchema.js";
 import type { IDynamicSchemaSource, IFieldDynamicDocumentValues as IFieldDynamicDocumentValuesBase, ISchema as ISchemaBase } from "herp-types";
-import { composeEffectiveSchema } from "herp-types";
+import { composeEffectiveSchema, fieldTypeOf } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import type { Hid } from "herp-types";
 import Joi from "joi";
@@ -85,7 +85,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
         }),
     }).id("FieldDynamicDocumentValues");
 
-    static schema = new SchemaStarter("Field__" + FieldDynamicDocumentValues.fieldType, FieldDynamicDocumentValues.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldDynamicDocumentValues.fieldType), FieldDynamicDocumentValues.schemaRaw);
 
     constructor(field: IFieldDynamicDocumentValues) {
         super(field, FieldDynamicDocumentValues.schema);

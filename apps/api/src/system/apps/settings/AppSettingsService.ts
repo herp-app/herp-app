@@ -89,7 +89,8 @@ class AppSettingsService {
         }
         // The form's own bookkeeping, not a setting.
         const values = _.omit(update.values, '_hid');
-        const built = this._build(app, values, { validationMode: ValidationMode.create, strict: true });
+        // A setting the admin emptied comes as null: it is left out, so its default applies again.
+        const built = this._build(app, values, { validationMode: ValidationMode.create, strict: true, nullEmpties: true });
         await settingsStore().write({ ...built.values });
         return this.view(app);
     }

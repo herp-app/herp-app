@@ -149,24 +149,21 @@ describe("App settings — acceptance (black box over REST)", () => {
         return fake;
     }
 
-    /** The public, unauthenticated registration an app sends on every start. */
-    function register(fake: IFakeApp, extra: Record<string, unknown> = {}): Promise<LightMyRequestResponse> {
-        return app.inject({
-            method: "POST",
-            url: "/api/apps/register",
-            payload: {
-                _hid: fake.hid,
-                label: `App ${fake.name}`,
-                name: fake.name,
-                type: "app",
-                bundle: SYSTEM_BUNDLE,
-                host: "127.0.0.1",
-                port: fake.port,
-                version: fake.version,
-                endpoints: [],
-                ...extra,
-            },
-        });
+    /** The public registration an app sends on every start, signed with its own key once it has one. */
+    function register(fake: IFakeApp, extra: Record<string, unknown> = {}, key?: IApiKeyPair): Promise<LightMyRequestResponse> {
+        const payload = {
+            _hid: fake.hid,
+            label: `App ${fake.name}`,
+            name: fake.name,
+            type: "app",
+            bundle: SYSTEM_BUNDLE,
+            host: "127.0.0.1",
+            port: fake.port,
+            version: fake.version,
+            endpoints: [],
+            ...extra,
+        };
+        return key ? signed(key, "POST", "/api/apps/register", payload) : app.inject({ method: "POST", url: "/api/apps/register", payload });
     }
 
     /** Review and install over REST as the administrator, after the app registered. */
@@ -326,7 +323,7 @@ describe("App settings — acceptance (black box over REST)", () => {
     describe("where the values live", () => {
         it("values land in system/apps/<name>.appSettings.yml and never on the app record or in an app answer", async () => {
             const fake = await startFakeApp();
-            await registerAndInstall(fake);
+            const appKey = await registerAndInstall(fake);
             const marker = "Value-Marker-7f3a";
 
             expect((await save(fake, { title: marker, url: "http://pdf-marker:3000" })).statusCode).toBe(200);
@@ -348,7 +345,7 @@ describe("App settings — acceptance (black box over REST)", () => {
             const list = await signed(admin.key, "GET", "/api/apps");
             expect(list.statusCode).toBe(200);
             expect(list.body).not.toContain(marker);
-            const reregistered = await register(fake);
+            const reregistered = await register(fake, {}, appKey);
             expect(reregistered.statusCode).toBe(200);
             expect(reregistered.body).not.toContain(marker);
         });
@@ -530,7 +527,14 @@ describe("App settings — acceptance (black box over REST)", () => {
 
     describe("the schema comes from the package, never from a registration", () => {
         const runtime = useFakeRuntime();
-        useAppDataPath();
+        const dataPath = useAppDataPath();
+
+        /** The key the install wrote into the managed app's mounted configuration. */
+        function mountedKey(): IApiKeyPair {
+            const [folder] = Fs.readdirSync(dataPath());
+            const config = JSON.parse(Fs.readFileSync(Path.join(dataPath(), folder, "configuration", "config.json"), "utf8")) as { app: { connection: { apiKey: string; apiSecret: string } } };
+            return { keyId: config.app.connection.apiKey, secret: config.app.connection.apiSecret };
+        }
 
         it("a managed app gets its schema from the image at install; a registration claiming one changes nothing", async () => {
             counter += 1;
@@ -549,20 +553,19 @@ describe("App settings — acceptance (black box over REST)", () => {
             const installed = await view(managed);
             expect(Object.keys(installed.schema)).toEqual(expect.arrayContaining(["title", "retries", "url", "endpoints"]));
 
-            const registered = await app.inject({
-                method: "POST",
-                url: "/api/apps/register",
-                payload: {
-                    _hid: managed.hid,
-                    label: `Managed ${managed.name}`,
-                    name: managed.name,
-                    type: "app",
-                    bundle: SYSTEM_BUNDLE,
-                    version: "1.0.0",
-                    endpoints: [],
-                    settingsSchema: CLAIMED_SCHEMA,
-                },
-            });
+            const claim = {
+                _hid: managed.hid,
+                label: `Managed ${managed.name}`,
+                name: managed.name,
+                type: "app",
+                bundle: SYSTEM_BUNDLE,
+                version: "1.0.0",
+                endpoints: [],
+                settingsSchema: CLAIMED_SCHEMA,
+            };
+            // Installed, the app may only register again with its own key.
+            expect((await app.inject({ method: "POST", url: "/api/apps/register", payload: claim })).statusCode).toBe(401);
+            const registered = await signed(mountedKey(), "POST", "/api/apps/register", claim);
             expect(registered.statusCode).toBe(200);
             expect((await view(managed)).schema).toEqual(installed.schema);
         });
@@ -575,7 +578,7 @@ describe("App settings — acceptance (black box over REST)", () => {
 
             fake.version = "2.0.0";
             fake.settings = SETTINGS_V2;
-            expect((await register(fake, { settingsSchema: CLAIMED_SCHEMA })).statusCode).toBe(200);
+            expect((await register(fake, { settingsSchema: CLAIMED_SCHEMA }, key)).statusCode).toBe(200);
             expect((await view(fake)).schema).toEqual(before.schema);
 
             expect((await signed(admin.key, "GET", `/api/apps/${fake.hid}/update/review`)).statusCode).toBe(200);

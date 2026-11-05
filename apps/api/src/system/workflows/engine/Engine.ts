@@ -82,8 +82,8 @@ class Engine {
             user = await this._resolveUser(job);
         } catch (e) {
             // Pre-execution identity failure: no node ran with this claim, so
-            // no compensation sweep (plan decision: compensate only failures
-            // of actual execution).
+            // there is no compensation sweep. Only failures of real execution
+            // are compensated.
             await this._finishTerminal({
                 job, instanceId, status: "failed", context, nodeRuns,
                 error: `Execution identity could not be resolved: ${(e as Error).message}`,
@@ -163,7 +163,7 @@ class Engine {
                 return;
             }
             if (run.status === "suspended") {
-                // Phase 4 wires the wake-ups; the engine already parks cleanly.
+                // The job parks here. A user task, a delay or a resume call wakes it later.
                 const waitState: IWaitState = { reason: "callback", ...suspendState, nodeId: nextNode.id };
                 let parked: boolean;
                 try {
@@ -368,11 +368,12 @@ class Engine {
     }
 
     /**
-     * Terminal failure with a best-effort compensation sweep (plan decision:
-     * failed → compensated, no ACID): walk the DONE runs (and failed runs
-     * carrying their compensation snapshot) in reverse execution order —
-     * loop child runs included — and call compensate() on every compensable
-     * node type. Each attempt is logged onto its nodeRun
+     * Terminal failure with a best-effort compensation sweep. There is no
+     * transaction, so a failed job is undone node by node and can end as
+     * `compensated`. The sweep walks the DONE runs (and failed runs carrying
+     * their compensation snapshot) in reverse execution order — loop child
+     * runs included — and calls compensate() on every compensable node type.
+     * Each attempt is logged onto its nodeRun
      * ("compensated" / "compensation failed: …"). At least one success
      * finishes the job as `compensated`, otherwise `failed`; the error stays
      * either way. Applies to node failures, timeouts and deadlocks — never to

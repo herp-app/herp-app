@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import TestSetup from '../../../test/TestSetup.js';
-import { legacyDashboardParams } from '../../../test/configTypes/legacyDescriptors.js';
+import { legacyDashboardParams } from '../../../test/configTypes/legacyDesignerParams.js';
 import type { LayoutField } from '../layout/Layout.js';
 import MigrationService from '../migrations/MigrationService.js';
 import type { IDashboard } from './Dashboard.js';
@@ -8,8 +8,8 @@ import DashboardService from './DashboardService.js';
 
 /**
  * @file DashboardService builds the `ensureDashboard` params of a create and an update through the
- * registered Dashboard descriptor (ConfigTypeRegistry.toParams) — the object its former
- * hand-written builder built (legacyDashboardParams), key order included.
+ * registered Dashboard descriptor (ConfigTypeRegistry.toParams). The params must equal
+ * legacyDashboardParams, key order included.
  */
 
 const SYSTEM_BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -34,7 +34,7 @@ describe('DashboardService', () => {
         await test.afterAll();
     });
 
-    it('a create and an update hand the migration the params the former builder built, key order included', async () => {
+    it('a create and an update send the migration the expected params, in the expected key order', async () => {
         const service = DashboardService.getInstance();
         await service.init();
         // TestSetup's stand-in: spying on it again hands back the very spy, typed.

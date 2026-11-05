@@ -7,6 +7,7 @@ import nconf from 'nconf';
 import Axios from 'axios';
 import * as yaml from 'js-yaml';
 import type { IAppFile } from 'herp-types/app';
+import { contentTypeOf, isHidOfType } from 'herp-types';
 import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
 import ContentGenerator from '../../../../test/ContentGenerator.js';
 import {
@@ -265,7 +266,7 @@ describe('installing an app', () => {
 
         expect(storeBlob).toHaveBeenCalledTimes(1);
         const iconHid = String(app.getAppById(id).values.icon);
-        expect(iconHid).toMatch(/^Content__system__assets\./);
+        expect(isHidOfType(iconHid, contentTypeOf('system', 'assets'))).toBe(true);
 
         const createdUser = test.mocks.UserService.createUser.mock.calls[0][0] as { avatar?: string };
         expect(createdUser.avatar).toBe(iconHid);

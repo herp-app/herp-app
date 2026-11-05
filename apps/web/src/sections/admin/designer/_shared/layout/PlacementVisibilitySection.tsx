@@ -4,7 +4,7 @@ import { Box, Typography } from '@mui/material';
 import { useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getBundleName, isValidHid } from '../../../../../utils/helper';
+import { getBundleName, isHidOrTempId } from '../../../../../utils/helper';
 import { useElementPlacerStateOptional } from './ElementPlacer';
 import { useLayoutEntity } from './LayoutEntityContext';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
@@ -24,7 +24,7 @@ export function PlacementVisibilitySection({ placementId }: { placementId?: stri
     const placer = useElementPlacerStateOptional<PlacedField>();
     const { entityHid, contentType: fixedContentType } = useLayoutEntity();
     const { data: entity } = useConfiguration<IEntity>(
-        !fixedContentType && entityHid && isValidHid(entityHid) ? `/entities/${entityHid}` : undefined,
+        !fixedContentType && entityHid && isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined,
     );
     const contentType = useMemo<string | undefined>(() => {
         if (fixedContentType) return fixedContentType;

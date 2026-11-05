@@ -12,7 +12,7 @@ import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 
 import { parse, resolveExpressions, resolveExpressionDetailed, type ContextExpression, type Expression } from 'herp-expressions';
 import { normalizeContextPath } from 'herp-context';
-import { isHid } from 'herp-types';
+import { fieldTypeOf, isHid } from 'herp-types';
 import ContextService from '../../contexts/ContextService.js';
 import { getHid } from '../../utils/helper.js';
 import { counterNamesOf, drawCounters } from '../../counters/counterDraws.js';
@@ -105,7 +105,7 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         })
         .id('FieldSerial');
 
-    static schema = new SchemaStarter("Field__" + FieldSerial.fieldType, FieldSerial.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldSerial.fieldType), FieldSerial.schemaRaw);
 
     /**
      * Creates an instance of FieldSerial.
@@ -333,6 +333,11 @@ export default class FieldSerial extends Field implements IFieldWithPreparation 
         };
 
         return String(resolveExpressions(expressions, resolverContext));
+    }
+
+    /** A serial with a format generates its number; it is no default. */
+    public get generatesValue(): boolean {
+        return this._format !== undefined && this.optional !== true;
     }
 
     /**

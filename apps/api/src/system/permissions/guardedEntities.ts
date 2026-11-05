@@ -9,7 +9,7 @@ import type User from "../user/User.js";
 import type SchemaBase from "../schemas/SchemaBase.js";
 import type { GuardedType, OwnerField } from "./guardedTypes.js";
 import _ from "lodash";
-import { hidType, REVEAL_ONCE_KEY } from "herp-types";
+import { contentTypeOf, hidType, REVEAL_ONCE_KEY } from "herp-types";
 import { IDENTITY_PERMISSION_SCHEMA, isIdentityEntry, isIdentityGrant } from "herp-types/utils";
 import { hidOf } from "../utils/helper.js";
 import { sensitivePaths } from "../utils/sensitiveValues.js";
@@ -19,6 +19,12 @@ import SystemLogMessageService from "../systemLogMessages/SystemLogMessageServic
 import PermissionError from "./PermissionError.js";
 import PermissionService from "./PermissionService.js";
 import { GUARDED_OWNER_FIELDS, isGuardedType } from "./guardedTypes.js";
+
+/**
+ * @file The rules of the guarded system entities. They say who may write such a record, which rows
+ * a viewer sees and which fields stay with privileged users. The content resolver applies them on
+ * every content path.
+ */
 
 /**
  * The guarded system entities: the records that carry credentials, permissions or the data
@@ -156,7 +162,7 @@ export interface IGuardViewer {
 
 /** The rule of a content type, by bundle and entity name. */
 export function ruleFor(bundleName: string, entity: string): IGuardRule | undefined {
-    const type = `Content__${bundleName}__${entity}`;
+    const type = contentTypeOf(bundleName, entity);
     return isGuardedType(type) ? RULES[type] : undefined;
 }
 

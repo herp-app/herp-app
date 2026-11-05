@@ -12,8 +12,8 @@ import { LIFECYCLE_OWNERS, isLifecycleSlot } from '../../src/system/configTypes/
  * flag, resolver noun, lookup or schema class, and `rowProbe`, any migration type as its CONFIG_TYPES
  * row states it, for the capture and the config events, in the lifecycle slot (or under the owner)
  * the type takes today (`lifecycleOf`). Registered only inside a test and removed again with
- * `resetForTests`. The counter probe of Q3 (a) is gone: Counter is a built-in type since BQ3
- * (counter.configType.ts), and the specs use its production descriptor.
+ * `resetForTests`. Counter needs no probe. It is a built-in type (counter.configType.ts), and the
+ * specs use its production descriptor.
  */
 
 /** What a resolution probe changes on the descriptor it starts from. */

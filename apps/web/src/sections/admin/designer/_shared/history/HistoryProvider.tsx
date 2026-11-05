@@ -2,7 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 
 /**
- * Shape D coordinator: snapshot per module + semantic metadata.
+ * @file History coordinator: one snapshot per module plus semantic metadata.
  *
  * Designers (LayoutDesigner, ElementPlacer, future FieldEdit, …) register a
  * `setState(state)` callback. Each meaningful dispatch in a module captures

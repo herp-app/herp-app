@@ -1,6 +1,6 @@
 # herp production stack for herp-live.
 #
-# Build & push the image first (see docs/RELEASING.md and RELEASE_RUNBOOK.md), then on the server,
+# Build and push the image first (see docs/RELEASING.md and docs/DEPLOY.md). Then, on the server,
 # next to this file, place config.production.json, a configurations/ folder and a .env, and run:
 #   docker compose -f docker-compose.prod.yml --env-file .env up -d
 #

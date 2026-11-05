@@ -8,7 +8,7 @@ import type { IJobSocket, JobSocketAuth } from "./jobWatcher";
 
 /**
  * A fresh socket on `/workflowJob/<jobId>` for the job watcher. socket.io's own reconnection is
- * off: the watcher owns the reconnect limits (plan §5 "Connecting").
+ * off, because the watcher owns the reconnect limits.
  */
 export function connectJobSocket(origin: string, jobId: string, auth: JobSocketAuth): IJobSocket {
     const socket = io(`${origin}/workflowJob/${encodeURIComponent(jobId)}`, {

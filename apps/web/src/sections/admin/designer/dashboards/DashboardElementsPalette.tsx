@@ -2,10 +2,15 @@ import { Box } from '@mui/material';
 import { StandaloneElementPalette } from '../_shared/layout/standaloneElements';
 
 /**
+ * @file Left-rail palette of the DashboardDesigner with the standalone layout
+ * elements.
+ */
+
+/**
  * Left-rail palette for the DashboardDesigner. Dashboards host only the
- * standalone layout elements (text / display / view / timeline) — no entity
- * fields, no embedded layouts in v1. The element list is centralised in
- * standaloneElements.tsx. See notes/DASHBOARD_DESIGNER_PLAN.md.
+ * standalone layout elements (text / display / view / timeline). There are no
+ * entity fields and, for now, no embedded layouts. The element list lives in
+ * standaloneElements.tsx.
  */
 export function DashboardElementsPalette() {
     return (

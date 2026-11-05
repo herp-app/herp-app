@@ -211,8 +211,30 @@ export default class PermissionChecker {
                 .sort((a, b) => {
                     return b.actions.includes("all") ? 1 : -1;
                 });
+
+            this._relevantPermissionsPerRole[index] = this._disallowsDecide(this._relevantPermissionsPerRole[index]);
         }
 
+    }
+
+    /**
+     * Within one role a disallow beats an allow of the same schema, whichever the role lists first:
+     * the last entry setting access decides (hasAccess, hasAccessStrict), so each plain disallow
+     * (no record filter, no fields) moves behind the last plain allow of its schema. Entries of other
+     * schemas, own grants and filtered or field entries keep their order.
+     */
+    private _disallowsDecide(relevant: Array<IPermission>): Array<IPermission> {
+        const plain = (p: IPermission) => !p.filter && !p.fields && !this._ownGrants.has(p);
+        const ordered = [...relevant];
+        for (const disallow of relevant.filter((p) => p.type === "disallow" && plain(p))) {
+            const from = ordered.indexOf(disallow);
+            const lastAllow = _.findLastIndex(ordered, (p) => p.type === "allow" && plain(p) && p.schema === disallow.schema);
+            if (lastAllow > from) {
+                ordered.splice(from, 1);
+                ordered.splice(lastAllow, 0, disallow);
+            }
+        }
+        return ordered;
     }
 
     /**

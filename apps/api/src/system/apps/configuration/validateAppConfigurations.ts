@@ -55,9 +55,9 @@ function describe(configuration: ServiceConfiguration): string {
 
 /**
  * The types a capture never ships (`capture: 'never'`), as their registered descriptors say. They
- * are this installation's own — an app's registration, where it runs and its settings, written by
- * the core alone — so no app may deliver one, although some of them have a schema a delivered
- * document would build through (design C10).
+ * belong to this installation: an app's registration, where it runs and its settings. The core
+ * alone writes them, so no app may deliver one. This holds although some of them have a schema
+ * that a delivered document would build through.
  */
 function notShippableTypes(): ReadonlySet<string> {
     return ConfigTypeRegistry.getInstance().notCapturedTypes();

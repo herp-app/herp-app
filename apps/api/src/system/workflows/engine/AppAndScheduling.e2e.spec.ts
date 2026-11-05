@@ -21,6 +21,8 @@ import JobStore from "./JobStore.js";
 import TriggerStateStore from "./TriggerStateStore.js";
 import RunnerHost from "./RunnerHost.js";
 
+/** @file End-to-end tests of app-provided workflow node types and of the cron and scheduled-query triggers. */
+
 // Content events go out via the events socket namespace — irrelevant here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
 SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
@@ -33,7 +35,7 @@ const SERVICE_NODE_ID = "workflow/app/pdf/render";
  */
 
 /**
- * Phase-5 milestone: app-provided node types (sync + async execution via
+ * End to end: app-provided node types (sync + async execution via
  * the callback resume channel) and scheduling (cron trigger, scheduled query
  * trigger with the per-record refire guard).
  */

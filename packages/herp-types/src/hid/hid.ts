@@ -1,8 +1,9 @@
 /**
- * @file The hid itself: the branded `Hid<T>` type, the hid shape (`<Type>.<24 hex>`) as regexes, the
- * readers of a hid string (is it one, its type, its hex id part, the type of a hid or a bare type
- * name) and of a type (its family, the segment before `TYPE_SEPARATOR`). Dependency-free, so every
- * entry of herp-types (including `herp-types/mobile`) can load it.
+ * @file The hid itself. It holds the branded `Hid<T>` type and the hid shape (`<Type>.<24 hex>`)
+ * as regexes. It builds a hid from a type and an id part and reads a hid string back (is it one,
+ * its type, its id part, the type of a hid or a bare type name). It also builds and reads the parts
+ * of a type, the family and the member around `TYPE_SEPARATOR`, and the field types. The file has
+ * no imports, so every entry of herp-types (also `herp-types/mobile`) can load it.
  */
 
 /**
@@ -20,8 +21,7 @@
  * `Hid<T>` via `asHid` at trust boundaries (yml load, schema-validated
  * input, etc.).
  *
- * Replaces the role `ReferenceValue<T>` had before the
- * REFERENCE_VALUE_REFACTOR (see notes/REFERENCE_VALUE_REFACTOR_PLAN.md).
+ * It takes over the role of the old `ReferenceValue<T>` class.
  * Lazy resolution now lives on `Resolver.resolve(type, hid)` /
  * `BaseCollection.resolve(path)`, separated from the stored value shape.
  */
@@ -37,6 +37,16 @@ export type Hid<T extends string = string> = string & {
  */
 export function asHid<T extends string>(s: string): Hid<T> {
     return s as Hid<T>;
+}
+
+
+/**
+ * Build a hid from a type and an id part, joined by a dot. `toHid("Entity", hex)` gives
+ * `"Entity.<hex>"`. Nothing is checked, so any two strings are joined as they are. Use `isHid`
+ * when the result must have the hid shape.
+ */
+export function toHid<T extends string>(type: T, hex: string): Hid<T> {
+    return `${type}.${hex}` as Hid<T>;
 }
 
 
@@ -91,6 +101,22 @@ export function hidHex(hid: Hid | string): string {
 
 
 /**
+ * Shape of the id part of a hid. It is the hex string of an ObjectId, so exactly 24 lowercase hex
+ * digits. It is the id part of `HID_PATTERN`.
+ */
+export const HID_HEX_PATTERN = /^[0-9a-f]{24}$/;
+
+
+/**
+ * Type guard. Is `value` the id part of a hid? True only for a string of exactly 24 lowercase hex
+ * digits. Uppercase hex, other lengths and anything that is not a string give false.
+ */
+export function isHidHex(value: unknown): value is string {
+    return typeof value === "string" && HID_HEX_PATTERN.test(value);
+}
+
+
+/**
  * The type a value names when it is either a hid or a bare type name: the part before the first
  * dot, or the whole value when it has no dot. `"Entity.661e..."` → `"Entity"`, `"Entity"` →
  * `"Entity"`. Unlike `hidType`, a string without an id part is taken as the type name itself
@@ -129,4 +155,35 @@ export const TYPE_SEPARATOR = "__";
 export function typeFamilyOf(type: string): string | undefined {
     const separator = type.indexOf(TYPE_SEPARATOR);
     return separator > 0 ? type.slice(0, separator) : undefined;
+}
+
+
+/**
+ * The member of a type. It is everything after the first `TYPE_SEPARATOR`, and it is set exactly
+ * when `typeFamilyOf` is set. `"Field__string"` gives `"string"` and `"Content__a__b"` gives
+ * `"a__b"`. It is undefined for `"Entity"` and for `"__x"`. Takes a type, not a hid.
+ */
+export function typeMemberOf(type: string): string | undefined {
+    const separator = type.indexOf(TYPE_SEPARATOR);
+    return separator > 0 ? type.slice(separator + TYPE_SEPARATOR.length) : undefined;
+}
+
+
+/**
+ * Join a family and its members into one type, with `TYPE_SEPARATOR` between them.
+ * `joinType("Version", "crm", "customers")` gives `"Version__crm__customers"`. With no members it
+ * gives the family alone. The parts are not checked.
+ */
+export function joinType(family: string, ...members: string[]): string {
+    return [family, ...members].join(TYPE_SEPARATOR);
+}
+
+
+/** The family of every field type, as in `Field__string`. */
+export const FIELD_TYPE_ROOT = "Field";
+
+
+/** The type of a field type name. `fieldTypeOf("string")` gives `"Field__string"`. The name is not checked. */
+export function fieldTypeOf(fieldType: string): string {
+    return `${FIELD_TYPE_ROOT}${TYPE_SEPARATOR}${fieldType}`;
 }

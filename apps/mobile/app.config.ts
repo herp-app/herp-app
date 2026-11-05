@@ -7,7 +7,7 @@ import type { ConfigContext, ExpoConfig } from "expo/config";
  */
 
 /**
- * Build variants (notes/MOBILE_SHELL_PLAN.md §2):
+ * Build variants:
  * - `APP_VARIANT=development`: "herp dev", id app.herp.mobile.dev, local networking / cleartext allowed.
  * - anything else: "herp", id app.herp.mobile, https only.
  * Both bundle ids are placeholders until a paid Apple developer account exists.

@@ -16,10 +16,11 @@ import { PasteConnection } from "./PasteConnection";
 import { SheetGroup, SheetLinkRow, SheetRow } from "./Sheet";
 
 /**
- * @file Settings page of the profile sheet (follow-ups plan §6 "Settings"): the connection (name,
- * address, WLAN) with "Change address" (same server, verified before it is stored) and "Connect
- * with a new code" (scan or paste; pairs first, the old session stays on failure), the device, a
- * link to the connect help, and about.
+ * @file Settings page of the profile sheet. It shows the connection with its name, address and
+ * WLAN. "Change address" moves to another address of the same server and checks it before it is
+ * stored. "Connect with a new code" takes a scanned or pasted code. It pairs first, and the old
+ * session stays when that fails. The page also shows the device, a link to the connect help, and
+ * about.
  */
 
 const QR_ONLY: ["qr"] = ["qr"];

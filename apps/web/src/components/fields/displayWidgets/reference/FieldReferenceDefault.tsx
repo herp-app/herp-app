@@ -1,11 +1,11 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { parseContentType } from 'herp-types';
+import { CONTENT_TYPE_ROOT, parseContentType, typeFamilyOf } from 'herp-types';
 import { Typography, Skeleton } from '@mui/material';
 import { useMemo } from 'react';
 import { has } from 'lodash';
 import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
-import getFetchPathById from '../../../../utils/getFetchPathById';
+import getRestPath from '../../../../utils/getRestPath';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { derivePopulatePaths, withPopulate } from '../../../../utils/referenceTemplate';
@@ -52,17 +52,17 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
 
     let contentUrl: string | undefined;
     if (value && !embedded) {
-        if (field.reference.type.startsWith('Content__')) {
+        if (typeFamilyOf(field.reference.type) === CONTENT_TYPE_ROOT) {
             const referenceRef = parseContentType(field.reference.type);
             contentUrl = referenceRef
                 ? withPopulate(`/content/${referenceRef.bundle}/${referenceRef.entity}/${getHid(value)}`, templatePopulate)
                 : undefined;
         } else {
-            // Config-type reference (Entity / Bundle / View / Form / AssetType / …):
-            // resolve via the config endpoint (getFetchPathById) so the label
-            // renders instead of a blank — configs carry a `label`. A type no
+            // A reference to a config type, like Entity, Bundle, View, Form or AssetType.
+            // Fetch it from its config endpoint (getRestPath) so the label shows
+            // instead of a blank. Configs carry a `label`. A type that no
             // endpoint serves by hid has nothing to fetch.
-            const fetchPath = getFetchPathById(field.reference.type);
+            const fetchPath = getRestPath(field.reference.type);
             contentUrl = fetchPath ? `${fetchPath}/${getHid(value)}` : undefined;
         }
     }

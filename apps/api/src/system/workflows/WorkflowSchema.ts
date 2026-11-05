@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IWorkflow } from "./Workflow.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
@@ -221,8 +222,8 @@ export default class WorkflowSchema extends Schema {
         }));
     }
 
-    build(data: IWorkflow, dataBeforeUpdate?: IValues): Workflow {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IWorkflow, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Workflow {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Workflow(fieldsValues.values as IWorkflow, this);
     }
 }

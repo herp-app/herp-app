@@ -75,11 +75,11 @@ const DesignerBox = styled(Box)(({ theme }) => ({
 }));
 
 /**
- * Workflow designer (Phase 3 rebuild): ReactFlow canvas on the new
- * nodes/edges model, per-instance Jotai state, central history, whole-doc
- * save through DesignerSave, and design-time context publication for the
- * pill picker. Editing an existing workflow reads `contentId` from the
- * routing data context; without one it starts a blank new workflow.
+ * Workflow designer: a ReactFlow canvas on the nodes/edges model,
+ * per-instance Jotai state, central history, whole-doc save through
+ * DesignerSave, and design-time context publication for the pill picker.
+ * Editing an existing workflow reads `contentId` from the routing data
+ * context. Without one, it starts a blank new workflow.
  */
 export default function WorkflowDesigner() {
     const contentId = useDataContextById<{ _hid: string; contentId: string }>('contentId')?.contentId;
@@ -380,7 +380,7 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         return all.map((edge) => (parentOf.get(edge.source) ? { ...edge, zIndex: 1 } : edge));
     }, [edges, placeholders, ghost, nodes]);
 
-    // Drop-into-container (chosen v1 variant): dropping a node with its
+    // Drop-into-container: dropping a node with its
     // center inside a loop container's box reparents it (position becomes
     // container-relative, extent clamps it from then on). Dragging OUT is
     // impossible with extent:'parent' — the node-edit sidebar offers

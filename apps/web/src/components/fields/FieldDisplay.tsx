@@ -9,6 +9,12 @@ import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../sec
 import { FieldDesignContext } from "./displayWidgets/FieldDisplayLabel";
 import { useContext } from "react";
 
+/**
+ * @file Renders one field for display. It picks the display widget from the
+ * field type, the configured widget or an app widget. Inside a designer it
+ * shows unsaved field and widget edits live.
+ */
+
 function capitalizeFirstLetter(string: string): string {
     return string.charAt(0).toUpperCase() + string.slice(1);
 }
@@ -20,8 +26,8 @@ type Props = {
 
 export default function FieldDisplay (props: Props) {
     const { field: fieldProp, widget: configurationProp } = props;
-    // P4 Live-Overlay: inside a designer (FormDesigner / DisplayDesigner /
-    // FieldEdit preview) the displayed field + widget overlay any pending
+    // Inside a designer (FormDesigner / DisplayDesigner / FieldEdit
+    // preview) the displayed field + widget overlay any pending
     // `field:update` / `displayWidget:update` from DesignerSave's change-set
     // so config edits land in the canvas without a save round-trip. Outside
     // a designer (runtime Display rendering) the hooks fall back to the

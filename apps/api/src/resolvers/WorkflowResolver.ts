@@ -408,10 +408,10 @@ class WorkflowResolver {
     }
 
     /**
-     * Generic resume channel (external callbacks, Phase 5): wakes a suspended
-     * job when the presented correlation token matches its wait state.
-     * Deliberately no permission check — the route is authenticated and the
-     * token is the gate (callers hold a token, not a workflow permission).
+     * Generic resume channel for external callbacks. It wakes a suspended
+     * job when the given correlation token matches its wait state.
+     * There is no permission check on purpose. The route needs an api key or a
+     * JWT, and the token is the gate. Callers hold a token, not a workflow permission.
      */
     public async resumeJob(_user: User, id: string, args: { token?: string; payload?: Record<string, unknown> }): Promise<{ resumed: boolean }> {
         const resumed = await JobStore.getInstance().resume(id, { token: args.token, payload: args.payload ?? {} });

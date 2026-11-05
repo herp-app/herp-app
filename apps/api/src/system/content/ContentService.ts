@@ -4,6 +4,7 @@ import type { ISchemaValidationOptions, PreparedFieldValues } from "../schemas/I
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { Populate } from "../schemas/Population.js";
 import type { Hid } from "herp-types";
+import { isHidOfType } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
 import { ValidationMode } from "../schemas/ISchema.js";
 import MongoAdapter, { type IStorageSchemaOptions } from "../../adapters/MongoAdapter.js";
@@ -29,7 +30,9 @@ import type { IWriteExpectation } from "../../adapters/StorageAdapter.js";
 /**
  * @file The content store: one schema per entity, and the reads and writes of content records
  * through the storage adapter (create, update with a strict re-validation and an optional
- * optimistic-concurrency expectation, find, count).
+ * optimistic-concurrency expectation, find, count). Defaults are filled only when a record is
+ * created: an update's re-validation and every read leave an absent value absent. A default added
+ * later reaches the older records through a setDefault migration.
  */
 
 /**
@@ -191,7 +194,7 @@ class ContentService {
             : String(bundleId);
         const bundle = isOfType<IBundle>(bundleId, "_hid")
             ? BundleService.getInstance().getBundleById(bundleStr)
-            : bundleStr.startsWith("Bundle.")
+            : isHidOfType(bundleStr, "Bundle")
                 ? BundleService.getInstance().getBundleById(bundleStr)
                 : BundleService.getInstance().getBundleByName(bundleStr);
 
@@ -210,7 +213,7 @@ class ContentService {
 
     private _getCollectionName(bundleId: string | Hid<"Bundle">, entity: string): string {
         const bundleStr = String(bundleId);
-        const bundle = bundleStr.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundleStr) : BundleService.getInstance().getBundleByName(bundleStr);
+        const bundle = isHidOfType(bundleStr, "Bundle") ? BundleService.getInstance().getBundleById(bundleStr) : BundleService.getInstance().getBundleByName(bundleStr);
         return `${bundle.name}__${entity}`;
     }
     
@@ -285,7 +288,8 @@ class ContentService {
             const schemaCache = options?.schemaCache ?? new SchemaCache();
             let contentUpdated: IValues;
             try {
-                const contentToUpdate = schema.build(content.values, undefined, { prepared, schemaCache });
+                // Defaults are not filled in again: a field the update emptied stays empty.
+                const contentToUpdate = schema.build(content.values, undefined, { prepared, schemaCache, applyDefaults: false });
                 // `expect`: optimistic concurrency, the write fails with a WriteConflictError when
                 // another write changed one of those values since the caller read the record.
                 contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate,
@@ -294,7 +298,7 @@ class ContentService {
                 if (ownPass) await releaseCounterDraws(prepared);
                 throw error;
             }
-            return schema.build(contentUpdated, undefined, { prepared, schemaCache }); // No SaveLoad here because the freshly updated content has to be valid strict!
+            return schema.build(contentUpdated, undefined, { prepared, schemaCache, applyDefaults: false }); // No SaveLoad here because the freshly updated content has to be valid strict!
         } else {
             throw new Error("Schema not found");
         }
@@ -431,7 +435,7 @@ class ContentService {
     async deleteByNameAndId(bundle: string, entity: string, id: string): Promise<Content> {
         const schema = this._getSchema(bundle, entity);
         const content = await MongoAdapter.getInstance().deleteDocumentById(this._getCollectionName(bundle, entity), id);
-        return schema.build(content);
+        return schema.build(content, undefined, { applyDefaults: false });
     }
 }
 

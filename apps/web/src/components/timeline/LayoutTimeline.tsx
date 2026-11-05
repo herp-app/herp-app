@@ -7,7 +7,7 @@ import T from "../translation/Translation";
 import { menusAtom } from "../menus/MenuContext";
 import MenuAction from "../menus/MenuAction";
 import useConfiguration from "../../utils/useConfiguration";
-import { getHid, isValidHid } from "../../utils/helper";
+import { getHid, isHidOrTempId } from "../../utils/helper";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import { useT } from "../translation/Translation";
 import { useTimeline, useHostRecordHid } from "./useTimeline";
@@ -43,9 +43,9 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
 
     // Without a host record (a create form) there is no feed: nothing to read the config and the
     // target entity for. Both are structure reads on the side, quiet on 403.
-    const hasHost = isValidHid(parentHid);
+    const hasHost = isHidOrTempId(parentHid);
     const { data: fetchedConfig } = useConfiguration<ITimeline>(
-        !configOverride && hasHost && isValidHid(configurationId) ? `/timelines/${configurationId}` : undefined,
+        !configOverride && hasHost && isHidOrTempId(configurationId) ? `/timelines/${configurationId}` : undefined,
         QUIET_FORBIDDEN,
     );
     const config = configOverride ?? fetchedConfig;
@@ -60,7 +60,7 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     // they are walked through the (deeply populated) entity schema.
     const t = useT();
     const targetHid = getHid(config?.target);
-    const { data: entity } = useConfiguration<IEntity>(hasHost && isValidHid(targetHid) ? `/entities/${targetHid}` : undefined, QUIET_FORBIDDEN);
+    const { data: entity } = useConfiguration<IEntity>(hasHost && isHidOrTempId(targetHid) ? `/entities/${targetHid}` : undefined, QUIET_FORBIDDEN);
     const resolveChange: ResolveChangeField = (path) => resolveChangeField(entity?.fields as ISchema | undefined, path, t);
 
     // Refresh when the open document changes (a version is written) or a comment
@@ -74,7 +74,7 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
 
     const commentsEnabled = config ? config.sources?.comments === true : true;
 
-    if (!isValidHid(parentHid)) return <TimelineEmpty />;
+    if (!isHidOrTempId(parentHid)) return <TimelineEmpty />;
 
     // Backend returns newest-first. Collapsing always works on the chronological
     // order (oldest → newest), so its "keep the first/last of a run" semantics
@@ -342,9 +342,9 @@ function TimelineActions({ actions, item }: { actions?: IMenu[]; item: IValues }
  *  entity the user holds no content right on (a quiet 403) is not in the feed
  *  either: no subscription then. */
 function PluginChangeListener({ entityHid, onChange }: { entityHid: string; onChange: () => void }) {
-    const { data: entity } = useConfiguration<IEntity>(isValidHid(entityHid) ? `/entities/${entityHid}` : undefined, QUIET_FORBIDDEN);
+    const { data: entity } = useConfiguration<IEntity>(isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined, QUIET_FORBIDDEN);
     const bundleHid = entity ? getHid(entity.bundle) : "";
-    const { data: bundle } = useConfiguration<IBundle>(isValidHid(bundleHid) ? `/bundles/${bundleHid}` : undefined, QUIET_FORBIDDEN);
+    const { data: bundle } = useConfiguration<IBundle>(isHidOrTempId(bundleHid) ? `/bundles/${bundleHid}` : undefined, QUIET_FORBIDDEN);
     const bundleName = bundle?.name ?? "";
     const entityName = entity?.name ?? "";
     useSystemEvents(["content", bundleName, entityName], ["create", "update", "delete"], () => {

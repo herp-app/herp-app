@@ -127,14 +127,16 @@ class MenuService {
         const existingMenuArrayIndex = this.menus.findIndex(menu => menu._hid.toString() === id); // name property has to be unique
 
         if (existingMenuArrayIndex >= 0) {
-            this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuConfiguration, this.menus[existingMenuArrayIndex].values);
+            const previous = this.menus[existingMenuArrayIndex].values;
+            this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuConfiguration, previous);
             const values = this.menus[existingMenuArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
                 'menu-designer',
                 `Update menu ${values.name}`,
-                [{ action: 'ensureMenu', params: ConfigTypeRegistry.getInstance().toParams('menu', values, bundleName) }],
+                // A key the build dropped as cleared travels as null, so the yml loses it.
+                [{ action: 'ensureMenu', params: ConfigTypeRegistry.getInstance().toParams('menu', values, bundleName, previous) }],
             );
             return this.menus[existingMenuArrayIndex];
         } else {

@@ -26,6 +26,7 @@ import type { IWriteExpectation, StorageAdapter } from './StorageAdapter.js';
 import { timed } from '../system/utils/requestTiming.js';
 import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
 import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
+import { CONTENT_TYPE_ROOT, typeFamilyOf, typeMemberOf } from 'herp-types';
 
 /**
  * @file The MongoDB storage adapter (mongoose): turns herp schemas into models and indexes,
@@ -147,6 +148,14 @@ function bsonTypeOf(type: unknown): IStorageIndexSpec["bsonType"] {
     if (type === Date) return "date";
     if (type === Mongoose.Schema.Types.ObjectId) return "objectId";
     return undefined;
+}
+
+/**
+ * The Mongo collection of a content type. It is the part after "Content__", so
+ * "Content__crm__customers" gives "crm__customers". Any other type gives undefined.
+ */
+function contentCollectionOf(type: string): string | undefined {
+    return typeFamilyOf(type) === CONTENT_TYPE_ROOT ? typeMemberOf(type) : undefined;
 }
 
 export enum StorageTypes {
@@ -337,8 +346,9 @@ class MongoAdapter implements StorageAdapter {
                 case StorageTypes.Reference:
                     if (field instanceof FieldReference) {
                         fieldDefinition.type = Mongoose.Schema.Types.ObjectId;
-                        if (field.referenceTo.startsWith("Content__")) {
-                            fieldDefinition.ref = field.referenceTo.substring("Content__".length);
+                        const collection = contentCollectionOf(field.referenceTo);
+                        if (collection !== undefined) {
+                            fieldDefinition.ref = collection;
                         } 
                     }
 
@@ -550,8 +560,8 @@ class MongoAdapter implements StorageAdapter {
                 const id = new HerpId(value);
                 _.set(data, path, {
                     _objectId: this._convertToMongoId(id.toHexString()),
-                    _document: id.getType().startsWith("Content__") ? this._convertToMongoId(id.toHexString()) : undefined,
-                    _model: id.getType().startsWith("Content__") ? id.getType().replace("Content__", "") : undefined,   
+                    _document: contentCollectionOf(id.getType()) !== undefined ? this._convertToMongoId(id.toHexString()) : undefined,
+                    _model: contentCollectionOf(id.getType()),   
                     _type: id.getType(),
                 });
                 return;
@@ -620,11 +630,11 @@ class MongoAdapter implements StorageAdapter {
                     ? field.getSubSchema().fields.items as FieldReferenceBackwards
                     : field as FieldReferenceBackwards;
 
-                const schemaName = backwardsField.referenceBackTo;
-                if (schemaName.startsWith("Content__")) {
+                const collection = contentCollectionOf(backwardsField.referenceBackTo);
+                if (collection !== undefined) {
                     lookups.push({
                         $lookup: {
-                            from: schemaName.replace("Content__", ""),
+                            from: collection,
                             let: {
                                 id: "$_id"
                             },

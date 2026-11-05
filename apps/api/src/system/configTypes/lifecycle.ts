@@ -2,7 +2,7 @@ import type { ConfigTypeName } from 'herp-types';
 
 /**
  * @file LIFECYCLE_SLOTS — the one ordered table of every participant of the boot and of a
- * configuration reload (D8): one slot per configuration type with a service of its own, plus the
+ * configuration reload: one slot per configuration type with a service of its own, plus the
  * content schemas, which are no configuration type but rebuild between them. Table order is the boot
  * order of bootstrap.ts; a reload takes the `inOrder` slots in table order, then the `last` ones
  * (ConfigTypeRegistry.reloadPlan). Every slot boots through its explicit line in bootstrap.ts today;
@@ -36,7 +36,7 @@ export const LIFECYCLE_SLOTS = [
     // definitions from the snapshot on every call.
     { slot: 'counter', phase: 'database', boot: 'explicit', reload: 'never' },
     // phase "structure" — right after the configuration snapshot is read.
-    // S6: a hand-edited list needs a restart (G5: a rebuild gives every list a new hid).
+    // Lists are never reloaded. A rebuild gives every list a new hid, so a hand-edited list needs a restart.
     { slot: 'list', phase: 'structure', boot: 'explicit', reload: 'never' },
     { slot: 'field', phase: 'structure', boot: 'explicit', reload: 'inOrder', reloadName: 'fields' },
     { slot: 'fieldWidgetType', phase: 'structure', boot: 'explicit', reload: 'inOrder', reloadName: 'widget types' },

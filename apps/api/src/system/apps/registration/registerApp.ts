@@ -32,6 +32,8 @@ const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints'] as const;
  *
  * Settings are never a registration's: the core takes an app's settings schema from its package
  * when the app is installed, updated or redeployed.
+ *
+ * An installed app has an api key, so from then on it has to sign its registration with it.
  */
 
 /**
@@ -49,7 +51,7 @@ const MANAGED_REGISTRATION_FIELDS = ['version', 'endpoints'] as const;
  * over: what the operator decided — `installed`, the consent checksums, the version the
  * configuration is at — is never the app's to claim.
  */
-export async function registerApp(service: AppService, appConfiguration: IApp) {
+export async function registerApp(service: AppService, appConfiguration: IApp, signedBy?: string) {
     // The name ends up as a file name under configurations/system/apps, and this
     // endpoint takes no authentication — a name that could steer that path is refused outright.
     // Deliberately not the full manifest pattern: external apps predate it and re-register
@@ -113,6 +115,14 @@ export async function registerApp(service: AppService, appConfiguration: IApp) {
     }
 
     const existing = service.allApps[existingAppArrayIndex];
+
+    // Once installed, the app holds its own api key, and the SDK signs with it. Without that
+    // signature anybody who reaches this endpoint could move the app to another host, so the
+    // core would send node calls, its users' requests and acting tokens there, or change the
+    // node paths the core calls.
+    if (existing.values.installed && signedBy !== `${existing.values.name}@herp.app`) {
+        throw new AppError('unauthorized', `"${existing.values.name}" is installed: it can only register again signed with its own api key.`);
+    }
 
     // The app registered again — a restart, or the new container after an update. A managed
     // one may say less: the core gave it its address and pulled its image, so a registration

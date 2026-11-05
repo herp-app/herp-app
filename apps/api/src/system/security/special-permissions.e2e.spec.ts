@@ -14,6 +14,9 @@ import CoreUpdateResolver from "../../resolvers/CoreUpdateResolver.js";
 import AppResolver from "../../resolvers/AppResolver.js";
 import PermissionService from "../permissions/PermissionService.js";
 import UserService from "../user/UserService.js";
+import { hidHex } from "herp-types";
+
+/** @file End-to-end tests over REST: a special permission other than the admin grant opens no System, App or unrelated content gate. */
 
 // Content writes announce themselves on the websocket bus; no socket server runs here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
@@ -171,7 +174,7 @@ describe("Special permissions other than the admin grant are not a wildcard", ()
         expect(await outcomesOf(deniedOverrideUser.key, systemAndAppProbes)).toEqual(allForbidden(systemAndAppProbes));
     });
 
-    it("the override does not satisfy System__* permissions nobody granted (cloud plan: System__cloud, System__tenants)", async () => {
+    it("the override does not satisfy System__* permissions nobody granted (System__cloud, System__tenants)", async () => {
         const roles = await (await UserService.getInstance().getUserById(overrideUser.hid)).getRoles();
         const granted = (schema: string, action: string): boolean => PermissionService.getInstance().permission(
             PermissionService.getInstance().createPermission({ label: `${schema} ${action}`, type: "allow", schema, actions: [action] }),
@@ -220,7 +223,7 @@ describe("Special permissions other than the admin grant are not a wildcard", ()
             {
                 gate: "PUT /api/content/system/users/:id — Content__system__users: update",
                 method: "PUT",
-                url: `/api/content/system/users/${self().hid.replace("Content__system__users.", "")}`,
+                url: `/api/content/system/users/${hidHex(self().hid)}`,
                 payload: { roles: [...self().roles, adminRoleHid] },
             },
         ];

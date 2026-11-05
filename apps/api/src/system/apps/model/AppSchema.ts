@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../../schemas/ISchema.js";
 import type { IValues } from '../../fields/BaseCollection.js';
 import type { IApp } from './App.js';
 import Schema from '../../schemas/Schema.js';
@@ -510,8 +511,8 @@ export default class AppSchema extends Schema {
      * @return {*}  {Menu}
      * @memberof MenuSchema
      */
-    build(data: IApp, dataBeforeUpdate?: IValues): App {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IApp, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): App {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new App(fieldsValues.values as IApp, this);
     }
 }

@@ -8,7 +8,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { getBundleName, isValidHid } from '../../../../utils/helper';
+import { getBundleName, isHidOrTempId } from '../../../../utils/helper';
 import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
@@ -55,7 +55,7 @@ export function VisibilityGroupsPanel() {
     const { root } = useLayoutDesignerState();
     const { entityHid, contentType: fixedContentType } = useLayoutEntity();
     const { data: entity } = useConfiguration<IEntity>(
-        !fixedContentType && entityHid && isValidHid(entityHid) ? `/entities/${entityHid}` : undefined,
+        !fixedContentType && entityHid && isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined,
     );
     const contentType = useMemo<string | undefined>(() => {
         if (fixedContentType) return fixedContentType;

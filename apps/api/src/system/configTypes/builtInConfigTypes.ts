@@ -30,7 +30,7 @@ import { fieldConfigType } from '../fields/field.configType.js';
  * FieldWidgetType, Workflow, Translation (written through hooks), List (hand-edited, no writer), App
  * (persisted by persistApp through the DAO, cached by the Resolver), Bundle and Entity (both written
  * through hooks), and Field (written through hooks, a prefix family without a schema of its own).
- * SchemaService, the Resolver, captureBundle (whose own steps emit bundle, entity and field), the
+ * SchemaService, the Resolver, bundleToEnsureOperations (whose own steps emit bundle, entity and field), the
  * config events and the configuration reload (whose one step of its own rebuilds the content schemas,
  * a slot of no config type) answer config types from the registry alone, and so does
  * ConfigMigrationAdapter but for the retry detectors of removeEntity and removeField, which no

@@ -1,4 +1,5 @@
 import type { IValues } from "../fields/BaseCollection.js";
+import { parseContentType } from "herp-types";
 import type { IGuardViewer } from "./guardedEntities.js";
 import type { IPermission } from "./Permission.js";
 import type Role from "../user/Role.js";
@@ -20,6 +21,11 @@ import {
 import ValidationError from "../schemas/ValidationError.js";
 import { redactHistoryChanges } from "./guardedHistory.js";
 import { GUARDED_OWNER_FIELDS, GUARDED_TYPES, ownerFieldOf } from "./guardedTypes.js";
+
+/**
+ * @file Tests of the guarded system entities. They cover what a viewer receives of a guarded row,
+ * the read-only fields, identity grants and the owners of guarded records.
+ */
 
 const ALICE = "Content__system__users.6ace02129dfd2ab0d4abfe30";
 const BOB = "Content__system__users.6ace0212819074c0b71ffdf7";
@@ -166,8 +172,8 @@ describe("guardedEntities: owners", () => {
 
     it("takes each rule's owner field from the table the permission checker reads for own grants", () => {
         for (const type of GUARDED_TYPES) {
-            const [, bundleName, entity] = type.split("__");
-            expect([type, ruleFor(bundleName, entity)?.ownerField]).toEqual([type, GUARDED_OWNER_FIELDS[type]]);
+            const ref = parseContentType(type);
+            expect([type, ref && ruleFor(ref.bundle, ref.entity)?.ownerField]).toEqual([type, GUARDED_OWNER_FIELDS[type]]);
         }
     });
 

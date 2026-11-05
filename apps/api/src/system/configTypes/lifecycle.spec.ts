@@ -6,14 +6,16 @@ import { CONFIG_TYPES } from 'herp-types';
 import type { ConfigTypeName } from 'herp-types';
 import ConfigurationReloadService from '../configurations/ConfigurationReloadService.js';
 import ConfigurationService from '../configurations/ConfigurationService.js';
-import { layoutEmbeddedDescriptor, timelineDescriptor, workflowDescriptor } from '../../../test/configTypes/legacyDescriptors.js';
+import { layoutEmbeddedConfigType } from '../layout/embedded/layoutEmbedded.configType.js';
+import { timelineConfigType } from '../timelines/timeline.configType.js';
+import { workflowConfigType } from '../workflows/workflow.configType.js';
 import { counterConfigType } from '../counters/counter.configType.js';
 import ConfigTypeRegistry from './ConfigTypeRegistry.js';
 import { configTypeInfo, defineConfigType, type IConfigTypeDescriptor } from './defineConfigType.js';
 import { LIFECYCLE_OWNERS, LIFECYCLE_SLOTS, reloadSlots, type IReloadStep, type LifecyclePhase, type LifecycleSlot } from './lifecycle.js';
 
 /**
- * @file The lifecycle order (D8, B2d): LIFECYCLE_SLOTS states the boot order of bootstrap.ts and the
+ * @file The lifecycle order: LIFECYCLE_SLOTS states the boot order of bootstrap.ts and the
  * reload order of ConfigurationReloadService exactly as they are today — read from bootstrap's
  * source and from the plan a reload runs — every slot boots inside its phase's block of bootstrap.ts,
  * every configuration type has a slot or an owner, and the registered types' schema classes are
@@ -38,7 +40,7 @@ const BOOT_CALL: Record<LifecycleSlot, string> = {
     dashboard: 'DashboardService.init', assetType: 'AssetTypeService.init', layout: 'LayoutService.init', view: 'ViewService.init',
 };
 
-/** Today's boot order of those calls (HEAD 27a99830), pinned: D8 keeps it. */
+/** The boot order of those calls, pinned. The lifecycle table must keep it. */
 const TODAY_BOOT: Array<string> = [
     'CounterService.init', 'ListService.init', 'FieldService.init', 'FieldWidgetTypeService.init', 'FieldWidgetService.init',
     'BundleService.init', 'EntityService.init', 'MenuService.init', 'PersonaService.init', 'ContentService.init',
@@ -46,7 +48,7 @@ const TODAY_BOOT: Array<string> = [
     'DisplayService.init', 'DashboardService.init', 'AssetTypeService.init', 'LayoutService.init', 'ViewService.init',
 ];
 
-/** Today's reload order (HEAD 27a99830), by the name a failure is logged under, pinned: D8 keeps it. */
+/** The reload order, by the name a failure is logged under, pinned. The lifecycle table must keep it. */
 const TODAY_RELOAD: Array<string> = [
     'fields', 'widget types', 'field widgets', 'bundles', 'entities', 'menus', 'personas', 'content schemas', 'timelines',
     'workflows', 'translations', 'forms', 'displays', 'dashboards', 'asset types', 'layouts', 'views',
@@ -54,7 +56,7 @@ const TODAY_RELOAD: Array<string> = [
 
 const PHASES: Array<LifecyclePhase> = ['database', 'structure', 'host', 'apps', 'presentation'];
 
-/** The boot steps of bootstrap.ts each phase's slots boot between (D8: the blocks stay where they are). */
+/** The boot steps of bootstrap.ts each phase's slots boot between. The blocks stay where they are. */
 const PHASE_BOUNDS: Record<LifecyclePhase, [string, string]> = {
     database: ['MongoAdapter.init', 'SystemConfigurationService.init'],
     structure: ['ConfigurationService.loadConfigurations', 'VersionSnapshotService.init'],
@@ -89,7 +91,7 @@ function withReload(base: IConfigTypeDescriptor, calls: Array<string>, reload: b
     });
 }
 
-describe('lifecycle slots: the boot and reload order (D8)', () => {
+describe('lifecycle slots: the boot and reload order', () => {
     const registry = ConfigTypeRegistry.getInstance();
     const spies: Array<{ mockRestore: () => void }> = [];
 
@@ -124,7 +126,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
         expect(new Set(names).size).toBe(names.length);
     });
 
-    it('never reloaded: counters (read per call), lists (S6/G5) and the app registry (deliberate)', () => {
+    it('never reloaded: counters (read per call), lists (a rebuild gives each list a new hid) and the app registry (on purpose)', () => {
         expect(LIFECYCLE_SLOTS.filter((row) => row.reload === 'never').map((row) => row.slot)).toEqual(['counter', 'list', 'app']);
     });
 
@@ -213,7 +215,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
 
         it('a registered type\'s slot reloads through its runtime, at the slot\'s place and under its name', async () => {
             const calls: Array<string> = [];
-            registry.resetForTests([withReload(timelineDescriptor, calls), withReload(workflowDescriptor, calls)]);
+            registry.resetForTests([withReload(timelineConfigType, calls), withReload(workflowConfigType, calls)]);
 
             const plan = registry.reloadPlan(recordingSteps(TODAY_RELOAD, calls));
             expect(plan.map((step) => step.name)).toEqual(TODAY_RELOAD);
@@ -226,7 +228,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
 
         it('a registered type is reloaded through its runtime even when no handed step names its slot', async () => {
             const calls: Array<string> = [];
-            registry.resetForTests([withReload(timelineDescriptor, calls)]);
+            registry.resetForTests([withReload(timelineConfigType, calls)]);
 
             const plan = registry.reloadPlan(recordingSteps(TODAY_RELOAD.filter((name) => name !== 'timelines'), calls));
             for (const step of plan) {
@@ -250,8 +252,8 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
                 persistence: { kind: 'dao', read: 'raw' },
             });
             // A type that has a slot but says another service loads it leaves that slot to its handed step.
-            const ownedTimeline = defineConfigType({ ...timelineDescriptor, lifecycle: { owner: 'workflow' } });
-            registry.resetForTests([counterConfigType, app, layoutEmbeddedDescriptor, ownedTimeline]);
+            const ownedTimeline = defineConfigType({ ...timelineConfigType, lifecycle: { owner: 'workflow' } });
+            registry.resetForTests([counterConfigType, app, layoutEmbeddedConfigType, ownedTimeline]);
             expect(registry.list().map((descriptor) => descriptor.lifecycle)).toEqual([{ slot: 'counter' }, { slot: 'app' }, { owner: 'layout' }, { owner: 'workflow' }]);
 
             const plan = registry.reloadPlan(steps);
@@ -261,7 +263,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
         it('a registered type whose reload fails rejects its own step, which the reload service logs and passes', async () => {
             const calls: Array<string> = [];
             const failing = defineConfigType({
-                ...timelineDescriptor,
+                ...timelineConfigType,
                 runtime: async () => ({
                     getById: () => undefined,
                     reload: async () => {
@@ -278,7 +280,7 @@ describe('lifecycle slots: the boot and reload order (D8)', () => {
 
         it('a registered type whose runtime has no reload fails its own step only', async () => {
             const calls: Array<string> = [];
-            registry.resetForTests([withReload(timelineDescriptor, calls, false)]);
+            registry.resetForTests([withReload(timelineConfigType, calls, false)]);
 
             const plan = registry.reloadPlan(recordingSteps(TODAY_RELOAD, calls));
             const timelines = plan.find((step) => step.name === 'timelines');

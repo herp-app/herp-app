@@ -5,7 +5,7 @@ import Schema from "../schemas/Schema.js";
 /**
  * @file Schema of `counter` configurations (`<bundle>/counters/<name>.counter.yml`): the keys
  * CounterService reads from a definition. It validates a counter an app delivers and lets the
- * migration layer know the type (Q3); CounterService keeps reading the definitions from the
+ * migration layer know the type. CounterService keeps reading the definitions from the
  * configuration snapshot per call and checks them itself, so nothing builds a counter at load.
  * Self-contained (inline field definitions, no FieldService lookups) like ListSchema: counters
  * belong to the database phase of the boot, before the field registry.

@@ -72,7 +72,7 @@ describe('AppService', () => {
         expect(appService.getApps().data[0].label).toEqual(app1.label);
         // Two apps, each persisted as record + instance.
         expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(4);
-        // An instance written at load carries the hid derived from its app's, and its app (B8a).
+        // An instance written at load carries the hid derived from its app's, and its app.
         const instances = test.mocks.ConfigurationDAO.set.mock.calls.map(([data]) => data as IValues).filter((data) => data.type === 'appInstance');
         expect(instances.map((instance) => [instance._hid, instance.app])).toEqual(
             appService.getApps().data.map((app) => [appOwnedHid('AppInstance', app._hid.toString()), app._hid.toString()]),
@@ -80,7 +80,7 @@ describe('AppService', () => {
     });
 
 
-    // B8a: the instance document is a BC whose hid is derived from its app's. It is computed over
+    // The instance document is a BC whose hid is derived from its app's. It is computed over
     // the apps as loaded, built through AppInstanceSchema from the record in memory.
     it('looks an app\'s instance up by the hid derived from the app\'s', async () => {
         const appService = AppService.getInstance();
@@ -100,17 +100,17 @@ describe('AppService', () => {
     });
 
 
-    // C14: the load writes exactly when it wrote before B8a — the record completed by the schema,
-    // or a record still carrying installation fields. An instance yml from before B8a (no hid, no
-    // app) is left as it is: it gains both keys at the app's next write. A stored hid that is not
-    // the derived one is never trusted, and the load logs it.
+    // The load writes only in two cases. The schema completes the record, or the record still
+    // carries installation fields. An older instance yml without hid and app is left as it is. It
+    // gets both keys at the app's next write. A stored hid that is not the derived one is never
+    // trusted, and the load logs it.
     it('writes nothing at load for a clean record and its instance, whatever hid the instance holds', async () => {
         const record = _.omit(app1, ['host', 'port', 'endpoints']) as IApp;
-        const beforeB8a: IValues = { type: 'appInstance', bundle: app1.bundle, name: app1.name, host: app1.host, port: app1.port };
+        const olderInstance: IValues = { type: 'appInstance', bundle: app1.bundle, name: app1.name, host: app1.host, port: app1.port };
         const foreignHid = appOwnedHid('AppInstance', app2._hid.toString());
         const cases: Array<[IValues, Array<string>]> = [
-            [beforeB8a, []],
-            [{ ...beforeB8a, _hid: foreignHid, app: app2._hid }, [`holds _hid ${foreignHid}, not ${appOwnedHid('AppInstance', String(app1._hid))}`, `holds app ${String(app2._hid)}, not ${String(app1._hid)}`]],
+            [olderInstance, []],
+            [{ ...olderInstance, _hid: foreignHid, app: app2._hid }, [`holds _hid ${foreignHid}, not ${appOwnedHid('AppInstance', String(app1._hid))}`, `holds app ${String(app2._hid)}, not ${String(app1._hid)}`]],
         ];
         for (const [instance, logged] of cases) {
             // The load reads the records, then the instances: once each, so later tests read their own.

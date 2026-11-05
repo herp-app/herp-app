@@ -1,6 +1,8 @@
 import { existsSync } from "fs";
 import { fileURLToPath } from "node:url";
 import type { IMobileConnectionSettings } from "herp-types";
+import nconf from "nconf";
+import * as path from "path";
 
 /**
  * @file this file initiates the nconf module that will hold configurations for the server.
@@ -11,9 +13,6 @@ import type { IMobileConnectionSettings } from "herp-types";
  *  #4 Set missing values via a custom config file.
  *  Typed getters per section (e.g. `getMobileConfig`, `getMobileSessionDays`) read from it.
  */
-
-import nconf from "nconf";
-import * as path from "path";
 
 // #1 load env
 nconf.env("__");
@@ -200,9 +199,9 @@ export interface IContainerRuntimeConfiguration {
 }
 
 /**
- * Cloud Connect (plan §8.1): the link of this installation to herp Cloud. Every key is optional,
- * because an operator's config file replaces default.json as a whole; `getCloudConfig` fills in what
- * is missing.
+ * Cloud Connect: the link of this installation to herp Cloud. Every key is optional, because an
+ * operator's config file replaces default.json as a whole. `getCloudConfig` fills in what is
+ * missing.
  */
 export interface ICloudConfiguration {
   /**

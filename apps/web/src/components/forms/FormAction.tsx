@@ -4,6 +4,7 @@ import { useCallback, useMemo } from "react";
 import { useFormActions, useFormAllFields, useFormSchema, useFormConfiguration } from "./formContext/FormContext";
 import * as _ from "lodash";
 import { getSchemaValidation } from "./SchemaValidator";
+import { withClearedFields } from "./clearedFields";
 import { ValidationError } from "yup";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { isOfType } from "../../utils/helper";
@@ -13,6 +14,13 @@ import { Button } from "@mui/material";
 import T, { useT } from "../translation/Translation";
 import { useSystemLogMessage } from "../systemLogMessages/SystemLogMessagesContext";
 import { randomId } from "../systemLogMessages/utils";
+
+/**
+ * @file The action part of a Form: collects the field values for onChange and for a save,
+ * validates them against the schema and hands them to onSubmit. onChange and a save send the
+ * fields the user emptied as null (clearedFields), so the api empties them instead of keeping the
+ * stored value.
+ */
 
 export const emptyValue = (field: IField) => {
     if (!field) {
@@ -120,6 +128,9 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
             _.set(toSave, _.toPath(fieldPath), typeof field.value === "object" ? _.cloneDeep(field.value) : field.value);
         }
 
+        // Emptied fields travel as null here too, so a designer that saves from onChange can clear a key.
+        toSave = withClearedFields(toSave, renderedFields, schema);
+
         // initial set changed value to decide later to trigger a change callback
         if (!formTouched.current && !lastChangedValues.current) {
             lastChangedValues.current = {...toSave};
@@ -140,7 +151,7 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
             // Store changed data in form context only when contextKey is explicitly set
             if (contextKey) setContext(toSave);
         }
-    }, [renderedFields, onChange, setContext, contextKey]);
+    }, [renderedFields, schema, onChange, setContext, contextKey]);
 
     // Report field errors to parent
     useEffect(() => {
@@ -181,7 +192,9 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
         const validation = getSchemaValidation(schema, {mode: formConfiguration?.mode});
         validation.validate(toSave, { abortEarly: false }).then(valid => {
             if (!onSubmit) return;
-            onSubmit(valid as IValues, dispatch).then(() => {
+            // Emptied fields go out as null after the validation (whose cast would drop some of
+            // them): the api keeps a field that is not in the payload.
+            onSubmit(withClearedFields(valid as IValues, renderedFields, schema), dispatch).then(() => {
                 if (callback) callback(true);
             }).catch(() => {
                 if (callback) callback(false);

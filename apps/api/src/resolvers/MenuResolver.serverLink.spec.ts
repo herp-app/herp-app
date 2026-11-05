@@ -5,7 +5,7 @@ import MenuResolver from './MenuResolver.js';
 import TestSetup from '../../test/TestSetup.js';
 import ContentGenerator from '../../test/ContentGenerator.js';
 import ConfigurationGenerator from '../../test/ConfigurationGenerator.js';
-import { viewDescriptor } from '../../test/configTypes/legacyDescriptors.js';
+import { viewConfigType } from '../system/views/view.configType.js';
 import { resolutionProbe } from '../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../system/configTypes/ConfigTypeRegistry.js';
 import type { ConfigLinkable } from 'herp-types';
@@ -14,15 +14,14 @@ import ViewService from '../system/views/ViewService.js';
 import Resolver from '../system/resolver/Resolver.js';
 
 /**
- * @file A menu's `action.link` against the Resolver's "server" gate (BC plan step 2, B2b, design
- * critique C6): MenuResolver resolves a link of any prefix and puts the populated document into its
- * output. A link to a config type resolvable by server code only stays the hid there — the gate is
- * the Resolver's, not the caller's — while a linkable type (the built-in View, or a probe
- * registered as linkable) is populated as before. The probe restates View, a type a menu may link,
- * and is removed with `resetForTests`.
+ * @file A menu's `action.link` against the Resolver's "server" gate. MenuResolver resolves a link
+ * of any prefix and puts the populated document into its output. A link to a config type that only
+ * server code may resolve stays a hid there. The gate belongs to the Resolver, not to the caller.
+ * A linkable type is still populated, for example the built-in View or a probe registered as
+ * linkable. The probe restates View, a type a menu may link, and is removed with `resetForTests`.
  */
 
-describe('MenuResolver: action.link and the Resolver\'s "server" gate (B2b)', () => {
+describe('MenuResolver: action.link and the Resolver\'s "server" gate', () => {
 
     const test = new TestSetup();
     const registry = ConfigTypeRegistry.getInstance();
@@ -58,7 +57,7 @@ describe('MenuResolver: action.link and the Resolver\'s "server" gate (B2b)', ()
     }
 
     async function registerView(linkable: ConfigLinkable): Promise<void> {
-        registry.resetForTests([resolutionProbe(viewDescriptor, { linkable })]);
+        registry.resetForTests([resolutionProbe(viewConfigType, { linkable })]);
         await registry.loadRuntime();
     }
 

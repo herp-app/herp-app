@@ -1,5 +1,6 @@
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldDateOnly as IFieldDateOnlyBase, Hid } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
@@ -8,6 +9,10 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+
+/**
+ * @file The dateOnly field type. Its value is a calendar day without a time, stored as `"YYYY-MM-DD"`.
+ */
 
 export interface IFieldDateOnly extends OverrideKeys<MakeHidOptional<IFieldDateOnlyBase>, {
     bundle: string | Hid<"Bundle">;
@@ -47,7 +52,7 @@ export default class FieldDateOnly extends Field {
         })
         .id('FieldDateOnly');
 
-    static schema = new SchemaStarter("Field__" + FieldDateOnly.fieldType, FieldDateOnly.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldDateOnly.fieldType), FieldDateOnly.schemaRaw);
 
     constructor(field: IFieldDateOnly) {
         super(field, FieldDateOnly.schema);

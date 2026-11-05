@@ -2,6 +2,7 @@ import type App from '../model/App.js';
 import type AppService from '../AppService.js';
 import type { IApp } from '../model/App.js';
 import type { IAppIcon, IAppReleaseImage, IAppSettingsSchema } from 'herp-types';
+import { hidHex } from 'herp-types';
 import AppError from '../AppError.js';
 import AppInstallDocumentService from '../model/AppInstallDocument.js';
 import UserService from '../../user/UserService.js';
@@ -220,7 +221,7 @@ export async function performInstall(service: AppService, id: string, reconcile?
             updatedAt: new Date(),
         });
         const apiKey = await ContentService.getInstance().create(contentToCreate);
-        apiKeyHid = apiKey._hid.toString().replace("Content__system__userApiKeys.", "");
+        apiKeyHid = hidHex(apiKey._hid.toString());
         apiKeySecret = String(apiKey.values.secret);
         // The app receives the secret below; the core keeps it in the secret store when it can.
         await sealApiKeySecret(apiKey._hid.toString(), apiKeySecret);

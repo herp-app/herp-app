@@ -1,5 +1,5 @@
 /**
- * @file Pure gesture rules of the bottom sheet (`Sheet.tsx`, plan §6 "Gesture sheets"): how far the
+ * @file Pure gesture rules of the bottom sheet (`Sheet.tsx`). They decide how far the
  * sheet follows the finger on the header and on the content (where the scroll view gets the drag
  * until it sits at the top), and whether a released drag dismisses or springs back. Every helper
  * carries the `'worklet'` directive: the sheet's gesture callbacks call them on the UI thread, and

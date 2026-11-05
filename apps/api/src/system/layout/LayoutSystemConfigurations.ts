@@ -7,13 +7,14 @@ import type { ILayout } from "./Layout.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { buildSlotElementField } from "./slotElementSchema.js";
 
+/** @file System configurations of the layout module: the shared `layouts` field of forms and displays, and the built-in layouts. */
 
 export default function layoutSystemConfiguration () {
     const sysConf = SystemConfigurationService.getInstance();
 
-    // The slot element — see notes/STANDALONE_LAYOUT_ELEMENTS.md. Shared
-    // factory keeps the InputDocumentDefault / DisplayDocumentDefault widget
-    // schemas in lock-step with the form/display `layouts[].slots[].element`.
+    // The slot element. The shared factory (slotElementSchema.ts) keeps the
+    // InputDocumentDefault / DisplayDocumentDefault widget schemas in
+    // lock-step with the form/display `layouts[].slots[].element`.
     const element = buildSlotElementField({ hid: "Field__block.708297ce48c577cbe7afae02" });
 
     // A Layout Field - can be used everywhere a layout is needed
@@ -135,7 +136,7 @@ export default function layoutSystemConfiguration () {
                     // Structural / shared conditional visibility (consumer-side).
                     // Each group carries one JSON-serialized IFilter and the node
                     // ids / slotIds it gates — nothing is written into the reusable
-                    // layout structure. See notes/LAYOUT_CONDITIONS_PLAN.md.
+                    // layout structure.
                     visibilityGroups: {
                         _hid: "Field__multiple.70c0000000000000000000c4",
                         type: "field",

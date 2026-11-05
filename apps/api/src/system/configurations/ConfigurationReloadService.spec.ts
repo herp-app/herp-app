@@ -17,11 +17,12 @@ import ConfigurationService from './ConfigurationService.js';
 import ConfigurationReloadService from './ConfigurationReloadService.js';
 
 /**
- * @file Unit tests of ConfigurationReloadService: after a reload the Resolver answers with the
- * rebuilt configurations, not with the ones it cached before; a config type rebuilds through its
- * descriptor's runtime in its lifecycle slot (a probe in place of the built-in Timeline, registered
- * only here, beside the other built-ins and the content schemas), the Resolver cache is dropped
- * around every step as before, and its failing does not stop the registries after it.
+ * @file Unit tests of ConfigurationReloadService. After a reload the Resolver answers with the
+ * rebuilt configurations, not with the ones it cached before. A config type rebuilds through its
+ * descriptor's runtime in its lifecycle slot. Here a probe stands in for the built-in Timeline. It
+ * is registered only in this spec, beside the other built-ins and the content schemas. The Resolver
+ * cache is dropped around every step, and a failing runtime reload does not stop the registries
+ * after it.
  */
 
 describe('ConfigurationReloadService', () => {
@@ -128,8 +129,8 @@ describe('ConfigurationReloadService', () => {
             expect(runtimeReload.mock.invocationCallOrder[0]).toBeLessThan(after.mock.invocationCallOrder[0]);
         });
 
-        // A5: the cache is dropped before every step of the plan and once after the last, exactly as
-        // before the plan existed — the registered slot is a step like any other.
+        // The cache is dropped before every step of the reload plan and once after the last. The
+        // registered slot is a step like any other.
         it('clears the Resolver cache before every step and once after the last, the registered slot included', async () => {
             const calls: Array<string> = [];
             registerTimeline(async () => {

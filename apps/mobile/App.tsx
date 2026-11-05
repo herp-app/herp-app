@@ -22,8 +22,8 @@ import { colors, font, spacing } from "./src/theme/theme";
 SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
 /**
- * The herp phone shell (notes/MOBILE_SHELL_PLAN.md §4): no navigation library — a switch on the
- * session phase. A native-stack swipe would drop typed input in the WebViews.
+ * The herp phone shell. It uses no navigation library, only a switch on the session phase. A
+ * native-stack swipe would drop typed input in the WebViews.
  */
 export default function App() {
     return (

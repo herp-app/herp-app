@@ -1,6 +1,7 @@
 import type { IValues } from '../BaseCollection.js';
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldAsset as IFieldAssetBase, Hid } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
@@ -11,6 +12,10 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
+
+/**
+ * @file The asset field type. Its value is the hid of one asset of the configured asset type.
+ */
 
 /** Asset records live in the system assets content collection. */
 const ASSET_CONTENT_TYPE = "Content__system__assets";
@@ -51,7 +56,7 @@ export default class FieldAsset extends Field {
         })
         .id('FieldAsset');
 
-    static schema = new SchemaStarter("Field__" + FieldAsset.fieldType, FieldAsset.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldAsset.fieldType), FieldAsset.schemaRaw);
 
     constructor(field: IFieldAsset) {
         super(field, FieldAsset.schema);

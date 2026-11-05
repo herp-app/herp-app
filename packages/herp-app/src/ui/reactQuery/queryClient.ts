@@ -1,5 +1,9 @@
 import { QueryClient } from "@tanstack/react-query";
 
+/**
+ * @file Creates the react-query client. The browser shares one client, the server makes a new one per request.
+ */
+
 export function createQueryClient() {
   return new QueryClient({
     defaultOptions: {
@@ -11,7 +15,7 @@ export function createQueryClient() {
   });
 }
 
-// Client-Singleton (nur im Browser!)
+// Client singleton (browser only!)
 let browserQueryClient: QueryClient | null = null;
 
 export function getQueryClient(): QueryClient {

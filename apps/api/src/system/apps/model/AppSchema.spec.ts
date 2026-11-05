@@ -6,7 +6,7 @@ import { APP_INSTANCE_FIELDS, splitAppRecord } from "./appInstance.js";
 
 /**
  * @file Specs for AppSchema — what an app record builds to, the installation-local fields optional —
- * and for AppInstanceSchema (B8a): the instance document's fields are the record's installation
+ * and for AppInstanceSchema: the instance document's fields are the record's installation
  * fields as AppSchema defines them, under the record's identifiers, its app and its derived hid,
  * which the schema never generates.
  */

@@ -12,14 +12,13 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { legacyFormParams } from "../../../test/configTypes/legacyDescriptors.js";
+import { legacyFormParams } from "../../../test/configTypes/legacyDesignerParams.js";
 
 /**
  * @file Unit tests of FormService: loading, creating and updating forms, and the `ensureForm` params
  * of a create and an update, built through the registered Form descriptor
- * (ConfigTypeRegistry.toParams) — the object its former hand-written builder built
- * (legacyFormParams), its actions mapped item by item, its action layout as it is, key order
- * included.
+ * (ConfigTypeRegistry.toParams). The params must equal legacyFormParams, with the actions mapped
+ * item by item, the action layout as it is and the key order included.
  */
 
 // @ts-ignore
@@ -190,7 +189,7 @@ describe("Form App Tests", () => {
         expect(formService.getForms().data[0].label).toEqual("Super Form");
     });
 
-    it("a create and an update hand the migration the params the former builder built, key order included", async () => {
+    it("a create and an update send the migration the expected params, in the expected key order", async () => {
         const formService = FormService.getInstance();
         await formService.init();
         // The params of the one operation the last save handed MigrationService.

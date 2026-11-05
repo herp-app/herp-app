@@ -23,8 +23,8 @@ import { appOwnedHid } from './appOwnedHid.js';
  * documents, and {@link mergeAppRecord} / {@link persistApp} are the only places that put them
  * together or apart.
  *
- * The instance is a BC of its own (config type `appInstance`, B8a): its hid is derived from the
- * app's (appOwnedHid, D2) and it names its app, so server code resolves it by hid
+ * The instance is a BC of its own (config type `appInstance`): its hid is derived from the
+ * app's (appOwnedHid) and it names its app, so server code resolves it by hid
  * (`Resolver.resolveServer`). Both keys are written by the next persistApp of the app; an older
  * core ignores them, since the configuration layer files and finds the document by bundle, name
  * and type.

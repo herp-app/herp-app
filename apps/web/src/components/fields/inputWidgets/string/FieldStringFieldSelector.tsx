@@ -6,7 +6,7 @@ import { useFormField } from '../../../forms/formContext/FormContext';
 import { useT } from '../../../translation/Translation';
 import { isFieldInputDisabled } from '../../FieldUtils';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { getHid, isValidHid } from '../../../../utils/helper';
+import { getHid, isHidOrTempId } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 
 /**
@@ -44,12 +44,12 @@ function FieldStringFieldSelector(props: IFieldsInputWidgetProps<string, IFieldS
     const entityState = useFormField(entityPath);
     const entityHid = getHid(entityState?.value as IValues | string | undefined);
 
-    const { data: entity } = useConfiguration<IEntity>(isValidHid(entityHid) ? `/entities/${entityHid}` : undefined);
+    const { data: entity } = useConfiguration<IEntity>(isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined);
     const fieldNames = entity?.fields
         ? Object.entries(entity.fields).map(([key, f]) => ({ key, label: (f as IField)?.label || key }))
         : [];
 
-    const disabled = isFieldInputDisabled(field, formConfiguration) || !isValidHid(entityHid);
+    const disabled = isFieldInputDisabled(field, formConfiguration) || !isHidOrTempId(entityHid);
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldStringFieldSelector" />
@@ -62,7 +62,7 @@ function FieldStringFieldSelector(props: IFieldsInputWidgetProps<string, IFieldS
             error={!!(errorShow && error)}
             helperText={
                 errorShow && error ? t(error)
-                    : !isValidHid(entityHid) ? t("Select an entity first")
+                    : !isHidOrTempId(entityHid) ? t("Select an entity first")
                         : field.description ? t(field.description) : ""
             }
             margin="normal"

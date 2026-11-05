@@ -1,4 +1,5 @@
 import type { IFieldMigrationDecision } from "herp-types";
+import { isHidOfType } from "herp-types";
 import LabelService from "../system/labels/LabelService.js";
 import type { IEntity, IEntityPopulated } from "../system/entities/Entity.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
@@ -131,7 +132,7 @@ class EntityResolver {
 
     public async getEntityByBundleByName(bundle: string, name: string, user: User): Promise<Partial<IEntityPopulated>> {
         const entityFilterSchema = FilterService.getInstance().getFilterSchema(new EntitySchema());
-        const bundleHid = bundle.startsWith("Bundle.") ? bundle.toString() : BundleService.getInstance().getBundleByName(bundle)._hid.toString();
+        const bundleHid = isHidOfType(bundle, "Bundle") ? bundle.toString() : BundleService.getInstance().getBundleByName(bundle)._hid.toString();
         const filter = entityFilterSchema.build({fields: { name: {$eq: name}, bundle: {$eq: bundleHid}}});
         const data = EntityService.getInstance().getEntities({filter});
 

@@ -25,7 +25,7 @@ permissions:
     type: allow
     schema: Content__system__users
     actions: [read]
-  # C4 articleNotesOneTime sync: BARTIN notes are created as comments through
+  # The articleNotesOneTime sync creates BARTIN notes as comments through
   # the generic content POST (system__comments is a regular content entity).
   # Takes effect only after the app installation is updated in herp.
   - label: Comments

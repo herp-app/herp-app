@@ -150,8 +150,8 @@ export async function validateAppMigrations(
 
     for (const migration of migrations) {
         // The system bundle is the core's own configuration and data (users, api keys, meta). No
-        // app delivery has business there — shared bundles like masterdata stay open, a full
-        // ownership model per bundle is a later step, but this line is unambiguous today.
+        // app delivery has business there. Shared bundles like masterdata stay open. There is no
+        // full ownership model per bundle yet, but the rule for the system bundle is already clear.
         if (String(migration.bundle) === 'system') {
             problems.push(`${migration.label} (${migration.version}): an app migration may not target the system bundle`);
         }

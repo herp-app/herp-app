@@ -7,6 +7,7 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import type { IFieldNumber as IFieldNumberBase, IFieldNumberOptions } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import { resolve as resolveExpression, hasExpressions, parse } from "herp-expressions";
@@ -50,7 +51,7 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
         })
         .id('FieldNumber');
 
-    static schema = new SchemaStarter("Field__" + FieldNumber.fieldType, FieldNumber.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldNumber.fieldType), FieldNumber.schemaRaw);
 
     /**
      * Creates an instance of FieldNumber.
@@ -105,6 +106,11 @@ export default class FieldNumber extends Field implements IFieldWithPreparation 
         const resolved = resolveExpression(format, ctx);
         const num = Number(resolved as string | number);
         return Number.isFinite(num) ? num : 1;
+    }
+
+    /** A counter default (`{{index(name)}}`) draws a number; a literal default is a plain default. */
+    public get generatesValue(): boolean {
+        return this._counterNames().length > 0;
     }
 
     /**

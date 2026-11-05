@@ -2,6 +2,7 @@ import type { IValues } from '../fields/BaseCollection.js';
 import type { IRole } from './Role.js';
 import type { IUser } from './User.js';
 import type { IPairingStatus } from 'herp-types';
+import { isHidHex, toHid, typeMemberOf } from 'herp-types';
 import MongoAdapter from '../../adapters/MongoAdapter.js';
 import ContentSchema from '../content/ContentSchema.js';
 import ContentService from '../content/ContentService.js';
@@ -18,7 +19,6 @@ import crypto from 'crypto';
 import EventLogService from "../eventLogs/EventLogService.js";
 import NotFoundError from "../systemLogMessages/NotFoundError.js";
 import { hidOf } from "../utils/helper.js";
-import HerpId from "../utils/idProvider/IdProvider.js";
 import Resolver from "../resolver/Resolver.js";
 import { apiKeySecretOf } from "../secrets/apiKeySecrets.js";
 
@@ -33,6 +33,15 @@ import { apiKeySecretOf } from "../secrets/apiKeySecrets.js";
 
 const userCollectionName = 'system__users';
 const rolesCollectionName = 'system__roles';
+
+/**
+ * The Mongo collection of a content schema. It is the content type without its `Content` family,
+ * such as `system__userApiKeys`. A content schema name always has that family. The fallback only
+ * keeps the result a string.
+ */
+function collectionOf(schema: ContentSchema): string {
+    return typeMemberOf(schema.name) ?? schema.name;
+}
 
 /** How a session came about, signed into its tokens as the claim `src`. `pair`: a phone that
  *  exchanged a pairing token (see DeviceSessionResolver.pair). Absent on a password login. */
@@ -215,7 +224,7 @@ class UserService {
     public async revokeAppUserAccess(email: string): Promise<number> {
         const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
         const users: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
-        const apiKeysCollection = this._userApiKeysSchema.name.replace("Content__", "");
+        const apiKeysCollection = collectionOf(this._userApiKeysSchema);
 
         // "Not there any more" is done; every OTHER failure must propagate, because a key whose
         // deletion silently failed would stay a working credential.
@@ -554,7 +563,7 @@ class UserService {
         await ContentService.getInstance().create(device);
         
         // Remove all expired logins and deleted ones
-        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {deleted: {$eq: true}}} ));
+        await MongoAdapter.getInstance().deleteDocumentHard(collectionOf(this._userDevicesSchema), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {deleted: {$eq: true}}} ));
         
         return {accessToken, refreshToken, refreshExpiresAt};
     }
@@ -609,7 +618,7 @@ class UserService {
         const availableToken = await MongoAdapter
             .getInstance()
             .findDocuments(
-                this._userDevicesSchema.name.replace("Content__", ""),
+                collectionOf(this._userDevicesSchema),
                 this._userDevicesSchema,
                 {
                     filter: userFilter,
@@ -634,7 +643,7 @@ class UserService {
     public async refreshAccessToken(refreshToken: string): Promise<{accessToken: string, refreshToken: string, user: User} | undefined> {
         // remove expired tokens — best effort: housekeeping must not fail the refresh itself
         try {
-            await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {expires: {$lt: new Date()}}} ));
+            await MongoAdapter.getInstance().deleteDocumentHard(collectionOf(this._userDevicesSchema), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {expires: {$lt: new Date()}}} ));
         } catch {
             // the next refresh tries again
         }
@@ -683,7 +692,7 @@ class UserService {
 
         await MongoAdapter
             .getInstance()
-            .deleteDocumentHardById(this._userDevicesSchema.name.replace("Content__", ""), verified.deviceHid);
+            .deleteDocumentHardById(collectionOf(this._userDevicesSchema), verified.deviceHid);
         return true;
     }
 
@@ -696,7 +705,7 @@ class UserService {
         const apiKey = await MongoAdapter
             .getInstance()
             .findDocumentById(
-                this._userApiKeysSchema.name.replace("Content__", ""), 
+                collectionOf(this._userApiKeysSchema), 
                 keyId,
                 null,
                 {
@@ -741,7 +750,7 @@ class UserService {
         try {
             apiKey = await MongoAdapter
                 .getInstance()
-                .findDocumentById(this._userApiKeysSchema.name.replace("Content__", ""), keyId);
+                .findDocumentById(collectionOf(this._userApiKeysSchema), keyId);
         } catch {
             return undefined;
         }
@@ -750,7 +759,7 @@ class UserService {
         }
         // Stored, the owner reference is the user's ObjectId; only a populated one names its hid.
         const owner = String(apiKey.createdBy ?? "");
-        const ownerHid = hidOf(apiKey.createdBy) || (/^[0-9a-f]{24}$/.test(owner) ? new HerpId(this._userSchema.name, owner).toString() : "");
+        const ownerHid = hidOf(apiKey.createdBy) || (isHidHex(owner) ? toHid(this._userSchema.name, owner) : "");
         return { ownerHid, cloudAccess: apiKey.cloudAccess === true };
     }
 }

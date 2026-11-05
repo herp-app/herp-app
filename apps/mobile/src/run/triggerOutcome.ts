@@ -1,8 +1,8 @@
 import type { RunSource } from "./runStart";
 
 /**
- * @file What a run start's `POST /workflows/<hid>/trigger` answered (plan §5 "Trigger response",
- * follow-ups §3), and its status-strip text. The server answers 403 for a caller without the
+ * @file What a run start's `POST /workflows/<hid>/trigger` answered, and its status-strip text.
+ * The server answers 403 for a caller without the
  * execute permission (checked before the payload), 400 for a scan payload its schema refuses, 404
  * for an unknown workflow or trigger key and 409 for a disabled workflow. A scanned code gets its
  * own wording (the code is what the user holds); a card keeps the server message for 400/404.

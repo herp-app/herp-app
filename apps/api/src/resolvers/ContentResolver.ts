@@ -7,14 +7,14 @@ import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { Populate } from "../system/schemas/Population.js";
 import ContentService from "../system/content/ContentService.js";
-import { composeEffectiveSchema, parseContentHid } from "herp-types";
+import { CONTENT_TYPE_ROOT, composeEffectiveSchema, contentTypeOf, isHidOfType, joinType, parseContentHid } from "herp-types";
 import type { IDynamicSchemaSource, IRecordCapabilities, ISchema as ISchemaBase } from "herp-types";
 import { toRuntimeSchemaDefinition } from "../system/fields/fields/runtimeSchemaDefinition.js";
 import SchemaCache from "../system/schemas/SchemaCache.js";
 import DynamicFilterSchemaService from "../system/filters/DynamicFilterSchemaService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
-import { allOf, getHid } from "../system/utils/helper.js";
+import { allOf, getHid, hidIdPart } from "../system/utils/helper.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import type PermissionChecker from "../system/permissions/PermissionChecker.js";
 import { subjectOf } from "../system/permissions/PermissionChecker.js";
@@ -152,18 +152,12 @@ function attributedActor(written: Record<string, unknown>, user: User): string {
 function pickReplayedAuditFields(payload: Record<string, unknown>, stored: Record<string, unknown>): Record<string, unknown> {
     // A reference arrives in many shapes (hid string, HerpId, ReferenceValue,
     // bare ObjectId, populated record) — compare the ID part only.
-    const idOf = (value: unknown): string => {
-        const raw = value !== null && typeof value === "object" && "_hid" in (value as Record<string, unknown>)
-            ? String((value as Record<string, unknown>)._hid)
-            : String(value);
-        return raw.includes(".") ? raw.slice(raw.lastIndexOf(".") + 1) : raw;
-    };
     const replayed: Record<string, unknown> = {};
     for (const key of ["createdBy", "updatedBy"]) {
         const value = payload[key];
         if (value === undefined || value === null) continue;
         const current = stored[key];
-        const same = current !== undefined && current !== null && idOf(value) === idOf(current);
+        const same = current !== undefined && current !== null && hidIdPart(value) === hidIdPart(current);
         if (!same) replayed[key] = value;
     }
     for (const key of ["createdAt", "updatedAt"]) {
@@ -278,7 +272,7 @@ class ContentResolver {
             // @todo resolve entity and bundle to put label into the string instead of machine name.
             label: `Permissions for {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`,
             type: "allow",
-            schema: `Content__${bundle.name}__${schema.entity}`,
+            schema: contentTypeOf(bundle.name, schema.entity),
             // `bulkOperations` gates editing MANY entries at once (on top of `update`).
             actions: CONTENT_ACTIONS,
         });
@@ -290,7 +284,7 @@ class ContentResolver {
         permissionService.register(PermissionService.getInstance().createPermission({
             label: `Permissions for all content of bundle {{t(${bundle.name}}}`,
             type: "allow",
-            schema: `Content__${bundle.name}`,
+            schema: joinType(CONTENT_TYPE_ROOT, bundle.name),
             actions: CONTENT_ACTIONS,
         }));
 
@@ -299,7 +293,7 @@ class ContentResolver {
                 // @todo resolve entity and bundle to put label into the string instead of machine name.
                 label: `Permissions for the Field {{t(${field.label})}} {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`,
                 type: "allow",
-                schema: `Content__${bundle.name}__${schema.entity}`,
+                schema: contentTypeOf(bundle.name, schema.entity),
                 fields: path,
                 actions: ["all", "read", "update", "create", "delete"]
             });
@@ -309,7 +303,7 @@ class ContentResolver {
     }
 
     private _getBundleName(bundle: string) {
-        return  bundle.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundle).name : bundle;
+        return  isHidOfType(bundle, "Bundle") ? BundleService.getInstance().getBundleById(bundle).name : bundle;
     }
 
     /**
@@ -429,7 +423,7 @@ class ContentResolver {
         // Before anything runs the filter (the search engine included): which rows match a
         // condition, or how they are ordered, would reveal the values the caller cannot read.
         const unqueryable = unqueryablePaths(reader.rule, reader.viewer, schemaWithUser);
-        assertQueryableFilter(args.filter?.fields, unqueryable, `Content__${bundleName}__${entity}`);
+        assertQueryableFilter(args.filter?.fields, unqueryable, contentTypeOf(bundleName, entity));
 
         // Inject tenant filter for tenant-scoped entities. The tenants entity itself
         // has no `tenant` field (avoids self-cycles) and must be queryable across all tenants.
@@ -589,7 +583,7 @@ class ContentResolver {
         return PermissionService.getInstance().createPermission({
             label: `Read Content {{t(${entity}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["read"],
         });
     }
@@ -600,7 +594,7 @@ class ContentResolver {
         return PermissionService.getInstance().createPermission({
             label: `Bulk ${action} on {{t(${entity}}} of bundle {{t(${bundleName}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: [action === "delete" ? "delete" : "update", "bulkOperations"],
         });
     }
@@ -627,7 +621,7 @@ class ContentResolver {
         const permissionUpdate = PermissionService.getInstance().createPermission({
             label: `Update Content {{t(${entity}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["update"]
         });
         const updateChecker = PermissionService.getInstance().permission(permissionUpdate, roles, subject);
@@ -674,7 +668,7 @@ class ContentResolver {
         service.assertRequest(request);
 
         // Only entries of THIS type — a foreign hid would address the wrong collection.
-        const expectedPrefix = `Content__${bundleName}__${entity}.`;
+        const expectedPrefix = `${contentTypeOf(bundleName, entity)}.`;
         for (const hid of request.hids) {
             if (typeof hid !== "string" || !hid.startsWith(expectedPrefix)) {
                 throw new SystemLogMessageError({ message: `The entry ${String(hid)} does not belong to ${bundleName}/${entity}`, category: "validation" });
@@ -691,7 +685,7 @@ class ContentResolver {
             const writePermission = PermissionService.getInstance().createPermission({
                 label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
                 type: "allow",
-                schema: `Content__${bundleName}__${entity}`,
+                schema: contentTypeOf(bundleName, entity),
                 actions: [action === "delete" ? "delete" : "update"],
             });
             return service.dryRun({
@@ -809,7 +803,7 @@ class ContentResolver {
             const tenantAddition = (args.tenant && tenantScoped) ? { tenant: { $eq: args.tenant } } : {};
             // Same as a list read: no condition on a value the viewer cannot read of this type.
             const unqueryable = this._unqueryablePaths(bundle, bundle, entity, viewer);
-            assertQueryableFilter(args.filter?.fields, unqueryable, `Content__${bundle}__${entity}`);
+            assertQueryableFilter(args.filter?.fields, unqueryable, contentTypeOf(bundle, entity));
             blocked.push(...unqueryable);
             const filter = {
                 // The role's read filter and, on owner-scoped guarded entities, only the viewer's
@@ -877,7 +871,7 @@ class ContentResolver {
                 continue;
             }
             const bundleId = String(entity.bundle);
-            const bundle = bundleId.startsWith("Bundle.")
+            const bundle = isHidOfType(bundleId, "Bundle")
                 ? BundleService.getInstance().getBundleById(bundleId)?.name
                 : bundleId;
             if (bundle) {
@@ -912,7 +906,7 @@ class ContentResolver {
         const permissionRead = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["read"]
         });
 
@@ -993,7 +987,7 @@ class ContentResolver {
             PermissionService.getInstance().createPermission({
                 label: `Content ${action}`,
                 type: "allow",
-                schema: `Content__${bundleName}__${entity}`,
+                schema: contentTypeOf(bundleName, entity),
                 actions: [action],
             }),
             roles,
@@ -1039,7 +1033,7 @@ class ContentResolver {
         const permissionCreate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["create"]
         });
 
@@ -1192,7 +1186,7 @@ class ContentResolver {
         const permissionUpdate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["update"]
         });
 
@@ -1313,7 +1307,7 @@ class ContentResolver {
         const permissionDelete = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
             type: "allow",
-            schema: `Content__${bundleName}__${entity}`,
+            schema: contentTypeOf(bundleName, entity),
             actions: ["delete"]
         });
 
@@ -1368,7 +1362,7 @@ class ContentResolver {
         const permissionRead = PermissionService.getInstance().createPermission({
             label: `Permission to read content filter schema`,
             type: "allow",
-            schema: `Content__${bundle}__${entity}`,
+            schema: contentTypeOf(bundle, entity),
             actions: ["read"]
         });
         PermissionService.getInstance().checkPermission(permissionRead, roles, viewer);

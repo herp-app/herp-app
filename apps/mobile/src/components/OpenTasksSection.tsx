@@ -16,7 +16,7 @@ export interface IOpenTasksSectionProps {
     onOpen: (task: IWorkflowTaskWire) => void;
 }
 
-/** "Open tasks" on home (plan §4), shown only while there are any. */
+/** "Open tasks" on home, shown only while there are any. */
 export function OpenTasksSection({ tasks, blocked, onOpen }: IOpenTasksSectionProps) {
     if (tasks.length === 0) return null;
     return (

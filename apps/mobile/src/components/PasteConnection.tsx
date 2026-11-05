@@ -7,8 +7,8 @@ import { colors, font, radius, spacing } from "../theme/theme";
 import { Button } from "./Button";
 
 /**
- * @file Paste a connection string instead of scanning it (follow-ups plan §6; allowed in release
- * builds): a text field and a Connect button. The text is parsed with the same rules as a scanned
+ * @file Paste a connection string instead of scanning it. Release builds allow this too. It shows
+ * a text field and a Connect button. The text is parsed with the same rules as a scanned
  * code (`parsePastedConnection`); a valid one goes to `onTarget`, anything else shows a hint.
  */
 

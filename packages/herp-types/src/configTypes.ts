@@ -3,8 +3,8 @@
  * document is filed, the REST path it is fetched from by hid, whether migrations write it, whether
  * the Resolver links it, how a bundle capture treats it and what the web refetches when it changes.
  * The config-migration part of `MigrationAction` is derived from it. The table states today's
- * behaviour; a row changes only together with the code it describes (config type registry,
- * notes/BC_CONSISTENCY_PLAN.md).
+ * behaviour. Change a row only together with the code it describes, the config type registry in
+ * `apps/api/src/system/configTypes/`.
  */
 
 
@@ -58,8 +58,8 @@ export const CONFIG_TYPES = [
     { type: 'menu', prefix: 'Menu', folder: { bundle: 'menus' }, restPath: '/menus', migration: true, linkable: true, capture: { order: 80 }, liveRefresh: [] },
     { type: 'persona', prefix: 'Persona', folder: { bundle: 'personas' }, restPath: '/personas', migration: true, linkable: true, capture: { order: 90 }, liveRefresh: ['/personas'] },
     { type: 'layout', prefix: 'Layout', folder: { bundle: 'layouts' }, restPath: '/layouts', migration: true, linkable: true, capture: { order: 20 }, liveRefresh: ['/layouts'] },
-    // Filed with the layouts; its own config event refetches nothing — the web looks an event's source
-    // up by its exact type, not as a prefix of `layout`, and this row lists no collection (G13).
+    // Filed with the layouts. Its own config event refetches nothing. The web looks up an event's
+    // source by its exact type, not as a prefix of `layout`, and this row lists no collection.
     { type: 'layoutEmbedded', prefix: 'LayoutEmbedded', folder: { bundle: 'layouts' }, restPath: '/layouts/embedded', migration: true, linkable: true, capture: { order: 30 }, liveRefresh: [] },
     { type: 'form', prefix: 'Form', folder: { bundle: 'forms' }, restPath: '/forms', migration: true, linkable: true, capture: { order: 50 }, liveRefresh: ['/forms'] },
     { type: 'view', prefix: 'View', folder: { bundle: 'views' }, restPath: '/views', migration: true, linkable: true, capture: { order: 40 }, liveRefresh: ['/views'] },
@@ -68,8 +68,8 @@ export const CONFIG_TYPES = [
     { type: 'assetType', prefix: 'AssetType', folder: { bundle: 'assetTypes' }, restPath: '/asset-types', migration: true, linkable: true, capture: { order: 110 }, liveRefresh: [] },
     { type: 'fieldWidgetType', prefix: 'FieldWidgetType', folder: { bundle: 'fieldWidgetTypes' }, restPath: '/fieldWidgets/types', migration: true, linkable: true, capture: { order: 10 }, liveRefresh: [] },
     { type: 'fieldWidget', prefix: 'FieldWidget', folder: { bundle: 'fieldWidgets' }, restPath: '/fieldWidgets', migration: true, linkable: true, capture: { order: 100 }, liveRefresh: [] },
-    // Resolvable by server code only (Q1, G8): never populated into a form, display, layout or menu
-    // output — the web reads a timeline through TimelineResolver and its target-entity gate.
+    // Resolvable by server code only. It is never populated into a form, display, layout or menu
+    // output. The web reads a timeline through TimelineResolver and its target-entity gate.
     { type: 'timeline', prefix: 'Timeline', folder: { bundle: 'timelines' }, restPath: '/timelines', migration: true, linkable: 'server', capture: { order: 120 }, liveRefresh: [] },
     { type: 'workflow', prefix: 'Workflow', folder: { bundle: 'workflows' }, restPath: '/workflows', migration: true, linkable: true, capture: { order: 130 }, liveRefresh: [] },
     // translation.<bundle>.<language>.yml at the bundle root, served by language.
@@ -77,19 +77,19 @@ export const CONFIG_TYPES = [
     // The app registration: written by AppService, a capture never ships it. An app's install,
     // update or re-registration delivers its widget types anew.
     { type: 'app', prefix: 'App', folder: { root: 'system/apps' }, restPath: '/apps', migration: false, linkable: true, capture: 'never', liveRefresh: ['/fieldWidgets/types'] },
-    // Where this installation runs an app, filed beside its registration under the app's bundle and
-    // written by AppService alone (B8a): its hid is derived from the app's, resolvable by server code
-    // only, never shipped by a capture nor by an app (G10, G18 closed).
+    // Where this installation runs an app. Filed beside its registration under the app's bundle and
+    // written only by AppService. Its hid is derived from the app's hid. Only server code resolves
+    // it, and neither a capture nor an app ever ships it.
     { type: 'appInstance', prefix: 'AppInstance', folder: { root: 'system/apps' }, migration: false, linkable: 'server', capture: 'never', liveRefresh: [] },
     // The admin's values for an app's settings, filed beside its registration under the app's bundle
     // and written by AppSettingsService alone: its hid is derived from the app's, resolvable by
     // server code only, never shipped by a capture nor by an app.
     { type: 'appSettings', prefix: 'AppSettings', folder: { root: 'system/apps' }, migration: false, linkable: 'server', capture: 'never', liveRefresh: [] },
-    // Hand-edited; seeds without a hid get a new one every boot (G5).
+    // Edited by hand. A seed without a hid gets a new hid on every boot.
     { type: 'list', prefix: 'List', folder: { bundle: 'lists' }, migration: false, linkable: false, capture: 'unmapped', liveRefresh: [] },
-    // A migration type since Q3 (2026-10-27, gap G6): ensureCounter / removeCounter, captured right
-    // after workflow, shippable by apps. CounterService reads the definitions per call; a counter is
-    // addressed by its name (`{{index(name)}}`), never by its hid.
+    // Written by migrations (ensureCounter / removeCounter). A capture emits it right after the
+    // workflows, and apps can ship it. CounterService reads the definitions on each call. A counter
+    // is addressed by its name (`{{index(name)}}`), never by its hid.
     { type: 'counter', prefix: 'Counter', folder: { bundle: 'counters' }, migration: true, linkable: false, capture: { order: 135 }, liveRefresh: [] },
 ] as const satisfies ReadonlyArray<IConfigTypeInfo>;
 

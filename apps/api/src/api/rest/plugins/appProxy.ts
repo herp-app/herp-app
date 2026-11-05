@@ -7,6 +7,12 @@ import FastifyProxy from '@fastify/http-proxy';
 import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
 import { APP_CALLER_HEADER, appSafeName } from "herp-types/utils";
 
+/**
+ * @file The proxy from `/apps/<app>/ui/*` and `/apps/<app>/api/*` to an installed app. It looks
+ * the app up per request, keeps the user's core credentials from the app, and refuses what must
+ * not reach the app through it (see proxyRefusal).
+ */
+
 // using declaration merging, add your plugin props to the appropriate fastify interfaces
 declare module 'fastify' {
     interface FastifyRequest {
@@ -19,6 +25,8 @@ export interface AppUpstream {
     name: string;
     host?: string;
     port?: number | string;
+    /** The task and node paths the app registered. The core calls them on the app's port, never through the proxy. */
+    corePaths?: string[];
 }
 
 /** Where the proxy looks an app up — the app service, or a fake in a spec. */
@@ -82,11 +90,70 @@ function upstreamOf(app: AppUpstream): string {
     return `http://${app.host}:${app.port}`;
 }
 
+/**
+ * What the app SDK serves the core on an app's port: the installation handover (it takes and
+ * hands out the app's credentials), parked files, node calls and the app's own api. These routes
+ * do not authenticate, because only the core's network reaches the port.
+ */
+const SDK_CORE_PATHS = ["/api", "/install", "/files", "/nodes"];
+
+/**
+ * The path the app receives, the way it reads it: dot segments resolved (as the upstream URL
+ * resolves them), percent escapes decoded once (as the app's router does), repeated slashes
+ * collapsed. Undefined when it cannot be read, so the caller refuses it.
+ */
+function upstreamPath(rest: string): string | undefined {
+    try {
+        // Appended to an origin, as the upstream URL is: a leading `//` stays a path.
+        const decoded = decodeURIComponent(new URL(`http://app${rest}`).pathname);
+        // Resolved again: an escaped slash or dot reads as one once decoded.
+        return new URL(`http://app${decoded.replace(/\/{2,}/g, "/")}`).pathname.replace(/\/{2,}/g, "/").toLowerCase();
+    } catch {
+        return undefined;
+    }
+}
+
+function isUnder(path: string, prefix: string): boolean {
+    const base = prefix.toLowerCase().replace(/\/+$/, "");
+    return path === base || path.startsWith(`${base}/`);
+}
+
+/**
+ * Why a request must not pass the proxy, or undefined when it may.
+ *
+ * The ui kind serves an app's pages and widget bundles to a logged-in browser. It only reads
+ * (GET and HEAD; a websocket upgrade is a GET), and it never reaches what the app serves the
+ * core: the SDK routes and the task and node paths the app registered. Through it, a user could
+ * otherwise hand an app new core credentials or start a node. The api kind stays under the app's
+ * `/api`, so a `..` cannot leave it.
+ */
+export function proxyRefusal(kind: "ui" | "api", method: string, url: string, app: AppUpstream): { status: number; message: string } | undefined {
+    const match = url.split("?")[0].match(/^\/apps\/[^/]+\/(?:ui|api)(\/.*)?$/);
+    const path = match ? upstreamPath(`${kind === "api" ? "/api" : ""}${match[1] ?? "/"}`) : undefined;
+    if (path === undefined) {
+        return { status: 400, message: "The path cannot be read." };
+    }
+    if (kind === "api") {
+        return isUnder(path, "/api") ? undefined : { status: 404, message: "Not found." };
+    }
+    if (method !== "GET" && method !== "HEAD") {
+        return { status: 405, message: `The app ui only answers GET and HEAD, not ${method}.` };
+    }
+    const blocked = [...SDK_CORE_PATHS, ...(app.corePaths ?? [])];
+    return blocked.some((prefix) => isUnder(path, prefix)) ? { status: 404, message: "Not found." } : undefined;
+}
+
 /** The apps as the service holds them NOW — an app installed after boot is in the list. */
 function lookupInAppService(): AppLookup {
     return (safeName) => {
         const app = AppService.getInstance().getApps().data.find((entry) => appSafeName(entry.name) === safeName);
-        return app ? { name: app.name, host: app.host, port: app.port } : undefined;
+        if (!app) {
+            return undefined;
+        }
+        const corePaths = (app.endpoints ?? [])
+            .flatMap((endpoint) => [endpoint.task?.path, endpoint.node?.path])
+            .filter((path): path is string => typeof path === "string" && path.length > 0);
+        return { name: app.name, host: app.host, port: app.port, corePaths };
     };
 }
 
@@ -125,6 +192,11 @@ export function pluginServiceProxy(fastify: FastifyInstance, lookup: AppLookup =
                 const app = lookup(safeName);
                 if (!app) {
                     reply.status(404).send({ message: `No app "${safeName}" is installed.` });
+                    return;
+                }
+                const refusal = proxyRefusal(kind, request.method, request.url, app);
+                if (refusal) {
+                    reply.status(refusal.status).send({ message: refusal.message });
                     return;
                 }
                 if (!app.host || !app.port) {

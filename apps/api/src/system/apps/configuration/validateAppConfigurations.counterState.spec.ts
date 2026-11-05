@@ -17,13 +17,14 @@ import { reapplyConfiguration } from '../install/reapplyConfiguration.js';
 import { validateAppConfigurations } from './validateAppConfigurations.js';
 
 /**
- * @file Integration of the state-aware counter check (BQ3b) with the real CounterService over an
- * in-memory Mongo and a configuration tree on disk: a counter drawn without any definition makes an
- * app delivering that name fail before anything is written (drift repair as the caller — nothing
- * applied, the tree and the counter's state untouched); once the delivering bundle defines the name
- * in the installation the same delivery is accepted and applied; a soft-deleted definition of the
- * delivering bundle defines nothing (refused the same way, its file untouched); a number drawn for a
- * record of another tenant counts too, the state holding no tenant (counters are global).
+ * @file Integration of the state-aware counter check with the real CounterService, over an
+ * in-memory Mongo and a configuration tree on disk. A counter drawn without any definition makes an
+ * app that delivers that name fail before anything is written. The caller here is drift repair.
+ * Nothing is applied, and the tree and the counter's state stay untouched. Once the delivering
+ * bundle defines the name in the installation, the same delivery is accepted and applied. A
+ * soft-deleted definition of the delivering bundle defines nothing. It is refused the same way, and
+ * its file stays untouched. A number drawn for a record of another tenant counts too, because the
+ * state holds no tenant. Counters are global.
  */
 
 type Delivered = NonNullable<IAppInstallationData['configurations']>[number];
@@ -38,7 +39,7 @@ function counter(name: string): Delivered {
     return { _hid: COUNTER_HID, type: 'counter', bundle: BUNDLE_HID, name, label: name, period: 'year', start: 1000 };
 }
 
-describe('validateAppConfigurations — a counter that holds numbers without a definition (BQ3b, real counter state)', () => {
+describe('validateAppConfigurations — a counter that holds numbers without a definition (real counter state)', () => {
     const test = new TestSetup();
     const counters = CounterService.getInstance();
     const state = (name: string) => MongoAdapter.getInstance().getNativeDb()

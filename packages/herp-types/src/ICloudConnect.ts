@@ -6,7 +6,7 @@ import type { CloudErrorCode, CloudInstanceId, CloudSocketNoticeCode, ICloudFeat
  *
  * The wire protocol between a core and the cloud lives in the `herp-types/cloud` subpath; this file
  * only borrows its types, through a type-only import, so the root barrel gains no runtime value from
- * it. Paying customers are `account`s (plan §2). All dates are ISO 8601 strings.
+ * it. Paying customers are `account`s. All dates are ISO 8601 strings.
  */
 
 /**

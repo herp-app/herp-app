@@ -5,8 +5,9 @@ import { consoleError, consoleLog } from '../utils/helper.js';
 
 /**
  * @file Re-read the configuration files and rebuild every registry built from them, in bootstrap
- * order (LIFECYCLE_SLOTS, D8) — what an app installation and a hand edit of the yml tree call. Every
- * config type rebuilds through its descriptor's runtime, the content schemas through ContentService.
+ * order (LIFECYCLE_SLOTS). It runs after an app installation and after a hand edit of the yml tree.
+ * Every config type rebuilds through its descriptor's runtime, the content schemas through
+ * ContentService.
  */
 
 /**

@@ -2,7 +2,7 @@ import type { IValues } from '../BaseCollection.js';
 import type { FieldPath, IValidationOptions } from '../../schemas/ISchema.js';
 import type { IFieldReference as IFieldReferenceBase, Hid } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
-import { hidType } from 'herp-types';
+import { fieldTypeOf, hidType } from 'herp-types';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import { consoleError, isOfType } from '../../utils/helper.js';
@@ -113,7 +113,7 @@ export default class FieldReference extends Field {
         })
         .id('FieldReference');
 
-    static schema = new SchemaStarter("Field__" + FieldReference.fieldType, FieldReference.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldReference.fieldType), FieldReference.schemaRaw);
 
     /**
      * Creates an instance of FieldReference.

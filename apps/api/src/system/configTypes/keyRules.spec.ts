@@ -2,8 +2,8 @@ import HerpId from '../utils/idProvider/IdProvider.js';
 import { EMPTINESS, clearedShapeOf, designerParamOf, keyUpdateOf, writesOnCreate, type Emptiness, type IConfigKeyRule } from './keyRules.js';
 
 /**
- * @file The key rules of the config type registry: each Emptiness answers exactly what the former
- * writer it is named after tested, and the update / create predicates combine them as documented
+ * @file The key rules of the config type registry: each Emptiness calls exactly the shapes listed in
+ * EXPECTED empty, and the update / create predicates combine them as documented
  * (undefined is never written, `omit` never on create, a createDefault rule is not a create rule).
  * A designer param is sent as given, a hid reference as its string, and a list of hid references
  * (`reference: 'each'`) item by item, exactly as the hand-written form / display builders mapped
@@ -15,7 +15,7 @@ const SHAPES: Array<[string, unknown]> = [
     ['"v"', 'v'], ['7', 7], ['[]', []], ['[1]', [1]], ['{}', {}], ['{a}', { a: 1 }],
 ];
 
-/** Which shapes each Emptiness calls empty, transcribed from the former writers' own tests. */
+/** Which shapes each Emptiness calls empty, taken from the tests of the old per-type writers. */
 const EXPECTED: Record<Emptiness, Array<string>> = {
     falsy: ['undefined', 'null', '""', '0', 'false'],
     noKeys: ['undefined', 'null', '""', '0', 'false', 'true', '7', '[]', '{}'],
@@ -27,17 +27,17 @@ const EXPECTED: Record<Emptiness, Array<string>> = {
 
 describe('config key rules', () => {
 
-    it.each(Object.keys(EXPECTED) as Array<Emptiness>)('%s calls exactly the former writer\'s shapes empty', (emptiness) => {
+    it.each(Object.keys(EXPECTED) as Array<Emptiness>)('%s calls exactly these shapes empty', (emptiness) => {
         const empty = SHAPES.filter(([, value]) => EMPTINESS[emptiness](value)).map(([label]) => label);
         expect(empty).toEqual(EXPECTED[emptiness]);
     });
 
-    it('an update skips undefined, writes by default and deletes a cleared shape', () => {
+    it('an update skips undefined, writes by default and deletes a null or a cleared shape', () => {
         const plain: IConfigKeyRule = { key: 'k' };
         const cleared: IConfigKeyRule = { key: 'k', keepEmpty: 'nullOrEmptyString' };
         expect(keyUpdateOf(plain, {})).toBe('skip');
         expect(keyUpdateOf(plain, { k: undefined })).toBe('skip');
-        expect(keyUpdateOf(plain, { k: null })).toBe('write');
+        expect(keyUpdateOf(plain, { k: null })).toBe('delete');
         expect(keyUpdateOf({ key: 'k', keepEmpty: true }, { k: '' })).toBe('write');
         expect(keyUpdateOf(cleared, { k: '' })).toBe('delete');
         expect(keyUpdateOf(cleared, { k: 0 })).toBe('write');

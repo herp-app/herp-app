@@ -186,7 +186,7 @@ class JobStore {
                     updatedAt: new Date(),
                 },
                 // startedAt is cleared like in release(): suspended/waiting
-                // time is excluded from the timeout window (plan decision) —
+                // time is excluded from the timeout window —
                 // the next claim's $min starts a fresh active segment.
                 $unset: { claimedBy: "", claimHeartbeat: "", startedAt: "" },
             },

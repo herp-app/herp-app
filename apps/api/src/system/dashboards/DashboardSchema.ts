@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IDashboard } from "./Dashboard.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
@@ -5,6 +6,11 @@ import Schema from "../schemas/Schema.js";
 import Dashboard from "./Dashboard.js";
 import FieldService from "../fields/FieldService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+
+/**
+ * @file The schema of a dashboard configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 /**
  * Schema for the Dashboard BaseCollection. Mirrors `DisplaySchema` but
@@ -29,8 +35,8 @@ export default class DashboardSchema extends Schema {
     /**
      * Builds a Dashboard instance containing this schema and the given data.
      */
-    build(data: IDashboard, dataBeforeUpdate?: IValues): Dashboard {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IDashboard, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Dashboard {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Dashboard(fieldsValues.values as IDashboard, this);
     }
 }

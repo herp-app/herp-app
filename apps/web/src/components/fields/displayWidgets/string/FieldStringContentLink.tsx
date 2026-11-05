@@ -1,5 +1,5 @@
 import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { parseContentHid } from 'herp-types';
+import { hidType, parseContentType } from 'herp-types';
 import { Link } from '@mui/material';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { getLabel } from '../../../../utils/helper';
@@ -37,8 +37,9 @@ function FieldStringContentLink(props: IFieldsDisplayWidgetProps<string, IFieldS
     const labelMode = resolveDisplayLabel(widget, display);
     const hid = value ? String(value) : '';
 
-    // Parse the polymorphic hid prefix: `Content__<bundle>__<entity>.<oid>`.
-    const ref = hid.includes('.') ? parseContentHid(hid) : undefined;
+    // Parse the polymorphic hid prefix: `Content__<bundle>__<entity>.<oid>`. A value without an id
+    // part has no hid type, so it is no content hid.
+    const ref = parseContentType(hidType(hid));
     const isContent = ref !== undefined;
     const contentUrl = ref ? `/content/${ref.bundle}/${ref.entity}/${hid}` : undefined;
 

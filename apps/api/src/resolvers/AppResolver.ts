@@ -159,11 +159,11 @@ class AppResolver {
      * register a new app in the system with permission check
      *
      * @param {IApp} appConfiguration
-     * @param {User} user
+     * @param {User} signedBy the user whose api key signed the registration, if a valid one did
      * @memberof AppResolver
      */
-    public async registerApp(appConfiguration: IApp, user: User): Promise<Pick<IApp, '_hid' | 'type' | 'name' | 'bundle' | 'label' | 'version' | 'installed'>> {
-        const registeredApp = await AppService.getInstance().registerApp(appConfiguration);
+    public async registerApp(appConfiguration: IApp, signedBy?: User): Promise<Pick<IApp, '_hid' | 'type' | 'name' | 'bundle' | 'label' | 'version' | 'installed'>> {
+        const registeredApp = await AppService.getInstance().registerApp(appConfiguration, signedBy?.email);
         // The answer goes to whoever called — the route takes no credentials. So it says which
         // record the registration landed on, and nothing of what the core or the operator keep
         // there: no host, image or consent. (The SDK reads none of the answer.)

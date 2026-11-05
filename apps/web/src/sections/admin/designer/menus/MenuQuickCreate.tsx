@@ -298,17 +298,10 @@ export default function MenuQuickCreate({
         [open],
     );
     const groupedResources = useMemo(() => {
-        const bundleHidOf = (r: TargetResource): string => {
-            const b = r.bundle;
-            if (!b) return '';
-            if (typeof b === 'string') return b;
-            if (typeof b === 'object' && '_hid' in b) return String((b as { _hid: unknown })._hid);
-            return '';
-        };
         const labelOf = (r: TargetResource) => r.label || r.name || String(r._hid);
         const groups = new Map<string, TargetResource[]>();
         for (const r of resources) {
-            const key = bundleHidOf(r);
+            const key = getHid(r.bundle);
             const arr = groups.get(key) ?? [];
             arr.push(r);
             groups.set(key, arr);

@@ -13,13 +13,13 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
-import { legacyDisplayParams } from "../../../test/configTypes/legacyDescriptors.js";
+import { legacyDisplayParams } from "../../../test/configTypes/legacyDesignerParams.js";
 
 /**
  * @file Unit tests of DisplayService: loading, creating and updating displays, and the
  * `ensureDisplay` params of a create and an update, built through the registered Display
- * descriptor (ConfigTypeRegistry.toParams) — the object its former hand-written builder built
- * (legacyDisplayParams), its actions mapped item by item, key order included.
+ * descriptor (ConfigTypeRegistry.toParams). The params must equal legacyDisplayParams, with the
+ * actions mapped item by item and the key order included.
  */
 
 // @ts-ignore
@@ -191,7 +191,7 @@ describe("Display App Tests", () => {
         expect(displayService.getDisplays().data[0].label).toEqual("Super Display");
     });
 
-    it("a create and an update hand the migration the params the former builder built, key order included", async () => {
+    it("a create and an update send the migration the expected params, in the expected key order", async () => {
         const displayService = DisplayService.getInstance();
         await displayService.init();
         // The params of the one operation the last save handed MigrationService.

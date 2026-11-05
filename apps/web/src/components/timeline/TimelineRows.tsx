@@ -3,7 +3,7 @@ import { useMemo, useRef, useEffect } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { Box, Card, CardContent, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
 import useConfiguration from "../../utils/useConfiguration";
-import { getHid, isValidHid } from "../../utils/helper";
+import { getHid, isHidOrTempId } from "../../utils/helper";
 import Display from "../displays/Display";
 import FieldDisplay from "../fields/FieldDisplay";
 import { rendersDocument } from "../fields/displayWidgets";
@@ -12,6 +12,10 @@ import T from "../translation/Translation";
 import { timelineHighlightAtom } from "./timelineHighlight";
 import { parseChanges, changeKind, changeValueToString, compactChangeText, isDocumentValue, type ResolveChangeField } from "./fieldChanges";
 import { RailMarker, RelativeTime, UserAvatarById, UserNameById, actionIcon, actionVerb } from "./timelineShared";
+
+/**
+ * @file The rows of a timeline. A row shows a version change, a comment or a plug-in entry.
+ */
 
 /**
  * Renders one timeline entry, dispatched by source (version change / comment /
@@ -149,7 +153,7 @@ function CommentRow({ comment, ts, dateKey }: { comment: IComment; ts: string; d
  *  user/avatar is the Display's concern, not the rail. */
 function PluginRow({ source, values, ts, dateKey }: { source?: ITimelineSource; values: IValues; ts: string; dateKey?: string }) {
     const displayHid = source ? getHid(source.display) : "";
-    const { data: displayDoc } = useConfiguration<IDisplay>(isValidHid(displayHid) ? `/displays/${displayHid}` : undefined);
+    const { data: displayDoc } = useConfiguration<IDisplay>(isHidOrTempId(displayHid) ? `/displays/${displayHid}` : undefined);
     const actor = getHid((values as { createdBy?: unknown }).createdBy) || String((values as { createdBy?: unknown }).createdBy ?? "");
     return (
         <Stack direction="row" spacing={1} alignItems="flex-start">
@@ -158,7 +162,7 @@ function PluginRow({ source, values, ts, dateKey }: { source?: ITimelineSource; 
                 <CardContent sx={{ py: 1, "&:last-child": { pb: 1 } }}>
                     <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" sx={{ mb: 0.5 }}>
                         {source?.label && <Typography variant="body2" sx={{ fontWeight: 500 }}>{source.label}</Typography>}
-                        {isValidHid(actor) && <>
+                        {isHidOrTempId(actor) && <>
                             <Typography variant="body2" color="text.secondary"><T>by</T></Typography>
                             <UserAvatarById hid={actor} size={20} />
                             <UserNameById hid={actor} />

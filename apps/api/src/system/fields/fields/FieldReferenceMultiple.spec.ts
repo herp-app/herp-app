@@ -4,11 +4,18 @@ import TestSetup from '../../../../test/TestSetup.js';
 import Content from '../../content/Content.js';
 import ContentSchema from '../../content/ContentSchema.js';
 import ContentService from '../../content/ContentService.js';
-import HerpId, { generateNewId } from '../../utils/idProvider/IdProvider.js';
+import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import type { IValues } from '../BaseCollection.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldReferenceMultiple, { type IFieldReferenceMultiple } from './FieldReferenceMultiple.js';
 import Resolver from '../../resolver/Resolver.js';
+import { hidHex, hidType } from 'herp-types';
+
+/**
+ * @file Unit tests of FieldReferenceMultiple. They cover hid strings, hid objects and populated
+ * records as values, the allowed reference types, optional, default, protected and forbidden values,
+ * and the population of the referenced records.
+ */
 
 describe('FieldReferenceMultiple Tests', () => {
     const mockId = generateNewId('Entity');
@@ -247,8 +254,8 @@ describe('FieldReferenceMultiple Tests', () => {
         it("should take object format unpopulated", async () => {
             const field = new FieldReferenceMultiple(fieldConfigurationContent);
             const value = field.validate({validationMode: ValidationMode.create}, {
-                _objectId: new HerpId(task._hid as string).toHexString(),
-                _type: new HerpId(task._hid as string).getType(),
+                _objectId: hidHex(task._hid as string),
+                _type: hidType(task._hid as string),
             });
 
             expect(typeof value).toBe("string");
@@ -259,8 +266,8 @@ describe('FieldReferenceMultiple Tests', () => {
         it("should take object format populated", async () => {
             const field = new FieldReferenceMultiple(fieldConfigurationContent);
             const value = field.validate({validationMode: ValidationMode.create}, {
-                _objectId: new HerpId(task._hid as string).toHexString(),
-                _type: new HerpId(task._hid as string).getType(),
+                _objectId: hidHex(task._hid as string),
+                _type: hidType(task._hid as string),
                 _document: task,
             });
 

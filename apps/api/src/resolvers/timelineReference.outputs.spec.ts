@@ -7,7 +7,7 @@ import type { ITimeline } from '../system/timelines/Timeline.js';
 import TestSetup from '../../test/TestSetup.js';
 import ContentGenerator from '../../test/ContentGenerator.js';
 import ConfigurationGenerator from '../../test/ConfigurationGenerator.js';
-import { timelineDescriptor } from '../../test/configTypes/legacyDescriptors.js';
+import { timelineConfigType } from '../system/timelines/timeline.configType.js';
 import { resolutionProbe } from '../../test/configTypes/probeDescriptors.js';
 import ConfigTypeRegistry from '../system/configTypes/ConfigTypeRegistry.js';
 import { BUILT_IN_CONFIG_TYPES } from '../system/configTypes/builtInConfigTypes.js';
@@ -26,27 +26,28 @@ import LayoutResolver from './LayoutResolver.js';
 import MenuResolver from './MenuResolver.js';
 
 /**
- * @file Outputs that reference a timeline, before and after B3b (Timeline linkable "server", Q1,
- * design 4.1 and risk 3): a form and a display whose layout slot holds a timeline element, the
- * layout itself, a menu that opens that display, and a menu whose stored `action.link` names a
- * timeline (the schema refuses one; MenuResolver resolves a link of any prefix, design critique
- * C6) are rendered through their resolvers, beside every other built-in type, with Timeline
- * unregistered (HEAD), registered as B3a had it (not linkable) and as the built-in type now is. All
- * three render byte for byte the same, the `timelineReference` and the forged link a hid string, and
- * TimelineConfigService is never asked. A probe registering Timeline as linkable true, beside the
- * same other built-in types, proves the comparison sees a populated timeline: those outputs then
- * differ.
+ * @file Outputs that reference a timeline. Timeline is linkable "server", so only server code may
+ * resolve it, and no client output may carry a populated timeline. A form and a display whose
+ * layout slot holds a timeline element, the layout itself, a menu that opens that display, and a
+ * menu whose stored `action.link` names a timeline are rendered through their resolvers, beside
+ * every other built-in type. The menu schema refuses such a link, but MenuResolver resolves a link
+ * of any prefix. The outputs are rendered in three registry states. Timeline is not registered,
+ * registered as not linkable, or registered as the built-in type is now. All three render byte for
+ * byte the same. The `timelineReference` and the forged link stay a hid string, and
+ * TimelineConfigService is never asked. A probe registers Timeline as linkable true, beside the
+ * same other built-in types. Its outputs differ, which proves that the comparison sees a populated
+ * timeline.
  */
 
 /** The outputs of one registry state, serialised as a client receives them. */
 type Outputs = Record<'form' | 'display' | 'layout' | 'displayMenu' | 'linkMenu', string>;
 
-describe('outputs that reference a timeline (B3b)', () => {
+describe('outputs that reference a timeline', () => {
 
     const test = new TestSetup();
     const registry = ConfigTypeRegistry.getInstance();
     /** Every built-in type but Timeline, which each registry state restates. */
-    const others = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== timelineDescriptor);
+    const others = BUILT_IN_CONFIG_TYPES.filter((descriptor) => descriptor !== timelineConfigType);
 
     const usersEntity = () => SystemConfigurationService.getInstance().getHid('entity', 'system', 'users');
 
@@ -146,34 +147,34 @@ describe('outputs that reference a timeline (B3b)', () => {
     }
 
 
-    it('renders every output byte for byte as before: Timeline unregistered (HEAD), not linkable (B3a), "server" (B3b)', async () => {
-        const head = await renderWith(others);
-        const b3a = await renderWith([...others, resolutionProbe(timelineDescriptor, { linkable: false, cache: true })]);
-        const b3b = await renderWith();
+    it('renders every output byte for byte the same: Timeline not registered, not linkable, and "server"', async () => {
+        const unregistered = await renderWith(others);
+        const notLinkable = await renderWith([...others, resolutionProbe(timelineConfigType, { linkable: false, cache: true })]);
+        const builtIn = await renderWith();
 
         expect(registry.get('timeline')).toMatchObject({ linkable: 'server', cache: false });
-        expect(b3b.outputs).toEqual(head.outputs);
-        expect(b3b.outputs).toEqual(b3a.outputs);
-        expect([head.asked, b3a.asked, b3b.asked]).toEqual([0, 0, 0]);
+        expect(builtIn.outputs).toEqual(unregistered.outputs);
+        expect(builtIn.outputs).toEqual(notLinkable.outputs);
+        expect([unregistered.asked, notLinkable.asked, builtIn.asked]).toEqual([0, 0, 0]);
 
-        expect(timelineElementOf(b3b.outputs.form)).toBe(timelineHid);
-        expect(timelineElementOf(b3b.outputs.display)).toBe(timelineHid);
-        expect(JSON.parse(b3b.outputs.layout)).toMatchObject({ _hid: String(layout._hid), name: 'timeline_outputs_spec' });
-        expect(b3b.outputs.layout).not.toContain(timelineHid);
-        expect(JSON.parse(b3b.outputs.displayMenu)).toMatchObject({ action: { display: { _hid: String(display._hid) } } });
-        expect(JSON.parse(b3b.outputs.linkMenu)).toMatchObject({ action: { link: timelineHid } });
+        expect(timelineElementOf(builtIn.outputs.form)).toBe(timelineHid);
+        expect(timelineElementOf(builtIn.outputs.display)).toBe(timelineHid);
+        expect(JSON.parse(builtIn.outputs.layout)).toMatchObject({ _hid: String(layout._hid), name: 'timeline_outputs_spec' });
+        expect(builtIn.outputs.layout).not.toContain(timelineHid);
+        expect(JSON.parse(builtIn.outputs.displayMenu)).toMatchObject({ action: { display: { _hid: String(display._hid) } } });
+        expect(JSON.parse(builtIn.outputs.linkMenu)).toMatchObject({ action: { link: timelineHid } });
     });
 
     it('a timeline registered as linkable true would be populated into them: the comparison sees it', async () => {
-        const b3b = await renderWith();
-        const linkable = await renderWith([...others, resolutionProbe(timelineDescriptor, { linkable: true })]);
+        const builtIn = await renderWith();
+        const linkable = await renderWith([...others, resolutionProbe(timelineConfigType, { linkable: true })]);
 
         expect(linkable.asked).toBeGreaterThan(0);
         expect(timelineElementOf(linkable.outputs.form)).toMatchObject({ _hid: timelineHid, name: 'userFeed' });
         expect(timelineElementOf(linkable.outputs.display)).toMatchObject({ _hid: timelineHid, name: 'userFeed' });
         expect(JSON.parse(linkable.outputs.linkMenu)).toMatchObject({ action: { link: { _hid: timelineHid, name: 'userFeed' } } });
-        expect(linkable.outputs.form).not.toBe(b3b.outputs.form);
-        expect(linkable.outputs.display).not.toBe(b3b.outputs.display);
-        expect(linkable.outputs.linkMenu).not.toBe(b3b.outputs.linkMenu);
+        expect(linkable.outputs.form).not.toBe(builtIn.outputs.form);
+        expect(linkable.outputs.display).not.toBe(builtIn.outputs.display);
+        expect(linkable.outputs.linkMenu).not.toBe(builtIn.outputs.linkMenu);
     });
 });

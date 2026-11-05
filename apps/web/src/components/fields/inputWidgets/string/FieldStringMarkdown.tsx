@@ -29,17 +29,20 @@ import MentionTypeahead from '../../dataInputField/mention/MentionTypeahead';
 import { normalizeEditorMarkdown } from '../../../../utils/markdownText';
 import { isFieldInputDisabled } from '../../FieldUtils';
 
+/**
+ * @file Markdown input widget. It edits markdown in a WYSIWYG editor and
+ * inserts herp expression pills.
+ */
+
 interface IFieldStringMarkdownConfiguration extends IValues {}
 
 /**
  * Markdown input widget powered by MDXEditor (Lexical under the hood).
- * Replaces the legacy react-mde write/preview split with a WYSIWYG
- * editor.
+ * It is a WYSIWYG editor, with no separate write and preview views.
  *
- * Pill integration (`herpPillsPlugin`) is layered on top in a follow-up
- * phase. When that's wired, this widget will set `hasDataInput = true`
- * so the surrounding `Field` skips the `DataInputWrapper` (the
- * editor handles pill insertion natively).
+ * Pills come from `herpPillsPlugin` and its toolbar button. So the widget
+ * sets `hasDataInput = true`, and the surrounding `Field` skips the
+ * `DataInputWrapper`.
  */
 function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringMarkdownConfiguration>>) {
     const t = useT();

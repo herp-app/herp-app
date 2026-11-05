@@ -20,6 +20,11 @@ import type { ViewTypeKind } from './ViewTypeTilePreview';
 import { appendKanbanFieldsToEntity, buildKanbanFields } from './kanbanFieldFactory';
 
 /**
+ * @file Inner part of the view designer: the live preview of the view and the
+ * sidebar with its settings.
+ */
+
+/**
  * Two-pane View Designer. Left = live preview of the runtime `<View>`,
  * right = sidebar with viewType selector + block-settings switches +
  * actions + metadata drilldown.
@@ -230,8 +235,8 @@ export function ViewDesignerInner({
                     kanban: {
                         columns: columnsField,
                         weight: weightField,
-                        // cardDisplay + editForm are filled in via the
-                        // column drilldown (Phase 4). Cast through unknown
+                        // cardDisplay + editForm are set later in the
+                        // sidebar (KanbanBindingsEditor). Cast through unknown
                         // so the IView type doesn't reject the in-flight
                         // shape with the optional refs missing.
                     } as unknown as IView['viewType']['kanban'],
