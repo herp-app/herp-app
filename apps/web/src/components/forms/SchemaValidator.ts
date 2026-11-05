@@ -4,6 +4,10 @@ import { ObjectSchema } from "yup";
 import { getHid } from "../../utils/helper";
 import { FormValidationModes } from "herp-types";
 
+/**
+ * @file Builds the Yup validation of a form from its field schema, one rule set per field type.
+ */
+
 type FieldValidationOptions = {
     forceOptional?: boolean; 
     mode?: IFormState["formConfiguration"]["mode"];
@@ -81,6 +85,14 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         }
         
         return Yup.string().optional();
+    }
+
+    // A secret sends an operation object; a stored one comes back as its status, which keeps it.
+    if (field.fieldType === "secret") {
+        if (options?.mode && options.mode === FormValidationModes.edit) {
+            return Yup.mixed().optional();
+        }
+        schema = Yup.mixed();
     }
 
     if (field.fieldType === "password") {
