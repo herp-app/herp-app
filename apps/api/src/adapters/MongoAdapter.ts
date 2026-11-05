@@ -33,7 +33,8 @@ import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, 
  * and writes records on the main or the versions store. A referenceMultiple is stored as
  * `{ _objectId, _document, _type, _model }`; filter conditions, indexes and backwards lookups on it
  * (and on a list of them) address its `_objectId`, and a populate leaves one whose `_model` is no
- * registered model as its bare hid. Database failures that are the
+ * registered model as its bare hid. A backwards lookup joins live records only, never soft-deleted
+ * ones. Database failures that are the
  * client's leave it typed: a missing record as NotFoundError (404), a taken unique value as
  * UniqueViolationError (409), a conditional replace that lost a race as WriteConflictError (409).
  */
@@ -748,6 +749,10 @@ class MongoAdapter implements StorageAdapter {
                                 }] : [],
                                 {
                                     $match: {
+                                        // A soft-deleted record no longer references anything: it
+                                        // leaves the backwards list (and its count) like it leaves
+                                        // every list read. Records without the flag stay.
+                                        deleted: { $ne: true },
                                         $expr: {
                                             $and: [
                                                 backwardsField.multiple ? {$in: ["$$id", "$lookupField"]}

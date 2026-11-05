@@ -17,7 +17,8 @@ import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessag
  * (dangling targets and targets of an unregistered model included), the built-filter guard and filter conversion (empty `$in`,
  * conditions on a referenceMultiple and on lists of them), deterministic paging, the typed write
  * errors (unique violation, missing record), the versions store, the field indexes (on the
- * referenced id of a referenceMultiple and of lists of references) and backwards lookups.
+ * referenced id of a referenceMultiple and of lists of references) and backwards lookups, which
+ * leave soft-deleted records out.
  */
 
 let mongoServer: MongoMemoryServer;
@@ -823,6 +824,22 @@ describe('Mongo Adapter Tests', () => {
             expect(linkedBy("T2", "linkedBy")).toEqual(["B"]);
             expect(linkedBy("T1", "mainLinkOf")).toEqual(["A"]);
             expect(linkedBy("T2", "mainLinkOf")).toEqual([]);
+        });
+
+        it('leaves a soft-deleted record out of the backwards lists, on a list read and a single read alike', async () => {
+            const adapter = MongoAdapter.getInstance();
+            const gone = await adapter.createDocument(linksCollection, linksSchema.build({ title: "D", link: T1, links: [T1] }));
+            await adapter.deleteDocumentById(linksCollection, gone._hid as string);
+            const titlesOf = (entries: unknown) => ((entries ?? []) as Array<{ title: string }>).map((entry) => entry.title);
+
+            const targets = await adapter.findDocuments(targetsCollection, targetsSchema, { sort: { name: 1 } });
+            const listed = targets.find((target) => target.name === "T1");
+            expect(titlesOf(listed?.linkedBy)).toEqual(["A"]);
+            expect(titlesOf(listed?.mainLinkOf)).toEqual(["A"]);
+
+            const single = await adapter.findDocumentById(targetsCollection, T1, undefined, undefined, "main", targetsSchema);
+            expect(titlesOf(single.linkedBy)).toEqual(["A"]);
+            expect(titlesOf(single.mainLinkOf)).toEqual(["A"]);
         });
     });
 });
