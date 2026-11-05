@@ -10,6 +10,7 @@ import DataError from '../system/systemLogMessages/DataError.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import UniqueViolationError from '../system/systemLogMessages/UniqueViolationError.js';
 import MongoAdapter from './MongoAdapter.js';
+import { IndexChangeLog, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
 import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
 import { CONTENT_TYPE_ROOT, joinType, toHid } from 'herp-types';
 
@@ -17,7 +18,7 @@ import { CONTENT_TYPE_ROOT, joinType, toHid } from 'herp-types';
  * @file Tests of the MongoAdapter against an in-memory MongoDB: CRUD, population of references
  * (dangling targets included), the built-filter guard and filter conversion (empty `$in`),
  * deterministic paging, the typed write errors (unique violation, missing record), the versions
- * store and the field indexes.
+ * store, the field indexes and the reconcile of herp's own indexes.
  */
 
 let mongoServer: MongoMemoryServer;
@@ -662,6 +663,40 @@ describe('Mongo Adapter Tests', () => {
             expect(indexes.find((index) => index.key.code === 1)).toEqual(expect.objectContaining({ name: 'code_1' }));
             expect(log).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error', message: expect.stringContaining('herp_code') }));
             log.mockRestore();
+        });
+
+        it('changes nothing when it reconciles the same indexes again, as after a restart', async () => {
+            const collection = mongoose.connection.collection('testing__restart') as unknown as mongoose.mongo.Collection;
+            await collection.insertOne({ code: 'ALU' });
+            const wanted: Array<IWantedIndex> = [
+                { name: 'herp_code', key: { code: 1 }, unique: true, partialFilterExpression: { code: { $type: 'string' } } },
+                { name: LIST_INDEX_NAME, key: { tenant: 1, updatedAt: -1, _id: -1, deleted: 1 } },
+                { name: TEXT_INDEX_NAME, key: { '$**': 'text' } },
+            ];
+
+            expect((await reconcileIndexes(collection, 'testing__restart', wanted)).map((step) => step.action)).toEqual(['created', 'created', 'created']);
+            expect(await reconcileIndexes(collection, 'testing__restart', wanted)).toEqual([]);
+        });
+
+        it('rebuilds a text index whose fields changed', async () => {
+            const collection = mongoose.connection.collection('testing__textfields') as unknown as mongoose.mongo.Collection;
+            await collection.createIndex({ title: 'text' }, { name: TEXT_INDEX_NAME });
+
+            const steps = await reconcileIndexes(collection, 'testing__textfields', [{ name: TEXT_INDEX_NAME, key: { '$**': 'text' } }]);
+
+            expect(steps).toEqual([{ action: 'rebuilt', index: TEXT_INDEX_NAME }]);
+        });
+
+        it('writes one console line per action for all collections', () => {
+            const lines: Array<string> = [];
+            const changes = new IndexChangeLog((line) => lines.push(line));
+
+            changes.add('a', [{ action: 'rebuilt', index: TEXT_INDEX_NAME }, { action: 'created', index: 'herp_code' }]);
+            changes.add('b', [{ action: 'rebuilt', index: TEXT_INDEX_NAME }, { action: 'failed', index: 'herp_x', message: 'duplicates' }]);
+            changes.add('c', []);
+            changes.flush();
+
+            expect(lines).toEqual(['MongoAdapter: indexes created on: a', 'MongoAdapter: indexes rebuilt on: a, b']);
         });
 
         it('finds nothing for a $text filter on a collection without a full-text index instead of failing', async () => {

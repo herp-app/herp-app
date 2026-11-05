@@ -25,7 +25,7 @@ import type { Populate } from '../system/schemas/Population.js';
 import type { IWriteExpectation, StorageAdapter } from './StorageAdapter.js';
 import { timed } from '../system/utils/requestTiming.js';
 import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
-import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
+import { HERP_INDEX_PREFIX, IndexChangeLog, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
 import { CONTENT_TYPE_ROOT, typeFamilyOf, typeMemberOf } from 'herp-types';
 
 /**
@@ -198,6 +198,8 @@ class MongoAdapter implements StorageAdapter {
     private _indexBuilds = new Map<string, Promise<void>>();
     /** The wanted indexes each collection was last reconciled to — an unchanged set skips the round trips. */
     private _reconciledIndexes = new Map<string, string>();
+    /** The index changes of all collections, written as one console line per action. */
+    private readonly _indexChanges = new IndexChangeLog();
 
     /** The mongoose connection backing a given store target. */
     private _connectionFor(store: StorageTarget): Mongoose.Mongoose | Mongoose.Connection {
@@ -820,14 +822,15 @@ class MongoAdapter implements StorageAdapter {
     /**
      * Reconciles the collection's herp indexes in the background (mongoIndexReconcile): missing ones
      * are built, changed ones rebuilt, ones nobody asks for dropped, failures go to the system log.
-     * A designer save that leaves the wanted set unchanged skips the round trips.
+     * A designer save that leaves the wanted set unchanged skips the round trips. The changes go to
+     * the console through `_indexChanges`, one line per action for all collections.
      */
     private async _buildIndexes(model: Mongoose.Model<Mongoose.Document<IValues>>, collectionName: string, wanted: Array<IWantedIndex>, store: StorageTarget): Promise<void> {
         const key = `${store}:${collectionName}`;
         const signature = JSON.stringify(wanted);
         if (this._reconciledIndexes.get(key) === signature) return;
         try {
-            await reconcileIndexes(model.collection as unknown as Mongoose.mongo.Collection, collectionName, wanted);
+            this._indexChanges.add(collectionName, await reconcileIndexes(model.collection as unknown as Mongoose.mongo.Collection, collectionName, wanted));
             this._reconciledIndexes.set(key, signature);
         } catch (error) {
             consoleError(`MongoAdapter: index reconcile failed on "${collectionName}": ${(error as Error).message}`);
