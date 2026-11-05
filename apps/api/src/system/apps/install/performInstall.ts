@@ -22,6 +22,7 @@ import { internalApiAddress, writeAppCredentials } from '../package/appCredentia
 import { appAlias, runContainer } from '../container/runContainer.js';
 import { consoleWarn } from '../../utils/helper.js';
 import { declaredSettingsSchema } from '../settings/settingsSchema.js';
+import { sealApiKeySecret } from '../../secrets/apiKeySecrets.js';
 
 /**
  * @file Installing an app: the one moment the operator's consent turns into everything the app is
@@ -221,6 +222,8 @@ export async function performInstall(service: AppService, id: string, reconcile?
         const apiKey = await ContentService.getInstance().create(contentToCreate);
         apiKeyHid = apiKey._hid.toString().replace("Content__system__userApiKeys.", "");
         apiKeySecret = String(apiKey.values.secret);
+        // The app receives the secret below; the core keeps it in the secret store when it can.
+        await sealApiKeySecret(apiKey._hid.toString(), apiKeySecret);
 
         installRun.setStep(appHid, 'user', 'done');
     } catch (error) {

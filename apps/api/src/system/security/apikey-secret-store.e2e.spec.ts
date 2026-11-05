@@ -1,0 +1,107 @@
+import * as Fs from "node:fs";
+import * as Os from "node:os";
+import * as Path from "node:path";
+import type { FastifyInstance } from "fastify";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IApiKeyPair } from "../../../test/restHarness.js";
+import nconf from "nconf";
+import TestSetup from "../../../test/TestSetup.js";
+import { buildRestApp, createApiKey, installViaRest, signedInject, useSameRealmStructuredClone } from "../../../test/restHarness.js";
+import SocketService from "../../api/websocket/SocketService.js";
+import InMemorySearchAdapter from "../../adapters/search/InMemorySearchAdapter.js";
+import MongoAdapter from "../../adapters/MongoAdapter.js";
+import ContentResolver from "../../resolvers/ContentResolver.js";
+import { setSearchEngine } from "../search/SearchEngineFactory.js";
+import SecretService from "../secrets/SecretService.js";
+import { SECRET_COLLECTION, SECRET_KEYRING_COLLECTION } from "../secrets/LocalSecretStore.js";
+import { reconcileApiKeySecrets } from "../secrets/apiKeySecrets.js";
+
+/**
+ * @file End-to-end tests of api key secrets in the secret store, over the real REST stack: without
+ * a keyring a key keeps its secret in its record and signs as before; the boot reconcile moves it
+ * into the store; a key created with a keyring is stored there right away, revealed once in the
+ * create response, and signs from the store; a lost keyring makes such a key fail.
+ */
+
+// Content writes announce themselves on the websocket bus; no socket server runs here.
+const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
+SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
+
+describe("Api key secrets in the secret store", () => {
+
+    const test = new TestSetup();
+    let app: FastifyInstance;
+    let admin: { hid: string, key: IApiKeyPair };
+    let root: string;
+    let keyPath: string;
+
+    const keyRecord = (key: IApiKeyPair) => MongoAdapter.getInstance().getNativeDb()
+        .collection("system__userApiKeys").findOne({ _hid: `Content__system__userApiKeys.${key.keyId}` });
+    const signsIn = async (key: IApiKeyPair): Promise<number> => (await signedInject(app, key, "GET", "/api/system/secrets")).statusCode;
+
+    useSameRealmStructuredClone();
+
+    beforeAll(async () => {
+        await test.enableMongoAdapter();
+        await test.beforeAll();
+        setSearchEngine(new InMemorySearchAdapter());
+        ContentResolver.getInstance();
+        await SecretService.getInstance().init();
+        app = await buildRestApp();
+        root = Fs.mkdtempSync(Path.join(Os.tmpdir(), "herp-apikey-secrets-"));
+        keyPath = Path.join(root, "keyring.json");
+        nconf.set("secrets", undefined);
+        admin = (await installViaRest(app)).admin;
+    });
+
+    afterAll(async () => {
+        nconf.set("secrets", undefined);
+        Fs.rmSync(root, { recursive: true, force: true });
+        await MongoAdapter.getInstance().getNativeDb().collection(SECRET_COLLECTION).deleteMany({});
+        await MongoAdapter.getInstance().getNativeDb().collection(SECRET_KEYRING_COLLECTION).deleteMany({});
+        await app?.close();
+        await test.afterAll();
+    });
+
+    it("keeps the secret in the record while no keyring is configured, and signs as before", async () => {
+        expect((await keyRecord(admin.key))?.secret).toBe(admin.key.secret);
+        expect(await signsIn(admin.key)).toBe(200);
+        expect(await reconcileApiKeySecrets()).toBe(0);
+    });
+
+    it("moves the secrets into the store once a keyring is configured; the keys keep signing", async () => {
+        nconf.set("secrets", { keyPath });
+        expect(await reconcileApiKeySecrets()).toBeGreaterThanOrEqual(1);
+
+        expect((await keyRecord(admin.key))?.secret).toBeUndefined();
+        expect(await signsIn(admin.key)).toBe(200);
+        expect(await signsIn({ ...admin.key, secret: "not-the-secret" })).toBe(401);
+        expect(await reconcileApiKeySecrets()).toBe(0);
+    });
+
+    it("stores a new key's secret in the store at once and reveals it only in the create response", async () => {
+        nconf.set("secrets", { keyPath });
+        const created = await signedInject(app, admin.key, "POST", "/api/content/system/userApiKeys", { label: "Fresh" });
+        expect(created.statusCode).toBe(200);
+        const values = created.json<IValues>();
+        const key: IApiKeyPair = { keyId: String(values._hid).replace("Content__system__userApiKeys.", ""), secret: String(values.secret) };
+
+        expect(key.secret.length).toBeGreaterThan(20);
+        expect((await keyRecord(key))?.secret).toBeUndefined();
+        expect(await signsIn(key)).toBe(200);
+    });
+
+    it("refuses a key whose secret is only in a lost keyring", async () => {
+        nconf.set("secrets", { keyPath });
+        const kept = await createApiKey(admin.hid, "Kept in the store");
+        expect(await reconcileApiKeySecrets()).toBe(1);
+
+        Fs.renameSync(keyPath, `${keyPath}.away`);
+        try {
+            expect(await signsIn(kept)).toBe(401);
+        } finally {
+            Fs.renameSync(`${keyPath}.away`, keyPath);
+        }
+        expect(await signsIn(kept)).toBe(200);
+    });
+});

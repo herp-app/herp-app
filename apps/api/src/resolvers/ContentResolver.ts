@@ -55,6 +55,7 @@ import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { omitGeneratedSensitive } from "../system/utils/sensitiveValues.js";
 import { applySecretOperations, assertRequiredSecrets, assertSecretsWritable, attachSecretStatuses, collectSecretOperations } from "../system/secrets/contentSecrets.js";
+import { sealApiKeySecret } from "../system/secrets/apiKeySecrets.js";
 import { writeWithCounters } from "../system/counters/writeWithCounters.js";
 import {
     assertOwnCreate,
@@ -1163,6 +1164,10 @@ class ContentResolver {
         // secret this one time (`_revealOnce`), every later read masks it.
         logIssuedForAnother(rule, viewer, contentCreated.values);
         await applySecretOperations(contentToReturn._hid.toString(), secretOperations, user._hid.toString());
+        // An api key's generated secret moves into the secret store; this response still reveals it once.
+        if (bundleName === "system" && entity === "userApiKeys") {
+            await sealApiKeySecret(contentToReturn._hid.toString(), contentCreated.values.secret);
+        }
         const output = this.readerFor({ roles, viewer, bundleName, entity }).project(contentToReturn);
         await attachSecretStatuses(schema, [output]);
         return revealOnce(rule, output, contentCreated.values);
