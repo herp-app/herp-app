@@ -5,6 +5,7 @@ import type { IFieldEnumeration } from './FieldEnumeration.js';
 import type { IFieldMultiple } from './FieldMultiple.js';
 import type { IFieldNumber } from './FieldNumber.js';
 import type { IFieldPassword } from './FieldPassword.js';
+import type { IFieldSecret } from './FieldSecret.js';
 import type { IFieldSchema } from './FieldSchema.js';
 import type { IFieldSerial } from './FieldSerial.js';
 import type { IFieldString } from './FieldString.js';
@@ -31,6 +32,7 @@ import FieldEnumeration from './FieldEnumeration.js';
 import FieldMultiple from './FieldMultiple.js';
 import FieldNumber from './FieldNumber.js';
 import FieldPassword from './FieldPassword.js';
+import FieldSecret from './FieldSecret.js';
 import FieldSchema from './FieldSchema.js';
 import FieldSerial from './FieldSerial.js';
 import FieldString from './FieldString.js';
@@ -52,6 +54,11 @@ import FieldPercentage from './FieldPercentage.js';
 import FieldDateOnly from './FieldDateOnly.js';
 import FieldPhone from './FieldPhone.js';
 
+/**
+ * @file The registry of the field types: the list of field classes and the factory that builds a
+ * field instance from its definition.
+ */
+
 export default [
     FieldBoolean,
     FieldString,
@@ -63,6 +70,7 @@ export default [
     FieldBlock,
     FieldEnumeration,
     FieldPassword,
+    FieldSecret,
     FieldSerial,
     FieldHid,
     FieldReference,
@@ -92,6 +100,7 @@ export type IFields = IFieldDate
                                     | IFieldHid 
                                     | IFieldEnumeration
                                     | IFieldPassword 
+                                    | IFieldSecret
                                     | IFieldSerial 
                                     | IFieldReference 
                                     | IFieldReferenceBackwards
@@ -143,6 +152,8 @@ export function getFieldInstance(fieldDefinition: IFields) {
             return new FieldEnumeration(fieldDefinition as IFieldEnumeration);
         case 'password':
             return new FieldPassword(fieldDefinition as IFieldPassword);
+        case 'secret':
+            return new FieldSecret(fieldDefinition as IFieldSecret);
         case 'serial':
             return new FieldSerial(fieldDefinition as IFieldSerial);
         case 'reference':

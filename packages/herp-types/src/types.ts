@@ -67,6 +67,7 @@ export * from './fields/IFieldHid.js';
 export * from './fields/IFieldMultiple.js';
 export * from './fields/IFieldNumber.js';
 export * from './fields/IFieldPassword.js';
+export * from './fields/IFieldSecret.js';
 export * from './fields/IFieldReference.js';
 export * from './fields/IFieldReferenceMultiple.js';
 export * from './fields/IFieldReferenceBackwards.js';

@@ -1,4 +1,5 @@
 import type { IApp } from '../system/apps/model/App.js';
+import type App from '../system/apps/model/App.js';
 import LabelService from "../system/labels/LabelService.js";
 import type { IAppOwnSettings, IAppPublishedPort, IAppSettingsUpdate } from 'herp-types';
 import type { IAppSettingsViewData } from '../system/apps/settings/AppSettingsService.js';
@@ -61,8 +62,8 @@ const permissionSettings = PermissionService.getInstance().createPermission({
     actions: ['settings'],
 });
 
-/** Why an app's request for its own settings was refused — the route maps each to a status. */
-type OwnSettingsRefusal =
+/** Why a request was refused as not coming from an installed app itself — the route maps each to a status. */
+export type OwnSettingsRefusal =
     /** Not an api key — a person's session, however privileged, is not the app. */
     | 'credential'
     /** The key does not belong to an app's own user. */
@@ -553,18 +554,30 @@ class AppResolver {
     }
 
     /**
-     * What an app reads about its own settings — and only its own.
+     * What an app reads about its own settings — and only its own. The caller is checked by
+     * {@link appOfCaller}.
+     */
+    public async getOwnSettings(user: User | undefined, credential: RequestCredential | undefined): Promise<IAppOwnSettings | { refused: OwnSettingsRefusal }> {
+        const caller = await this.appOfCaller(user, credential);
+        if ('refused' in caller) {
+            return caller;
+        }
+        return AppService.getInstance().getOwnSettings(caller.app);
+    }
+
+    /**
+     * The installed app a request comes from, for what only the app itself may read (its settings,
+     * the secrets of its records).
      *
      * No role permission is involved: this is an identity check. The caller has to be an app's
      * own user — the one user under `<name>@herp.app`, user type `app`, exactly as the installation
      * created and looks it up — authenticated by that user's api key, and the app has to be
      * installed. Anyone allowed to create users could create another app-typed user under that
      * address (or the same one in other letters) and mint it a key; that user is not the app. A
-     * person's session never qualifies, an administrator's neither — administrators read settings
-     * through {@link getSettings}. Refusals come back as a reason for the route to map, never as
-     * an exception.
+     * person's session never qualifies, an administrator's neither. Refusals come back as a reason
+     * for the route to map, never as an exception.
      */
-    public async getOwnSettings(user: User | undefined, credential: RequestCredential | undefined): Promise<IAppOwnSettings | { refused: OwnSettingsRefusal }> {
+    public async appOfCaller(user: User | undefined, credential: RequestCredential | undefined): Promise<{ app: App } | { refused: OwnSettingsRefusal }> {
         if (credential?.kind !== 'apiKey') {
             return { refused: 'credential' };
         }
@@ -585,7 +598,7 @@ class AppResolver {
         if (!app.values.installed) {
             return { refused: 'notInstalled' };
         }
-        return AppService.getInstance().getOwnSettings(app);
+        return { app };
     }
 
     /** Administrators only — the administrator grant itself, not a permission any role could carry. */

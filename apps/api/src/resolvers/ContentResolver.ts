@@ -54,6 +54,7 @@ import SystemLogMessageError from "../system/systemLogMessages/SystemLogMessageE
 import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import { omitGeneratedSensitive } from "../system/utils/sensitiveValues.js";
+import { applySecretOperations, assertRequiredSecrets, assertSecretsWritable, attachSecretStatuses, collectSecretOperations } from "../system/secrets/contentSecrets.js";
 import { writeWithCounters } from "../system/counters/writeWithCounters.js";
 import {
     assertOwnCreate,
@@ -385,6 +386,8 @@ class ContentResolver {
 
         // Apply permission on content
         outputs = timedSync("permission", () => outputs.map((output) => reader.project(output, { populate })));
+        // The status of the secret fields: a read never holds more of a secret.
+        await attachSecretStatuses(ContentService.getInstance().getContentSchemaByName(bundle, entity), outputs);
 
         // The document's label (`_label`), resolved from the entity's reference
         // label template — one label for every client, no template resolution
@@ -959,6 +962,7 @@ class ContentResolver {
             // Apply permission on content: the role's field mask, then what the viewer may not read
             // of guarded entities (other users' roles, role permissions) at any depth.
             const result = timedSync("permission", () => reader.project(output, { populate }));
+            await attachSecretStatuses(fetchedContent.schema, [result]);
             result._can = this._capabilities({ record: fetchedContent, roles, bundleName, entity, reader });
 
             // The document's label (`_label`), see getContents.
@@ -1085,6 +1089,12 @@ class ContentResolver {
             permittedContent.tenant = tenant;
         }
 
+        // Secret fields hold no value in the record: their operations run after the write. A set
+        // is refused up front when the store cannot take it, so no record is left without it.
+        const secretOperations = collectSecretOperations(schema, permittedContent);
+        assertRequiredSecrets(schema, permittedContent, secretOperations);
+        await assertSecretsWritable(secretOperations);
+
         // The audit fields (createdBy/createdAt and their updated* siblings)
         // are forced to the acting user and now — EXCEPT when the user holds
         // the override permission, in which case the payload values win. This
@@ -1152,7 +1162,9 @@ class ContentResolver {
         // An api key issued for another user is recorded; the creator receives the generated
         // secret this one time (`_revealOnce`), every later read masks it.
         logIssuedForAnother(rule, viewer, contentCreated.values);
+        await applySecretOperations(contentToReturn._hid.toString(), secretOperations, user._hid.toString());
         const output = this.readerFor({ roles, viewer, bundleName, entity }).project(contentToReturn);
+        await attachSecretStatuses(schema, [output]);
         return revealOnce(rule, output, contentCreated.values);
     }
 
@@ -1254,6 +1266,9 @@ class ContentResolver {
         // resolves each runtime schema source once and builds each sub-schema once.
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const schemaCache = new SchemaCache();
+        // Taken from what the caller may write, without the audit stamps (see createContent).
+        const secretOperations = collectSecretOperations(schema, contentToUpdateWithPermission as IValues);
+        await assertSecretsWritable(secretOperations);
         // The pass draws counter numbers for generated values still missing (a new entry of a
         // multiple, a record stored before its serial field existed); a failed update gives them
         // back (writeWithCounters).
@@ -1266,7 +1281,9 @@ class ContentResolver {
                 return await ContentService.getInstance().update(id, contentUpdateData, { prepared, schemaCache });
             },
         );
+        await applySecretOperations(updatedContent._hid.toString(), secretOperations, user._hid.toString());
         const contentToReturnWithPermission = this.readerFor({ roles, viewer, bundleName, entity }).project(updatedContent);
+        await attachSecretStatuses(schema, [contentToReturnWithPermission]);
 
         // Trigger events over Socket. `payload.data` carries before/after so
         // the Versions module can compute the field-level diff.
