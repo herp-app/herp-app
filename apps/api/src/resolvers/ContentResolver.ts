@@ -83,7 +83,9 @@ import { redactHistoryChanges } from "../system/permissions/guardedHistory.js";
 
 /**
  * @file Content resolver: permission-checked reading, searching, creating, updating and
- * deleting of records, their history, bulk operations and effective dynamic schemas.
+ * deleting of records, their history, bulk operations and effective dynamic schemas. An update
+ * without a version is the platform's own choice (a workflow's bookkeeping) or a caller's request
+ * that only the special permission `Special__content__skipVersion` grants.
  */
 
 /**
@@ -190,6 +192,9 @@ const SEARCH_TEXT_CAP = 1000;
 /** Rows of one list page whose references resolve at the same time. */
 const POPULATE_CONCURRENCY = 10;
 
+/** The special permission a caller needs to ask for an update without a version (`requestedSkipVersion`). */
+const SKIP_VERSION_FLAG = "Special__content__skipVersion";
+
 /**
  * Service singleton to work with contents
  *
@@ -227,6 +232,24 @@ class ContentResolver {
             type: "allow",
             schema: "Special__content__createdFields",
             actions: ["create"]
+        }));
+
+        // An update that records no version (the REST `skipVersion` flag, see updateContent): for
+        // apps doing bookkeeping writes, such as a record's summary fields, without a version per
+        // write. Both shapes like the createdFields override: the role editor's and the flat
+        // literal app manifests declare. Seeded on no role.
+        permissionService.register(permissionService.createPermission({
+            label: `Permissions to update content without recording a version`,
+            type: "allow",
+            schema: "Special",
+            fields: ["content", "skipVersion"],
+            actions: ["update"]
+        }));
+        permissionService.register(permissionService.createPermission({
+            label: `Permissions to update content without recording a version`,
+            type: "allow",
+            schema: SKIP_VERSION_FLAG,
+            actions: ["update"]
         }));
 
         // The administrator grant the installation seeds on the Admin role: PermissionChecker
@@ -1191,15 +1214,30 @@ class ContentResolver {
     public async updateContent(args: {
         user: User, bundle: string, entity: string, id: string, content: Partial<IContent>, tenant?: string,
         /** Record no version for this write (see IContentEvent.skipVersion) — for bookkeeping a
-         *  workflow writes back, never for an edit a user made. */
+         *  workflow writes back, never for an edit a user made. Trusted: set by the platform's own
+         *  callers (a workflow's Update node), never from a request. */
         skipVersion?: boolean,
+        /** A caller's request to record no version for this write (REST `?skipVersion=true`):
+         *  honoured only when the user holds `Special__content__skipVersion` with `update`,
+         *  refused with a PermissionError otherwise. */
+        requestedSkipVersion?: boolean,
     }): Promise<IValues> {
-        const {user, bundle, entity, id, content, tenant, skipVersion} = args;
+        const {user, bundle, entity, id, content, tenant, requestedSkipVersion} = args;
         const bundleName = this._getBundleName(bundle);
         const permissionUpdate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
             type: "allow",
             schema: `Content__${bundleName}__${entity}`,
+            actions: ["update"]
+        });
+
+        // Checked in the flat shape (like the createdFields override): a role entry in the role
+        // editor's `Special` shape is read as this flag, and no other grant — `Content: all`
+        // included — covers it; only an allowed administrator grant does.
+        const permissionSkipVersion = PermissionService.getInstance().createPermission({
+            label: `Permissions to update content without recording a version`,
+            type: "allow",
+            schema: SKIP_VERSION_FLAG,
             actions: ["update"]
         });
 
@@ -1225,6 +1263,13 @@ class ContentResolver {
         // let a client bypass the deny by simply omitting the filtered field. An
         // own grant (updateOwn) is judged on the stored owner the same way.
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, loadedContent, viewer);
+
+        // A caller asking for no version is refused before anything is written unless they hold
+        // the special permission; the platform's own skipVersion needs none.
+        if (requestedSkipVersion) {
+            PermissionService.getInstance().checkPermissionStrict(permissionSkipVersion, roles, loadedContent, viewer);
+        }
+        const skipVersion = args.skipVersion === true || requestedSkipVersion === true;
 
         // Tenant scope check — only content from the active tenant may be updated.
         const isTenantsEntity = bundleName === "system" && entity === "tenants";

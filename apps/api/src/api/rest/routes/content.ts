@@ -4,6 +4,13 @@ import type { IContent } from "../../../system/content/Content.js";
 import Joi from "joi";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
 
+/**
+ * @file REST routes of content records: list, read, a record's effective field schema, create,
+ * update (optionally without a version, which the resolver grants only to holders of the special
+ * permission), delete, filter and bulk schemas, hids and bulk operations. Every route only hands
+ * the request to ContentResolver, which checks the permissions.
+ */
+
 /** Upper bound of one content page over the API (the UI offers up to 500). */
 const MAX_LIST_LIMIT = 500;
 
@@ -201,11 +208,11 @@ export function routeContent(fastify: FastifyInstance) {
     });
 
 
-    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }}>({
+    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }, Querystring: { skipVersion?: boolean }}>({
         method: 'PUT',
         url: '/api/content/:bundleName/:entityName/:id',
         schema: {
-            description: 'Update a content entry with bundle, entity and id combination',
+            description: 'Update a content entry with bundle, entity and id combination. `skipVersion=true` records no version for the write — refused unless the caller holds the special permission Special__content__skipVersion (update).',
             tags: ['content'],
             response: 200,
             security: [
@@ -222,10 +229,22 @@ export function routeContent(fastify: FastifyInstance) {
                 },
                 additionalProperties: false
             },
+            querystring: {
+                type: 'object',
+                properties: {
+                    skipVersion: { type: "boolean" },
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const content = await ContentResolver.getInstance().updateContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, content: request.body as Partial<IContent>, tenant: request.tenant});
+                // The resolver decides whether the caller may skip the version.
+                const content = await ContentResolver.getInstance().updateContent({
+                    user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id,
+                    content: request.body as Partial<IContent>, tenant: request.tenant,
+                    ...(request.query.skipVersion === true ? { requestedSkipVersion: true } : {}),
+                });
                 reply.status(200).send(content);
             }
         }
