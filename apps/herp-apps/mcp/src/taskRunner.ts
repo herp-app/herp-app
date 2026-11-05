@@ -1,6 +1,18 @@
 import type HerpConnect from "herp-connect";
 import type { IValues } from "herp-types";
-import type { IAiTask } from "./taskRegistry.js";
+import type { IAiTask, IAiTaskList, IAiTaskSearch, IAiTaskSort } from "./taskRegistry.js";
+import { MAX_POPULATE_PATHS, REFERENCE_FIELD_TYPES } from "herp-types";
+
+/**
+ * @file What a task's tool does: search, list or get on the task's target entity through the
+ * connector it is given, with the settings of the task's kind, reduced to the task's output fields.
+ * An output path walks into documents and blocks, into a list item by item, and into a reference,
+ * whose prefix the runner populates itself, filtered by the field types of the target entity (a
+ * keyValue's key is left out by its position, also one that looks like a number). A task that needs
+ * more populate paths than the content api takes in one read (MAX_POPULATE_PATHS) is refused when
+ * it runs. The cap and the reference field types come from herp-types, as the core reads them.
+ * The model chooses the arguments, so they stay inside the task's scope; a list's order is the task's.
+ */
 
 const DEFAULT_RESULT_LIMIT = 3;
 /** Long rich-text values are cut so a single document cannot flood the model context. */
@@ -11,25 +23,28 @@ interface ISearchResponse {
     total: number;
 }
 
-export async function runSearchTask(connector: HerpConnect, task: IAiTask, query: string) {
-    const limit = task.resultLimit ?? DEFAULT_RESULT_LIMIT;
+export async function runSearchTask(connector: HerpConnect, task: IAiTask, settings: IAiTaskSearch, query: string) {
+    const populate = populateOf(task);
+    const limit = settings.resultLimit ?? DEFAULT_RESULT_LIMIT;
     const search = await connector.rest.post<ISearchResponse>("/content/search", {
         q: query,
         types: [`${task.targetBundle}/${task.targetEntity}`],
         limit,
     });
 
-    const results = await Promise.all(search.data.hits.map((hit) => fetchProjected(connector, task, hit._hid)));
+    const results = await Promise.all(search.data.hits.map((hit) => fetchProjected(connector, task, hit._hid, populate)));
     return { total: search.data.total, results };
 }
 
 /**
  * Exact queries via the content api's Mongo-style filters — works on any field,
  * no search index configuration involved. Only whitelisted filter fields are
- * accepted; all provided values are combined with AND.
+ * accepted; all provided values are combined with AND. The rows come in the
+ * list's sort order; `total` counts every match, not only the rows returned.
  */
-export async function runListTask(connector: HerpConnect, task: IAiTask, filters: Record<string, unknown>) {
-    const allowed = task.filterFields ?? [];
+export async function runListTask(connector: HerpConnect, task: IAiTask, settings: IAiTaskList, filters: Record<string, unknown>) {
+    const populate = populateOf(task);
+    const allowed = settings.filterFields ?? [];
     const active = Object.entries(filters).filter(
         ([key, value]) => allowed.includes(key) && value !== undefined && value !== null && value !== "",
     );
@@ -42,38 +57,95 @@ export async function runListTask(connector: HerpConnect, task: IAiTask, filters
         fields[key] = exactMatch(value);
     }
 
-    const populate = task.populate?.length ? task.populate : undefined;
+    const sort = sortOf(settings.sort);
     const result = await connector.content.listRaw<IValues>(task.targetBundle, task.targetEntity, {
         filter: JSON.stringify({ _hid: "", fields }),
-        limit: task.resultLimit ?? DEFAULT_RESULT_LIMIT,
+        limit: settings.resultLimit ?? DEFAULT_RESULT_LIMIT,
         ...(populate ? { populate } : {}),
+        ...(sort ? { sort } : {}),
     });
 
     const results = result.data.map((values) => project(values, task.outputFields));
-    return { count: results.length, results };
+    return { count: results.length, total: result.length, results };
 }
 
-/** A numeric string matches both its string and number form — the model cannot know the stored type. */
+/** The content api's sort for one field, descending unless the task says "asc"; none without a field. */
+function sortOf(sort: IAiTaskSort | undefined): string | undefined {
+    const field = sort?.field?.trim();
+    if (!field) return undefined;
+    return JSON.stringify({ [field]: sort?.direction === "asc" ? 1 : -1 });
+}
+
+/** The core converts a filter value to its field's type, so the text form fits every typed field. */
 function exactMatch(value: unknown) {
-    if (typeof value === "string" && value.trim() !== "" && !Number.isNaN(Number(value))) {
-        return { $in: [value, Number(value)] };
-    }
-    return { $eq: value };
+    return { $eq: String(value) };
 }
 
 export async function runGetTask(connector: HerpConnect, task: IAiTask, hid: string) {
-    // A task is scoped to one entity; refuse hids pointing anywhere else.
+    // A task is scoped to one entity; refuse hids pointing anywhere else. The hid goes into a URL
+    // path as it is, so a suffix like "x/schema/f" or "x?populateByLevel=5" would escape that scope.
     const expectedPrefix = `Content__${task.targetBundle}__${task.targetEntity}.`;
-    if (!hid.startsWith(expectedPrefix)) {
+    if (!hid.startsWith(expectedPrefix) || !/^[\w-]+$/.test(hid.slice(expectedPrefix.length))) {
         throw new Error(`This tool only reads ${task.targetBundle}/${task.targetEntity} documents (hid must start with "${expectedPrefix}").`);
     }
-    return fetchProjected(connector, task, hid);
+    return fetchProjected(connector, task, hid, populateOf(task));
 }
 
-async function fetchProjected(connector: HerpConnect, task: IAiTask, hid: string) {
-    const populate = task.populate?.length ? task.populate : undefined;
+async function fetchProjected(connector: HerpConnect, task: IAiTask, hid: string, populate: string[] | undefined) {
     const values = await connector.content.getRaw<IValues>(hid, populate ? { populate } : undefined);
     return project(values, task.outputFields);
+}
+
+/**
+ * The references to populate: the task's own, then the prefixes of the output paths that can end at
+ * a reference, so a path such as `customer.name` reads the populated customer (see prefixesOf). Each
+ * path is sent once.
+ *
+ * @throws Error when the task needs more paths than one read takes (MAX_POPULATE_PATHS).
+ */
+function populateOf(task: IAiTask): string[] | undefined {
+    const paths = new Set(task.populate ?? []);
+    for (const path of task.outputFields ?? []) {
+        for (const prefix of prefixesOf(path, task.targetFields)) {
+            paths.add(prefix);
+        }
+    }
+    if (paths.size > MAX_POPULATE_PATHS) {
+        throw new Error(`This task needs ${paths.size} populate paths, but herp reads at most ${MAX_POPULATE_PATHS} in one request. Remove output fields that cross references, or populate paths.`);
+    }
+    return paths.size > 0 ? [...paths] : undefined;
+}
+
+/**
+ * The proper prefixes of an output path that can end at a reference. The first part names a field
+ * of the target entity, whose type the registry read. A keyValue's key (the second part) is left out
+ * first, by its position, whatever it looks like (`map.7.owner` asks `map` and `map.owner`): the core
+ * asks a keyValue's entries by the field's name. Then the item numbers are dropped, as the core
+ * matches populate paths without them. A reference is populated, a list or a keyValue too (its
+ * entries can be references), a document or a block is no reference, and below any other field
+ * nothing is. The parts below lie in a document or a referenced record whose fields the registry
+ * does not read, so their prefixes are kept: the core follows a prefix only where it ends at a
+ * reference. Without the field types (or for a field the entity does not list) every prefix is kept.
+ */
+function prefixesOf(path: string, targetFields: Readonly<Record<string, string>> | undefined): string[] {
+    let segments = path.split(".");
+    const type = targetFields?.[segments[0]];
+    if (type === "keyValue") {
+        segments = [segments[0], ...segments.slice(2)];
+    }
+    segments = segments.filter((segment) => !/^\d+$/.test(segment));
+    if (segments.length < 2) return [];
+    const prefixes: string[] = [];
+    for (let end = 1; end < segments.length; end++) {
+        prefixes.push(segments.slice(0, end).join("."));
+    }
+    if (type === undefined || REFERENCE_FIELD_TYPES.includes(type) || type === "multiple" || type === "keyValue") {
+        return prefixes;
+    }
+    if (type === "document" || type === "block") {
+        return prefixes.slice(1);
+    }
+    return [];
 }
 
 /** Reduce a document to the configured output fields; without any, pass the whole document. */
@@ -84,20 +156,27 @@ function project(values: IValues, outputFields: string[] | undefined): Record<st
 
     const projected: Record<string, unknown> = { _hid: values._hid };
     for (const path of outputFields) {
-        projected[path] = displayValue(valueAtPath(values, path));
+        projected[path] = displayValue(valueAtPath(values, path.split(".")));
     }
     return projected;
 }
 
-function valueAtPath(values: IValues, path: string): unknown {
-    let current: unknown = values;
-    for (const segment of path.split(".")) {
-        if (current === null || current === undefined || typeof current !== "object") {
-            return undefined;
-        }
-        current = (current as Record<string, unknown>)[segment];
+/**
+ * The value at a path. A list on the way is read item by item: one entry per item, null where an
+ * item has no value, so two paths into the same list stay aligned. A number segment picks one item.
+ */
+function valueAtPath(value: unknown, segments: ReadonlyArray<string>): unknown {
+    if (segments.length === 0) {
+        return value;
     }
-    return current;
+    if (value === null || value === undefined || typeof value !== "object") {
+        return undefined;
+    }
+    const [segment, ...rest] = segments;
+    if (Array.isArray(value) && !/^\d+$/.test(segment)) {
+        return value.map((item) => valueAtPath(item, segments) ?? null);
+    }
+    return valueAtPath((value as Record<string, unknown>)[segment], rest);
 }
 
 /**

@@ -1,8 +1,15 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { McpServer, type RegisteredTool } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import type HerpConnect from "herp-connect";
-import type { IAiTask } from "./taskRegistry.js";
+import { taskMode, type IAiTask } from "./taskRegistry.js";
 import { runGetTask, runListTask, runSearchTask } from "./taskRunner.js";
+
+/**
+ * @file The MCP servers a request talks to: one tool per enabled task, run with the connector it is
+ * given, so with the caller's identity. The tool's inputs follow the kind the task's block chose.
+ * `visible` hides tools from a tool list; a task whose name cannot be a tool name, or that holds no
+ * kind, is skipped.
+ */
 
 type ToolResult = {
     content: Array<{ type: "text"; text: string }>;
@@ -19,23 +26,37 @@ function errorResult(error: unknown): ToolResult {
 }
 
 /** The user-facing server: one tool per enabled task, run with the caller's identity. */
-export function buildUserServer(tasks: IAiTask[], connector: HerpConnect): McpServer {
+export function buildUserServer(tasks: IAiTask[], connector: HerpConnect, visible?: ReadonlySet<string>): McpServer {
     const server = new McpServer({ name: "herp", version: "1.0.0" });
+    const names = new Set<string>();
 
     for (const task of tasks) {
-        registerTask(server, task, connector);
+        // First of a name wins, the own tenant's come first; a second registerTool would throw.
+        if (names.has(task.name)) continue;
+        // The server keeps its tools in a plain object, so an inherited key reads as taken there too.
+        if (task.name in Object.prototype) {
+            console.warn(`aiTask "${task.name}": that name cannot be a tool name, skipped`);
+            continue;
+        }
+        const tool = registerTask(server, task, connector);
+        if (!tool) continue;
+        names.add(task.name);
+        // Hidden, not absent: a server whose tools are all hidden still answers tools/list.
+        if (visible && !visible.has(task._hid)) tool.disable();
     }
 
     return server;
 }
 
-function registerTask(server: McpServer, task: IAiTask, connector: HerpConnect): void {
+function registerTask(server: McpServer, task: IAiTask, connector: HerpConnect): RegisteredTool | undefined {
     const title = task.label ?? task.name;
     const description = task.description ?? title;
+    const mode = taskMode(task);
 
-    switch (task.kind) {
-        case "search":
-            server.registerTool(
+    switch (mode?.kind) {
+        case "search": {
+            const search = mode.search;
+            return server.registerTool(
                 task.name,
                 {
                     title,
@@ -46,28 +67,30 @@ function registerTask(server: McpServer, task: IAiTask, connector: HerpConnect):
                 },
                 async ({ query }) => {
                     try {
-                        return textResult(await runSearchTask(connector, task, query));
+                        return textResult(await runSearchTask(connector, task, search, query));
                     } catch (error) {
                         return errorResult(error);
                     }
                 },
             );
-            break;
+        }
         case "list": {
-            const filterFields = task.filterFields ?? [];
+            const list = mode.list;
+            const filterFields = list.filterFields ?? [];
             if (filterFields.length === 0) {
                 console.warn(`aiTask "${task.name}": kind "list" needs at least one filter field — skipped`);
-                break;
+                return undefined;
             }
             // One named, optional parameter per allowed field: small models fill
-            // named parameters reliably, free-form filter syntax they do not.
+            // named parameters reliably, free-form filter syntax they do not. Models
+            // filling every parameter send null for the unused ones, which counts as left out.
             const inputSchema = Object.fromEntries(
                 filterFields.map((field) => [
                     field,
-                    z.union([z.string(), z.number(), z.boolean()]).optional().describe(`Exact match on "${field}"`),
+                    z.union([z.string(), z.number(), z.boolean()]).nullish().describe(`Exact match on "${field}"`),
                 ]),
             );
-            server.registerTool(
+            return server.registerTool(
                 task.name,
                 {
                     title,
@@ -76,16 +99,15 @@ function registerTask(server: McpServer, task: IAiTask, connector: HerpConnect):
                 },
                 async (filters) => {
                     try {
-                        return textResult(await runListTask(connector, task, filters as Record<string, unknown>));
+                        return textResult(await runListTask(connector, task, list, filters as Record<string, unknown>));
                     } catch (error) {
                         return errorResult(error);
                     }
                 },
             );
-            break;
         }
         case "get":
-            server.registerTool(
+            return server.registerTool(
                 task.name,
                 {
                     title,
@@ -102,9 +124,9 @@ function registerTask(server: McpServer, task: IAiTask, connector: HerpConnect):
                     }
                 },
             );
-            break;
         default:
-            console.warn(`aiTask "${task.name}": kind "${task.kind}" is not implemented yet — skipped`);
+            console.warn(`aiTask "${task.name}": no kind chosen (search, list or get) — skipped`);
+            return undefined;
     }
 }
 

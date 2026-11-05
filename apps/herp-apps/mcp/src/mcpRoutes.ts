@@ -4,8 +4,14 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import HerpConnect from "herp-connect";
 import type HerpApp from "herp-app";
 import type { IMcpAppConfiguration } from "./index.js";
-import { loadEnabledTasks } from "./taskRegistry.js";
+import type { ITaskRegistry } from "./taskRegistry.js";
 import { buildAdminServer, buildUserServer } from "./mcpServers.js";
+
+/**
+ * @file The MCP endpoints for outside clients, POST /mcp and POST /mcp/admin on the public listener:
+ * stateless Streamable HTTP, authenticated by the caller's api key headers. A user token means
+ * nothing here. Also the error shape and the stateless refusals the core-facing route shares.
+ */
 
 // No MCP client can compute herp's HMAC request signatures, so callers hand
 // over their key pair and the app signs on their behalf — content access
@@ -13,7 +19,7 @@ import { buildAdminServer, buildUserServer } from "./mcpServers.js";
 const API_KEY_HEADER = "x-herp-api-key";
 const API_SECRET_HEADER = "x-herp-api-secret";
 
-function jsonRpcError(message: string) {
+export function jsonRpcError(message: string) {
     return { jsonrpc: "2.0", error: { code: -32000, message }, id: null };
 }
 
@@ -51,7 +57,7 @@ async function handleMcpRequest(request: FastifyRequest, reply: FastifyReply, se
         await server.connect(transport);
         await transport.handleRequest(request.raw, reply.raw, request.body);
     } catch (error) {
-        console.error("MCP request failed:", error);
+        console.error("MCP request failed:", error instanceof Error ? error.message : String(error));
         if (!reply.raw.headersSent) {
             reply.raw.writeHead(500, { "content-type": "application/json" });
             reply.raw.end(JSON.stringify(jsonRpcError("Internal server error")));
@@ -61,7 +67,17 @@ async function handleMcpRequest(request: FastifyRequest, reply: FastifyReply, se
     }
 }
 
-export function registerMcpRoutes(instance: FastifyInstance, app: HerpApp<IMcpAppConfiguration>): void {
+/** Stateless mode: no SSE stream to resume, no session to delete. */
+export function rejectStatefulMethods(instance: FastifyInstance, path: string): void {
+    instance.get(path, async (_request, reply) => {
+        reply.status(405).header("allow", "POST").send(jsonRpcError("Method not allowed. This server is stateless — use POST."));
+    });
+    instance.delete(path, async (_request, reply) => {
+        reply.status(405).header("allow", "POST").send(jsonRpcError("Method not allowed. This server is stateless — use POST."));
+    });
+}
+
+export function registerMcpRoutes(instance: FastifyInstance, app: HerpApp<IMcpAppConfiguration>, tasks: ITaskRegistry): void {
     instance.post("/mcp", async (request, reply) => {
         const connector = callerConnector(app, request);
         if (!connector) {
@@ -69,8 +85,7 @@ export function registerMcpRoutes(instance: FastifyInstance, app: HerpApp<IMcpAp
             return;
         }
 
-        const tasks = await loadEnabledTasks(app.connector);
-        await handleMcpRequest(request, reply, buildUserServer(tasks, connector));
+        await handleMcpRequest(request, reply, buildUserServer(await tasks.loadEnabled(), connector));
     });
 
     instance.post("/mcp/admin", async (request, reply) => {
@@ -88,13 +103,6 @@ export function registerMcpRoutes(instance: FastifyInstance, app: HerpApp<IMcpAp
         await handleMcpRequest(request, reply, buildAdminServer(connector));
     });
 
-    // Stateless mode: no SSE stream to resume, no session to delete.
-    for (const path of ["/mcp", "/mcp/admin"]) {
-        instance.get(path, async (_request, reply) => {
-            reply.status(405).header("allow", "POST").send(jsonRpcError("Method not allowed. This server is stateless — use POST."));
-        });
-        instance.delete(path, async (_request, reply) => {
-            reply.status(405).header("allow", "POST").send(jsonRpcError("Method not allowed. This server is stateless — use POST."));
-        });
-    }
+    rejectStatefulMethods(instance, "/mcp");
+    rejectStatefulMethods(instance, "/mcp/admin");
 }
