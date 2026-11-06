@@ -72,11 +72,11 @@
     --herp-color-text-muted: rgba(0, 0, 0, 0.6);
     --herp-color-text-disabled: rgba(0, 0, 0, 0.38);
     --herp-color-divider: rgba(0, 0, 0, 0.12);
-    --herp-color-border-control: rgba(0, 0, 0, 0.23);
+    --herp-color-border-control: rgba(0, 0, 0, 0.45);
     --herp-color-border-control-hover: rgba(0, 0, 0, 0.87);
     --herp-color-hover: rgba(0, 0, 0, 0.04);
     --herp-color-focus-ring: #22729e;
-    --herp-color-table-head-rule: #000000;
+    --herp-color-table-head-rule: rgba(0, 0, 0, 0.6);
     --herp-color-error: #d32f2f;
     --herp-color-warning: #ed6c02;
     --herp-color-info: #0288d1;
@@ -101,11 +101,11 @@
     --herp-color-text-muted: rgba(255, 255, 255, 0.7);
     --herp-color-text-disabled: rgba(255, 255, 255, 0.5);
     --herp-color-divider: rgba(255, 255, 255, 0.12);
-    --herp-color-border-control: rgba(255, 255, 255, 0.23);
+    --herp-color-border-control: rgba(255, 255, 255, 0.5);
     --herp-color-border-control-hover: #ffffff;
     --herp-color-hover: rgba(255, 255, 255, 0.08);
     --herp-color-focus-ring: #73bbdc;
-    --herp-color-table-head-rule: #000000;
+    --herp-color-table-head-rule: rgba(255, 255, 255, 0.7);
     --herp-color-error: #f44336;
     --herp-color-warning: #ffa726;
     --herp-color-info: #29b6f6;

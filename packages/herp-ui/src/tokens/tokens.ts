@@ -10,6 +10,9 @@
  * Values are today's interface as recorded in the hERP Design System, plus the new tokens its
  * improvements need (`primaryText`, `focusRing`, the six text styles). Which improvements are
  * accepted is the designer's call; change values here, then run `pnpm --filter herp-ui tokens`.
+ *
+ * Accepted improvements (designer, 2026-11-06): 1 `primaryText` for blue text and thin lines,
+ * 3 `tableHeadRule` follows the theme (text-muted), 6 the six text styles, 12 control borders at 3:1.
  */
 
 /** A nested group of token values; leaves are CSS values. */
@@ -86,11 +89,11 @@ export const herpTokens = {
                 textMuted: "rgba(0, 0, 0, 0.6)",
                 textDisabled: "rgba(0, 0, 0, 0.38)",
                 divider: "rgba(0, 0, 0, 0.12)",
-                borderControl: "rgba(0, 0, 0, 0.23)",
+                borderControl: "rgba(0, 0, 0, 0.45)",
                 borderControlHover: "rgba(0, 0, 0, 0.87)",
                 hover: "rgba(0, 0, 0, 0.04)",
                 focusRing: "#22729e",
-                tableHeadRule: "#000000",
+                tableHeadRule: "rgba(0, 0, 0, 0.6)",
                 error: "#d32f2f",
                 warning: "#ed6c02",
                 info: "#0288d1",
@@ -115,11 +118,11 @@ export const herpTokens = {
                 textMuted: "rgba(255, 255, 255, 0.7)",
                 textDisabled: "rgba(255, 255, 255, 0.5)",
                 divider: "rgba(255, 255, 255, 0.12)",
-                borderControl: "rgba(255, 255, 255, 0.23)",
+                borderControl: "rgba(255, 255, 255, 0.5)",
                 borderControlHover: "#ffffff",
                 hover: "rgba(255, 255, 255, 0.08)",
                 focusRing: "#73bbdc",
-                tableHeadRule: "#000000",
+                tableHeadRule: "rgba(255, 255, 255, 0.7)",
                 error: "#f44336",
                 warning: "#ffa726",
                 info: "#29b6f6",
