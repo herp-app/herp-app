@@ -5,7 +5,11 @@ import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMul
 import type { IFieldString } from "../fields/fields/FieldString.js";
 import { fieldTypeOf } from "herp-types";
 
-/** @file The shared schema factory for the slot element of layouts, used by layouts and the document widget types. */
+/**
+ * @file The shared schema factory for the slot element of layouts, used by layouts and the document
+ * widget types. Its field reference takes every field type, so any field can be placed in a form or a
+ * display.
+ */
 
 /**
  * The set of `Field__*` polymorphic targets accepted by the `field` variant's
@@ -18,10 +22,11 @@ import { fieldTypeOf } from "herp-types";
  * circular dependency through the Field*.ts class chain that leaves the array
  * `undefined` when `buildSlotElementField()` runs. Hardcoding sidesteps the
  * bootstrap ordering entirely. If a new field type is added, append it here.
+ * slotElementSchema.spec.ts checks that it lists every registered field type.
  */
-const FIELD_TYPES = [
+export const FIELD_TYPES = [
     "boolean", "string", "document", "multiple", "schema", "date", "number",
-    "block", "enumeration", "password", "serial", "hid", "reference",
+    "block", "enumeration", "password", "secret", "serial", "hid", "reference",
     "referenceBackwards", "referenceMultiple", "keyValue", "unknown", "filter",
     "asset", "dynamicDocumentSchema", "dynamicDocumentValues", "vocabulary",
     "measure", "percentage", "dateOnly", "phone",
