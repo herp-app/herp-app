@@ -61,6 +61,22 @@ export const herpTokens = {
             controlHeightLarge: "40px",
             /** Widest a tooltip grows before it wraps. */
             tooltipMaxWidth: "300px",
+            /** Avatar diameters: small for presence and collaboration, medium default, large for headers. */
+            avatarSmall: "24px",
+            avatarMedium: "32px",
+            avatarLarge: "40px",
+            /** Badge: height of a count, diameter of a dot. */
+            badge: "18px",
+            badgeDot: "8px",
+            /** Switch track and thumb, medium and small. */
+            switchWidth: "36px",
+            switchHeight: "20px",
+            switchThumb: "16px",
+            switchWidthSmall: "28px",
+            switchHeightSmall: "16px",
+            switchThumbSmall: "12px",
+            /** Narrowest menu and popover. */
+            popupMinWidth: "180px",
         },
         font: {
             sans: "\"Roboto\", \"Helvetica\", \"Arial\", sans-serif",
@@ -129,6 +145,20 @@ export const herpTokens = {
                 disabledFill: "rgba(0, 0, 0, 0.12)",
                 tooltip: "#303030",
                 onTooltip: "#ffffff",
+                /** Accent palette for personas, avatars, chips and badges: the colour keys yml uses. Each key has
+                 * a fill (also its text colour on surfaces), the text on the fill and a tint behind text. */
+                accent: {
+                    primary: { fill: "#1e6a94", onFill: "#ffffff", tint: "rgba(30, 106, 148, 0.12)" },
+                    secondary: { fill: "#6a3fb5", onFill: "#ffffff", tint: "rgba(106, 63, 181, 0.12)" },
+                    indigo: { fill: "#3949ab", onFill: "#ffffff", tint: "rgba(57, 73, 171, 0.12)" },
+                    teal: { fill: "#00695c", onFill: "#ffffff", tint: "rgba(0, 105, 92, 0.12)" },
+                    green: { fill: "#1b5e20", onFill: "#ffffff", tint: "rgba(27, 94, 32, 0.12)" },
+                    amber: { fill: "#904800", onFill: "#ffffff", tint: "rgba(144, 72, 0, 0.12)" },
+                    red: { fill: "#b71c1c", onFill: "#ffffff", tint: "rgba(183, 28, 28, 0.12)" },
+                    pink: { fill: "#ad1457", onFill: "#ffffff", tint: "rgba(173, 20, 87, 0.12)" },
+                    brown: { fill: "#6d4c41", onFill: "#ffffff", tint: "rgba(109, 76, 65, 0.12)" },
+                    grey: { fill: "#4a4a4a", onFill: "#ffffff", tint: "rgba(74, 74, 74, 0.12)" },
+                },
                 brandRed: "#e94a27",
                 brandGrey: "#575756",
                 brandBlue: "#74bcdd",
@@ -176,6 +206,18 @@ export const herpTokens = {
                 disabledFill: "rgba(255, 255, 255, 0.12)",
                 tooltip: "#e6e6e6",
                 onTooltip: "rgba(0, 0, 0, 0.87)",
+                accent: {
+                    primary: { fill: "#73bbdc", onFill: "rgba(0, 0, 0, 0.87)", tint: "rgba(115, 187, 220, 0.16)" },
+                    secondary: { fill: "#b9a3e3", onFill: "rgba(0, 0, 0, 0.87)", tint: "rgba(185, 163, 227, 0.16)" },
+                    indigo: { fill: "#9fa8da", onFill: "rgba(0, 0, 0, 0.87)", tint: "rgba(159, 168, 218, 0.16)" },
+                    teal: { fill: "#6cc7bd", onFill: "rgba(0, 0, 0, 0.87)", tint: "rgba(108, 199, 189, 0.16)" },
+                    green: { fill: "#81c784", onFill: "rgba(0, 0, 0, 0.87)", tint: "rgba(129, 199, 132, 0.16)" },
+                    amber: { fill: "#ffb74d", onFill: "rgba(0, 0, 0, 0.87)", tint: "rgba(255, 183, 77, 0.16)" },
+                    red: { fill: "#ef9a9a", onFill: "rgba(0, 0, 0, 0.87)", tint: "rgba(239, 154, 154, 0.16)" },
+                    pink: { fill: "#f48fb1", onFill: "rgba(0, 0, 0, 0.87)", tint: "rgba(244, 143, 177, 0.16)" },
+                    brown: { fill: "#bcaaa4", onFill: "rgba(0, 0, 0, 0.87)", tint: "rgba(188, 170, 164, 0.16)" },
+                    grey: { fill: "#bdbdbd", onFill: "rgba(0, 0, 0, 0.87)", tint: "rgba(189, 189, 189, 0.16)" },
+                },
                 brandRed: "#e94a27",
                 brandGrey: "#575756",
                 brandBlue: "#74bcdd",
