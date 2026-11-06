@@ -8,8 +8,11 @@ import "./styles.css";
 
 export { herpTokens } from "./tokens/tokens";
 export type { HerpTokens, TokenGroup } from "./tokens/tokens";
+export { Button, type ButtonProps } from "./components/Button/Button";
 export { Grid, type GridElement, type GridProps, type GridSpacing, type GridSpan } from "./components/Grid/Grid";
 export { Icon, type IconProps } from "./components/Icon/Icon";
+export { IconButton, type IconButtonProps } from "./components/IconButton/IconButton";
+export { Link, type LinkProps } from "./components/Link/Link";
 export { Stack, type StackElement, type StackProps, type StackSpacing } from "./components/Stack/Stack";
 export {
     Text,
@@ -22,3 +25,4 @@ export {
     type TextVariant,
 } from "./components/Text/Text";
 export { TextField, type TextFieldProps } from "./components/TextField/TextField";
+export { Tooltip, type TooltipPlacement, type TooltipProps } from "./components/Tooltip/Tooltip";

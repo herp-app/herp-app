@@ -135,6 +135,10 @@ packages/herp-ui/
 │       ├── Text/          Text.tsx, Text.module.css, Text.spec.tsx
 │       ├── Stack/         Stack.tsx, Stack.module.css
 │       ├── Grid/          Grid.tsx, Grid.module.css, Grid.spec.tsx (also covers Stack)
+│       ├── Button/        Button.tsx, Button.module.css, Button.spec.tsx (also covers IconButton), Spinner.tsx (internal)
+│       ├── IconButton/    IconButton.tsx, IconButton.module.css
+│       ├── Tooltip/       Tooltip.tsx, Tooltip.module.css, Tooltip.spec.tsx
+│       ├── Link/          Link.tsx, Link.module.css
 │       └── Icon/          Icon.tsx, Icon.module.css
 └── gallery/
     ├── index.html, main.tsx   page + entry (Roboto from @fontsource)
@@ -338,10 +342,11 @@ the sweep starts once all of them are covered.
 | (InputAdornment) | — | **done** as TextField's `startAdornment` / `endAdornment` props | yes |
 | Text (typography) | none | **done**: six styles + MUI variant names, role colours, `noWrap`, `align` | yes (Typography) |
 | Stack / Grid | none | **done**: Stack (MUI props, token gap), Grid (12 columns, MUI spans, CSS Grid); `Inline` = `Stack direction="row"` | yes (Box, Stack, Grid) |
-| Button | Base UI Button | open | yes |
-| IconButton | Base UI Button | open | yes |
-| Tooltip | Base UI Tooltip | open | yes |
+| Button | Base UI Button | **done**: text / outlined / contained, four tones, three sizes, icons, `loading` (replaces LoadingButton), `fullWidth` | yes |
+| IconButton | Base UI Button | **done**: round, five tones, three sizes, `href` renders a link | yes |
+| Tooltip | Base UI Tooltip | **done**: MUI shape (`title` + child), twelve placements, names an unnamed child | yes |
 | Chip | none (Base UI Button when clickable) | open | yes |
+| Link | none (native `<a>` / `<button>`) | **done**: underline modes, colours, text styles via `variant`, button form | |
 | Field / FormHelper | Base UI Field, Fieldset | open (TextField has its own label/helper) | yes (FormHelperText) |
 | Select | Base UI Select | open | |
 | Combobox / Autocomplete | Base UI Combobox / Autocomplete | open | |

@@ -1,9 +1,13 @@
 import type { ComponentType } from "react";
+import { ButtonSection } from "./ButtonSection";
+import { IconButtonSection } from "./IconButtonSection";
 import { IconSection } from "./IconSection";
+import { LinkSection } from "./LinkSection";
 import { LayoutSection } from "./LayoutSection";
 import { TextFieldSection } from "./TextFieldSection";
 import { TextSection } from "./TextSection";
 import { TokensSection } from "./TokensSection";
+import { TooltipSection } from "./TooltipSection";
 
 /**
  * @file Registry of the gallery sections, in display order; the toolbar links and both theme panes
@@ -28,5 +32,9 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "text", title: "Text", component: TextSection },
     { id: "layout", title: "Stack & Grid", component: LayoutSection },
     { id: "text-field", title: "TextField", component: TextFieldSection },
+    { id: "button", title: "Button", component: ButtonSection },
+    { id: "icon-button", title: "IconButton", component: IconButtonSection },
+    { id: "tooltip", title: "Tooltip", component: TooltipSection },
+    { id: "link", title: "Link", component: LinkSection },
     { id: "icon", title: "Icon", component: IconSection },
 ];

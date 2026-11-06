@@ -1,0 +1,46 @@
+/**
+ * @file Styles of the Button's internal spinner: an `md` icon-sized ring in the current colour, a
+ * faint full track and a quarter arc that turns. Without motion preference it pulses instead.
+ */
+@layer herp.components {
+    .spinner {
+        flex-shrink: 0;
+        width: var(--herp-size-icon-md);
+        height: var(--herp-size-icon-md);
+        animation: spin 800ms linear infinite;
+    }
+
+    .track,
+    .arc {
+        fill: none;
+        stroke: currentcolor;
+        stroke-width: 2.5;
+    }
+
+    .track {
+        opacity: 0.25;
+    }
+
+    .arc {
+        stroke-dasharray: 12.5 50.3;
+        stroke-linecap: round;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .spinner {
+            animation: pulse 1600ms ease-in-out infinite;
+        }
+    }
+
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    @keyframes pulse {
+        50% {
+            opacity: 0.4;
+        }
+    }
+}
