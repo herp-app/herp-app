@@ -15,6 +15,9 @@
  * 2 variant B: the light app bar stays light with dark text (`onBar`), the dark one stays dark,
  * 3 `tableHeadRule` follows the theme (text-muted), 6 the six text styles, 12 control borders at 3:1.
  * Corner rule A (2026-11-06): `radius.pill` for choosing, `radius.sm` for acting and content.
+ *
+ * Aligned with the screens (designer, 2026-11-06): the dark theme's paper, text, muted text, divider,
+ * primary text and focus ring, control border and warning, `controlHeight` 36px, `menuWidth` 264px.
  */
 
 /** A nested group of token values; leaves are CSS values. */
@@ -47,12 +50,12 @@ export const herpTokens = {
         },
         size: {
             toolbarHeight: "60px",
-            menuWidth: "300px",
+            menuWidth: "264px",
             logoHeight: "35px",
             iconSm: "16px",
             iconMd: "20px",
             iconLg: "24px",
-            controlHeight: "40px",
+            controlHeight: "36px",
             controlHeightSmall: "32px",
         },
         font: {
@@ -111,24 +114,24 @@ export const herpTokens = {
             color: {
                 primary: "#73bbdc",
                 onPrimary: "rgba(0, 0, 0, 0.87)",
-                primaryText: "#73bbdc",
+                primaryText: "#8fcbe6",
                 secondary: "#328dc5",
                 onSecondary: "#ffffff",
                 surface: "#1c1b22",
-                surfacePaper: "#2b2a33",
+                surfacePaper: "#24232b",
                 bar: "#263238",
                 onBar: "#ffffff",
-                text: "#ffffff",
-                textMuted: "rgba(255, 255, 255, 0.7)",
+                text: "rgba(255, 255, 255, 0.9)",
+                textMuted: "rgba(255, 255, 255, 0.66)",
                 textDisabled: "rgba(255, 255, 255, 0.5)",
-                divider: "rgba(255, 255, 255, 0.12)",
-                borderControl: "rgba(255, 255, 255, 0.5)",
+                divider: "rgba(255, 255, 255, 0.1)",
+                borderControl: "rgba(255, 255, 255, 0.42)",
                 borderControlHover: "#ffffff",
                 hover: "rgba(255, 255, 255, 0.08)",
-                focusRing: "#73bbdc",
-                tableHeadRule: "rgba(255, 255, 255, 0.7)",
+                focusRing: "#8fcbe6",
+                tableHeadRule: "rgba(255, 255, 255, 0.66)",
                 error: "#f44336",
-                warning: "#ffa726",
+                warning: "#ffb74d",
                 info: "#29b6f6",
                 success: "#66bb6a",
                 brandRed: "#e94a27",
