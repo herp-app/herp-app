@@ -12,6 +12,7 @@
  * accepted is the designer's call; change values here, then run `pnpm --filter herp-ui tokens`.
  *
  * Accepted improvements (designer, 2026-11-06): 1 `primaryText` for blue text and thin lines,
+ * 2 variant B: the light app bar stays light with dark text (`onBar`), the dark one stays dark,
  * 3 `tableHeadRule` follows the theme (text-muted), 6 the six text styles, 12 control borders at 3:1.
  */
 
@@ -84,7 +85,7 @@ export const herpTokens = {
                 surface: "#ffffff",
                 surfacePaper: "#f6f9fb",
                 bar: "#b0bec5",
-                onBar: "#ffffff",
+                onBar: "rgba(0, 0, 0, 0.87)",
                 text: "rgba(0, 0, 0, 0.87)",
                 textMuted: "rgba(0, 0, 0, 0.6)",
                 textDisabled: "rgba(0, 0, 0, 0.38)",

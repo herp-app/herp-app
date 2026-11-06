@@ -67,7 +67,7 @@
     --herp-color-surface: #ffffff;
     --herp-color-surface-paper: #f6f9fb;
     --herp-color-bar: #b0bec5;
-    --herp-color-on-bar: #ffffff;
+    --herp-color-on-bar: rgba(0, 0, 0, 0.87);
     --herp-color-text: rgba(0, 0, 0, 0.87);
     --herp-color-text-muted: rgba(0, 0, 0, 0.6);
     --herp-color-text-disabled: rgba(0, 0, 0, 0.38);
