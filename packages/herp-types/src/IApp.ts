@@ -6,8 +6,10 @@ import type { IAppSettingsSchema } from "./IAppSettings.js";
 import type { IConfigChange } from "./IConfigChange.js";
 
 /**
- * @file The app record and what travels with an app: its registration, endpoints (tasks and
- * workflow nodes), published ports, icon, installation data and the review the core answers with.
+ * @file The app contracts shared by the core and the app SDK. It holds the app record and what
+ * travels with an app: its registration, endpoints (tasks and workflow nodes with their
+ * request/response wire shape), published ports, icon, installation data, the review the core
+ * answers with, and health.
  */
 
 /** The `node` declaration of an app endpoint (AppSchema):
@@ -28,6 +30,10 @@ export interface IAppNodeEndpoint {
     configuration?: ISchema;
     inputs?: ISchema;
     outputs?: ISchema;
+    /** Outputs whose fields a `schema` setting defines: output key → key of
+     *  that `schema` field in `configuration`. The designer then offers the
+     *  configured fields as pills under the output. */
+    outputSchemaFrom?: Record<string, string>;
 }
 
 /**
@@ -50,7 +56,15 @@ export interface IAppNodeRequest {
     jobId: string;
     nodeId: string;
     /** Stable across re-runs of the same node in the same job (reclaim after
-     *  a runner crash) — apps deduplicate side effects with it. */
+     *  a runner crash) and distinct per pass of a loop container — apps
+     *  deduplicate side effects with it. It names the node run and the pass,
+     *  not the work item: after a reclaim a loop runs again from its first
+     *  pass, and a While loop whose passes pick their item from state earlier
+     *  passes changed can bring a different item under a key already used.
+     *  The job's user and tenant travel as the `x-herp-caller` and `x-tenant`
+     *  headers (no tenant for a job without one, e.g. a plain cron trigger:
+     *  it runs in the installation's default tenant) and, for an app granted
+     *  actAsUser, a user token as `x-herp-user-token`. */
     idempotencyKey: string;
     config: Record<string, unknown>;
     inputs: Record<string, unknown>;
@@ -100,6 +114,8 @@ export interface IApp extends IValues {
     frontendURI?: string;
     /** The manifest the operator approved at installation. */
     installationChecksum?: string;
+    /** The operator granted the manifest's actAsUser at the last install or update; written only by the core. */
+    actAsUser?: boolean;
     /**
      * The manifest of a pending update, armed when the operator asked to see it.
      *
@@ -232,6 +248,8 @@ export interface IAppInstallationData {
      * core picks the range it needs, exactly as it does with the migrations.
      */
     releases?: Array<IAppRelease>;
+    /** The manifest's actAsUser, inside the consented payload; present only when true. */
+    actAsUser?: boolean;
     /**
      * What the app says it is, as its manifest states it.
      *

@@ -1,0 +1,8 @@
+_hid: Field__string.6ae1ccbb5abdfaceeb417377
+type: field
+fieldType: string
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: providerBaseUrl
+label: Base URL
+description: 'The API address, e.g. http://host.docker.internal:1234/v1 for LM Studio on the host. Required for "OpenAI compatible"; empty uses the official address of Anthropic and OpenAI.'
+optional: true

@@ -18,6 +18,14 @@ import IndexerService from "../system/search/IndexerService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import type EventLog from "../system/eventLogs/EventLog.js";
 
+/**
+ * @file Specs of the content resolver: registering the entities' permissions, reading, creating,
+ * updating and deleting content with field and record permissions, the audit fields (and their
+ * override), search and the content events — and that an administrator acting through an app
+ * writes in their own name, never replaying another author. A stored record's `_hid` names its own
+ * type, as every write stores it (see FieldHid).
+ */
+
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 
     return {getNamespace: () => ({emit: () => {}})}; 
@@ -263,6 +271,34 @@ describe("Test ContentResolver", () => {
             expect(content.updatedBy.toString()).toBe(user._hid.toString());
             expect(content.updatedAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
         });
+
+
+        it("an administrator acting through an app creates content in their own name and cannot replay another author", async () => {
+            const admin = test.createUser(ContentGenerator.users.user());
+            const acting = admin.withActingApp("App.aa0000000000000000000001");
+            const originalAuthor = "Content__system__users.60225da27a5b7d4bff0bf776";
+
+            const content = await ContentResolver.getInstance().createContent({user: acting, bundle: "foo", entity: "bar", content: exampleContent});
+            expect(createMock).toHaveBeenCalled();
+            expect(content.label).toBe("TV");
+            expect(content.createdBy.toString()).toBe(admin._hid.toString());
+
+            // The createdFields override is administration: the payload's author is not kept.
+            const replayed = await ContentResolver.getInstance().createContent({user: acting, bundle: "foo", entity: "bar", content: {
+                ...exampleContent,
+                createdBy: originalAuthor,
+                updatedBy: originalAuthor,
+            }});
+            expect(replayed.createdBy.toString()).toBe(admin._hid.toString());
+            expect(replayed.updatedBy.toString()).toBe(admin._hid.toString());
+
+            // The administrator themself may replay it.
+            const own = await ContentResolver.getInstance().createContent({user: admin, bundle: "foo", entity: "bar", content: {
+                ...exampleContent,
+                createdBy: originalAuthor,
+            }});
+            expect(own.createdBy.toString()).toBe(originalAuthor);
+        });
  
  
         it("should create a content with partial permission", async () => {
@@ -423,7 +459,7 @@ describe("Test ContentResolver", () => {
 
         beforeEach(() => {
             const exampleContent = {
-                _hid: "Content.5e46457051e6aab371ec6667",
+                _hid: "Content__foo__bar.5e46457051e6aab371ec6667",
                 label: "TV",
                 bills: [
                     {item:"repair", price: 100},
@@ -620,7 +656,7 @@ describe("Test ContentResolver", () => {
             // The payload-based check would have wrongly denied this.
             test.mocks.ContentService.getByNameAndId.mockReturnValue(Promise.resolve(
                 ContentService.getInstance().getContentSchemaByName("foo", "bar").build({
-                    _hid: "Content.5e46457051e6aab371ec6667", label: "TV",
+                    _hid: "Content__foo__bar.5e46457051e6aab371ec6667", label: "TV",
                     bills: [{item: "repair", price: 100}], calculation: 999, ...systemFieldsValues,
                 }),
             ));
@@ -643,7 +679,7 @@ describe("Test ContentResolver", () => {
 
         beforeEach(() => {
             const exampleContent = {
-                _hid: "Content.5e46457051e6aab371ec6667",
+                _hid: "Content__foo__bar.5e46457051e6aab371ec6667",
                 label: "TV",
                 bills: [
                     {item:"repair", price: 100},

@@ -1,8 +1,17 @@
 import { jest } from '@jest/globals';
 import type { ISchema as ISchemaBase, IValues as IValuesBase } from "herp-types";
-import type { ISchema as ISchemaApi, PreparedFieldValues } from "../../schemas/ISchema.js";
+import type { ISchema as ISchemaApi, PreparedFieldValues, RecordReader } from "../../schemas/ISchema.js";
 import type { IValues } from "../BaseCollection.js";
+import type { IField } from "../Field.js";
 import type { IPreparedDynamicSchema } from "./FieldDynamicDocumentValues.js";
+
+/**
+ * @file Tests of the values half of a dynamic document: validation against the schema resolved for
+ * it, the preparation pass that resolves that schema (and what it inherits) from the record the
+ * sibling reference stores, at its declared type and with system context (so no stored
+ * entry is lost to a writer who may not read the source), the writer's reader and the write's kind
+ * handed on to the runtime schema's own preparations, and values fields nested in containers.
+ */
 
 const getByHerpId = jest.fn<(id: unknown) => Promise<unknown>>();
 // Used by preparable RUNTIME-schema entries (FieldVocabulary loads its terms
@@ -23,6 +32,16 @@ const { ValidationMode } = await import("../../schemas/ISchema.js");
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 const PRODUCT_HID = "Content__masterdata__product.6124a5058788c5b5028d3391";
+/** A record of another type carrying the product's id. */
+const SECRET_HID = "Content__masterdata__secret.6124a5058788c5b5028d3391";
+
+/** The sibling the values field takes its schema source from: a reference to products. */
+const PRODUCT_REFERENCE: IField = {
+    type: "field", bundle: BUNDLE, name: "product", label: "Product", fieldType: "reference", optional: true,
+    reference: { type: "Content__masterdata__product" },
+};
+/** The fields of the level the values field sits on, as Schema.prepare hands them. */
+const fieldOf = (name: string): IField | undefined => name === "product" ? PRODUCT_REFERENCE : undefined;
 
 function makeField(options?: Record<string, unknown>, optional = true) {
     return new FieldDynamicDocumentValues({
@@ -36,6 +55,21 @@ function makeField(options?: Record<string, unknown>, optional = true) {
         schemaSource: { referenceField: "product", schemaField: "attributes" },
         ...(options ? { options } : {}),
     });
+}
+
+/**
+ * A product as ContentService loads it: its values, and a schema whose `attributes` inherits from the
+ * product type its `productType` reference names.
+ */
+function productInheriting(values: IValues) {
+    const productType: IField = { ...PRODUCT_REFERENCE, name: "productType", reference: { type: "Content__masterdata__productType" } };
+    return {
+        values,
+        schema: { fields: {
+            attributes: { inheritFrom: { referenceField: "productType", schemaField: "attributes" } },
+            productType: { getDefinition: () => productType },
+        } },
+    };
 }
 
 /** The schema a product would carry — a scalar plus a reference. */
@@ -281,7 +315,7 @@ describe("FieldDynamicDocumentValues", () => {
             getByHerpId.mockResolvedValue({ values: { attributes: PRODUCT_SCHEMA, updatedAt: new Date("2026-08-20T10:00:00Z") } });
             const field = makeField();
 
-            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID } });
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID }, fieldOf });
 
             expect(prepared?.schema).toEqual(PRODUCT_SCHEMA);
             expect(prepared?.cacheKey).toContain("2026-08-20T10:00:00");
@@ -292,7 +326,7 @@ describe("FieldDynamicDocumentValues", () => {
             getByHerpId.mockResolvedValue({ values: { attributes: PRODUCT_SCHEMA } });
             const field = makeField();
 
-            const prepared = await field.prepare({ values: { _hid: "", width: 1 }, valuesBefore: { _hid: "", product: PRODUCT_HID } });
+            const prepared = await field.prepare({ values: { _hid: "", width: 1 }, valuesBefore: { _hid: "", product: PRODUCT_HID }, fieldOf });
 
             expect(prepared?.sourceHid).toBe(PRODUCT_HID);
         });
@@ -301,7 +335,7 @@ describe("FieldDynamicDocumentValues", () => {
         it("resolves nothing without a reference", async () => {
             const field = makeField();
 
-            expect(await field.prepare({ values: { _hid: "" } })).toBeUndefined();
+            expect(await field.prepare({ values: { _hid: "" }, fieldOf })).toBeUndefined();
             expect(getByHerpId).not.toHaveBeenCalled();
         });
 
@@ -310,7 +344,7 @@ describe("FieldDynamicDocumentValues", () => {
             getByHerpId.mockResolvedValue({ values: { title: "no schema here" } });
             const field = makeField();
 
-            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID } });
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID }, fieldOf });
 
             // Not `undefined`: that would make validate report "no schema could
             // be resolved" and block the write on a correctly configured record.
@@ -325,18 +359,139 @@ describe("FieldDynamicDocumentValues", () => {
             // the inheritance declaration, every attribute comes from its type.
             getByHerpId.mockImplementation(async (id: unknown) => String(id) === TYPE_HID
                 ? { values: { attributes: PRODUCT_SCHEMA, updatedAt: new Date("2026-08-21T09:00:00Z") } }
-                : {
-                    values: { productType: TYPE_HID, updatedAt: new Date("2026-08-21T08:00:00Z") },
-                    schema: { fields: { attributes: { inheritFrom: { referenceField: "productType", schemaField: "attributes" } } } },
-                });
+                : productInheriting({ productType: TYPE_HID, updatedAt: new Date("2026-08-21T08:00:00Z") }));
             const field = makeField();
 
-            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID } });
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID }, fieldOf });
 
             expect(prepared?.schema).toEqual(PRODUCT_SCHEMA);
             // Both revisions: the effective schema changes when either side does.
             expect(prepared?.cacheKey).toContain("2026-08-21T08:00:00");
             expect(prepared?.cacheKey).toContain("2026-08-21T09:00:00");
+        });
+
+
+        it("reads the schema from the record the sibling reference stores, never from one of another type", async () => {
+            getByHerpId.mockImplementation(async (id: unknown) => String(id) === PRODUCT_HID
+                ? { values: { attributes: PRODUCT_SCHEMA } }
+                : { values: { attributes: { secret: PRODUCT_SCHEMA.width } } });
+            const field = makeField();
+
+            const prepared = await field.prepare({ values: { _hid: "", product: SECRET_HID }, fieldOf });
+
+            expect(prepared?.sourceHid).toBe(PRODUCT_HID);
+            expect(prepared?.schema).toEqual(PRODUCT_SCHEMA);
+            expect(getByHerpId.mock.calls.map(([id]) => String(id))).toEqual([PRODUCT_HID]);
+        });
+
+
+        it("reads nothing through a sibling that is no reference", async () => {
+            getByHerpId.mockResolvedValue({ values: { attributes: PRODUCT_SCHEMA } });
+            const field = makeField();
+            const asText = (name: string): IField | undefined => name === "product" ? { ...PRODUCT_REFERENCE, fieldType: "string" } : undefined;
+
+            expect(await field.prepare({ values: { _hid: "", product: PRODUCT_HID }, fieldOf: asText })).toBeUndefined();
+            expect(await field.prepare({ values: { _hid: "", product: PRODUCT_HID } })).toBeUndefined();
+            expect(getByHerpId).not.toHaveBeenCalled();
+        });
+
+
+        it("reads the source with system context, not as the writer reads it, so the record keeps its schema", async () => {
+            getByHerpId.mockResolvedValue({ values: { attributes: PRODUCT_SCHEMA } });
+            const readRecord = jest.fn<RecordReader>().mockReturnValue(undefined);
+            const field = makeField();
+
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID }, fieldOf, readRecord });
+
+            expect(prepared?.sourceHid).toBe(PRODUCT_HID);
+            expect(prepared?.schema).toEqual(PRODUCT_SCHEMA);
+            expect(readRecord).not.toHaveBeenCalled();
+        });
+
+
+        it("reads the source's schema field also when the writer's role hides it", async () => {
+            getByHerpId.mockResolvedValue({ values: { attributes: PRODUCT_SCHEMA, title: "visible" } });
+            const readRecord: RecordReader = (_hid, values) => ({ title: values.title });
+            const field = makeField();
+
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID }, fieldOf, readRecord });
+
+            expect(prepared?.schema).toEqual(PRODUCT_SCHEMA);
+        });
+
+
+        it("inherits from a parent the writer may not read", async () => {
+            const TYPE_HID = "Content__masterdata__productType.6a87de9e9c7ea2fdc9a2381b";
+            const OWN = { material: PRODUCT_SCHEMA.material } as unknown as ISchemaBase;
+            getByHerpId.mockImplementation(async (id: unknown) => String(id) === TYPE_HID
+                ? { values: { attributes: { width: PRODUCT_SCHEMA.width } } }
+                : productInheriting({ productType: TYPE_HID, attributes: OWN }));
+            const readRecord = jest.fn<RecordReader>().mockReturnValue(undefined);
+            const field = makeField();
+
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID }, fieldOf, readRecord });
+
+            expect(prepared?.schema).toEqual(PRODUCT_SCHEMA);
+            expect(getByHerpId.mock.calls.map(([id]) => String(id))).toEqual([PRODUCT_HID, TYPE_HID]);
+            expect(readRecord).not.toHaveBeenCalled();
+        });
+
+
+        it("keeps the stored entries of a parent the writer may not read when an update rebuilds the record", async () => {
+            const TYPE_HID = "Content__masterdata__productType.6a87de9e9c7ea2fdc9a2381b";
+            const OWN = { material: PRODUCT_SCHEMA.material } as unknown as ISchemaBase;
+            getByHerpId.mockImplementation(async (id: unknown) => String(id) === TYPE_HID
+                ? { values: { attributes: { width: PRODUCT_SCHEMA.width } } }
+                : productInheriting({ productType: TYPE_HID, attributes: OWN }));
+            const nobody: RecordReader = () => undefined;
+            const field = makeField();
+            field.setPath(["attributeValues"]);
+            const storedValues = { width: 4, material: "oak" };
+
+            // The update's pass, then ContentService.update's rebuild of the merged record (create mode).
+            const prepared = await field.prepare({ values: { _hid: "", title: "edited" }, valuesBefore: { _hid: "", product: PRODUCT_HID, attributeValues: storedValues }, fieldOf, readRecord: nobody });
+            const map: PreparedFieldValues = new Map([["attributeValues", prepared as IPreparedDynamicSchema]]);
+
+            expect(field.validate({ validationMode: ValidationMode.update, prepared: map }, undefined, storedValues)).toEqual(storedValues);
+            expect(field.validate({ validationMode: CREATE, prepared: map }, storedValues)).toEqual(storedValues);
+        });
+
+
+        it("follows the source's inheritance only through its own reference field, at the hid it stores", async () => {
+            const TYPE_HID = "Content__masterdata__productType.6a87de9e9c7ea2fdc9a2381b";
+            const SECRET_TYPE_HID = "Content__masterdata__secret.6a87de9e9c7ea2fdc9a2381b";
+            getByHerpId.mockImplementation(async (id: unknown) => String(id) === TYPE_HID
+                ? { values: { attributes: PRODUCT_SCHEMA } }
+                : productInheriting({ productType: SECRET_TYPE_HID }));
+            const field = makeField();
+
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID }, fieldOf });
+
+            expect(prepared?.schema).toEqual(PRODUCT_SCHEMA);
+            expect(getByHerpId.mock.calls.map(([id]) => String(id))).toEqual([PRODUCT_HID, TYPE_HID]);
+        });
+
+
+        it("hands the writer's reader and a write to a stored record on to the runtime schema's own preparations", async () => {
+            const { default: Schema } = await import("../../schemas/Schema.js");
+            const prepareSpy = jest.spyOn(Schema.prototype, "prepare");
+            getByHerpId.mockResolvedValue({ values: { attributes: PRODUCT_SCHEMA } });
+            const readRecord: RecordReader = (_hid, values) => values;
+            const field = makeField();
+            field.setPath(["attributeValues"]);
+
+            await field.prepare({ values: { _hid: "", product: PRODUCT_HID, attributeValues: { width: 1 } }, fieldOf, readRecord, existingRecord: true });
+            expect(prepareSpy).toHaveBeenCalledWith({ width: 1 }, undefined, expect.objectContaining({ readRecord, existingRecord: true }));
+
+            // The inheritance branch too, which also draws the runtime entries' counters.
+            const TYPE_HID = "Content__masterdata__productType.6a87de9e9c7ea2fdc9a2381b";
+            getByHerpId.mockImplementation(async (id: unknown) => String(id) === TYPE_HID
+                ? { values: { attributes: PRODUCT_SCHEMA } }
+                : productInheriting({ productType: TYPE_HID }));
+            prepareSpy.mockClear();
+            await field.prepare({ values: { _hid: "", product: PRODUCT_HID, attributeValues: { width: 1 } }, fieldOf, readRecord, allocateCounters: true, existingRecord: true });
+            expect(prepareSpy).toHaveBeenCalledWith({ width: 1 }, undefined, { allocateCounters: true, readRecord, existingRecord: true });
+            prepareSpy.mockRestore();
         });
     });
 
@@ -519,6 +674,7 @@ describe("FieldDynamicDocumentValues", () => {
 
             const prepared = await field.prepare({
                 values: { _hid: "", product: PRODUCT_HID, attributeValues: { colour: "neonPink" } },
+                fieldOf,
             });
 
             expect(prepared?.prepared?.has("attributeValues/colour")).toBe(true);
@@ -548,7 +704,7 @@ describe("FieldDynamicDocumentValues", () => {
             const field = makeField();
             field.setPath(["attributeValues"]);
 
-            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID } });
+            const prepared = await field.prepare({ values: { _hid: "", product: PRODUCT_HID }, fieldOf });
 
             expect(prepared?.prepared).toBeUndefined();
             expect(get).not.toHaveBeenCalled();

@@ -19,7 +19,9 @@ import { hidHex } from 'herp-types';
  * @file Unit tests of FieldReference: validation of hid strings, bare ObjectIds and populated
  * records, the report (not yet refusal) of a value of another type than the referenced one (one per
  * list or map, capped in length), defaults, protection, forbidden fields and the Resolver priming of
- * a populated value.
+ * a populated value: only a build that asks for it (`primeResolver`, server code building a record
+ * it loaded itself) stages a populated record, and only one of the referenced type; what a request
+ * carries is never staged.
  */
 
 describe('FieldReference Tests', () => {
@@ -245,7 +247,7 @@ describe('FieldReference Tests', () => {
             const record: IValues = { _hid: order, title: 'Order' };
 
             expect(field.validate({validationMode: ValidationMode.create}, record)).toBe(order);
-            expect(field.validate({validationMode: ValidationMode.create}, record)).toBe(order);
+            expect(field.validate({validationMode: ValidationMode.create, primeResolver: true}, record)).toBe(order);
 
             expect(primeRaw).not.toHaveBeenCalled();
             expect(log).toHaveBeenCalledTimes(1);
@@ -260,7 +262,7 @@ describe('FieldReference Tests', () => {
 
             for (const validationMode of [ValidationMode.read, ValidationMode.saveLoad, ValidationMode.saveRead]) {
                 expect(field.validate({validationMode}, order)).toBe(orderAsEntity);
-                expect(field.validate({validationMode}, { _hid: order, title: 'Order' })).toBe(order);
+                expect(field.validate({validationMode, primeResolver: true}, { _hid: order, title: 'Order' })).toBe(order);
             }
 
             expect(primeRaw).not.toHaveBeenCalled();
@@ -276,8 +278,23 @@ describe('FieldReference Tests', () => {
             expect(field.validate({validationMode: ValidationMode.create}, mockId)).toBe(mockId);
             expect(field.validate({validationMode: ValidationMode.create}, hidHex(mockId))).toBe(mockId);
 
-            expect(primeRaw).toHaveBeenCalledWith(mockId, record);
+            // What a request carries is never staged in the shared Resolver cache.
+            expect(primeRaw).not.toHaveBeenCalled();
             expect(log).not.toHaveBeenCalled();
+        });
+
+        it('stages a populated record of its type only for a build that asks for it (server code that loaded it)', () => {
+            const field = new FieldReference(fieldConfiguration);
+            const record: IValues = { _hid: mockId, name: 'entity' };
+
+            for (const validationMode of [ValidationMode.create, ValidationMode.update, ValidationMode.read, ValidationMode.saveLoad, ValidationMode.saveRead]) {
+                expect(field.validate({validationMode}, record)).toBe(mockId);
+            }
+            expect(primeRaw).not.toHaveBeenCalled();
+
+            expect(field.validate({validationMode: ValidationMode.saveRead, primeResolver: true}, record)).toBe(mockId);
+            expect(primeRaw).toHaveBeenCalledTimes(1);
+            expect(primeRaw).toHaveBeenCalledWith(mockId, record);
         });
     });
 
@@ -418,7 +435,8 @@ describe('FieldReference Tests', () => {
 
         it("should take also populated data", async () => {
             const field = new FieldReference(fieldConfigurationContent);
-            const value = field.validate({validationMode: ValidationMode.create}, task);
+            // Server code building a record it loaded itself: no re-fetch of what it populated.
+            const value = field.validate({validationMode: ValidationMode.saveLoad, primeResolver: true}, task);
 
             expect(typeof value).toBe("string");
             expect(value).toBe(task._hid);
@@ -427,6 +445,18 @@ describe('FieldReference Tests', () => {
             expect(tasks.values.title).toBe(task.title);
             expect(tasks.values.done).toBeFalsy();
             expect(contentServiceMockGetContent).not.toHaveBeenCalled();
+        });
+
+
+        it("never lets a populated record a request carries stand in for the stored one", async () => {
+            Resolver.clearCache();
+            const field = new FieldReference(fieldConfigurationContent);
+            const value = field.validate({validationMode: ValidationMode.create}, {...task, title: "Forged"});
+
+            expect(value).toBe(task._hid);
+            const tasks = await Resolver.resolve("BaseCollection", value as string);
+            expect(tasks.values.title).toBe(task.title);
+            expect(contentServiceMockGetContent).toHaveBeenCalledTimes(1);
         });
 
 

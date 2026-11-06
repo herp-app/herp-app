@@ -15,8 +15,9 @@ import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
 /**
  * @file Asset type resolver: listing, reading, creating, updating and removing asset type
- * definitions, gated on the AssetType permissions, and their schema for the create form. An update
- * hands a description the designer cleared on to AssetTypeService as null, so the yml loses it.
+ * definitions, gated on the AssetType permissions, and their schema for the create form. What a
+ * user reads, its `_label` included, goes through the user's read mask. An update hands a
+ * description the designer cleared on to AssetTypeService as null, so the yml loses it.
  */
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -102,7 +103,7 @@ class AssetTypeResolver {
         const raw = assetTypes.data.map((assetType) => assetType.cloneValues());
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(raw), assetTypes.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(raw), assetTypes.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: assetTypes.length,
         };
     }
@@ -113,7 +114,7 @@ class AssetTypeResolver {
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const assetType = AssetTypeService.getInstance().getAssetTypeById(id);
-        return assetType ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(assetType.cloneValues()), assetType) : undefined;
+        return assetType ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(assetType.cloneValues()), assetType, (values) => permissionReadChecker.applyPermissionOnContent(values)) : undefined;
     }
 
 

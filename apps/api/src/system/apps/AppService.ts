@@ -79,9 +79,10 @@ import { CORE_CANDIDATE_CONTAINER, CORE_UPDATER_CONTAINER } from '../coreUpdate/
 
 /**
  * @file The registry of apps: the one list of app records the core knows, loaded at boot and kept
- * correct at every write. The flows that act on an app — registration, install, update,
- * provisioning, containers, settings — live in their own folders and reach the list
- * through the seams this service offers.
+ * correct at every write, and the consent digest over what an app would install (its permissions,
+ * configuration, migrations, notes and its ask to act as the user). The flows that act on an app —
+ * registration, install, update, provisioning, containers, settings — live in their own folders
+ * and reach the list through the seams this service offers.
  */
 
 /**
@@ -99,6 +100,9 @@ export interface IAppInstallation {
     migrations?: Array<IAppMigration>;
     /** Raw release notes, all the app knows about; the core picks the range it needs. */
     releases?: Array<IAppRelease>;
+    /** The manifest's actAsUser, present only when true: part of the hashed payload, so the
+     *  operator's consent covers it and a package without it hashes as it always did. */
+    actAsUser?: boolean;
 }
 
 /**

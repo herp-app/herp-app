@@ -15,8 +15,9 @@ import ReindexService from "./ReindexService.js";
 
 /**
  * @file The search indexer: follows the content bus and keeps each search-enabled entity's
- * index in step with its records and the records that inline them, and defines the indexes
- * eagerly. See the class comment for queueing and retries.
+ * index in step with its records and the records that inline them (within the highest populate
+ * level, also through a referrer the cascade met first on a longer path), and defines the
+ * indexes eagerly. See the class comment for queueing and retries.
  */
 
 interface ContentChange {
@@ -221,8 +222,9 @@ export default class IndexerService {
         }
 
         // 2. Refresh documents that inline this one. Runs even when the changed
-        // type is not itself indexed — enabled entities may still embed it.
-        await this._invalidateReferrers(bundle, entity, change.hid, new Set([change.hid]), 0);
+        // type is not itself indexed — enabled entities may still embed it. The
+        // changed record itself counts as reached before any referrer (-1).
+        await this._invalidateReferrers(bundle, entity, change.hid, new Map([[change.hid, -1]]), 0);
     }
 
     /** Build and upsert the index document for a single content hid. */
@@ -236,12 +238,19 @@ export default class IndexerService {
     /**
      * Re-index every search-enabled document that inlines the changed content,
      * cascading up to the configured max populate level (cycle-guarded).
+     *
+     * `reached` holds the depth each record was reached at, the closest to the
+     * change. A record is re-indexed once. Reached again closer to the change,
+     * it is walked again, now with more levels left: met first on a longer
+     * path, its own referrers were cut off by the level bound, although their
+     * documents inline the change through it. Reached again as far or farther,
+     * it is skipped, which also ends a cycle.
      */
     private async _invalidateReferrers(
         bundle: string,
         entity: string,
         hid: string,
-        visited: Set<string>,
+        reached: Map<string, number>,
         depth: number,
     ): Promise<void> {
         if (depth >= ReferenceGraphService.getInstance().maxPopulateLevel()) {
@@ -268,12 +277,15 @@ export default class IndexerService {
                 });
                 for (const content of page.data) {
                     const referrerHid = String(content.values._hid);
-                    if (visited.has(referrerHid)) {
+                    const before = reached.get(referrerHid);
+                    if (before !== undefined && before <= depth) {
                         continue;
                     }
-                    visited.add(referrerHid);
-                    await this._reindexOne(referrerHid, referrer.bundle, referrer.entity, search);
-                    await this._invalidateReferrers(referrer.bundle, referrer.entity, referrerHid, visited, depth + 1);
+                    reached.set(referrerHid, depth);
+                    if (before === undefined) {
+                        await this._reindexOne(referrerHid, referrer.bundle, referrer.entity, search);
+                    }
+                    await this._invalidateReferrers(referrer.bundle, referrer.entity, referrerHid, reached, depth + 1);
                 }
                 if (page.data.length < 500) {
                     break;

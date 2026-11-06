@@ -11,6 +11,7 @@ import User from "../system/user/User.js";
 import _ from 'lodash';
 import EntitySchema from "../system/entities/EntitySchema.js";
 import { populateByLevel, populateByPath, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { MENU_POPULATE_EXCLUSIONS } from "../system/menu/menuPopulateExclusions.js";
 import Resolver from "../system/resolver/Resolver.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
@@ -22,8 +23,10 @@ import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
 /**
  * @file Entity resolver: listing, reading, creating and updating entity configs, gated on the Entity
- * permission and, for reads, on a content right (read, create or update) on the entity itself. An
- * update hands a description the designer cleared on to EntityService as null, so the yml loses it.
+ * permission and, for reads, on a content right (read, create or update) on the entity itself.
+ * What a user reads, its `_label` included, goes through the user's read mask. The default menu
+ * keeps its workflow arm's target as a bare hid (MENU_POPULATE_EXCLUSIONS). An update hands a
+ * description the designer cleared on to EntityService as null, so the yml loses it.
  */
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -120,12 +123,12 @@ class EntityResolver {
             // list consumer handles `string | IBundle`). The previous
             // `[populateLevel ? ["bundle"] : []]` populated bundle into an object
             // when no populateLevel was given.
-            const entityItemByLevel = await populateByLevel({data: item, exclude: [["bundle"]], maxLevel: populateLevel}) as IEntityPopulated;
+            const entityItemByLevel = await populateByLevel({data: item, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS, maxLevel: populateLevel}) as IEntityPopulated;
             const entityItemPath = populate ? await populateByPath({data: item, populate: Array.isArray(populate) ? populate : [populate]}) as IEntityPopulated : [];
             return _.merge(entityItemByLevel, entityItemPath);
         }));
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(entitiesList), accessibleEntities),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(entitiesList), accessibleEntities, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: entitiesList.length,
         };
     }
@@ -164,10 +167,10 @@ class EntityResolver {
             if (!userHasEntityContentAccess(entity._hid, roles, ENTITY_STRUCTURE_ACTIONS, subjectOf(user))) {
                 throw new PermissionError(permissionRead);
             }
-            output = await populateByLevel({data: entity, exclude: [["bundle"]]}) as IEntityPopulated;
+            output = await populateByLevel({data: entity, exclude: [["bundle"]], excludeByType: MENU_POPULATE_EXCLUSIONS}) as IEntityPopulated;
         }
 
-        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), entity) : undefined;
+        return output ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(output), entity, (values) => permissionReadChecker.applyPermissionOnContent(values)) : undefined;
     }
 
 

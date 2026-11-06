@@ -5,12 +5,12 @@ import AppInstanceSchema, { AppInstance } from "./AppInstanceSchema.js";
 import { APP_INSTANCE_FIELDS, splitAppRecord } from "./appInstance.js";
 
 /**
- * @file Specs for AppSchema — what an app record builds to, the installation-local fields optional —
- * and for AppInstanceSchema: the instance document's fields are the record's installation
- * fields as AppSchema defines them, under the record's identifiers, its app and its derived hid,
- * which the schema never generates.
+ * @file Specs for AppSchema — what an app record builds to, the installation-local fields optional,
+ * the container ledger, the icon asset and the operator's optional grant to act as the user — and
+ * for AppInstanceSchema: the instance document's fields are the record's installation fields as
+ * AppSchema defines them, under the record's identifiers, its app and its derived hid, which the
+ * schema never generates.
  */
-
 
 describe("AppSchema Tests", () => {
 
@@ -117,6 +117,29 @@ describe("AppSchema Tests", () => {
         // A version that ships no icon clears the key; an empty value must not fail the load of a
         // record written before this field was typed.
         expect(schema.build({ ...values, icon: "" }).cloneValues().icon).toBeUndefined();
+    });
+
+    // The grant is the operator's answer to the manifest's ask — a record without it, every
+    // record written before it existed included, still builds.
+    it("keeps the operator's grant to act as the user, and builds without it", async () => {
+        const values: IApp = {
+            _hid: "App.5e464570b8bb5fe826741c9b",
+            label: "Acting",
+            name: "acting",
+            type: "app",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            host: "http://127.0.0.1:9000/",
+            port: 3000,
+            version: "1.0",
+            installed: true,
+            actAsUser: true,
+        };
+
+        expect(schema.fields.actAsUser?.optional).toBe(true);
+        expect(schema.build(values).cloneValues().actAsUser).toBe(true);
+        const { actAsUser: _granted, ...withoutGrant } = values;
+        expect(schema.build(withoutGrant).cloneValues().actAsUser).toBeUndefined();
+        expect(() => schema.build({ ...values, actAsUser: "yes" } as unknown as IApp)).toThrow();
     });
 
     it("should not build invalid data", async () => {

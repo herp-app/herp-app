@@ -5,19 +5,25 @@ import type { IDocumentSource } from "./documentService.js";
 import type { IPdfTemplate } from "../template/types.js";
 import { DocumentService, missingSources } from "./documentService.js";
 import { HerpDocumentSource } from "./herpSource.js";
+import { currentTenant, runInTenant } from "herp-connect";
 
 /**
- * One workflow, many tenants: the template is chosen by KEY and read in the
- * job's tenant, and what it is printed on comes from that tenant's stationery.
+ * @file Specs of templates per tenant — one workflow, many tenants: the
+ * template is chosen by KEY and read in the job's tenant (falling back to the
+ * default tenant's), and what it is printed on comes from that tenant's
+ * stationery.
  */
 describe("templates per tenant", () => {
 
     /** A content client answering per tenant, recording what it was asked. */
     function client(records: Record<string, Array<Record<string, unknown>>>) {
-        const reads: Array<{ entity: string; tenant?: string; filter?: string }> = [];
-        const list = async <T extends IValues>(_bundle: string, entity: string, params?: RestApiQueryString, options?: { tenant?: string }): Promise<IListResponse<T>> => {
+        const reads: Array<{ entity: string; tenant?: string | null; filter?: string }> = [];
+        const list = async <T extends IValues>(_bundle: string, entity: string, params?: RestApiQueryString, options?: { tenant?: string | null }): Promise<IListResponse<T>> => {
             reads.push({ entity, tenant: options?.tenant, filter: params?.filter });
-            const key = `${entity}@${options?.tenant ?? "default"}`;
+            // Resolved like herp-connect: a named tenant, `null` for the default one, else the tenant
+            // of the work in progress.
+            const tenant = options?.tenant === null ? undefined : options?.tenant ?? currentTenant();
+            const key = `${entity}@${tenant ?? "default"}`;
             const data = (records[key] ?? []) as unknown as T[];
             return { data, length: data.length };
         };
@@ -56,7 +62,39 @@ describe("templates per tenant", () => {
         const template = await new HerpDocumentSource(content, binary).template({ key: "offer" }, "Tenant.9");
 
         expect(JSON.stringify(template)).toContain("Standard");
-        expect(reads.map((read) => read.tenant)).toEqual(["Tenant.9", undefined]);
+        // The shared template is asked for in the default tenant explicitly.
+        expect(reads.map((read) => read.tenant)).toEqual(["Tenant.9", null]);
+    });
+
+    it("falls back to the default tenant's template inside a node running in the job's tenant", async () => {
+        const { content, reads } = client({
+            "pdfTemplate@default": [{ _hid: "T.1", templateDocument: document("Standard") }],
+        });
+
+        // The SDK runs a node's handler in the job's tenant; a call naming none goes there.
+        const template = await runInTenant("Tenant.9", () => new HerpDocumentSource(content, binary).template({ key: "offer" }));
+
+        expect(JSON.stringify(template)).toContain("Standard");
+        expect(reads.map((read) => read.tenant)).toEqual([undefined, null]);
+    });
+
+    it("reads the assets of a shared template in the default tenant, where they were uploaded", async () => {
+        const { content } = client({});
+        const reads: Array<string | null | undefined> = [];
+        // Like the core: the logo lives in the default tenant and no other tenant reads it.
+        const binary = {
+            getBinary: async (_path: string, options?: { tenant?: string | null }) => {
+                const tenant = options?.tenant === null ? undefined : options?.tenant ?? currentTenant();
+                reads.push(options?.tenant);
+                if (tenant) throw new Error("500");
+                return { data: Buffer.from("PNG"), contentType: "image/png" };
+            },
+        };
+
+        const asset = await runInTenant("Tenant.9", () => new HerpDocumentSource(content, binary).asset("Content__system__assets.logo", false));
+
+        expect(asset?.contentType).toBe("image/png");
+        expect(reads).toEqual([undefined, null]);
     });
 
     it("says which key is missing instead of rendering nothing", async () => {

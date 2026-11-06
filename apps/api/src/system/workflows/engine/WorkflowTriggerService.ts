@@ -29,6 +29,7 @@ import ContextService from "../../contexts/ContextService.js";
 import CronService from "../../cron/CronService.js";
 import UserService from "../../user/UserService.js";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
+import { hidOf } from "../../utils/helper.js";
 import { consoleError } from "../../utils/helper.js";
 import { stripSensitive } from "../../utils/sensitiveValues.js";
 import DataError from "../../systemLogMessages/DataError.js";
@@ -302,12 +303,16 @@ class WorkflowTriggerService {
                     if (!contentHid) continue;
                     const contentUpdatedAt = this._asDate(content.updatedAt);
 
+                    // The record's tenant is the job's: what its nodes read and write (a reminder
+                    // sent from that tenant's mailbox) belongs to it, not to the default tenant.
+                    const tenant = hidOf(content.tenant);
                     const occurrence: IScheduledQueryOccurrence = {
                         content,
                         contentHid,
                         bundle,
                         entity,
                         scheduledAt,
+                        ...(tenant ? { tenant } : {}),
                     };
                     // Refire guard, claimed atomically by
                     // _createJob right before the insert (after the

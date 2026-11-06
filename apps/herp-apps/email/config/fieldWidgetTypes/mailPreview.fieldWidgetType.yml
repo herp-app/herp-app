@@ -1,0 +1,62 @@
+# App-provided widget type: the web app loads the component from this app's bundle (see
+# packages/herp-widget). Meant for an ask-user step before "Send mail": it shows the mail with the
+# slots its template marks as editable, and stores what is typed there as the field value (a JSON
+# object of slot → text) for the sendMail node's `overrides` input.
+#
+# Besides the settings below, a workflow puts the RECORD into the widget's configuration as `data`
+# (`data: '{{context(nodes:/<fetch>/content;)}}'`) — the ask-user step resolves it per run, so the
+# preview shows exactly what the mail will get. `currentUser` takes the value the workflow wires into
+# sendMail's `currentUser` input, and a reply's preview gets the mail it answers as
+# `scopes: { parent: '{{context(nodes:/<fetchParent>/content;)}}' }` — sendMail adds it by itself.
+_hid: FieldWidgetType.6adbdc5829e5108ff245a061
+type: fieldWidgetType
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailPreview
+label: Mail preview
+description: "Preview of an e-mail template with its editable texts; the edits become the field's value."
+widgetType: input
+forFieldsOf: Field__string
+source:
+  app: App.6adbdc44cc1c353a41909631
+  entry: widgets/widgets.js
+  export: mailPreview
+configurationSchema:
+  templateKey:
+    _hid: Field__string.6adbdc5947edff15d2e00095
+    type: field
+    fieldType: string
+    bundle: Bundle.6adbdc445f549b792fddbfa1
+    name: templateKey
+    label: Template key
+    description: Machine name of the template; it is read in the tenant given below.
+    optional: true
+  tenant:
+    _hid: Field__string.6adbdc59877d86daa6a297cc
+    type: field
+    fieldType: string
+    bundle: Bundle.6adbdc445f549b792fddbfa1
+    name: tenant
+    label: Tenant
+    description: "Tenant the template is read in (a workflow passes {{context(trigger:/tenant;)}})."
+    optional: true
+  template:
+    _hid: Field__reference.6adbdc59027a8e5a582ed481
+    type: field
+    fieldType: reference
+    bundle: Bundle.6adbdc445f549b792fddbfa1
+    name: template
+    label: Template (pinned)
+    optional: true
+    description: One exact template record instead of the key — it belongs to a single tenant.
+    reference:
+      type: Content__email__emailTemplate
+  appName:
+    _hid: Field__string.6adbdc58603f7e69681f0a44
+    type: field
+    fieldType: string
+    bundle: Bundle.6adbdc445f549b792fddbfa1
+    name: appName
+    label: App
+    description: Name of the rendering app (defaults to email.herp.app).
+    optional: true
+    defaultValue: email.herp.app

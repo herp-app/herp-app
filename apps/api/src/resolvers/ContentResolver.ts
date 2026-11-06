@@ -17,14 +17,15 @@ import HerpId from "../system/utils/idProvider/IdProvider.js";
 import { allOf, getHid, hidIdPart } from "../system/utils/helper.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import type PermissionChecker from "../system/permissions/PermissionChecker.js";
-import { subjectOf } from "../system/permissions/PermissionChecker.js";
+import { subjectOf, type IPermissionSubject } from "../system/permissions/PermissionChecker.js";
 import { OWN_ACTIONS } from "herp-types/utils";
 import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
 import _ from 'lodash';
 import ContentSchema from "../system/content/ContentSchema.js";
-import { eachFieldDeep, populateByLevel, populateByPath, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { eachFieldDeep, populateByLevel, populateByPath, populateSchemaWidgets, referencesAsHids, referencesAsStored } from "../system/schemas/SchemaUtils.js";
 import { ValidationMode } from "../system/schemas/ISchema.js";
+import type { RecordReader } from "../system/schemas/ISchema.js";
 import UserService from "../system/user/UserService.js";
 import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
@@ -85,7 +86,21 @@ import { redactHistoryChanges } from "../system/permissions/guardedHistory.js";
 
 /**
  * @file Content resolver: permission-checked reading, searching, creating, updating and
- * deleting of records, their history, bulk operations and effective dynamic schemas.
+ * deleting of records, their history, bulk operations and effective dynamic schemas. A record's
+ * label (`_label`) is resolved through the reader's projection, like the record itself. A write
+ * judges, validates and stores a record its payload carries populated exactly as that record's
+ * hid; no request data is ever staged in the shared Resolver cache (only server code's own builds
+ * ask for that, see ISchemaValidationOptions.primeResolver). A write's preparation pass (create,
+ * update, bulk preview) gets the payload with every reference as the hid it is stored under. It
+ * hands the writer's reader (see recordReaderFor) to the pass, also to the service's own pass behind
+ * a delete: a serial's record path reads as the writer reads it (on a stored record, what that read
+ * withholds leaves a missing serial missing), while a dynamic document's schema source is read with
+ * system context, so a stored record keeps its schema and values (see FieldDynamicDocumentValues).
+ * A read populates by level up to MAX_POPULATE_LEVEL: the REST routes refuse more, the reads of
+ * server code are clamped to it. A list page gives each row 1 / rows of the populate budgets for
+ * expanding records again (by level and by path), so a page spends at most one budget, not one per
+ * row. Its labels take no share: a label is bounded by its template, which comes from configuration
+ * (see LabelService).
  */
 
 /**
@@ -185,6 +200,21 @@ const SEARCH_FILTER_THRESHOLD = 1000;
 const SEARCH_TEXT_CAP = 1000;
 /** Rows of one list page whose references resolve at the same time. */
 const POPULATE_CONCURRENCY = 10;
+
+/**
+ * The highest populateLevel a content read takes. The read mask and the credential walk stop at a
+ * depth (MAX_VALUE_DEPTH) that a deep level reaches. The REST content routes refuse a higher level
+ * (400); apps read content over REST, so they meet the cap there. The reads of server code
+ * (workflow nodes) are clamped to it here. The his workflows read at levels 1 and 2. The
+ * ordermanagement pricing asks for level 3, but herp-connect sends it as `populateByLevel`, a
+ * parameter the routes drop, so that level has no effect until herp-connect is fixed.
+ */
+export const MAX_POPULATE_LEVEL = 5;
+
+/** A content read's populateLevel, clamped to MAX_POPULATE_LEVEL; none stays none. */
+function populateLevelOf(level: number | undefined): number | undefined {
+    return level ? Math.min(level, MAX_POPULATE_LEVEL) : level;
+}
 
 /**
  * Service singleton to work with contents
@@ -330,6 +360,7 @@ class ContentResolver {
         tenant?: string,
     }): Promise<IListResponse<IValues>> {
         const {user, bundle, entity, tenant} = args;
+        const populateLevel = populateLevelOf(args.populateLevel);
 
         const bundleName = this._getBundleName(bundle);
 
@@ -351,15 +382,19 @@ class ContentResolver {
 
         // get all data
         const validationOptions = { validationMode: ValidationMode.saveLoad};
-        const populate: Populate = {level: args.populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
+        const populate: Populate = {level: populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
         const contentList = await ContentService.getInstance().get(bundle, entity, {...args, sort: listed.sort, filter: listed.filter, validationOptions, populate});
 
         let outputs: IValues[] = contentList.data.map(d => d.cloneValues());
 
         // populate — the rows are independent, so their reference resolution
         // overlaps (bounded: the Resolver cache dedupes shared references, and
-        // a page must not flood the connection pool).
-        if (args.populate || args.populateLevel) {
+        // a page must not flood the connection pool). Each row's run gets its
+        // share of the budgets for expanding records again, so the page spends
+        // at most one budget; a share per row keeps each row's answer the same
+        // whatever order the rows finish in.
+        if (args.populate || populateLevel) {
+            const budgetShare = 1 / Math.max(contentList.data.length, 1);
             outputs = await timed("populate", () => mapWithConcurrency(contentList.data, POPULATE_CONCURRENCY, async (content, index) => {
                 if (!content) {
                     return outputs[index];
@@ -369,12 +404,14 @@ class ContentResolver {
                         populate: args.populate,
                         data: content,
                         validationOptions,
+                        budgetShare,
                     });
                 }
                 return populateByLevel({
-                    maxLevel: args.populateLevel,
+                    maxLevel: populateLevel,
                     data: content,
                     validationOptions,
+                    budgetShare,
                 });
             }));
         }
@@ -387,7 +424,7 @@ class ContentResolver {
         // The document's label (`_label`), resolved from the entity's reference
         // label template — one label for every client, no template resolution
         // on their side.
-        outputs = await timed("label", () => LabelService.getInstance().attachAll(outputs, contentList.data, validationOptions));
+        outputs = await timed("label", () => LabelService.getInstance().attachAll(outputs, contentList.data, (values) => reader.project(values), validationOptions));
 
         return {
             data: outputs,
@@ -578,6 +615,36 @@ class ContentResolver {
         };
     }
 
+    /**
+     * How a write's preparation pass reads the records a serial's `{{context(record:…)}}` follows by
+     * the written values (see RecordReader): as the writer reads each with a single read, by its
+     * type's read permission, record filters and field rules and the rules of a guarded entity (see
+     * readerFor). A record they may not read is not read, and a field they may not read is absent:
+     * on a create a serial then takes its format's fallback or refuses the create; on a write to a
+     * stored record (update, delete, kanban move, bulk) a serial it would fill stays missing. The tenant is no part of it: tenants are no security boundary. Create, update,
+     * delete, the kanban move (ViewResolver) and the bulk preview hand it in. A dynamic document's
+     * schema source and what that inherits are not read through it, so a stored record keeps its
+     * schema and values (see FieldDynamicDocumentValues). A serial entry of their runtime schema
+     * is read through it.
+     */
+    public recordReaderFor(args: { roles: Array<Role>; viewer: IGuardViewer }): RecordReader {
+        const { roles, viewer } = args;
+        const readers = new Map<string, IContentReader>();
+        return (hid, values) => {
+            const ref = parseContentHid(hid);
+            if (!ref?.bundle || !ref.entity) {
+                return undefined;
+            }
+            const key = `${ref.bundle}\n${ref.entity}`;
+            let reader = readers.get(key);
+            if (!reader) {
+                reader = this.readerFor({ roles, viewer, bundleName: ref.bundle, entity: ref.entity });
+                readers.set(key, reader);
+            }
+            return reader.canSee(values) ? reader.project(values) : undefined;
+        };
+    }
+
     /** Reading the entries of a type. */
     private _readPermission(bundleName: string, entity: string) {
         return PermissionService.getInstance().createPermission({
@@ -611,6 +678,16 @@ class ContentResolver {
         const subject = subjectOf(user);
         PermissionService.getInstance().checkPermission(this._bulkPermission(bundleName, entity), roles, subject);
 
+        return populateSchemaWidgets(this._bulkOffer({ roles, subject, bundle, bundleName, entity }));
+    }
+
+    /**
+     * The bulk form schema of a content type for these roles, without the blocks of the fields
+     * they may not update. getBulkSchema serves it to the web, and a bulk run takes only the
+     * operations it offers (see bulkOperation).
+     */
+    private _bulkOffer(args: { roles: Array<Role>, subject: IPermissionSubject, bundle: string, bundleName: string, entity: string }): ISchema {
+        const { roles, subject, bundle, bundleName, entity } = args;
         const contentSchema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const definition = BulkOperationService.getInstance().getBulkFormSchema(contentSchema).getDefinition();
 
@@ -637,7 +714,7 @@ class ContentResolver {
             }
         }
 
-        return populateSchemaWidgets(definition);
+        return definition;
     }
 
     /**
@@ -666,6 +743,12 @@ class ContentResolver {
 
         const service = BulkOperationService.getInstance();
         service.assertRequest(request);
+        // A run takes only what the bulk form offers this caller. A path or an operation the form
+        // does not show is refused before any record is read.
+        if (action === "update") {
+            const offer = this._bulkOffer({ roles, subject: viewer, bundle, bundleName, entity });
+            service.assertOffered(offer.operations.items["fields"] as ISchema, request.operations ?? []);
+        }
 
         // Only entries of THIS type — a foreign hid would address the wrong collection.
         const expectedPrefix = `${contentTypeOf(bundleName, entity)}.`;
@@ -692,6 +775,7 @@ class ContentResolver {
                 bundle, entity, hids, action, operations: request.operations, sample: request.sample,
                 admit: (stored) => { PermissionService.getInstance().checkPermissionStrict(writePermission, roles, stored, viewer); },
                 project: (values, stored) => reader.canSee(stored) ? reader.project(values) : {},
+                readRecord: this.recordReaderFor({ roles, viewer }),
             });
         }
 
@@ -900,8 +984,9 @@ class ContentResolver {
         tenant?: string,
     }): Promise<IValues> {
         const {user, bundle, entity, id, tenant} = args;
+        const populateLevel = populateLevelOf(args.populateLevel);
         const bundleName = this._getBundleName(bundle);
-        const populate: Populate = {level: args.populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
+        const populate: Populate = {level: populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
 
         const permissionRead = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
@@ -945,9 +1030,9 @@ class ContentResolver {
                 }));
             }
 
-            if (args.populateLevel) {
+            if (populateLevel) {
                 output = await timed("populate", () => populateByLevel({
-                    maxLevel: args.populateLevel,
+                    maxLevel: populateLevel,
                     data: fetchedContent,
                     validationOptions: { validationMode: ValidationMode.saveRead }
                 }));
@@ -961,7 +1046,7 @@ class ContentResolver {
             result._can = this._capabilities({ record: fetchedContent, roles, bundleName, entity, reader });
 
             // The document's label (`_label`), see getContents.
-            return timed("label", () => LabelService.getInstance().attach(result, fetchedContent, { validationMode: ValidationMode.saveRead }));
+            return timed("label", () => LabelService.getInstance().attach(result, fetchedContent, (values) => reader.project(values), { validationMode: ValidationMode.saveRead }));
         }
         return undefined;
     }
@@ -1066,9 +1151,14 @@ class ContentResolver {
         // dropped and the field generates it (see sensitiveValues).
         const rule = ruleFor(bundleName, entity);
         assertWrite(rule, viewer, "create");
+        this._assertDeletedChange({ bundleName, entity, roles, viewer, payload: content });
 
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-        const guardedContent = omitGeneratedSensitive(schema, assertPrivilegedCreate(rule, viewer, assertOwnCreate(rule, viewer, content)));
+        // A record the payload carries populated is written as its hid, before the permission mask
+        // and the build: the write mask and the reference field's own checks (an allowed type) then
+        // judge it exactly as they judge the hid, so a populated value never changes what is written
+        // (see referencesAsHids). Staging is not the reason: no write build stages anything.
+        const guardedContent = omitGeneratedSensitive(schema, assertPrivilegedCreate(rule, viewer, assertOwnCreate(rule, viewer, referencesAsHids(schema, content))));
 
         // Enforce field-level create permissions for every user: strip fields
         // the user may not write. If a stripped field is required, the
@@ -1110,9 +1200,17 @@ class ContentResolver {
         // schema is resolved at runtime need it, and generated values (serials, counter defaults)
         // draw their counter numbers there. A create that fails gives the numbers back, one that
         // hits a taken counter value draws again (writeWithCounters).
+        // The pass follows what the record will store: it gets the payload with every reference as
+        // its stored hid (a reference of a type its field does not take is refused here, 400), and
+        // reads a serial's record path through the writer's reader (a dynamic document's source
+        // with system context, so a stored record keeps its schema and values). The
+        // build gets the payload itself, so a reference field still reports a hid of another type
+        // before it stores it as its own (FieldReference).
+        const preparable = referencesAsStored(schema, payload);
+        const readRecord = this.recordReaderFor({ roles, viewer });
         const contentCreated = await writeWithCounters(
             `${bundleName}/${entity}`,
-            () => schema.prepare(payload, undefined, { allocateCounters: true }),
+            () => schema.prepare(preparable, undefined, { allocateCounters: true, readRecord }),
             async (prepared) => {
                 const contentToCreate = schema.build(payload, undefined, { prepared });
                 // Special case for user creation -> Proxy information to UserService
@@ -1226,6 +1324,7 @@ class ContentResolver {
         // on it only the owner-writable fields (on users: realName, password, language, avatar).
         const rule = ruleFor(bundleName, entity);
         assertWrite(rule, viewer, "update", loadedContent?.values);
+        this._assertDeletedChange({ bundleName, entity, roles, viewer, payload: content, stored: loadedContent });
 
         // Field-level masking stays on the PAYLOAD (which fields the user may
         // write) but must NOT re-run the record-state gate above — otherwise
@@ -1233,8 +1332,13 @@ class ContentResolver {
         // setting done=true to close it) would be stripped. `getNotPermittedFieldPaths`
         // ignores field-less filter permissions, so only true field-level
         // disallows mask here; the record-state deny is enforced by the gate above.
-        const forbiddenPaths = permissionChecker.getNotPermittedFieldPaths(content);
-        const contentToUpdateWithPermission = ownerWritablePayload(rule, viewer, _.omit(content, forbiddenPaths.map(p => p.join("."))) as Partial<IContent>);
+        // A record the payload carries populated is written as its hid, before the permission mask
+        // and the build: a populated reference to a record the writer may not read would otherwise
+        // be dropped by the mask, while the same hid is written (see referencesAsHids).
+        const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        const payload = referencesAsHids(schema, content);
+        const forbiddenPaths = permissionChecker.getNotPermittedFieldPaths(payload);
+        const contentToUpdateWithPermission = ownerWritablePayload(rule, viewer, _.omit(payload, forbiddenPaths.map(p => p.join("."))) as Partial<IContent>);
 
         // Generate content to update. Without the override below the audit fields are the
         // server's: a createdBy or createdAt in the payload is dropped and the stored ones stay.
@@ -1263,17 +1367,20 @@ class ContentResolver {
         // perform the update with a schema. Preparation and the sub-schema cache
         // are shared with ContentService.update below, so the whole REST update
         // resolves each runtime schema source once and builds each sub-schema once.
-        const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const schemaCache = new SchemaCache();
         // Taken from what the caller may write, without the audit stamps (see createContent).
         const secretOperations = collectSecretOperations(schema, contentToUpdateWithPermission as IValues);
         await assertSecretsWritable(secretOperations);
         // The pass draws counter numbers for generated values still missing (a new entry of a
         // multiple, a record stored before its serial field existed); a failed update gives them
-        // back (writeWithCounters).
+        // back (writeWithCounters). It follows what the record will store, a serial's record path as
+        // the writer reads it (see createContent). It is a pass for a stored record: a serial whose
+        // path reaches what that read withholds stays missing, and the update goes through.
+        const preparable = referencesAsStored(schema, contentToUpdate);
+        const readRecord = this.recordReaderFor({ roles, viewer });
         const updatedContent = await writeWithCounters(
             `${bundleName}/${entity}`,
-            () => schema.prepare(contentToUpdate, loadedContent.values, { allocateCounters: true }),
+            () => schema.prepare(preparable, loadedContent.values, { allocateCounters: true, readRecord, existingRecord: true }),
             async (prepared) => {
                 const contentUpdateData = schema.build(contentToUpdate, loadedContent.values, { prepared, schemaCache });
                 // perform the update and getting the complete data without handling permission back
@@ -1300,6 +1407,34 @@ class ContentResolver {
         return contentToReturnWithPermission;
     }
 
+
+    /**
+     * `deleted` is a herp system field. A write that changes it deletes a record or brings it back,
+     * so a create or an update may change it only when the writer may delete the record. That is
+     * the same check as in deleteContent. A payload that sends back the stored value changes
+     * nothing and needs no right, because every form sends the loaded record back. Any other value
+     * counts as a change, also one like "true". Filters and sorts on `deleted` are not affected.
+     */
+    private _assertDeletedChange(args: { bundleName: string, entity: string, roles: Array<Role>, viewer: IGuardViewer, payload: Partial<IContent>, stored?: Content }): void {
+        const { bundleName, entity, roles, viewer, payload, stored } = args;
+        if (!Object.prototype.hasOwnProperty.call(payload, "deleted")) {
+            return;
+        }
+        const sent = (payload as Record<string, unknown>).deleted;
+        const storedDeleted = (stored?.values as Record<string, unknown> | undefined)?.deleted === true;
+        const echo = storedDeleted ? sent === true : sent === false || sent === null || sent === undefined;
+        if (echo) {
+            return;
+        }
+        const permissionDelete = PermissionService.getInstance().createPermission({
+            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            type: "allow",
+            schema: contentTypeOf(bundleName, entity),
+            actions: ["delete"]
+        });
+        PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, stored ?? payload, viewer);
+        assertWrite(ruleFor(bundleName, entity), viewer, "delete", stored?.values);
+    }
 
     public async deleteContent(args: {user: User, bundle: string, entity: string, id: string, tenant?: string}): Promise<IValues> {
         const {user, bundle, entity, id, tenant} = args;
@@ -1334,8 +1469,11 @@ class ContentResolver {
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const contentUpdateData = schema.build({deleted: true, updatedBy: user.values, updatedAt: new Date()}, loadedContent.values);
 
-        // perform the update and getting the complete data without handling permission back
-        const updatedContent = await ContentService.getInstance().update(id, contentUpdateData);
+        // perform the update and getting the complete data without handling permission back. The
+        // service's own preparation pass generates what the record still misses (a serial stored
+        // before its field existed) from what the deleter reads (see recordReaderFor), or leaves it
+        // missing when their read withholds what it needs: the delete goes through either way.
+        const updatedContent = await ContentService.getInstance().update(id, contentUpdateData, { readRecord: this.recordReaderFor({ roles, viewer }) });
         const contentToReturnWithPermission = this.readerFor({ roles, viewer, bundleName, entity }).project(updatedContent);
 
 

@@ -1,0 +1,28 @@
+# The sidebar entry of the conversations and the row action of their table.
+---
+_hid: Menu.6adbdc56b269f34cadb23c0d
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreads
+label: Conversations
+tooltip: Mails that answer each other, newest conversation first
+icon: forum
+parent: Menu.6adbdc511080fd044f084bb7
+weight: 2
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6adbdc56788165ba99258d4e
+  link: View.6adbdc510768aa64963dfcb0
+
+---
+_hid: Menu.6adbdc564e8d3d9096186e11
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: show_mail_thread
+label: Show
+icon: remove_red_eye
+parent: Menu.6adbdc56b269f34cadb23c0d
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/threadSubject;defaultValue:Conversation)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6adbdc57a517f37c0ba933d0
+  display: Display.6adbdc503837a14989bc7e50

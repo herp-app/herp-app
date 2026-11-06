@@ -13,11 +13,9 @@ fields:
   name: Field__string.bd71986834dbeafb43f94589
   label: Field__string.0586521a9d9032e8cf7ec14a
   description: Field__string.b7b3d27b3c549c55628a444e
-  kind: Field__enumeration.f5898d97b883654e5fa88a94
-  targetBundle: Field__string.608e6d68294c65bc6d6c150d
-  targetEntity: Field__string.a7fe0ab443f0b2668bb014f2
+  kind: Field__block.6ae9adcb22dd6cc5aa806bf0
+  targetBundle: Field__reference.6ae9b9104dd2ddbe4947ef67
+  targetEntity: Field__reference.6ae9b9106b6f870fd5836acc
   outputFields: Field__multiple.9829e16f03ede4d17b82d23e
   populate: Field__multiple.11d981888bbec6c8ffd21c5e
-  filterFields: Field__multiple.e8b90441055d2f14f2188078
-  resultLimit: Field__number.2cf47176af98a582154f099c
   enabled: Field__boolean.f7876a7785e6137de2154345

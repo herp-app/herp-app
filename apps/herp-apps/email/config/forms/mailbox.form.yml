@@ -1,0 +1,66 @@
+_hid: Form.6adbdc4f0ca8f5cdeb1682fc
+type: form
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxForm
+label: Mailbox
+description: The sender address and the SMTP account mails go out through
+entity: Entity.6adbdc449f6155467e479896
+layouts:
+  - layout: Layout.69bbb7886e7748fad098bdf1
+    slots:
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc45a8f7bb32ea83cc00
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc4569a504e19ae1d304
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc467b7c6754bf4aff9f
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc4616a37c4d0f5f45ce
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc46979546104ccfee4a
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__number.6adbdc46ad26950514a0929b
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__enumeration.6adbdc479fb2f98c406f23cf
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc47a6c0f1c5a1cb7d84
+      - slotId: left
+        element:
+          field:
+            fieldReference: Field__string.6adbdc47882c3bb731a0a360
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__boolean.6adbdc46dc37e4678eaf7dc3
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.6075957b7867c07d94d7c841
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.6075958f7f15687dd627c75e
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__reference.607599f7fab2fd835017bd59
+      - slotId: right
+        element:
+          field:
+            fieldReference: Field__date.60759a42b274fe83b67b6671

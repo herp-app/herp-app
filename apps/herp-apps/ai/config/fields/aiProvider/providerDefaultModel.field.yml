@@ -1,0 +1,8 @@
+_hid: Field__string.6ae1ccbc3784ed8d16168baa
+type: field
+fieldType: string
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: providerDefaultModel
+label: Default model
+description: The model a node uses when it names none (e.g. "qwen3-8b", "claude-sonnet-5-5")
+optional: false

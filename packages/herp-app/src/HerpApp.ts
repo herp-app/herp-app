@@ -13,13 +13,18 @@ import HerpAppAddon from "./HerpAppAddon.js";
 import HerpAppUiAddon from "./HerpAppUiAddon.js";
 import { loadInstallationData, loadReleaseImages, loadAppIcon, readManifest } from "./appManifest.js";
 import { configurationPathOf } from "herp-types/app";
+import { userConnectorOf, type UserTokenSource } from "./userConnector.js";
 
 /**
- * @file The app SDK's entry: an app's configuration, its core connection, the listeners for the
- * core (routes, tasks, nodes, widget bundles) and for the outside (publicRoutes).
+ * @file The app SDK's entry: HerpApp starts an app from its manifest, with its configuration, the
+ * connector to the core with the credentials handed over at install, the listeners for the core
+ * (routes, tasks, workflow nodes, widget bundles) and for the outside (publicRoutes), parked files
+ * and addons. It gives a route or a node a connector acting as the user the core forwarded a token
+ * for (`userConnector`, for an app granted actAsUser).
  */
 
 export { HerpAppConfiguration, HerpAppInstance, HerpAppUiAddon, HerpAppAddon, HerpAppNode };
+export type { UserTokenSource };
 
 export interface IAppConfiguration<C = {}> {
     connection: ConnectionDetails;
@@ -80,6 +85,17 @@ export default class HerpApp<AppConfiguration = {}> {
     private _connector: HerpConnect;
     get connector() {
         return this._connector;
+    }
+
+    /**
+     * A connector acting as the user a request comes from — the route's request as the core's proxy
+     * forwarded it, or a node's execute request (`request.userToken`) — with that user's data rights,
+     * no administration (workflows it starts aside: they run as the user). Nothing when the request
+     * carries no user token: the app's manifest does
+     * not ask for `actAsUser`, the operator did not grant it, or no user was authenticated.
+     */
+    public userConnector(source: UserTokenSource): HerpConnect | undefined {
+        return userConnectorOf(this._connector, source);
     }
 
     private _app: HerpAppInstance;

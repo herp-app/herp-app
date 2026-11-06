@@ -1,0 +1,18 @@
+_hid: Entity.6adbdc45649cce8592c296ca
+type: entity
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThread
+label: Conversation
+description: The mails that answer each other, shown together in one timeline
+defaultReferenceLabel: '{{context(referencedContent:/threadSubject;defaultValue:-)}}'
+defaultMenu: Menu.6adbdc564e8d3d9096186e11
+defaultDisplay: Display.6adbdc503837a14989bc7e50
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  threadSubject: Field__string.6adbdc4da1897e09b0ad5e66
+  threadFirstDate: Field__date.6adbdc4dd06091c38f1d64a3
+  threadLastDate: Field__date.6adbdc4d98548469b12b5955

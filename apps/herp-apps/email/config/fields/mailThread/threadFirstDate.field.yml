@@ -1,0 +1,8 @@
+_hid: Field__date.6adbdc4dd06091c38f1d64a3
+type: field
+fieldType: date
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: threadFirstDate
+label: First mail
+description: When the first mail of the conversation was sent or received
+optional: true

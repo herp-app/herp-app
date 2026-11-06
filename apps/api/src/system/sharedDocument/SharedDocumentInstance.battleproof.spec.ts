@@ -15,8 +15,9 @@ import ContentService from "../../system/content/ContentService.js";
 /**
  * @file Stress and edge-case tests of SharedDocumentInstance, the server-side shared document,
  * and of its SharedDocumentUser views. They check callback counts, versions and sync, the integrity
- * hash, permission filtering, presence and the patch queue. Many users who edit one document at the
- * same time must never drift apart.
+ * hash, join/leave, permission filtering, presence, patch history and the patch queue, including a
+ * schema whose field needs the preparation pass (a dynamic document whose schema source is a
+ * sibling reference). Many users who edit one document at the same time must never drift apart.
  */
 
 const documentSchema = new Schema("Test").load({
@@ -2087,8 +2088,10 @@ describe("SharedDocument Battle Proof Tests", () => {
             test.spy(ContentService.getInstance(), "getByHerpId");
             test.mocks.ContentService.getByHerpId.mockImplementation(async () => productContent);
 
+            // The schema source is a reference: the preparation pass follows only a reference, at
+            // the hid it stores (a hid held by a string field is data).
             const preparableSchema = new Schema("Test").load({
-                product: ConfigurationGenerator.fields.fieldString(),
+                product: ConfigurationGenerator.fields.fieldReference({ type: "Content__masterdata__product" }),
             });
             preparableSchema.setField("attributeValues", new FieldDynamicDocumentValues({
                 _hid: "Field__dynamicDocumentValues.60225da27a5b7d4bff0bf776",

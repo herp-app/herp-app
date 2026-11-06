@@ -1,0 +1,10 @@
+# The tool name generates itself from the task's label (camelCase, letters and digits, at most 32),
+# which fits the tool-name rule of model providers. An existing name that differs is kept: the
+# widget switches to manual mode instead of overwriting it.
+_hid: FieldWidget.6ae9adcc20e4848a4d81e564
+type: fieldWidget
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskNameMachineName
+label: Machine readable name
+widgetType: FieldWidgetType.67ce1a01b3f4e7a1c0d5e005
+configuration: {}

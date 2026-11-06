@@ -1,0 +1,9 @@
+_hid: Field__string.6adbdc48d420653ff4c5039b
+type: field
+fieldType: string
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailInReplyTo
+label: In-Reply-To
+description: Message-ID of the mail this one answers
+optional: true
+index: true

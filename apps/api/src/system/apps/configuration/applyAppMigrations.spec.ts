@@ -18,7 +18,8 @@ import AppError from '../AppError.js';
  * configuration tree: merge into existing config, version-range selection, retry identity, and that
  * config-only ones are written only when writeEnsureMigrations is on; and the validation of a shipped
  * set, which refuses an action outside the app contract or of no adapter, the system bundle, a
- * migration bundle or operation param that is no config name, and targets nothing knows.
+ * workflow runAs, a migration bundle or operation param that is no config name, and targets nothing
+ * knows.
  */
 
 const BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
@@ -390,6 +391,23 @@ describe('applyAppMigrations', () => {
             };
 
             await expect(validateAppMigrations([migration])).rejects.toThrow(/system bundle/);
+        });
+
+
+        // A migration is only another road to the yml key the configuration check refuses: runAs
+        // names a user of this installation, which only the operator picks.
+        it('refuses an ensureWorkflow that carries runAs', async () => {
+            const migration: IAppMigration = {
+                bundle: 'shipping',
+                version: '1.1.0',
+                label: 'Nightly as someone',
+                operations: [{
+                    action: 'ensureWorkflow',
+                    params: { bundle: 'shipping', name: 'workflowNightly', label: 'Nightly', runAs: 'Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa' },
+                }],
+            };
+
+            await expect(validateAppMigrations([migration])).rejects.toThrow(/"ensureWorkflow" carries runAs/);
         });
 
 

@@ -33,8 +33,11 @@ import {
 import type { CloudSocketNoticeCode } from './index.js';
 
 /**
- * @file Tests of the herp Cloud wire protocol: its readers and guards, its limits and constants, and
- * the rules of the protocol folder (no tenant names, no imports from outside, no Node globals).
+ * @file Tests of the herp Cloud wire protocol: its readers and guards (request targets, slugs, ids
+ * and keys, bearer parsing, token types), its limits and constants (error statuses, tunnel limits
+ * and timing, socket notices and events), the header allowlists, which never carry cookies, the app
+ * caller or the delegated user token, and the rules of the protocol folder (no tenant names, no
+ * imports from outside, no Node globals).
  */
 
 describe('cloudRequestTarget', () => {
@@ -188,9 +191,9 @@ describe('header allowlists', () => {
         });
     }
 
-    it('carry no cookie, host, caller or timing', () => {
+    it('carry no cookie, host, caller, user token or timing', () => {
         const all: ReadonlyArray<string> = [...CLOUD_REQUEST_HEADERS, ...CLOUD_RESPONSE_HEADERS];
-        for (const header of ['cookie', 'set-cookie', 'host', 'x-herp-caller', 'server-timing', 'x-forwarded-host']) {
+        for (const header of ['cookie', 'set-cookie', 'host', 'x-herp-caller', 'x-herp-user-token', 'server-timing', 'x-forwarded-host']) {
             assert.equal(all.includes(header), false, header);
         }
     });

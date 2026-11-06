@@ -12,15 +12,21 @@ const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 export const BULK_PATH_DELIMITER = "/";
 
 /**
+ * @file The bulk form schema of a content type: which field paths a bulk edit offers and which
+ * operations each of them takes. The web builds the bulk form from it, and the server takes only
+ * what it offers (BulkOperationService.assertOffered).
+ */
+
+/**
  * The schema a bulk-edit form is built from — one block per editable field
  * path whose sub-fields are the offered operations (see
  * {@link getBulkOperationsForField}). The sibling of FilterFormSchema.
  *
  * Not offered: system fields, generated/virtual/secret types, protected,
  * forbidden and read-only (`options.disabled`) fields, composite parents
- * (their components are offered instead), and anything BELOW a multiple or a
- * block — an edit "inside every item" / "inside whichever variant" has no
- * meaningful single target.
+ * (their components are offered instead), and anything BELOW a multiple, a
+ * block or a keyValue — an edit "inside every item" / "inside whichever
+ * variant" / "inside every entry" has no meaningful single target.
  */
 class BulkOperationFormSchema extends Schema {
 
@@ -28,7 +34,7 @@ class BulkOperationFormSchema extends Schema {
         super("BulkOperationForm" + schema.name);
 
         const blocks: ISchema = {};
-        // Paths whose subtree is never offered (multiples, blocks).
+        // Paths whose subtree is never offered (multiples, blocks, keyValues).
         const closedPrefixes: string[] = [];
         let labelChain: Array<string> = [];
 
@@ -48,7 +54,9 @@ class BulkOperationFormSchema extends Schema {
             if (closedPrefixes.some(prefix => joined.startsWith(prefix + BULK_PATH_DELIMITER))) {
                 return;
             }
-            if (field.fieldType === "multiple" || field.fieldType === "block") {
+            // A path below a keyValue would need the key of an entry, which a field path does not
+            // have, so it could never be applied.
+            if (field.fieldType === "multiple" || field.fieldType === "block" || field.fieldType === "keyValue") {
                 closedPrefixes.push(joined);
             }
 

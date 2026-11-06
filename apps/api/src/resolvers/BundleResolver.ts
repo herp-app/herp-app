@@ -16,8 +16,9 @@ import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
 /**
  * @file Bundle resolver: listing, reading, creating, updating and deleting bundles, gated on the
- * Bundle permissions, and their schema with its filter schema. An update hands a description the
- * designer cleared on to BundleService as null, so the yml loses it.
+ * Bundle permissions, and their schema with its filter schema. What a user reads, its `_label`
+ * included, goes through the user's read mask. An update hands a description the designer cleared
+ * on to BundleService as null, so the yml loses it.
  */
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -112,7 +113,7 @@ class BundleResolver {
         const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter});
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(bundles.data), bundles.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(bundles.data), bundles.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: bundles.length,
         };
     }
@@ -133,7 +134,7 @@ class BundleResolver {
 
         const bundle = BundleService.getInstance().getBundleById(id);
         if (bundle) {
-            return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(bundle), bundle);
+            return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(bundle), bundle, (values) => permissionReadChecker.applyPermissionOnContent(values));
         }
 
         return {};

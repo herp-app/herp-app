@@ -15,9 +15,11 @@ import type User from '../system/user/User.js';
 import { declaredSettingsSchema } from '../system/apps/settings/settingsSchema.js';
 
 /**
- * @file Spec of the app provider's gates: list/install/task permissions, the slim registration
- * answer, administrator-only settings and the identity check of an app reading its own settings —
- * the very user its installation created, not any app-typed user under a look-alike address.
+ * @file Spec of the app provider's gates: the app list, registration with its slim answer, install
+ * info, install, managed containers and their lifecycle, each behind its App permission, and
+ * administrator-only settings with the identity check of an app reading its own settings — the
+ * very user its installation created, not any app-typed user under a look-alike address. All of it
+ * is refused to an administrator's acting app (a delegated request), which never administers apps.
  */
 
 describe('Test AppResolver', () => {
@@ -247,6 +249,47 @@ describe('Test AppResolver', () => {
             }
         });
     });
+
+    describe("an administrator's acting app", () => {
+        it('refuses every app administration and never reaches the app service', async () => {
+            const admin = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
+            ]));
+            const acting = admin.withActingApp('App.aa0000000000000000000001');
+            const service = AppService.getInstance();
+            const spies = [
+                jest.spyOn(service, 'installApp'),
+                jest.spyOn(service, 'updateApp'),
+                jest.spyOn(service, 'getInstallInfo'),
+                jest.spyOn(service, 'uninstallService'),
+                jest.spyOn(service, 'addManagedApp'),
+                jest.spyOn(service, 'startService'),
+                jest.spyOn(service, 'getApps'),
+                jest.spyOn(service, 'getSettings'),
+                jest.spyOn(service, 'setSettings'),
+            ];
+            const resolver = AppResolver.getInstance();
+
+            await expect(resolver.installApp('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.updateApp('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.getInstallInfos('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.uninstallService('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.addManagedApp({ image: 'img', name: 'svc' }, acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.startService('id.1', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.getApps({ user: acting })).rejects.toBeInstanceOf(PermissionError);
+            // The settings are the administrator's alone, and an acting app holds no administrator grant.
+            await expect(resolver.getSettings('id.12345', acting)).rejects.toBeInstanceOf(PermissionError);
+            await expect(resolver.setSettings('id.12345', { values: {} }, acting)).rejects.toBeInstanceOf(PermissionError);
+
+            for (const spy of spies) {
+                expect(spy).not.toHaveBeenCalled();
+            }
+            // The administrator themself still reads the app list.
+            const own = await resolver.getApps({ user: admin });
+            expect(own.length).toBeGreaterThan(0);
+        });
+    });
+
     /**
      * App settings: administrators only — the administrator grant itself — and an app reads its
      * own, proven by its own api key, and nothing else.

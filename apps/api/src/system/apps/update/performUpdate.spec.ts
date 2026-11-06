@@ -30,16 +30,18 @@ import type { IValues } from '../../fields/BaseCollection.js';
 import { declaredSettingsSchema } from '../settings/settingsSchema.js';
 
 /**
- * @file Spec of applying an update: review selection, candidate gate and swap, and the icon and
+ * @file Spec of applying an update: review selection, candidate gate and swap, the icon and
  * settings schema carried with the new version — the schema in force only once the candidate has
  * proven itself, taken from an external app's endpoint manifest, and refusing the update before
- * any write when this core cannot use it.
+ * any write when this core cannot use it — and the grant to act as the user, which follows the
+ * reviewed version.
  */
 
 /**
  * Applying a reviewed update: the candidate proves the new version comes up, then it takes the
  * app's place. What these hold is the staging — a failure before the swap leaves the running app
- * untouched, and the version fields are written last.
+ * untouched, and the version fields are written last — and that the grant to act as the user
+ * follows the reviewed version: given when it asks, revoked when it stops asking.
  */
 describe('applying an update', () => {
 
@@ -166,6 +168,45 @@ describe('applying an update', () => {
         });
         expect(values.updateChecksum).toBeUndefined();
         expect(runtime.getContainer(String(values.containerId))?.spec.name).toBe('shipping-svc');
+    });
+
+    // The ask to act as the user is part of what the operator reviews for the new version, and
+    // the record follows that version: granted when it asks, revoked when it no longer does.
+    it('grants acting as the user with a reviewed version that asks for it', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0', actAsUser: true });
+
+        const review = await app.getUpdateInfo(id);
+        expect(review.actAsUser).toBe(true);
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        expect(app.getAppById(id).values.actAsUser).toBe(true);
+    });
+
+    it('revokes acting as the user with a version that no longer asks for it', async () => {
+        const { app, id } = await installed();
+        app.getAppById(id).values.actAsUser = true;
+        packaged({ version: '1.4.0' });
+
+        await app.getUpdateInfo(id);
+        // Granted until the update applies: reviewing it changes nothing yet.
+        expect(app.getAppById(id).values.actAsUser).toBe(true);
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        expect(app.getAppById(id).values.actAsUser).toBeUndefined();
+    });
+
+    it('refuses an update whose package asks to act as the user only after the review', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        packaged({ version: '1.4.0', actAsUser: true });
+
+        await expect(app.updateApp(id)).rejects.toMatchObject({ status: 'invalidChecksum' });
+        expect(app.getAppById(id).values.actAsUser).toBeUndefined();
+        expect(app.getAppById(id).values.installedVersion).toBe('1.0.0');
     });
 
     // The candidate proves the new version under the schema in force, so a failed one never

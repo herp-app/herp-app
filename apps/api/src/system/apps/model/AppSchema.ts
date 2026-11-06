@@ -15,8 +15,9 @@ import { IMAGE_ASSET_TYPE } from '../../assetTypes/AssetTypeSystemConfigurations
 
 /**
  * @file The schema of an app record: identity and version, where this installation runs it
- * (host, port, container), the operator's decisions (installation, published ports), the
- * endpoints it offers and the settings schema it declares.
+ * (host, port, container), the operator's decisions (installation, published ports, the grant to
+ * act as the user), the endpoints it offers (tasks and workflow nodes with their field contracts)
+ * and the settings schema it declares.
  */
 
 /**
@@ -100,6 +101,21 @@ export default class AppSchema extends Schema {
                 name: 'installed',
                 label: 'Installed',
                 description: 'Indicates if the app is installed and usable',
+                optional: true,
+            }),
+        );
+
+        // Written only by the core, from the consented package at install and update; a
+        // registration can never claim it (registerApp forbids it).
+        this.setField(
+            'actAsUser',
+            new FieldBoolean({
+                type: 'field',
+                fieldType: 'boolean',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'actAsUser',
+                label: 'Acts as user',
+                description: 'The operator granted the manifest\'s actAsUser at install or update: the app may act as the user it works for',
                 optional: true,
             }),
         );
@@ -495,6 +511,25 @@ export default class AppSchema extends Schema {
                                     description: 'Output fields the workflow node publishes to the job context',
                                     fieldType: 'schema',
                                     optional: true,
+                                },
+                                // Output key → key of a `schema` setting in
+                                // `configuration`: the designer types that
+                                // output with the configured fields.
+                                outputSchemaFrom: {
+                                    type: "field",
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'outputSchemaFrom',
+                                    label: 'Output schema from',
+                                    description: 'Outputs whose fields a schema setting of the node defines (output key → setting key)',
+                                    fieldType: 'keyValue',
+                                    optional: true,
+                                    items: {
+                                        type: 'field',
+                                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                        fieldType: 'string',
+                                        name: 'configurationKey',
+                                        label: 'Setting key',
+                                    },
                                 },
                             }
                         },

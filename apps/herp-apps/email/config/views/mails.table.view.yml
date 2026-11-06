@@ -1,0 +1,25 @@
+_hid: View.6adbdc5116800dd3172e9965
+type: view
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mails
+label: Mails
+viewType:
+  table:
+    columns:
+      - sortable: true
+        field: Field__date.6adbdc4a00c9b812d3357343
+      - sortable: true
+        field: Field__enumeration.6adbdc4a3d16aa773f28b5b3
+      - sortable: true
+        field: Field__string.6adbdc48524f9e004b899e07
+      - sortable: true
+        field: Field__string.6adbdc4a3b356720712f2929
+      - sortable: true
+        field: Field__enumeration.6adbdc4c0335f279f97724e9
+      - sortable: true
+        field: Field__enumeration.6adbdc4c9b8f7f2d697e4ac7
+    rowActions:
+      - Menu.6adbdc57ef565e9e20581fdd
+      - Menu.6adbdc58a67b94c751fbb87d
+entity: Entity.6adbdc448db31f21662735a5
+defaultSort: '{"mailDate":-1}'

@@ -1,0 +1,18 @@
+_hid: Entity.6adbdc450a13074f246b8718
+type: entity
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: emailTemplate
+label: E-Mail Template
+description: A mail template the sendMail workflow node renders
+defaultReferenceLabel: '{{context(referencedContent:/templateName;defaultValue:-)}}'
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  templateName: Field__string.6adbdc4e2377b3537008e8e8
+  templateKey: Field__string.6adbdc4e8a826ee78f98dba5
+  templateDescription: Field__string.6adbdc4e70f69b6c682e3608
+  templateDocument: Field__string.6adbdc4ebe40f7fa3ff0c935
+  templateActive: Field__boolean.6adbdc4e7b2de0c6cf911882

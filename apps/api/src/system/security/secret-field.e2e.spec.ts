@@ -3,7 +3,9 @@ import * as Os from "node:os";
 import * as Path from "node:path";
 import nconf from "nconf";
 import { jest } from "@jest/globals";
+import type { Hid } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IFilter } from "../filters/Filter.js";
 import type App from "../apps/model/App.js";
 import type User from "../user/User.js";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
@@ -26,8 +28,12 @@ SocketService.getInstance = (() => socketStub) as unknown as typeof SocketServic
 /**
  * @file End-to-end tests for the `secret` field on content: the value never reaches the record,
  * a read shows only its status (to administrators too), an update keeps, replaces or clears it,
- * a set is refused before the write while no keyring can be used, and only the app owning the
- * entity's bundle gets the value back.
+ * a set is refused before the write while no keyring can be used, a serial format cannot copy it,
+ * a filter on it is refused also inside a document, and only the app owning the entity's bundle
+ * gets the value back. A secret as the items of a keyValue or a list is refused with 400 and stores
+ * nothing, with and without another secret field on the entity. This also holds for keyValue items
+ * given as the hid of a registered field (as yml gives them) inside a document or a list, and for a
+ * registered document behind such a hid that holds a secret.
  */
 describe("Secret fields on content", () => {
 
@@ -35,7 +41,41 @@ describe("Secret fields on content", () => {
     const bundle = ConfigurationGenerator.bundles.bundle({ name: "vault" });
     const otherBundle = ConfigurationGenerator.bundles.bundle({ name: "elsewhere" });
     const secretField = (name: string) => ({ ...ConfigurationGenerator.fields.fieldString(), _hid: new HerpId("Field__secret").toString(), fieldType: "secret", name, label: name, optional: true });
+    const serialField = (format: string) => ({ ...ConfigurationGenerator.fields.fieldString(), _hid: new HerpId("Field__serial").toString(), fieldType: "serial", name: "code", label: "Code", format });
     const TENANT = new HerpId("Content__system__tenants").toString();
+    const keyValueField = (name: string, items: Record<string, unknown> | string) => ({ ...ConfigurationGenerator.fields.fieldString(), _hid: new HerpId("Field__keyValue").toString(), fieldType: "keyValue", name, label: name, optional: true, items });
+    const multipleField = (name: string, items: Record<string, unknown>) => ({ ...ConfigurationGenerator.fields.fieldString(), _hid: new HerpId("Field__multiple").toString(), fieldType: "multiple", name, label: name, optional: true, items });
+    // Secrets as items: of a keyValue, of a list and of a keyValue of lists.
+    const itemSecretFields = () => ({
+        label: { ...ConfigurationGenerator.fields.fieldString(), name: "label", label: "Label" },
+        codes: keyValueField("codes", secretField("items")),
+        pins: multipleField("pins", secretField("items")),
+        codeLists: keyValueField("codeLists", multipleField("items", secretField("items"))),
+    });
+    // Registered fields, given by hid as the yml configs give the items of a keyValue.
+    const registeredSecret = { ...secretField("code"), bundle: bundle._hid.toString() };
+    const registeredPinDocument = {
+        ...ConfigurationGenerator.fields.fieldDocument({ pin: secretField("pin") }),
+        bundle: bundle._hid.toString(), name: "pinDocument", label: "Pin", optional: true,
+    };
+    // Each entity has one of these shapes and no other secret field.
+    const refItemEntities: Array<{ name: string; fields: Record<string, unknown>; payload: Record<string, unknown> }> = [
+        {
+            name: "secretRefInDocument",
+            fields: { doc: { ...ConfigurationGenerator.fields.fieldDocument({ kv: keyValueField("kv", registeredSecret._hid) }), name: "doc", optional: true } },
+            payload: { doc: { kv: { a: { $secret: "set", value: "REF-DOC" } } } },
+        },
+        {
+            name: "secretRefInList",
+            fields: { rows: multipleField("rows", keyValueField("items", registeredSecret._hid)) },
+            payload: { rows: [{ a: { $secret: "set", value: "REF-LIST" } }] },
+        },
+        {
+            name: "documentRefInDocument",
+            fields: { doc: { ...ConfigurationGenerator.fields.fieldDocument({ kv: keyValueField("kv", registeredPinDocument._hid) }), name: "doc", optional: true } },
+            payload: { doc: { kv: { a: { pin: { $secret: "set", value: "REF-PIN" } } } } },
+        },
+    ];
 
     let root: string;
     let admin: User;
@@ -53,6 +93,47 @@ describe("Secret fields on content", () => {
                 credentials: { ...ConfigurationGenerator.fields.fieldDocument({ token: secretField("token") }), name: "credentials", optional: true },
             },
         });
+        // Serials whose format names a secret: one at the top level, one inside a document.
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "serials",
+            fields: {
+                token: secretField("token"),
+                code: serialField("S-{{context(record:/token.value)}}"),
+            },
+        });
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "nestedSerials",
+            fields: {
+                credentials: { ...ConfigurationGenerator.fields.fieldDocument({ token: secretField("token") }), name: "credentials", optional: true },
+                code: serialField("S-{{context(record:/credentials.token.value)}}"),
+            },
+        });
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "itemSecrets",
+            fields: itemSecretFields(),
+        });
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "itemSecretsWithPassword",
+            fields: { ...itemSecretFields(), password: secretField("password") },
+        });
+        test.addConfiguration(registeredSecret);
+        test.addConfiguration(registeredPinDocument);
+        for (const entity of refItemEntities) {
+            test.addConfiguration({
+                ...ConfigurationGenerator.entities.entity(),
+                bundle: bundle._hid.toString(),
+                name: entity.name,
+                fields: { label: { ...ConfigurationGenerator.fields.fieldString(), name: "label", label: "Label" }, ...entity.fields },
+            });
+        }
         await test.enableMongoAdapter();
         await test.beforeAll();
         await SecretService.getInstance().init();
@@ -127,6 +208,82 @@ describe("Secret fields on content", () => {
         expect((await read(hid)).password).toBeUndefined();
     });
 
+    it("never copies the plain value of a secret into a serial, also inside a document", async () => {
+        const createIn = (entity: string, content: Record<string, unknown>) => ContentResolver.getInstance().createContent({
+            user: admin, bundle: "vault", entity, content: content as IValues, tenant: TENANT,
+        }).then((values) => ({ values }), (error: unknown) => ({ error }));
+        const cases: Array<[string, Record<string, unknown>]> = [
+            ["serials", { token: { $secret: "set", value: "PLAIN-TOP" } }],
+            ["nestedSerials", { credentials: { token: { $secret: "set", value: "PLAIN-NESTED" } } }],
+        ];
+        for (const [entity, content] of cases) {
+            const result = await createIn(entity, content);
+            const records = await MongoAdapter.getInstance().getNativeDb().collection(`vault__${entity}`).find({}).toArray();
+            expect(JSON.stringify(result)).not.toMatch(/PLAIN-/);
+            expect(JSON.stringify(records)).not.toMatch(/PLAIN-/);
+            // The format cannot be resolved, so the create fails closed and writes nothing.
+            expect("error" in result && result.error).toBeInstanceOf(ValidationError);
+            expect("error" in result && (result.error as ValidationError).message).not.toMatch(/PLAIN-/);
+            expect(records).toHaveLength(0);
+        }
+    });
+
+    it("refuses a filter on a secret, also inside a document", async () => {
+        await create({ label: "Mailbox", password: { $secret: "set", value: "hunter2" }, credentials: { token: { $secret: "set", value: "tok-123" } } });
+        const find = (fields: IFilter["fields"]) => ContentResolver.getInstance().findContent({
+            user: admin, bundle: "vault", entity: "accounts", tenant: TENANT, filter: { _hid: "", fields },
+        });
+        const refused: Array<IFilter["fields"]> = [{ password: { $exists: true } }, { "credentials.token": { $exists: true } }];
+        for (const fields of refused) {
+            await expect(find(fields)).rejects.toBeInstanceOf(ValidationError);
+        }
+        expect((await find({ label: { $eq: "Mailbox" } })).length).toBe(1);
+    });
+
+    /** A create and an update with each payload answer 400, and no record, no change and no secret is stored. */
+    const expectSecretItemsRefused = async (entity: string, payloads: ReadonlyArray<Record<string, unknown>>, marker: RegExp) => {
+        const collection = MongoAdapter.getInstance().getNativeDb().collection(`vault__${entity}`);
+        const createIn = (content: Record<string, unknown>) => ContentResolver.getInstance().createContent({
+            user: admin, bundle: "vault", entity, content: content as IValues, tenant: TENANT,
+        });
+        const updateIn = (id: string, content: Record<string, unknown>) => ContentResolver.getInstance().updateContent({
+            user: admin, bundle: "vault", entity, id, content: content as IValues, tenant: TENANT,
+        });
+        const kept = String((await createIn({ label: "Kept" }))._hid);
+        const before = await collection.findOne({ _hid: kept });
+
+        for (const payload of payloads) {
+            const created = await createIn({ label: "Refused", ...payload }).catch((error: unknown) => error);
+            expect(created).toBeInstanceOf(ValidationError);
+            expect((created as ValidationError).errorText).toBe("This field cannot take a secret here");
+            expect(await collection.countDocuments({ label: "Refused" })).toBe(0);
+
+            const updated = await updateIn(kept, { label: "Changed", ...payload }).catch((error: unknown) => error);
+            expect(updated).toBeInstanceOf(ValidationError);
+            expect((updated as ValidationError).errorText).toBe("This field cannot take a secret here");
+            expect(await collection.findOne({ _hid: kept })).toEqual(before);
+        }
+        expect(await MongoAdapter.getInstance().getNativeDb().collection(SECRET_COLLECTION).countDocuments({})).toBe(0);
+        expect(JSON.stringify(await collection.find({}).toArray())).not.toMatch(marker);
+    };
+
+    it("refuses a secret as the items of a keyValue or a list and stores nothing, with and without another secret field", async () => {
+        const payloads: Array<Record<string, unknown>> = [
+            { codes: { a: { $secret: "set", value: "ITEM-KV" } } },
+            { pins: [{ $secret: "set", value: "ITEM-LIST" }] },
+            { codeLists: { a: [{ $secret: "set", value: "ITEM-KV-LIST" }] } },
+        ];
+        for (const entity of ["itemSecrets", "itemSecretsWithPassword"]) {
+            await expectSecretItemsRefused(entity, payloads, /ITEM-/);
+        }
+    });
+
+    it("refuses a secret behind the items hid of a keyValue in a document or a list, with no other secret field", async () => {
+        for (const entity of refItemEntities) {
+            await expectSecretItemsRefused(entity.name, [entity.payload], /REF-/);
+        }
+    });
+
     it("refuses a plain value without echoing it", async () => {
         const error = await create({ label: "Mailbox", password: "hunter2" }).catch((e: unknown) => e);
         expect(error).toBeInstanceOf(ValidationError);
@@ -144,9 +301,9 @@ describe("Secret fields on content", () => {
         const hid = String((await create({ label: "Mailbox", password: { $secret: "set", value: "hunter2" } }))._hid);
         const appHid = new HerpId("App").toString();
 
-        expect(await revealAs({ bundle: bundle._hid, _hid: { toString: () => appHid } as never }, hid, ["password"])).toEqual({ value: "hunter2" });
-        expect(await revealAs({ bundle: otherBundle._hid, _hid: { toString: () => appHid } as never }, hid, ["password"])).toEqual({ refused: "notOwner" });
-        await expect(revealAs({ bundle: bundle._hid, _hid: { toString: () => appHid } as never }, hid, ["label"])).rejects.toMatchObject({ category: "data" });
+        expect(await revealAs({ bundle: String(bundle._hid) as Hid<"Bundle">, _hid: { toString: () => appHid } as never }, hid, ["password"])).toEqual({ value: "hunter2" });
+        expect(await revealAs({ bundle: String(otherBundle._hid) as Hid<"Bundle">, _hid: { toString: () => appHid } as never }, hid, ["password"])).toEqual({ refused: "notOwner" });
+        await expect(revealAs({ bundle: String(bundle._hid) as Hid<"Bundle">, _hid: { toString: () => appHid } as never }, hid, ["label"])).rejects.toMatchObject({ category: "data" });
     });
 
     it("refuses a person's session, however privileged", async () => {

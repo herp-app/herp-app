@@ -11,7 +11,7 @@ viewType:
       - sortable: true
         field: Field__string.0586521a9d9032e8cf7ec14a
       - sortable: true
-        field: Field__enumeration.f5898d97b883654e5fa88a94
+        field: Field__block.6ae9adcb22dd6cc5aa806bf0
       - sortable: true
         field: Field__boolean.f7876a7785e6137de2154345
     rowActions:

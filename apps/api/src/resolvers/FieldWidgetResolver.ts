@@ -19,11 +19,12 @@ import type FieldWidgetType from "../system/fieldWidgets/FieldWidgetType.js";
 import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
 /**
- * @file Field widget resolver: listing, reading, creating, updating and deleting field widgets, gated
- * on the FieldWidget permissions (a system-only widget type is refused outside system code), and serving
- * the widget types with their effective configuration schema and, for app-provided ones, their
- * source. An update hands a description the designer cleared on to FieldWidgetService as null, so
- * the yml loses it.
+ * @file Resolver of field widgets and their types: lists, reads, creates, updates and deletes
+ * widgets behind the FieldWidget permissions (a system-only widget type is refused outside system
+ * code), and serves the widget types with their effective configuration schema and, for app-provided
+ * ones, their source. What a user reads, its `_label` included, goes through the user's read mask.
+ * An update hands a description the designer cleared on to FieldWidgetService as null, so the yml
+ * loses it.
  */
 
 /**
@@ -154,7 +155,7 @@ class FieldWidgetResolver {
         }));
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(fieldWidgetsList), fieldWidgets.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(fieldWidgetsList), fieldWidgets.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: fieldWidgets.length,
         };
     }
@@ -174,7 +175,7 @@ class FieldWidgetResolver {
 
         const fieldWidget = FieldWidgetService.getInstance().getFieldWidgetById(id);
         let populatedFieldWidget = await populateByLevel({data: fieldWidget, maxLevel: 1, exclude: [["bundle"]]});
-        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedFieldWidget), fieldWidget);
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedFieldWidget), fieldWidget, (values) => permissionReadChecker.applyPermissionOnContent(values));
     }
 
 
@@ -297,7 +298,7 @@ class FieldWidgetResolver {
         const selectable = fieldWidgetsList.filter(w => !w.systemOnly);
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(selectable), fieldWidgets.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(selectable), fieldWidgets.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: selectable.length,
         };
     }
@@ -321,7 +322,7 @@ class FieldWidgetResolver {
             return undefined;
         }
         const populatedFieldWidget = await serveWidgetType(fieldWidget);
-        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedFieldWidget), fieldWidget);
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedFieldWidget), fieldWidget, (values) => permissionReadChecker.applyPermissionOnContent(values));
     }
 
 }

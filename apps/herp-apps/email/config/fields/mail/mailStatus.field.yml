@@ -1,0 +1,12 @@
+_hid: Field__enumeration.6adbdc4c0335f279f97724e9
+type: field
+fieldType: enumeration
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailStatus
+label: Status
+description: Where sending an outgoing mail stands; empty on received mails
+optional: true
+items:
+  sending: Sending
+  sent: Sent
+  failed: Failed

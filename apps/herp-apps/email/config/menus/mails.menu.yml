@@ -1,0 +1,42 @@
+# The sidebar entry of the mails and the row actions of their table. Mails are written by the app,
+# so there is no Add, and no Delete: a mail is the record of something that happened.
+---
+_hid: Menu.6adbdc57cfe06328a355e9fd
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mails
+label: Mails
+tooltip: Every mail sent and received, newest first
+icon: mail
+parent: Menu.6adbdc511080fd044f084bb7
+weight: 3
+action:
+  _hid: Field_block_619f681c87672b759323153f_link.6adbdc577ddf43473535b1f5
+  link: View.6adbdc5116800dd3172e9965
+
+---
+_hid: Menu.6adbdc57ef565e9e20581fdd
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: show_mail
+label: Show
+icon: remove_red_eye
+parent: Menu.6adbdc57cfe06328a355e9fd
+hiddenInLeftSidebar: true
+tabLabel: '{{context(contentValues:/mailSubject;defaultValue:Mail)}}'
+action:
+  _hid: Field_block_619f681c87672b759323153f_display.6adbdc574fc2b686fef3d7e4
+  display: Display.6adbdc4f9d71afc88d6c3347
+
+---
+_hid: Menu.6adbdc58a67b94c751fbb87d
+type: menu
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: edit_mail
+label: Edit
+icon: edit
+parent: Menu.6adbdc57cfe06328a355e9fd
+hiddenInLeftSidebar: true
+action:
+  _hid: Field_block_619f681c87672b759323153f_edit.6adbdc58c596a0f5b2ea810f
+  edit: Form.6adbdc4f1201b91203c551dd

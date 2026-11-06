@@ -1,0 +1,11 @@
+_hid: Field__reference.6adbdc4c2253418b0005ccae
+type: field
+fieldType: reference
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailParent
+label: Reply to
+description: The mail this one answers
+optional: true
+index: true
+reference:
+  type: Content__email__mail

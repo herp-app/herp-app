@@ -16,8 +16,9 @@ import { syntheticField } from './utils/syntheticFields';
 
 /**
  * @file Design-time output shapes of workflow nodes (entity-bound records, Ask-user form values,
- * the Scan trigger's typed payload under `trigger.data`) for the pill picker and the conditions
- * builder, plus the conditions path options and the loop-item element derivation.
+ * the Scan trigger's typed payload under `trigger.data`, outputs a node's `schema` setting defines
+ * via `outputSchemaFrom`) for the pill picker and the conditions builder, plus the conditions path
+ * options and the loop-item element derivation.
  */
 
 /**
@@ -201,8 +202,27 @@ function userFormFields(raw: unknown): ISchema | undefined {
 export function triggerOutputFields(trigger: Pick<Node<WorkflowNodeData>, 'id' | 'data'> | undefined, helpers: IOutputResolverHelpers): ISchema {
     const declared = trigger?.data.descriptor.outputSchema;
     if (!trigger || !declared || Object.keys(declared).length === 0) return {};
-    const resolved = NODE_OUTPUT_RESOLVERS[trigger.data.descriptor.id]?.(trigger, helpers);
-    return resolved ? { ...declared, ...resolved } : declared;
+    return refinedOutputFields(trigger, declared, helpers);
+}
+
+/** Outputs a `schema` setting of the node defines (`outputSchemaFrom`, e.g. an app node's answer
+ *  shaped by its output schema): each becomes a document of the configured fields. An empty or
+ *  unreadable setting leaves the declared field standing. */
+function configuredOutputFields(node: Pick<Node<WorkflowNodeData>, 'id' | 'data'>): ISchema {
+    const out: ISchema = {};
+    const { outputSchemaFrom, outputSchema } = node.data.descriptor;
+    for (const [outputKey, configKey] of Object.entries(outputSchemaFrom ?? {})) {
+        const fields = userFormFields((node.data.config as Record<string, unknown>)[configKey]);
+        if (fields) out[outputKey] = documentField(node.id, outputKey, outputSchema?.[outputKey]?.label ?? outputKey, fields);
+    }
+    return out;
+}
+
+/** The declared output schema refined by the configured outputs and the node type's resolver
+ *  (which wins); the declared object itself when nothing refines it. */
+function refinedOutputFields(node: Pick<Node<WorkflowNodeData>, 'id' | 'data'>, declared: ISchema, helpers: IOutputResolverHelpers): ISchema {
+    const refined = { ...configuredOutputFields(node), ...NODE_OUTPUT_RESOLVERS[node.data.descriptor.id]?.(node, helpers) };
+    return Object.keys(refined).length > 0 ? { ...declared, ...refined } : declared;
 }
 
 /** The keys a node publishes to `nodes.<id>` at runtime — freeform nodes
@@ -215,15 +235,12 @@ export function nodePublishedOutputKeys(node: Pick<Node<WorkflowNodeData>, 'data
 }
 
 /** Output fields a node publishes under `nodes.<id>`: the descriptor's
- *  declared output schema, refined by the node type's output resolver
- *  (entity/form-derived shapes); freeform nodes without a declared schema
+ *  declared output schema, refined by its configured outputs and the node
+ *  type's output resolver (entity/form-derived shapes); freeform nodes without a declared schema
  *  (Value/Debug/Variables) mirror their input keys as `unknown` fields. */
 export function nodeOutputFields(node: Pick<Node<WorkflowNodeData>, 'id' | 'data'>, helpers: IOutputResolverHelpers): ISchema {
     const declared = node.data.descriptor.outputSchema;
-    if (declared && Object.keys(declared).length > 0) {
-        const resolved = NODE_OUTPUT_RESOLVERS[node.data.descriptor.id]?.(node, helpers);
-        return resolved ? { ...declared, ...resolved } : declared;
-    }
+    if (declared && Object.keys(declared).length > 0) return refinedOutputFields(node, declared, helpers);
     const fields: ISchema = {};
     for (const key of nodePublishedOutputKeys(node)) {
         fields[key] = syntheticField(`workflowDesignerContext.nodes.${node.id}.${key}`, key, 'unknown', key);

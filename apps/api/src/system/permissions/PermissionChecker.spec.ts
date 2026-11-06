@@ -5,6 +5,7 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { IPermission } from "./Permission.js";
 import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
 import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
+import type Role from "../user/Role.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import PermissionChecker from "./PermissionChecker.js";
 import PermissionService from "./PermissionService.js";
@@ -13,12 +14,13 @@ import Schema from "../schemas/Schema.js";
 import ContentService from "../content/ContentService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import tenantSystemConfiguration from "../configurations/TenantSystemConfigurations.js";
+import { actingAppRole } from "./actingApp.js";
 
 /**
  * @file Specs of the permission checker: loose and strict access, filters and fields, populated
  * references, `Special` grants, own actions, a disallow beating an allow of the same schema in one
- * role whatever their order, and grant schemas that cover their schema and its descendants by whole
- * `__` segment only.
+ * role whatever their order, grant schemas that cover their schema and its descendants by whole
+ * `__` segment only, and the roles an app acting as the user holds.
  */
 
 describe("PermissionChecker tests", () => {
@@ -1505,6 +1507,96 @@ describe("PermissionChecker tests", () => {
             it("reads none without a user", () => {
                 expect(check(holderType, ["read"], [role], null).applyPermissionOnContent(holder(me))).toEqual({_hid: `${holderType}.1`, name: "Holder"});
             });
+        });
+    });
+
+    describe("an app acting as the user", () => {
+        const app = "App.aa0000000000000000000001";
+        const me = "Content__system__users.0000000000000000000000aa";
+        const entry = (schema: string, actions: Array<string>, params?: Partial<IPermission>) => ContentGenerator.users.permission(schema, actions, params);
+        const adminGrant = () => entry("Special", ["all"], {fields: ["admin"]});
+        /** The roles holding these entries, as the app acting for their holder holds them (actingAppRole). */
+        const actingRoles = (...roles: Array<Array<IPermission>>): Array<Role> => roles.map((permissions) => actingAppRole(test.createRole(ContentGenerator.users.role(permissions)), app));
+        /** The same roles as their holder has them. */
+        const ownRoles = (...roles: Array<Array<IPermission>>): Array<Role> => roles.map((permissions) => test.createRole(ContentGenerator.users.role(permissions)));
+        const check = (schema: string, actions: Array<string>, roles: Array<Role>) => new PermissionChecker(ps.schema.build(entry(schema, actions)), roles, {userHid: me});
+        /** [schema, action, hasAccess, hasAccessStrict] of a check, so a failing row names itself. */
+        const verdict = (schema: string, action: string, roles: Array<Role>) => {
+            const checker = check(schema, [action], roles);
+            return [schema, action, checker.hasAccess() === true, checker.hasAccessStrict({_hid: "x"})];
+        };
+
+        it("keeps an administrator's data rights and the configuration reads", () => {
+            const roles = actingRoles([adminGrant()]);
+
+            expect(verdict("Content__crm__notes", "create", roles)).toEqual(["Content__crm__notes", "create", true, true]);
+            expect(check("Content__crm__notes", ["read"], roles).getFilter()).toEqual({fields: {}});
+            const allowed: Array<[string, string]> = [
+                ["Asset", "delete"], ["Workflow", "execute"], ["Workflow__his__invoice", "execute"], ["Form", "read"],
+                ["FieldWidgetType", "read"], ["LayoutEmbedded", "read"], ["WorkflowTask", "update"],
+                ["Content__system__assets", "create"], ["Content__system__vocabularies", "read"], ["Content__system__users", "readOwn"],
+            ];
+            for (const [schema, action] of allowed) {
+                expect(verdict(schema, action, roles)).toEqual([schema, action, true, true]);
+            }
+            expect(ps.isAdministrator(roles)).toBe(false);
+        });
+
+        it("refuses every administrative check the administrator grant covered", () => {
+            const roles = actingRoles([adminGrant()]);
+            const refused: Array<[string, string]> = [
+                ["Form", "update"], ["Workflow", "create"], ["Workflow", "update"],
+                ["App", "install"], ["App", "read"], ["App", "task"], ["System", "read"], ["System", "update"],
+                ["System__cloud", "manage"], ["System__identity", "manage"], ["Configuration", "reload"], ["SearchIndex", "manage"],
+                ["Entity", "create"], ["Bundle", "delete"], ["Menu", "update"], ["Dashboard", "create"], ["Layout", "update"], ["Vocabulary", "manage"],
+                ["Content__system__users", "update"], ["Content__system__userApiKeys", "create"], ["Content__system__roles", "create"],
+                ["Content__system__userDevicesLoggedIn", "delete"],
+                // System content is read-only under delegation (asset records aside).
+                ["Content__system__vocabularies", "create"], ["Content__system__vocabularies", "update"], ["Content__system__vocabularies", "delete"],
+                ["Content__system__versions", "delete"], ["Content__system__workflowTasks", "update"],
+            ];
+            for (const [schema, action] of refused) {
+                expect(verdict(schema, action, roles)).toEqual([schema, action, false, false]);
+            }
+            const createdFields = ps.schema.build(entry("Special__content__createdFields", ["create"]));
+            expect(new PermissionChecker(createdFields, roles).hasAccessStrict({})).toBe(false);
+        });
+
+        it("refuses the createdFields override even when the role holds it explicitly", () => {
+            const entries = [entry("Content", ["all"]), entry("Special", ["create"], {fields: ["content", "createdFields"]}), entry("Special__content__createdFields", ["create"])];
+            const createdFields = ps.schema.build(entry("Special__content__createdFields", ["create"]));
+
+            expect(new PermissionChecker(createdFields, actingRoles(entries)).hasAccessStrict({})).toBe(false);
+            expect(new PermissionChecker(createdFields, ownRoles(entries)).hasAccessStrict({})).toBe(true);
+        });
+
+        it("caps broad grants check by check", () => {
+            const broad = [entry("System", ["all"]), entry("App", ["all"]), entry(".*", ["all"])];
+            const roles = actingRoles(broad);
+
+            expect(verdict("Content__crm__notes", "update", roles)).toEqual(["Content__crm__notes", "update", true, true]);
+            expect(verdict("Form", "read", roles)).toEqual(["Form", "read", true, true]);
+            expect(verdict("App", "install", roles)).toEqual(["App", "install", false, false]);
+            expect(verdict("System", "read", roles)).toEqual(["System", "read", false, false]);
+            expect(verdict("Form", "update", roles)).toEqual(["Form", "update", false, false]);
+            // The holder's own roles are unchanged.
+            expect(verdict("App", "install", ownRoles(broad))).toEqual(["App", "install", true, true]);
+        });
+
+        it("still narrows by the role's disallows", () => {
+            const roles = actingRoles([entry("Content", ["all"]), entry("Content__finance", ["all"], {type: "disallow"})]);
+
+            expect(verdict("Content__finance__invoice", "read", roles)).toEqual(["Content__finance__invoice", "read", false, false]);
+            expect(verdict("Content__crm__notes", "read", roles)).toEqual(["Content__crm__notes", "read", true, true]);
+        });
+
+        it("keeps a populated widget type in a field widget the acting administrator reads", () => {
+            const widget: IValues = {_hid: "FieldWidget.0000000000000000000000dd", name: "text", widgetType: {_hid: "FieldWidgetType.0000000000000000000000ee", name: "string"}};
+
+            expect(check("FieldWidget", ["read"], actingRoles([adminGrant()])).applyPermissionOnContent(widget)).toEqual(widget);
+            // Without a read of the widget types, the populated reference is omitted.
+            expect(check("FieldWidget", ["read"], actingRoles([entry("FieldWidget", ["read"])])).applyPermissionOnContent(widget))
+                .toEqual({_hid: "FieldWidget.0000000000000000000000dd", name: "text"});
         });
     });
 

@@ -17,7 +17,13 @@ import HerpId from "../../utils/idProvider/IdProvider.js";
 
 /**
  * @file The key-value field: a map whose entries all follow one items field. Each entry is
- * validated through a single-field schema stamped with the entry's key as last path segment.
+ * validated through a single-field schema stamped with the entry's key as last path segment. Every
+ * key is an entry like any other, also one named like an Object.prototype member (toString,
+ * constructor): an entry's stored value is looked up by an own key only, and no entry is dropped
+ * for its name (a `__proto__` key aside). The built entries go into a new object, so the object
+ * the caller passed in stays as it was. Required and min count the entries that are left after the
+ * null entries are dropped, and an empty keyValue (`{}`) counts as no value for the required check
+ * of a build (isEmptyValue).
  */
 
 type KeyValue = {[key: string]: unknown};
@@ -152,25 +158,19 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
             return null;
         }
 
-        // validate data
+        // validate data. Required and min count the entries that are left at the end (see below).
         let joi = Joi.object().unknown();
 
         // this field is required
-        if (
-            [
-                ValidationMode.update,
-                ValidationMode.saveLoad,
-                ValidationMode.saveRead,
-            ].indexOf(validationMode) === -1
-            && !valueBeforeUpdate 
-            && this.optional !== true
-        ) {
-            joi = joi.required().min(1);
-        }
-
-        // min value option is set:
-        if (this.options?.min) {
-            joi = joi.min(this.options.min);
+        const required = [
+            ValidationMode.update,
+            ValidationMode.saveLoad,
+            ValidationMode.saveRead,
+        ].indexOf(validationMode) === -1
+            && !valueBeforeUpdate
+            && this.optional !== true;
+        if (required) {
+            joi = joi.required();
         }
 
         // max value option is set:
@@ -186,7 +186,11 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
                 message: "Field: " + joiValidation.error.details[0].message,
             });
         }
-        let validValues: KeyValue = joiValidation.value as KeyValue;
+        // Only read, never written. Joi gives back the caller's own object, and a caller can use
+        // that object for more than one record (a bulk operand, a workflow input). So the built
+        // entries go into a new list, and one record's entries never end up in the next one.
+        const validValues = joiValidation.value as KeyValue | undefined;
+        let entries: Array<[string, unknown]> = validValues !== null && typeof validValues === "object" ? Object.entries(validValues) : [];
         // The entries' paths end in their key; tell the fields below which segment that is.
         const entryOptions: IValidationOptions = {
             ...validationOptions,
@@ -194,19 +198,22 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
         };
 
         // validate items on creation
-        if (validationMode !== ValidationMode.update && typeof validValues === "object") {
-            for (const[index, entry] of Object.entries(validValues)) {
+        if (validationMode !== ValidationMode.update) {
+            entries = entries.map(([index, entry]) => {
                 // we are using a schema with a single field to validate each entry.
                 const tmpSchema = this._itemsSchema;
                 tmpSchema.fields.items.setPath([...this._path, String(index)]);
-                validValues[index] = tmpSchema.build({items: entry}, undefined, entryOptions).values.items;
-            }
+                return [index, tmpSchema.build({items: entry}, undefined, entryOptions).values.items];
+            });
         }
 
         
         // validate items on update
         if (validationMode === ValidationMode.update && typeof validValues === "object" && typeof valueBeforeUpdate === "object") {
             const updated = _.merge({}, valueBeforeUpdate, validValues);
+            // The stored entry under an own key only: a new key "valueOf" has no stored entry.
+            const entryBefore = (index: string): unknown => valueBeforeUpdate !== null && Object.prototype.hasOwnProperty.call(valueBeforeUpdate, index) ? (valueBeforeUpdate as KeyValue)[index] : undefined;
+            const updatedEntries: Array<[string, unknown]> = [];
 
             for (let [index, valueToUpdate] of Object.entries(updated)) {                
                 // both has the index so we have to check for protections by using a schema with a single field.
@@ -219,18 +226,48 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
                 if (this._protectedIndexes.hasOwnProperty(index)) {
                     this._protectedIndexes[index].forEach(protection => {
                         if (protection === undefined) {
-                            valueToUpdate = valueBeforeUpdate[index];
+                            valueToUpdate = entryBefore(index);
                         } else {
                             tmpSchema.protectField("items." + protection);
                         }
                     });
                 }
 
-                validValues[index]  = tmpSchema.build({items: valueToUpdate}, {items: valueBeforeUpdate[index]}, entryOptions).values.items;
+                updatedEntries.push([index, tmpSchema.build({items: valueToUpdate}, {items: entryBefore(index)}, entryOptions).values.items]);
             }
+            entries = updatedEntries;
         }
 
-        return _.omitBy(validValues, _.isNil); // removes all null, undefined elements of the array
+        // Without the null and undefined entries, and an empty keyValue for no value. Not `_.omitBy`:
+        // it builds its result with `_.set`, which skips a key named "constructor" or "prototype",
+        // so such an entry was lost.
+        const output: KeyValue = Object.fromEntries(entries.filter(([key, entry]) => key !== "__proto__" && entry !== null && entry !== undefined));
+
+        // Required and min count the entries that are left. A map of only null entries is no value,
+        // so a create with {key: null} is refused for a required keyValue. Nothing sent stays no
+        // value: min applies only to a sent map, like in Joi.
+        let countJoi = Joi.object().unknown();
+        if (required) {
+            countJoi = countJoi.min(1);
+        }
+        if (this.options?.min) {
+            countJoi = countJoi.min(this.options.min);
+        }
+        const countValidation = countJoi.validate(validValues === undefined ? undefined : output);
+        if (countValidation.error) {
+            throw new ValidationError({
+                path: this._path,
+                message: "Field: " + countValidation.error.details[0].message,
+            });
+        }
+        return output;
+    }
+
+
+    /** An empty keyValue reads as `{}`, so `{}` counts as no value too (see Field.isEmptyValue). */
+    public isEmptyValue(value: unknown): boolean {
+        return value === undefined
+            || (value !== null && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length === 0);
     }
 
 

@@ -36,7 +36,8 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
  * settings schema its package declares among it — and the order that makes it safe. The container
  * is the last step, so an install that fails halfway has never let the app's own code run; a
  * delivery the validation refuses, such as one naming a bundle or a document by something that is
- * no config name, writes nothing at all.
+ * no config name, writes nothing at all. The grant to act as the user is recorded only from the
+ * package the operator reviewed.
  */
 describe('installing an app', () => {
 
@@ -113,6 +114,38 @@ describe('installing an app', () => {
             installedVersion: '1.0.0',
             containerStatus: 'running',
         });
+    });
+
+    // The ask to act as the user is shown in the review and consented to with the rest of the
+    // package: the record takes the grant from exactly that package, and from nothing else.
+    it('records the grant to act as the user the reviewed package asks for', async () => {
+        packaged({ actAsUser: true });
+        const { app, id } = await addApp(runtime, { package: false });
+
+        const review = await app.getInstallInfo(id);
+        expect(review.actAsUser).toBe(true);
+        await app.installApp(id);
+
+        expect(app.getAppById(id).values).toMatchObject({ installed: true, actAsUser: true });
+    });
+
+    it('records no grant for a package that does not ask to act as the user', async () => {
+        const { app, id } = await install();
+
+        expect(app.getAppById(id).values.installed).toBe(true);
+        expect(app.getAppById(id).values.actAsUser).toBeUndefined();
+    });
+
+    // An app cannot slip the ask in after the operator looked: the package then no longer hashes
+    // to the consent, and nothing is installed.
+    it('refuses a package that asks to act as the user only after the review', async () => {
+        const { app, id } = await addApp(runtime, { package: false });
+        await app.getInstallInfo(id);
+        packaged({ actAsUser: true });
+
+        await expect(app.installApp(id)).rejects.toMatchObject({ status: 'invalidChecksum' });
+        expect(app.getAppById(id).values.installed).not.toBe(true);
+        expect(app.getAppById(id).values.actAsUser).toBeUndefined();
     });
 
     // The settings schema is the package's word: the added app has none yet, the installation
@@ -526,6 +559,21 @@ describe('installing an app', () => {
             expect(axiosGetMock).toHaveBeenCalledTimes(1);
             expect(axiosPostMock).toHaveBeenCalledTimes(1);
             expect(test.mocks.UserService.createUser).toHaveBeenCalledTimes(1);
+        });
+
+        // The endpoint answer carries the ask the same way the image does.
+        it('records the grant to act as the user an external app asks for', async () => {
+            const asking = async () => ({ data: { ...mockResponse, actAsUser: true } });
+            // Once per read: the review arms the checksum, the install re-reads to verify it.
+            axiosGetMock.mockImplementationOnce(asking).mockImplementationOnce(asking);
+            const appService = AppService.getInstance();
+            await appService.init();
+
+            const review = await appService.getInstallInfo(app1._hid.toString());
+            expect(review.actAsUser).toBe(true);
+            await appService.installApp(app1._hid.toString());
+
+            expect(appService.getAppById(app1._hid.toString()).values).toMatchObject({ installed: true, actAsUser: true });
         });
 
         it('should fail install an app because of missing registration', async () => {

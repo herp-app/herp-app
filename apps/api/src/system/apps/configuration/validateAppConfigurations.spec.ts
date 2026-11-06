@@ -20,7 +20,8 @@ import { validateAppConfigurations } from './validateAppConfigurations.js';
  * @file Specs for validateAppConfigurations with app-provided field widget types: a widget delivered
  * next to its type validates, the type leaves no trace in the registry, unknown types and entries that
  * escape the app UI root are named instead of throwing, a widget pointing at a built-in type only
- * FieldWidgetTypeService knows is no dangling reference. And with app-delivered counters: a
+ * FieldWidgetTypeService knows is no dangling reference, and a workflow that ships runAs is refused
+ * whatever the key holds. And with app-delivered counters: a
  * counter builds through CounterSchema (before, an unknown configuration type), a bare one too, an
  * invalid one is named, and — counter names being global — a name another bundle's counter holds, or
  * one the delivery defines twice, is refused before anything is written; the app's own counter of
@@ -51,6 +52,8 @@ const APP_HID = 'App.aa0000000000000000000001';
 const TYPE_HID = 'FieldWidgetType.aa0000000000000000000010';
 const FIELD_HID = 'Field__document.aa0000000000000000000020';
 const WIDGET_HID = 'FieldWidget.aa0000000000000000000030';
+const WORKFLOW_HID = 'Workflow.aa0000000000000000000040';
+const USER_HID = 'Content__system__users.aa0000000000000000000050';
 
 const priceField: Delivered = {
     _hid: FIELD_HID, type: 'field', bundle: BUNDLE_HID, fieldType: 'document', name: 'price', label: 'Price',
@@ -74,6 +77,10 @@ function priceWidget(widgetType = TYPE_HID): Delivered {
     };
 }
 
+function nightlyWorkflow(extra: Record<string, unknown> = {}): Delivered {
+    return { _hid: WORKFLOW_HID, type: 'workflow', bundle: BUNDLE_HID, name: 'workflowNightly', label: 'Nightly', ...extra };
+}
+
 /** Every problem a validation names, in order; none when it passes. */
 async function problemsOf(configurations: Array<Delivered>): Promise<Array<string>> {
     try {
@@ -85,7 +92,7 @@ async function problemsOf(configurations: Array<Delivered>): Promise<Array<strin
 }
 
 
-describe('validateAppConfigurations — app-provided widget types', () => {
+describe('validateAppConfigurations — app-provided widget types and a workflow runAs', () => {
     const test = new TestSetup();
 
     beforeAll(async () => {
@@ -141,6 +148,31 @@ describe('validateAppConfigurations — app-provided widget types', () => {
         await expect(validateAppConfigurations([priceType('../price.js'), priceField, priceWidget()]))
             .rejects.toThrow(/relative path inside the app's UI root/);
         expect(FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(TYPE_HID)).toBeUndefined();
+    });
+
+
+    // There is no workflow fixture generator, and a minimal workflow may fail its schema build for
+    // other reasons — the control only asserts that runAs is not among them.
+    it('does not object to a workflow without runAs', async () => {
+        const outcome = await validateAppConfigurations([nightlyWorkflow()]).then(() => '', (e: Error) => e.message);
+        expect(outcome).not.toMatch(/runAs/);
+    });
+
+
+    // A user hid belongs to one installation: an app that ships it would run every job as a user
+    // who never delegated anything to it.
+    it('refuses a workflow that ships runAs', async () => {
+        await expect(validateAppConfigurations([nightlyWorkflow({ runAs: USER_HID })]))
+            .rejects.toThrow(/workflow "workflowNightly": an app may not ship runAs/);
+    });
+
+
+    // Clearing is the operator's as well — an empty value would wipe theirs on the next apply.
+    it('refuses runAs whatever it holds', async () => {
+        await expect(validateAppConfigurations([nightlyWorkflow({ runAs: '' })]))
+            .rejects.toThrow(/an app may not ship runAs/);
+        await expect(validateAppConfigurations([nightlyWorkflow({ runAs: { _hid: USER_HID } })]))
+            .rejects.toThrow(/an app may not ship runAs/);
     });
 });
 

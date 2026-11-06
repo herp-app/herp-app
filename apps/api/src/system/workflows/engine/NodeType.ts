@@ -60,6 +60,9 @@ export interface INodeExecuteArgs {
     resumePayload?: Record<string, unknown>;
     /** Runner for this node's child subgraph (container nodes only). */
     subgraph: ISubgraphRunner;
+    /** Set for a child of a loop container: the container and the pass (0-based) it runs in —
+     *  the same node runs once per pass, and a side effect must be told the passes apart. */
+    iteration?: { containerId: string; index: number };
     log: (level: JobLogLevel, message: string) => void;
 }
 
@@ -120,6 +123,9 @@ export abstract class WorkflowNodeType {
     public readonly inputSchema?: ISchema;
     /** What the node publishes to `nodes.<id>` (drives downstream pills). */
     public readonly outputSchema?: ISchema;
+    /** Outputs whose fields a `schema` setting defines (output key → config
+     *  key): the designer types them with the configured fields. */
+    public readonly outputSchemaFrom?: Record<string, string>;
     /** True when the node accepts arbitrary key/value inputs instead of a
      *  fixed input schema (debug, value, variables, if, switch). The
      *  designer renders a free key/value editor then. */
@@ -214,6 +220,7 @@ export abstract class WorkflowNodeType {
             configurationSchema: this.configurationSchema,
             inputSchema: this.inputSchema,
             outputSchema: this.outputSchema,
+            ...(this.outputSchemaFrom ? { outputSchemaFrom: this.outputSchemaFrom } : {}),
         };
     }
 }

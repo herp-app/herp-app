@@ -247,6 +247,11 @@ export interface INodeTypeDescriptor {
     configurationSchema?: ISchema;
     inputSchema?: ISchema;
     outputSchema?: ISchema;
+    /** Outputs whose fields a `schema` setting of the node defines, as
+     *  output key → config key (an app node's answer shaped by its output
+     *  schema). The designer offers those fields as pills; while the setting
+     *  is empty the declared output field stands. */
+    outputSchemaFrom?: Record<string, string>;
 }
 
 // ── Job wire types (REST `/workflows/jobs` + live SharedDocument) ──────

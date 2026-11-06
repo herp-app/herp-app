@@ -375,6 +375,21 @@ function assertIngress(manifest: IAppManifest, source: string): void {
 
 
 /**
+ * What `actAsUser` has to look like: a yml boolean, or left out.
+ *
+ * The flag asks the operator to let the app act as the user it works for, so a value that only
+ * looks like a yes must fail at the author's startup rather than be read either way — js-yaml 4
+ * reads `yes` and `"true"` as strings.
+ */
+function assertActAsUser(manifest: IAppManifest, source: string): void {
+    const value: unknown = manifest.actAsUser;
+    if (value !== undefined && typeof value !== 'boolean') {
+        throw new Error(`"${source}": actAsUser must be true or false — "${String(value)}" is neither.`);
+    }
+}
+
+
+/**
  * Validate what a manifest says, whichever way its content was obtained.
  *
  * `source` only ever appears in the error messages — it is the path or image the content came from,
@@ -411,6 +426,7 @@ export function parseManifest(content: string, source: string): IAppManifest {
         throw new Error(`"${source}": version "${manifest.version}" is not semantic (MAJOR.MINOR.PATCH). Updates, migrations and release notes are all keyed by it — a version the core cannot compare silently disables all three.`);
     }
     assertIngress(manifest, source);
+    assertActAsUser(manifest, source);
 
     return manifest;
 }
@@ -475,6 +491,9 @@ export function installationDataFromManifest(
         configurations: [...(manifest.configurations ?? []), ...area('config', parseConfigurations)],
         migrations,
         releases: [...(manifest.releases ?? []), ...area('releases', parseReleases)],
+        // Inside the consented payload, so the operator's review covers it; only when asked for, so
+        // the digest of every app that does not ask stays what it was.
+        ...(manifest.actAsUser === true ? { actAsUser: true } : {}),
     };
 }
 

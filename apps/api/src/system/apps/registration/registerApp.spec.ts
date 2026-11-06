@@ -11,7 +11,8 @@ import {
     registerOnCandidate, registration, setupApps, trackerStub, useAppDataPath, useFakeRuntime,
     stubInstallUsers, writeCredentialsFile,
 } from '../../../../test/appsHarness.js';
-import type { IApp } from '../model/App.js';
+import type { IApp, IAppNodeEndpoint } from '../model/App.js';
+import { AppNode } from '../../workflows/engine/nodes/AppNode.js';
 import FakeContainerRuntime from '../runtime/FakeContainerRuntime.js';
 import AppService from '../AppService.js';
 import AppError from '../AppError.js';
@@ -31,17 +32,17 @@ import { declaredSettingsSchema } from '../settings/settingsSchema.js';
 
 /**
  * @file Spec of the registration: what an app may say about itself without credentials — never
- * the name of another app, whatever bundle it names, and never a settings schema — that an
- * installed app registers again only signed with its own key, and that a first registration can
- * still be installed.
+ * the name of another app, whatever bundle it names, never a settings schema and never the grant
+ * to act as the user — that an installed app registers again only signed with its own key, and
+ * that a first registration can still be installed.
  */
 
 /**
  * An app reporting in, on every start — the one endpoint that takes no authentication.
  *
  * So what a registration may say is the whole subject here: the version that came up and the
- * endpoints the process offers, never what the operator decided or what the core read out of an
- * image itself.
+ * endpoints the process offers, never what the operator decided (the grant to act as the user
+ * among it) or what the core read out of an image itself.
  */
 describe('registering an app', () => {
 
@@ -99,6 +100,28 @@ describe('registering an app', () => {
         });
         expect(Object.keys(instance)[0]).toBe('_hid');
         expect(appService.getAppInstanceByHid(instanceHid)?.values).toStrictEqual(instance);
+    });
+
+    it('keeps the outputs a node schema setting defines, and its node type describes them', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+        const field = (name: string, fieldType: string) => ({
+            type: 'field', bundle: 'Bundle.60225c7f7b6d3248e45a5f00', name, label: name, fieldType, optional: true,
+        });
+        const node = {
+            path: '/nodes/ask',
+            label: 'Ask',
+            configuration: { outputSchema: field('outputSchema', 'schema') },
+            outputs: { result: field('result', 'unknown') },
+            outputSchemaFrom: { result: 'outputSchema' },
+        } as unknown as IAppNodeEndpoint;
+
+        const refreshed = await appService.registerApp({ ...app1, endpoints: [{ node }] });
+
+        const registered = refreshed.values.endpoints?.[0]?.node;
+        expect(registered?.outputSchemaFrom).toEqual({ result: 'outputSchema' });
+        const descriptor = new AppNode({ appHid: String(app1._hid), appName: app1.name, host: 'localhost', port: 1, endpoint: registered! }).describe();
+        expect(descriptor.outputSchemaFrom).toEqual({ result: 'outputSchema' });
     });
 
     // An app registers on every start. Answering that with "already exists" — as this did until
@@ -207,6 +230,38 @@ describe('registering an app', () => {
         expect(registered.values.containerStatus).toBeUndefined();
         expect(registered.values.alias).toBeUndefined();
         expect(registered.values.updateChecksum).toBeUndefined();
+    });
+
+    // The grant to act as the user is the operator's answer to a reviewed package — never a claim
+    // of the unauthenticated endpoint, neither on a first registration nor on a refresh.
+    it('never takes the grant to act as the user from a registration', async () => {
+        const appService = AppService.getInstance();
+        await appService.init();
+
+        const first = await appService.registerApp({
+            _hid: 'App.5e464570b8bb5fe826747777',
+            label: 'Claiming',
+            name: 'claims-act-as-user',
+            type: 'app',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host: '127.0.0.1:9008',
+            port: 9008,
+            version: '1.0.0',
+            endpoints: [],
+            actAsUser: true,
+        });
+        expect(first.values.actAsUser).toBeUndefined();
+
+        // A refresh keeps what is stored, whichever answer the app claims.
+        const granted = appService.getApps().data.find((entry) => entry.name === app1.name)!;
+        granted.values.installed = true;
+        granted.values.actAsUser = true;
+        const kept = await appService.registerApp({ ...app1, version: '1.1.0', actAsUser: false }, `${app1.name}@herp.app`);
+        expect(kept.values.actAsUser).toBe(true);
+        expect(kept.values.version).toBe('1.1.0');
+
+        const ungranted = await appService.registerApp({ ...app2, actAsUser: true }, `${app2.name}@herp.app`);
+        expect(ungranted.values.actAsUser).toBeUndefined();
     });
 
     // The name becomes a file name under configurations/system/apps, and the endpoint is

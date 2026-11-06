@@ -28,6 +28,7 @@ import { sealApiKeySecret } from '../../secrets/apiKeySecrets.js';
 /**
  * @file Installing an app: the one moment the operator's consent turns into everything the app is
  * given — its configuration, its migrations, its user, its permissions, and only then its process.
+ * The record also takes the grant to act as the user, when the consented package asks for it.
  *
  * The order is the point and is not free to change. The configuration is applied and the
  * credentials are written *before* any of the app's own code runs, so a managed container comes up
@@ -332,6 +333,9 @@ export async function performInstall(service: AppService, id: string, reconcile?
     // The configuration now matches what this container reports. From here the two only drift
     // apart again when a newer image registers, and that difference is the pending update.
     newApp.installedVersion = targetVersion;
+    // The grant to act as the user is the consented package's: `response` passed the checksum,
+    // so the operator saw this ask in the review they approved.
+    newApp.actAsUser = response.actAsUser === true ? true : undefined;
     newApp.settingsSchema = declaredSettings;
     if (iconAssetHid) {
         newApp.icon = iconAssetHid;

@@ -14,14 +14,15 @@ import AppError from '../AppError.js';
 
 /**
  * @file Validation of the configurations an app delivers, before they are written: types an app may
- * never ship (those a capture never ships: app, appInstance, appSettings), duplicate hids, a name
- * that is no config name (configTypes/configNames: the name of a document or a bundle, a
- * translation's language, the key an entity docks a field under), a build through each type's
- * schema, the rules of a globally named type (configTypes/globalNames: a counter name another bundle
- * already defines, or one that already holds state without a definition of the delivering bundle),
- * and references to hids that neither the delivery nor the system knows. A delivered type, name or
- * hid is shown escaped, and every problem is one line of the message — a line break a schema or a
- * name clash carries into it from a delivered value is escaped too — so none can forge another entry.
+ * never ship (those a capture never ships: app, appInstance, appSettings), duplicate hids, a workflow
+ * `runAs` (never an app's to ship), a name that is no config name (configTypes/configNames: the name
+ * of a document or a bundle, a translation's language, the key an entity docks a field under), a
+ * build through each type's schema, the rules of a globally named type (configTypes/globalNames: a
+ * counter name another bundle already defines, or one that already holds state without a definition
+ * of the delivering bundle), and references to hids that neither the delivery nor the system knows.
+ * A delivered type, name or hid is shown escaped, and every problem is one line of the message — a
+ * line break a schema or a name clash carries into it from a delivered value is escaped too — so none
+ * can forge another entry.
  */
 
 type ServiceConfiguration = NonNullable<IAppInstallationData['configurations']>[number];
@@ -173,6 +174,17 @@ export async function validateAppConfigurations(configurations?: Array<ServiceCo
             problems.push(`${describe(configuration)} is delivered twice (${escaped(configuration._hid)}) — one of its files is a stray copy`);
         }
         seenHids.add(configuration._hid);
+    }
+
+    // `runAs` names a user of this installation — a hid no app can know, and never an app's to
+    // choose: every job of the workflow runs with that user's rights, and the app's own nodes in
+    // it would act as a user who never delegated anything. Setting and clearing are both the
+    // operator's (an empty value would wipe theirs on the next apply), so the key is refused
+    // whatever it holds — by key on every type, so the refusal never hinges on a type's spelling.
+    for (const configuration of configurations) {
+        if (configuration.runAs !== undefined) {
+            problems.push(`${describe(configuration)}: an app may not ship runAs — the operator alone picks the user a workflow runs as`);
+        }
     }
 
     // The value a document is named by — a bundle's name, a translation's language — becomes part of

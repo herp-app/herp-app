@@ -13,7 +13,9 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
 import { getListServiceInstance } from '../../lists/listServiceAccessor.js';
 
 /**
- * @file The enumeration field type. Its value is one key of a fixed list of keys and values.
+ * @file The enumeration field type. Its value is one key of a fixed list of keys and values. On an
+ * update it follows the rule of every field: an absent value keeps the stored key, also for an
+ * optional enumeration, and a null empties it.
  */
 
 
@@ -120,13 +122,10 @@ export default class FieldEnumeration extends Field {
     public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
         
-        // its a non changing update - no value should be updated
+        // its a non changing update - no value should be updated. This holds for an optional
+        // enumeration too: an absent value keeps the stored one, only a null empties it.
         if (validationMode === ValidationMode.update && value === undefined && valueBeforeUpdate !== undefined) {
-            if (this.optional) {
-                return undefined;
-            } else {
-                return valueBeforeUpdate;
-            }
+            return valueBeforeUpdate;
         }
 
         // this field is protected

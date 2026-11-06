@@ -4,8 +4,8 @@ import type { IPermission } from "./IPermission.js";
 
 /**
  * @file The shape of `manifest.yml` — what an app says it is (identity, version), what it asks for
- * (permissions, ingress ports, settings) and where it keeps what it ships. Read by `parseManifest`
- * in `appFiles`, which both the SDK and the core use.
+ * (permissions, ingress ports, settings, and whether it may act as the user it works for) and where
+ * it keeps what it ships. Read by `parseManifest` in `appFiles`, which both the SDK and the core use.
  */
 
 /**
@@ -177,6 +177,13 @@ export interface IAppManifest {
      * on which interface.
      */
     ingress?: Array<IAppManifestIngress>;
+    /**
+     * Asks to act as the user the app works for: requests through the core's proxy and node calls
+     * carry a short-lived token with that user's data permissions — no administration, except
+     * through workflows the app starts, which run as the user. Shown in the install and update
+     * review; granted only by the operator.
+     */
+    actAsUser?: boolean;
     /**
      * The settings an administrator decides for this app. The schema travels with the package;
      * the values are kept by the core and edited by administrators only.

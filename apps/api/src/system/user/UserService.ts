@@ -28,7 +28,8 @@ import { apiKeySecretOf } from "../secrets/apiKeySecrets.js";
  * login — access and refresh tokens, the device whitelist (`userDevicesLoggedIn`), refresh-token
  * verification (revoked devices and deleted users refused, transient errors rethrown) and the
  * in-memory one-time pairing tokens for phones (sha256 digest, 120 s, one live token per user,
- * consumed once).
+ * consumed once). Neither the access nor the refresh check takes a delegated user token (`act`, see
+ * apps/delegation/userDelegation).
  */
 
 const userCollectionName = 'system__users';
@@ -57,10 +58,11 @@ export interface IAccessTokenClaims {
     src?: SessionSource;
 }
 
-/** Which credential authenticated a request (set by plugins/apiKey.ts and plugins/jwt.ts). */
+/** Which credential authenticated a request (set by plugins/apiKey.ts, plugins/jwt.ts and plugins/delegatedUser.ts). */
 export type RequestCredential =
     | { kind: "apiKey" }
-    | { kind: "accessToken"; /** The session was created by pairing a phone. */ paired: boolean };
+    | { kind: "accessToken"; /** The session was created by pairing a phone. */ paired: boolean }
+    | { kind: "delegated"; /** Hid of the app record acting as the user (signature + token). */ app: string; /** When its token expires (epoch seconds); a token minted on from it never outlives it. */ expiresAt: number };
 
 /** A refresh token that still holds: signed, a whitelisted device, a user that exists. */
 export interface IVerifiedRefreshToken {
@@ -570,8 +572,8 @@ class UserService {
 
     /**
      * Checks a refresh token on every path that spends one — refresh, logout and the embedded
-     * token: the signature must hold and the token must be a refresh token (a `jti`, no `access`
-     * and no `sid`), its user must exist and not be deleted, and its digest must still be
+     * token: the signature must hold and the token must be a refresh token (a `jti`, no `access`,
+     * no `sid` and no `act`), its user must exist and not be deleted, and its digest must still be
      * whitelisted as a device of that user. A device logged out under Devices or a deleted user
      * therefore fails here, however long the token itself would still be valid.
      *
@@ -579,7 +581,7 @@ class UserService {
      * @throws when the check itself fails (database unreachable), so no session is ended on it
      */
     public async verifyRefreshToken(refreshToken: string): Promise<IVerifiedRefreshToken | undefined> {
-        let claims: string | { id?: unknown; jti?: unknown; access?: unknown; sid?: unknown; src?: unknown };
+        let claims: string | { id?: unknown; jti?: unknown; access?: unknown; sid?: unknown; act?: unknown; src?: unknown };
         try {
             claims = jwt.verify(refreshToken, Configs.getServerConfigs().jwtSecret) as typeof claims;
         } catch (e) {
@@ -591,6 +593,7 @@ class UserService {
             || typeof claims.jti !== "string"
             || claims.access !== undefined
             || claims.sid !== undefined
+            || claims.act !== undefined
         ) {
             return undefined;
         }
@@ -663,12 +666,15 @@ class UserService {
      * (plugins/jwt.ts) and the websocket namespaces (NamespaceSocket): the signature must hold, the
      * token must not have expired, and it must be an access token. The refresh token is signed
      * without `access`; it only buys a new access token at /api/users/refresh and authenticates
-     * nothing on its own. Throws when the token does not qualify; the caller loads the user the
-     * claims name (getUserById), so a failed load stays apart from a refused token.
+     * nothing on its own; neither does a delegated user token (`act`). Throws when the token does
+     * not qualify; the caller loads the user the claims name (getUserById), so a failed load stays
+     * apart from a refused token.
      */
     public verifyAccessToken(token: string): IAccessTokenClaims {
-        const claims = jwt.verify(token, Configs.getServerConfigs().jwtSecret) as string | { id?: unknown; access?: unknown; sid?: unknown; src?: unknown };
-        if (typeof claims === "string" || claims.access !== true || typeof claims.id !== "string") {
+        const claims = jwt.verify(token, Configs.getServerConfigs().jwtSecret) as string | { id?: unknown; access?: unknown; sid?: unknown; act?: unknown; src?: unknown };
+        // `act` marks a delegated user token (apps/delegation/userDelegation): it counts only
+        // together with its app's signature, never as an access token on its own.
+        if (typeof claims === "string" || claims.access !== true || claims.act !== undefined || typeof claims.id !== "string") {
             throw new Error("unauthorized");
         }
         return {

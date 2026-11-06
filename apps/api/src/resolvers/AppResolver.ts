@@ -23,10 +23,11 @@ import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import UserService from '../system/user/UserService.js';
 
 /**
- * @file Provider of apps: listing, registration, install/update/uninstall, managed containers,
- * ports, tasks — and app settings, which administrators read and save (`getSettings`/`setSettings`,
- * a hard administrator check) and an app reads about itself (`getOwnSettings`, an identity check on
- * its own api key). Routes only call these.
+ * @file Resolver of apps: lists and reads installed apps, registers, installs, updates and removes
+ * them, and steers their managed containers, ports and tasks, behind the app permissions. What a
+ * user reads, its `_label` included, goes through the user's read mask. Administrators read and
+ * save the app settings (`getSettings`/`setSettings`, a hard administrator check), and an app reads
+ * its own settings (`getOwnSettings`, an identity check on its own api key). Routes only call these.
  */
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -131,7 +132,7 @@ class AppResolver {
         const apps = AppService.getInstance().getApps({ filter, limit, sort, skip });
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(apps.data), apps.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(apps.data), apps.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: apps.length,
         };
     }
@@ -152,7 +153,7 @@ class AppResolver {
 
         const app = AppService.getInstance().getAppById(id);
 
-        return app ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(app), app) : undefined;
+        return app ? LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(app), app, (values) => permissionReadChecker.applyPermissionOnContent(values)) : undefined;
     }
 
     /**

@@ -1,5 +1,5 @@
 import type { IValues } from "../BaseCollection.js";
-import type { IFieldPreparation, IFieldWithPreparation, ISchema as ISchemaInternal, IValidationOptions, PreparedFieldValues } from "../../schemas/ISchema.js";
+import type { IFieldPreparation, IFieldWithPreparation, IPrepareOptions, ISchema as ISchemaInternal, IValidationOptions, PreparedFieldValues } from "../../schemas/ISchema.js";
 import type { IDynamicSchemaSource, IFieldDynamicDocumentValues as IFieldDynamicDocumentValuesBase, ISchema as ISchemaBase } from "herp-types";
 import { composeEffectiveSchema, fieldTypeOf } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
@@ -13,11 +13,17 @@ import ValidationError from "../../schemas/ValidationError.js";
 import { stripEmbeddedWidgets } from "./dynamicDocumentEmbeddedWidgets.js";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
-import { getHid } from "../../utils/helper.js";
+import { followedReference } from "../storedReferences.js";
+import { loadPreparationRecord, type IPreparationRecord } from "../../schemas/preparationRecords.js";
 
 /**
  * @file The values half of a dynamic document: its schema is read at runtime from a source record
- * (e.g. a product's attribute schema), resolved in the preparation pass and validated against.
+ * (e.g. a product's attribute schema), resolved in the preparation pass and validated against. The
+ * source is the record the sibling reference stores (its declared type, never a payload hid of
+ * another type), and so is the record whose schema the source inherits. Both are read with system
+ * context, not as the writer reads them, so a stored record keeps its values
+ * and stays writable for a writer who may not read its source. The writer's reader, and whether the
+ * write is to a stored record, go on to the runtime schema's own preparations (a serial entry).
  */
 
 export interface IFieldDynamicDocumentValues extends OverrideKeys<IFieldDynamicDocumentValuesBase, {
@@ -60,7 +66,17 @@ function isEmptyValue(value: unknown): boolean {
  * moved on.
  *
  * `schemaSource` names a SIBLING reference on the same schema level plus the
- * schema field on the referenced entity — exactly one indirection.
+ * schema field on the referenced entity — exactly one indirection. The source is
+ * the record the sibling stores (its declared type with the given id, see
+ * storedReferences), never one a payload hid of another type names.
+ *
+ * The source and the parent it inherits from are read with system context, not
+ * as the writer reads them. Reading them as the writer did
+ * dropped the stored entries of a parent the writer may not read on every save,
+ * and refused every update of a record whose source they may not read, even one
+ * that leaves the values alone. What this accepts: a writer who
+ * may write the record but not read its source gets the source's defaults (and
+ * its entry names in a refusal) in their own record.
  */
 export default class FieldDynamicDocumentValues extends Field implements IFieldWithPreparation {
 
@@ -100,24 +116,24 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
     /**
      * Loads the schema of the referenced record. Runs before `validate` on every
      * write path (see `Schema.prepare`); returns `undefined` when there is no
-     * reference yet or the source carries no schema.
+     * reference yet, the sibling is no reference, or it names no record. The
+     * source is the record the sibling reference stores, never one a payload hid
+     * of another type names. It is read with system context (see the class note):
+     * the writer's reader (`readRecord`) only goes on to the runtime schema's own
+     * preparations, e.g. a serial entry's record path, together with
+     * `existingRecord` (see IFieldPreparation).
      */
-    public async prepare({ values, valuesBefore, allocateCounters }: IFieldPreparation): Promise<IPreparedDynamicSchema | undefined> {
-        const reference = values?.[this.schemaSource.referenceField] ?? valuesBefore?.[this.schemaSource.referenceField];
-        // getHid covers plain hids and populated records; anything else that
-        // still stringifies to a hid (e.g. a HerpId instance) is taken as-is.
-        const sourceHid = getHid(reference) || (reference ? String(reference) : "");
-        if (!sourceHid.includes(".")) return undefined;
+    public async prepare({ values, valuesBefore, allocateCounters, fieldOf, readRecord, existingRecord }: IFieldPreparation): Promise<IPreparedDynamicSchema | undefined> {
+        const referenceField = this.schemaSource.referenceField;
+        const sourceHid = followedReference(fieldOf?.(referenceField), values?.[referenceField] ?? valuesBefore?.[referenceField]);
+        if (!sourceHid) return undefined;
 
-        // Imported lazily: ContentService pulls in the schema/field stack, so a
-        // static import would close a cycle back onto this module.
-        const { default: ContentService } = await import("../../content/ContentService.js");
-
-        let content;
+        let content: IPreparationRecord | undefined;
         try {
-            content = await ContentService.getInstance().getByHerpId(new HerpId(sourceHid));
+            // System context, not the writer's reader, so a stored record keeps its values (see the class note).
+            content = await loadPreparationRecord(sourceHid);
         } catch {
-            return undefined; // malformed/unreadable source — validate decides how to react
+            return undefined; // unreachable source — validate decides how to react
         }
         if (!content) return undefined;
 
@@ -144,26 +160,29 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
                 sourceHid,
                 cacheKey: `${sourceHid}:${revision}`,
                 schema: own,
-                prepared: await this._prepareRuntimeFields(own, values, valuesBefore),
+                prepared: await this._prepareRuntimeFields(own, values, valuesBefore, { readRecord, existingRecord }),
             };
         }
 
-        const parentHid = getHid(content.values[inheritance.referenceField]) || String(content.values[inheritance.referenceField] ?? "");
-        if (!parentHid.includes(".")) {
+        // The parent is the record the source's own reference stores (its declared type), read with
+        // system context like the source: a parent the writer may not read still gives the entries
+        // the record stores for it, so a save keeps them.
+        const parentHid = followedReference(content.fieldOf(inheritance.referenceField), content.values[inheritance.referenceField]);
+        if (!parentHid) {
             return { sourceHid, cacheKey: `${sourceHid}:${revision}`, schema: own };
         }
 
         let parentRevision = "";
         let inherited: ISchemaBase | undefined;
         try {
-            const parent = await ContentService.getInstance().getByHerpId(new HerpId(parentHid));
+            const parent = await loadPreparationRecord(parentHid);
             const value = parent?.values?.[inheritance.schemaField];
             inherited = value && typeof value === "object" ? value as ISchemaBase : undefined;
             parentRevision = parent?.values?.updatedAt instanceof Date
                 ? parent.values.updatedAt.toISOString()
                 : String(parent?.values?.updatedAt ?? "");
         } catch {
-            inherited = undefined; // unreadable parent — fall back to own entries
+            inherited = undefined; // unreachable parent — fall back to own entries
         }
 
         // Read stays tolerant: a conflicting own entry is dropped in favour of
@@ -175,7 +194,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             // Both revisions: the effective schema changes when either side does.
             cacheKey: `${sourceHid}:${revision}|${parentHid}:${parentRevision}`,
             schema,
-            prepared: await this._prepareRuntimeFields(schema, values, valuesBefore, allocateCounters),
+            prepared: await this._prepareRuntimeFields(schema, values, valuesBefore, { allocateCounters, readRecord, existingRecord }),
         };
     }
 
@@ -185,9 +204,11 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
      * writes exactly like statically configured fields — `validate` merges the
      * result into the options of the sub-schema build. The runtime schema
      * cannot nest this field type again (forbidden entry types), so this does
-     * not recurse further.
+     * not recurse further. The writer's reader goes along: a runtime entry that
+     * loads a record reads it as the writer does, and on a stored record leaves a
+     * serial missing that the read cannot fill (`existingRecord`).
      */
-    private async _prepareRuntimeFields(schema: ISchemaBase, values?: IValues, valuesBefore?: IValues, allocateCounters?: boolean): Promise<PreparedFieldValues | undefined> {
+    private async _prepareRuntimeFields(schema: ISchemaBase, values: IValues | undefined, valuesBefore: IValues | undefined, options: IPrepareOptions): Promise<PreparedFieldValues | undefined> {
         if (Object.keys(schema).length === 0) return undefined;
 
         const ownKey = this._path[this._path.length - 1] ?? "";
@@ -205,7 +226,7 @@ export default class FieldDynamicDocumentValues extends Field implements IFieldW
             const subSchema = new Schema(`Field_dynamicDocumentValues_${this._hid}_prepare`, { generateHid: false })
                 .setPath(this._path)
                 .load(stripEmbeddedWidgets(schema as Record<string, unknown>) as unknown as ISchemaInternal);
-            const prepared = await subSchema.prepare(valueMap, beforeMap, { allocateCounters });
+            const prepared = await subSchema.prepare(valueMap, beforeMap, options);
             return prepared.size > 0 ? prepared : undefined;
         } catch {
             return undefined; // an unloadable runtime schema fails at validation, not here

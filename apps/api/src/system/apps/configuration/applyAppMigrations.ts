@@ -12,8 +12,8 @@ import { consoleError, consoleLog, consoleWarn } from '../../utils/helper.js';
  * @file The migrations an app ships: which of them an install or update runs (selectMigrations),
  * the identity each is tracked under (appMigrationKey), the validation that refuses a set before the
  * first write of the installation (validateAppMigrations: actions outside the app contract or of no
- * adapter, the system bundle, a value that is no config name, targets nothing knows), and applying
- * them (applyAppMigrations).
+ * adapter, the system bundle, a workflow runAs, a value that is no config name, targets nothing
+ * knows), and applying them (applyAppMigrations).
  */
 
 /**
@@ -124,13 +124,14 @@ interface IDeliveredConfiguration {
  * Refuse a shipped migration set the core would not, or must not, run.
  *
  * Called from the install/update validation step — before the first write, where the operator sees
- * the reason — and again defensively by {@link applyAppMigrations}. Four classes of refusal:
+ * the reason — and again defensively by {@link applyAppMigrations}. Five classes of refusal:
  * an action outside the app contract (see {@link isAllowedServiceAction}); an action no
  * registered adapter supports at all — a typo that would otherwise be reported "done" without
- * anything having happened; a migration bundle or an operation param that names a config file by
- * something that is no config name (configNames), which the write would refuse only after the
- * installation's earlier writes; and, when the delivered configurations are handed in, an operation
- * whose target entity or field exists neither today nor in the delivery. That last check is what
+ * anything having happened; an operation carrying a workflow's `runAs`, which only the operator
+ * picks; a migration bundle or an operation param that names a config file by something that is no
+ * config name (configNames), which the write would refuse only after the installation's earlier
+ * writes; and, when the delivered configurations are handed in, an operation whose target entity
+ * or field exists neither today nor in the delivery. That last check is what
  * keeps the migrations-before-configuration order honest: a migration referencing state that
  * nothing ships would wedge the update at apply time, in a retry loop far harder to read than a
  * validation message — and a typo'd setDefault target would otherwise write a bogus field onto
@@ -172,6 +173,12 @@ export async function validateAppMigrations(
             }
             if (String(params?.bundle ?? '') === 'system') {
                 problems.push(`${migration.label} (${migration.version}): "${operation.action}" targets the system bundle, which no app may touch`);
+                continue;
+            }
+            // A workflow's runAs, refused as in validateAppConfigurations: a migration is only another
+            // road to the same yml key (ensureWorkflow writes it, setting and clearing alike).
+            if (params?.runAs !== undefined) {
+                problems.push(`${migration.label} (${migration.version}): "${operation.action}" carries runAs, which no app may ship — the operator alone picks the user a workflow runs as`);
                 continue;
             }
             const nameProblems = configNameProblems(params ?? {}, configNameParamsOf(operation.action));

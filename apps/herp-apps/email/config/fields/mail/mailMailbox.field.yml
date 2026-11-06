@@ -1,0 +1,11 @@
+_hid: Field__reference.6adbdc4b446d9f1181fe2fd7
+type: field
+fieldType: reference
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailMailbox
+label: Mailbox
+description: The mailbox the mail was sent from or received in
+optional: true
+index: true
+reference:
+  type: Content__email__mailbox

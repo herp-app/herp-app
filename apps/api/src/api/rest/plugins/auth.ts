@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import FastifyAuth from "@fastify/auth";
+import { applyDelegatedUser } from "./delegatedUser.js";
 
 /**
  * @file The global authentication gate: every request outside the public list (login, logout,
@@ -8,6 +9,8 @@ import FastifyAuth from "@fastify/auth";
  * protected one (`/api/users/pair` vs `/api/users/pairing-token`) needs an anchored RegExp.
  * Read-only media GETs (asset blobs, previews and versions, files of workflow tasks, an app's ui)
  * also accept the media cookie, because browser-native loads cannot send the Authorization header.
+ * A request signed by an app's key that carries a user token then becomes a request of that user
+ * (plugins/delegatedUser).
  */
 
 export function pluginAuth(fastify: FastifyInstance) {
@@ -80,7 +83,7 @@ export function pluginAuth(fastify: FastifyInstance) {
               fastify.authenticateMedia,
             ], {
               relation: 'or'
-            })(request, reply, done);
+            })(request, reply, (error?: Error | null) => error ? done(error) : applyDelegatedUser(request, reply, done));
           }
         }
       }
@@ -108,7 +111,7 @@ export function pluginAuth(fastify: FastifyInstance) {
           isServiceApi ? fastify.authenticateService : fastify.authenticate, // has to be last one because it sends an error message and code 401 to refresh the access token.
         ], {
           relation: 'or' // default relation
-        })(request, reply, done);
+        })(request, reply, (error?: Error | null) => error ? done(error) : applyDelegatedUser(request, reply, done));
       } else {
         done();
       }

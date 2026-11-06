@@ -15,12 +15,12 @@ import AppSettingsService from '../settings/AppSettingsService.js';
 /**
  * @file The installation backwards, and the record's own removal.
  *
- * Uninstalling takes away the access — container, credentials, api keys, password — and
- * deliberately leaves everything that describes or holds data: the delivered configuration carries
- * the structure the user's records live in, the migration files describe what happened to exactly
- * those records, and the app user itself stays with its role, so a reinstall adopts the same
- * identity under the same hid instead of minting a new one. Every step treats "already gone" as
- * done, so a failed uninstall is retried by running it again.
+ * Uninstalling takes away the access — container, credentials, api keys, password, the grant to
+ * act as the user — and deliberately leaves everything that describes or holds data: the delivered
+ * configuration carries the structure the user's records live in, the migration files describe what
+ * happened to exactly those records, and the app user itself stays with its role, so a reinstall
+ * adopts the same identity under the same hid instead of minting a new one. Every step treats
+ * "already gone" as done, so a failed uninstall is retried by running it again.
  *
  * Removing is the separate second decision that the app is not wanted at all — and only ever for a
  * record that carries no installation. Its settings document goes with the record.
@@ -97,6 +97,8 @@ export async function performUninstall(service: AppService, id: string): Promise
         updated.updateChecksum = undefined;
         updated.containerId = undefined;
         updated.containerStatus = undefined;
+        // The grant to act as the user is part of the access: a reinstall asks for it again.
+        updated.actAsUser = undefined;
 
         const changed = current.schema.build(updated, current.values);
 

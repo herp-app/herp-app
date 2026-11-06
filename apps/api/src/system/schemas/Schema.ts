@@ -1,4 +1,5 @@
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IField } from "../fields/Field.js";
 import type { FieldPosition, IPrepareOptions, ISchema, ISchemaValidationOptions, IValidationOptions, IFieldWithPreparation, IFieldWithSubFields, PreparedFieldValues } from "./ISchema.js";
 import { ValidationMode } from "./ISchema.js";
 import Field from "../fields/Field.js";
@@ -15,12 +16,17 @@ import { releaseCounterDraws } from "../counters/counterDraws.js";
 /**
  * @file The field-backed schema: builds and validates values field by field (`build`), runs the
  * asynchronous preparation pass write paths need first (`prepare`) and resolves the expressions
- * of fields in resolve mode. A validation error of a sensitive field never carries its value.
+ * of fields in resolve mode. Its own `_hid` field identifies its records when it mints them (see
+ * FieldHid's `recordIdentity`). The preparation pass hands each field the fields of its level, so a
+ * field that loads a record by a value follows only a reference, the writer's reader, so it reads
+ * only what the writer may read, and whether the write is to a record that is already stored. A
+ * validation error of a sensitive field never carries its value.
  *
  * A `null` in the data of an update means "empty": the key is left out, for every field type. For
  * records (`nullEmpties`) a create reads it the same way, and no default fills it. An absent key
  * means "not given". With `applyDefaults: false` an absent key also stays absent (see
- * ISchemaValidationOptions).
+ * ISchemaValidationOptions). A required field without a value is refused there too. Each field
+ * says what counts as no value (Field.isEmptyValue), so an empty keyValue counts as well.
  */
 
 /**
@@ -66,6 +72,8 @@ export default class Schema extends SchemaBase {
 
         const generateHid = options?.generateHid ?? true;
 
+        // The schema's own `_hid` is the identity of its records when it mints them: a content
+        // record's then names the record's own type on every write (see FieldHid).
         this.setField("_hid", new FieldHid({
             type: "field",
             name: "_hid",
@@ -74,7 +82,7 @@ export default class Schema extends SchemaBase {
             label: "hERP ID",
             idType: name,
             optional: !generateHid,
-        }));
+        }, { recordIdentity: generateHid }));
 
         if (generateHid) {
             this.protectField("_hid");
@@ -159,25 +167,50 @@ export default class Schema extends SchemaBase {
      * either side are skipped, so schemas without nested preparable data pay
      * nothing. Array/key entries pair data and before by position, matching the
      * containers' own update semantics.
+     *
+     * Each field gets the fields of its level (`fieldOf`), which say which of the
+     * level's values are references, and `options.readRecord`, the writer's read
+     * of a record it loads: what a field follows is what the record stores (see
+     * IFieldPreparation); a serial's record path reads it as far as the writer may
+     * read it, a dynamic document's source with system context (so a stored record
+     * keeps its schema and values). A write for a user hands in its payload with
+     * every reference as its stored hid (SchemaUtils.referencesAsStored).
+     * `options.existingRecord` marks a write to a stored record (see
+     * IFieldPreparation.existingRecord).
      */
     async prepare(data?: IValues, dataBeforeUpdate?: IValues, options?: IPrepareOptions): Promise<PreparedFieldValues> {
         const prepared: PreparedFieldValues = new Map();
         // Rooted at the schema's own position: a POSITIONED sub-schema (e.g. a
         // runtime schema prepared by a values field) keys its results with the
         // same full paths its fields carry at validate time.
-        await this._collectPreparations(this._fields, this.path, data, dataBeforeUpdate, prepared, options?.allocateCounters === true);
+        const fields = this._fields;
+        await this._collectPreparations(fields, (name) => fields[name], this.path, data, dataBeforeUpdate, prepared, {
+            allocateCounters: options?.allocateCounters === true,
+            readRecord: options?.readRecord,
+            existingRecord: options?.existingRecord === true,
+        });
         return prepared;
     }
 
 
     private async _collectPreparations(
         fields: { [fieldName: string]: Field },
+        fieldOf: (name: string) => Field | undefined,
         basePath: Array<string>,
         values: IValues | undefined,
         valuesBefore: IValues | undefined,
         prepared: PreparedFieldValues,
-        allocateCounters: boolean,
+        options: IPrepareOptions,
     ): Promise<void> {
+        const { allocateCounters, readRecord, existingRecord } = options;
+        // The fields of this level, as the definitions a preparation reads (one per field, on demand).
+        const definitions = new Map<string, IField | undefined>();
+        const definitionOf = (name: string): IField | undefined => {
+            if (!definitions.has(name)) {
+                definitions.set(name, fieldOf(name)?.getDefinition());
+            }
+            return definitions.get(name);
+        };
         for (const [fieldName, field] of Object.entries(fields)) {
             const path = [...basePath, fieldName];
 
@@ -185,7 +218,7 @@ export default class Schema extends SchemaBase {
             if (typeof preparable.prepare === "function") {
                 // `path` handed along because container entries share ONE field
                 // instance — its stamped `_path` cannot name the entry, this can.
-                const result = await preparable.prepare({ values, valuesBefore, path, allocateCounters });
+                const result = await preparable.prepare({ values, valuesBefore, path, allocateCounters, fieldOf: definitionOf, readRecord, existingRecord });
                 if (result !== undefined) {
                     prepared.set(path.join("/"), result);
                 }
@@ -211,11 +244,13 @@ export default class Schema extends SchemaBase {
                 for (const key of keys) {
                     await this._collectPreparations(
                         { [key]: item },
+                        // Every entry of the level is a value of the list's items.
+                        () => item,
                         path,
                         childValues,
                         childBefore,
                         prepared,
-                        allocateCounters,
+                        options,
                     );
                 }
                 continue;
@@ -223,7 +258,7 @@ export default class Schema extends SchemaBase {
 
             // Keyed containers (document, block): sub-fields sit under their own
             // names, one level down.
-            await this._collectPreparations(subFields, path, childValues, childBefore, prepared, allocateCounters);
+            await this._collectPreparations(subFields, (name) => subFields[name], path, childValues, childBefore, prepared, options);
         }
     }
 
@@ -285,7 +320,9 @@ export default class Schema extends SchemaBase {
 
             for (const [fieldName, field] of Object.entries(this._fields)) {
                 const hasIncomingValue = !!data && Object.prototype.hasOwnProperty.call(data, fieldName);
-                const valueBefore = dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined;
+                // Not `dataBeforeUpdate.hasOwnProperty(...)`: a stored entry can be named
+                // "hasOwnProperty" (dynamic document values), and then that call fails.
+                const valueBefore = dataBeforeUpdate && Object.prototype.hasOwnProperty.call(dataBeforeUpdate, fieldName) ? dataBeforeUpdate[fieldName] : undefined;
 
                 // A null empties the field. A protected or forbidden field keeps its stored value
                 // on an update, which its own validate decides. A create refuses it for a required
@@ -319,7 +356,9 @@ export default class Schema extends SchemaBase {
                     valueBefore,
                 );
 
-                if (withoutDefault && val === undefined && validationMode === ValidationMode.create && field.optional !== true && !field.forbidden) {
+                // The field says what counts as no value: an empty keyValue is `{}`, not undefined.
+                // So an update that emptied a required keyValue is refused here, like a string.
+                if (withoutDefault && field.isEmptyValue(val) && validationMode === ValidationMode.create && field.optional !== true && !field.forbidden) {
                     throw new ValidationError({ path: field.path, message: "This field is required" });
                 }
 

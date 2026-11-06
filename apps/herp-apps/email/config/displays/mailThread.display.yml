@@ -1,0 +1,24 @@
+_hid: Display.6adbdc503837a14989bc7e50
+type: display
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailThreadDisplay
+label: Conversation
+description: A conversation with its mails and the comments on it in one timeline
+defaultFieldDesign: boxWhenLabeled
+entity: Entity.6adbdc45649cce8592c296ca
+headerTitle: '{{context(contentValues:/threadSubject;defaultValue:-)}}'
+layouts:
+  - layout: Layout.70866b7a6a08f4edbfecbce8
+    slots:
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__date.6adbdc4dd06091c38f1d64a3
+      - slotId: main
+        element:
+          field:
+            fieldReference: Field__date.6adbdc4d98548469b12b5955
+      - slotId: main
+        element:
+          timeline:
+            timelineReference: Timeline.6adbdc50ae8e408e7a4905d2

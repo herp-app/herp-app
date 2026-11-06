@@ -6,8 +6,10 @@ import BaseCollection from "./sdk/BaseCollection.js";
 import { CONTENT_HID_IN_TEXT, referenceLabel } from "./label/referenceLabel.js";
 
 /**
- * @file Content access of the herp SDK: reading, listing, writing and bulk changing records, their
- * labels, and the secrets of the app's own records.
+ * @file The content client of herp-connect. It reads, lists, writes and bulk changes content
+ * records, gives their labels for messages, and reveals the secrets of the app's own records. Each
+ * call goes to a tenant as HerpRestApi decides it: the one named in `options`, else the tenant of
+ * the work in progress (the job of a workflow node), else the default tenant of the installation.
  */
 
 export default class HerpContent {
@@ -68,25 +70,25 @@ export default class HerpContent {
         return result.data;
     }
 
-    public async createRaw<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">): Promise<T> {
+    public async createRaw<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: RestReadOptions): Promise<T> {
         const path = `/content/${bundle}/${entity}`;
-        const result = await this._connector.rest.post<T>(path, content);
+        const result = await this._connector.rest.post<T>(path, content, options);
 
         return result.data;
     }
 
-    public async updateRaw<T extends IValues>(id: string, content: Partial<T>): Promise<T> {
+    public async updateRaw<T extends IValues>(id: string, content: Partial<T>, options?: RestReadOptions): Promise<T> {
         const {bundle, entity} = getHidData(id);
         const path = `/content/${bundle}/${entity}/${id}`;
-        const result = await this._connector.rest.put<T>(path, content);
+        const result = await this._connector.rest.put<T>(path, content, options);
 
         return result.data;
     }
 
-    public async deleteRaw<T extends IValues>(id: string): Promise<T> {
+    public async deleteRaw<T extends IValues>(id: string, options?: RestReadOptions): Promise<T> {
         const {bundle, entity} = getHidData(id);
         const path = `/content/${bundle}/${entity}/${id}`;
-        const result = await this._connector.rest.delete<T>(path);
+        const result = await this._connector.rest.delete<T>(path, options);
         return result.data;
     }
 

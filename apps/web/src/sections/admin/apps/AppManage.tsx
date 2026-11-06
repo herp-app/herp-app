@@ -17,10 +17,10 @@ import AppManageLifecycle from "./AppManageLifecycle";
 import AppManageSettings from "./AppManageSettings";
 
 /**
- * @file The page of one app: general facts, the install or update wizard, its lifecycle (container,
- * drift repair, uninstall), its tasks, and its settings when the app declares any. The settings card
- * is mounted anew whenever the record brings another settings schema, so it reads the settings
- * again with it.
+ * @file The page of one app: general facts (whether it acts as the user included), health, the
+ * install or update wizard, its lifecycle (container, drift repair, uninstall), its tasks, and its
+ * settings when the app declares any. The settings card is mounted anew whenever the record brings
+ * another settings schema, so it reads the settings again with it.
  */
 
 const AppManage = () => {
@@ -38,6 +38,7 @@ const AppManage = () => {
         {key: "version", label: "Version", value: app.version},
         {key: "installedVersion", label: "Installed Version", value: app.installedVersion ?? "not installed yet"},
         {key: "installed", label: "Installed", value: app.installed ? "Yes" : "No"},
+        {key: "actAsUser", label: "Acts as user", value: app.actAsUser ? "Yes" : "No"},
         {key: "host", label: "Host", value: app.host},
         {key: "port", label: "Port", value: app.port},
     ];

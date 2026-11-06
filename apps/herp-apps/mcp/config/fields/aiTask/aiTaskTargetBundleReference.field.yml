@@ -1,0 +1,12 @@
+# The bundle the task works on, stored as its hid; it narrows the entities Target Entity offers.
+# The MCP Server app reads its name when it loads the task.
+_hid: Field__reference.6ae9b9104dd2ddbe4947ef67
+type: field
+fieldType: reference
+bundle: Bundle.f49adb913c5b5c7696d529eb
+name: aiTaskTargetBundleReference
+label: Target Bundle
+optional: false
+reference:
+  type: Bundle
+description: The bundle the task works on

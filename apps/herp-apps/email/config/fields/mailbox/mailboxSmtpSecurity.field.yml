@@ -1,0 +1,13 @@
+_hid: Field__enumeration.6adbdc479fb2f98c406f23cf
+type: field
+fieldType: enumeration
+bundle: Bundle.6adbdc445f549b792fddbfa1
+name: mailboxSmtpSecurity
+label: SMTP security
+description: How the connection to the server is encrypted
+optional: false
+items:
+  starttls: STARTTLS
+  tls: TLS
+  none: None (local test servers only)
+defaultValue: starttls

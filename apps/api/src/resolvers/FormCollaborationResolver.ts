@@ -19,11 +19,14 @@ import type { IGuardRule, IGuardViewer } from "../system/permissions/guardedEnti
 import EventLogResolver from "./EventLogResolver.js";
 import type { IEventLog } from "../system/eventLogs/EventLog.js";
 import type { IListResponse } from "../system/utils/query/IQuery.js";
+import PermissionError from "../system/permissions/PermissionError.js";
 
 /**
  * @file The form collaboration resolver. It checks who may join, read and change a shared form
- * room, and it lists the rooms of an entity. A room id names the form and, for a record, the
- * record it edits. A hosted room, such as a workflow task room, uses an id that its host owns.
+ * room, and it lists the rooms of an entity and sends their events. A viewer of a guarded or
+ * unreadable record gets a private room. A room id names the form and, for a record, the record it
+ * edits. A hosted room, such as the room of a blob-based workflow task form, uses an id that its host
+ * owns. An app acting as a user never takes over the seat the user's own socket holds.
  */
 
 /**
@@ -136,7 +139,7 @@ class FormCollaborationResolver {
         // and editable to everyone the host lets in.
         const host = this._hosts.find((candidate) => candidate.matches(collaborationId));
         if (host) {
-            return this._getHostedCollaboration(host, collaborationId, user);
+            return this._refuseSeatTakeover(await this._getHostedCollaboration(host, collaborationId, user), user);
         }
 
         // The room's entity: an open room's own, otherwise its form's. The guard below decides by
@@ -243,6 +246,18 @@ class FormCollaborationResolver {
             });
         }
 
+        return this._refuseSeatTakeover(collaboration, user);
+    }
+
+    /**
+     * A room seats its participants by user hid, so an app acting as the user (a delegated request)
+     * would sit in the seat the user's own socket holds — with that socket's uncapped rights. Such a
+     * request is refused; on its own it joins and leaves like any REST caller.
+     */
+    private _refuseSeatTakeover(collaboration: FormCollaboration, user: User): FormCollaboration {
+        if (user.actingApp !== undefined && collaboration.users.has(user._hid.toString())) {
+            throw new PermissionError(this.permissionJoin);
+        }
         return collaboration;
     }
 

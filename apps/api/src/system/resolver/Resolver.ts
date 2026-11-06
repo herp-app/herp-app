@@ -71,7 +71,9 @@ import { namesGuardedType } from "../permissions/guardedTypes.js";
  * through `resolveServer` — `resolve` refuses it like an unknown prefix, so a populate or a menu
  * link keeps its hid. A `Content__` hid is answered by ContentService ahead of the registry, a
  * `User` hid by UserService, and every other prefix, a config type that is not linkable among
- * them, is unknown.
+ * them, is unknown. Server code that already holds a record it loaded stages it (`primeRaw`,
+ * `primeCache`); the reference fields do so only for a build that asks for it (`primeResolver`),
+ * never for what a request carries.
  */
 
 /**
@@ -111,12 +113,12 @@ export interface ResolverOutputs {
  * Whether a hid (or the schema name it is primed under) names a guarded system type
  * (`GUARDED_TYPES`): users and their roles, api keys, logged-in device sessions and tenants decide
  * who a caller is and what it may do, so their records enter the cache only from the database. A
- * request may embed a populated `{_hid, …}` of any type in a payload or a filter, and the
- * reference fields stage such an object for the next `resolve` (`primeRaw`, `primeCache` with
- * plain values) — a forged role staged that way would answer `User.getRoles()` for every real
- * holder of that role until its hid is invalidated. The config types resolvable by server code
- * only (`isServerOnlyType`) are kept out the same way. Built instances primed by server code are
- * not affected.
+ * request may embed a populated `{_hid, …}` of any type in a payload or a filter; the reference
+ * fields stage such an object only for a build of server code's own record (`primeResolver`), and
+ * plain values of these types not even then — a forged role staged that way would answer
+ * `User.getRoles()` for every real holder of that role until its hid is invalidated. The config
+ * types resolvable by server code only (`isServerOnlyType`) are kept out the same way. Built
+ * instances primed by server code are not affected.
  */
 function isAuthoritativeSystemType(hid: string, schemaName?: string): boolean {
     return namesGuardedType(hid) || (schemaName !== undefined && namesGuardedType(schemaName))
@@ -176,18 +178,18 @@ export function hidsOfEventPayload(payload: Record<string, unknown> | undefined)
  * old `ReferenceValue._invalidationVersions` counter, but lifted out of
  * the value class. `primeCache(hid, raw, schemaName)` is the explicit
  * entry for callers that already hold the populated raw data (test
- * setup, FieldReference.validate when an embedded object was passed in)
- * and want to short-circuit the app lookup.
+ * setup, a reference field validating a record server code loaded, see
+ * `primeResolver`) and want to short-circuit the app lookup.
  */
 class ResolverImpl {
 
     private _cache: Map<string, BaseCollection> = new Map();
     /**
-     * Populated raw values handed in synchronously by `FieldReference.validate`
-     * (an embedded `{_hid, …}` object). Built lazily on the next `resolve` so a
-     * just-validated reference doesn't re-fetch from the app. Kept separate
-     * from `_cache` because building needs an async schema import that
-     * `validate` (Joi, synchronous) can't await.
+     * Populated raw values handed in synchronously by a reference field's `validate`
+     * (an embedded `{_hid, …}` object of a build with `primeResolver`: server code's
+     * own record). Built lazily on the next `resolve` so a just-validated reference
+     * doesn't re-fetch from the app. Kept separate from `_cache` because building
+     * needs an async schema import that `validate` (Joi, synchronous) can't await.
      */
     private _pendingRaw: Map<string, { raw: IValues; schemaName?: string }> = new Map();
     /**
@@ -275,6 +277,8 @@ class ResolverImpl {
      * Synchronously stage an already-populated raw value (embedded `{_hid, …}`)
      * so the next `resolve(hid)` builds it instead of hitting the app. The
      * synchronous counterpart to `primeCache` for `validate`, which can't await.
+     * Server code only: what a request carries must never be staged (see
+     * `primeResolver`, the reference fields' opt-in).
      * Users, roles, api keys, device sessions and tenants are never staged from such a value:
      * their next `resolve` reads the database (see `isAuthoritativeSystemType`). Nor is a
      * registered config type the Resolver does not cache (`cache: false`).
@@ -422,9 +426,9 @@ class ResolverImpl {
 
     /**
      * Plant a pre-populated BaseCollection in the cache. Used by
-     * FieldReference.validate when the caller already passed the
-     * embedded object (test setup, designer round-trips), and by test
-     * helpers that build fake entities without a real app.
+     * FieldReferenceBackwards.validate for a record the storage's lookup
+     * returned (a build with `primeResolver`), and by test helpers that
+     * build fake entities without a real app. Never for what a request carries.
      *
      * `raw` may be either a fully-built BaseCollection or a plain
      * IValues — for plain values we run the schema through `build` to

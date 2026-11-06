@@ -29,9 +29,10 @@ import type { IValues } from '../../fields/BaseCollection.js';
 import { appOwnedHid } from '../model/appOwnedHid.js';
 
 /**
- * @file The installation backwards: the access goes, everything describing or holding data stays.
- * And removing, which is the separate second decision that the app is not wanted at all. Through
- * all of an app's life its instance document is looked up as the last step left it.
+ * @file The installation backwards: the access goes — the grant to act as the user with it —
+ * everything describing or holding data stays. And removing, which is the separate second decision
+ * that the app is not wanted at all. Through all of an app's life its instance document is looked
+ * up as the last step left it.
  */
 describe('uninstalling an app', () => {
 
@@ -96,6 +97,20 @@ describe('uninstalling an app', () => {
         // Image and alias stay — a reinstall is one review away.
         expect(values.image).toBe(IMAGE);
         expect(values.alias).toBe('shipping-svc');
+    });
+
+    // The grant to act as the user is access like the api keys: it goes with the installation,
+    // and a reinstall asks the operator again.
+    it('takes the grant to act as the user with the installation', async () => {
+        packaged({ actAsUser: true });
+        const { app, id } = await install();
+        expect(app.getAppById(id).values.actAsUser).toBe(true);
+        test.spy(UserService.getInstance(), 'revokeAppUserAccess').mockImplementation(async () => 1);
+
+        await expect(app.uninstallService(id)).resolves.toEqual({ uninstalled: true });
+
+        expect(app.getAppById(id).values).toMatchObject({ installed: false });
+        expect(app.getAppById(id).values.actAsUser).toBeUndefined();
     });
 
     // A failed uninstall is retried by running it again: every step treats "already gone"
