@@ -1,6 +1,6 @@
 {
   "name": "herp-expressions",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "type": "module",
   "types": "./lib/index.d.ts",
   "main": "./lib/index.js",
@@ -11,7 +11,9 @@
       "require": "./lib/index.js"
     }
   },
-  "files": ["lib"],
+  "files": [
+    "lib"
+  ],
   "dependencies": {
     "date-fns": "^2.29.1"
   },

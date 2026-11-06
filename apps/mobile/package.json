@@ -12,7 +12,8 @@
     "android": "APP_VARIANT=development expo run:android",
     "ios": "APP_VARIANT=development expo run:ios",
     "test": "tsx --test \"src/**/*.test.ts\"",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "eas-build-pre-install": "node -e \"require('fs').accessSync('../../packages/herp-types/lib/mobile.js')\" || (echo 'Build herp-types first: pnpm --filter herp-types build' && exit 1)"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",

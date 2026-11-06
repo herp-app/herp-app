@@ -96,6 +96,37 @@ that opens it. Release APKs from `run:android` are signed with the debug keystor
 testing, not for distribution. The app trusts user-installed CAs, so a herp behind an internal CA
 works once that CA is installed on the phone.
 
+## Release builds (TestFlight)
+
+The release variant ("herp", `app.herp.mobile`, https only) is built with EAS (`eas.json`, profile
+`production`) and uploaded to App Store Connect. Build numbers are kept by EAS (`appVersionSource:
+remote`, `autoIncrement`); the marketing version is `version` in `app.config.ts`.
+
+EAS builds from an archive of the git repository, also with `--local`. The root `.easignore`
+replaces every `.gitignore` for that archive: it holds only `apps/mobile` and the built
+`packages/herp-types` (its `lib/` is git-ignored but the app links it). So build herp-types first;
+`eas-build-pre-install` stops the build otherwise.
+
+```sh
+pnpm --filter herp-types build          # at the repository root
+cd apps/mobile
+npm i -g eas-cli && eas login           # once; a free Expo account
+eas init                                # once; links the EAS project (add the projectId it prints to app.config.ts)
+eas build --platform ios --profile production --local
+eas submit --platform ios --path <the .ipa>
+```
+
+The first build asks for the Apple ID of the developer account and creates the distribution
+certificate, the provisioning profile and the App Store Connect app. In App Store Connect →
+TestFlight, add an internal testing group: internal testers install through the TestFlight app
+without a review.
+
+The release build accepts only https with a certificate iOS trusts. A server with an internal CA
+works once that CA is installed on the phone and fully trusted (Settings → General → About →
+Certificate Trust Settings); the certificate needs the hostname in its subject alternative names,
+at most 825 days of validity, SHA-256 and RSA ≥ 2048 or EC keys. Connection codes must use the
+https address, not an `http://` LAN address.
+
 ## Assets
 
 `assets/*.png` were rendered once from `apps/web/src/assets/logo.svg` and `logo-wt.svg`
