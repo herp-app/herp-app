@@ -1,9 +1,15 @@
 import type { ComponentType } from "react";
+import { AvatarSection } from "./AvatarSection";
+import { BadgeSection } from "./BadgeSection";
 import { ButtonSection } from "./ButtonSection";
 import { IconButtonSection } from "./IconButtonSection";
 import { IconSection } from "./IconSection";
-import { LinkSection } from "./LinkSection";
 import { LayoutSection } from "./LayoutSection";
+import { LinkSection } from "./LinkSection";
+import { ListSection } from "./ListSection";
+import { MenuSection } from "./MenuSection";
+import { PageHeaderSection } from "./PageHeaderSection";
+import { SwitchSection } from "./SwitchSection";
 import { TextFieldSection } from "./TextFieldSection";
 import { TextSection } from "./TextSection";
 import { TokensSection } from "./TokensSection";
@@ -36,5 +42,11 @@ export const GALLERY_SECTIONS: ReadonlyArray<GallerySection> = [
     { id: "icon-button", title: "IconButton", component: IconButtonSection },
     { id: "tooltip", title: "Tooltip", component: TooltipSection },
     { id: "link", title: "Link", component: LinkSection },
+    { id: "avatar", title: "Avatar", component: AvatarSection },
+    { id: "badge", title: "Badge", component: BadgeSection },
+    { id: "switch", title: "Switch", component: SwitchSection },
+    { id: "menu", title: "Menu & Popover", component: MenuSection },
+    { id: "list", title: "List & Collapse", component: ListSection },
+    { id: "page-header", title: "PageHeader & more", component: PageHeaderSection },
     { id: "icon", title: "Icon", component: IconSection },
 ];

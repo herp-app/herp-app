@@ -1,0 +1,8 @@
+/**
+ * @file Styles of the menu gallery section: the padding and width of the sample popover's content.
+ * Token-only and unlayered, like every gallery stylesheet.
+ */
+.popoverBody {
+    width: 260px;
+    padding: var(--herp-space-2);
+}
