@@ -3,6 +3,11 @@ import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import ValidationError from "../schemas/ValidationError.js";
 import { applyBulkOperation, computeBulkPatch, resolveFieldAtPath } from "./bulkOperationAppliers.js";
 
+/**
+ * @file Unit tests for the bulk appliers: the value arithmetic of each operation, the patch of one
+ * record, and the lookup of a field by its path, which takes own keys only.
+ */
+
 describe("bulkOperationAppliers", () => {
     const stringField = ConfigurationGenerator.fields.fieldString();
 
@@ -80,6 +85,15 @@ describe("bulkOperationAppliers", () => {
         it("rejects unknown fields", () => {
             expect(() => computeBulkPatch(schema, { _hid: "Content__his__x.1" }, [{ field: "nope", operation: "set", value: 1 }])).toThrow(ValidationError);
         });
+
+        it("rejects a field or an operation named like a JavaScript built-in", () => {
+            const current = { _hid: "Content__his__x.1", title: "x" };
+            for (const name of ["__proto__", "toString", "constructor"]) {
+                expect(() => computeBulkPatch(schema, current, [{ field: name, operation: "set", value: { title: "HACK" } }])).toThrow("Unknown field");
+            }
+            const operation = "toString" as Parameters<typeof computeBulkPatch>[2][number]["operation"];
+            expect(() => computeBulkPatch(schema, current, [{ field: "title", operation, value: "HACK" }])).toThrow("Unknown operation");
+        });
     });
 
     it("resolves fields through document sub-fields", () => {
@@ -90,5 +104,7 @@ describe("bulkOperationAppliers", () => {
         };
         expect(resolveFieldAtPath(schema, ["address", "street"])?.name).toBe("street");
         expect(resolveFieldAtPath(schema, ["address", "nope"])).toBeUndefined();
+        expect(resolveFieldAtPath(schema, ["__proto__"])).toBeUndefined();
+        expect(resolveFieldAtPath(schema, ["address", "toString"])).toBeUndefined();
     });
 });

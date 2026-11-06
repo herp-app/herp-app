@@ -39,7 +39,8 @@ import CounterService from "../counters/CounterService.js";
  * record path reaches what the writer's read withholds (a record they may not read, a field their
  * roles hide) stays missing: the write goes through, no number is drawn and no fallback is stored,
  * so the next write by someone who reads it generates the full serial. A create
- * keeps its rule: the format's fallback, or the refusal naming the path.
+ * keeps its rule: the format's fallback, or the refusal naming the path. A bulk edit of a
+ * dynamic document's values is refused, as the bulk form never offers them.
  */
 
 // Content writes announce themselves on the websocket bus; no socket server runs here.
@@ -463,25 +464,25 @@ describe("The preparation pass of a write follows only what the record stores, a
             const created = await signedInject(app, attacker.key, "POST", `/api/content/${NAME}/position`, { title: "position", source: visibleType, vals: { width: 1 } });
             const hid = hidOf(created.json<IValues>()._hid);
 
-            const preview = async (source: string) => signedInject(app, attacker.key, "POST", `/api/content/${NAME}/position/bulk`, {
-                hids: [hid], dryRun: true,
-                operations: [
-                    { field: "source", operation: "set", value: source },
-                    { field: "vals", operation: "set", value: { width: 3 } },
-                ],
+            const preview = async (operations: Array<{ field: string; operation: string; value: unknown }>) => signedInject(app, attacker.key, "POST", `/api/content/${NAME}/position/bulk`, {
+                hids: [hid], dryRun: true, operations,
             });
 
-            const foreign = await preview(secret);
+            // A source of another type is followed only at the declared type, so the preview shows
+            // nothing of the record it names.
+            const foreign = await preview([{ field: "source", operation: "set", value: secret }]);
             expect(foreign.statusCode).toBe(200);
-            const foreignErrors = foreign.json<{ errors: Array<{ hid: string; message?: string }> }>().errors;
-            expect(foreignErrors.map((error) => error.hid)).toEqual([hid]);
-            expect(JSON.stringify(foreignErrors)).toContain("No schema could be resolved");
             expect(foreign.body).not.toContain(SECRET_DEFAULT);
 
             // A source of the declared type resolves with system context as on the run, so no error.
-            const hidden = await preview(hiddenType);
+            const hidden = await preview([{ field: "source", operation: "set", value: hiddenType }]);
             expect(hidden.statusCode).toBe(200);
             expect(hidden.json<{ errors: Array<unknown> }>().errors).toEqual([]);
+
+            // The values of a dynamic document are not offered by the bulk form, so they are refused.
+            const values = await preview([{ field: "source", operation: "set", value: hiddenType }, { field: "vals", operation: "set", value: { width: 3 } }]);
+            expect(values.statusCode).toBe(400);
+            expect(values.body).toContain("The field vals cannot be edited in bulk");
         });
 
         it("checks an inherited schema of the declared type with system context, and none of another type", async () => {

@@ -17,7 +17,7 @@ import HerpId from "../system/utils/idProvider/IdProvider.js";
 import { allOf, getHid, hidIdPart } from "../system/utils/helper.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import type PermissionChecker from "../system/permissions/PermissionChecker.js";
-import { subjectOf } from "../system/permissions/PermissionChecker.js";
+import { subjectOf, type IPermissionSubject } from "../system/permissions/PermissionChecker.js";
 import { OWN_ACTIONS } from "herp-types/utils";
 import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
@@ -678,6 +678,16 @@ class ContentResolver {
         const subject = subjectOf(user);
         PermissionService.getInstance().checkPermission(this._bulkPermission(bundleName, entity), roles, subject);
 
+        return populateSchemaWidgets(this._bulkOffer({ roles, subject, bundle, bundleName, entity }));
+    }
+
+    /**
+     * The bulk form schema of a content type for these roles, without the blocks of the fields
+     * they may not update. getBulkSchema serves it to the web, and a bulk run takes only the
+     * operations it offers (see bulkOperation).
+     */
+    private _bulkOffer(args: { roles: Array<Role>, subject: IPermissionSubject, bundle: string, bundleName: string, entity: string }): ISchema {
+        const { roles, subject, bundle, bundleName, entity } = args;
         const contentSchema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const definition = BulkOperationService.getInstance().getBulkFormSchema(contentSchema).getDefinition();
 
@@ -704,7 +714,7 @@ class ContentResolver {
             }
         }
 
-        return populateSchemaWidgets(definition);
+        return definition;
     }
 
     /**
@@ -733,6 +743,12 @@ class ContentResolver {
 
         const service = BulkOperationService.getInstance();
         service.assertRequest(request);
+        // A run takes only what the bulk form offers this caller. A path or an operation the form
+        // does not show is refused before any record is read.
+        if (action === "update") {
+            const offer = this._bulkOffer({ roles, subject: viewer, bundle, bundleName, entity });
+            service.assertOffered(offer.operations.items["fields"] as ISchema, request.operations ?? []);
+        }
 
         // Only entries of THIS type — a foreign hid would address the wrong collection.
         const expectedPrefix = `${contentTypeOf(bundleName, entity)}.`;
@@ -1135,6 +1151,7 @@ class ContentResolver {
         // dropped and the field generates it (see sensitiveValues).
         const rule = ruleFor(bundleName, entity);
         assertWrite(rule, viewer, "create");
+        this._assertDeletedChange({ bundleName, entity, roles, viewer, payload: content });
 
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         // A record the payload carries populated is written as its hid, before the permission mask
@@ -1307,6 +1324,7 @@ class ContentResolver {
         // on it only the owner-writable fields (on users: realName, password, language, avatar).
         const rule = ruleFor(bundleName, entity);
         assertWrite(rule, viewer, "update", loadedContent?.values);
+        this._assertDeletedChange({ bundleName, entity, roles, viewer, payload: content, stored: loadedContent });
 
         // Field-level masking stays on the PAYLOAD (which fields the user may
         // write) but must NOT re-run the record-state gate above — otherwise
@@ -1389,6 +1407,34 @@ class ContentResolver {
         return contentToReturnWithPermission;
     }
 
+
+    /**
+     * `deleted` is a herp system field. A write that changes it deletes a record or brings it back,
+     * so a create or an update may change it only when the writer may delete the record. That is
+     * the same check as in deleteContent. A payload that sends back the stored value changes
+     * nothing and needs no right, because every form sends the loaded record back. Any other value
+     * counts as a change, also one like "true". Filters and sorts on `deleted` are not affected.
+     */
+    private _assertDeletedChange(args: { bundleName: string, entity: string, roles: Array<Role>, viewer: IGuardViewer, payload: Partial<IContent>, stored?: Content }): void {
+        const { bundleName, entity, roles, viewer, payload, stored } = args;
+        if (!Object.prototype.hasOwnProperty.call(payload, "deleted")) {
+            return;
+        }
+        const sent = (payload as Record<string, unknown>).deleted;
+        const storedDeleted = (stored?.values as Record<string, unknown> | undefined)?.deleted === true;
+        const echo = storedDeleted ? sent === true : sent === false || sent === null || sent === undefined;
+        if (echo) {
+            return;
+        }
+        const permissionDelete = PermissionService.getInstance().createPermission({
+            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            type: "allow",
+            schema: contentTypeOf(bundleName, entity),
+            actions: ["delete"]
+        });
+        PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, stored ?? payload, viewer);
+        assertWrite(ruleFor(bundleName, entity), viewer, "delete", stored?.values);
+    }
 
     public async deleteContent(args: {user: User, bundle: string, entity: string, id: string, tenant?: string}): Promise<IValues> {
         const {user, bundle, entity, id, tenant} = args;

@@ -1,6 +1,13 @@
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import Schema from "../schemas/Schema.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
 import BulkOperationFormSchema from "./BulkOperationFormSchema.js";
+
+/**
+ * @file Unit tests for the bulk form schema: one block per editable field path, with the offered
+ * operations as sub-fields. System, protected, read-only and non-editable fields are left out, and
+ * nothing below a multiple, a block or a keyValue is offered.
+ */
 
 describe("BulkOperationFormSchema", () => {
 
@@ -57,5 +64,25 @@ describe("BulkOperationFormSchema", () => {
         // The multiple itself is editable as a whole (set / add / remove items) —
         // only paths INTO its items are not offered.
         expect(Object.keys(blocks.positions.fields)).toEqual(["set", "addItems", "removeItems"]);
+    });
+
+    it("offers nothing below a keyValue: a field path has no key of an entry", () => {
+        const schema = new Schema("Test").load({
+            title: { ...ConfigurationGenerator.fields.fieldString(), name: "title" },
+            captions: {
+                _hid: new HerpId("Field__keyValue").toString(),
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "field",
+                fieldType: "keyValue",
+                name: "captions",
+                label: "Captions",
+                items: ConfigurationGenerator.fields.fieldDocument({
+                    caption: { ...ConfigurationGenerator.fields.fieldString(), name: "caption" },
+                }),
+            },
+        });
+
+        const blocks = new BulkOperationFormSchema(schema).getDefinition().operations.items["fields"];
+        expect(Object.keys(blocks)).toEqual(["title"]);
     });
 });

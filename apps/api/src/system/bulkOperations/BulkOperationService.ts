@@ -14,7 +14,7 @@ import BulkOperationDocumentService from "./BulkOperationDocument.js";
 import { computeBulkPatch } from "./bulkOperationAppliers.js";
 import { sensitivePaths, stripSensitive } from "../utils/sensitiveValues.js";
 import { referencesAsHids, referencesAsStored } from "../schemas/SchemaUtils.js";
-import type { RecordReader } from "../schemas/ISchema.js";
+import type { ISchema, RecordReader } from "../schemas/ISchema.js";
 
 /**
  * @file Bulk operations: the offer of a content type (which operations each field takes), the dry
@@ -25,7 +25,8 @@ import type { RecordReader } from "../schemas/ISchema.js";
  * record would store, a serial's record path as the caller reads it (see referencesAsStored and the
  * resolver's `readRecord`), as a pass for a stored record, as the run's update does. The change of
  * a field that holds a credential, also a list or a keyValue with one in its items, shows that the
- * field changes, never its values.
+ * field changes, never its values. A request is checked against the offer first (assertOffered):
+ * the server takes only the fields and operations the form shows.
  */
 
 /** Upper bound of records one run may touch. */
@@ -87,7 +88,14 @@ function errorOf(hid: string, e: unknown): IBulkOperationRecordError {
 class BulkOperationService {
     private static instance: BulkOperationService;
 
-    private _formSchemas: BulkOperationFormSchema[] = [];
+    /**
+     * The bulk form schema per content schema instance. A field or entity change and a
+     * configuration reload build new ContentSchema instances (ContentService.refreshSchema,
+     * reload), so a changed entity gets a new offer by itself and the old one is dropped with its
+     * schema. The server checks bulk requests against this offer (assertOffered), so it must
+     * never be older than the schema.
+     */
+    private _formSchemas = new WeakMap<ContentSchema, BulkOperationFormSchema>();
     private _running: Set<string> = new Set();
 
     private constructor() {}
@@ -100,20 +108,13 @@ class BulkOperationService {
     }
 
     public getBulkFormSchema(schema: ContentSchema): BulkOperationFormSchema {
-        const cached = this._formSchemas.find(s => s.name === "BulkOperationForm" + schema.name);
+        const cached = this._formSchemas.get(schema);
         if (cached) {
             return cached;
         }
         const formSchema = new BulkOperationFormSchema(schema);
-        this._formSchemas.push(formSchema);
+        this._formSchemas.set(schema, formSchema);
         return formSchema;
-    }
-
-    /** Drop a cached offer, e.g. when an entity definition changed. */
-    public invalidate(schemaName?: string): void {
-        this._formSchemas = schemaName
-            ? this._formSchemas.filter(s => s.name !== "BulkOperationForm" + schemaName)
-            : [];
     }
 
     public assertRequest(request: Pick<IBulkOperationRequest, "hids" | "operations" | "action">): void {
@@ -137,6 +138,33 @@ class BulkOperationService {
         if (systemField) {
             const message = `The field ${systemField} cannot be edited in bulk`;
             throw new ValidationError({ path: [systemField], message, errorText: message });
+        }
+    }
+
+    /**
+     * Refuses an operation the bulk form does not offer. `blocks` are the offered blocks, keyed by
+     * field path, as the resolver serves them to the caller. A path must be one of their own keys,
+     * and the operation one of the own keys of its block. So a path named like a JavaScript built-in
+     * (`__proto__`, `toString`), a field type the form leaves out, a path below a list or a keyValue
+     * and an operation the field does not take are all refused with a 400.
+     */
+    public assertOffered(blocks: ISchema, operations: ReadonlyArray<IBulkFieldOperation>): void {
+        const isOwn = (object: unknown, key: string): boolean =>
+            object !== null && typeof object === "object" && Object.prototype.hasOwnProperty.call(object, key);
+        for (const operation of operations) {
+            const field = String(operation?.field ?? "");
+            const path = field.split(BULK_PATH_DELIMITER).filter(Boolean);
+            if (!isOwn(blocks, field)) {
+                const message = `The field ${field} cannot be edited in bulk`;
+                throw new ValidationError({ path, message, errorText: message });
+            }
+            const name = String(operation.operation ?? "");
+            const block: unknown = blocks[field];
+            const offered = isOwn(block, "fields") ? (block as { fields: unknown }).fields : undefined;
+            if (!isOwn(offered, name)) {
+                const message = `The operation ${name} is not offered for the field ${field}`;
+                throw new ValidationError({ path, message, errorText: message });
+            }
         }
     }
 

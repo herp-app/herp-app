@@ -18,7 +18,8 @@ import { changedSensitivePaths, stripSensitive } from "../utils/sensitiveValues.
  * such a secret: a sort on it would order the rows by the secret. Before, the walk looked for the
  * secret under the keyValue's own name and never found it, so every read handed it out; a bulk dry
  * run showed the stored secrets of a list it set, and a sort through a list index or a keyValue key
- * ordered the rows by them.
+ * ordered the rows by them. A bulk edit of a keyValue itself is refused, as the bulk form never
+ * offers one.
  */
 
 const BUNDLE = "Bundle.6aec54a2e0e1f16bf51ca5a4";
@@ -177,13 +178,17 @@ describe("a sensitive field inside a keyValue never leaves the core", () => {
 
     it("hides the change of a field that holds a secret in a bulk dry run", async () => {
         for (const [name, value] of [
-            ["rowsSec", [{ secret: "S-NEW", note: "x" }]], ["kvSec", { a: { secret: "S-NEW", note: "x" } }], ["lkvSec", [{ b: { secret: "S-NEW", note: "x" } }]],
-            ["kvSecStr", { openai: "S-NEW" }], ["lSecStr", ["S-NEW"]],
+            ["rowsSec", [{ secret: "S-NEW", note: "x" }]], ["lkvSec", [{ b: { secret: "S-NEW", note: "x" } }]], ["lSecStr", ["S-NEW"]],
         ] as const) {
             const bulk = await signedInject(app, admin.key, "POST", "/api/content/senskv/holder/bulk", { action: "update", hids: [hid], operations: [{ field: name, operation: "set", value }], dryRun: true });
             expect({ name, status: bulk.statusCode, leaked: leaked(bulk.body), shown: bulk.body.includes("S-NEW") }).toEqual({ name, status: 200, leaked: [], shown: false });
             const change = bulk.json<{ changes: Record<string, Record<string, unknown>> }>().changes[hid];
             expect({ name, change: change?.[name] }).toEqual({ name, change: { before: null, after: null } });
+        }
+        // The bulk form offers no keyValue, so a request for one is refused before any record is read.
+        for (const [name, value] of [["kvSec", { a: { secret: "S-NEW", note: "x" } }], ["kvSecStr", { openai: "S-NEW" }]] as const) {
+            const bulk = await signedInject(app, admin.key, "POST", "/api/content/senskv/holder/bulk", { action: "update", hids: [hid], operations: [{ field: name, operation: "set", value }], dryRun: true });
+            expect({ name, status: bulk.statusCode, leaked: leaked(bulk.body), shown: bulk.body.includes("S-NEW") }).toEqual({ name, status: 400, leaked: [], shown: false });
         }
     });
 });
