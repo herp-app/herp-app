@@ -113,7 +113,7 @@ App widgets render with the host's instance of herp-ui, just as they do with Rea
 
 ```
 packages/herp-ui/
-├── README.md, HANDOVER.md, PROTOCOL.md (departures from MUI, for the review)
+├── README.md, HANDOVER.md, PROTOCOL.md (departures from MUI, for the review), PAGES.md (sweep page by page)
 ├── package.json           exports (herp-source condition), scripts, Base UI / React Aria deps
 ├── vite.config.ts         dev = gallery on 127.0.0.1:3110; build = library into lib/
 ├── vitest.config.ts       specs under src/, CSS Modules with plain class names
