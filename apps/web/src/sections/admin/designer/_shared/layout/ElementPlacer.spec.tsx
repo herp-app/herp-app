@@ -16,7 +16,8 @@ import {
 } from '../../layouts/LayoutDesignerContext';
 
 /**
- * Phase-3 seeds. Three tests only — extend later.
+ * @file Basic tests of the ElementPlacer: placing elements into slots, and
+ * keeping them in their slots when slots are renamed or inserted. Extend later.
  */
 
 const ROOT_ONE_SLOT: ILayoutRegion = {

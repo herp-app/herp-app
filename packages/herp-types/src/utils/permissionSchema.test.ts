@@ -1,10 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+    ACTING_APP_ACTIONS,
     CLOUD_PERMISSION_SCHEMA,
     IDENTITY_PERMISSION_SCHEMA,
     OWN_ACTIONS,
     grantSchemaCovers,
+    isActingAppCheck,
+    isActingAppEntry,
     isAdministratorEntry,
     isAdministratorGrant,
     isCloudManageEntry,
@@ -18,7 +21,8 @@ import {
 
 /**
  * @file Specs of the shared permission schema rules: grant coverage by whole segments, `Special`
- * flags, the administrator, identity and Cloud Connect entries, and the own actions.
+ * flags, the administrator, identity and Cloud Connect entries, the own actions, and what an app
+ * acting as a user may still be granted (fail-closed by root and action).
  */
 
 describe("grantSchemaCovers", () => {
@@ -247,3 +251,125 @@ describe("own actions", () => {
     });
 });
 
+describe("an app acting as a user", () => {
+    describe("isActingAppCheck", () => {
+        it("passes every action on the user's data, own actions as their base action", () => {
+            const passing: Array<[string, Array<string>]> = [
+                ["Content__his__order", ["create"]],
+                ["Content__his__order", ["update", "bulkOperations"]],
+                ["Content__his__order", ["readOwn"]],
+                ["Content__crm__notes", ["deleteOwn", "updateOwn"]],
+                ["Asset", ["delete"]],
+                ["Comment__his__order", ["create"]],
+                ["Version__his__order", ["reconstruct"]],
+                ["WorkflowTask", ["update"]],
+                ["FormCollaboration", ["join", "change"]],
+                ["Context", ["use"]],
+            ];
+            for (const [schema, actions] of passing) {
+                assert.equal(isActingAppCheck(schema, actions), true, `${schema} ${actions.join(",")}`);
+            }
+        });
+
+        it("passes starting a workflow, extending a vocabulary and the configuration reads", () => {
+            const passing: Array<[string, Array<string>]> = [
+                ["Workflow__his__invoice__key", ["execute"]],
+                ["Workflow", ["read"]],
+                ["Vocabulary", ["extend"]],
+                ["Form", ["read"]],
+                ["Entity__his__order", ["read"]],
+                ["FieldWidgetType", ["read"]],
+                ["LayoutEmbedded", ["read"]],
+                ["Persona", ["read"]],
+            ];
+            for (const [schema, actions] of passing) {
+                assert.equal(isActingAppCheck(schema, actions), true, `${schema} ${actions.join(",")}`);
+            }
+        });
+
+        it("refuses every configuration write and the curation of vocabularies", () => {
+            const refused: Array<[string, Array<string>]> = [
+                ["Form", ["update"]],
+                ["Workflow", ["create"]],
+                ["Workflow", ["update"]],
+                ["Workflow", ["delete"]],
+                ["Entity", ["create"]],
+                ["Bundle", ["delete"]],
+                ["Menu", ["update"]],
+                ["FieldWidgetType", ["update"]],
+                ["LayoutEmbedded", ["create"]],
+                ["Vocabulary", ["manage"]],
+            ];
+            for (const [schema, actions] of refused) {
+                assert.equal(isActingAppCheck(schema, actions), false, `${schema} ${actions.join(",")}`);
+            }
+        });
+
+        it("refuses apps, the instance, identities, Cloud Connect and the Special flags", () => {
+            const refused: Array<[string, Array<string>]> = [
+                ["App", ["read"]],
+                ["App", ["install"]],
+                ["App", ["task"]],
+                ["System", ["read"]],
+                ["System", ["update"]],
+                ["System__identity", ["manage"]],
+                ["System__cloud", ["read"]],
+                ["Special__content__createdFields", ["create"]],
+                ["Special", ["all"]],
+                ["Configuration", ["reload"]],
+                ["SearchIndex", ["manage"]],
+            ];
+            for (const [schema, actions] of refused) {
+                assert.equal(isActingAppCheck(schema, actions), false, `${schema} ${actions.join(",")}`);
+            }
+        });
+
+        it("is fail-closed: an unknown root, an inherited key, an unlisted action or no action at all", () => {
+            assert.equal(isActingAppCheck("Foo", ["read"]), false);
+            assert.equal(isActingAppCheck("constructor", ["read"]), false);
+            assert.equal(isActingAppCheck("__proto__", ["read"]), false);
+            assert.equal(isActingAppCheck("toString", ["read"]), false);
+            assert.equal(isActingAppCheck("Content__his__order", []), false);
+            assert.equal(isActingAppCheck("Content__his__order", ["all"]), false);
+            assert.equal(isActingAppCheck("Content__his__order", ["read", "manage"]), false);
+            assert.equal(isActingAppCheck("Contents__his__order", ["read"]), false);
+        });
+
+        it("judges the root by whole segments, never by its first letters", () => {
+            assert.equal(isActingAppCheck("FormCollaboration", ["join"]), true);
+            assert.equal(isActingAppCheck("Form", ["join"]), false);
+            assert.equal(isActingAppCheck("AssetType", ["read"]), true);
+            assert.equal(isActingAppCheck("AssetType", ["delete"]), false);
+        });
+
+        it("lists only platform module roots, each with at least one action", () => {
+            for (const [root, actions] of Object.entries(ACTING_APP_ACTIONS)) {
+                assert.equal(root.includes("__"), false, root);
+                assert.ok(actions.length > 0, root);
+            }
+            for (const root of ["App", "System", "Special", "Configuration", "SearchIndex"]) {
+                assert.equal(Object.prototype.hasOwnProperty.call(ACTING_APP_ACTIONS, root), false, root);
+            }
+        });
+    });
+
+    describe("isActingAppEntry", () => {
+        it("keeps a plain entry on a listed root and every pattern", () => {
+            for (const schema of ["Content", "Content__his", "Content__his__", "Asset", "Form", "Content__his.*", ".*", "Content__(crm|shop)"]) {
+                assert.equal(isActingAppEntry({ schema }), true, schema);
+            }
+        });
+
+        it("drops Special (the administrator included), System, identities, apps and the instance", () => {
+            for (const schema of ["Special", "Special__content__createdFields", "System", "System__identity", "System__cloud", "App", "Configuration", "SearchIndex", "Foo", "constructor"]) {
+                assert.equal(isActingAppEntry({ schema }), false, schema);
+            }
+        });
+
+        it("drops an entry without a schema", () => {
+            assert.equal(isActingAppEntry({}), false);
+            assert.equal(isActingAppEntry({ schema: undefined }), false);
+            assert.equal(isActingAppEntry({ schema: 42 }), false);
+        });
+    });
+});

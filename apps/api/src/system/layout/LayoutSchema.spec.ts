@@ -2,6 +2,11 @@ import TestSetup from "../../../test/TestSetup.js";
 import Layout, { type ILayout } from "./Layout.js";
 import LayoutSchema from "./LayoutSchema.js";
 
+/**
+ * @file Unit tests for the layout schema: valid and invalid layouts, nested blocks, updates of an
+ * existing layout, and that an update takes the sent elements and tabs as they are.
+ */
+
 describe("LayoutSchema Tests", () => {
 
     const test = new TestSetup();
@@ -183,6 +188,23 @@ describe("LayoutSchema Tests", () => {
             ...bigLayout,
             _hid: "Layout.5e464570b8bb5fe826741c97",
         });
+    });
+
+
+    it("does not move the settings of a deleted slot to the next one", async () => {
+        const stored: ILayout = {
+            ...smallLayout,
+            root: {
+                id: "root-region", layout: "stack", gap: "md",
+                elements: [
+                    { slot: { id: "slot-a", layout: "grid", gap: "xl", align: "center" } },
+                    { slot: { id: "slot-b" } },
+                ],
+            },
+        };
+        const sent: ILayout = { ...smallLayout, root: { id: "root-region", layout: "stack", gap: "md", elements: [{ slot: { id: "slot-b" } }] } };
+        const data = schema.build(sent, schema.build(stored).cloneValues() as ILayout);
+        expect(data.cloneValues().root.elements).toEqual([{ slot: { id: "slot-b" } }]);
     });
 
 });

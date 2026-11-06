@@ -7,7 +7,8 @@ import { DesignerSave, useChange, useDesignerSave } from './DesignerSave';
 import { validateSaveOrder } from './references';
 
 /**
- * Phase-1 smoke seeds. Three tests only — extend later.
+ * @file Smoke tests of DesignerSave and of the save order. Only three for now,
+ * extend later.
  */
 
 function Harness({ apiRef }: { apiRef: { current: ReturnType<typeof useDesignerSave> | null } }) {

@@ -8,6 +8,12 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import ValidationError from "./ValidationError.js";
 import _ from 'lodash';
+import { fieldTypeOf } from "herp-types";
+
+/**
+ * @file SchemaStarter is a schema made from a Joi object. Field classes use it for their own config
+ * schema, because a full Schema would import them in a loop.
+ */
 
 /**
  * @file The joi-backed schema of the field definitions (each field type's `schema`): builds a
@@ -243,7 +249,7 @@ export default class SchemaStarter extends SchemaBase {
                 }
             }
 
-            field._hid = new HerpId("Field__" + field.fieldType).toString();
+            field._hid = new HerpId(fieldTypeOf(field.fieldType)).toString();
             return field;
         };
 

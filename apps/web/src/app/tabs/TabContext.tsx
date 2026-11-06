@@ -8,9 +8,11 @@ import { saveTabState, loadTabState, getDefaultTabState } from "./tabLocalStorag
 import { randomUuid } from "herp-types/utils";
 
 /**
- * @file Tab state: tabs with their navigation stacks and back history, split panels, the reducer
- * (navigate, back, promote to edit, open, close, move, set label / record / breadcrumb, panel
- * actions), its localStorage persistence, the tab id context and the per-tab will-navigate hooks.
+ * @file State of the workspace tabs and split panels. Each tab has a navigation stack and a
+ * back history. The reducer can navigate, go back, promote to edit, open, close and move tabs,
+ * set the label, record or breadcrumb of a tab, and run panel actions. The state is saved in
+ * localStorage. The file also has the atoms, the tab id context and the hooks that read the
+ * state, like the will-navigate hooks of each tab.
  */
 
 // --- Helpers ---
@@ -503,7 +505,7 @@ export const activeTabAtom = atom((get) => {
 });
 activeTabAtom.debugLabel = 'Tab:activeTab';
 
-// --- Derived Hooks (parametrisiert -- koennen nicht als statische Atoms existieren) ---
+// --- Derived hooks (most take parameters, so they cannot be static atoms) ---
 
 export function useActiveTab(): ITab | undefined {
     return useAtomValue(activeTabAtom);

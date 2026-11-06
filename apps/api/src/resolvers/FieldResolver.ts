@@ -11,6 +11,12 @@ import User from "../system/user/User.js";
 import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 
+/**
+ * @file Resolver of field configurations: lists, reads, creates and updates fields and serves the
+ * field types, behind the field permissions; what a user reads, its `_label` included, goes
+ * through the user's read mask.
+ */
+
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Field",
     type: "allow",
@@ -95,7 +101,7 @@ class FieldResolver {
         }));
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(fieldsList), fields.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(fieldsList), fields.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: fields.length,
         };
     }
@@ -116,7 +122,7 @@ class FieldResolver {
 
         const field = FieldService.getInstance().getFieldById(id);
         const populatedField = await populateByLevel({data: field, exclude: [["bundle"]]});
-        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedField), field);
+        return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(populatedField), field, (values) => permissionReadChecker.applyPermissionOnContent(values));
     }
 
 

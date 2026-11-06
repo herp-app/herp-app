@@ -1,0 +1,383 @@
+# Golden of the counter migration writers (ensureCounter, removeCounter, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
+
+## create: every key, delivered hid and label
+ensureCounter {"_hid":"Counter.6ae0c04d34244ae299258f51","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","period":"week","start":1000,"kind":"serial"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/counters/probe.counter.yml
+~~~
+_hid: Counter.6ae0c04d34244ae299258f51
+type: counter
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+period: week
+start: 1000
+kind: serial
+~~~
+
+## create: minimal — no hid, no label, bundle looked up by name
+ensureCounter {"name":"probe","bundle":"safety"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/counters/probe.counter.yml
+~~~
+_hid: Counter.<generated>
+type: counter
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: probe
+~~~
+
+## create: a delivered soft-deleted document
+ensureCounter {"_hid":"Counter.6ae0c04d34244ae299258f51","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
+changeKind before: create · result: ok · changeKind after: update
++ safety/counters/probe.counter.yml
+~~~
+_hid: Counter.6ae0c04d34244ae299258f51
+type: counter
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+~~~
+
+## create: unknown bundle and no bundleHid
+ensureCounter {"name":"probe","bundle":"nowhere","label":"Probe"}
+changeKind before: create · result: error: Adapter "config" failed on action "ensureCounter": Bundle "nowhere" not found · changeKind after: create
+(no file changed)
+
+## create: a same-named file holding another document is overwritten
+ensureCounter {"_hid":"Counter.6ae0c04d34244ae299258f51","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
+~ safety/counters/probe.counter.yml
+~~~
+_hid: Counter.6ae0c04d34244ae299258f51
+type: counter
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+~~~
+
+## update: hand-written document (comments, own key order, operator key) with changed and cleared keys
+ensureCounter {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Order number","period":null,"start":5000}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/counters/probe.counter.yml
+~~~
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Order number
+kind: serial
+start: 5000
+x-operator-note: a key no schema knows
+~~~
+
+## update: every key as on disk ("unchanged") — the file is rewritten all the same
+ensureCounter {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","period":"week","start":1000,"kind":"serial"}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/counters/probe.counter.yml
+~~~
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+kind: serial
+start: 1000
+period: week
+x-operator-note: a key no schema knows
+~~~
+
+## update: inside a multi-document file
+ensureCounter {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Order number","period":null,"start":5000}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Order number
+kind: serial
+start: 5000
+x-operator-note: a key no schema knows
+
+---
+_hid: Counter.6ae23b80fcdbc2ba96bde453
+type: counter
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: sibling
+label: Sibling
+~~~
+
+## update: a soft-deleted document
+ensureCounter {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Order number","period":null,"start":5000}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/counters/probe.counter.yml
+~~~
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Order number
+kind: serial
+start: 5000
+deleted: true
+x-operator-note: a key no schema knows
+~~~
+
+## remove: bundle looked up by name
+removeCounter {"name":"probe","bundle":"safety"}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/counters/probe.counter.yml
+~~~
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+kind: serial
+start: 1000
+period: week
+x-operator-note: a key no schema knows
+deleted: true
+~~~
+
+## remove: inside a multi-document file
+removeCounter {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+kind: serial
+start: 1000
+period: week
+x-operator-note: a key no schema knows
+deleted: true
+
+---
+_hid: Counter.6ae23b80fcdbc2ba96bde453
+type: counter
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: sibling
+label: Sibling
+~~~
+
+## remove: missing document
+removeCounter {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: error: Adapter "config" failed on action "removeCounter": Counter "probe" not found · changeKind after: update
+(no file changed)
+
+## create: a long label — the dump folds a line over 80 characters at a space
+ensureCounter {"_hid":"Counter.6ae0c04d34244ae299258f51","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"A label long enough that js-yaml folds it: a yml line is cut at eighty characters, at a space, unless the writer says otherwise"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/counters/probe.counter.yml
+~~~
+_hid: Counter.6ae0c04d34244ae299258f51
+type: counter
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: >-
+  A label long enough that js-yaml folds it: a yml line is cut at eighty
+  characters, at a space, unless the writer says otherwise
+~~~
+
+## update: a multi-line label with a line over 80 characters — the dump picks the block style
+ensureCounter {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"A note kept over several lines,\nwhose second line runs past the eighty characters js-yaml allows on one line before it folds the value\nand a third."}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/counters/probe.counter.yml
+~~~
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: >-
+  A note kept over several lines,
+
+  whose second line runs past the eighty characters js-yaml allows on one line
+  before it folds the value
+
+  and a third.
+kind: serial
+start: 1000
+period: week
+x-operator-note: a key no schema knows
+~~~
+
+## create: bundleHid given, no bundle of that name on disk — no lookup, filed under the name
+ensureCounter {"_hid":"Counter.6ae0c04d34244ae299258f51","name":"probe","bundle":"nowhere","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ nowhere/counters/probe.counter.yml
+~~~
+_hid: Counter.6ae0c04d34244ae299258f51
+type: counter
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+~~~
+
+## update: a multi-document file where a same-named document of another bundle comes first — writeFile matches name + type and overwrites that namesake (defect)
+ensureCounter {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Order number","period":null,"start":5000}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Order number
+kind: serial
+start: 5000
+x-operator-note: a key no schema knows
+
+---
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+kind: serial
+start: 1000
+period: week
+x-operator-note: a key no schema knows
+~~~
+
+## remove: a multi-document file where a same-named document of another bundle comes first — the namesake is replaced, the document itself stays live (defect)
+removeCounter {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: ok · changeKind after: update
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+kind: serial
+start: 1000
+period: week
+x-operator-note: a key no schema knows
+deleted: true
+
+---
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+kind: serial
+start: 1000
+period: week
+x-operator-note: a key no schema knows
+~~~
+
+## update: one key sent, no label — the label and every key not sent stay as they are
+ensureCounter {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","period":null}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/counters/probe.counter.yml
+~~~
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+kind: serial
+start: 1000
+x-operator-note: a key no schema knows
+~~~
+
+## update: a delivered hid that differs from the stored one — found by name, the stored hid stays
+ensureCounter {"_hid":"Counter.6ae1210999ca51c0897ef461","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/counters/probe.counter.yml
+~~~
+type: counter
+_hid: Counter.6ae0c04d34244ae299258f51
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+kind: serial
+start: 1000
+period: week
+x-operator-note: a key no schema knows
+~~~
+
+## empty-value matrix
+
+W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error
+
+changeKind: u update · = unchanged · c create
+
+### create: a new document whose params carry only this key
+key      null      ""        0         false     []  {}  "v"
+label    ="probe"  ="probe"  ="probe"  ="probe"  W   W   W
+period   -         -         W         W         W   W   W
+start    -         -         W         W         W   W   W
+kind     -         -         W         W         W   W   W
+deleted  -         -         -         -         -   -   -
+
+### update: a stored document holding "old" under this key
+key      null  ""  0  false  []  {}  "v"
+label    W     W   W  W      W   W   W
+period   -     -   W  W      W   W   W
+start    -     -   W  W      W   W   W
+kind     -     -   W  W      W   W   W
+deleted  -     W   W  W      W   W   W
+
+### changeKind: stored document without the key
+key      null  ""  0  false  []  {}  "v"
+label    =     =   u  u      =   =   u
+period   =     =   u  u      =   =   u
+start    =     =   u  u      =   =   u
+kind     =     =   u  u      =   =   u
+deleted  =     =   u  u      =   =   u
+
+### changeKind: stored document holding "old" under the key
+key      null  ""  0  false  []  {}  "v"
+label    u     u   u  u      u   u   u
+period   u     u   u  u      u   u   u
+start    u     u   u  u      u   u   u
+kind     u     u   u  u      u   u   u
+deleted  u     u   u  u      u   u   u

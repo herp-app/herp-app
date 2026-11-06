@@ -1,5 +1,5 @@
 import type { ISchemaSearchConfig } from "herp-types";
-import { parseContentType, referenceMultipleAcceptsAnyContent } from "herp-types";
+import { isHidOfType, parseContentType, referenceMultipleAcceptsAnyContent } from "herp-types";
 import EntityService from "../entities/EntityService.js";
 import BundleService from "../bundles/BundleService.js";
 import ContentService from "../content/ContentService.js";
@@ -154,7 +154,7 @@ export default class ReferenceGraphService {
 
     private _bundleName(bundleId: string): string | undefined {
         try {
-            return bundleId.startsWith("Bundle.")
+            return isHidOfType(bundleId, "Bundle")
                 ? BundleService.getInstance().getBundleById(bundleId)?.name
                 : bundleId;
         } catch {

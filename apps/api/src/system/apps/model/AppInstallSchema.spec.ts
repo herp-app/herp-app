@@ -1,9 +1,9 @@
 import { AppInstallSchema } from './AppInstallSchema.js';
 
 /**
- * The schema rejects unknown keys, which makes it a silent gate on the whole SDK: anything a
+ * @file The schema rejects unknown keys, which makes it a silent gate on the whole SDK: anything a
  * app ships that is not listed here turns a working app into `badData` at /install. These
- * cases pin the fields the SDK actually sends today.
+ * cases pin the fields the SDK actually sends today, `actAsUser` as a strict boolean among them.
  */
 describe('AppInstallSchema', () => {
 
@@ -61,5 +61,18 @@ describe('AppInstallSchema', () => {
         });
 
         expect(error).toBeUndefined();
+    });
+
+
+    // The ask to act as the user is consented to, so it is a boolean or nothing — never coerced
+    // from a string an author or a yml parser left behind.
+    it('accepts actAsUser as a boolean and refuses anything else', () => {
+        const payload = (actAsUser: unknown) => ({ configurations: [], permissions: [], actAsUser });
+
+        expect(AppInstallSchema.validate(payload(true)).error).toBeUndefined();
+        expect(AppInstallSchema.validate(payload(false)).error).toBeUndefined();
+        expect(AppInstallSchema.validate({ configurations: [], permissions: [] }).error).toBeUndefined();
+        expect(AppInstallSchema.validate(payload('maybe')).error?.message).toContain('actAsUser');
+        expect(AppInstallSchema.validate(payload('true')).error?.message).toContain('actAsUser');
     });
 });

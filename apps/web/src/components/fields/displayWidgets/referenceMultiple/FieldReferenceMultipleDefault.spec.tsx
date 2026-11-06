@@ -36,7 +36,7 @@ const ORDER_HID = "Content__sales__orders.65f000000000000000000002";
 const MISSING_HID = "Content__sales__orders.65f000000000000000000003";
 /** A config record of a type with a known route (`/entities`) that no longer exists. */
 const MISSING_ENTITY_HID = "Entity.65f000000000000000000004";
-/** A config record of a type `getFetchPathById` has no route for. */
+/** A config record of a type that has no REST path (getRestPath). */
 const VOCABULARY_HID = "Vocabulary.65f000000000000000000005";
 
 const silentLogger = { log: () => undefined, warn: () => undefined, error: () => undefined };

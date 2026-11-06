@@ -4,6 +4,11 @@ import type { ILayout } from "./ILayout.js";
 import type { ISchema } from "./ISchema.js";
 
 /**
+ * @file The self-contained form blob of workflow nodes (Ask-user forms, any `schema` field):
+ * tolerant parsing and hydration back to an embedded ISchema, shared by the API, apps and designer.
+ */
+
+/**
  * Self-contained form definition of an Ask-user-input workflow node
  * (`config.formSchema`). Produced by the inline Form Designer session in the
  * workflow designer: instead of persisting fields/form/layout/widgets as REST
@@ -134,8 +139,10 @@ function hydrateFlatField(
         out = { ...out, fields: embedded as unknown as ISchema } as IField;
     }
 
+    // `items` names the repeated field (multiple, keyValue) only as a hid or an embedded
+    // definition — the designer store's rule. An enumeration's `items` is its value map and stays.
     const items = (out as IField & { items?: unknown }).items;
-    if (items !== undefined && items !== null) {
+    if (typeof items === "string" || isFieldDefinition(items) || (isRecord(items) && typeof items._hid === "string")) {
         out = { ...out, items: resolveField(items, `field "${hid}" → items`) } as IField;
     }
 

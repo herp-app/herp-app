@@ -9,9 +9,9 @@ import { getBundleName, getHid } from '../../../../utils/helper';
 import { ScopedSectionActions } from '../../../../ui/section/ScopedSectionActions';
 
 /**
- * @file Live preview of the view being designed: the runtime view (any view type incl. list and
- * detail) in its own scoped provider, with the in-flight action and display hids swapped for their
- * menus and displays.
+ * @file Live preview of the edited view in the view designer. It renders the runtime view
+ * of every view type, also list and detail, in its own scoped provider. The action and
+ * display hids of the unsaved view are swapped for their menus and displays.
  */
 
 /**
@@ -29,8 +29,8 @@ import { ScopedSectionActions } from '../../../../ui/section/ScopedSectionAction
  * the **designer's** `SectionHeader` — so the preview's action buttons
  * would land next to the Save button instead of above the preview
  * table. We override the context with a locally-managed element so the
- * actions stay inside the preview area. Same architectural fix the
- * BUG_BACKLOG calls out for embedded views in Dashboards / Displays.
+ * actions stay inside the preview area. Embedded views in dashboards and
+ * displays use the same fix (`ScopedSectionActions`).
  */
 export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewLimit?: number }) {
     // The designer keeps `actions` / `rowActions` / `itemActions` as

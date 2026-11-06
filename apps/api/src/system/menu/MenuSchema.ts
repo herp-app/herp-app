@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IMenu } from "./Menu.js";
 import Schema from "../schemas/Schema.js";
@@ -11,6 +12,11 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldBlock from "../fields/fields/FieldBlock.js";
 import FieldReference from "../fields/fields/FieldReference.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
+
+/**
+ * @file The schema of a menu configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles translations
@@ -209,8 +215,8 @@ export default class MenuSchema extends Schema {
      * @return {*}  {Menu}
      * @memberof MenuSchema
      */
-    build(data: IMenu, dataBeforeUpdate?: IValues): Menu {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IMenu, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Menu {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Menu(fieldsValues.values as IMenu, this);
     }
 }

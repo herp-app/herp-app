@@ -8,7 +8,7 @@ import T from '../../../../components/translation/Translation';
 import Form from '../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { getBundleName, isValidHid } from '../../../../utils/helper';
+import { getBundleName, isHidOrTempId } from '../../../../utils/helper';
 import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
@@ -502,7 +502,7 @@ function NodeVisibilitySection({ nodeId }: { nodeId: string | undefined }) {
     const placer = useElementPlacerStateOptional();
     const { entityHid, contentType: fixedContentType } = useLayoutEntity();
     const { data: entity } = useConfiguration<IEntity>(
-        !fixedContentType && entityHid && isValidHid(entityHid) ? `/entities/${entityHid}` : undefined,
+        !fixedContentType && entityHid && isHidOrTempId(entityHid) ? `/entities/${entityHid}` : undefined,
     );
 
     const contentType = useMemo<string | undefined>(() => {

@@ -1,5 +1,6 @@
 import type { IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldFilter as IFieldFilterBase, Hid } from "herp-types";
+import { fieldTypeOf } from "herp-types";
 import type { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import Joi from "joi";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
@@ -7,6 +8,11 @@ import Field from "../Field.js";
 import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
+
+/**
+ * @file The filter field type. Its value is a query filter.
+ */
 
 
 export interface IFieldFilter extends OverrideKeys<MakeHidOptional<IFieldFilterBase>, {
@@ -14,7 +20,6 @@ export interface IFieldFilter extends OverrideKeys<MakeHidOptional<IFieldFilterB
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
-import HerpId from "../../utils/idProvider/IdProvider.js";
 
 
 
@@ -50,7 +55,7 @@ export default class FieldFilter extends Field {
         defaultValue: Joi.string().optional(),
     }).id('FieldFilter');
 
-    static schema = new SchemaStarter("Field__" + FieldFilter.fieldType, FieldFilter.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldFilter.fieldType), FieldFilter.schemaRaw);
 
 
     /**

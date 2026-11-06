@@ -6,7 +6,7 @@ import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { getBundleName, getHid, isValidHid } from '../../../../../utils/helper';
+import { getBundleName, getHid, isHidOrTempId } from '../../../../../utils/helper';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { action, contentId, contentValues, formValues, hostContext } from 'herp-context';
@@ -41,7 +41,7 @@ export function ViewElementSettings({
         ? value.viewReference
         : value.viewReference ? getHid(value.viewReference) : '';
     const { data: viewDoc } = useConfiguration<IView>(
-        isValidHid(viewHid) ? `/views/${viewHid}` : undefined,
+        isHidOrTempId(viewHid) ? `/views/${viewHid}` : undefined,
     );
     const contentType = useMemo<string | undefined>(() => {
         const entity = viewDoc?.entity;

@@ -137,9 +137,10 @@ async function readBody(response: Response): Promise<unknown> {
 }
 
 /**
- * One workflow run at a time (plan §5): a card tap or a scanned herp code prewarms a hidden `/mobile.html` page while the
- * trigger POST and the job watcher run, the watcher's `task` reveals that page, `submitted` keeps
- * it under "Continuing…" while the next page prewarms, and the outcome pops back to home.
+ * One workflow run at a time. A card tap or a scanned herp code prewarms a hidden `/mobile.html`
+ * page while the trigger POST and the job watcher run. The watcher's `task` reveals that page.
+ * `submitted` keeps it under "Continuing…" while the next page prewarms, and the outcome pops
+ * back to home.
  */
 export function useRun({ client, endpoints, refreshTasks, refreshTriggers }: IUseRunDeps): IRunApi {
     const [stack, setStack] = useState<IWebStack>(EMPTY_STACK);

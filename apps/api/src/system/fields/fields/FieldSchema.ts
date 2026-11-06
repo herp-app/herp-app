@@ -10,10 +10,11 @@ import _ from 'lodash';
 import ValidationError, { ValidationErrorType } from "../../schemas/ValidationError.js";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
+import { fieldTypeOf } from "herp-types";
 
 /**
- * @file The schema field type: a config-only map of field definitions, each checked against its
- * field type's definition schema.
+ * @file The schema field type. Its value is a schema configuration: a config-only map of field
+ * definitions, each checked against its field type's definition schema.
  */
 
 export interface IFieldSchema extends IField {
@@ -42,7 +43,7 @@ export default class FieldSchema extends Field {
         ).min(1).optional(),
     }).id('FieldSchema');
 
-    static schema = new SchemaStarter("Field__" + FieldSchema.fieldType, FieldSchema.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldSchema.fieldType), FieldSchema.schemaRaw);
 
 
     private _protectedPaths: Array<string> = [];

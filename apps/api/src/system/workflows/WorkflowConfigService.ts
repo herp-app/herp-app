@@ -15,7 +15,17 @@ import BundleService from "../bundles/BundleService.js";
 import WorkflowTriggerService from "./engine/WorkflowTriggerService.js";
 import TriggerStateStore from "./engine/TriggerStateStore.js";
 import NodeTypeService from "./engine/NodeTypeService.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { consoleError } from "../utils/helper.js";
+
+/**
+ * @file The workflow registry (`*.workflow.yml`): boots and reloads the documents, answers them by
+ * hid, name and filter, gates a save (cron schedules, the container graph, each node's configuration)
+ * and writes the designer's changes as `ensureWorkflow` / `removeWorkflow` migrations, arming and
+ * disarming the triggers around them; the params of a create and an update are built from Workflow's
+ * registered descriptor (workflow.configType.ts), and an update hands it the description before, so
+ * a description cleared in the designer leaves the yml.
+ */
 
 /**
  * Manages workflow configuration documents (`*.workflow.yml`). Reads at boot
@@ -74,25 +84,6 @@ class WorkflowConfigService {
         return bundle.name;
     }
 
-    private _migrationParams(values: IWorkflow, bundleName: string) {
-        return {
-            _hid: values._hid.toString(),
-            name: values.name,
-            bundle: bundleName,
-            bundleHid: values.bundle.toString(),
-            label: values.label,
-            description: values.description,
-            icon: values.icon,
-            debug: values.debug,
-            disabled: values.disabled,
-            concurrency: values.concurrency,
-            timeout: values.timeout,
-            runAs: values.runAs?.toString(),
-            nodes: values.nodes,
-            edges: values.edges,
-        };
-    }
-
     public async createWorkflow(configuration: IWorkflow, source: string = "system"): Promise<Workflow> {
         const schema = SchemaService.getInstance().getSchema("workflow");
         const newWorkflow = schema.build(configuration);
@@ -113,7 +104,7 @@ class WorkflowConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Create workflow ${values.name}`,
-            [{ action: "ensureWorkflow", params: this._migrationParams(values, bundleName) }],
+            [{ action: "ensureWorkflow", params: ConfigTypeRegistry.getInstance().toParams("workflow", values, bundleName) }],
         );
         // Arm cron/scheduled-query triggers of the new workflow right away
         // (re-registration replaces; removed triggers stay as dead cron jobs
@@ -128,7 +119,8 @@ class WorkflowConfigService {
             throw new Error(`The Workflow with the id ${id} does not exist.`);
         }
 
-        const updated = this._workflows[index].schema.build(configuration, this._workflows[index].values);
+        const previous = this._workflows[index].values;
+        const updated = this._workflows[index].schema.build(configuration, previous);
         // The yml is rebuilt in create mode at boot (init above); update mode
         // skips validating appended multiple-items, so gate on a create-mode
         // rebuild here — reject now instead of silently dropping the workflow
@@ -143,7 +135,8 @@ class WorkflowConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Update workflow ${values.name}`,
-            [{ action: "ensureWorkflow", params: this._migrationParams(values, bundleName) }],
+            // A key the build dropped as cleared travels as null, so the yml loses it.
+            [{ action: "ensureWorkflow", params: ConfigTypeRegistry.getInstance().toParams("workflow", values, bundleName, previous) }],
         );
         // Schedules may have changed — re-register (replaces armed crons).
         WorkflowTriggerService.getInstance().syncScheduledTriggers();
@@ -177,8 +170,8 @@ class WorkflowConfigService {
     }
 
     /**
-     * Container-graph gate (loop subgraphs, plan decision: containers, no
-     * cycles). Rejects BEFORE persisting:
+     * Container-graph gate. Loops are container nodes with a subgraph, never
+     * cycles in the graph. Rejects BEFORE persisting:
      *   - a `parent` referencing a node that does not exist,
      *   - nested containers (a child that itself has children),
      *   - trigger nodes inside a container (triggers never execute — a child

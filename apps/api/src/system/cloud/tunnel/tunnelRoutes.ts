@@ -1,4 +1,5 @@
 import type { CloudMethod } from 'herp-types/cloud';
+import { contentTypeOf } from 'herp-types';
 import { isGuardedType } from '../../permissions/guardedTypes.js';
 
 /**
@@ -26,7 +27,7 @@ export interface ICloudTunnelRoute {
  * actually chose after routing, which catches every way a path could reach another handler than
  * the one listed (the static not-found page, the dev proxy, an encoding the router reads otherwise).
  *
- * No local app API (`/apps/<app>/api/**`) is reachable in M1; releasing one is a decision of its own.
+ * No local app API (`/apps/<app>/api/**`) is reachable yet. Opening one needs its own decision.
  */
 export const CLOUD_TUNNEL_ROUTES: ReadonlyArray<ICloudTunnelRoute> = [
     // Who the caller is, and what it talks to.
@@ -160,5 +161,5 @@ export function isCloudTunnelContentAccess(method: string, bundleName: string | 
     if (method === 'GET' || bundleName === undefined || entityName === undefined) {
         return true;
     }
-    return !isGuardedType(`Content__${bundleName}__${entityName}`);
+    return !isGuardedType(contentTypeOf(bundleName, entityName));
 }

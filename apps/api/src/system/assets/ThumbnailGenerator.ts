@@ -2,6 +2,8 @@ import sharp from "sharp";
 import { createCanvas } from "@napi-rs/canvas";
 import { consoleWarn } from "../utils/helper.js";
 
+/** @file Core thumbnail generation: small webp thumbnails for images and the first page of PDFs. */
+
 /**
  * Long edge of generated thumbnails. Covers the largest tile (xl = 180 CSS
  * px) on retina displays while staying a fraction of the original — remote
@@ -22,8 +24,8 @@ export interface IGeneratedThumbnail {
  * Core thumbnail generation for the COMMON file types — images (via sharp)
  * and PDF first pages (via pdf.js + node canvas). Everything else (EPS, GPX,
  * STL, …) is app territory: those AssetTypes bring their own
- * `previewService` and write back through `PUT /assets/:id/preview`, as
- * planned. Output is always a small webp so thumbnails stay cheap to serve.
+ * `previewService` and write back through `PUT /assets/:id/preview`.
+ * Output is always a small webp so thumbnails stay cheap to serve.
  */
 class ThumbnailGenerator {
     private static instance: ThumbnailGenerator;

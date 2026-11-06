@@ -1,5 +1,9 @@
 import type { IField, IFieldOptions } from "../IFields.js";
-import type { Hid } from "../Hid.js";
+import type { Hid } from "../hid/index.js";
+
+/**
+ * @file The asset field contract: a file slot on an entity that holds the hid of one asset.
+ */
 
 export interface IFieldAssetOptions extends IFieldOptions {
 

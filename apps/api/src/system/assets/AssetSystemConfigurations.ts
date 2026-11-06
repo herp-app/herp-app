@@ -1,5 +1,10 @@
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
+/**
+ * @file System configurations of the Asset module: the `system__assets` entity with its fields, its
+ * image field widgets and its displays.
+ */
+
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
 /**
@@ -19,7 +24,7 @@ const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
  *
  * Byte-replace writes a new `blob.key` on the record — the Versions module
  * picks that up as a normal field change, which is exactly the file history
- * (each version = a content-addressed blob). See notes/FILE_MANAGEMENT_PLAN.md.
+ * (each version = a content-addressed blob).
  */
 export default function assetSystemConfiguration() {
 

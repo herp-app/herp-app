@@ -4,19 +4,40 @@ Exposes admin-defined **AI tasks** as [MCP](https://modelcontextprotocol.io) too
 clients (LM Studio, Claude, …) can search and read herp content — always with the calling
 user's own permissions.
 
-This is the LLM → herp direction. The planned AI service (workflow nodes calling LLM
-providers) is the opposite one; the two meet in `kind: workflow` tasks.
+This is the LLM → herp direction. The AI app (workflow nodes calling LLM providers) is the
+opposite one; it calls these tasks as tools, and tasks that trigger a workflow are planned.
 
 ## How it works
 
-- Admins define tasks as `aiTask` documents (menu **AI Tasks**, shipped with this app):
-  tool name, LLM-facing description, kind (`search` / `get`), target bundle/entity, the
-  output fields returned to the model, references to populate, and a result limit.
+- Admins define tasks as `aiTask` documents (menu **AI Tasks**, shipped with this app): a
+  label, the tool name generated from it, an LLM-facing description, the target bundle
+  and entity (picked from lists, stored as references), the output fields returned to the
+  model and the references to populate, and the **kind**: a choice that brings only its
+  own settings — a search its result limit, a list its filter fields, result limit and
+  sort order, a get nothing more.
 - The app serves a **stateless Streamable-HTTP MCP endpoint** on the ingress port:
-  `POST /mcp`. Every enabled task appears there as one MCP tool.
+  `POST /mcp`. Every enabled task appears there as one MCP tool, except a task the app
+  cannot make a tool of, for example one with no kind chosen, a list without filter fields
+  or a target that is not a readable bundle and one of its entities: it leaves that task
+  out, with a warning in its log.
 - Callers authenticate with their herp api key pair via headers; the app signs the herp
   api requests on their behalf, so the Provider layer enforces the **caller's**
-  permissions. The app's own key only reads the task definitions.
+  permissions. The app's own key only reads the task definitions and, to name their
+  targets, the target bundle and entity records. The manifest asks for bundle and entity
+  read for this (structure only, no content); without either the app can name no target and
+  serves no tool.
+- herp's own apps reach the tools through the core's app proxy: `POST /api/mcp` on the
+  core-facing port, for an app `connector.asUser(token).appApi("mcp.herp.app").post("/mcp", message)`.
+  It takes the user token the proxy forwards and no key headers, so the tool list and every
+  tool run as the **calling user**. Each message names its tasks as hids in
+  `params._meta["app.herp.mcp/tasks"]`: only those become tools, and `tools/list` hides the
+  ones whose target entity the user may not read (one read probe per entity, a refused one
+  logs a 403 in the system log). This is tidiness, not a boundary: the user's rights decide
+  every tool run. Tasks come from the request's tenant, then the default tenant; of two
+  selected tasks with one name, the first wins.
+- The manifest asks for `actAsUser` for this route; the operator grants it in the install
+  or update review. Without the grant the core forwards no token and `/api/mcp` answers 401.
+- Whoever may write AI Tasks or AI Providers decides what jobs read as their user, so a person with fewer rights can reach the data of a person with more: restrict writing these records if your roles differ.
 
 ## Client configuration (LM Studio example)
 
@@ -54,46 +75,66 @@ The toolset itself (schema introspection, config writes via migrations) is not b
 
 ## Task kinds
 
-| Kind | Status | Input |
-|---|---|---|
-| `search` | ✅ full-text search, hydrates the top hits | `query` |
-| `list` | ✅ exact filters via the content api (Mongo-style, any field) — one optional named parameter per configured filter field, values combined with AND | the task's filter fields |
-| `get` | ✅ fetch one document by hid (scoped to the task's entity) | `hid` |
-| `create` | planned | — |
-| `workflow` | planned (trigger a workflow, domain logic stays there) | — |
+| Kind | What the tool does | Input | Settings of the kind |
+|---|---|---|---|
+| `search` | full-text search, hydrates the top hits; answers `{ total, results }` | `query` | result limit |
+| `list` | exact filters via the content api (Mongo-style, any field) — one optional named parameter per configured filter field, values combined with AND, rows in the task's sort order (without one, last changed first); answers `{ count, total, results }`, `total` counting every match | the task's filter fields, at least one | filter fields, result limit, sort (field and direction) |
+| `get` | fetch one document by hid (scoped to the task's entity) | `hid` | none — its one lookup is "By hid" |
+
+Creating content and triggering a workflow (domain logic stays there) are planned as further
+kinds. The kind is a block field, so a task stores only its choice:
+`kind: { search: { resultLimit: 3 } }`,
+`kind: { list: { filterFields: [...], resultLimit: 10, sort: { field: "createdAt", direction: "desc" } } }`
+or `kind: { get: "hid" }`. The targets are stored as hids:
+`targetBundle: "Bundle.<24 hex>"`, `targetEntity: "Entity.<24 hex>"`. Tasks from before
+1.2.0 stored the kind as text and the target as names; such a record breaks every list read
+that includes it, the app's own too while the task is enabled. Delete them, then create
+them anew.
+
+Output fields are paths: a dot walks into a document, a block, a list or a reference, and
+`_label` is a record's display label. A reference on the way is populated by the app itself:
+`customer._label` gives "01234 - Acme" and `customer._hid` the customer's hid for a
+follow-up call. A list is read item by item, one entry per item (`null` where an item has
+none), so `positions.qty` and `positions.product._label` stay aligned. `populate` is for
+outputting a reference as a whole. A populated reference shows as the first of its
+`realName`, `name`, `label`, `title` and `email` it has, instead of its hid; that includes
+a reference another output path crosses, so next to `customer._label` output
+`customer._hid` rather than `customer` for the hid. One read populates at most 32 paths: each
+prefix of an output path that can end at a reference counts as one (a list field or a document
+inside a referenced record counts too; the app skips the fields of the target entity that are no
+reference, and leaves a keyValue's key out), and so does each `populate` path. A task that needs
+more is refused when it runs.
 
 Example task (create it as an AI Task document on your instance — tasks are instance
 content, this generic app ships none; the examples below use the shipping app's
 entities):
 
 ```
-name:          searchParcels
+label:         Search Parcels          (tool name: searchParcels)
 description:   Search parcels by free text, e.g. a receiver name or city. Returns
                the receiver, the costs and the carrier.
-kind:          search
-targetBundle:  shipping
-targetEntity:  parcel
+targetBundle:  Shipping
+targetEntity:  Parcel
 outputFields:  receiver, parcelCosts, carrier
 populate:      carrier
-resultLimit:   3
+kind:          Search — result limit 3
 ```
 
 A `list` example — exact instead of fuzzy:
 
 ```
-name:          listCarriers
+label:         List Carriers           (tool name: listCarriers)
 description:   List shipping carriers filtered exactly. Use this instead of the
                search when the user names a carrier or asks for active ones.
-kind:          list
-targetBundle:  shipping
-targetEntity:  shippingCarrier
-filterFields:  machineName, inUse
+targetBundle:  Shipping
+targetEntity:  Shipping Carrier
 outputFields:  label, machineName, inUse
-resultLimit:   10
+kind:          List — filter fields machineName, inUse; result limit 10;
+               sort by label, ascending
 ```
 
-Numeric strings match both their string and number form, so a model passing `"4711"`
-still finds the number `4711`.
+Filter values go to herp as text, and herp converts them to the field's type, so a model
+passing `"4711"` or `4711` finds the number `4711` as well as the text `"4711"`.
 
 ## Local development
 

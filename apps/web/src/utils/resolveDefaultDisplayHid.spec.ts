@@ -1,11 +1,11 @@
 import type { QueryFunctionContext } from "@tanstack/react-query";
 import { describe, it, expect, vi } from "vitest";
 import { QueryClient } from "@tanstack/react-query";
-import { contentEntityRef, fetchContentEntity, resolveDefaultDisplayHid } from "./resolveDefaultDisplayHid";
+import { fetchContentEntity, resolveDefaultDisplayHid } from "./resolveDefaultDisplayHid";
 
 /**
- * @file Unit tests of the content-hid parsing and default-display resolution, incl. entity names
- * containing `__` and entities without a default display.
+ * @file Unit tests of the entity load of a content hid and of the default display. They cover
+ * entity names that contain `__` and entities without a default display.
  */
 
 const ENTITY_HID = "Entity.65f000000000000000000001";
@@ -22,22 +22,6 @@ function clientAnswering(answer: (key: readonly unknown[]) => unknown) {
     return { client, queryFn };
 }
 
-describe("contentEntityRef", () => {
-    it("splits a content hid into bundle and entity name", () => {
-        expect(contentEntityRef("Content__shop__order.65f000000000000000000009")).toEqual({ bundle: "shop", entityName: "order" });
-    });
-
-    it("keeps double underscores inside the entity name", () => {
-        expect(contentEntityRef("Content__shop__order__line.65f000000000000000000009")).toEqual({ bundle: "shop", entityName: "order__line" });
-    });
-
-    it("refuses anything that is not a content hid", () => {
-        expect(contentEntityRef("User.65f000000000000000000009")).toBeUndefined();
-        expect(contentEntityRef("Content__shop.65f000000000000000000009")).toBeUndefined();
-        expect(contentEntityRef("")).toBeUndefined();
-    });
-});
-
 describe("fetchContentEntity", () => {
     it("loads the entity of a content hid from its entity endpoint", async () => {
         const { client, queryFn } = clientAnswering(() => ({ _hid: ENTITY_HID }));
@@ -45,9 +29,17 @@ describe("fetchContentEntity", () => {
         expect(queryFn.mock.calls[0][0].queryKey).toEqual(["/entities/shop/order"]);
     });
 
+    it("keeps double underscores inside the entity name", async () => {
+        const { client, queryFn } = clientAnswering(() => ({ _hid: ENTITY_HID }));
+        await fetchContentEntity("Content__shop__order__line.65f000000000000000000009", client);
+        expect(queryFn.mock.calls[0][0].queryKey).toEqual(["/entities/shop/order__line"]);
+    });
+
     it("resolves undefined for a non-content hid or a failed load", async () => {
         const { client, queryFn } = clientAnswering(() => new Error("404"));
         await expect(fetchContentEntity("User.65f000000000000000000009", client)).resolves.toBeUndefined();
+        await expect(fetchContentEntity("Content__shop.65f000000000000000000009", client)).resolves.toBeUndefined();
+        await expect(fetchContentEntity("", client)).resolves.toBeUndefined();
         expect(queryFn).not.toHaveBeenCalled();
         await expect(fetchContentEntity("Content__shop__order.65f000000000000000000009", client)).resolves.toBeUndefined();
     });

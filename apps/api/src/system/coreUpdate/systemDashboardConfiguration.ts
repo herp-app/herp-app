@@ -17,8 +17,8 @@ const SYSTEM_DASHBOARD_LAYOUT_HID = 'Layout.6b0000000000000000000202';
  * the admin menu that opens it.
  *
  * The dashboard ships with EMPTY placements on purpose. What it shows today (the core's version
- * and update state, the endpoints, the search index, Cloud Connect, the counters) is code — the
- * web overrides the `core`, `actions`, `search`, `cloud` and `counters` slots with its widgets, the same slot-override
+ * and update state, the endpoints, the search index, Cloud Connect, the counters, the secret store) is code — the
+ * web overrides the `core`, `actions`, `search`, `cloud`, `counters` and `secrets` slots with its widgets, the same slot-override
  * mechanism the apps list uses for its cards. What it shows tomorrow is configuration: the
  * layout carries spare slots (`left`, `right`), and the dashboard being a
  * real dashboard means the designer can place views, displays and metrics into them the normal
@@ -55,6 +55,7 @@ export default function systemDashboardConfiguration() {
                     { slot: { id: 'search' } },
                     { slot: { id: 'cloud' } },
                     { slot: { id: 'counters' } },
+                    { slot: { id: 'secrets' } },
                     { slot: { id: 'left' } },
                     { slot: { id: 'right' } },
                 ],

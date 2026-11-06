@@ -25,11 +25,23 @@ import MigrationService from '../../migrations/MigrationService.js';
 import SystemLogMessageService from '../../systemLogMessages/SystemLogMessageService.js';
 import ConfigurationDAO from '../../configurations/ConfigurationDAO.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import type { ContainerSpec } from '../runtime/ContainerRuntime.js';
+import type { IValues } from '../../fields/BaseCollection.js';
+import { declaredSettingsSchema } from '../settings/settingsSchema.js';
+
+/**
+ * @file Spec of applying an update: review selection, candidate gate and swap, the icon and
+ * settings schema carried with the new version — the schema in force only once the candidate has
+ * proven itself, taken from an external app's endpoint manifest, and refusing the update before
+ * any write when this core cannot use it — and the grant to act as the user, which follows the
+ * reviewed version.
+ */
 
 /**
  * Applying a reviewed update: the candidate proves the new version comes up, then it takes the
  * app's place. What these hold is the staging — a failure before the swap leaves the running app
- * untouched, and the version fields are written last.
+ * untouched, and the version fields are written last — and that the grant to act as the user
+ * follows the reviewed version: given when it asks, revoked when it stops asking.
  */
 describe('applying an update', () => {
 
@@ -136,7 +148,7 @@ describe('applying an update', () => {
             const info = await originalRun(spec);
             if (spec.name.endsWith('-next')) {
                 setTimeout(() => {
-                    void app.registerApp({ ...registration('ignored'), version: '1.4.0' });
+                    void app.registerApp({ ...registration('ignored'), version: '1.4.0' }, 'shipping-svc@herp.app');
                 }, 50);
             }
             return info;
@@ -156,6 +168,128 @@ describe('applying an update', () => {
         });
         expect(values.updateChecksum).toBeUndefined();
         expect(runtime.getContainer(String(values.containerId))?.spec.name).toBe('shipping-svc');
+    });
+
+    // The ask to act as the user is part of what the operator reviews for the new version, and
+    // the record follows that version: granted when it asks, revoked when it no longer does.
+    it('grants acting as the user with a reviewed version that asks for it', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0', actAsUser: true });
+
+        const review = await app.getUpdateInfo(id);
+        expect(review.actAsUser).toBe(true);
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        expect(app.getAppById(id).values.actAsUser).toBe(true);
+    });
+
+    it('revokes acting as the user with a version that no longer asks for it', async () => {
+        const { app, id } = await installed();
+        app.getAppById(id).values.actAsUser = true;
+        packaged({ version: '1.4.0' });
+
+        await app.getUpdateInfo(id);
+        // Granted until the update applies: reviewing it changes nothing yet.
+        expect(app.getAppById(id).values.actAsUser).toBe(true);
+        registerOnCandidate(app, '1.4.0');
+        await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+
+        expect(app.getAppById(id).values.actAsUser).toBeUndefined();
+    });
+
+    it('refuses an update whose package asks to act as the user only after the review', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0' });
+        await app.getUpdateInfo(id);
+        packaged({ version: '1.4.0', actAsUser: true });
+
+        await expect(app.updateApp(id)).rejects.toMatchObject({ status: 'invalidChecksum' });
+        expect(app.getAppById(id).values.actAsUser).toBeUndefined();
+        expect(app.getAppById(id).values.installedVersion).toBe('1.0.0');
+    });
+
+    // The candidate proves the new version under the schema in force, so a failed one never
+    // touched it: the old version keeps serving under its own.
+    it('leaves the settings schema untouched when the candidate fails', async () => {
+        const { app, id } = await installed();
+        const before = declaredSettingsSchema({ fields: { url: { fieldType: 'string' } } }, app.requireAppById(id));
+        await app.writeApp(app.requireAppById(id), { settingsSchema: before });
+        packaged({ version: '1.4.0', settings: { fields: { endpoint: { fieldType: 'string' } } } });
+        await app.getUpdateInfo(id);
+
+        nconf.set('containerRuntime', { provider: 'docker', appDataPath: dataPath, updateConfirmTimeoutMs: 400 });
+        await expect(app.updateApp(id)).rejects.toThrow(/never reported itself/);
+
+        expect(app.getAppById(id).values.settingsSchema).toEqual(before);
+    });
+
+    // The new container may read its settings as it boots: the schema its version declares is in
+    // force by then — and only then, after the candidate proved the version under the old one.
+    it('puts the new version\'s settings schema in force after the candidate and before the new container starts', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0', settings: { fields: { url: { fieldType: 'string' } } } });
+        await app.getUpdateInfo(id);
+        const seen: Array<{ name: string; fields: Array<string> }> = [];
+        const run = runtime.run.bind(runtime);
+        runtime.run = async (spec: ContainerSpec) => {
+            seen.push({ name: spec.name, fields: Object.keys(app.getAppById(id)?.values.settingsSchema?.fields ?? {}) });
+            return run(spec);
+        };
+        registerOnCandidate(app, '1.4.0');
+
+        try {
+            await expect(app.updateApp(id)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+        } finally {
+            runtime.run = run;
+        }
+
+        expect(seen).toEqual([
+            { name: 'shipping-svc-next', fields: [] },
+            { name: 'shipping-svc', fields: ['url'] },
+        ]);
+        const persisted = test.mocks.ConfigurationDAO.set.mock.calls.map(([data]) => data as IValues).filter((data) => data.type === 'app');
+        expect(persisted[persisted.length - 1]?.settingsSchema).toEqual(app.getAppById(id).values.settingsSchema);
+        expect(app.getAppById(id).values.settingsSchema?.fields.url).toMatchObject({ name: 'url', fieldType: 'string' });
+    });
+
+    // An app the core does not run has no image to read: the manifest in its endpoint's install
+    // answer declares its settings.
+    it('takes an external app\'s settings schema from the manifest its endpoint answers with', async () => {
+        const app = AppService.getInstance();
+        const external = await app.registerApp({ ...registration('127.0.0.1'), version: '1.0.0' });
+        external.values.installed = true;
+        external.values.installedVersion = '1.0.0';
+        await app.registerApp({ ...registration('127.0.0.1'), version: '1.4.0' }, 'shipping-svc@herp.app');
+        const manifest = {
+            name: 'shipping-svc', label: 'Shipping', hid: APP_HID, bundle: 'Bundle.60225c7f7b6d3248e45a5f00', version: '1.4.0',
+            settings: { fields: { url: { fieldType: 'string' } } },
+        };
+        const get = jest.spyOn(Axios, 'get').mockImplementation(async () => ({ data: { configurations: [], permissions: [], manifest } }));
+
+        try {
+            await app.getUpdateInfo(APP_HID);
+            await expect(app.updateApp(APP_HID)).resolves.toMatchObject({ updated: true, version: '1.4.0' });
+        } finally {
+            get.mockRestore();
+        }
+
+        expect(app.getAppById(APP_HID).values.settingsSchema?.fields.url).toMatchObject({ name: 'url', fieldType: 'string' });
+    });
+
+    it('refuses an update whose settings block this core cannot use, before anything is written', async () => {
+        const { app, id } = await installed();
+        packaged({ version: '1.4.0', settings: { fields: { token: { fieldType: 'secret' } } } });
+        await app.getUpdateInfo(id);
+        const writes = test.mocks.ConfigurationDAO.set.mock.calls.length;
+        const runs = runtime.calls.filter((call) => call.op === 'run').length;
+
+        await expect(app.updateApp(id)).rejects.toThrow(/settings: token:/);
+
+        expect(test.mocks.ConfigurationDAO.set.mock.calls.length).toBe(writes);
+        expect(runtime.calls.filter((call) => call.op === 'run')).toHaveLength(runs);
+        expect(app.getAppById(id).values.settingsSchema).toBeUndefined();
+        expect(await app.getPendingUpdate(id)).toEqual({ version: '1.4.0' });
     });
 
     // The gate is what "no rollback" leans on: a new version that starts but never

@@ -1,0 +1,332 @@
+# Golden of the layoutEmbedded migration writers (ensureLayoutEmbedded, removeLayoutEmbedded, changeKind) as they are today, run through MigrationExecutor → ConfigMigrationAdapter.
+# The generic config writers must write exactly these bytes. Per scenario: the operation and its
+# params, changeKind before · result · changeKind after, then every file the operation created (+),
+# changed (~) or deleted (-), verbatim between ~~~ fences. Hids a writer generated read
+# <Prefix>.<generated>.
+
+## create: every key, delivered hid and label
+ensureLayoutEmbedded {"_hid":"LayoutEmbedded.6ae0c03978bb5a22e9531eab","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"Trigger actions","embeddedType":{"app":{"app":"App.6ae0c02db369e2a6951eec0b","endpoint":"ui/actions"}}}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/layouts/probe.layoutEmbedded.yml
+~~~
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+type: layoutEmbedded
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+description: Trigger actions
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+~~~
+
+## create: minimal — no hid, no label, bundle looked up by name
+ensureLayoutEmbedded {"name":"probe","bundle":"safety"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/layouts/probe.layoutEmbedded.yml
+~~~
+_hid: LayoutEmbedded.<generated>
+type: layoutEmbedded
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: probe
+~~~
+
+## create: a delivered soft-deleted document
+ensureLayoutEmbedded {"_hid":"LayoutEmbedded.6ae0c03978bb5a22e9531eab","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","deleted":true}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/layouts/probe.layoutEmbedded.yml
+~~~
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+type: layoutEmbedded
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+~~~
+
+## create: unknown bundle and no bundleHid
+ensureLayoutEmbedded {"name":"probe","bundle":"nowhere","label":"Probe"}
+changeKind before: create · result: error: Adapter "config" failed on action "ensureLayoutEmbedded": Bundle "nowhere" not found · changeKind after: create
+(no file changed)
+
+## create: a same-named file holding another document is overwritten
+ensureLayoutEmbedded {"_hid":"LayoutEmbedded.6ae0c03978bb5a22e9531eab","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
+~ safety/layouts/probe.layoutEmbedded.yml
+~~~
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+type: layoutEmbedded
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+~~~
+
+## update: hand-written document (comments, own key order, operator key) with changed and cleared keys
+ensureLayoutEmbedded {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Actions","description":""}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/layouts/probe.layoutEmbedded.yml
+~~~
+type: layoutEmbedded
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Actions
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+description: ''
+x-operator-note: a key no schema knows
+~~~
+
+## update: every key as on disk ("unchanged") — the file is rewritten all the same
+ensureLayoutEmbedded {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe","description":"Trigger actions","embeddedType":{"app":{"app":"App.6ae0c02db369e2a6951eec0b","endpoint":"ui/actions"}}}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/layouts/probe.layoutEmbedded.yml
+~~~
+type: layoutEmbedded
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+description: Trigger actions
+x-operator-note: a key no schema knows
+~~~
+
+## update: inside a multi-document file
+ensureLayoutEmbedded {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Actions","description":""}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: layoutEmbedded
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Actions
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+description: ''
+x-operator-note: a key no schema knows
+
+---
+_hid: LayoutEmbedded.6ae0c046a9a49d86854235c9
+type: layoutEmbedded
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: sibling
+label: Sibling
+~~~
+
+## update: a soft-deleted document
+ensureLayoutEmbedded {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Actions","description":""}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/layouts/probe.layoutEmbedded.yml
+~~~
+type: layoutEmbedded
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Actions
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+description: ''
+deleted: true
+x-operator-note: a key no schema knows
+~~~
+
+## remove: bundle looked up by name
+removeLayoutEmbedded {"name":"probe","bundle":"safety"}
+changeKind before: update · result: ok · changeKind after: update
+- safety/layouts/probe.layoutEmbedded.yml
+
+## remove: inside a multi-document file — the whole file is unlinked, its other documents with it (defect)
+removeLayoutEmbedded {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: ok · changeKind after: update
+- safety/shared/shared.yml
+
+## remove: missing document
+removeLayoutEmbedded {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: error: Adapter "config" failed on action "removeLayoutEmbedded": LayoutEmbedded "probe" not found · changeKind after: update
+(no file changed)
+
+## create: a long label — the dump folds a line over 80 characters at a space
+ensureLayoutEmbedded {"_hid":"LayoutEmbedded.6ae0c03978bb5a22e9531eab","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"A label long enough that js-yaml folds it: a yml line is cut at eighty characters, at a space, unless the writer says otherwise"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ safety/layouts/probe.layoutEmbedded.yml
+~~~
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+type: layoutEmbedded
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: >-
+  A label long enough that js-yaml folds it: a yml line is cut at eighty
+  characters, at a space, unless the writer says otherwise
+~~~
+
+## update: a multi-line label with a line over 80 characters — the dump picks the block style
+ensureLayoutEmbedded {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"A note kept over several lines,\nwhose second line runs past the eighty characters js-yaml allows on one line before it folds the value\nand a third."}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/layouts/probe.layoutEmbedded.yml
+~~~
+type: layoutEmbedded
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: >-
+  A note kept over several lines,
+
+  whose second line runs past the eighty characters js-yaml allows on one line
+  before it folds the value
+
+  and a third.
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+description: Trigger actions
+x-operator-note: a key no schema knows
+~~~
+
+## create: bundleHid given, no bundle of that name on disk — no lookup, filed under the name
+ensureLayoutEmbedded {"_hid":"LayoutEmbedded.6ae0c03978bb5a22e9531eab","name":"probe","bundle":"nowhere","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: create · result: ok · changeKind after: unchanged
++ nowhere/layouts/probe.layoutEmbedded.yml
+~~~
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+type: layoutEmbedded
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+~~~
+
+## update: a multi-document file where a same-named document of another bundle comes first — writeFile matches name + type and overwrites that namesake (defect)
+ensureLayoutEmbedded {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Actions","description":""}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/shared/shared.yml
+~~~
+
+---
+_hid: Menu.6ae0c03e09ef9453ce3e83b8
+type: menu
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: neighbour
+label: Neighbour
+
+---
+type: layoutEmbedded
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Actions
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+description: ''
+x-operator-note: a key no schema knows
+
+---
+type: layoutEmbedded
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+description: Trigger actions
+x-operator-note: a key no schema knows
+~~~
+
+## remove: a multi-document file where a same-named document of another bundle comes first — the whole file is unlinked, the namesake with it (defect)
+removeLayoutEmbedded {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306"}
+changeKind before: update · result: ok · changeKind after: update
+- safety/shared/shared.yml
+
+## update: one key sent, no label — the label and every key not sent stay as they are
+ensureLayoutEmbedded {"name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","description":""}
+changeKind before: update · result: ok · changeKind after: unchanged
+~ safety/layouts/probe.layoutEmbedded.yml
+~~~
+type: layoutEmbedded
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+description: ''
+x-operator-note: a key no schema knows
+~~~
+
+## update: a delivered hid that differs from the stored one — found by name, the stored hid stays
+ensureLayoutEmbedded {"_hid":"LayoutEmbedded.6ae1210999ca51c0897ef461","name":"probe","bundle":"safety","bundleHid":"Bundle.6ae0c02263af6111bc32e306","label":"Probe"}
+changeKind before: unchanged · result: ok · changeKind after: unchanged
+~ safety/layouts/probe.layoutEmbedded.yml
+~~~
+type: layoutEmbedded
+_hid: LayoutEmbedded.6ae0c03978bb5a22e9531eab
+bundle: Bundle.6ae0c02263af6111bc32e306
+name: probe
+label: Probe
+embeddedType:
+  app:
+    app: App.6ae0c02db369e2a6951eec0b
+    endpoint: ui/actions
+description: Trigger actions
+x-operator-note: a key no schema knows
+~~~
+
+## empty-value matrix
+
+W written as given · - not written / deleted · K kept the stored "old" · =x written as x · E error
+
+changeKind: u update · = unchanged · c create
+
+### create: a new document whose params carry only this key
+key           null      ""        0         false     []  {}  "v"
+label         ="probe"  ="probe"  ="probe"  ="probe"  W   W   W
+description   W         W         W         W         W   W   W
+embeddedType  W         W         W         W         W   W   W
+deleted       -         -         -         -         -   -   -
+
+### update: a stored document holding "old" under this key
+key           null  ""  0  false  []  {}  "v"
+label         W     W   W  W      W   W   W
+description   -     W   W  W      W   W   W
+embeddedType  -     W   W  W      W   W   W
+deleted       K     K   K  K      K   K   K
+
+### changeKind: stored document without the key
+key           null  ""  0  false  []  {}  "v"
+label         =     =   u  u      =   =   u
+description   =     =   u  u      =   =   u
+embeddedType  =     =   u  u      =   =   u
+deleted       =     =   =  =      =   =   =
+
+### changeKind: stored document holding "old" under the key
+key           null  ""  0  false  []  {}  "v"
+label         u     u   u  u      u   u   u
+description   u     u   u  u      u   u   u
+embeddedType  u     u   u  u      u   u   u
+deleted       =     =   =  =      =   =   =

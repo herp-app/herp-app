@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { contentTypeOf, getHid } from "herp-types";
 import type { IEntity } from "../system/entities/Entity.js";
 import type { IBundle } from "../system/bundles/Bundle.js";
 import ValidationError from "../system/schemas/ValidationError.js";
@@ -27,7 +28,7 @@ describe("Test EntityResolver", () => {
     let entity: IEntity;
     let bundle: IBundle;
     /** The content permission schema of the test entity: reading its config requires read on it. */
-    const contentSchema = () => `Content__${bundle.name}__${entity.name}`;
+    const contentSchema = () => contentTypeOf(bundle.name, entity.name);
 
     beforeAll(async () => {
         bundle = ConfigurationGenerator.bundles.bundle();
@@ -189,7 +190,9 @@ describe("Test EntityResolver", () => {
             delete createdEntity._hid;
             delete newEntity._hid;
 
-           expect(createdEntity).toEqual(JSON.parse(JSON.stringify(newEntity)));
+            // The created entity holds each field as its hid. The input is not changed by the create.
+            const fieldsAsHids = Object.fromEntries(Object.entries(newEntity.fields).map(([key, field]) => [key, getHid(field)]));
+            expect(createdEntity).toEqual(JSON.parse(JSON.stringify({ ...newEntity, fields: fieldsAsHids })));
         });
 
 

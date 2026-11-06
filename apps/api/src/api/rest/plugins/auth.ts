@@ -1,13 +1,16 @@
 import type { FastifyInstance } from "fastify";
 import FastifyAuth from "@fastify/auth";
+import { applyDelegatedUser } from "./delegatedUser.js";
 
 /**
  * @file The global authentication gate: every request outside the public list (login, logout,
  * refresh, phone pairing, install, health, app registration, docs, …) must pass the api-key or
  * the JWT check. String entries match unanchored, so a public route that shares a prefix with a
  * protected one (`/api/users/pair` vs `/api/users/pairing-token`) needs an anchored RegExp.
- * Read-only media GETs (asset blobs, previews and versions, files of workflow tasks) also accept
- * the media cookie, because browser-native loads cannot send the Authorization header.
+ * Read-only media GETs (asset blobs, previews and versions, files of workflow tasks, an app's ui)
+ * also accept the media cookie, because browser-native loads cannot send the Authorization header.
+ * A request signed by an app's key that carries a user token then becomes a request of that user
+ * (plugins/delegatedUser).
  */
 
 export function pluginAuth(fastify: FastifyInstance) {
@@ -35,7 +38,6 @@ export function pluginAuth(fastify: FastifyInstance) {
 
         // App request authentication
         /^\/api\/apps\/[^/]+\/embedded-token$/,
-        /^\/apps\/[^/]+\/ui(\/|$)/,
         // Public app-served images (no sensitive data, must be loadable via <img>)
         /^\/apps\/[^/]+\/api\/image\/[^/]+$/,
       ];
@@ -63,6 +65,9 @@ export function pluginAuth(fastify: FastifyInstance) {
         /^\/api\/assets\/[^/]+\/versions\/[^/]+\/blob$/,
         // A file uploaded to a workflow task (the task dialog's image preview).
         /^\/api\/workflows\/tasks\/[^/]+\/files\/[^/]+$/,
+        // An app's pages and widget bundles (an <iframe>, a module import). The proxy refuses
+        // every other method there and the app's core routes (appProxy.ts, proxyRefusal).
+        /^\/apps\/[^/]+\/ui(\/|$)/,
       ];
       if (request.method === "GET" || request.method === "HEAD") {
         for (const matcher of mediaAuthenticationList) {
@@ -78,7 +83,7 @@ export function pluginAuth(fastify: FastifyInstance) {
               fastify.authenticateMedia,
             ], {
               relation: 'or'
-            })(request, reply, done);
+            })(request, reply, (error?: Error | null) => error ? done(error) : applyDelegatedUser(request, reply, done));
           }
         }
       }
@@ -106,7 +111,7 @@ export function pluginAuth(fastify: FastifyInstance) {
           isServiceApi ? fastify.authenticateService : fastify.authenticate, // has to be last one because it sends an error message and code 401 to refresh the access token.
         ], {
           relation: 'or' // default relation
-        })(request, reply, done);
+        })(request, reply, (error?: Error | null) => error ? done(error) : applyDelegatedUser(request, reply, done));
       } else {
         done();
       }

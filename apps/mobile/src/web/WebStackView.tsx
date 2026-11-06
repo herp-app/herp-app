@@ -35,7 +35,7 @@ export interface IWebStackViewProps {
 }
 
 /**
- * The WebViews over home (plan §4): every entry is one mounted page, rendered in stack order and
+ * The WebViews over home. Every entry is one mounted page, rendered in stack order and
  * keyed by its entry key so a prewarmed page keeps its WebView when it is revealed. iOS gets a
  * 44 pt bar with a chevron and the page title; Android uses the hardware back.
  */

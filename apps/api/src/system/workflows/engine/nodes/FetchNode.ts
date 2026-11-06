@@ -9,6 +9,8 @@ import { optionalString, requiredEntityBinding } from "./nodeInputs.js";
 import { validateEntityBinding } from "./configValidation.js";
 import { WORKFLOW_NODE_TYPES } from "herp-types";
 
+/** @file The Fetch workflow node: loads one content record with the job's user, by hid or by filter. */
+
 export interface IFetchNodeConfig {
     /** Bundle name (e.g. "his"). */
     bundle?: string;
@@ -22,8 +24,8 @@ export interface IFetchNodeConfig {
 /**
  * Fetches ONE content record through the ContentResolver with the job's
  * execution identity — the Provider layer enforces the runAs permissions, so
- * a job can never read data its user may not (plan: engine talks to the
- * system only through Providers). Lists are the Fetch-list node's job.
+ * a job can never read data its user may not. The engine reaches the system
+ * only through Providers. Lists are the Fetch-list node's job.
  *
  * Inputs: `id` (fetch by hid) or `filter` (herp filter object; the FIRST
  * match is fetched).

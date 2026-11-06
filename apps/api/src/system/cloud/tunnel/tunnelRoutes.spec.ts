@@ -3,6 +3,11 @@ import nconf from 'nconf';
 import { buildRestApp } from '../../../../test/restHarness.js';
 import { CLOUD_TUNNEL_ROUTES, isCloudTunnelContentAccess, isCloudTunnelPath, isCloudTunnelRoute } from './tunnelRoutes.js';
 
+/**
+ * @file Spec of the cloud tunnel's route allowlist: what passes, and what never does — the admin
+ * plane, unauthenticated routes, app settings, local apps and every encoding trick.
+ */
+
 /** A concrete path of a route pattern, every parameter filled with `value`. */
 function concrete(url: string, value: string = 'x'): string {
     return url.split('/').map((segment) => (segment.startsWith(':') ? value : segment)).join('/');
@@ -78,6 +83,10 @@ describe('tunnelRoutes', () => {
             ['POST', '/api/system/restart'],
             ['POST', '/api/system/migrations/x/run'],
             ['POST', '/api/apps/managed'],
+            // App settings: the admin's and the app's own — both stay local.
+            ['GET', '/api/apps/App.6ace02123af550b0a7846545/settings'],
+            ['PUT', '/api/apps/App.6ace02123af550b0a7846545/settings'],
+            ['GET', '/api/apps/self/settings'],
             ['POST', '/api/configuration/reload'],
             ['PUT', '/api/workflows/Workflow.6ace02123af550b0a7846545'],
             ['GET', '/api/permissions'],

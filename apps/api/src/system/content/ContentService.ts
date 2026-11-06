@@ -1,9 +1,10 @@
 import type { IBundle } from "../bundles/Bundle.js";
 import type { IEntityPopulated } from "../entities/Entity.js";
-import type { ISchemaValidationOptions, PreparedFieldValues } from "../schemas/ISchema.js";
+import type { ISchemaValidationOptions, PreparedFieldValues, RecordReader } from "../schemas/ISchema.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { Populate } from "../schemas/Population.js";
 import type { Hid } from "herp-types";
+import { isHidOfType } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
 import { ValidationMode } from "../schemas/ISchema.js";
 import MongoAdapter, { type IStorageSchemaOptions } from "../../adapters/MongoAdapter.js";
@@ -29,9 +30,14 @@ import type { IWriteExpectation } from "../../adapters/StorageAdapter.js";
 
 /**
  * @file The content store: one schema per entity, and the reads and writes of content records
- * through the storage adapter (create, update with a strict re-validation and an optional
- * optimistic-concurrency expectation, find, count). A schema rebuilt at runtime drops the filter
- * schemas built from its old fields.
+ * through the storage adapter (create, update with a strict re-validation, an optional
+ * optimistic-concurrency expectation and an optional reader for its own preparation pass, which
+ * runs as a write to a stored record, find, count). Defaults are filled only when a record is
+ * created: an update's re-validation and every read leave an absent value absent. A default added
+ * later reaches the older records through a setDefault migration. A read builds what the database
+ * returned with `primeResolver`: the records the storage populated and the backwards lookups are
+ * staged in the Resolver cache, so populating them afterwards reads none of them again. A schema
+ * rebuilt at runtime drops the filter schemas built from its old fields.
  */
 
 /**
@@ -209,7 +215,7 @@ class ContentService {
             : String(bundleId);
         const bundle = isOfType<IBundle>(bundleId, "_hid")
             ? BundleService.getInstance().getBundleById(bundleStr)
-            : bundleStr.startsWith("Bundle.")
+            : isHidOfType(bundleStr, "Bundle")
                 ? BundleService.getInstance().getBundleById(bundleStr)
                 : BundleService.getInstance().getBundleByName(bundleStr);
 
@@ -228,7 +234,7 @@ class ContentService {
 
     private _getCollectionName(bundleId: string | Hid<"Bundle">, entity: string): string {
         const bundleStr = String(bundleId);
-        const bundle = bundleStr.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundleStr) : BundleService.getInstance().getBundleByName(bundleStr);
+        const bundle = isHidOfType(bundleStr, "Bundle") ? BundleService.getInstance().getBundleById(bundleStr) : BundleService.getInstance().getBundleByName(bundleStr);
         return `${bundle.name}__${entity}`;
     }
     
@@ -282,10 +288,16 @@ class ContentService {
      * @param {string} bundle for the name bundle is necessary
      * @param {string} entity for the name entity is necessary
      * @param {*} data the data to save. This must be in structure like the schema of the referenced entity.
+     * @param options.readRecord how the user whose request drives the write reads a record its own
+     *   preparation pass follows (see RecordReader): a delete or a kanban move hands it in, so a serial
+     *   still missing on the record is generated from what that user may read, and stays missing when
+     *   their read withholds what it needs (the pass is one for a stored record, `existingRecord`).
+     *   Without it the pass reads with system context (server code writing its own records). Unused
+     *   when the caller hands its pass in (`prepared`).
      * @return {*}  {Content}
      * @memberof ContentService
      */
-    async update(id: string, content: Content, options?: { prepared?: PreparedFieldValues; schemaCache?: SchemaCache; expect?: IWriteExpectation }): Promise<Content> {
+    async update(id: string, content: Content, options?: { prepared?: PreparedFieldValues; schemaCache?: SchemaCache; expect?: IWriteExpectation; readRecord?: RecordReader }): Promise<Content> {
         const schema = this._getSchema(content.bundle, content.entity);
         if (schema) {
             // One preparation pass for both validations — fields with a runtime
@@ -296,14 +308,17 @@ class ContentService {
             // A pass of our own is a write's pass: it draws the counter numbers of generated
             // values still missing (kanban weights of older records), and gives them back when
             // the update fails. A caller's pass is the caller's to give back (writeWithCounters).
+            // It reads the records it follows as the caller's user does (`readRecord`), if any, and
+            // is a pass for a stored record: what that read withholds leaves a missing serial missing.
             const ownPass = options?.prepared === undefined;
-            const prepared = options?.prepared ?? await schema.prepare(content.values, undefined, { allocateCounters: true });
+            const prepared = options?.prepared ?? await schema.prepare(content.values, undefined, { allocateCounters: true, readRecord: options?.readRecord, existingRecord: true });
             // Shared across both builds: runtime sub-schemas are constructed once
             // per operation instead of once per build (see the fields' cacheKey).
             const schemaCache = options?.schemaCache ?? new SchemaCache();
             let contentUpdated: IValues;
             try {
-                const contentToUpdate = schema.build(content.values, undefined, { prepared, schemaCache });
+                // Defaults are not filled in again: a field the update emptied stays empty.
+                const contentToUpdate = schema.build(content.values, undefined, { prepared, schemaCache, applyDefaults: false });
                 // `expect`: optimistic concurrency, the write fails with a WriteConflictError when
                 // another write changed one of those values since the caller read the record.
                 contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate,
@@ -312,7 +327,7 @@ class ContentService {
                 if (ownPass) await releaseCounterDraws(prepared);
                 throw error;
             }
-            return schema.build(contentUpdated, undefined, { prepared, schemaCache }); // No SaveLoad here because the freshly updated content has to be valid strict!
+            return schema.build(contentUpdated, undefined, { prepared, schemaCache, applyDefaults: false }); // No SaveLoad here because the freshly updated content has to be valid strict!
         } else {
             throw new Error("Schema not found");
         }
@@ -338,7 +353,8 @@ class ContentService {
         // Schema handed down so virtual (backwards) fields resolve like list reads.
         const content = await MongoAdapter.getInstance().findDocumentById(
             this._getCollectionName(bundle, entity), id.toString(), undefined, undefined, "main", contentSchema);
-        return contentSchema.build(content, undefined, validation);
+        // What the database returned: its looked-up records may be staged (see primeResolver).
+        return contentSchema.build(content, undefined, { ...validation, primeResolver: true });
     }
 
     /**
@@ -357,7 +373,8 @@ class ContentService {
         const content = await MongoAdapter.getInstance().findDocumentById(
             this._getCollectionName(bundle, entity), id, undefined, undefined, "main", schema);
         const validationOptions = args?.validationOptions ? args.validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
-        const output = schema.build(content, undefined, validationOptions);
+        // What the database returned: its looked-up records may be staged (see primeResolver).
+        const output = schema.build(content, undefined, { ...validationOptions, primeResolver: true });
         return output;
     }
 
@@ -408,8 +425,10 @@ class ContentService {
         ]);
         const validationOptions = args?.validationOptions ? args.validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
         const schemaCache = new SchemaCache();
+        // What the database returned: the records it populated and looked up may be staged, so a
+        // populated list reads none of them again (see primeResolver).
         let outputs: IListResponse<Content> = {
-            data: timedSync("build", () => contents.map(content => schema.build(content, undefined, {...validationOptions, schemaCache}))),
+            data: timedSync("build", () => contents.map(content => schema.build(content, undefined, {...validationOptions, schemaCache, primeResolver: true}))),
             length,
         };
 
@@ -449,7 +468,7 @@ class ContentService {
     async deleteByNameAndId(bundle: string, entity: string, id: string): Promise<Content> {
         const schema = this._getSchema(bundle, entity);
         const content = await MongoAdapter.getInstance().deleteDocumentById(this._getCollectionName(bundle, entity), id);
-        return schema.build(content);
+        return schema.build(content, undefined, { applyDefaults: false });
     }
 }
 

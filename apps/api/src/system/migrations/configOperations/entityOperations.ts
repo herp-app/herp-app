@@ -4,10 +4,16 @@ import { consoleLog } from '../../utils/helper.js';
 import type { ConfigOperationContext, EntityConfig } from './types.js';
 import { ensureBundleExists, findBundleHid, findEntity, createEntityFile, writeEntityBack, configChangeKind } from './helpers.js';
 
+/**
+ * @file The entity migration operations on the entity ymls: ensureEntity, createEntity,
+ * removeEntity and renameEntity, and their change detectors. ENTITY_KEYS lists the keys that
+ * ensureEntity and createEntity write.
+ */
+
 
 /**
- * Every persisted Entity key must be listed here AND handled in {@link ensureEntity} — otherwise the
- * field silently never reaches the yml (see CLAUDE.md config-migration rule).
+ * Every persisted Entity key must be listed here AND handled in {@link ensureEntity}. Otherwise the
+ * field silently never reaches the yml. configKeys.conformance.spec.ts checks this list.
  *
  * `fields` is deliberately absent, and the only key of an entity this operation never writes: the
  * map is rebuilt additively by `ensureField`/`ensureFieldInEntity`, one dock at a time, so a field

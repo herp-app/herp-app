@@ -79,7 +79,7 @@ interface IEnvelopeTrace {
 }
 
 /**
- * One envelope from the tunnel's `request` event to its ack (plan §8.1): parsed, checked against the
+ * One envelope from the tunnel's `request` event to its ack: parsed, checked against the
  * path allowlist and the entitlement, its Bearer bridged to the api-key signature, and injected into
  * the core's own REST stack, which authenticates and authorizes it like any other request. There is
  * no second code path: what a caller may do over the tunnel is what its herp user may do, minus

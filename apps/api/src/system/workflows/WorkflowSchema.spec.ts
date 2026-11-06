@@ -1,8 +1,14 @@
 import type { IWorkflowNode, IWorkflowEdge, WorkflowConcurrencyPolicy } from "herp-types";
+import { isHidOfType } from "herp-types";
 import TestSetup from "../../../test/TestSetup.js";
 import type { IWorkflow } from "./Workflow.js";
 import Workflow from "./Workflow.js";
 import WorkflowSchema from "./WorkflowSchema.js";
+
+/**
+ * @file Tests of WorkflowSchema. They build full and minimal workflow configs, refuse broken nodes,
+ * edges and policies, and keep edge branches right when edges are reordered.
+ */
 
 
 describe("WorkflowSchema Tests", () => {
@@ -64,7 +70,7 @@ describe("WorkflowSchema Tests", () => {
         expect(workflow.nodes[0].config).toEqual({ entity: "Entity.60225caf44a0b4492923d4f3" });
         expect(workflow.nodes[1].inputs).toEqual({ message: "{{context(nodes.trigger.content)}}" });
         expect(workflow.edges).toHaveLength(2);
-        expect(String(workflow._hid)).toMatch(/^Workflow\./);
+        expect(isHidOfType(String(workflow._hid), "Workflow")).toBe(true);
     });
 
     it("builds a minimal workflow config (all optionals absent)", () => {

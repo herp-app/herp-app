@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IValues } from '../fields/BaseCollection.js';
 import Schema from '../schemas/Schema.js';
 import FieldService from '../fields/FieldService.js';
@@ -11,6 +12,13 @@ import fields from "../fields/fields/index.js";
 import FieldBoolean from '../fields/fields/FieldBoolean.js';
 import FieldDocument from '../fields/fields/FieldDocument.js';
 import ValidationError, { ValidationErrorType } from '../schemas/ValidationError.js';
+import { fieldTypeOf } from 'herp-types';
+
+/**
+ * @file The schema of a field widget type config. It builds and checks a widget type, such as the
+ * field types it is for, its configuration schema and the entry of an app widget. Its build passes
+ * the validation options on, for example a build without defaults when a configuration is saved back.
+ */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
 
@@ -61,7 +69,7 @@ export default class FieldWidgetTypeSchema extends Schema {
         // Get field references out of fields listing
         let fieldTypes: {[key: string]: string} = {};
         for (const field of fields) {
-            fieldTypes["Field__" + field.fieldType] = field.fieldType;
+            fieldTypes[fieldTypeOf(field.fieldType)] = field.fieldType;
         }
 
         this.setField("forFieldsOf", new FieldEnumeration({
@@ -161,8 +169,8 @@ export default class FieldWidgetTypeSchema extends Schema {
      * @return {*}  {Menu}
      * @memberof MenuSchema
      */
-    build(data: IFieldWidgetType, dataBeforeUpdate?: IValues): FieldWidgetType {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IFieldWidgetType, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): FieldWidgetType {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         const values = fieldsValues.values as IFieldWidgetType;
 
         const entry = values.source?.entry;

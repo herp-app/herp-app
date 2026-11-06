@@ -42,7 +42,7 @@ export function bottomBarAvatarSize(glass: boolean): number {
 const BUBBLE_AVATAR_SIZE = 36;
 const SOLID_AVATAR_SIZE = 32;
 
-/** Profile left, scan in the center, tenant right (plan §4). */
+/** Profile left, scan in the center, tenant right. */
 export function BottomBar({ glass, avatar, name, tenant, tenantLogo, onProfile, onTenant, center }: IBottomBarProps) {
     const insets = useSafeAreaInsets();
     const hasCenter = center !== undefined && center !== null;

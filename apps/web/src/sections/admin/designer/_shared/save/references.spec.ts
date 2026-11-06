@@ -1,10 +1,12 @@
 import { describe, it, expect } from 'vitest';
-import { flattenRefsForWire, rewriteRefs } from './references';
+import { ENDPOINTS, flattenRefsForWire, rewriteRefs, type ResourceType } from './references';
 
 /**
- * @file The view reference paths of the list-and-detail type: populated display / detail action /
- * item actions flatten to hids at the wire boundary, and freshly created ones (tempHids) are
- * rewritten to their real hids after save.
+ * @file Tests for the designer save references. The view reference paths of the list-and-detail
+ * type: populated display / detail action / item actions flatten to hids at the wire boundary, and
+ * freshly created ones (tempHids) are rewritten to their real hids after save. It also pins the
+ * endpoints DesignerSave writes to, key by key: they are read from the CONFIG_TYPES rows, and a row
+ * must not move a save target unnoticed.
  */
 
 const DISPLAY_HID = 'Display.6130d1c90fe8d5d65f214d03';
@@ -61,5 +63,31 @@ describe('REFERENCES.view — listDetail', () => {
                 },
             },
         });
+    });
+});
+
+const EXPECTED: Record<ResourceType, string> = {
+    field: '/fields',
+    form: '/forms',
+    layout: '/layouts',
+    display: '/displays',
+    dashboard: '/dashboards',
+    menu: '/menus',
+    inputWidget: '/fieldWidgets',
+    displayWidget: '/fieldWidgets',
+    entity: '/entities',
+    assetType: '/asset-types',
+    layoutEmbedded: '/layouts/embedded',
+    view: '/views',
+    workflow: '/workflows',
+};
+
+describe('ENDPOINTS', () => {
+    it.each(Object.entries(EXPECTED))('%s saves to %s', (type, endpoint) => {
+        expect(ENDPOINTS).toHaveProperty(type, endpoint);
+    });
+
+    it('has an endpoint for exactly those resource types', () => {
+        expect(Object.keys(ENDPOINTS).sort()).toEqual(Object.keys(EXPECTED).sort());
     });
 });

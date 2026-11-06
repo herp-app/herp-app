@@ -4,6 +4,17 @@ import type { IFieldMultiple } from "./fields/IFieldMultiple.js";
 import type { IFormFieldState, IFormState } from "./IForm.js";
 import type { FieldPath, HerpId, IValues } from "./general.js";
 
+/**
+ * @file Field contracts shared by the core and its clients: a field's definition and options, its
+ * widgets and their props, and the field types that name another record.
+ */
+
+/**
+ * The field types whose value names another record by its hid: the references and the asset slot.
+ * Populate follows only these; a hid-shaped string in any other field is data.
+ */
+export const REFERENCE_FIELD_TYPES: ReadonlyArray<string> = ["reference", "referenceMultiple", "referenceBackwards", "asset"];
+
 export interface IFieldExpressions {
     mode: 'store' | 'resolve';
     allowed: ExpressionType[];

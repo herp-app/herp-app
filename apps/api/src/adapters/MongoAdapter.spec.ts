@@ -10,15 +10,18 @@ import DataError from '../system/systemLogMessages/DataError.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import UniqueViolationError from '../system/systemLogMessages/UniqueViolationError.js';
 import MongoAdapter from './MongoAdapter.js';
+import { IndexChangeLog, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
 import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
+import { CONTENT_TYPE_ROOT, joinType, toHid } from 'herp-types';
 
 /**
  * @file Tests of the MongoAdapter against an in-memory MongoDB: CRUD, population of references
- * (dangling targets and targets of an unregistered model included), the built-filter guard and filter conversion (empty `$in`,
- * conditions on a referenceMultiple and on lists of them), deterministic paging, the typed write
- * errors (unique violation, missing record), the versions store, the field indexes (on the
- * referenced id of a referenceMultiple and of lists of references) and backwards lookups, which
- * leave soft-deleted records out.
+ * (dangling targets and targets of an unregistered model included), the built-filter guard and
+ * filter conversion (empty `$in`, conditions on a referenceMultiple and on lists of them),
+ * deterministic paging, the typed write errors (unique violation, missing record), the versions
+ * store, the field indexes (on the referenced id of a referenceMultiple and of lists of
+ * references), the reconcile of herp's own indexes and backwards lookups, which leave
+ * soft-deleted records out.
  */
 
 let mongoServer: MongoMemoryServer;
@@ -34,6 +37,9 @@ interface IStoredRecord {
 describe('Mongo Adapter Tests', () => {
     const collectionName = 'testing__simple';
     const collectionNameComplex = 'testing__complex';
+    /** The content types of the two collections. Each is "Content__" plus the collection name. */
+    const simpleType = joinType(CONTENT_TYPE_ROOT, collectionName);
+    const complexType = joinType(CONTENT_TYPE_ROOT, collectionNameComplex);
 
     const simpleSchema = new Schema("BaseCollection").load({
         name: { type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Name", unique: true},
@@ -62,7 +68,7 @@ describe('Mongo Adapter Tests', () => {
     });
 
     const newData: BaseCollection = simpleSchema.build({
-        _hid: `Content__${collectionName}.5e46457051e6aab371ec6667`,
+        _hid: toHid(simpleType, '5e46457051e6aab371ec6667'),
         name: 'Hans',
         age: 31,
     });
@@ -74,7 +80,7 @@ describe('Mongo Adapter Tests', () => {
     });
 
     const newDataComplex = complexSchema.build({
-        _hid: `Content__${collectionNameComplex}.604229fd98338f3b4a1d73d2`,
+        _hid: toHid(complexType, '604229fd98338f3b4a1d73d2'),
         name: "Foo",
         age: 100,
         document: {
@@ -261,7 +267,7 @@ describe('Mongo Adapter Tests', () => {
     // reads answer a missing record with NotFoundError, which REST maps to 404.
     it('update and delete of a missing record throw the NotFoundError of the reads', async () => {
         const adapter = MongoAdapter.getInstance();
-        const missing = `Content__${collectionName}.5e46457051e6aab371ec0001`;
+        const missing = toHid(simpleType, '5e46457051e6aab371ec0001');
         const message = `No content found for this request: ${collectionName} and id: ${missing}`;
 
         const onUpdate = await adapter.updateDocumentById(collectionName, missing, simpleSchema.build({ name: 'Ghost', age: 1 }))
@@ -284,9 +290,9 @@ describe('Mongo Adapter Tests', () => {
         // Inserted out of id order, so the natural order is no accidental answer.
         const ids = ['5e46457051e6aab371ec0003', '5e46457051e6aab371ec0001', '5e46457051e6aab371ec0002'];
         for (const id of ids) {
-            await adapter.createDocument(collectionName, simpleSchema.build({ _hid: `Content__${collectionName}.${id}`, name: `Same ${id}`, age: 7 }));
+            await adapter.createDocument(collectionName, simpleSchema.build({ _hid: toHid(simpleType, id), name: `Same ${id}`, age: 7 }));
         }
-        const ascending = [...ids].sort().map((id) => `Content__${collectionName}.${id}`);
+        const ascending = [...ids].sort().map((id) => toHid(simpleType, id));
 
         const pages: string[] = [];
         for (let skip = 0; skip < ids.length; skip++) {
@@ -303,12 +309,13 @@ describe('Mongo Adapter Tests', () => {
 
     describe("References and Population behavior", () => {
         const collectionNameReference = "testing__reference";
+        const referenceType = joinType(CONTENT_TYPE_ROOT, collectionNameReference);
         const referenceSchema = new Schema("BaseCollection").load({
             single: {
                 type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: 'reference',
                 label: 'Single Reference',
                 reference: {
-                    type: "Content__" + collectionName,
+                    type: simpleType,
                 }
             },
             multiple: { 
@@ -316,17 +323,17 @@ describe('Mongo Adapter Tests', () => {
                 label: 'Multi', 
                 references: [
                     {
-                        type:  "Content__" + collectionName,
+                        type:  simpleType,
                     },
                     {
-                        type: "Content__" + collectionNameComplex,
+                        type: complexType,
                     },
                 ],
             },
         });
 
         const referenceDocument = referenceSchema.build({
-            _hid: `Content__${collectionNameReference}.5e46457051e6aab371ec6667`,
+            _hid: toHid(referenceType, '5e46457051e6aab371ec6667'),
             single: newData._hid.toString(),
             multiple: newDataComplex._hid.toString(),
         });
@@ -375,20 +382,20 @@ describe('Mongo Adapter Tests', () => {
         it('populating a dangling target neither throws nor drops the stored referenceMultiple', async () => {
             const goneId = '5e46457051e6aab371ec0000';
             const dangling = referenceSchema.build({
-                _hid: `Content__${collectionNameReference}.5e46457051e6aab371ec6668`,
-                single: `Content__${collectionName}.${goneId}`,
-                multiple: `Content__${collectionNameComplex}.${goneId}`,
+                _hid: toHid(referenceType, '5e46457051e6aab371ec6668'),
+                single: toHid(simpleType, goneId),
+                multiple: toHid(complexType, goneId),
             });
             await MongoAdapter.getInstance().createDocument(collectionNameReference, dangling);
 
             const byId = await MongoAdapter.getInstance().findDocumentById(collectionNameReference, dangling._hid.toString(), undefined, { level: 1 });
             expect(byId.single).toBeNull();
-            expect(byId.multiple).toMatchObject({ _type: `Content__${collectionNameComplex}`, _model: collectionNameComplex, _document: null });
+            expect(byId.multiple).toMatchObject({ _type: complexType, _model: collectionNameComplex, _document: null });
             expect(String((byId.multiple as Record<string, unknown>)._objectId)).toBe(goneId);
 
             const listed = await MongoAdapter.getInstance().findDocuments(collectionNameReference, referenceSchema, { populate: { paths: [["multiple"]] } });
             const listedDangling = listed.find((record) => record._hid === dangling._hid.toString());
-            expect(listedDangling?.multiple).toMatchObject({ _type: `Content__${collectionNameComplex}`, _document: null });
+            expect(listedDangling?.multiple).toMatchObject({ _type: complexType, _document: null });
             // The live target next to it still populates.
             expect(listed.find((record) => record._hid === referenceDocument._hid.toString())?.multiple).toMatchObject({ _document: { name: "Foo" } });
         });
@@ -424,8 +431,9 @@ describe('Mongo Adapter Tests', () => {
 
     describe('versions store target', () => {
         const versionsCollection = 'testing__versions';
+        const versionsType = joinType(CONTENT_TYPE_ROOT, versionsCollection);
         const versionDoc = simpleSchema.build({
-            _hid: `Content__${versionsCollection}.5e46457051e6aab371ec6667`,
+            _hid: toHid(versionsType, '5e46457051e6aab371ec6667'),
             name: 'Snapshot',
             age: 7,
         });
@@ -692,6 +700,40 @@ describe('Mongo Adapter Tests', () => {
             expect(indexes.find((index) => index.key.code === 1)).toEqual(expect.objectContaining({ name: 'code_1' }));
             expect(log).toHaveBeenCalledWith(expect.objectContaining({ variant: 'error', message: expect.stringContaining('herp_code') }));
             log.mockRestore();
+        });
+
+        it('changes nothing when it reconciles the same indexes again, as after a restart', async () => {
+            const collection = mongoose.connection.collection('testing__restart') as unknown as mongoose.mongo.Collection;
+            await collection.insertOne({ code: 'ALU' });
+            const wanted: Array<IWantedIndex> = [
+                { name: 'herp_code', key: { code: 1 }, unique: true, partialFilterExpression: { code: { $type: 'string' } } },
+                { name: LIST_INDEX_NAME, key: { tenant: 1, updatedAt: -1, _id: -1, deleted: 1 } },
+                { name: TEXT_INDEX_NAME, key: { '$**': 'text' } },
+            ];
+
+            expect((await reconcileIndexes(collection, 'testing__restart', wanted)).map((step) => step.action)).toEqual(['created', 'created', 'created']);
+            expect(await reconcileIndexes(collection, 'testing__restart', wanted)).toEqual([]);
+        });
+
+        it('rebuilds a text index whose fields changed', async () => {
+            const collection = mongoose.connection.collection('testing__textfields') as unknown as mongoose.mongo.Collection;
+            await collection.createIndex({ title: 'text' }, { name: TEXT_INDEX_NAME });
+
+            const steps = await reconcileIndexes(collection, 'testing__textfields', [{ name: TEXT_INDEX_NAME, key: { '$**': 'text' } }]);
+
+            expect(steps).toEqual([{ action: 'rebuilt', index: TEXT_INDEX_NAME }]);
+        });
+
+        it('writes one console line per action for all collections', () => {
+            const lines: Array<string> = [];
+            const changes = new IndexChangeLog((line) => lines.push(line));
+
+            changes.add('a', [{ action: 'rebuilt', index: TEXT_INDEX_NAME }, { action: 'created', index: 'herp_code' }]);
+            changes.add('b', [{ action: 'rebuilt', index: TEXT_INDEX_NAME }, { action: 'failed', index: 'herp_x', message: 'duplicates' }]);
+            changes.add('c', []);
+            changes.flush();
+
+            expect(lines).toEqual(['MongoAdapter: indexes created on: a', 'MongoAdapter: indexes rebuilt on: a, b']);
         });
 
         it('finds nothing for a $text filter on a collection without a full-text index instead of failing', async () => {

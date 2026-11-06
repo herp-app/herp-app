@@ -6,13 +6,15 @@ import { createHmac } from "crypto";
 import Axios from "axios";
 import * as Configs from "../../../../serverconfig/index.js";
 import { WorkflowNodeType } from "../NodeType.js";
-import { APP_CALLER_HEADER, TENANT_HEADER } from "herp-types/utils";
+import { APP_CALLER_HEADER, APP_USER_TOKEN_HEADER, TENANT_HEADER } from "herp-types/utils";
+import { mintUserToken, nodeUserTokenTtlSeconds } from "../../../apps/delegation/userDelegation.js";
 import { ambientTenant } from "./nodeInputs.js";
 
 /**
  * @file The engine's executor for nodes an app provides: POSTs config and resolved inputs to the
- * app's node route — with the job's user and tenant as headers and a key that is stable across
- * re-runs — and publishes the outputs or parks the job for an async completion.
+ * app's node route — with the job's user and tenant as headers (and, for an app granted actAsUser,
+ * a short-lived token of that user) and a key that is stable across re-runs — and publishes the
+ * outputs or parks the job for an async completion.
  */
 
 const DEFAULT_TIMEOUT_MS = 30_000;
@@ -58,8 +60,9 @@ export class AppNode extends WorkflowNodeType {
     declare public readonly configurationSchema?: ISchema;
     declare public readonly inputSchema?: ISchema;
     declare public readonly outputSchema?: ISchema;
+    declare public readonly outputSchemaFrom?: Record<string, string>;
 
-    /** Hid of the providing app (traceability/debugging). */
+    /** Hid of the providing app: the record a user token is minted for. */
     public readonly appHid: string;
 
     private readonly _host: string;
@@ -94,6 +97,7 @@ export class AppNode extends WorkflowNodeType {
         this.configurationSchema = args.endpoint.configuration;
         this.inputSchema = args.endpoint.inputs;
         this.outputSchema = args.endpoint.outputs;
+        this.outputSchemaFrom = args.endpoint.outputSchemaFrom;
     }
 
     public async execute({ jobId, node, config, inputs, context, iteration, resuming, resumePayload, log, user }: INodeExecuteArgs): Promise<INodeOutcome> {
@@ -136,6 +140,10 @@ export class AppNode extends WorkflowNodeType {
             callback: { jobId, token },
         };
 
+        // axios treats 0 as "no timeout" — non-positive declared
+        // timeouts fall back to the default instead of hanging a
+        // runner slot forever.
+        const timeoutMs = this._endpoint.timeout && this._endpoint.timeout > 0 ? this._endpoint.timeout : DEFAULT_TIMEOUT_MS;
         let response;
         try {
             // The job's identity (runAs, else the user who triggered it) travels along the way
@@ -145,18 +153,17 @@ export class AppNode extends WorkflowNodeType {
             // The job's tenant travels the same way: everything the app reads and writes for this
             // job belongs to it, and the SDK runs the handler in it — no node input to forget.
             const tenant = ambientTenant(context);
+            // An app granted actAsUser acts as the job's user: the token lives the call's timeout plus a
+            // grace minute (at most an hour); an async node keeps the one of its first call.
+            const userToken = mintUserToken({ user, app: this.appHid, ttlSeconds: nodeUserTokenTtlSeconds(timeoutMs) });
             const headers = {
                 ...(caller ? { [APP_CALLER_HEADER]: caller } : {}),
                 ...(tenant ? { [TENANT_HEADER]: tenant } : {}),
+                ...(userToken ? { [APP_USER_TOKEN_HEADER]: userToken } : {}),
             };
             response = await Axios.post<IAppNodeResponse>(url, body, {
                 ...(Object.keys(headers).length > 0 ? { headers } : {}),
-                // axios treats 0 as "no timeout" — non-positive declared
-                // timeouts fall back to the default instead of hanging a
-                // runner slot forever.
-                timeout: this._endpoint.timeout && this._endpoint.timeout > 0
-                    ? this._endpoint.timeout
-                    : DEFAULT_TIMEOUT_MS,
+                timeout: timeoutMs,
             });
         } catch (e) {
             // HTTP error or timeout → the node fails with a clear message.

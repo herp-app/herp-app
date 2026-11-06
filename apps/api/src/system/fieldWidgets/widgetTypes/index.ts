@@ -48,6 +48,8 @@ import InputNumberDefault from "./number/InputNumberDefault.js";
 import InputNumberUnits from "./number/InputNumberUnits.js";
 import DisplayPasswordDefault from "./password/DisplayPasswordDefault.js";
 import InputPasswordDefault from "./password/InputPasswordDefault.js";
+import DisplaySecretDefault from "./secret/DisplaySecretDefault.js";
+import InputSecretDefault from "./secret/InputSecretDefault.js";
 import DisplayReferenceDisplay from "./reference/DisplayReferenceContent.js";
 import DisplayReferenceDefault from "./reference/DisplayReferenceDefault.js";
 import DisplayReferenceText from "./reference/DisplayReferenceText.js";
@@ -84,6 +86,10 @@ import DisplayKeyValueDefault from "./keyValue/DisplayKeyValueDefault.js";
 import InputKeyValueDefault from "./keyValue/InputKeyValueDefault.js";
 import InputFilterChips from "./filter/InputFilterChips.js";
 
+/**
+ * @file The field widget types the core ships: one input and one or more display widgets per field type.
+ */
+
 const widgetList: Array<IFieldWidgetType> = [
     // string
     DisplayStringDefault,
@@ -106,6 +112,10 @@ const widgetList: Array<IFieldWidgetType> = [
     // password
     DisplayPasswordDefault,
     InputPasswordDefault,
+
+    // secret
+    DisplaySecretDefault,
+    InputSecretDefault,
 
     // number
     DisplayNumberDefault,

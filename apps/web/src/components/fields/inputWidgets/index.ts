@@ -5,6 +5,7 @@ import FieldReferenceDefault from "./reference/FieldReferenceDefault";
 import FieldBooleanDefault from "./boolean/FieldBooleanDefault";
 import FieldMultipleStringDefault from "./string/FieldMultipleStringDefault";
 import FieldPasswordDefault from "./password/FieldPasswordDefault";
+import FieldSecretDefault from "./secret/FieldSecretDefault";
 import FieldSerialDefault from "./serial/FieldSerialDefault";
 import FieldEnumerationDefault from "./enumeration/FieldEnumerationDefault";
 import FieldBlockDefault from "./block/FieldBlockDefault";
@@ -44,6 +45,10 @@ import FieldPhoneDefault from "./phone/FieldPhoneDefault";
 import FieldVocabularyDefault from "./vocabulary/FieldVocabularyDefault";
 import FieldVocabularyMultipleTags from "./vocabulary/FieldVocabularyMultipleTags";
 
+/**
+ * @file The registry of the input widgets: by component name for the default widget of a field type, and by field widget type hid.
+ */
+
 // {FieldType}{?SubfieldType}{InputWidgetName}
 const Widgets: {[key: string]: any} = {
     FieldDefaultDefault: FieldStringDefault,
@@ -54,6 +59,7 @@ const Widgets: {[key: string]: any} = {
     FieldBooleanDefault,
     FieldReferenceDefault,
     FieldPasswordDefault,
+    FieldSecretDefault,
     FieldSerialDefault,
     FieldEnumerationDefault,
     FieldBlockDefault,
@@ -169,6 +175,9 @@ const WidgetsById: {[key: string]: any} = {
 
     // Field__password
     "FieldWidgetType.6283af6f93ddb3e2ad0ba1f2": FieldPasswordDefault,
+
+    // Field__secret
+    "FieldWidgetType.6aeb3b4f5af8b14516276327": FieldSecretDefault,
     
 }
 

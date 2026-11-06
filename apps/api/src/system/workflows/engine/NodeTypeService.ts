@@ -53,8 +53,8 @@ import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
 
 /**
  * Registry of executable node types. Core types register here at init;
- * apps deliver additional descriptors at install time (Phase 5) through
- * the same register() call.
+ * apps deliver additional descriptors at install time through the same
+ * register() call.
  */
 class NodeTypeService {
     private static instance: NodeTypeService;

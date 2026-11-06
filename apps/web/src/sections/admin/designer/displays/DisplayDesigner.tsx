@@ -16,7 +16,7 @@ import { DisplayPreviewProvider } from './DisplayPreviewContext';
 import useMenuQuickCreateAction from '../menus/useMenuQuickCreateAction';
 
 /**
- * New-architecture DisplayDesigner. Mirrors `FormDesigner`'s composition
+ * @file The DisplayDesigner. It mirrors `FormDesigner`'s composition
  * (DesignerSave + HistoryProvider + SelectionProvider + FieldResolverProvider)
  * but renders a display editor.
  *
@@ -24,9 +24,10 @@ import useMenuQuickCreateAction from '../menus/useMenuQuickCreateAction';
  * fields. Field-level changes (e.g. `defaultDisplayWidget`) are made via
  * `FieldEdit`, available by selecting the field's placement.
  *
- * The loader normalizes the loaded display payload at the DataLoader
- * boundary (P4): every embedded sub-field/widget registers into the
- * resolver and the in-memory tree carries hid-strings only.
+ * The loader walks the loaded display payload at the DataLoader boundary.
+ * Every embedded sub-field/widget registers into the resolver as the
+ * baseline, and the store keeps them flat with hid strings as references.
+ * The display tree itself is passed on unchanged.
  */
 
 export interface DisplayDesignerProps {
@@ -79,7 +80,7 @@ function DisplayDesignerLoader({
 
     useEffect(() => {
         if (!normalized || !resolver) return;
-        // P4: install the loaded fields/widgets as the BASELINE — diff
+        // Install the loaded fields/widgets as the BASELINE. The diff
         // (current vs baseline) drives the save plan.
         resolver.setBaseline(normalized.fields, normalized.widgets);
     }, [normalized, resolver]);

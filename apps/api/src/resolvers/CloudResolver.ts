@@ -1,4 +1,5 @@
 import type { ICloudConnectClaimRequest, ICloudConnectEntitlement, ICloudConnectStatus } from 'herp-types';
+import { isHidOfType } from 'herp-types';
 import { CLOUD_CLAIM_LABEL_MAX_LENGTH, CLOUD_PAIRING_CODE_MAX_LENGTH } from 'herp-types/cloud';
 import { CLOUD_PERMISSION_SCHEMA, isCloudManageEntry, isCloudManageGrant } from 'herp-types/utils';
 import BundleService from '../system/bundles/BundleService.js';
@@ -172,7 +173,7 @@ class CloudResolver {
      */
     public assertTunnelTarget(method: string, params: unknown): void {
         const bundle = parameterOf(params, 'bundleName');
-        const bundleName = bundle?.startsWith('Bundle.') ? BundleService.getInstance().getBundleById(bundle)?.name ?? bundle : bundle;
+        const bundleName = isHidOfType(bundle, 'Bundle') ? BundleService.getInstance().getBundleById(bundle)?.name ?? bundle : bundle;
         if (!isCloudTunnelContentAccess(method, bundleName, parameterOf(params, 'entityName'))) {
             throw new CloudTunnelError('path-not-allowed', 'Users, roles, tenants, api keys and device sessions can only be read through herp Cloud.');
         }

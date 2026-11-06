@@ -11,7 +11,7 @@ import { parseWorkflowMessageEvent, WORKFLOW_MESSAGE_SOURCE } from "./messageSig
  * (useEventsSocket) and hands each signal parsed by messageSignal to the caller as an in-app banner.
  */
 
-/** Show-message signals as in-app banners (plan §5 "Messages"); closed while `manager` is undefined. */
+/** Show-message signals as in-app banners. The socket is closed while `manager` is undefined. */
 export function useWorkflowMessages(
     manager: Manager | undefined,
     client: ISessionClient,

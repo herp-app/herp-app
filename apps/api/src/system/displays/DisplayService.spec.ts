@@ -13,6 +13,14 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
+import { legacyDisplayParams } from "../../../test/configTypes/legacyDesignerParams.js";
+
+/**
+ * @file Unit tests of DisplayService: loading, creating and updating displays, and the
+ * `ensureDisplay` params of a create and an update, built through the registered Display
+ * descriptor (ConfigTypeRegistry.toParams). The params must equal legacyDisplayParams, with the
+ * actions mapped item by item and the key order included.
+ */
 
 // @ts-ignore
 DisplayService.getInstance = jest.fn().mockImplementation(() => { return new DisplayService(); });
@@ -23,10 +31,11 @@ BundleService.getInstance = jest.fn().mockImplementation(() => ({
     init: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
 }));
 
+/** MigrationService's one stand-in: the operations of every save are read back from its calls. */
+const createAndApplyMigration = jest.fn<MigrationService["createAndApplyMigration"]>().mockResolvedValue(null);
+
 // @ts-ignore
-MigrationService.getInstance = jest.fn().mockImplementation(() => ({
-    createAndApplyMigration: jest.fn<() => Promise<void>>().mockResolvedValue(undefined),
-}));
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({ createAndApplyMigration }));
 
 describe("Display App Tests", () => {
 
@@ -180,6 +189,49 @@ describe("Display App Tests", () => {
         expect(newDisplay).toHaveProperty("_hid");
         expect(displayService.getDisplays().data).toHaveLength(1);
         expect(displayService.getDisplays().data[0].label).toEqual("Super Display");
+    });
+
+    it("a create and an update send the migration the expected params, in the expected key order", async () => {
+        const displayService = DisplayService.getInstance();
+        await displayService.init();
+        // The params of the one operation the last save handed MigrationService.
+        const lastParams = () => {
+            const calls = createAndApplyMigration.mock.calls;
+            return calls[calls.length - 1][3][0].params;
+        };
+        // IDisplay types an action as the menu it populates to; the document holds its hid.
+        const actionsOf = (...hids: Array<string>) => hids as unknown as IDisplay["actions"];
+        const display: IDisplay = {
+            ...ConfigurationGenerator.displays.user(),
+            _hid: "Display.6ae8779914993fad05f2a77a",
+            name: "parcelDisplay",
+            label: "Parcel",
+            description: "A parcel at a glance",
+            headerTitle: "{{values.name}}",
+            defaultFieldDesign: "box",
+            actions: actionsOf("Menu.6ae8779960223e1219bde16c", "Menu.6ae8779e9339aea2f2740ce0"),
+        };
+
+        const created = await displayService.createDisplay(display);
+        const createParams = lastParams();
+        expect(Object.entries(createParams)).toEqual(Object.entries(legacyDisplayParams(created.values, "myBundle")));
+        expect(createParams).toStrictEqual(legacyDisplayParams(created.values, "myBundle"));
+        expect(createParams).toMatchObject({
+            _hid: "Display.6ae8779914993fad05f2a77a", bundle: "myBundle", bundleHid: "Bundle.60225c7f7b6d3248e45a5f00",
+            entity: display.entity.toString(), defaultFieldDesign: "box",
+            actions: ["Menu.6ae8779960223e1219bde16c", "Menu.6ae8779e9339aea2f2740ce0"],
+        });
+
+        const updated = await displayService.updateDisplay("Display.6ae8779914993fad05f2a77a", {
+            ...display,
+            label: "Parcels",
+            description: undefined,
+            actions: actionsOf("Menu.6ae8779e9339aea2f2740ce0"),
+        });
+        const updateParams = lastParams();
+        expect(Object.entries(updateParams)).toEqual(Object.entries(legacyDisplayParams(updated.values, "myBundle")));
+        expect(updateParams).toStrictEqual(legacyDisplayParams(updated.values, "myBundle"));
+        expect(updateParams).toMatchObject({ _hid: "Display.6ae8779914993fad05f2a77a", label: "Parcels" });
     });
 
     it("should not update a not existing display", async () => {

@@ -1,3 +1,4 @@
+import { hidType } from "herp-types";
 import type { IReportSink } from "../sync/RunReport.js";
 import type { TransformContext } from "./index.js";
 import transform from "./index.js";
@@ -5,6 +6,12 @@ import addStrings from "./addStrings.js";
 import { ValueFunctions } from "./valueFnc.js";
 import InMemoryAdapter from "../adapter/InMemoryAdapter.js";
 import { InMemoryHerpClient } from "../sync/InMemoryHerpClient.js";
+
+/**
+ * @file Covers the value transformers addStrings, toDataType, customFunction, resolve,
+ * resolveMultiple, measure and rtfToText. They run against an in-memory adapter and an in-memory
+ * herp client.
+ */
 
 function makeCtx(overrides: Partial<TransformContext> = {}): TransformContext {
     return {
@@ -159,7 +166,7 @@ describe("resolve", () => {
             0.19,
         );
         expect(typeof result).toBe("string");
-        expect(String(result)).toMatch(/^Content__masterdata__taxes\./);
+        expect(hidType(String(result))).toBe("Content__masterdata__taxes");
     });
 
     it("falls back when no row matches", async () => {

@@ -4,7 +4,7 @@ import type Workflow from "../../Workflow.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { Readable } from "node:stream";
 import Axios from "axios";
-import { APP_FILE_TOKEN_HEADER, WORKFLOW_NODE_TYPES } from "herp-types";
+import { APP_FILE_TOKEN_HEADER, WORKFLOW_NODE_TYPES, isHidOfType } from "herp-types";
 import { decodeDataUri, isAppFileReference, isInlineFileReference, isTaskFileReference } from "herp-types/utils";
 import { WorkflowNodeType } from "../NodeType.js";
 import AppService from "../../../apps/AppService.js";
@@ -35,7 +35,7 @@ const FETCH_TIMEOUT_MS = 60_000;
 
 /** An already-stored asset: the node links instead of uploading. */
 function isAssetHid(value: unknown): value is string {
-    return typeof value === "string" && value.startsWith(`${ASSET_CONTENT_TYPE}.`);
+    return isHidOfType(value, ASSET_CONTENT_TYPE);
 }
 
 /** The record and asset field the assets go to, with the record read once for every step that needs it. */

@@ -6,7 +6,8 @@ import { render, act } from '@testing-library/react';
 import { HistoryProvider, useHistory, useHistoryFlags } from './HistoryProvider';
 
 /**
- * Phase D coordinator seeds. Three tests only — extend later.
+ * @file Basic tests of the designer history coordinator: undo order across
+ * modules, merging of pushes and redo. Only three for now, extend later.
  */
 
 interface ApiHandles {
@@ -55,8 +56,8 @@ function setup(register: { layout?: (s: unknown) => void; placer?: (s: unknown) 
     };
 }
 
-describe('HistoryProvider (Shape D)', () => {
-    it('preserves chronological ordering across modules (the bug we are fixing)', () => {
+describe('HistoryProvider', () => {
+    it('preserves chronological ordering across modules', () => {
         const layoutSetter = vi.fn();
         const placerSetter = vi.fn();
         const t = setup({ layout: layoutSetter, placer: placerSetter });

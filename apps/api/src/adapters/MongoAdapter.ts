@@ -24,8 +24,10 @@ import FieldReferenceBackwards from '../system/fields/fields/FieldReferenceBackw
 import type { Populate } from '../system/schemas/Population.js';
 import type { IWriteExpectation, StorageAdapter } from './StorageAdapter.js';
 import { timed } from '../system/utils/requestTiming.js';
+import { setInShapeOf } from '../system/utils/valuePaths.js';
 import SystemLogMessageService from '../system/systemLogMessages/SystemLogMessageService.js';
-import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
+import { HERP_INDEX_PREFIX, IndexChangeLog, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, type IWantedIndex } from './mongoIndexReconcile.js';
+import { CONTENT_TYPE_ROOT, typeFamilyOf, typeMemberOf } from 'herp-types';
 
 /**
  * @file The MongoDB storage adapter (mongoose): turns herp schemas into models and indexes,
@@ -37,6 +39,8 @@ import { HERP_INDEX_PREFIX, LIST_INDEX_NAME, TEXT_INDEX_NAME, reconcileIndexes, 
  * ones. Database failures that are the
  * client's leave it typed: a missing record as NotFoundError (404), a taken unique value as
  * UniqueViolationError (409), a conditional replace that lost a race as WriteConflictError (409).
+ * A record is stored in its own shape: a keyValue stays a document whatever its keys look like
+ * (see _addMongoId).
  */
 
 /** One storage index a field asked for (IField.index / IField.unique), collected while converting a schema. */
@@ -195,6 +199,14 @@ function referenceListIndexSuffix(items: unknown): Array<string> | undefined {
     return undefined;
 }
 
+/**
+ * The Mongo collection of a content type. It is the part after "Content__", so
+ * "Content__crm__customers" gives "crm__customers". Any other type gives undefined.
+ */
+function contentCollectionOf(type: string): string | undefined {
+    return typeFamilyOf(type) === CONTENT_TYPE_ROOT ? typeMemberOf(type) : undefined;
+}
+
 export enum StorageTypes {
     Boolean = 'boolean',
     String = 'string',
@@ -235,6 +247,8 @@ class MongoAdapter implements StorageAdapter {
     private _indexBuilds = new Map<string, Promise<void>>();
     /** The wanted indexes each collection was last reconciled to — an unchanged set skips the round trips. */
     private _reconciledIndexes = new Map<string, string>();
+    /** The index changes of all collections, written as one console line per action. */
+    private readonly _indexChanges = new IndexChangeLog();
 
     /** The mongoose connection backing a given store target. */
     private _connectionFor(store: StorageTarget): Mongoose.Mongoose | Mongoose.Connection {
@@ -392,8 +406,9 @@ class MongoAdapter implements StorageAdapter {
                 case StorageTypes.Reference:
                     if (field instanceof FieldReference) {
                         fieldDefinition.type = Mongoose.Schema.Types.ObjectId;
-                        if (field.referenceTo.startsWith("Content__")) {
-                            fieldDefinition.ref = field.referenceTo.substring("Content__".length);
+                        const collection = contentCollectionOf(field.referenceTo);
+                        if (collection !== undefined) {
+                            fieldDefinition.ref = collection;
                         } 
                     }
 
@@ -581,8 +596,16 @@ class MongoAdapter implements StorageAdapter {
         }
     }
 
+    /**
+     * The values of a record (or a built filter) as Mongo stores them, rebuilt from the leaves of the
+     * value walk: hids as ObjectIds, references in the stored shape of their field. Each container
+     * is made in the shape the record holds there (see setInShapeOf): a keyValue stays a document
+     * whatever its keys look like. `_.set` made a list for a key like "100", so the keyValue was
+     * stored as a list of nulls, its other entries were lost and every read of it failed.
+     */
     private _addMongoId(baseCollection: BaseCollection): IValues {
-        let data = {};
+        const data: IValues = {};
+        const source = baseCollection.values;
         eachFieldValueDeep(baseCollection, (path, fieldName, field) => {
             if (!_.has(baseCollection.values, path)) {
                 return;
@@ -605,19 +628,19 @@ class MongoAdapter implements StorageAdapter {
                 if (operatorIdx > 0) {
                     const renamedPath = [...path];
                     renamedPath[operatorIdx - 1] = "_id";
-                    _.set(data, renamedPath, mongoDb);
+                    setInShapeOf(data, renamedPath, mongoDb, source, path);
                     return;
                 }
 
-                _.set(data, [..._.initial(path), "_id"], mongoDb);
-                _.set(data, [..._.initial(path), "_hid"], id.toString());
+                setInShapeOf(data, [..._.initial(path), "_id"], mongoDb, source);
+                setInShapeOf(data, [..._.initial(path), "_hid"], id.toString(), source);
                 return;
             }
 
             // Transform references from _hid format to mongo _id
             if (field.fieldType === "reference") {
                 const id = new HerpId(value);
-                _.set(data, path, this._convertToMongoId(id.toHexString()));
+                setInShapeOf(data, path, this._convertToMongoId(id.toHexString()), source);
                 return;
             }
 
@@ -625,11 +648,12 @@ class MongoAdapter implements StorageAdapter {
             // hid → ObjectId conversion as plain references.
             if (field.fieldType === "asset") {
                 const id = new HerpId(value);
-                _.set(data, path, this._convertToMongoId(id.toHexString()));
+                setInShapeOf(data, path, this._convertToMongoId(id.toHexString()), source);
                 return;
             }
 
-            // Transform referenceBackwards from _hid format to mongo _id and append ._id to the path because of $lookup aggregation
+            // Transform referenceBackwards from _hid format to mongo _id and append ._id to the path because of $lookup aggregation.
+            // `_.set` stays here: the renamed part `<index>._id` is no index, so it makes a document there, as it always did.
             if (field.fieldType === "referenceBackwards") {
                 const id = new HerpId(value);
                 _.set(data, [path[0], path[1] + "._id", ...path.slice(2)], this._convertToMongoId(id.toHexString()));
@@ -648,20 +672,20 @@ class MongoAdapter implements StorageAdapter {
                 if (conditionKeyIndex > 0) {
                     const renamedPath = [...path];
                     renamedPath[conditionKeyIndex] = `${path[conditionKeyIndex]}.${REFERENCE_MULTIPLE_ID_KEY}`;
-                    _.set(data, renamedPath, this._convertToMongoId(id.toHexString()));
+                    setInShapeOf(data, renamedPath, this._convertToMongoId(id.toHexString()), source, path);
                     return;
                 }
 
-                _.set(data, path, {
+                setInShapeOf(data, path, {
                     _objectId: this._convertToMongoId(id.toHexString()),
-                    _document: id.getType().startsWith("Content__") ? this._convertToMongoId(id.toHexString()) : undefined,
-                    _model: id.getType().startsWith("Content__") ? id.getType().replace("Content__", "") : undefined,   
+                    _document: contentCollectionOf(id.getType()) !== undefined ? this._convertToMongoId(id.toHexString()) : undefined,
+                    _model: contentCollectionOf(id.getType()),   
                     _type: id.getType(),
-                });
+                }, source);
                 return;
             }
 
-            _.set(data, path, value);
+            setInShapeOf(data, path, value, source);
         });
         return data;
     }
@@ -724,12 +748,12 @@ class MongoAdapter implements StorageAdapter {
                     ? field.getSubSchema().fields.items as FieldReferenceBackwards
                     : field as FieldReferenceBackwards;
 
-                const schemaName = backwardsField.referenceBackTo;
-                if (schemaName.startsWith("Content__")) {
-                    const foreignIdPath = this._referenceIdPath(schemaName.replace("Content__", ""), backwardsField.foreignFieldKey);
+                const collection = contentCollectionOf(backwardsField.referenceBackTo);
+                if (collection !== undefined) {
+                    const foreignIdPath = this._referenceIdPath(collection, backwardsField.foreignFieldKey);
                     lookups.push({
                         $lookup: {
-                            from: schemaName.replace("Content__", ""),
+                            from: collection,
                             let: {
                                 id: "$_id"
                             },
@@ -935,14 +959,15 @@ class MongoAdapter implements StorageAdapter {
     /**
      * Reconciles the collection's herp indexes in the background (mongoIndexReconcile): missing ones
      * are built, changed ones rebuilt, ones nobody asks for dropped, failures go to the system log.
-     * A designer save that leaves the wanted set unchanged skips the round trips.
+     * A designer save that leaves the wanted set unchanged skips the round trips. The changes go to
+     * the console through `_indexChanges`, one line per action for all collections.
      */
     private async _buildIndexes(model: Mongoose.Model<Mongoose.Document<IValues>>, collectionName: string, wanted: Array<IWantedIndex>, store: StorageTarget): Promise<void> {
         const key = `${store}:${collectionName}`;
         const signature = JSON.stringify(wanted);
         if (this._reconciledIndexes.get(key) === signature) return;
         try {
-            await reconcileIndexes(model.collection as unknown as Mongoose.mongo.Collection, collectionName, wanted);
+            this._indexChanges.add(collectionName, await reconcileIndexes(model.collection as unknown as Mongoose.mongo.Collection, collectionName, wanted));
             this._reconciledIndexes.set(key, signature);
         } catch (error) {
             consoleError(`MongoAdapter: index reconcile failed on "${collectionName}": ${(error as Error).message}`);
@@ -1135,7 +1160,7 @@ class MongoAdapter implements StorageAdapter {
         const filterValuesChanged: IValues = this._addMongoId(filter);
         // The value walk visits leaves only, and an empty set has none (see emptyInPaths).
         for (const path of emptyInPaths(filter.values.fields, ["fields"])) {
-            _.set(filterValuesChanged, path, []);
+            setInShapeOf(filterValuesChanged, path, [], filter.values);
         }
         const filterValues: IValues = {};
         if (filterValuesChanged.fields) {

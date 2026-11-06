@@ -12,6 +12,14 @@ import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 
+/**
+ * @file The view registry (`*.view.yml`): boots and reloads the documents, answers them by hid and
+ * filter, and writes a create or an update as an `ensureView` migration through its own params
+ * builders (view.configType.ts says why they stay hand-written). An update sends the description as
+ * null when the build dropped one the view held, so a description cleared in the designer leaves
+ * the yml.
+ */
+
 class ViewService {
     private static instance: ViewService;
     private constructor() {}
@@ -181,7 +189,8 @@ class ViewService {
         const existingViewArrayIndex = this._views.findIndex(view => view._hid.toString() === id); // name property has to be unique
 
         if (existingViewArrayIndex >= 0) {
-            this._views[existingViewArrayIndex] = this._views[existingViewArrayIndex].schema.build(viewConfiguration, this._views[existingViewArrayIndex].values);
+            const previous = this._views[existingViewArrayIndex].values;
+            this._views[existingViewArrayIndex] = this._views[existingViewArrayIndex].schema.build(viewConfiguration, previous);
             const values = this._views[existingViewArrayIndex].values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
@@ -194,7 +203,8 @@ class ViewService {
                     bundle: bundleName,
                     bundleHid: values.bundle.toString(),
                     label: values.label,
-                    description: values.description,
+                    // A description the build dropped as cleared travels as null, so the yml loses it.
+                    description: values.description === undefined && previous.description !== undefined ? null : values.description,
                     entity: values.entity?.toString(),
                     // The structural fields — without these the columns,
                     // viewType variant and toolbar actions never reach

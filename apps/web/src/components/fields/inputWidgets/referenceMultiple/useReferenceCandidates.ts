@@ -8,7 +8,7 @@ import Axios from 'axios';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Config from '../../../../Config';
 import { useDataContextHid } from '../../../../app/dataContext/DataContext';
-import getFetchPathById from '../../../../utils/getFetchPathById';
+import getRestPath from '../../../../utils/getRestPath';
 import { getHid, getLabel } from '../../../../utils/helper';
 import { isNotFoundError } from '../../../../utils/useContentById';
 import { retryUnlessQuiet } from '../../../../utils/quietStatuses';
@@ -82,8 +82,11 @@ export default function useReferenceCandidates(args: ReferenceCandidatesArgs): R
     const listQueries = useQueries({
         queries: listTypes.map((type): UseQueryOptions<IListResponse<IValues>, ErrorResponse, IListResponse<IValues>, QueryKey> => {
             const filter = buildReferenceSearchFilter({ term: debouncedTerm, labelField: labelField ?? autoLabelFields[type] });
+            // A type without a REST path has no list to ask for.
+            const listPath = getRestPath(type);
             return {
-                queryKey: filter ? [getFetchPathById(type), `filter=${JSON.stringify(filter)}`] : [getFetchPathById(type)],
+                queryKey: filter ? [listPath, `filter=${JSON.stringify(filter)}`] : [listPath],
+                enabled: listPath !== undefined,
                 cacheTime: 1000 * 60 * 60,
                 staleTime: 1000,
                 meta: { headers },

@@ -5,7 +5,7 @@ import type { IFieldBlock } from "../fields/fields/FieldBlock.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
 import type { IFieldNumber } from "../fields/fields/FieldNumber.js";
 import type { ILayoutRegion, ILayoutElement } from "herp-types";
-import type { ISchema } from "../schemas/ISchema.js";
+import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
 import Schema from "../schemas/Schema.js";
 import SchemaCache from "../schemas/SchemaCache.js";
 import Layout from "./Layout.js";
@@ -14,6 +14,12 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import { getFieldInstance } from "../fields/fields/index.js";
 import _ from 'lodash';
 import HerpId from "../utils/idProvider/IdProvider.js";
+
+/**
+ * @file The schema of a layout configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back). An update takes the sent elements and tabs as
+ * they are, so a deleted or moved slot never leaves its settings on its neighbour.
+ */
 
 const B = "Bundle.60225c7f7b6d3248e45a5f00";
 /** FieldWidget instance for the icon-name picker (InputStringIcon). */
@@ -71,6 +77,10 @@ function leafElementsField(): IFieldMultiple {
     return {
         _hid: new HerpId("Field__Multiple").toString(),
         type: "field", fieldType: "multiple", bundle: B, name: "elements", label: "Elements",
+        // The designer sends the whole list. Pairing items by index would give a slot the settings
+        // (align, gap, layout) of the slot that was at its place before a delete or a move. Layout
+        // items hold nothing a client cannot see, so the sent list wins as it is.
+        options: { updateItems: "replace" },
         items: {
             type: "field", fieldType: "block", bundle: B, name: "element", label: "Element",
             fields: {
@@ -137,6 +147,8 @@ function tabsBlockSchema(): IFieldDocument {
                     tabs: {
                         _hid: new HerpId("Field__Multiple").toString(),
                         type: "field", fieldType: "multiple", bundle: B, name: "tabs", label: "Tabs",
+                        // The sent tabs win as they are, for the same reason as the elements.
+                        options: { updateItems: "replace" },
                         items: {
                             type: "field", fieldType: "document", bundle: B, name: "tab", label: "Tab",
                             fields: {
@@ -369,7 +381,7 @@ export default class LayoutSchema extends Schema {
      * instances when the schema actually expanded — same caching pattern
      * as the old LayoutSchema._rowDeepness.
      */
-    build(data: ILayout, dataBeforeUpdate?: ILayout): Layout {
+    build(data: ILayout, dataBeforeUpdate?: ILayout, options?: ISchemaValidationOptions): Layout {
         if (!this._cachedRootSchema) {
             this._cachedRootSchema = _.cloneDeep(rootRegionField());
         }
@@ -388,7 +400,7 @@ export default class LayoutSchema extends Schema {
         }
 
         // Build with schema cache so nested field schemas are reused across layouts
-        const fieldsValues = super.build(data, dataBeforeUpdate, { schemaCache: this._schemaCache });
+        const fieldsValues = super.build(data, dataBeforeUpdate, { ...options, schemaCache: this._schemaCache });
         return new Layout((fieldsValues.values as unknown) as ILayout, this);
     }
 }

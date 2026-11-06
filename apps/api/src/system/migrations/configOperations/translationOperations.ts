@@ -7,6 +7,11 @@ import { consoleLog } from '../../utils/helper.js';
 import type { ConfigOperationContext } from './types.js';
 import { findBundleHid } from './helpers.js';
 
+/**
+ * @file The translation migration operations on the translation ymls: ensureTranslation,
+ * removeTranslation and their change detector. A translation file is found by bundle and language.
+ */
+
 
 /**
  * Translations are identified by bundle + language — unlike every other config type they carry no
@@ -52,8 +57,8 @@ export async function translationChangeKind(ctx: ConfigOperationContext, params:
  * overwrites, because otherwise a corrected wording could never be delivered — a translation is
  * content the app owns, not a layout the operator designs. Keys the operator added on their own
  * are untouched, and removing a key from the app does not remove it here (that is
- * {@link removeTranslation}'s job). A per-file merge order that would let an operator override
- * shipped strings is a later step.
+ * {@link removeTranslation}'s job). There is no merge order per file yet, so an operator has no
+ * reliable way to override shipped strings.
  */
 export async function ensureTranslation(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { bundle, language } = params;

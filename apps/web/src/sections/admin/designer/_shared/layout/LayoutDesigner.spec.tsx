@@ -14,11 +14,12 @@ import {
 } from '../../layouts/LayoutDesignerContext';
 
 /**
- * Phase-2 seeds. Three tests only — extend later.
+ * @file Basic tests of `LayoutDesignerSync`, which pushes layout changes into
+ * DesignerSave. Only three for now, extend later.
  *
  * The full LayoutDesigner mounts canvas + sidebars + DnD; we don't need that
  * here. Driving the reducer directly via `useLayoutDesignerDispatch` exercises
- * `LayoutDesignerSync`, which is the new architectural piece.
+ * `LayoutDesignerSync`, the part under test.
  */
 
 const ROOT: ILayoutRegion = {

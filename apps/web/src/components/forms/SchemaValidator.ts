@@ -4,6 +4,11 @@ import { ObjectSchema } from "yup";
 import { getHid } from "../../utils/helper";
 import { FormValidationModes } from "herp-types";
 
+/**
+ * @file The yup validation a Form runs before a save, built from the herp schema per field type
+ * and mode. A bound or option set to null counts as not set.
+ */
+
 type FieldValidationOptions = {
     forceOptional?: boolean; 
     mode?: IFormState["formConfiguration"]["mode"];
@@ -83,6 +88,14 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         return Yup.string().optional();
     }
 
+    // A secret sends an operation object; a stored one comes back as its status, which keeps it.
+    if (field.fieldType === "secret") {
+        if (options?.mode && options.mode === FormValidationModes.edit) {
+            return Yup.mixed().optional();
+        }
+        schema = Yup.mixed();
+    }
+
     if (field.fieldType === "password") {
         if (options?.mode && options.mode === FormValidationModes.edit) {
             return Yup.string().optional();
@@ -92,10 +105,10 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
 
     if (field.fieldType === "number") {
         let number = Yup.number().typeError('This value should be a number!');
-        if (field?.options?.min !== undefined) {
+        if (field?.options?.min != null) {
             number = number.min(Number(field.options.min), "The value must be greater than or equal to $min");
         }
-        if (field?.options?.max !== undefined) {
+        if (field?.options?.max != null) {
             number = number.max(Number(field.options.max), "The value must be lower than or equal to $max");
         }
         schema = number;
@@ -173,8 +186,8 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
     // A percentage is a plain number (the FRACTION, 0.19 = 19%).
     if (field.fieldType === "percentage") {
         let fraction = Yup.number().typeError('This value should be a number!');
-        if (field?.options?.min !== undefined) fraction = fraction.min(Number(field.options.min));
-        if (field?.options?.max !== undefined) fraction = fraction.max(Number(field.options.max));
+        if (field?.options?.min != null) fraction = fraction.min(Number(field.options.min));
+        if (field?.options?.max != null) fraction = fraction.max(Number(field.options.max));
         schema = fraction;
     }
 

@@ -2,8 +2,8 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldEnumeration, { type IFieldEnumeration } from './FieldEnumeration.js';
 
 /**
- * @file Spec of the enumeration field type: validation of keys, defaults, protected and forbidden
- * fields, and updates — a field an update leaves out keeps its value, an explicit null clears it.
+ * @file Spec of the enumeration field: valid keys, defaults, protection and forbidden. On an update
+ * an absent value keeps the stored key, also for an optional enumeration, and a null empties it.
  */
 
 describe('FieldEnumeration Tests', () => {
@@ -42,7 +42,7 @@ name: "test",
         expect(valid).toBe('h3');
     });
 
-    it('keeps an optional field\'s value on an update that leaves it out', async () => {
+    it('should keep the stored value of an optional field when the update leaves it out', async () => {
         const field = new FieldEnumeration({
             ...fieldConfiguration,
             optional: true,
@@ -63,7 +63,7 @@ name: "test",
         expect(valid).toBe('h3');
     });
 
-    it('clears an optional field on an update with null', async () => {
+    it('should empty an optional field when the update sends null', async () => {
         const field = new FieldEnumeration({
             ...fieldConfiguration,
             optional: true,

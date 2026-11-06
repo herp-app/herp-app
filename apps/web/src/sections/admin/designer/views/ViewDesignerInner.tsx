@@ -20,9 +20,10 @@ import type { ViewTypeKind } from './ViewTypeTilePreview';
 import { appendKanbanFieldsToEntity, buildKanbanFields } from './kanbanFieldFactory';
 
 /**
- * @file The view designer's two panes: the live preview (or the view type tiles while no type is
- * picked) and the sidebar, with the local edit state of the view, the view type seeds (table,
- * kanban, card list, list and detail) and the save modal.
+ * @file Inner part of the view designer. It has the live preview of the view and the
+ * sidebar with its settings. While no view type is picked, the view type tiles show
+ * instead of the preview. It holds the local edit state of the view, the start setup of
+ * each view type (table, kanban, card list, list and detail) and the save modal.
  */
 
 /**
@@ -253,8 +254,8 @@ export function ViewDesignerInner({
                     kanban: {
                         columns: columnsField,
                         weight: weightField,
-                        // cardDisplay + editForm are filled in via the
-                        // column drilldown (Phase 4). Cast through unknown
+                        // cardDisplay + editForm are set later in the
+                        // sidebar (KanbanBindingsEditor). Cast through unknown
                         // so the IView type doesn't reject the in-flight
                         // shape with the optional refs missing.
                     } as unknown as IView['viewType']['kanban'],

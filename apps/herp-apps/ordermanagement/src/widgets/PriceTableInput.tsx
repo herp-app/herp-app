@@ -4,17 +4,23 @@ import AddIcon from "@mui/icons-material/Add";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { T, useConfiguration, useFormAllFields, useFormField, useFormInitialValues, useFormSchema, type InputWidgetProps } from "herp-widget";
+import { contentTypeOf, isHidOfType } from "herp-types";
 import { calculatedFromResponse, deviationPercent, type ProviderBasis, type ProviderConfiguration, type ProviderMessage, type ProviderTarget } from "../pricing/provider.js";
 import { eur, type PriceTable, type PriceTableOrigin, type PriceTier } from "../pricing/types.js";
 import CalculatedPriceView, { DeviationChip } from "./CalculatedPriceView.js";
 import { amountOf, BASIS_LABELS, cleanTiers, documentOfFields, formatMoney, hidOf, recordOfFields } from "./priceFormat.js";
 import { useProvider } from "./useProvider.js";
 
+/**
+ * @file The price table input widget. It edits the tiers of an article's price table and shows
+ * where they come from (manual, the product's table, a calculation or an import).
+ */
+
 type Props = InputWidgetProps<PriceTable | null, ProviderConfiguration>;
 
 const ORIGIN_LABELS: Record<PriceTableOrigin, string> = { manual: "Manual", product: "Product price table", calculated: "Calculated", imported: "Imported" };
-const VARIANT_PREFIX = "Content__masterdata__productVariant.";
-const PRODUCT_PREFIX = "Content__masterdata__product.";
+const VARIANT_TYPE = contentTypeOf("masterdata", "productVariant");
+const PRODUCT_TYPE = contentTypeOf("masterdata", "product");
 
 /**
  * The unit a tier price is per: the article's own `unit` (a variant's or product's form), or the
@@ -36,10 +42,10 @@ function articleUnit(schema: Record<string, unknown>, fields: { unit?: unknown; 
  */
 function targetOfForm(initial: Record<string, unknown>, fields: { product?: unknown; variant?: unknown; customer?: unknown; variationValues?: unknown; specificationValues?: unknown }, record: Record<string, unknown>, variantForm: boolean): ProviderTarget {
     const hid = hidOf(initial._hid);
-    const isProduct = hid?.startsWith(PRODUCT_PREFIX);
+    const isProduct = isHidOfType(hid, PRODUCT_TYPE);
     // A variant not saved yet has no hid: the form's shape says what it is, so the attributes
     // typed into a new variant reach the provider as well.
-    const isVariant = hid?.startsWith(VARIANT_PREFIX) || (!hid && variantForm);
+    const isVariant = isHidOfType(hid, VARIANT_TYPE) || (!hid && variantForm);
     return {
         hid,
         product: isProduct ? hid : hidOf(fields.product),

@@ -1,3 +1,4 @@
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import _ from 'lodash';
 import type { IValues } from "../fields/BaseCollection.js";
 import Form from "./Form.js";
@@ -10,6 +11,11 @@ import FieldSchema from "../fields/fields/FieldSchema.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+
+/**
+ * @file The schema of a form configuration. Its build passes the validation options on (e.g. a build
+ * without defaults for a configuration's save-back).
+ */
 
 /**
  * A Schema that handles Forms
@@ -115,8 +121,8 @@ export default class FormSchema extends Schema {
      * @return {*}  {Form}
      * @memberof FormSchema
      */
-    build(data: IForm, dataBeforeUpdate?: IValues): Form {
-        const fieldsValues = super.build(data, dataBeforeUpdate);
+    build(data: IForm, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): Form {
+        const fieldsValues = super.build(data, dataBeforeUpdate, options);
         return new Form(fieldsValues.values as IForm, this);
     }
 }

@@ -7,6 +7,14 @@ import { consoleLog } from '../../utils/helper.js';
 import type { ConfigOperationContext, BundleConfig } from './types.js';
 import { configChangeKind } from './helpers.js';
 
+/**
+ * @file The bundle migration operations, the hooks of Bundle's descriptor (bundle.configType.ts): a
+ * bundle is found by its name alone and filed as `<name>/<name>.bundle.yml`. An update writes each
+ * key sent, but deletes the description for a cleared one (null or ""), a create writes the keys
+ * that hold a value, a remove unlinks the file, and the change detection compares label,
+ * description, icon and color.
+ */
+
 
 export async function bundleChangeKind(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<ConfigChangeKind> {
     return configChangeKind(ctx, 'bundle', params, ['label', 'description', 'icon', 'color']);
@@ -24,7 +32,8 @@ export async function ensureBundle(ctx: ConfigOperationContext, params: IMigrati
     if (bundleFile) {
         const data = bundleFile.data;
         if (label !== undefined) data.label = label as string;
-        if (description !== undefined) data.description = description;
+        if (description === null || description === '') delete data.description;
+        else if (description !== undefined) data.description = description;
         if (params.icon !== undefined) data.icon = params.icon as string;
         if (params.color !== undefined) data.color = params.color as string;
         await ctx.fileAdapter.writeFile(

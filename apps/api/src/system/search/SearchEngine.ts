@@ -1,9 +1,10 @@
 import type { IFilter } from "herp-types";
 
 /**
- * @file The engine-neutral search port: index schema, query, hit and result shapes and the
- * {@link SearchEngine} contract both adapters implement. A query may restrict the free text to
- * attribute paths, require every query word, and ask for each hit's relevance score (0..1).
+ * @file The search engine contract that every search backend implements, with its index schema,
+ * query, hit, result and document shapes. A query can limit the free text to some attribute
+ * paths and can ask that every query word matches. It can also ask for the relevance score
+ * (0..1) of each hit.
  */
 
 /**
@@ -84,7 +85,7 @@ export interface SearchResult {
  * time — `ContentResolver.search` merges the user's current permission
  * read-filter (an IFilter over field values) into the query, and hydration runs
  * through the Provider, which applies field-level masking. `_tenant` is kept as
- * a normalized filterable attribute (Decision 6).
+ * a normalized filterable attribute.
  */
 export interface SearchDocument {
     _hid: string;

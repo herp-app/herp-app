@@ -12,8 +12,14 @@ import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import SchemaService from "../system/schemas/SchemaService.js";
+import ConfigTypeRegistry from "../system/configTypes/ConfigTypeRegistry.js";
 
-
+/**
+ * @file Bundle resolver: listing, reading, creating, updating and deleting bundles, gated on the
+ * Bundle permissions, and their schema with its filter schema. What a user reads, its `_label`
+ * included, goes through the user's read mask. An update hands a description the designer cleared
+ * on to BundleService as null, so the yml loses it.
+ */
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Bundle",
@@ -107,7 +113,7 @@ class BundleResolver {
         const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter});
 
         return {
-            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(bundles.data), bundles.data),
+            data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(bundles.data), bundles.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
             length: bundles.length,
         };
     }
@@ -128,7 +134,7 @@ class BundleResolver {
 
         const bundle = BundleService.getInstance().getBundleById(id);
         if (bundle) {
-            return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(bundle), bundle);
+            return LabelService.getInstance().attach(permissionReadChecker.applyPermissionOnContent(bundle), bundle, (values) => permissionReadChecker.applyPermissionOnContent(values));
         }
 
         return {};
@@ -180,9 +186,12 @@ class BundleResolver {
         
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
         const bundleUpdateData = schemaUpdate.build(toUpdateWithPermission as IBundle, loadedBundle.values);
+        // The build drops a description the designer cleared, and the service's build would take the
+        // stored one back: it travels on as null, so the yml loses it.
+        const cleared = ConfigTypeRegistry.getInstance().clearedValues("bundle", toUpdateWithPermission);
 
         // perform the update and getting the complete data without handling permission back
-        const bundleToReturn = await BundleService.getInstance().updateBundle(id, bundleUpdateData.values);
+        const bundleToReturn = await BundleService.getInstance().updateBundle(id, { ...bundleUpdateData.values, ...cleared } as IBundle);
         
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn.values);

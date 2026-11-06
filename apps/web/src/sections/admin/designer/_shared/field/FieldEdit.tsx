@@ -1,4 +1,5 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation, IFieldWidget, IListResponse, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import { useContext, useMemo, useRef } from 'react';
@@ -46,9 +47,9 @@ import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
  * and forwarded as `lockItemsWidgets` in `FieldEditContext`.
  *
  * Saving: every form change pushes a full `field:update` snapshot into the
- * surrounding `<DesignerSave>`. Per DESIGNER_STRUCTURE.md the field is the
- * snapshot owner — the inner `<WidgetConfigurator>` skips its own `field:update`
- * push when given an `onWidgetCommit` callback (wired by the chooser button).
+ * surrounding `<DesignerSave>`. The field owns the snapshot, so the inner
+ * `<WidgetConfigurator>` skips its own `field:update` push when it gets an
+ * `onWidgetCommit` callback (the chooser button wires it).
  */
 
 export interface FieldEditProps {
@@ -60,9 +61,8 @@ export interface FieldEditProps {
     previewValue?: unknown;
     /** ElementPlacer placement id when the FieldEdit is opened from a
      *  canvas chip click (FormDesigner / DisplayDesigner). When set, the
-     *  Widgets fieldset gets a per-placement override chooser below the
-     *  field-level defaults (`slot.widget` — see
-     *  `notes/WIDGET_OVERRIDES_MIGRATION.md`). Unset for opens that don't
+     *  Widgets fieldset gets a per-placement override chooser (`slot.widget`)
+     *  below the field-level defaults. Unset for opens that don't
      *  come from a placement (no per-placement scope, no button). */
     placementId?: string;
     /** Set by a parent multiple-field whose chosen INPUT widget is a
@@ -240,11 +240,11 @@ export default function FieldEdit({
     // DISPLAY widget also covers the items.
     const combinedInputFilter = useMemo(() => {
         if (!isMultiple || !items || !showsInput) return null;
-        return JSON.stringify({ widgetType: 'input', forFieldsOf: `Field__${items.fieldType}`, multiple: true });
+        return JSON.stringify({ widgetType: 'input', forFieldsOf: fieldTypeOf(items.fieldType), multiple: true });
     }, [isMultiple, items, showsInput]);
     const combinedDisplayFilter = useMemo(() => {
         if (!isMultiple || !items || !showsDisplay) return null;
-        return JSON.stringify({ widgetType: 'display', forFieldsOf: `Field__${items.fieldType}`, multiple: true });
+        return JSON.stringify({ widgetType: 'display', forFieldsOf: fieldTypeOf(items.fieldType), multiple: true });
     }, [isMultiple, items, showsDisplay]);
     const combinedInputQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
         combinedInputFilter ? `/fieldWidgets/types?filter=${encodeURIComponent(combinedInputFilter)}` : undefined,

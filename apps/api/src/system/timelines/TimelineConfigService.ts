@@ -10,6 +10,16 @@ import SchemaService from "../schemas/SchemaService.js";
 import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
+import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
+
+/**
+ * @file The timeline registry (`*.timeline.yml`): boots and reloads the documents, answers them by
+ * hid, target and filter, and writes the designer's changes as `ensureTimeline` / `removeTimeline`
+ * migrations. Their params are built from Timeline's registered descriptor (timeline.configType.ts).
+ * An update also passes the values from before to `toParams`, so a count or a description that the
+ * designer cleared leaves the yml. A cleared count gets the schema default at the next load. A
+ * delete names the timeline's hid, so its config event carries it.
+ */
 
 /**
  * Manages timeline configuration documents (`*.timeline.yml`). Reads at boot
@@ -65,20 +75,6 @@ class TimelineConfigService {
         return bundle.name;
     }
 
-    private _migrationParams(values: ITimeline, bundleName: string) {
-        return {
-            _hid: values._hid.toString(),
-            name: values.name,
-            bundle: bundleName,
-            bundleHid: values.bundle.toString(),
-            label: values.label,
-            description: values.description,
-            target: values.target?.toString(),
-            sources: values.sources,
-            actions: values.actions,
-        };
-    }
-
     public async createTimeline(configuration: ITimeline, source: string = "system"): Promise<Timeline> {
         const schema = SchemaService.getInstance().getSchema("timeline");
         const newTimeline = schema.build(configuration);
@@ -93,7 +89,7 @@ class TimelineConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Create timeline ${values.name}`,
-            [{ action: "ensureTimeline", params: this._migrationParams(values, bundleName) }],
+            [{ action: "ensureTimeline", params: ConfigTypeRegistry.getInstance().toParams("timeline", values, bundleName) }],
         );
         return newTimeline;
     }
@@ -104,12 +100,13 @@ class TimelineConfigService {
             throw new Error(`The Timeline with the id ${id} does not exist.`);
         }
 
-        this._timelines[index] = this._timelines[index].schema.build(configuration, this._timelines[index].values);
+        const previous = this._timelines[index].values;
+        this._timelines[index] = this._timelines[index].schema.build(configuration, previous);
         const values = this._timelines[index].values;
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Update timeline ${values.name}`,
-            [{ action: "ensureTimeline", params: this._migrationParams(values, bundleName) }],
+            [{ action: "ensureTimeline", params: ConfigTypeRegistry.getInstance().toParams("timeline", values, bundleName, previous) }],
         );
         return this._timelines[index];
     }
@@ -123,7 +120,8 @@ class TimelineConfigService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Delete timeline ${values.name}`,
-            [{ action: "removeTimeline", params: { name: values.name, bundle: bundleName, bundleHid: values.bundle.toString() } }],
+            // The hid rides along so the config event names it and the Resolver evicts it.
+            [{ action: "removeTimeline", params: { _hid: values._hid.toString(), name: values.name, bundle: bundleName, bundleHid: values.bundle.toString() } }],
         );
         this._timelines.splice(index, 1);
     }

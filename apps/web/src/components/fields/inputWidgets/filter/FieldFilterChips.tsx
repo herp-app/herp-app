@@ -1,4 +1,5 @@
 import type { IBundle, IEntity, IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from "herp-types";
+import { hidPattern } from "herp-types";
 import { useMemo, useRef, useState } from "react";
 import { Box, Chip, IconButton } from "@mui/material";
 import { Modal } from "../../../../app/modal/Modal";
@@ -8,10 +9,18 @@ import { getContextFilterFields, getHostContextFilterFields } from "../../../fil
 import { useDataContextSchemaById } from "../../../../app/dataContext/DataContext";
 import useDataContextResolver from "../../../../app/dataContext/useDataContextResolver";
 import T, { useT } from "../../../translation/Translation";
-import { getHid, isValidHid, parseContentType } from "../../../../utils/helper";
+import { getHid, parseContentType } from "../../../../utils/helper";
 import useConfiguration from "../../../../utils/useConfiguration";
 import HtmlComment from "../../../../utils/HtmlComment";
 import { isFieldInputDisabled } from "../../FieldUtils";
+
+/**
+ * @file Input widget of a filter field. It shows the conditions of the filter as chips and edits
+ * the whole filter in a dialog. The filter schema is a content type or the hid of an entity.
+ */
+
+/** The shape of an Entity hid, the second form a filter schema can take. */
+const ENTITY_HID_PATTERN = hidPattern("Entity");
 
 interface IFieldFilterChipsConfiguration extends IValues {
     _hid: "";
@@ -57,7 +66,7 @@ function FieldFilterChips(props: Props) {
     // hid that we resolve to its bundle/entity names (bundle excluded from the
     // entity populate, so fetched separately).
     const parsedContentType = schemaValue ? parseContentType(schemaValue) : undefined;
-    const resolvedEntityHid = !parsedContentType && schemaValue?.startsWith("Entity.") && isValidHid(schemaValue) ? schemaValue : undefined;
+    const resolvedEntityHid = !parsedContentType && schemaValue !== undefined && ENTITY_HID_PATTERN.test(schemaValue) ? schemaValue : undefined;
     const { data: resolvedEntity } = useConfiguration<IEntity>(resolvedEntityHid ? `/entities/${resolvedEntityHid}` : undefined);
     const resolvedBundleHid = resolvedEntity ? getHid(resolvedEntity.bundle) : undefined;
     const { data: resolvedBundle } = useConfiguration<IBundle>(resolvedBundleHid ? `/bundles/${resolvedBundleHid}` : undefined);

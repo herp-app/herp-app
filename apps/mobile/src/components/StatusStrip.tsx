@@ -18,7 +18,7 @@ export interface IStatusStripProps {
     onDismiss: () => void;
 }
 
-/** A run's outcome above the bottom bar (plan §5 "Status strip"); tap or wait to dismiss. */
+/** A run's outcome above the bottom bar. Tap or wait to dismiss. */
 export function StatusStrip({ status, onDismiss }: IStatusStripProps) {
     useEffect(() => {
         if (!status) return undefined;

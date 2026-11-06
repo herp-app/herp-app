@@ -5,7 +5,7 @@ import { useMemo } from 'react';
 import { has } from 'lodash';
 import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
-import getFetchPathById from '../../../../utils/getFetchPathById';
+import getRestPath from '../../../../utils/getRestPath';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { isNotFoundError } from '../../../../utils/useContentById';
 import { QUIET_FORBIDDEN, retryUnlessQuiet } from '../../../../utils/quietStatuses';
@@ -22,8 +22,8 @@ import { referenceTypeOf } from '../../inputWidgets/referenceMultiple/referenceM
  * @file Default display widget of a reference-multiple field: the linked record's label, resolved
  * with the reference label of the record's OWN entity (a referenceMultiple links records of
  * different entities), behind a chip with that entity's label. A content record opens on click.
- * A `multiple` of it renders each item through this widget. A config record is read only where its
- * route is known (`READABLE_CONFIG_TYPES`) and otherwise shown by its hid; only a missing content
+ * A `multiple` of it renders each item through this widget. A config record is read only when its
+ * type has a REST path (getRestPath). Otherwise it is shown by its hid. Only a missing content
  * record says so in place.
  */
 
@@ -31,10 +31,6 @@ interface IFieldReferenceMultipleDefaultConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     variant?: FieldDisplayVariant;
 }
-
-/** The config types `getFetchPathById` has a route for. Any other config type would build a route
- *  that does not exist: such a record is shown by its hid, without a read. */
-const READABLE_CONFIG_TYPES: ReadonlySet<string> = new Set(['Entity', 'Bundle', 'View', 'Form', 'AssetType', 'Display', 'Menu', 'Dashboard', 'Layout', 'Workflow']);
 
 function FieldReferenceMultipleDefault(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReferenceMultiple, IFieldWidget<IFieldReferenceMultipleDefaultConfiguration>>) {
     const { value, field, display, widget } = props;
@@ -68,8 +64,10 @@ function FieldReferenceMultipleDefault(props: IFieldsDisplayWidgetProps<string |
     if (hid && type && !embedded) {
         if (contentRef) {
             recordUrl = withPopulate(`/content/${contentRef.bundle}/${contentRef.entity}/${hid}`, templatePopulate);
-        } else if (READABLE_CONFIG_TYPES.has(type)) {
-            recordUrl = `${getFetchPathById(type)}/${hid}`;
+        } else {
+            // A config type without a REST path is shown by its hid, without a read.
+            const configPath = getRestPath(type);
+            recordUrl = configPath ? `${configPath}/${hid}` : undefined;
         }
     }
     // A list of links may point at records of entities the viewer cannot read: that is an

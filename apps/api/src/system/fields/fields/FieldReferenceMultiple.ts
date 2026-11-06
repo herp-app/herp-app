@@ -5,22 +5,25 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import Joi from "joi";
 import * as Mongoose from 'mongoose';
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
-import { consoleError, isOfType } from '../../utils/helper.js';
+import { hidOf, isOfType } from '../../utils/helper.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import Field from '../Field.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
-import { referenceMultipleAccepts, referenceMultipleAcceptsAnyContent } from 'herp-types';
+import { fieldTypeOf, referenceMultipleAccepts, referenceMultipleAcceptsAnyContent } from 'herp-types';
 
 /**
  * @file The `referenceMultiple` field: one reference whose target may be a record of one of several
- * types, stored as `{ _objectId, _document, _type, _model }` (see MongoAdapter) and read back from
- * that shape, a hid or a populated record. Without `references` (unset or empty) it accepts a
- * record of any content entity that has a content schema; listed types narrow it to exactly those
- * (`referenceMultipleAccepts`, shared with the web). Only a write checks the type: a read takes the
- * stored reference as it is. An empty value ('' — a new row of a list — or null) of an optional
- * field, or on a read or an update, is no reference.
+ * types. Its value is the hid of that record. It is stored as `{ _objectId, _document, _type, _model }`
+ * (see MongoAdapter) and takes that shape, a hid, a HerpId or a populated record. Without `references`
+ * (unset or empty) it accepts a record of any content entity that has a content schema. Listed types
+ * narrow it to exactly those (`referenceMultipleAccepts`, shared with the web). Only a write checks
+ * the type, a read takes the stored reference as it is. An empty value ('' for a new row of a list,
+ * or null) of an optional field, or on a read or an update, is no reference.
+ * A populated record (or `_document`) is staged in the Resolver cache only for a build that asks for
+ * it (`primeResolver`: server code building a record it loaded itself), only when its type is
+ * allowed, and only when it is the record the value names. What a request carries never is.
  */
 
 /**
@@ -76,7 +79,7 @@ export default class FieldReferenceMultiple extends Field {
         })
         .id('FieldReferenceMultiple');
 
-    static schema = new SchemaStarter("Field__" + FieldReferenceMultiple.fieldType, FieldReferenceMultiple.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldReferenceMultiple.fieldType), FieldReferenceMultiple.schemaRaw);
 
     /**
      * Creates an instance of FieldReference.
@@ -177,8 +180,10 @@ export default class FieldReferenceMultiple extends Field {
         });
 
 
-        // validate data — output is a primitive Hid string
+        // validate data — output is a primitive Hid string. The populated record a value carries is
+        // staged below, once the type is known to be allowed.
         let hidString: string;
+        let populated: IValues | undefined;
         if (value && (typeof value === "string" || value instanceof String)) {
             // Accept primitive hid strings and legacy String-wrapper
             // instances (the old ReferenceValue shape).
@@ -186,7 +191,7 @@ export default class FieldReferenceMultiple extends Field {
             hidString = hid.toString();
         } else if (value && isOfType<IValues>(value, "_hid")) {
             hidString = String(value._hid);
-            Resolver.primeRaw(hidString, value);
+            populated = value;
         } else if (value instanceof HerpId) {
             hidString = value.toString();
         } else if (typeof value === "object") {
@@ -194,8 +199,9 @@ export default class FieldReferenceMultiple extends Field {
             if (!validate.error) {
                 hidString = new HerpId(value["_type"], String(value["_objectId"])).toString();
                 const doc = value["_document"];
-                if (doc && typeof doc === "object" && doc.constructor.name === "Object") {
-                    Resolver.primeRaw(hidString, doc as IValues);
+                // Only a `_document` that is the record `_type` and `_objectId` name.
+                if (doc && typeof doc === "object" && doc.constructor.name === "Object" && hidOf(doc) === hidString) {
+                    populated = doc as IValues;
                 }
             } else {
                 throw new ValidationError({
@@ -211,14 +217,10 @@ export default class FieldReferenceMultiple extends Field {
             });
         }
 
-        // A read takes the stored reference as it is: the type was checked when it was written.
-        if (READ_MODES.includes(validationMode)) {
-            return hidString;
-        }
-
-        // The type must be listed, or be any content entity when none is listed.
-        const type = new HerpId(hidString).getType();
-        if (!referenceMultipleAccepts(this._references, type)) {
+        // The type must be listed, or be any content entity when none is listed. A read takes the
+        // stored reference as it is: the type was checked when it was written.
+        const typeAllowed = referenceMultipleAccepts(this._references, new HerpId(hidString).getType());
+        if (!typeAllowed && !READ_MODES.includes(validationMode)) {
             throw new ValidationError({
                 path: this._path,
                 message: this.acceptsAnyContent
@@ -231,6 +233,13 @@ export default class FieldReferenceMultiple extends Field {
         // entity, an app no longer installed): such a link reads back as its bare hid (see the
         // storage adapter's populate). Refusing it here broke every later update of a record that
         // holds one, since an update validates the whole record again.
+
+        // Staged for the next resolve only for server code that loaded the record: a request's copy
+        // would stand in for the stored one for every later reader. A read of a type the field no
+        // longer lists keeps its hid but is not staged.
+        if (populated && typeAllowed && validationOptions.primeResolver === true) {
+            Resolver.primeRaw(hidString, populated);
+        }
 
         return hidString;
     }

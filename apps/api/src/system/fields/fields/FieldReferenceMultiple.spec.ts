@@ -5,19 +5,23 @@ import TestSetup from '../../../../test/TestSetup.js';
 import Content from '../../content/Content.js';
 import ContentSchema from '../../content/ContentSchema.js';
 import ContentService from '../../content/ContentService.js';
-import HerpId, { generateNewId } from '../../utils/idProvider/IdProvider.js';
+import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import type { IValues } from '../BaseCollection.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldReferenceMultiple, { type IFieldReferenceMultiple } from './FieldReferenceMultiple.js';
 import FieldMultiple from './FieldMultiple.js';
 import Resolver from '../../resolver/Resolver.js';
+import { hidHex, hidType } from 'herp-types';
 
 /**
- * @file Tests of FieldReferenceMultiple: the accepted value shapes (hid, hid object, the stored
- * shape with a BSON id, populated record), the type check against `references` — and any content
- * entity with a content schema when none is listed — on a write only (a read takes the stored
- * reference as it is), empty values ('' and null, alone and as a row of a list), defaults,
- * protection and forbidden fields.
+ * @file Unit tests of FieldReferenceMultiple. They cover hid strings, hid objects, populated records
+ * and the legacy `{_type, _objectId, _document}` shape as values, optional, default, protected and
+ * forbidden values, empty values ('' and null, alone and as a row of a list), and the population of
+ * the referenced records. The type is checked against `references` only on a write. When none is
+ * listed, any content entity with a content schema is allowed. A read takes the stored reference as
+ * it is. A populated record or a `_document` goes into the Resolver cache only for a build that asks
+ * for it (`primeResolver`: server code building a record it loaded itself), only when the type is
+ * allowed and only when the record is the one the value names. What a request carries never goes there.
  */
 
 describe('FieldReferenceMultiple Tests', () => {
@@ -372,7 +376,8 @@ describe('FieldReferenceMultiple Tests', () => {
 
         it("should take also populated data", async () => {
             const field = new FieldReferenceMultiple(fieldConfigurationContent);
-            const value = field.validate({validationMode: ValidationMode.create}, task);
+            // Server code building a record it loaded itself: no re-fetch of what it populated.
+            const value = field.validate({validationMode: ValidationMode.saveLoad, primeResolver: true}, task);
 
             expect(typeof value).toBe("string");
             expect(value).toBe(task._hid);
@@ -400,8 +405,8 @@ describe('FieldReferenceMultiple Tests', () => {
         it("should take object format unpopulated", async () => {
             const field = new FieldReferenceMultiple(fieldConfigurationContent);
             const value = field.validate({validationMode: ValidationMode.create}, {
-                _objectId: new HerpId(task._hid as string).toHexString(),
-                _type: new HerpId(task._hid as string).getType(),
+                _objectId: hidHex(task._hid as string),
+                _type: hidType(task._hid as string),
             });
 
             expect(typeof value).toBe("string");
@@ -410,10 +415,12 @@ describe('FieldReferenceMultiple Tests', () => {
         });
 
         it("should take object format populated", async () => {
+            Resolver.clearCache();
             const field = new FieldReferenceMultiple(fieldConfigurationContent);
-            const value = field.validate({validationMode: ValidationMode.create}, {
-                _objectId: new HerpId(task._hid as string).toHexString(),
-                _type: new HerpId(task._hid as string).getType(),
+            // The shape the database returns a populated value in, built by server code that loaded it.
+            const value = field.validate({validationMode: ValidationMode.saveLoad, primeResolver: true}, {
+                _objectId: hidHex(task._hid as string),
+                _type: hidType(task._hid as string),
                 _document: task,
             });
 
@@ -424,6 +431,44 @@ describe('FieldReferenceMultiple Tests', () => {
             expect(tasks.values.title).toBe(task.title);
             expect(tasks.values.done).toBeFalsy();
             expect(contentServiceMockGetContent).not.toHaveBeenCalled();
+        });
+
+        it("never lets a populated record a request carries stand in for the stored one, in either shape", async () => {
+            const field = new FieldReferenceMultiple(fieldConfigurationContent);
+            const forged = {...task, title: "Forged"};
+            const shapes: Array<unknown> = [
+                forged,
+                { _type: hidType(task._hid as string), _objectId: hidHex(task._hid as string), _document: forged },
+            ];
+            for (const shape of shapes) {
+                Resolver.clearCache();
+                contentServiceMockGetContent.mockClear();
+                expect(field.validate({validationMode: ValidationMode.create}, shape)).toBe(task._hid);
+                const tasks = await Resolver.resolve("BaseCollection", task._hid as string);
+                expect(tasks.values.title).toBe(task.title);
+                expect(contentServiceMockGetContent).toHaveBeenCalledTimes(1);
+            }
+        });
+
+        it("stages nothing of a type it does not list, or a _document that is another record, even when asked to", async () => {
+            const primeRaw = jest.spyOn(Resolver, 'primeRaw').mockImplementation(() => undefined);
+            try {
+                const field = new FieldReferenceMultiple(fieldConfigurationContent);
+                const unlisted = { ...task, _hid: "Content__other__thing.5e46457051e6aab371ec6667" };
+                // A read takes the stored reference back, but it does not stage the record.
+                expect(field.validate({validationMode: ValidationMode.saveLoad, primeResolver: true}, unlisted)).toBe(unlisted._hid);
+                expect(field.validate({validationMode: ValidationMode.saveLoad, primeResolver: true}, {
+                    _type: "Content__other__thing", _objectId: "5e46457051e6aab371ec6667", _document: unlisted,
+                })).toBe(unlisted._hid);
+                // A legacy value whose `_document` is not the record its `_type` and `_objectId` name.
+                expect(field.validate({validationMode: ValidationMode.saveLoad, primeResolver: true}, {
+                    _type: "Content__tasks__task", _objectId: "5e46457051e6aab371ec6667",
+                    _document: { ...task, _hid: "Content__tasks__task.5e46457051e6aab371ec7777" },
+                })).toBe(task._hid);
+                expect(primeRaw).not.toHaveBeenCalled();
+            } finally {
+                primeRaw.mockRestore();
+            }
         });
 
     });

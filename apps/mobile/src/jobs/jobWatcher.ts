@@ -2,7 +2,7 @@ import { applyPatch, type Operation } from "fast-json-patch";
 import type { IWorkflowJobWire, IWorkflowTaskWire, WorkflowJobStatus } from "herp-types";
 
 /**
- * @file Watches one workflow job over its live SharedDocument (`/workflowJob/<jobId>`, plan §5) and
+ * @file Watches one workflow job over its live SharedDocument (`/workflowJob/<jobId>`) and
  * reports what the shell has to do next: open the user's task, show the outcome, or stop
  * watching because the job continues in the background.
  *

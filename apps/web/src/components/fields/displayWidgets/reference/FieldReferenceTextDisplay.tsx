@@ -43,13 +43,10 @@ function FieldReferenceTextDisplay(props: IFieldsDisplayWidgetProps<string | IVa
 
     // Resolve the referenced content (source of the template values). Same
     // per-item, React-Query-cached fetch reference widgets use.
-    let contentUrl: string | undefined;
-    if (field.reference.type.startsWith('Content__') && value) {
-        const referenceRef = parseContentType(field.reference.type);
-        contentUrl = referenceRef
-            ? withPopulate(`/content/${referenceRef.bundle}/${referenceRef.entity}/${getHid(value)}`, populate)
-            : undefined;
-    }
+    const referenceRef = parseContentType(field.reference.type);
+    const contentUrl = value && referenceRef
+        ? withPopulate(`/content/${referenceRef.bundle}/${referenceRef.entity}/${getHid(value)}`, populate)
+        : undefined;
     const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
     const { data: contextData } = useMergedDataContext();
     const output = useMemo<string>(() => resolveTemplate(template, content, contextData), [template, content, contextData]);

@@ -1,5 +1,6 @@
 import type { IValidationOptions } from "../../schemas/ISchema.js";
 import type { IFieldBoolean as IFieldBooleanBase, IFieldBooleanOptions, Hid } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
@@ -8,6 +9,10 @@ import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
+
+/**
+ * @file The boolean field type. Its value is true or false.
+ */
 
 
 export interface IFieldBoolean extends OverrideKeys<MakeHidOptional<IFieldBooleanBase>, {
@@ -40,7 +45,7 @@ export default class FieldBoolean extends Field {
         defaultValue: Joi.boolean().optional().label("Default Value"),
     }).id('FieldBoolean');
 
-    static schema = new SchemaStarter("Field__" + FieldBoolean.fieldType, FieldBoolean.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldBoolean.fieldType), FieldBoolean.schemaRaw);
 
 
     /**

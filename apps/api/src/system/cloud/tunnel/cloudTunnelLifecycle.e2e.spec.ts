@@ -5,6 +5,7 @@ import * as Path from "node:path";
 import type { FastifyInstance } from "fastify";
 import nconf from "nconf";
 import type { ICloudConnectStatus, SystemLogVariant } from "herp-types";
+import { hidHex } from "herp-types";
 import type { CloudInstanceId, ICloudResponse } from "herp-types/cloud";
 import type { IValues } from "../../fields/BaseCollection.js";
 import type { IAccount, IApiKeyPair, RolePermission } from "../../../../test/restHarness.js";
@@ -32,6 +33,11 @@ import CloudStateStore from "../CloudStateStore.js";
 import { cloudCodeHash } from "../cloudTokens.js";
 import { CLOUD_TUNNEL_SERVICE_TIMING } from "./CloudTunnelService.js";
 import type { ICloudTunnelTiming } from "./CloudTunnelService.js";
+
+/**
+ * @file End to end tests of the Cloud Connect tunnel from pairing to disconnect. A stub cloud api
+ * and a stub relay answer, and the real REST stack serves the requests.
+ */
 
 // Content writes announce themselves on the websocket bus; no socket server of the core runs here.
 const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
@@ -148,7 +154,7 @@ describe("Cloud Connect's tunnel, end to end", () => {
         const created = await signedInject(app, admin.key, "POST", "/api/content/system/userApiKeys", { label: `cloud ${owner}`, createdBy: owner, cloudAccess: true });
         expect(created.statusCode).toBe(200);
         const body = created.json<IValues>();
-        return { keyId: getHid(body).replace("Content__system__userApiKeys.", ""), secret: String(body.secret) };
+        return { keyId: hidHex(getHid(body)), secret: String(body.secret) };
     }
 
     beforeAll(async () => {

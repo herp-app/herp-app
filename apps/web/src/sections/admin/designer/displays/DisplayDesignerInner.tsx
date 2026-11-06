@@ -60,7 +60,7 @@ export function DisplayDesignerInner({
     // Display-level metadata edits — held here so the merged result feeds
     // both `DisplaySync` (single `display:update` push channel) and the
     // `DisplayDesignerEditor` UI (live label in section header).
-    const [metadataEdits, setMetadataEdits] = useState<Partial<IDisplay>>({});
+    const [metadataEdits, setMetadataEdits] = useState<Omit<Partial<IDisplay>, 'description'> & { description?: string | null }>({});
     // Header-title / header-action edits — see FormDesignerInner. Action menu
     // refs are kept as bare hids so DisplaySync pushes clean references.
     const [headerTitleEdit, setHeaderTitleEdit] = useState<string | undefined>(undefined);
@@ -78,7 +78,8 @@ export function DisplayDesignerInner({
             label: typeof next.label === 'string' ? next.label : undefined,
             name: typeof next.name === 'string' ? next.name : undefined,
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
-            description: typeof next.description === 'string' ? next.description : undefined,
+            // An emptied description goes out as null, so the save takes it out of the yml.
+            description: typeof next.description === 'string' && next.description !== '' ? next.description : null,
             // FieldDesignMode enum ('none'|'box'|'boxWhenLabeled'); an untouched
             // value stays undefined so it never forces a design on the display.
             defaultFieldDesign: typeof next.defaultFieldDesign === 'string' ? next.defaultFieldDesign as FieldDesignMode : undefined,

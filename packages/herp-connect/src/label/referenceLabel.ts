@@ -1,13 +1,12 @@
-import type { IValues } from "herp-types";
+import { isHid, type IValues } from "herp-types";
 
 /**
- * How a content document is labelled outside the web app — the same order the web's `getLabel`
- * uses: the label the API resolved from the entity's `defaultReferenceLabel` template (`_label`,
- * attached to every document it returns), else a heuristic over the document (title, label, name,
- * email, number, then the first displayable string field).
+ * @file How a content document is labelled outside the web app. It uses the same order as the
+ * web's `getLabel`. First comes the label the API resolved from the entity's `defaultReferenceLabel`
+ * template (`_label`, attached to every document it returns). Then comes a guess from the document
+ * itself (title, label, name, email, number, then the first string field that can be shown).
  */
 
-const HID_SHAPE = /^[A-Za-z][A-Za-z0-9_]*\.[a-f0-9]{24}$/;
 const SYSTEM_FIELDS = new Set(["createdBy", "createdAt", "updatedBy", "updatedAt", "deleted", "type"]);
 const PREFERRED_KEYS = ["title", "label", "name", "email", "number"];
 
@@ -19,7 +18,7 @@ export function heuristicLabel(record: IValues): string {
     }
     for (const [key, value] of Object.entries(record)) {
         if (key.startsWith("_") || SYSTEM_FIELDS.has(key)) continue;
-        if (typeof value !== "string" || value.length === 0 || HID_SHAPE.test(value)) continue;
+        if (typeof value !== "string" || value.length === 0 || isHid(value)) continue;
         return value;
     }
     return "";

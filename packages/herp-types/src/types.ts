@@ -11,13 +11,14 @@ function Test () {
 export default Test;
 
 
-export * from './Hid.js';
+export * from './hid/index.js';
 export * from './general.js';
 export * from './uiState.js';
 export * from './IApp.js';
 export * from './ICore.js';
 export * from './ICloudConnect.js';
 export * from './IAppManifest.js';
+export * from './IAppSettings.js';
 export * from './IAppInstallRun.js';
 export * from './IAppRelease.js';
 export * from './IConfigChange.js';
@@ -66,6 +67,7 @@ export * from './fields/IFieldHid.js';
 export * from './fields/IFieldMultiple.js';
 export * from './fields/IFieldNumber.js';
 export * from './fields/IFieldPassword.js';
+export * from './fields/IFieldSecret.js';
 export * from './fields/IFieldReference.js';
 export * from './fields/IFieldReferenceMultiple.js';
 export * from './fields/IFieldReferenceBackwards.js';
@@ -90,8 +92,10 @@ export * from './utils/scanCode.js';
 export * from "./api.js";
 export * from './IMigration.js';
 export * from './IFieldMigrationDecision.js';
+export * from './ISecrets.js';
 export * from './ISystemLogMessage.js';
 export * from './IVersion.js';
 export * from './IComment.js';
 export * from './ITimeline.js';
 export * from './ICounter.js';
+export * from './configTypes.js';

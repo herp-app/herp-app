@@ -2,6 +2,7 @@ import type { IValues } from '../BaseCollection.js';
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import type { IFieldReferenceBackwards as IFieldReferenceBackwardsBase, Hid } from 'herp-types';
+import { fieldTypeOf, hidType } from 'herp-types';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import { consoleError, isOfType } from '../../utils/helper.js';
@@ -11,6 +12,15 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Resolver from '../../resolver/Resolver.js';
+
+/**
+ * @file The referenceBackwards field type. It is a virtual field and stores nothing. It lists the
+ * records of another type (`reference.type`) whose reference (`reference.field`) points to this
+ * record. The lookup of the storage fills it on a read. A populated record goes into the Resolver
+ * cache only for a build that asks for it (`primeResolver`: server code building what the lookup
+ * returned), and only when it has the type the field reads back. What a request carries (a filter,
+ * a write) never goes there.
+ */
 
 export interface IFieldReferenceBackwards extends OverrideKeys<IFieldReferenceBackwardsBase, {
     bundle: string | Hid<"Bundle">;
@@ -54,7 +64,7 @@ export default class FieldReferenceBackwards extends Field {
         })
         .id('FieldReferenceBackwards');
 
-    static schema = new SchemaStarter("Field__" + FieldReferenceBackwards.fieldType, FieldReferenceBackwards.schemaRaw);
+    static schema = new SchemaStarter(fieldTypeOf(FieldReferenceBackwards.fieldType), FieldReferenceBackwards.schemaRaw);
 
     /**
      * Creates an instance of FieldReference.
@@ -150,8 +160,8 @@ export default class FieldReferenceBackwards extends Field {
             return undefined;
         }
 
-        // validate data — output is a primitive Hid string. Populated
-        // embedded objects are forwarded to the Resolver cache.
+        // validate data — output is a primitive Hid string. A populated record server code loaded
+        // itself (`primeResolver`) is forwarded to the Resolver cache.
         let hidString: string;
         if (value && (typeof value === "string" || value instanceof String)) {
             // Accept primitive hid strings and legacy String-wrapper
@@ -160,7 +170,9 @@ export default class FieldReferenceBackwards extends Field {
             hidString = hid.toString();
         } else if (value && isOfType<IValues>(value, "_hid")) {
             hidString = String(value._hid);
-            void Resolver.primeCache(hidString, value).catch((e) => consoleError(e));
+            if (validationOptions.primeResolver === true && hidType(hidString) === this._type) {
+                void Resolver.primeCache(hidString, value).catch((e) => consoleError(e));
+            }
         } else if (Array.isArray(value) && this._multiple && value.length === 1) {
             // 1:n backwards relationships are not implemented yet. See issue https://github.com/herp-app/herp-server/issues/220
             throw new ValidationError({

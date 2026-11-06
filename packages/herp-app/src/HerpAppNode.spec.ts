@@ -7,8 +7,8 @@ import { currentTenant } from "herp-connect";
 /**
  * @file Specs of the SDK's node API against the engine protocol:
  * fastify.inject plays the workflow engine (IAppNodeRequest bodies, the
- * caller and tenant headers), the fake connector records the signed resume
- * POST of an async completion.
+ * caller, tenant and user-token headers), the fake connector records the
+ * signed resume POST of an async completion.
  */
 describe("HerpAppNode", () => {
 
@@ -75,6 +75,17 @@ describe("HerpAppNode", () => {
         await instance.fastify.inject({ method: "POST", url: "/nodes/author", payload: engineRequest(), headers: { "x-herp-caller": "Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa" } });
         await instance.fastify.inject({ method: "POST", url: "/nodes/author", payload: engineRequest() });
         expect(callers).toEqual(["Content__system__users.aaaaaaaaaaaaaaaaaaaaaaaa", undefined]);
+    });
+
+    it("hands the handler the user token the core forwards for an app acting as the user, and nothing without one", async () => {
+        const { instance } = createInstance();
+        const tokens: Array<string | undefined> = [];
+        const node = instance.node<{ amount: number }, { seen: number }>({ name: "acting", label: "Acting", icon: "person" });
+        node.onExecute(async ({ userToken }) => { tokens.push(userToken); return { outputs: { seen: tokens.length } }; });
+
+        await instance.fastify.inject({ method: "POST", url: "/nodes/acting", payload: engineRequest(), headers: { "x-herp-user-token": "header.payload.signature" } });
+        await instance.fastify.inject({ method: "POST", url: "/nodes/acting", payload: engineRequest() });
+        expect(tokens).toEqual(["header.payload.signature", undefined]);
     });
 
     it("runs the handler in the job's tenant, so every herp call inside goes there", async () => {

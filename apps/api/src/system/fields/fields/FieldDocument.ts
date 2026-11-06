@@ -1,6 +1,7 @@
 import type { FieldPosition, IFieldWithSubFields, ISchema, IValidationOptions} from "../../schemas/ISchema.js";
 import type { IValues } from "../BaseCollection.js";
 import type { IFieldDocument as IFieldDocumentBase } from 'herp-types';
+import { fieldTypeOf } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import Field from "../Field.js";
@@ -25,6 +26,10 @@ import FieldReference from "./FieldReference.js";
 import FieldReferenceMultiple from "./FieldReferenceMultiple.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 import type { Hid } from "herp-types";
+
+/**
+ * @file The document field type. Its value is a nested object with sub-fields of its own.
+ */
 
 type KeyValue = {[key: string]: string | Hid<"Field">};
 
@@ -86,7 +91,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
     private static _schema: SchemaStarter | null = null;
     static get schema(): SchemaStarter {
         if (!FieldDocument._schema) {
-            FieldDocument._schema = new SchemaStarter("Field__" + FieldDocument.fieldType, FieldDocument.schemaRaw);
+            FieldDocument._schema = new SchemaStarter(fieldTypeOf(FieldDocument.fieldType), FieldDocument.schemaRaw);
         }
         return FieldDocument._schema;
     }

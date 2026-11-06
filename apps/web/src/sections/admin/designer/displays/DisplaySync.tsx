@@ -8,6 +8,11 @@ import { getHid } from '../../../../utils/helper';
 import { normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { extractActionHids } from '../views/viewSidebar/extractActionHids';
 
+/**
+ * @file Pushes the display designer's edits (layout choice, slot assignments,
+ * display settings) as one `display:update` into DesignerSave.
+ */
+
 /** Mirror of FormSync's loaded-form normalizer: collapse depth-1-populated
  *  slot.element values into the wire Block shape (`*Reference` carries a
  *  bare hid string). Without this `isEqual` fails on initial load and emits
@@ -55,7 +60,7 @@ function normalizeLoadedDisplayLayouts(display: IDisplay): IValues['layouts'] {
  *   - `layouts[].layout` → hid string of the chosen layout
  *   - `layouts[].slots[].element` → Block shape (one variant key set)
  * TempHids on the variant's `*Reference` and on widget hids are rewritten
- * by `references.ts` at save time. See notes/STANDALONE_LAYOUT_ELEMENTS.md.
+ * by `references.ts` at save time.
  */
 export function DisplaySync({
     display, displayHid, entityHid, chosenLayoutHid, loadedDisplay,

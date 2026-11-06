@@ -32,6 +32,14 @@ import {
 } from './index.js';
 import type { CloudSocketNoticeCode } from './index.js';
 
+/**
+ * @file Tests of the herp Cloud wire protocol: its readers and guards (request targets, slugs, ids
+ * and keys, bearer parsing, token types), its limits and constants (error statuses, tunnel limits
+ * and timing, socket notices and events), the header allowlists, which never carry cookies, the app
+ * caller or the delegated user token, and the rules of the protocol folder (no tenant names, no
+ * imports from outside, no Node globals).
+ */
+
 describe('cloudRequestTarget', () => {
     it('joins path and query with one question mark', () => {
         assert.equal(cloudRequestTarget({ path: '/api/content/crm/customers' }), '/api/content/crm/customers');
@@ -183,9 +191,9 @@ describe('header allowlists', () => {
         });
     }
 
-    it('carry no cookie, host, caller or timing', () => {
+    it('carry no cookie, host, caller, user token or timing', () => {
         const all: ReadonlyArray<string> = [...CLOUD_REQUEST_HEADERS, ...CLOUD_RESPONSE_HEADERS];
-        for (const header of ['cookie', 'set-cookie', 'host', 'x-herp-caller', 'server-timing', 'x-forwarded-host']) {
+        for (const header of ['cookie', 'set-cookie', 'host', 'x-herp-caller', 'x-herp-user-token', 'server-timing', 'x-forwarded-host']) {
             assert.equal(all.includes(header), false, header);
         }
     });
@@ -359,7 +367,7 @@ describe('CLOUD_SOCKET_EVENTS', () => {
     });
 });
 
-describe('the protocol folder (plan §16)', () => {
+describe('the protocol folder', () => {
     const folder = new URL('.', import.meta.url);
     const sources = readdirSync(folder).filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'));
     const code = (file: string): string => readFileSync(new URL(file, folder), 'utf8')

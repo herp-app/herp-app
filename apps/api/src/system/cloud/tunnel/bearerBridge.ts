@@ -22,7 +22,7 @@ export interface ICloudBridgedAuthorization {
 const SIGNED_HEADERS = '(request-target) host date';
 
 /**
- * The Bearer bridge (plan §8.1): a consumer of the public API sends its herp api key as
+ * The Bearer bridge: a consumer of the public API sends its herp api key as
  * `Authorization: Bearer <keyId>.<secret>`, and the core's api-key plugin (fastify-api-key) expects
  * an HMAC signature. For exactly one injected request this computes that signature with the
  * consumer's secret over the request's target, the tunnel's fixed host and a fresh date.
@@ -35,8 +35,8 @@ const SIGNED_HEADERS = '(request-target) host date';
  * with this process's `Date.now` (±300 s). A date the consumer sent is never used: the signature
  * covers this one, so a replayed envelope expires on the core's terms.
  *
- * Only `Bearer` passes in M1: anything else, a finished `Signature` from a central app included,
- * yields `undefined` and is refused with `bearer-invalid`.
+ * Only `Bearer` passes for now. Anything else yields `undefined` and is refused with
+ * `bearer-invalid`, even a finished `Signature` from a central app.
  */
 export function bridgeCloudBearer(method: CloudMethod, target: string, authorization: string | undefined, now: number = Date.now()): ICloudBridgedAuthorization | undefined {
     const bearer = parseCloudBearer(authorization);

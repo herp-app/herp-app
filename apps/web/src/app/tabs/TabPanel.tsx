@@ -17,9 +17,12 @@ import { menusAtom } from "../../components/menus/MenuContext";
 import { useT } from "../../components/translation/Translation";
 
 /**
- * @file One split panel: its tab bar, the content of every tab (kept mounted, hidden when inactive)
- * with the tab's own data context — action and record of the current entry, not the record a list +
- * detail view shows beside its list — the tab label resolver and the panel's portal target.
+ * @file One tab panel: its tab bar and the content of every open tab. Each tab
+ * gets its own DataContext with the current action and contentId, and a label
+ * resolved from its menu. The contentId is the record of the current entry. It is
+ * not the record that a list and detail view shows beside its list. Inactive tabs
+ * stay mounted but hidden, so their form state survives. The panel is also the
+ * portal target of its sections.
  */
 
 type Props = {
@@ -175,8 +178,7 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
     // source against a `reference` target when `idType === reference.type`,
     // so this leaf inserts cleanly into a contentId reference field. For
     // typed reference targets (e.g. `Content__bundle__entity`) the strict
-    // comparator still rejects — relaxing that is part of the broader
-    // reference-type-guard work (step #4).
+    // comparator still rejects it. Relaxing that is still open.
     const contentIdSchema: ISchema = {
         contentId: {
             _hid: generateTemporaryHid('Field__hid'),

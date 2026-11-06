@@ -1,6 +1,6 @@
 # herp production stack for herp-live.
 #
-# Build & push the image first (see docs/RELEASING.md and RELEASE_RUNBOOK.md), then on the server,
+# Build and push the image first (see docs/RELEASING.md and docs/DEPLOY.md). Then, on the server,
 # next to this file, place config.production.json, a configurations/ folder and a .env, and run:
 #   docker compose -f docker-compose.prod.yml --env-file .env up -d
 #
@@ -29,6 +29,10 @@ services:
       # Cloud Connect's instance key (cloud.keyPath) — persistent, but deliberately NOT in backups:
       # a restored copy must not be able to speak for this instance. Losing it costs a new pairing.
       - herp-keys:/usr/src/app/keys
+      # The secret keyring (secrets.keyPath) — persistent and backed up, but APART from mongo-data:
+      # a database dump together with the keyring opens every stored secret. Losing it makes every
+      # secret unreadable, so keep the recovery kit as well.
+      - herp-secrets:/usr/src/app/secrets
     # To let the core manage app containers and update itself, mount the docker socket here and set
     # containerRuntime.provider: "docker" in config.production.json:
     #   - /var/run/docker.sock:/var/run/docker.sock
@@ -59,5 +63,6 @@ volumes:
   herp-data:
   herp-logs:
   herp-keys:
+  herp-secrets:
   mongo-data:
   meili-data:

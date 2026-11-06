@@ -2,6 +2,8 @@ import type { IValues } from "../fields/BaseCollection.js";
 import { computeFieldChanges } from "./computeFieldChanges.js";
 import type { IFieldChange, VersionAction } from "herp-types";
 
+/** @file Pure transform from a content change into the values of a light-history Version record. */
+
 // VersionAction is shared with the frontend — defined in herp-types.
 // Re-exported so existing in-module imports keep working.
 export type { VersionAction };
@@ -49,9 +51,9 @@ export interface IVersionValues extends IValues {
 
 /**
  * Compute the {@link IFieldChange}[] a version should carry for a given
- * action. Only `update` carries a field-level diff; `create` and `delete` are
- * milestones (the action itself is the information, mirroring the Timeline
- * plan §5.1).
+ * action. Only `update` carries a field-level diff. `create` and `delete` are
+ * milestones. The action itself is the information, and the timeline shows
+ * them as a plain 'created' or 'deleted' entry.
  */
 export function changesForAction(input: IContentChangeInput): IFieldChange[] {
     if (input.action !== "update") return [];

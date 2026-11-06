@@ -3,6 +3,13 @@ import Joi from "joi";
 import { deepOmit } from "../utils/helper.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { ISchema } from "./ISchema.js";
+import { isHidOfType } from "herp-types";
+
+/**
+ * @file Unit tests of SchemaStarter, a schema made from a Joi object. They cover building valid and
+ * invalid data, new and existing hids, protected and forbidden fields, and the schema definition
+ * made from the Joi object with and without meta. IdProvider is mocked, so every new hid is the same.
+ */
 
 // Register mock BEFORE importing dependent modules
 jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
@@ -83,7 +90,7 @@ describe("Schema Starter Tests", () => {
         const values: IValues = {text: "Test Text"};
         schema.forbidField("text");
         const data = schema.build(values);
-        expect(data.values._hid).toMatch(/^BaseCollection\./);
+        expect(isHidOfType(data.values._hid, "BaseCollection")).toBe(true);
         expect(deepOmit(data.values, ["_hid"])).toEqual({});
     });
 
@@ -157,7 +164,7 @@ describe("Schema Starter Tests", () => {
         const values: IValues = {text: "Test Text"};
         schema.forbidField("text");
         const data = schema.build(values);
-        expect(data.values._hid).toMatch(/^BaseCollection\./);
+        expect(isHidOfType(data.values._hid, "BaseCollection")).toBe(true);
         expect(deepOmit(data.values, ["_hid"])).toEqual({});
     });
 

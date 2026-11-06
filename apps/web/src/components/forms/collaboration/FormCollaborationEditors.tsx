@@ -2,12 +2,17 @@ import type { HerpId } from "herp-types";
 import { Chip, Grow } from "@mui/material";
 import React, { memo } from "react";
 import UserAvatar from "../../user/UserAvatar";
-import useFormCollaboration from "../../../utils/socket/useFormCollaboration";
+import useFormCollaboration, { withoutSecretValues } from "../../../utils/socket/useFormCollaboration";
 import { useFormAllFields, useFormInitialValues } from "../formContext/FormContext";
 import { useAtomValue } from "jotai";
 import { showOnlyHumanUsersAtom } from "../../../app/AppContext";
 import { isHumanUser } from "../../../utils/userTypes";
 import { getHid } from "../../../utils/helper";
+
+/**
+ * @file The avatars of the users editing the same form, and the hook that joins the form to its
+ * collaboration room, seeded without typed secret values.
+ */
 
 type Props = {
     collaborationId: string;
@@ -25,7 +30,7 @@ export default memo(function FormCollaborationEditors (props: Props) {
         collaborationId,
         initialContent: JSON.parse(JSON.stringify({
             initialContent: initialValues,
-            renderedFields,
+            renderedFields: withoutSecretValues(renderedFields),
             collaborators: [],
         })),
     });

@@ -8,6 +8,11 @@ import { getHid } from '../../../../utils/helper';
 import { normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { extractActionHids } from '../views/viewSidebar/extractActionHids';
 
+/**
+ * @file Pushes the form designer's edits (layout choice, slot assignments,
+ * form settings) as one `form:update` into DesignerSave.
+ */
+
 /** Coerce a loaded form's `layouts` (populated by the backend to depth 1 —
  *  `layout` is an embedded ILayout object, `slots[].element` / `.widget` may
  *  also be populated) into the same Block-shape wire form `expectedFormData`
@@ -70,7 +75,6 @@ function normalizeLoadedFormLayouts(form: IForm): IValues['layouts'] {
  *   - `layouts[].layout` → hid string of the chosen layout
  *   - `layouts[].slots[].element` → Block-shape (one variant key set;
  *     `field.fieldReference` / `embeddedLayout.embeddedReference` / …).
- *     See notes/STANDALONE_LAYOUT_ELEMENTS.md for the design.
  * TempHids are rewritten to real hids by `references.ts` at save time.
  */
 export function FormSync({

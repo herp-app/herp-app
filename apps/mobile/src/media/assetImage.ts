@@ -1,3 +1,5 @@
+import { isHid } from "herp-types/mobile";
+
 /**
  * @file Asset images (tenant logo, user avatar) loaded from `<apiBase>/assets/<hid>/preview` with a
  * Bearer header. Pure module: the value-shape helpers and the load state machine that
@@ -8,16 +10,14 @@
  * are accepted. A multiple field (`items: asset`) yields its first asset.
  */
 
-/** `<Type>.<24 hex>`: the only shape that goes into a URL path. */
-const HID_PATTERN = /^[A-Za-z][A-Za-z0-9_]*\.[0-9a-f]{24}$/;
-
 const MAX_NESTING = 4;
 
+/** Only a string of the hid shape (`<Type>.<24 hex>`, see `isHid`) goes into a URL path. */
 function hidOf(value: unknown, depth: number): string | undefined {
     if (depth > MAX_NESTING || value === null || value === undefined) return undefined;
     if (typeof value === "string") {
         const trimmed = value.trim();
-        return HID_PATTERN.test(trimmed) ? trimmed : undefined;
+        return isHid(trimmed) ? trimmed : undefined;
     }
     if (Array.isArray(value)) {
         for (const item of value) {

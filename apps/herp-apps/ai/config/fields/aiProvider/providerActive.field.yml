@@ -1,0 +1,9 @@
+_hid: Field__boolean.6ae1ccbcf44f0f71a75cb880
+type: field
+fieldType: boolean
+bundle: Bundle.6ae1ccbaa552fc128ece65c6
+name: providerActive
+label: Active
+optional: false
+defaultValue: true
+description: An inactive provider answers no node
