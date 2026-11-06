@@ -7,7 +7,7 @@ import ConfigurationService from "../configurations/ConfigurationService.js";
 import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { Query } from "mingo";
-import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import { buildQueryParameters, matchesFreeText } from "../utils/query/QueryUtils.js";
 import SchemaService from "../schemas/SchemaService.js";
 import type { Hid } from "herp-types";
 import Filter from "../filters/Filter.js";
@@ -199,7 +199,7 @@ class BundleService {
      * @return {*}  {Array<Bundle>}
      * @memberof BundleService
      */
-    getBundles(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter,  }): IListResponse<Bundle> {
+    getBundles(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; q?: string; }): IListResponse<Bundle> {
         if (args) {        
             const queryParams = buildQueryParameters({
                 limit: args.limit,
@@ -210,9 +210,10 @@ class BundleService {
 
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.cloneValues() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            let cursor = query.find<Bundle>(this.bundles);
+            const bundles = this.bundles.filter(b => matchesFreeText(b, args.q));
+            let cursor = query.find<Bundle>(bundles);
 
-            const count = query.find(this.bundles).count();
+            const count = query.find(bundles).count();
             
             cursor.sort(queryParams.sort)
             .skip(queryParams.skip)

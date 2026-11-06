@@ -61,7 +61,7 @@ async function signedBy(request: FastifyRequest): Promise<User | undefined> {
 }
 
 export function routeApps(fastify: FastifyInstance) {
-    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
+    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string, q: string }}>({
         method: 'GET',
         url: '/api/apps',
         schema: {
@@ -80,6 +80,7 @@ export function routeApps(fastify: FastifyInstance) {
                     skip: { type: "number" },
                     sort: { type: "string" },
                     filter: { type: "string" },
+                    q: { type: "string" },
                 },
                 additionalProperties: false
             },
@@ -90,6 +91,7 @@ export function routeApps(fastify: FastifyInstance) {
                 skip: request.query.skip,
                 sort: request.query.sort,
                 filter: request.query.filter,
+                q: request.query.q,
             });
             const apps = await AppResolver.getInstance().getApps({
                 user: request.User,

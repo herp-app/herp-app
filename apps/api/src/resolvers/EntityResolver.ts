@@ -95,8 +95,9 @@ class EntityResolver {
         sort?: IListSort;
         populate?: string | string[],
         populateLevel?: number; 
+        q?: string;
     }): Promise<IListResponse<Partial<IEntityPopulated>>> {
-        const { user, limit, skip, sort, populate, populateLevel } = args;
+        const { user, limit, skip, sort, populate, populateLevel, q } = args;
 
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
@@ -113,7 +114,7 @@ class EntityResolver {
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
-        const entities = EntityService.getInstance().getEntities({filter, limit, skip, sort});
+        const entities = EntityService.getInstance().getEntities({filter, limit, skip, sort, q});
         // An entity config IS the field structure — gate the list on a content right
         // (read, create or update) on the entity itself, so a user only sees entities
         // they may work with.

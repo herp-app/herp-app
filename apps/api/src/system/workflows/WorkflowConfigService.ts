@@ -17,6 +17,7 @@ import TriggerStateStore from "./engine/TriggerStateStore.js";
 import NodeTypeService from "./engine/NodeTypeService.js";
 import ConfigTypeRegistry from "../configTypes/ConfigTypeRegistry.js";
 import { consoleError } from "../utils/helper.js";
+import { matchesFreeText } from "../utils/query/QueryUtils.js";
 
 /**
  * @file The workflow registry (`*.workflow.yml`): boots and reloads the documents, answers them by
@@ -243,11 +244,11 @@ class WorkflowConfigService {
         return this._workflows.find(w => w.name === name && w.bundle.toString() === bundleHid);
     }
 
-    public getWorkflows(args?: { filter?: Filter }): IListResponse<Workflow> {
-        if (args?.filter) {
-            const filter = args.filter.cloneValues();
-            const query = new Query(filter.fields ?? {});
-            const docs = this._workflows.map(w => w.values);
+    public getWorkflows(args?: { filter?: Filter; q?: string }): IListResponse<Workflow> {
+        if (args?.filter || args?.q) {
+            const filter = args.filter?.cloneValues();
+            const query = new Query(filter?.fields ?? {});
+            const docs = this._workflows.map(w => w.values).filter(w => matchesFreeText(w, args.q));
             const byHid = new Map<string, Workflow>();
             for (const w of this._workflows) byHid.set(w._hid.toString(), w);
             const matched = query.find<IWorkflow>(docs).all() as IWorkflow[];

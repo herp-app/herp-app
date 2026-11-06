@@ -9,7 +9,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import _ from 'lodash';
 import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import ValidationError from "../schemas/ValidationError.js";
-import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import { buildQueryParameters, matchesFreeText } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 import SchemaService from "../schemas/SchemaService.js";
 import Filter from "../filters/Filter.js";
@@ -17,6 +17,11 @@ import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { buildFieldMigrationOps } from "../migrations/buildFieldMigrationOps.js";
 import { ENTITY_KEYS } from "../migrations/configOperations/entityOperations.js";
+
+/**
+ * @file Holds the entity configurations in memory: load, list (with filter and
+ * free-text `q`), create, update and delete them through the MigrationService.
+ */
 
 
 /**
@@ -347,6 +352,7 @@ class EntityService {
         skip?: number; 
         sort?: IListSort; 
         filter?: Filter; 
+        q?: string;
      }): IListResponse<Entity> {
         if (args) {        
             const queryParams = buildQueryParameters({
@@ -357,7 +363,8 @@ class EntityService {
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.cloneValues() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            const entitiesRaw = this.entities.map(e => e.cloneValues()); // To get filter work we need extracted raw values
+            const entitiesRaw = this.entities.map(e => e.cloneValues()) // To get filter work we need extracted raw values
+                .filter(e => matchesFreeText(e, args.q));
             let cursor = query.find<IEntity>(entitiesRaw);
 
             const count = query.find(entitiesRaw).count();

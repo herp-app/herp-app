@@ -93,8 +93,9 @@ class BundleResolver {
         limit?: number; 
         skip?: number; 
         sort?: IListSort;
+        q?: string;
     }): Promise<IListResponse<Partial<IBundle>>> {
-        const { user, limit, skip, sort } = args;
+        const { user, limit, skip, sort, q } = args;
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
         
@@ -110,7 +111,7 @@ class BundleResolver {
         const bundleFilterSchema = FilterService.getInstance().getFilterSchema(new BundleSchema());
         const filter = bundleFilterSchema.build(filterMask);
 
-        const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter});
+        const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter, q});
 
         return {
             data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(bundles.data), bundles.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),

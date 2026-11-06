@@ -82,8 +82,9 @@ class AssetTypeResolver {
         limit?: number;
         skip?: number;
         sort?: IListSort;
+        q?: string;
     }): Promise<IListResponse<Partial<IAssetType>>> {
-        const { user, limit, skip, sort } = args;
+        const { user, limit, skip, sort, q } = args;
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
@@ -99,7 +100,7 @@ class AssetTypeResolver {
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
-        const assetTypes = AssetTypeService.getInstance().getAssetTypes({ skip, limit, sort, filter });
+        const assetTypes = AssetTypeService.getInstance().getAssetTypes({ skip, limit, sort, filter, q });
         const raw = assetTypes.data.map((assetType) => assetType.cloneValues());
 
         return {

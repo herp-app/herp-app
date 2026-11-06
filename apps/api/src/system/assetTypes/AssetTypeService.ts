@@ -9,7 +9,7 @@ import { rebuildRegistry, setConfiguration } from "../configurations/Configurati
 import MigrationService from "../migrations/MigrationService.js";
 import type { IMigrationOperationParams } from "herp-types";
 import BundleService from "../bundles/BundleService.js";
-import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import { buildQueryParameters, matchesFreeText } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
 
@@ -189,7 +189,7 @@ class AssetTypeService {
     }
 
 
-    getAssetTypes(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; }): IListResponse<AssetType> {
+    getAssetTypes(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; q?: string; }): IListResponse<AssetType> {
         if (args) {
             const queryParams = buildQueryParameters({
                 limit: args.limit,
@@ -202,7 +202,8 @@ class AssetTypeService {
 
             // Query against raw values so $eq compares against strings (same
             // pattern as DashboardService.getDashboards).
-            const assetTypesRaw = this._assetTypes.map((a) => a.cloneValues()) as IAssetType[];
+            const assetTypesRaw = (this._assetTypes.map((a) => a.cloneValues()) as IAssetType[])
+                .filter((a) => matchesFreeText(a, args.q));
             const cursor = query.find<IAssetType>(assetTypesRaw);
             const count = query.find(assetTypesRaw).count();
 

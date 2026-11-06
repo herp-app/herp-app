@@ -144,12 +144,12 @@ class WorkflowResolver {
         PermissionService.getInstance().checkPermission(permission, roles);
     }
 
-    public async getWorkflows(user: User, filter?: IFilter<IWorkflow>): Promise<IListResponse<IWorkflow>> {
+    public async getWorkflows(user: User, filter?: IFilter<IWorkflow>, q?: string): Promise<IListResponse<IWorkflow>> {
         await this._checkConfig(user, "read");
         const built = filter
             ? FilterService.getInstance().getFilterSchema(new WorkflowSchema()).build(filter)
             : undefined;
-        const data = WorkflowConfigService.getInstance().getWorkflows({ filter: built }).data.map(w => w.cloneValues());
+        const data = WorkflowConfigService.getInstance().getWorkflows({ filter: built, q }).data.map(w => w.cloneValues());
         return { data, length: data.length };
     }
 

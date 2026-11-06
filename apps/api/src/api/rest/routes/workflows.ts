@@ -27,7 +27,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
     /** The `source` enum of the trigger routes: every external trigger source. */
     const triggerSources = Object.keys(EXTERNAL_TRIGGER_NODE_TYPES);
 
-    fastify.route<{ Querystring: { filter?: string } }>({
+    fastify.route<{ Querystring: { filter?: string; q?: string } }>({
         method: "GET",
         url: "/api/workflows",
         schema: {
@@ -37,13 +37,13 @@ export function routeWorkflows(fastify: FastifyInstance) {
             security: [{ "Authorization": [] }],
             querystring: {
                 type: "object",
-                properties: { filter: { type: "string" } },
+                properties: { filter: { type: "string" }, q: { type: "string" } },
                 additionalProperties: false,
             },
         },
         handler: async function (request, reply) {
             const filter = request.query.filter ? JSON.parse(request.query.filter) : undefined;
-            const data = await WorkflowResolver.getInstance().getWorkflows(request.User, filter);
+            const data = await WorkflowResolver.getInstance().getWorkflows(request.User, filter, request.query.q?.trim() || undefined);
             reply.status(200).send(data);
         },
     });

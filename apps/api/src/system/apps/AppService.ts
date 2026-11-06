@@ -28,7 +28,7 @@ import { AppInstallSchema } from './model/AppInstallSchema.js';
 import UserService from '../user/UserService.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
 import { consoleError, consoleLog, consoleWarn } from '../utils/helper.js';
-import { buildQueryParameters } from '../utils/query/QueryUtils.js';
+import { buildQueryParameters, matchesFreeText } from '../utils/query/QueryUtils.js';
 import { Query } from 'mingo';
 import Filter from '../filters/Filter.js';
 import ContentService from '../content/ContentService.js';
@@ -428,7 +428,7 @@ class AppService {
      * @return {*}  {Array<App>}
      * @memberof AppService
      */
-    public getApps(args?: { limit?: number; skip?: number; sort?: IListSort; filter: Filter; }): IListResponse<App> {
+    public getApps(args?: { limit?: number; skip?: number; sort?: IListSort; filter: Filter; q?: string; }): IListResponse<App> {
         if (args) {
             const queryParams = buildQueryParameters({
                 limit: args.limit,
@@ -440,7 +440,7 @@ class AppService {
             const query = new Query(filter.fields);
             // _values now holds primitive hid strings — mingo's `$eq`
             // matches directly, no JSON roundtrip needed.
-            const docs = this._apps.map(e => e.values);
+            const docs = this._apps.map(e => e.values).filter(e => matchesFreeText(e, args.q));
             const count = query.find(docs).count();
 
             const byHid = new Map<string, App>();

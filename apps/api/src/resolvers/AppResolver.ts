@@ -112,8 +112,9 @@ class AppResolver {
         limit?: number; 
         skip?: number; 
         sort?: IListSort;
+        q?: string;
     }): Promise<IListResponse<Partial<IApp>>> {
-        const { user, limit, skip, sort } = args;
+        const { user, limit, skip, sort, q } = args;
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
@@ -129,7 +130,7 @@ class AppResolver {
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
-        const apps = AppService.getInstance().getApps({ filter, limit, sort, skip });
+        const apps = AppService.getInstance().getApps({ filter, limit, sort, skip, q });
 
         return {
             data: await LabelService.getInstance().attachAll(permissionReadChecker.applyPermissionOnContents(apps.data), apps.data, (values) => permissionReadChecker.applyPermissionOnContent(values)),
