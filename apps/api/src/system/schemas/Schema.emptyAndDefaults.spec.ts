@@ -12,7 +12,8 @@ import ValidationError from "./ValidationError.js";
 /**
  * @file Spec of how a build treats empty and absent values: a `null` empties a field on an update
  * and, for records (nullEmpties), on a create; a build without defaults leaves an absent key absent
- * but still generates a hid.
+ * but still generates a hid. An empty keyValue counts as no value, so a null on a required keyValue
+ * is refused like a null on a required string, and an optional one still empties.
  */
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -117,5 +118,67 @@ describe("a build without defaults", () => {
         const created = recordSchema().build({ required: "r" });
 
         expect(created.values).toMatchObject({ withDefault: "DEF", flag: true });
+    });
+});
+
+describe("an empty keyValue counts as no value", () => {
+
+    const mapField = (name: string, optional: boolean): FieldKeyValue => new FieldKeyValue({
+        type: "field", name, bundle: BUNDLE, fieldType: "keyValue", label: name, optional,
+        items: { type: "field", name: "value", bundle: BUNDLE, fieldType: "string", label: "Value", optional: true },
+    } as unknown as ConstructorParameters<typeof FieldKeyValue>[0]);
+
+    function mapSchema(): Schema {
+        return new Schema("BaseCollection")
+            .setField("required", new FieldString({ type: "field", name: "required", bundle: BUNDLE, fieldType: "string", label: "Required" }))
+            .setField("kvReq", mapField("kvReq", false))
+            .setField("kvOpt", mapField("kvOpt", true));
+    }
+
+    const STORED_MAPS: IValues = {
+        _hid: "BaseCollection.60225da27a5b7d4bff0bf776",
+        required: "kept",
+        kvReq: { a: "1" },
+        kvOpt: { b: "2" },
+    };
+
+    /** The update, then the strict re-validation without defaults, as ContentService.update runs it. */
+    const updateAndRevalidate = (schema: Schema, data: IValues): IValues => {
+        const update = schema.build(data, STORED_MAPS, { nullEmpties: true });
+        return schema.build(update.values, undefined, { nullEmpties: true, applyDefaults: false }).values;
+    };
+
+    const validationError = (run: () => unknown): ValidationError => {
+        try {
+            run();
+        } catch (e) {
+            if (e instanceof ValidationError) return e;
+            throw e;
+        }
+        throw new Error("the build did not fail");
+    };
+
+    it("refuses a null on a required keyValue in the re-validation of the update, like a required string", () => {
+        const schema = mapSchema();
+
+        const mapError = validationError(() => updateAndRevalidate(schema, { kvReq: null }));
+        const stringError = validationError(() => updateAndRevalidate(schema, { required: null }));
+
+        expect(mapError.errorText).toBe("This field is required");
+        expect(mapError.path).toEqual(["kvReq"]);
+        expect(mapError.errorText).toBe(stringError.errorText);
+    });
+
+    it("refuses a create of a required keyValue with only null entries", () => {
+        const error = validationError(() => mapSchema().build({ required: "r", kvReq: { k: null } }, undefined, { nullEmpties: true }));
+
+        expect(error.path).toEqual(["kvReq"]);
+    });
+
+    it("still empties an optional keyValue with a null", () => {
+        const revalidated = updateAndRevalidate(mapSchema(), { kvOpt: null });
+
+        expect(revalidated.kvOpt ?? {}).toEqual({});
+        expect(revalidated.kvReq).toEqual({ a: "1" });
     });
 });

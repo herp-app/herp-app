@@ -25,7 +25,8 @@ import { releaseCounterDraws } from "../counters/counterDraws.js";
  * A `null` in the data of an update means "empty": the key is left out, for every field type. For
  * records (`nullEmpties`) a create reads it the same way, and no default fills it. An absent key
  * means "not given". With `applyDefaults: false` an absent key also stays absent (see
- * ISchemaValidationOptions).
+ * ISchemaValidationOptions). A required field without a value is refused there too. Each field
+ * says what counts as no value (Field.isEmptyValue), so an empty keyValue counts as well.
  */
 
 /**
@@ -319,7 +320,9 @@ export default class Schema extends SchemaBase {
 
             for (const [fieldName, field] of Object.entries(this._fields)) {
                 const hasIncomingValue = !!data && Object.prototype.hasOwnProperty.call(data, fieldName);
-                const valueBefore = dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined;
+                // Not `dataBeforeUpdate.hasOwnProperty(...)`: a stored entry can be named
+                // "hasOwnProperty" (dynamic document values), and then that call fails.
+                const valueBefore = dataBeforeUpdate && Object.prototype.hasOwnProperty.call(dataBeforeUpdate, fieldName) ? dataBeforeUpdate[fieldName] : undefined;
 
                 // A null empties the field. A protected or forbidden field keeps its stored value
                 // on an update, which its own validate decides. A create refuses it for a required
@@ -353,7 +356,9 @@ export default class Schema extends SchemaBase {
                     valueBefore,
                 );
 
-                if (withoutDefault && val === undefined && validationMode === ValidationMode.create && field.optional !== true && !field.forbidden) {
+                // The field says what counts as no value: an empty keyValue is `{}`, not undefined.
+                // So an update that emptied a required keyValue is refused here, like a string.
+                if (withoutDefault && field.isEmptyValue(val) && validationMode === ValidationMode.create && field.optional !== true && !field.forbidden) {
                     throw new ValidationError({ path: field.path, message: "This field is required" });
                 }
 

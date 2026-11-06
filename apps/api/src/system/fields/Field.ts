@@ -12,7 +12,8 @@ import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "./systemF
 /**
  * @file The abstract base of every field type: the configuration all fields share (bundle, name,
  * label, optional/protected/forbidden/sensitive, default widgets, unique/index, expressions), its Joi
- * schema, and the field's path inside its schema.
+ * schema, and the field's path inside its schema. A field also says which validated value counts as
+ * no value (`isEmptyValue`), so the required check of a build works for every field type.
  */
 
 export interface IField<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
@@ -155,6 +156,15 @@ export default abstract class Field extends BaseCollection {
      */
     public get generatesValue(): boolean {
         return false;
+    }
+
+    /**
+     * Whether a validated value counts as no value. The required check of a build reads it. Most
+     * fields have no value when it is undefined. A field type that gives back an empty value of its
+     * own (a keyValue gives `{}`) says so here.
+     */
+    public isEmptyValue(value: unknown): boolean {
+        return value === undefined;
     }
 
     public get protected() {

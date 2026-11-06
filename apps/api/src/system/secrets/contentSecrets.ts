@@ -2,9 +2,13 @@ import _ from 'lodash';
 import { isSecretOperation } from 'herp-types';
 import type { SecretOperation } from 'herp-types';
 import type { IValues } from '../fields/BaseCollection.js';
+import type { IField } from '../fields/Field.js';
 import type { FieldPath } from '../schemas/ISchema.js';
 import type SchemaBase from '../schemas/SchemaBase.js';
+import FieldService from '../fields/FieldService.js';
+import { isFieldDefinition } from '../fields/storedReferences.js';
 import { eachFieldDeep } from '../schemas/SchemaUtils.js';
+import { isWalkable } from '../utils/valuePaths.js';
 import ValidationError, { ValidationErrorType } from '../schemas/ValidationError.js';
 import { SecretStoreError } from './ISecretStore.js';
 import SecretService from './SecretService.js';
@@ -13,13 +17,20 @@ import SecretService from './SecretService.js';
  * @file The `secret` fields of content records: which fields a schema has, the operations a write
  * sends for them, carrying them out after the record is written, and the status a read shows. A
  * secret's owner is its record's hid, its path the field names down to it. Secret fields in lists
- * are refused for now, because list items get new ids on every read (FieldMultiple).
+ * are refused for now, because list items get new ids on every read (FieldMultiple). This also
+ * holds for a list or a keyValue whose items are secrets themselves (a keyValue of secrets, a list
+ * of secrets, a keyValue of lists of secrets). Items given as the hid of a registered field count
+ * too, also when the field behind the hid is a document that holds a secret. An operation there
+ * answers 400, so it is never dropped without a word.
  */
 
 export interface ISecretField {
     path: FieldPath;
     optional: boolean;
-    /** The field is part of a list item (multiple, keyValue): not supported yet. */
+    /**
+     * The field is part of a list item (multiple, keyValue), or it is the items field of a list or a
+     * keyValue. Then `path` is the path of the list or the keyValue. Not supported yet.
+     */
     inList: boolean;
 }
 
@@ -31,7 +42,7 @@ export interface ISecretOperationAt {
 /** Per schema instance, so a configuration reload is picked up by itself. */
 const secretFieldCache = new WeakMap<SchemaBase, ReadonlyArray<ISecretField>>();
 
-/** The secret fields of a schema, nested documents included. */
+/** The secret fields of a schema, nested documents included, and the items fields that are a secret. */
 export function secretFields(schema: SchemaBase): ReadonlyArray<ISecretField> {
     const cached = secretFieldCache.get(schema);
     if (cached) {
@@ -42,9 +53,61 @@ export function secretFields(schema: SchemaBase): ReadonlyArray<ISecretField> {
         if (field.fieldType === 'secret') {
             fields.push({ path, optional: field.optional === true, inList: schemaPath.includes('items') });
         }
+        const itemsSecret = secretOfItems(field);
+        if (itemsSecret) {
+            fields.push({ path, optional: itemsSecret.optional === true, inList: true });
+        }
     });
     secretFieldCache.set(schema, fields);
     return fields;
+}
+
+/**
+ * The secret under a field's items, if there is one. eachFieldDeep never hands an items field to its
+ * adjuster (only the fields of an inline items document), so a keyValue of secrets or a list of
+ * secrets is only found here. The chain goes down from a list or a keyValue to its items, and again
+ * while the items are a list or a keyValue too. eachFieldDeep also does not follow items given as a
+ * hid, as yml gives the items of a keyValue. Such a field is looked up in the FieldService and
+ * searched as a whole, with its fields and its items. `seen` holds the hids already looked up, so a
+ * loop of hids ends.
+ */
+function secretOfItems(field: IField, seen: Set<string> = new Set()): IField | undefined {
+    const items = field.items;
+    if (isFieldDefinition(items)) {
+        // eachFieldDeep walks the fields of an inline items document itself. Only the items go on here.
+        return items.fieldType === 'secret' ? items : secretOfItems(items, seen);
+    }
+    return secretInside(definitionOf(items, seen), seen);
+}
+
+/** The secret a field is, or the first one it holds in its fields or its items, at any depth. */
+function secretInside(field: IField | undefined, seen: Set<string>): IField | undefined {
+    if (!field) {
+        return undefined;
+    }
+    if (field.fieldType === 'secret') {
+        return field;
+    }
+    const children = isWalkable(field.fields) ? Object.values(field.fields) : [];
+    for (const child of [...children, field.items]) {
+        const found = secretInside(definitionOf(child, seen), seen);
+        if (found) {
+            return found;
+        }
+    }
+    return undefined;
+}
+
+/** A field definition, inline or given as the hid of a registered field. A hid in `seen` gives undefined. */
+function definitionOf(value: unknown, seen: Set<string>): IField | undefined {
+    if (isFieldDefinition(value)) {
+        return value;
+    }
+    if (typeof value !== 'string' || seen.has(value)) {
+        return undefined;
+    }
+    seen.add(value);
+    return FieldService.getInstance().getFieldById(value)?.getDefinition();
 }
 
 /** Whether `path` names a secret field of the schema that can hold a value. */
@@ -55,7 +118,8 @@ export function isSecretFieldPath(schema: SchemaBase, path: ReadonlyArray<string
 /**
  * The operations a write payload sends for the schema's secret fields. A field that is absent or
  * sends the status it read keeps its value. An operation anywhere else, a list item included, is
- * refused. Payloads of schemas without secret fields are not walked.
+ * refused. This is also true for an entry of a keyValue of secrets or an item of a list of secrets.
+ * Payloads of schemas without any secret field (also none in a list) are not walked.
  */
 export function collectSecretOperations(schema: SchemaBase, payload: IValues): Array<ISecretOperationAt> {
     const fields = secretFields(schema);

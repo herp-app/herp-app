@@ -8,6 +8,8 @@ import { isHidOfType } from "herp-types";
 /**
  * @file Unit tests of Schema. They cover adding and loading fields, building valid and invalid data,
  * unknown fields in normal and strict mode, and defaults that still hold an unresolved expression.
+ * They also check that the value of a sensitive field stays out of validation errors, and that an
+ * update works when the stored values have a key named "hasOwnProperty".
  * IdProvider is mocked, so every new hid is the same.
  */
 
@@ -30,11 +32,6 @@ const { default: FieldBoolean } = await import("../fields/fields/FieldBoolean.js
 const { default: FieldString } = await import("../fields/fields/FieldString.js");
 const { default: Schema } = await import("./Schema.js");
 const { default: ValidationError } = await import("./ValidationError.js");
-
-/**
- * @file Tests for Schema: adding and loading fields, building values, dropping unresolved
- * expression defaults and keeping the value of a sensitive field out of validation errors.
- */
 
 
 describe("Schema Tests", () => {
@@ -179,6 +176,29 @@ describe("Schema Tests", () => {
 
             expect(collection.values.plain).toBe("fallback");
             expect(collection.values.sent).toBe("{{context(currentTenant:/currentTenant)}}");
+        });
+    });
+
+
+    describe("values with a key named like an Object.prototype member", () => {
+
+        const stringField = (name: string): IFieldString => ({
+            type: "field",
+            name,
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            label: name,
+            optional: true,
+        });
+
+        it("updates a record whose stored values have an own key hasOwnProperty", async () => {
+            // A dynamic document builds its values with a schema like this one, one field per entry.
+            const schema = new Schema("BaseCollection").load({ hasOwnProperty: stringField("hasOwnProperty"), title: stringField("title") });
+
+            const updated = schema.build({ title: "new" }, { hasOwnProperty: "stored", title: "old" });
+
+            expect(updated.values.title).toBe("new");
+            expect(Object.getOwnPropertyDescriptor(updated.values, "hasOwnProperty")?.value).toBe("stored");
         });
     });
 

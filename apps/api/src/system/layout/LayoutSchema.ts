@@ -17,7 +17,8 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 
 /**
  * @file The schema of a layout configuration. Its build passes the validation options on (e.g. a build
- * without defaults for a configuration's save-back).
+ * without defaults for a configuration's save-back). An update takes the sent elements and tabs as
+ * they are, so a deleted or moved slot never leaves its settings on its neighbour.
  */
 
 const B = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -76,6 +77,10 @@ function leafElementsField(): IFieldMultiple {
     return {
         _hid: new HerpId("Field__Multiple").toString(),
         type: "field", fieldType: "multiple", bundle: B, name: "elements", label: "Elements",
+        // The designer sends the whole list. Pairing items by index would give a slot the settings
+        // (align, gap, layout) of the slot that was at its place before a delete or a move. Layout
+        // items hold nothing a client cannot see, so the sent list wins as it is.
+        options: { updateItems: "replace" },
         items: {
             type: "field", fieldType: "block", bundle: B, name: "element", label: "Element",
             fields: {
@@ -142,6 +147,8 @@ function tabsBlockSchema(): IFieldDocument {
                     tabs: {
                         _hid: new HerpId("Field__Multiple").toString(),
                         type: "field", fieldType: "multiple", bundle: B, name: "tabs", label: "Tabs",
+                        // The sent tabs win as they are, for the same reason as the elements.
+                        options: { updateItems: "replace" },
                         items: {
                             type: "field", fieldType: "document", bundle: B, name: "tab", label: "Tab",
                             fields: {

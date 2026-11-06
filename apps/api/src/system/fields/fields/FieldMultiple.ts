@@ -6,7 +6,6 @@ import type { FieldPosition, IFieldWithSubFields, IValidationOptions } from "../
 import Schema from "../../schemas/Schema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
-import _ from "lodash";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
 import type { IFieldMultiple as IFieldMultipleBase, IFieldOptions, Hid } from "herp-types";
@@ -17,8 +16,18 @@ import { ITEM_HID_TYPE, itemHidOf } from "herp-types/utils";
 
 /**
  * @file The multiple field type. Its value is a list of items of one field. The items have a
- * sub-schema of their own, named `Field__multiple__items`.
+ * sub-schema of their own, named `Field__multiple__items`. Empty items (null, undefined and "") are
+ * dropped, so a list keeps its 0 and false items. A validation error of the list carries no value,
+ * because the items can be sensitive.
  */
+
+/**
+ * The items without the empty ones: null, undefined and "". The web adds a new list row as "", so
+ * a row the user left empty is not stored. Not `_.compact`: it also drops 0 and false.
+ */
+function withoutEmptyItems(items: Array<unknown>): Array<unknown> {
+    return items.filter((item) => item !== null && item !== undefined && item !== "");
+}
 
 export interface IFieldMultipleOptions extends IFieldOptions {
     min?: number;
@@ -210,10 +219,11 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
         // validation
         const joiValidation = joi.validate(value);
         if (joiValidation.error) {
+            // No value in the error: its message goes to the client and to the system log, and the
+            // items can be sensitive (a list of tokens). FieldKeyValue does the same.
             throw new ValidationError({
                 path: this._path, 
                 message: "Field: " + joiValidation.error.details[0].message,
-                value,
             });
         }
         let validValues = joiValidation.value;
@@ -282,9 +292,9 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
         // absent value (`value === undefined`) is already handled earlier, so
         // reaching here with an array means it was sent on purpose.
         if (validationMode === ValidationMode.update && Array.isArray(value)) {
-            return _.compact(validValues);
+            return withoutEmptyItems(validValues);
         }
-        return validValues && validValues.length > 0 ? _.compact(validValues) : undefined; // removes all null, undefined elements of the array
+        return validValues && validValues.length > 0 ? withoutEmptyItems(validValues) : undefined; // removes all null, undefined elements of the array
     }
 
 

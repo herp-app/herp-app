@@ -8,6 +8,12 @@ import ValidationError from "./ValidationError.js";
 import { isLabelTemplate, LABEL_FIELD_TEMPLATE } from "../labels/referenceLabelTemplate.js";
 
 /**
+ * @file The base class of Schema and SchemaStarter: the fields of a schema, its path, protections
+ * and a plain build that hands each field its own value and its stored value. A value is found by
+ * an own key only, so data with a key named "hasOwnProperty" builds like any other data.
+ */
+
+/**
  *The general schema behavior and base class for the other two schema classes
  *
  * @export
@@ -110,13 +116,14 @@ export default abstract class SchemaBase {
         
         let output: IValues = {};
 
-        // validate fields by schema
+        // validate fields by schema. Own keys are checked with Object.prototype.hasOwnProperty.call,
+        // because the data can hold a key named "hasOwnProperty" itself.
         for (const [fieldName, field] of Object.entries(this._fields)) {
             try {
                 const val =  field.validate(
                     {...options, validationMode},
-                    data && data.hasOwnProperty(fieldName) ? data[fieldName]  : undefined, 
-                    dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined,
+                    data && Object.prototype.hasOwnProperty.call(data, fieldName) ? data[fieldName]  : undefined, 
+                    dataBeforeUpdate && Object.prototype.hasOwnProperty.call(dataBeforeUpdate, fieldName) ? dataBeforeUpdate[fieldName] : undefined,
                 );
                 if (val !== undefined) {
                     output[fieldName] = val;
