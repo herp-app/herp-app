@@ -1,22 +1,9 @@
 /**
- * @file Styles of the gallery tiles (Tile.tsx): titled groups, an auto-filling grid (`data-width`
- * regular / narrow) and the captioned tile itself. Token-only like the kit, but unlayered: the
- * gallery is a consumer of herp-ui, like apps/web, whose CSS Modules stay outside the kit's layers.
+ * @file Styles of the gallery tiles (Tile.tsx): the auto-filling grid (`data-width` regular / narrow)
+ * and the tile frame; texts and inner layout come from herp-ui's Text and Stack. Token-only like the
+ * kit, but unlayered: the gallery is a consumer of herp-ui, like apps/web, whose CSS Modules stay
+ * outside the kit's layers.
  */
-.group {
-    display: flex;
-    flex-direction: column;
-    gap: var(--herp-space-1-5);
-}
-
-.groupTitle {
-    margin: 0;
-    font-size: var(--herp-text-body-strong-size);
-    line-height: var(--herp-text-body-strong-line-height);
-    font-weight: var(--herp-text-body-strong-weight);
-    letter-spacing: var(--herp-text-body-strong-letter-spacing);
-    color: var(--herp-color-text);
-}
 
 /* Minimum tile widths are layout sizes, not spacing: a form field per tile, or one icon. */
 .grid {
@@ -41,25 +28,6 @@
     border-radius: var(--herp-radius-sm);
 }
 
-.caption,
-.note {
-    margin: 0;
-    font-size: var(--herp-text-caption-size);
-    line-height: var(--herp-text-caption-line-height);
-    font-weight: var(--herp-text-caption-weight);
-    letter-spacing: var(--herp-text-caption-letter-spacing);
-    color: var(--herp-color-text-muted);
-}
-
 .note {
     overflow-wrap: anywhere;
-}
-
-/* A flex row, so several small things (icons) line up; a full-width field takes its own line. */
-.body {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--herp-space-1);
-    min-width: 0;
 }

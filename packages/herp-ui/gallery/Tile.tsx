@@ -1,10 +1,12 @@
 import * as React from "react";
+import { Stack, Text } from "../src";
 import styles from "./Tile.module.css";
 
 /**
- * @file Building blocks of the gallery sections: `TileGroup` (a titled group inside a section),
- * `TileGrid` (a responsive grid of tiles) and `Tile` (one state of a component, captioned with the
- * state's name in the caption text style, with an optional note below, e.g. a controlled value).
+ * @file Building blocks of the gallery sections, built from herp-ui's own Text and Stack:
+ * `TileGroup` (a titled group inside a section), `TileGrid` (a responsive grid of tiles) and `Tile`
+ * (one state of a component, captioned with the state's name in the caption style, with an optional
+ * note below, e.g. a controlled value).
  */
 
 export interface TileGroupProps {
@@ -15,10 +17,10 @@ export interface TileGroupProps {
 
 export function TileGroup({ title, children }: TileGroupProps) {
     return (
-        <div className={styles.group}>
-            <h3 className={styles.groupTitle}>{title}</h3>
+        <Stack spacing={1.5}>
+            <Text variant="bodyStrong" component="h3" color="text">{title}</Text>
             {children}
-        </div>
+        </Stack>
     );
 }
 
@@ -43,9 +45,9 @@ export interface TileProps {
 export function Tile({ name, note, children }: TileProps) {
     return (
         <figure className={styles.tile}>
-            <figcaption className={styles.caption}>{name}</figcaption>
-            <div className={styles.body}>{children}</div>
-            {note !== undefined && <p className={styles.note}>{note}</p>}
+            <Text variant="caption" component="figcaption" color="muted">{name}</Text>
+            <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap">{children}</Stack>
+            {note !== undefined && <Text variant="caption" color="muted" className={styles.note}>{note}</Text>}
         </figure>
     );
 }

@@ -1,4 +1,5 @@
 import * as React from "react";
+import { Stack, Text } from "../src";
 import { GALLERY_SECTIONS } from "./sections";
 import {
     applySettingsToDocument,
@@ -16,7 +17,8 @@ import styles from "./Gallery.module.css";
 
 /**
  * @file The herp-ui component gallery, the designer's workspace: a sticky toolbar (section links,
- * theme, density) above every section of `sections/index.ts`. Theme and density go onto <html> as
+ * theme, density) above every section of `sections/index.ts`. Texts and layout use herp-ui's own Text
+ * and Stack; links and selects stay native until the kit has Link and Select. Theme and density go onto <html> as
  * data attributes, exactly as the app sets them; "side by side" renders all sections twice, in a
  * light and a dark pane that carry their own `data-theme`. The choice is remembered per browser.
  */
@@ -32,15 +34,15 @@ interface PaneProps {
 function Pane({ theme, scoped, anchors }: PaneProps) {
     return (
         <PaneThemeContext.Provider value={theme}>
-            <div className={styles.pane} data-theme={scoped ? theme : undefined}>
-                {scoped && <p className={styles.paneLabel}>{theme === "light" ? "Light" : "Dark"}</p>}
+            <Stack spacing={4} className={styles.pane} data-theme={scoped ? theme : undefined}>
+                {scoped && <Text variant="label" color="muted">{theme === "light" ? "Light" : "Dark"}</Text>}
                 {GALLERY_SECTIONS.map(({ id, title, component: Section }) => (
-                    <section key={id} id={anchors ? id : undefined} className={styles.section}>
-                        <h2 className={styles.sectionTitle}>{title}</h2>
+                    <Stack key={id} component="section" spacing={3} id={anchors ? id : undefined} className={styles.section}>
+                        <Text variant="title" component="h2">{title}</Text>
                         <Section />
-                    </section>
+                    </Stack>
                 ))}
-            </div>
+            </Stack>
         </PaneThemeContext.Provider>
     );
 }
@@ -74,26 +76,26 @@ export function Gallery() {
     return (
         <>
             <header className={styles.toolbar}>
-                <span className={styles.title}>herp-ui gallery</span>
+                <Text variant="heading" component="span">herp-ui gallery</Text>
                 <nav className={styles.nav} aria-label="Sections">
                     {GALLERY_SECTIONS.map(({ id, title }) => (
                         <a key={id} className={styles.navLink} href={`#${id}`}>{title}</a>
                     ))}
                 </nav>
-                <div className={styles.settings}>
+                <Stack direction="row" spacing={2} flexWrap="wrap">
                     <label className={styles.setting}>
-                        <span className={styles.settingLabel}>Theme</span>
+                        <Text variant="label" color="muted" component="span">Theme</Text>
                         <select className={styles.select} value={settings.theme} onChange={onThemeChange}>
                             {THEME_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                         </select>
                     </label>
                     <label className={styles.setting}>
-                        <span className={styles.settingLabel}>Density</span>
+                        <Text variant="label" color="muted" component="span">Density</Text>
                         <select className={styles.select} value={settings.density} onChange={onDensityChange}>
                             {DENSITY_OPTIONS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
                         </select>
                     </label>
-                </div>
+                </Stack>
             </header>
             <main>
                 {settings.theme === "split"
