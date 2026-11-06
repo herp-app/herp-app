@@ -8,7 +8,8 @@ During the transition both live side by side.
 
 > **Designer or new to the kit?** Start with [HANDOVER.md](./HANDOVER.md): the goal, your scope, the
 > sweep and the open decisions. This README is the reference: commands, consumption, conventions
-> and the component checklist.
+> and the component checklist. [PROTOCOL.md](./PROTOCOL.md) lists where a component departs from
+> MUI's structure and why, for the merge review.
 
 ---
 
@@ -112,7 +113,7 @@ App widgets render with the host's instance of herp-ui, just as they do with Rea
 
 ```
 packages/herp-ui/
-├── README.md, HANDOVER.md
+├── README.md, HANDOVER.md, PROTOCOL.md (departures from MUI, for the review)
 ├── package.json           exports (herp-source condition), scripts, Base UI / React Aria deps
 ├── vite.config.ts         dev = gallery on 127.0.0.1:3110; build = library into lib/
 ├── vitest.config.ts       specs under src/, CSS Modules with plain class names
@@ -300,6 +301,9 @@ Use `TextField` as the pattern (`src/components/TextField/`).
 11. **Checks:** `pnpm --filter herp-ui type-check`, `pnpm --filter herp-ui test`, `pnpm lint:css`,
     `pnpm --filter herp-ui check:imports` (and `tokens` first if you touched tokens).
 12. **Update the status table** below.
+13. **Departs from MUI?** Components follow MUI's structure (component split, prop names,
+    composition) unless there is a reason not to. Every departure gets an entry in
+    [PROTOCOL.md](./PROTOCOL.md); a big structural one is agreed with Johannes first.
 
 Further rules: TypeScript `any` is forbidden (specs included); code, comments and gallery texts are in
 English; 4-space indentation and double quotes. New dependencies only after agreeing with Johannes,
