@@ -2,6 +2,7 @@ import type { IAppNodeConfiguration, IField } from "herp-types";
 import type { HerpAppNode } from "herp-app";
 import type { ISlotOverrides } from "herp-blocks";
 import type { MailService } from "../mails/mailService.js";
+import { contentTypeOf, getHid } from "herp-types";
 
 /**
  * @file The workflow node "Send e-mail": renders a template with the record
@@ -94,9 +95,10 @@ export function readScopes(raw: unknown): Record<string, unknown> | undefined {
 /** The mail answered: its hid or the populated mail record. Anything else fails the node rather than
  *  sending the reply unthreaded. */
 export function readParent(raw: unknown): string | undefined {
-    if (raw === undefined || raw === null || raw === "") return undefined;
-    const hid = typeof raw === "string" ? raw : (raw as { _hid?: unknown })._hid;
-    if (typeof hid !== "string") throw new Error(`Not a mail: ${JSON.stringify(raw)}`);
+    if (raw === undefined || raw === null) return undefined;
+    if (typeof raw === "string") return raw.trim() || undefined;
+    const hid = getHid(raw);
+    if (!hid) throw new Error(`Not a mail: ${JSON.stringify(raw)}`);
     return hid.trim() || undefined;
 }
 
@@ -104,9 +106,9 @@ export function readParent(raw: unknown): string | undefined {
 export function readAttachments(raw: unknown): string[] {
     const entries = Array.isArray(raw) ? raw : raw === undefined || raw === null || raw === "" ? [] : [raw];
     return entries.map((entry) => {
-        const hid = typeof entry === "string" ? entry : (entry as { _hid?: unknown } | null)?._hid;
-        if (typeof hid !== "string" || hid.trim().length === 0) throw new Error(`Not an attachment: ${JSON.stringify(entry)}`);
-        return hid.trim();
+        const hid = getHid(entry).trim();
+        if (!hid) throw new Error(`Not an attachment: ${JSON.stringify(entry)}`);
+        return hid;
     });
 }
 
@@ -132,7 +134,7 @@ export function registerSendMailNode(host: ISendMailHost, mails: MailService): H
                     + "a tenant without one falls back to the default tenant's",
             }),
             template: field("template", "reference", "Template (pinned)", true, {
-                reference: { type: "Content__email__emailTemplate" },
+                reference: { type: contentTypeOf("email", "emailTemplate") },
                 description: "One exact template record instead of the key — only for a workflow that serves a single tenant",
             }),
         },

@@ -2,7 +2,8 @@ import type { IAppTaskResponse } from "herp-types";
 import type { IEventSocket } from "../receive/receiveService.js";
 import type { ISystemLog } from "../receive/systemLog.js";
 import type { IRecomputeResult, MailboxNames, Tenant, ThreadSummaries } from "./threadSummary.js";
-import { MAIL_PREFIX } from "../mails/herpSource.js";
+import { isHidOfType } from "herp-types";
+import { MAIL_TYPE } from "../mails/herpSource.js";
 import { SummaryRefusedError } from "./threadSummary.js";
 
 /**
@@ -257,7 +258,7 @@ export class ThreadSummaryService {
 
     private _onEvent(entry: IMailEvent): void {
         const mail = typeof entry.payload?.content === "string" ? entry.payload.content : undefined;
-        if (!this._running || !mail?.startsWith(MAIL_PREFIX)) return;
+        if (!this._running || !isHidOfType(mail, MAIL_TYPE)) return;
         this._lastHeard = this._now();
         // A known mail: its conversation is recomputed, and should the mail have left it, the listing
         // there shows it and the mail is read for its new one.

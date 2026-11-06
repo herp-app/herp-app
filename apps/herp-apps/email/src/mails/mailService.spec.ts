@@ -4,7 +4,8 @@ import type { IMailTransport, ISentFolder } from "./mailService.js";
 import type { IMailbox } from "./herpSource.js";
 import type { IMailTemplate } from "../template/types.js";
 import { runInTenant } from "herp-connect";
-import { HerpMailSource } from "./herpSource.js";
+import { isHidOfType } from "herp-types";
+import { HerpMailSource, MAIL_TYPE } from "./herpSource.js";
 import { MailService } from "./mailService.js";
 import { FakeHerp } from "../testing/fakeHerp.js";
 
@@ -191,7 +192,7 @@ describe("MailService.send", () => {
 
         expect(sent).toHaveLength(1);
         expect(second).toMatchObject({ mail: first.mail, thread: first.thread, messageId: first.messageId });
-        expect([...herp.records.keys()].filter((hid) => hid.startsWith("Content__email__mail.")).length).toBe(1);
+        expect([...herp.records.keys()].filter((hid) => isHidOfType(hid, MAIL_TYPE)).length).toBe(1);
     });
 
     it("waits for a send of the same run still in flight instead of sending a second time", async () => {
@@ -221,7 +222,7 @@ describe("MailService.send", () => {
 
         await expect(inJob(() => service.send(request))).rejects.toThrow("Sending failed: EENVELOPE 550 550 5.1.1 User unknown");
 
-        const mail = [...herp.records.values()].find((record) => String(record.values._hid).startsWith("Content__email__mail."));
+        const mail = [...herp.records.values()].find((record) => isHidOfType(record.values._hid, MAIL_TYPE));
         expect(mail?.values).toMatchObject({ mailStatus: "failed", mailSendResult: "EENVELOPE 550 550 5.1.1 User unknown" });
     });
 
@@ -235,7 +236,7 @@ describe("MailService.send", () => {
 
         await expect(inJob(() => service.send(request))).rejects.toThrow("Sending failed: ESOCKET connect ECONNREFUSED ::1:1025, connect ECONNREFUSED 127.0.0.1:1025");
 
-        const mail = [...herp.records.values()].find((record) => String(record.values._hid).startsWith("Content__email__mail."));
+        const mail = [...herp.records.values()].find((record) => isHidOfType(record.values._hid, MAIL_TYPE));
         expect(mail?.values).toMatchObject({ mailStatus: "failed", mailSendResult: "ESOCKET connect ECONNREFUSED ::1:1025, connect ECONNREFUSED 127.0.0.1:1025" });
     });
 
@@ -250,7 +251,7 @@ describe("MailService.send", () => {
             .rejects.toThrow(/The attachment Content__system__assets.gone could not be read/);
 
         expect(sent).toHaveLength(0);
-        expect(herp.writes.filter((write) => write.hid.startsWith("Content__email__mail."))).toHaveLength(0);
+        expect(herp.writes.filter((write) => isHidOfType(write.hid, MAIL_TYPE))).toHaveLength(0);
     });
 
     it("refuses a mailbox key two mailboxes share", async () => {

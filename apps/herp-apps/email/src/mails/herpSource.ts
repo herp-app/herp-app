@@ -1,6 +1,7 @@
 import type { IAsset, IListResponse, IValues, RestApiQueryString } from "herp-types";
 import type { IMailTemplate } from "../template/types.js";
 import type { IMailAsset } from "../template/images.js";
+import { contentTypeOf, getHid, hidHex, isHidOfType } from "herp-types";
 import { currentTenant } from "herp-connect";
 import { builtInTemplate } from "../template/builtIn.js";
 
@@ -142,8 +143,10 @@ export interface IMailFile {
 }
 
 export const BUNDLE = "email";
-export const MAIL_PREFIX = "Content__email__mail.";
-const ASSET_PREFIX = "Content__system__assets.";
+/** The type of a mail hid. */
+export const MAIL_TYPE = contentTypeOf(BUNDLE, "mail");
+/** The type of an asset hid. */
+const ASSET_TYPE = contentTypeOf("system", "assets");
 
 /** Fields of `emailTemplate` (see config/fields/emailTemplate/). */
 const TEMPLATE_DOCUMENT = "templateDocument";
@@ -190,12 +193,7 @@ function numberOf(value: unknown): number | undefined {
 
 /** A reference field's value as a hid — populated or not. */
 function hidOf(value: unknown): string | undefined {
-    if (typeof value === "string" && value.length > 0) return value;
-    if (value && typeof value === "object") {
-        const hid = (value as { _hid?: unknown })._hid;
-        if (typeof hid === "string" && hid.length > 0) return hid;
-    }
-    return undefined;
+    return getHid(value) || undefined;
 }
 
 function securityOf(value: unknown, fallback: MailSecurity): MailSecurity {
@@ -242,7 +240,7 @@ export function readMailbox(record: IValues): IMailbox {
 }
 
 function assetId(hid: string): string {
-    return hid.startsWith(ASSET_PREFIX) ? hid.slice(ASSET_PREFIX.length) : hid;
+    return isHidOfType(hid, ASSET_TYPE) ? hidHex(hid) : hid;
 }
 
 /** A stored template document: parsed when it travelled as text (the textarea, hand-edited yml). */
@@ -460,7 +458,7 @@ export class HerpMailSource {
 
     /** A mail this one answers; it has to be one of this app's mails, in the tenant. */
     public async mail(hid: string, tenant?: string | null): Promise<IMailRecord> {
-        if (!hid.startsWith(MAIL_PREFIX)) throw new Error(`${hid} is no e-mail`);
+        if (!isHidOfType(hid, MAIL_TYPE)) throw new Error(`${hid} is no e-mail`);
         let values: IValues | undefined;
         try {
             values = await this._content.getRaw<IValues>(hid, undefined, { tenant });

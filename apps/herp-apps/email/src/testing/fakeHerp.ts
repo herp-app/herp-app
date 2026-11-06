@@ -1,5 +1,6 @@
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 import type { IMailContentClient, IMailRestClient } from "../mails/herpSource.js";
+import { contentTypeOf, hidType, toHid } from "herp-types";
 import { currentTenant } from "herp-connect";
 
 /**
@@ -21,10 +22,10 @@ const DEFAULT = "default";
 const SECRET_FIELDS = ["mailboxPassword", "sendAccountPassword"];
 
 /** Entities that belong to no tenant (`disableTenantScope`): read from any tenant's work. */
-const UNSCOPED = ["Content__email__sendAccount.", "Content__system__tenants."];
+const UNSCOPED = [contentTypeOf("email", "sendAccount"), contentTypeOf("system", "tenants")];
 
 function unscoped(hid: string): boolean {
-    return UNSCOPED.some((prefix) => hid.startsWith(prefix));
+    return UNSCOPED.includes(hidType(hid));
 }
 
 function tenantOf(options?: Options): string {
@@ -78,7 +79,7 @@ export class FakeHerp {
     private _counter = 0;
 
     public add(entity: string, values: Record<string, unknown>, tenant = DEFAULT, bundle = "email"): string {
-        const hid = `Content__${bundle}__${entity}.${String(++this._counter).padStart(24, "0")}`;
+        const hid = toHid(contentTypeOf(bundle, entity), String(++this._counter).padStart(24, "0"));
         this.records.set(hid, { tenant, values: { ...this._keepSecrets(hid, values), _hid: hid } });
         return hid;
     }
@@ -98,7 +99,7 @@ export class FakeHerp {
     /** The records of an entity in a tenant. */
     public all(entity: string, tenant = DEFAULT, bundle = "email"): IValues[] {
         return [...this.records.entries()]
-            .filter(([hid, record]) => hid.startsWith(`Content__${bundle}__${entity}.`) && record.tenant === tenant)
+            .filter(([hid, record]) => hidType(hid) === contentTypeOf(bundle, entity) && record.tenant === tenant)
             .map(([, record]) => record.values);
     }
 
@@ -121,9 +122,10 @@ export class FakeHerp {
             return found.values as T;
         },
         listRaw: async <T extends IValues>(bundle: string, entity: string, params?: RestApiQueryString, options?: Options): Promise<IListResponse<T>> => {
-            const tenant = unscoped(`Content__${bundle}__${entity}.`) ? undefined : tenantOf(options);
+            const type = contentTypeOf(bundle, entity);
+            const tenant = UNSCOPED.includes(type) ? undefined : tenantOf(options);
             const data = [...this.records.entries()]
-                .filter(([hid, record]) => hid.startsWith(`Content__${bundle}__${entity}.`) && (tenant === undefined || record.tenant === tenant) && matches(record.values, params?.filter))
+                .filter(([hid, record]) => hidType(hid) === type && (tenant === undefined || record.tenant === tenant) && matches(record.values, params?.filter))
                 .map(([, record]) => record.values as T)
                 .slice(0, params?.limit ?? 100);
             return { data, length: data.length };

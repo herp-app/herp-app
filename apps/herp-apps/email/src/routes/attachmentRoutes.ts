@@ -1,6 +1,8 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { MailAttachments } from "../attachments/mailAttachments.js";
 import { callerOf } from "herp-types/utils";
+import { hidPattern } from "herp-types";
+import { MAIL_TYPE } from "../mails/herpSource.js";
 
 /**
  * @file The attachment widget's routes: the list of a mail's attachments and
@@ -27,7 +29,7 @@ export interface ITenantQuery {
     tenant?: string;
 }
 
-export const MAIL_HID = /^Content__email__mail\.[0-9a-f]{24}$/;
+export const MAIL_HID = hidPattern(MAIL_TYPE);
 
 export function tenantOf(query: ITenantQuery | undefined): string | undefined {
     return typeof query?.tenant === "string" && query.tenant.trim().length > 0 ? query.tenant.trim() : undefined;

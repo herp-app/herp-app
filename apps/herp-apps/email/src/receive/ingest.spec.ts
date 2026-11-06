@@ -4,7 +4,8 @@ import type { IMailbox, IMailContentClient } from "../mails/herpSource.js";
 import type { IMailPlace } from "./ingest.js";
 import type { IParsedMail } from "./parseMail.js";
 import { runInTenant } from "herp-connect";
-import { HerpMailSource, readMailbox } from "../mails/herpSource.js";
+import { contentTypeOf, isHidOfType } from "herp-types";
+import { HerpMailSource, MAIL_TYPE, readMailbox } from "../mails/herpSource.js";
 import { imapKeyOf } from "../imap/imapKey.js";
 import { MailIngest } from "./ingest.js";
 import { FakeHerp } from "../testing/fakeHerp.js";
@@ -364,7 +365,7 @@ describe("MailIngest.ingest", () => {
 
         expect(outcome).toBe("kept");
         expect(herp.all("mail", TENANT).map((mail) => mail._hid)).toEqual([rival]);
-        expect(herp.writes.filter((write) => write.op === "create" && write.hid.startsWith("Content__email__mail."))).toEqual([]);
+        expect(herp.writes.filter((write) => write.op === "create" && isHidOfType(write.hid, MAIL_TYPE))).toEqual([]);
     });
 
     it("passes on a create that failed for another reason than the unique key", async () => {
@@ -537,7 +538,7 @@ describe("MailIngest.ingest of copies, races and long chains", () => {
         expect(mailOf(herp, "<p1@kunde.example>", sales).mailThread).toBe(threads[0]!._hid);
         expect(mailOf(herp, "<p1@kunde.example>", office).mailThread).toBe(threads[0]!._hid);
         // The second store found the first copy: no conversation was started only to be folded away.
-        expect(herp.writes.filter((write) => write.op === "create" && write.hid.startsWith("Content__email__mailThread."))).toHaveLength(1);
+        expect(herp.writes.filter((write) => write.op === "create" && isHidOfType(write.hid, contentTypeOf("email", "mailThread")))).toHaveLength(1);
     });
 
     it("folds copies that two processes left in two conversations into the one with the smallest hid when a third copy is stored", async () => {

@@ -1,5 +1,6 @@
 import type { IListResponse, IValues, RestApiQueryString } from "herp-types";
 import type { IMailRecord } from "../mails/herpSource.js";
+import { CONTENT_TYPE_ROOT, contentTypeOf, getHid, joinType } from "herp-types";
 import { BUNDLE, readMailRecord, statusOf } from "../mails/herpSource.js";
 import { ownText } from "../receive/ownText.js";
 
@@ -115,12 +116,7 @@ function stringOf(value: unknown): string {
 
 /** A reference field's value as a hid — populated or not. */
 function hidOf(value: unknown): string | undefined {
-    if (typeof value === "string" && value.length > 0) return value;
-    if (value && typeof value === "object") {
-        const hid = (value as { _hid?: unknown })._hid;
-        if (typeof hid === "string" && hid.length > 0) return hid;
-    }
-    return undefined;
+    return getHid(value) || undefined;
 }
 
 function hidsOf(value: unknown): string[] {
@@ -206,12 +202,12 @@ export function changedFields(current: IValues, next: IThreadSummary): Partial<I
 }
 
 /** The permissions a summary write needs (see manifest.yml). */
-const WRITE_PERMISSIONS = "update on Content__email__mailThread and update on Special__content__skipVersion";
+const WRITE_PERMISSIONS = `update on ${contentTypeOf(BUNDLE, "mailThread")} and update on Special__content__skipVersion`;
 
 /** A 403 told as what it is — naming the permission the app lacks; anything else passes as it came. */
 function refusedOr(error: unknown, record: string, what: string, operation: "read" | "write" = "read"): unknown {
     if (statusOf(error) !== 403) return error;
-    const permission = operation === "write" ? WRITE_PERMISSIONS : "read on Content__email";
+    const permission = operation === "write" ? WRITE_PERMISSIONS : `read on ${joinType(CONTENT_TYPE_ROOT, BUNDLE)}`;
     return new SummaryRefusedError(`${what} was refused (403): the E-Mail app lacks the permission ${permission}. `
         + `Update the app so its permissions are granted again.`, record, operation);
 }
