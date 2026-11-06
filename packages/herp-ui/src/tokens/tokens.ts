@@ -14,6 +14,7 @@
  * Accepted improvements (designer, 2026-11-06): 1 `primaryText` for blue text and thin lines,
  * 2 variant B: the light app bar stays light with dark text (`onBar`), the dark one stays dark,
  * 3 `tableHeadRule` follows the theme (text-muted), 6 the six text styles, 12 control borders at 3:1.
+ * Corner rule A (2026-11-06): `radius.pill` for choosing, `radius.sm` for acting and content.
  */
 
 /** A nested group of token values; leaves are CSS values. */
@@ -39,7 +40,9 @@ export const herpTokens = {
         },
         radius: {
             sm: "4px",
-            pill: "16px",
+            /** Fully round ends at any height. Corner rule A: pill for what you choose or switch
+             * (persona, menu entries, chips, icon buttons); `sm` for buttons, fields, cards, tables. */
+            pill: "999px",
             round: "50%",
         },
         size: {
