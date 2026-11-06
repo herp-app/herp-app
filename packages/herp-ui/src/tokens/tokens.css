@@ -81,6 +81,9 @@
     --herp-color-warning: #ed6c02;
     --herp-color-info: #0288d1;
     --herp-color-success: #2e7d32;
+    --herp-color-error-text: #d32f2f;
+    --herp-color-warning-text: #b85000;
+    --herp-color-success-text: #2e7d32;
     --herp-color-brand-red: #e94a27;
     --herp-color-brand-grey: #575756;
     --herp-color-brand-blue: #74bcdd;
@@ -110,6 +113,9 @@
     --herp-color-warning: #ffb74d;
     --herp-color-info: #29b6f6;
     --herp-color-success: #66bb6a;
+    --herp-color-error-text: #f6685e;
+    --herp-color-warning-text: #ffb74d;
+    --herp-color-success-text: #66bb6a;
     --herp-color-brand-red: #e94a27;
     --herp-color-brand-grey: #575756;
     --herp-color-brand-blue: #74bcdd;
