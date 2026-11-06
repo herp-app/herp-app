@@ -7,7 +7,8 @@ import { FakeHerp } from "../testing/fakeHerp.js";
  * out from (active, an address, a send account, the job's tenant — a mailbox
  * without a tenant is the default tenant's), our own addresses, the stored
  * mail's recipients and Reply-To, and the template lookup that ends at the
- * built-in templates (never for a pinned one).
+ * built-in templates (never for a pinned one). Checking a mailbox reads no
+ * password from the secret store.
  */
 
 /** The default tenant is the oldest one; it is created first below. */
@@ -36,6 +37,15 @@ describe("HerpMailSource.sendingMailboxByHid", () => {
         const { hid, source } = setup();
 
         await expect(source.sendingMailboxByHid(hid, TENANT)).resolves.toMatchObject({ hid, key: "sales", address: "verkauf@his-print.de", senderName: "HIS Verkauf" });
+    });
+
+    it("checks the send account without reading a password", async () => {
+        const { herp, hid, source } = setup();
+
+        const mailbox = await source.sendingMailboxByHid(hid, TENANT);
+
+        expect(herp.reveals).toEqual([]);
+        expect(mailbox.imap?.password).toBeUndefined();
     });
 
     it("refuses a mailbox of another tenant", async () => {

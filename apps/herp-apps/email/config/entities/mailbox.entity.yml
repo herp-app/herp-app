@@ -25,6 +25,6 @@ fields:
   mailboxImapPort: Field__number.6ae1b241757d9c7e49581433
   mailboxImapSecurity: Field__enumeration.6ae1b241925c6383281770b5
   mailboxUser: Field__string.6adbdc47a6c0f1c5a1cb7d84
-  mailboxPassword: Field__string.6adbdc47882c3bb731a0a360
+  mailboxPassword: Field__secret.6aed93280d8def1167a19bdb
   mailboxReceive: Field__boolean.6ae1b241067307c6cb6a6bb8
   mailboxSync: Field__document.6ae1b24286f8463b2af1085f

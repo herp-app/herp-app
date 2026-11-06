@@ -1,7 +1,7 @@
 # The conversation card's sender, last text and mailboxes, shown as plain text: sender and text come
 # from a mail an outside sender wrote, so they never go through markdown (no pictures loaded, no links,
 # no herp buttons); the mailboxes are their names as text, not references (a reference would load the
-# mailbox record, password included, into the browser). No label — the card's place says what each
+# mailbox record with its IMAP login into the browser). No label — the card's place says what each
 # one is. The timeline entry of a mail shows its sender's name with the sender widget too.
 _hid: FieldWidget.6aea0747a15b5dafc9c0d8d0
 type: fieldWidget

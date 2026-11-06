@@ -1,6 +1,6 @@
 # A conversation: its dates, how many mails, and the timeline of its mails and comments. Its actions
-# answer the latest mail and link records to every mail. Its mailboxes are not shown: a mailbox record
-# holds its IMAP password until herp has a secret field, and a reference would load it into the browser.
+# answer the latest mail and link records to every mail. Its mailboxes are not shown: as references they
+# would load the mailbox records with their IMAP login into the browser.
 _hid: Display.6adbdc503837a14989bc7e50
 type: display
 bundle: Bundle.6adbdc445f549b792fddbfa1

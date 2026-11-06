@@ -8,7 +8,9 @@ import { imapFolderReader } from "../receive/folderSync.js";
  * @file One IMAP connection of a mailbox as the watcher uses it: read a
  * folder, find the Sent folder, hear about new mail in the selected folder,
  * notice the end of the connection. imapflow never reconnects an instance —
- * every connect is a new session, and a closed one stays closed.
+ * every connect is a new session, and a closed one stays closed. The password
+ * comes from herp's secret store. After a failed connect it is read again on
+ * the next try, so a changed password is picked up.
  */
 
 export interface IImapSession {
@@ -25,14 +27,28 @@ export interface IImapSession {
 /** Opens a session for a mailbox (the watcher's seam to IMAP); `lasting` for the watcher's IDLE connection. */
 export type ImapConnector = (mailbox: IMailbox, lasting?: boolean) => Promise<IImapSession>;
 
+/** Where a session gets the IMAP password of a mailbox (HerpMailSource). */
+export interface IImapPasswords {
+    withImapPassword(mailbox: IMailbox): Promise<IMailbox>;
+    forgetImapPassword(mailbox: IMailbox): void;
+}
+
 /** Sessions over imapflow. */
-export function imapConnector(ca?: string): ImapConnector {
+export function imapConnector(passwords: IImapPasswords, ca?: string): ImapConnector {
     return async (mailbox, lasting = false) => {
-        const client = new ImapFlow(imapOptions(mailbox, ca, lasting));
         let failure: Error | undefined;
-        client.on("error", (error) => { failure = error; });
-        const closed = new Promise<Error | undefined>((resolve) => client.once("close", () => resolve(failure)));
-        await client.connect();
+        let client: ImapFlow;
+        let closed: Promise<Error | undefined>;
+        try {
+            client = new ImapFlow(imapOptions(await passwords.withImapPassword(mailbox), ca, lasting));
+            client.on("error", (error) => { failure = error; });
+            closed = new Promise<Error | undefined>((resolve) => client.once("close", () => resolve(failure)));
+            await client.connect();
+        } catch (error) {
+            // Maybe the password was changed. The next try reads it again.
+            passwords.forgetImapPassword(mailbox);
+            throw error;
+        }
         return {
             reader: imapFolderReader(client),
             findSentFolder: () => findSentFolder(client),

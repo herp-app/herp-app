@@ -19,6 +19,9 @@ import { builtInTemplate } from "../template/builtIn.js";
  * tenant, are read there next — and last to the one the app brings along
  * (template/builtIn.ts); a mailbox never falls back — it belongs to one
  * tenant, and a fallback would send as another tenant's sender.
+ *
+ * The passwords of mailboxes and send accounts are secret fields. They are never in the records,
+ * the app reads them from the core's secret store when it logs in.
  */
 
 /** Read options of a tenant-scoped read; `null` reads the installation's default tenant on purpose. */
@@ -33,6 +36,8 @@ export interface IMailContentClient {
     createRaw<T extends IValues>(bundle: string, entity: string, content: Omit<T, "_hid">, options?: IReadOptions): Promise<T>;
     updateRaw<T extends IValues>(id: string, content: Partial<T>, options?: IReadOptions): Promise<T>;
     deleteRaw<T extends IValues>(id: string, options?: IReadOptions): Promise<T>;
+    /** The value of a secret field of one of this app's records; undefined when none is stored. */
+    revealSecret(hid: string, path: Array<string>): Promise<string | undefined>;
 }
 
 /** The slices of herp-connect's REST client this source needs. */
@@ -55,6 +60,10 @@ export interface IServerLogin {
     port?: number;
     security: MailSecurity;
     user?: string;
+    /**
+     * Not in the record: a secret field. sendAccount() reads it from the secret store, an IMAP
+     * login gets it from withImapPassword().
+     */
     password?: string;
 }
 
@@ -149,6 +158,10 @@ const MAILBOX_KEY = "mailboxKey";
 const MAILBOX_ACTIVE = "mailboxActive";
 const MAILBOX_RECEIVE = "mailboxReceive";
 
+/** The secret fields of `mailbox` and `sendAccount`. A read shows only their status. */
+const MAILBOX_PASSWORD = "mailboxPassword";
+const SEND_ACCOUNT_PASSWORD = "sendAccountPassword";
+
 /** Records a query hands back at most — mailboxes of a tenant, mails of a thread, tenants. */
 const LIST_LIMIT = 1000;
 
@@ -189,12 +202,12 @@ function securityOf(value: unknown, fallback: MailSecurity): MailSecurity {
     return value === "tls" || value === "starttls" || value === "none" ? value : fallback;
 }
 
-/** A password as stored: kept as it is, spaces included. */
+/** A password as the secret store gives it: kept as it is, spaces included. */
 function passwordOf(value: unknown): string | undefined {
     return typeof value === "string" && value.length > 0 ? value : undefined;
 }
 
-/** The mailbox a record describes. */
+/** The mailbox a record describes. Its IMAP login has no password: see withImapPassword(). */
 export function readMailbox(record: IValues): IMailbox {
     const imapHost = text(record.mailboxImapHost);
     const sync = record.mailboxSync && typeof record.mailboxSync === "object" ? record.mailboxSync as Record<string, unknown> : {};
@@ -212,7 +225,6 @@ export function readMailbox(record: IValues): IMailbox {
                 port: numberOf(record.mailboxImapPort),
                 security: securityOf(record.mailboxImapSecurity, "tls"),
                 user: text(record.mailboxUser),
-                password: passwordOf(record.mailboxPassword),
             },
         } : {}),
         receive: record[MAILBOX_RECEIVE] === true,
@@ -284,7 +296,35 @@ function where(fields: Record<string, Record<string, unknown>>, limit: number): 
 
 export class HerpMailSource {
 
+    /** IMAP passwords read from the secret store, by mailbox hid. Kept until a login with one fails. */
+    private readonly _imapPasswords = new Map<string, Promise<string | undefined>>();
+
     constructor(private readonly _content: IMailContentClient, private readonly _rest: IMailRestClient) {}
+
+    /**
+     * The mailbox with its IMAP password from herp's secret store. The watcher logs in again and
+     * again, so a password is read only once and then kept. After a failed login call
+     * forgetImapPassword(), then the next login reads it again. So a changed password is picked up.
+     */
+    public async withImapPassword(mailbox: IMailbox): Promise<IMailbox> {
+        if (!mailbox.imap) return mailbox;
+        let password = this._imapPasswords.get(mailbox.hid);
+        if (!password) {
+            const read = this._content.revealSecret(mailbox.hid, [MAILBOX_PASSWORD]).then(passwordOf);
+            password = read;
+            this._imapPasswords.set(mailbox.hid, read);
+            // A failed read is not kept.
+            read.catch(() => {
+                if (this._imapPasswords.get(mailbox.hid) === read) this._imapPasswords.delete(mailbox.hid);
+            });
+        }
+        return { ...mailbox, imap: { ...mailbox.imap, password: await password } };
+    }
+
+    /** Drops the kept IMAP password of a mailbox, after a failed login. */
+    public forgetImapPassword(mailbox: IMailbox): void {
+        this._imapPasswords.delete(mailbox.hid);
+    }
 
     /**
      * The template of a ref — by key in the tenant (else the default tenant's, else the app's
@@ -345,8 +385,8 @@ export class HerpMailSource {
         if (!mailbox.active) throw new Error(`Mailbox "${name}" is inactive`);
         if (mailbox.address.length === 0) throw new Error(`Mailbox "${name}" has no address`);
         if (mailbox.key.length === 0) throw new Error(`Mailbox ${hid} has no key to send from`);
-        // Read to be sure it can send; what it holds stays here.
-        await this.sendAccount(mailbox);
+        // Read to be sure it can send; what it holds stays here. Its password is not read for this.
+        await this._sendAccountRecord(mailbox);
         return mailbox;
     }
 
@@ -381,9 +421,22 @@ export class HerpMailSource {
 
     /**
      * The send account a mailbox names; a mailbox without one cannot send. Send accounts belong to no
-     * tenant (one serves every mailbox), so the read works from any tenant's work.
+     * tenant (one serves every mailbox), so the read works from any tenant's work. Its password is
+     * read from the secret store for each send. Sending is rare, so it is not kept.
      */
     public async sendAccount(mailbox: IMailbox): Promise<ISendAccount> {
+        const { hid, name, host, port, security, user } = await this._sendAccountRecord(mailbox);
+        let password: string | undefined;
+        try {
+            password = passwordOf(await this._content.revealSecret(hid, [SEND_ACCOUNT_PASSWORD]));
+        } catch (e) {
+            throw new Error(`The password of the send account of mailbox "${mailbox.key}" could not be read: ${e instanceof Error ? e.message : String(e)}`);
+        }
+        return { hid, name, smtp: { host, port, security, user, password } };
+    }
+
+    /** The send account record a mailbox names, checked so it can send, without its password. */
+    private async _sendAccountRecord(mailbox: IMailbox): Promise<{ hid: string; name: string } & Omit<IServerLogin, "password">> {
         if (!mailbox.sendAccount) throw new Error(`Mailbox "${mailbox.key}" has no send account; pick one on the mailbox`);
         let record: IValues | undefined;
         try {
@@ -398,13 +451,10 @@ export class HerpMailSource {
         return {
             hid: String(record._hid),
             name: text(record.sendAccountName) ?? mailbox.sendAccount,
-            smtp: {
-                host,
-                port: numberOf(record.sendAccountPort),
-                security: securityOf(record.sendAccountSecurity, "starttls"),
-                user: text(record.sendAccountUser),
-                password: passwordOf(record.sendAccountPassword),
-            },
+            host,
+            port: numberOf(record.sendAccountPort),
+            security: securityOf(record.sendAccountSecurity, "starttls"),
+            user: text(record.sendAccountUser),
         };
     }
 

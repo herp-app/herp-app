@@ -54,7 +54,7 @@ const app = new HerpApp<IConfiguration>();
 const settings = app.configuration.get().app;
 const ca = settings.caFile ? readFileSync(settings.caFile, "utf8") : undefined;
 const source = new HerpMailSource(app.connector.content, app.connector.rest);
-const connect = imapConnector(ca);
+const connect = imapConnector(source, ca);
 const mails = new MailService(source, smtpTransport, ca);
 const attachments = new MailAttachments(source, connect);
 const bodies = new MailBodies(source, (mail, tenant, onAttachment) => attachments.read(mail, tenant, onAttachment));

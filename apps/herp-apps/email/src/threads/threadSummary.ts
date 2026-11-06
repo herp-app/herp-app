@@ -15,7 +15,8 @@ import { ownText } from "../receive/ownText.js";
  *
  * The mailboxes are written twice: by reference (for filters) and by name as
  * text, which the card shows without loading a mailbox record into the browser
- * (it holds its IMAP password until herp has a secret field). The names are
+ * (it holds the IMAP login, and a viewer who may not read mailboxes would see
+ * only its hid). The names are
  * read from the mailbox records — of everything there only the name, else the
  * address, is taken and kept, once per run (a recompute, a run of the task, a
  * burst of events), and a mailbox that is gone is left out.

@@ -8,12 +8,17 @@ import { currentTenant } from "herp-connect";
  * their author, the unique `mailImapKey` (a second record with the same key is
  * refused with a 409, as the core's unique index does), and asset bytes. Calls
  * resolve their tenant the way herp-connect does — the one named, `null` for
- * the default, else the tenant of the work in progress.
+ * the default, else the tenant of the work in progress. The password fields
+ * are secrets as in the core: their values go to a secret store, a read shows
+ * only `{ $secretStatus: "set" }`, and revealSecret gives the value back.
  */
 
 type Options = { tenant?: string | null };
 
 const DEFAULT = "default";
+
+/** The secret fields of this app. */
+const SECRET_FIELDS = ["mailboxPassword", "sendAccountPassword"];
 
 /** Entities that belong to no tenant (`disableTenantScope`): read from any tenant's work. */
 const UNSCOPED = ["Content__email__sendAccount.", "Content__system__tenants."];
@@ -61,6 +66,12 @@ export class FakeHerp {
     /** Asset bytes by id; one with a `tenant` is readable only there, like the core's tenant-scoped assets. */
     public readonly assets = new Map<string, { filename: string; mimeType: string; data: Buffer; tenant?: string; preview?: { mimeType: string; data: Buffer } }>();
 
+    /** Secret values by `<hid>/<field>`, as the core's secret store keeps them. */
+    public readonly secrets = new Map<string, string>();
+
+    /** Every reveal of a secret, as `<hid>/<field>`, in order. */
+    public readonly reveals: string[] = [];
+
     /** Every write, in order. */
     public readonly writes: Array<{ op: "create" | "update" | "delete"; hid: string; tenant: string; values: Record<string, unknown> }> = [];
 
@@ -68,8 +79,20 @@ export class FakeHerp {
 
     public add(entity: string, values: Record<string, unknown>, tenant = DEFAULT, bundle = "email"): string {
         const hid = `Content__${bundle}__${entity}.${String(++this._counter).padStart(24, "0")}`;
-        this.records.set(hid, { tenant, values: { ...values, _hid: hid } });
+        this.records.set(hid, { tenant, values: { ...this._keepSecrets(hid, values), _hid: hid } });
         return hid;
+    }
+
+    /** The values with every secret moved into the secret store; the record keeps only its status. */
+    private _keepSecrets(hid: string, values: Record<string, unknown>): Record<string, unknown> {
+        const kept = { ...values };
+        for (const field of SECRET_FIELDS) {
+            const value = kept[field];
+            if (typeof value !== "string") continue;
+            this.secrets.set(`${hid}/${field}`, value);
+            kept[field] = { $secretStatus: "set" };
+        }
+        return kept;
     }
 
     /** The records of an entity in a tenant. */
@@ -117,7 +140,7 @@ export class FakeHerp {
             const found = this.records.get(id);
             if (!found || found.tenant !== tenant) throw new Error(`404 ${id}`);
             this._checkUnique(id, content as Record<string, unknown>);
-            found.values = { ...found.values, ...(content as Record<string, unknown>) };
+            found.values = { ...found.values, ...this._keepSecrets(id, content as Record<string, unknown>) };
             this.writes.push({ op: "update", hid: id, tenant, values: content as Record<string, unknown> });
             return found.values as T;
         },
@@ -128,6 +151,11 @@ export class FakeHerp {
             this.records.delete(id);
             this.writes.push({ op: "delete", hid: id, tenant, values: {} });
             return found.values as T;
+        },
+        revealSecret: async (hid: string, path: Array<string>): Promise<string | undefined> => {
+            const key = `${hid}/${path.join("/")}`;
+            this.reveals.push(key);
+            return this.secrets.get(key);
         },
     };
 

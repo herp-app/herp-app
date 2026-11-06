@@ -19,10 +19,10 @@ come later.
   "Save sent mails" puts the mails herp sends into the Sent folder (off for Gmail and Microsoft 365,
   which do that themselves). A mailbox without a send account only receives, one without an IMAP host
   only sends.
-- **The passwords are plain text fields until herp has a secret field.** Every user can read them.
-  This app is therefore only tested locally and is not deployed before the secret field exists.
-- **No workflow may trigger on or fetch `mailbox` or `sendAccount` records** — a password would land
-  in a job context.
+- **The passwords are secret fields.** The core keeps them encrypted in its secret store, never in the
+  record, a yml or a workflow. A read shows only whether one is set. Only this app reads the value,
+  when it logs in. The IMAP password is read once and kept until a login fails, then it is read again,
+  so a changed password is picked up. The SMTP password is read for every mail.
 
 ## How a mail is sent
 
@@ -164,8 +164,8 @@ write them.
 - **The mailboxes show by name, as text.** The summary writes `threadMailboxNames` — each mailbox's
   name, else its address, in the order of `threadMailboxes`; a mailbox that is gone is left out — and
   the card shows those. Not the references (`threadMailboxes`, kept to filter by), neither on the card
-  nor on the conversation: a mailbox record holds its IMAP password until herp has a secret field, and
-  a reference would load the record into the viewer's browser. Of a mailbox record only its name, else
+  nor on the conversation: a reference would load the mailbox record with its IMAP login into the
+  viewer's browser, and a viewer who may not read mailboxes would see a hid. Of a mailbox record only its name, else
   its address, is kept and written (the app reads the record itself, as it does for IMAP), each mailbox
   once per burst of mail events (anew after 10 seconds at the latest) or run of the task; a renamed
   mailbox shows its new name with the conversation's next mail, or after "Recompute conversations".
@@ -286,6 +286,9 @@ echo 'auth_allow_cleartext = yes' > /tmp/dovecot-cleartext.conf
 docker run -d --name dovecot -p 127.0.0.1:31143:31143 -e USER_PASSWORD=test \
   -v /tmp/dovecot-cleartext.conf:/etc/dovecot/conf.d/zz-cleartext.conf:ro dovecot/dovecot:2.4.5-dev
 ```
+
+The core needs a secret keyring to save the passwords: set `secrets.keyPath` in its server config
+(for example `secrets/keyring.json`), else saving a password fails.
 
 Send account: host `localhost`, port `1025`, security `none`, no user. Mailbox IMAP: host `localhost`,
 port `31143`, security `none`, any user name with the password `test`. Mail comes into the inbox by

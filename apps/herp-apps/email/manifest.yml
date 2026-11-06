@@ -8,7 +8,7 @@ bundle: Bundle.6adbdc445f549b792fddbfa1
 
 # The version the core compares against what is installed: it decides whether an update is pending
 # and which migrations that update covers. Raise it in the same commit that adds the release notes.
-version: 0.3.0
+version: 0.4.0
 
 # What the app asks to be allowed to do. Deliberately short: the RECORD a mail is about arrives as a
 # node input from the workflow's fetch node, loaded with the identity of the user who triggered it.

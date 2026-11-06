@@ -4,7 +4,7 @@
 # it will go out (template "reply", the answered mail quoted below). "Send" sends it from that mailbox
 # into the conversation, and the reply links the records the answered mail links — written only when
 # there are some, as the user who replied, who needs update on mails for it. Only the mail answered
-# is loaded here — never its mailbox, whose record holds a password.
+# is loaded here — never its mailbox, whose record holds the IMAP login.
 _hid: Workflow.6ae9e94836c0f5afd024fc6b
 type: workflow
 bundle: Bundle.6adbdc445f549b792fddbfa1

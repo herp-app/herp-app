@@ -183,7 +183,9 @@ describe("MailAttachments.list", () => {
 
         await attachments.list(mail, TENANT);
 
-        expect(server.sessions[0]?.mailbox).toMatchObject({ hid: mailbox, imap: { host: "imap.his", user: "verkauf", password: "geheim" } });
+        expect(server.sessions[0]?.mailbox).toMatchObject({ hid: mailbox, imap: { host: "imap.his", user: "verkauf" } });
+        // The password is not in the record. The IMAP connector reads it from the secret store.
+        expect(server.sessions[0]?.mailbox.imap?.password).toBeUndefined();
     });
 
     it("reads the mail in the tenant of the work in progress when none is named", async () => {

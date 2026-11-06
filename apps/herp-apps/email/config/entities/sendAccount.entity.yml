@@ -21,4 +21,4 @@ fields:
   sendAccountPort: Field__number.6ae1b23b23457d4f314a3193
   sendAccountSecurity: Field__enumeration.6ae1b23ba66e824924e7b052
   sendAccountUser: Field__string.6ae1b23cda98854ef4faf1b3
-  sendAccountPassword: Field__string.6ae1b23c07b565f202b77286
+  sendAccountPassword: Field__secret.6aed93287c71060da0527dc4

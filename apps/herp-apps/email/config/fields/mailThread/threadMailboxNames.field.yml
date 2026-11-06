@@ -1,7 +1,7 @@
 # The names of the conversation's mailboxes as text, in the order of `threadMailboxes` — a mailbox
 # without a name by its address, one that is gone left out. The conversation card shows these: a
-# reference would load the mailbox record, which holds its IMAP password until herp has a secret
-# field, into the viewer's browser. `threadMailboxes` stays the reference to filter by.
+# reference would load the mailbox record with its IMAP login into the viewer's browser, and a viewer
+# who may not read mailboxes would see a hid. `threadMailboxes` stays the reference to filter by.
 ---
 _hid: Field__multiple.6aea532e2bb44c20948fbd95
 type: field

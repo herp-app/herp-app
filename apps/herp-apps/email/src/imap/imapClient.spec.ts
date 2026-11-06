@@ -1,4 +1,5 @@
 import { describe, expect, it, jest } from "@jest/globals";
+import type { IValues } from "herp-types";
 import type { IMailbox, IMailboxSync, IMailboxSyncWrite, IServerLogin } from "../mails/herpSource.js";
 import { rootCertificates } from "node:tls";
 import { runInTenant } from "herp-connect";
@@ -14,6 +15,9 @@ import { imapLogin, imapOptions } from "./imapClient.js";
  * and the herp source's reads and writes for receiving — the send account,
  * the mailbox of a key, the receiving mailboxes of a tenant, the tenants, the
  * sync state and the mails looked up by Message-ID — against an in-memory herp.
+ * The passwords are secret fields: a record never holds them, the source reads
+ * them from the secret store. An IMAP password is read once and kept until a
+ * failed login, an SMTP password is read for each send.
  */
 
 const TENANT = "Content__system__tenants.6adbdd2b3c4f5a6b7c8d9e0f";
@@ -55,10 +59,24 @@ function source(herp: FakeHerp): HerpMailSource {
     return new HerpMailSource(herp.content, herp.rest);
 }
 
+/** A record of the in-memory herp. */
+function recordOf(herp: FakeHerp, hid: string): IValues {
+    const record = herp.get(hid);
+    if (!record) throw new Error(`No record ${hid}`);
+    return record;
+}
+
+/** A mailbox record as the app reads it, with its IMAP password from the secret store. */
+async function withPassword(values: Record<string, unknown>): Promise<IMailbox> {
+    const herp = new FakeHerp();
+    const hid = herp.add("mailbox", values);
+    return source(herp).withImapPassword(readMailbox(recordOf(herp, hid)));
+}
+
 describe("imapOptions", () => {
 
-    it("connects with TLS on port 993 when the mailbox names neither security nor port", () => {
-        const options = imapOptions(readMailbox({ _hid: "Content__email__mailbox.1", ...mailboxValues() }));
+    it("connects with TLS on port 993 when the mailbox names neither security nor port", async () => {
+        const options = imapOptions(await withPassword(mailboxValues()));
 
         expect(options).toMatchObject({ host: "imap.his-print.de", port: 993, secure: true, auth: { user: "sales", pass: "secret" } });
         // imapflow refuses secure and a required STARTTLS together.
@@ -111,10 +129,14 @@ describe("imapOptions", () => {
         expect(imapLogin(box)).toBe(box.imap);
     });
 
-    it("logs in with the password as stored, spaces included", () => {
-        const box = readMailbox({ _hid: "Content__email__mailbox.1", ...mailboxValues({ mailboxPassword: " geheim " }) });
+    it("logs in with the password as stored, spaces included", async () => {
+        const box = await withPassword(mailboxValues({ mailboxPassword: " geheim " }));
 
         expect(imapOptions(box).auth).toEqual({ user: "sales", pass: " geheim " });
+    });
+
+    it("refuses a mailbox whose password was not read", () => {
+        expect(() => imapOptions(mailbox({ password: undefined }))).toThrow(`Mailbox "sales" has no IMAP password`);
     });
 
     it("trusts an internal CA next to the public roots, not instead of them", () => {
@@ -175,13 +197,14 @@ describe("readMailbox", () => {
         expect(readMailbox({ _hid: "Content__email__mailbox.1", ...mailboxValues({ mailboxImapHost: "   " }) }).imap).toBeUndefined();
     });
 
-    it("reads the IMAP login: host and user trimmed, the password as stored, the port as a number", () => {
+    it("reads the IMAP login without its password: host and user trimmed, the port as a number", () => {
         const box = readMailbox({
             _hid: "Content__email__mailbox.1",
-            ...mailboxValues({ mailboxImapHost: " imap.his-print.de ", mailboxImapPort: 1993, mailboxImapSecurity: "starttls", mailboxUser: " sales ", mailboxPassword: " geheim " }),
+            ...mailboxValues({ mailboxImapHost: " imap.his-print.de ", mailboxImapPort: 1993, mailboxImapSecurity: "starttls", mailboxUser: " sales ", mailboxPassword: { $secretStatus: "set" } }),
         });
 
-        expect(box.imap).toEqual({ host: "imap.his-print.de", port: 1993, security: "starttls", user: "sales", password: " geheim " });
+        expect(box.imap).toEqual({ host: "imap.his-print.de", port: 1993, security: "starttls", user: "sales" });
+        expect(box.imap?.password).toBeUndefined();
     });
 
     it("falls back to TLS when the IMAP security is missing or unknown", () => {
@@ -228,6 +251,54 @@ describe("readMailbox", () => {
 });
 
 describe("HerpMailSource", () => {
+
+    describe("withImapPassword", () => {
+
+        it("reads the password from the secret store once and keeps it", async () => {
+            const herp = new FakeHerp();
+            const hid = herp.add("mailbox", mailboxValues({ mailboxPassword: "geheim" }));
+            const mails = source(herp);
+            const box = readMailbox(recordOf(herp, hid));
+
+            expect((await mails.withImapPassword(box)).imap?.password).toBe("geheim");
+            expect((await mails.withImapPassword(box)).imap?.password).toBe("geheim");
+            expect(herp.reveals).toEqual([`${hid}/mailboxPassword`]);
+        });
+
+        it("reads it again after forgetImapPassword, so a changed password is picked up", async () => {
+            const herp = new FakeHerp();
+            const hid = herp.add("mailbox", mailboxValues({ mailboxPassword: "alt" }));
+            const mails = source(herp);
+            const box = readMailbox(recordOf(herp, hid));
+            await mails.withImapPassword(box);
+
+            herp.secrets.set(`${hid}/mailboxPassword`, "neu");
+            mails.forgetImapPassword(box);
+
+            expect((await mails.withImapPassword(box)).imap?.password).toBe("neu");
+            expect(herp.reveals).toHaveLength(2);
+        });
+
+        it("does not keep a failed read", async () => {
+            const herp = new FakeHerp();
+            const hid = herp.add("mailbox", mailboxValues({ mailboxPassword: "geheim" }));
+            const mails = source(herp);
+            const box = readMailbox(recordOf(herp, hid));
+            const reveal = jest.spyOn(herp.content, "revealSecret").mockRejectedValueOnce(new Error("403"));
+
+            await expect(mails.withImapPassword(box)).rejects.toThrow("403");
+            expect((await mails.withImapPassword(box)).imap?.password).toBe("geheim");
+            expect(reveal).toHaveBeenCalledTimes(2);
+        });
+
+        it("leaves a mailbox without IMAP login as it is and reads nothing", async () => {
+            const herp = new FakeHerp();
+            const box = mailbox(null);
+
+            expect(await source(herp).withImapPassword(box)).toBe(box);
+            expect(herp.reveals).toEqual([]);
+        });
+    });
 
     describe("sendAccount", () => {
 
@@ -277,6 +348,26 @@ describe("HerpMailSource", () => {
                 name: "Company server",
                 smtp: { host: "mail.his", port: 465, security: "tls", user: "verkauf", password: " geheim " },
             });
+        });
+
+        it("reads the password from the secret store for each send", async () => {
+            const herp = new FakeHerp();
+            const account = herp.add("sendAccount", { sendAccountHost: "mail.his", sendAccountPassword: "geheim" }, TENANT);
+            const mails = source(herp);
+
+            await inTenant(() => mails.sendAccount(mailbox({}, { sendAccount: account })));
+            await inTenant(() => mails.sendAccount(mailbox({}, { sendAccount: account })));
+
+            expect(herp.reveals).toEqual([`${account}/sendAccountPassword`, `${account}/sendAccountPassword`]);
+        });
+
+        it("names the send account when its password can not be read", async () => {
+            const herp = new FakeHerp();
+            const account = herp.add("sendAccount", { sendAccountHost: "mail.his" }, TENANT);
+            jest.spyOn(herp.content, "revealSecret").mockRejectedValueOnce(new Error("Request failed with status code 403"));
+
+            await expect(inTenant(() => source(herp).sendAccount(mailbox({}, { sendAccount: account }))))
+                .rejects.toThrow(`The password of the send account of mailbox "sales" could not be read: Request failed with status code 403`);
         });
 
         it("falls back to STARTTLS and names an unnamed account by its hid", async () => {

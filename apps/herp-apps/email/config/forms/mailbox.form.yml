@@ -47,7 +47,7 @@ layouts:
       - slotId: left
         element:
           field:
-            fieldReference: Field__string.6adbdc47882c3bb731a0a360
+            fieldReference: Field__secret.6aed93280d8def1167a19bdb
       - slotId: right
         element:
           field:

@@ -348,10 +348,12 @@ export class MailService {
     private async _copyToSent(mailbox: IMailbox, mail: string, raw: Buffer | undefined, date: Date, caller?: string): Promise<string | undefined> {
         if (!raw || !mailbox.saveToSent || !mailbox.imap) return undefined;
         try {
-            const appended = await this._sent.append(mailbox, raw, date);
+            const appended = await this._sent.append(await this._source.withImapPassword(mailbox), raw, date);
             await this._source.updateMail(mail, imapPlace(mailbox.hid, appended.folder, appended.uidValidity, appended.uid), caller);
             return undefined;
         } catch (e) {
+            // Maybe the IMAP password was changed. The next login reads it again.
+            this._source.forgetImapPassword(mailbox);
             return `The mail went out, but no copy reached the Sent folder: ${e instanceof Error ? e.message : String(e)}`;
         }
     }
